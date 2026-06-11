@@ -1,0 +1,127 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+
+const CONTACT_BLOCKS = [
+  { h: 'Email', lines: ['7ohyea@gmail.com'] },
+  { h: 'Support', lines: ['Mon–Fri · business hours PT', 'Replies within 1 business day'] },
+  { h: 'Based in', lines: ['British Columbia, Canada', 'Shipping Canada-wide'] },
+];
+
+function FormField({ label, value, onChange, placeholder, type = 'text' }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string;
+}) {
+  return (
+    <label style={{ display: 'block' }}>
+      <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>{label}</span>
+      <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+        style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+        onFocus={e => (e.target.style.borderColor = 'var(--forest)')}
+        onBlur={e => (e.target.style.borderColor = 'var(--line)')}
+      />
+    </label>
+  );
+}
+
+export default function ContactPage() {
+  const [sent, setSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [f, setF] = useState({ name: '', email: '', subject: '', message: '' });
+  const setK = (k: string, v: string) => setF(p => ({ ...p, [k]: v }));
+
+  const send = async () => {
+    if (!f.email || !f.message) return;
+    setSubmitting(true);
+    try {
+      await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'contact', ...f }),
+      });
+    } catch {}
+    setSent(true);
+    setSubmitting(false);
+  };
+
+  return (
+    <div className="rise">
+      {/* Hero */}
+      <section style={{ borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
+        <div className="wrap" style={{ padding: '48px 32px 44px' }}>
+          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Contact</span>
+          <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
+            Questions about an order or a batch? Get in touch.
+          </h1>
+          <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-3)', maxWidth: 560, marginTop: 16 }}>
+            Reach our team for questions about products, lab data, or your order. We answer every message — usually within one business day.
+          </p>
+        </div>
+      </section>
+
+      <section className="wrap" style={{ padding: '52px 32px 0' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr .8fr', gap: 40, alignItems: 'start' }}>
+          {/* Form */}
+          <div className="card" style={{ padding: 28 }}>
+            {sent ? (
+              <div style={{ textAlign: 'center', padding: '40px 0' }}>
+                <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--sage-tint)', display: 'grid', placeItems: 'center', margin: '0 auto 18px' }}>
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </div>
+                <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>Message sent</h3>
+                <p style={{ color: 'var(--ink-3)', fontSize: 14.5 }}>Thanks — we&apos;ll reply within one business day.</p>
+              </div>
+            ) : (
+              <>
+                <h3 style={{ fontSize: 19, marginBottom: 18 }}>Send us a message</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                    <FormField label="Name" placeholder="Your name" value={f.name} onChange={v => setK('name', v)} />
+                    <FormField label="Email" placeholder="you@email.com" value={f.email} onChange={v => setK('email', v)} type="email" />
+                  </div>
+                  <FormField label="Subject" placeholder="Order #, lab report, getting started…" value={f.subject} onChange={v => setK('subject', v)} />
+                  <label style={{ display: 'block' }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Message</span>
+                    <textarea rows={5} placeholder="How can we help?" value={f.message} onChange={e => setK('message', e.target.value)}
+                      style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5, resize: 'vertical', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+                      onFocus={e => (e.target.style.borderColor = 'var(--forest)')}
+                      onBlur={e => (e.target.style.borderColor = 'var(--line)')}
+                    />
+                  </label>
+                  <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={send} disabled={submitting}>
+                    {submitting ? 'Sending…' : 'Send message'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Info */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {CONTACT_BLOCKS.map((b, i) => (
+              <div key={i} className="card" style={{ padding: 22 }}>
+                <h4 style={{ fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>{b.h}</h4>
+                {b.lines.map((l, j) => <div key={j} style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 3 }}>{l}</div>)}
+              </div>
+            ))}
+            <div className="card" style={{ padding: 22, background: 'var(--forest-darker)', color: 'var(--paper)', border: 'none' }}>
+              <h4 style={{ fontSize: 15, marginBottom: 6 }}>Research use only</h4>
+              <p style={{ fontSize: 13.5, color: '#cdd7c9', lineHeight: 1.55, marginBottom: 10 }}>
+                Our products are supplied strictly for laboratory and analytical research, and are not intended for human consumption. Always follow local regulations and your lab&apos;s safety protocols.
+              </p>
+              <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>7ohyea@gmail.com</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap" style={{ padding: '64px 32px 0' }}>
+        <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
+          <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Looking for answers?</h2>
+          <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Check our handling guide — many questions are answered there.</p>
+          <Link href="/learn" className="btn btn-primary">Handling guide</Link>
+        </div>
+      </section>
+    </div>
+  );
+}

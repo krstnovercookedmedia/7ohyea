@@ -1,0 +1,92 @@
+import Link from 'next/link';
+
+const VALUES = [
+  { t: 'Research-grade quality', d: 'Superior purity, reliability, and consistency — the qualities accurate testing and analysis depend on.' },
+  { t: 'Verified before it ships', d: 'Each batch is rigorously tested for purity so your reference material is dependable, batch after batch.' },
+  { t: 'Domestic, no border friction', d: 'Processed and shipped from British Columbia for fast, dependable delivery within Canada.' },
+  { t: 'Transparent & compliant', d: 'Clear handling guidance and a research-only sale model that stays within Canadian regulations.' },
+];
+
+const STATS = [
+  { n: 'BC', l: 'Processed & shipped in Canada' },
+  { n: '100%', l: 'Batches lab-tested for purity' },
+  { n: 'Research', l: 'Use only — not for consumption' },
+];
+
+export default function AboutPage() {
+  return (
+    <div className="rise">
+      {/* Hero */}
+      <section style={{ borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
+        <div className="wrap" style={{ padding: '48px 32px 44px' }}>
+          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Our story</span>
+          <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
+            Premium-grade 7OH for research purposes, supplied from Canada.
+          </h1>
+        </div>
+      </section>
+
+      <section className="wrap" style={{ padding: '56px 32px 0' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 48, alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {[
+              '7OHYEA supplies research-grade 7-hydroxymitragynine (7OH) to teams across Canada for analytical and structured study environments. All materials are intended strictly for research and laboratory purposes — not for human consumption.',
+              '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most potent compounds. It is widely studied, but remains under research and is not approved for human consumption or medical use.',
+              'We offer calibrated 15 mg, 30 mg, and 50 mg tablets, plus Mitragynine and high-purity 7OH reference powders, so labs have consistent material for comparative studies, method development, and reproducible alkaloid measurements. All orders are processed and shipped from British Columbia.',
+            ].map((p, i) => (
+              <p key={i} style={{ fontSize: i === 0 ? 18 : 16, lineHeight: 1.65, color: i === 0 ? 'var(--ink-2)' : 'var(--ink-3)' }}>{p}</p>
+            ))}
+          </div>
+          <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-2)' }}>
+            <div className="ph-mark"><span>7OHYEA</span></div>
+            <span className="ph-label">facility — Nanaimo, BC</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap" style={{ padding: '60px 32px 0' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16 }}>
+          {VALUES.map((v, i) => (
+            <div key={i} className="card" style={{ padding: 24, borderTop: '3px solid var(--forest)' }}>
+              <h3 style={{ fontSize: 17, marginBottom: 8 }}>{v.t}</h3>
+              <p style={{ fontSize: 13.5, color: 'var(--ink-3)', lineHeight: 1.5 }}>{v.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="wrap" style={{ padding: '60px 32px 0' }}>
+        <div className="card" style={{ padding: 0, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)' }}>
+          {STATS.map(({ n, l }, i) => (
+            <div key={i} style={{ padding: '34px 28px', borderLeft: i ? '1px solid var(--line-2)' : 'none' }}>
+              <div className="display" style={{ fontSize: 32, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
+              <div style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 4 }}>{l}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="wrap" style={{ padding: '44px 32px 0' }}>
+        <div className="card" style={{ padding: '20px 24px', background: 'var(--warn-bg)', border: 'none', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" style={{ flexShrink: 0, marginTop: 1 }}>
+            <circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01" strokeLinecap="round"/>
+          </svg>
+          <p style={{ fontSize: 13.5, color: 'var(--warn)', lineHeight: 1.55 }}>
+            Products are sold for laboratory and research use. They are not approved by Health Canada or the FDA, and nothing on this site is intended to diagnose, treat, cure, or prevent any disease. You must be of legal age in your province to purchase.
+          </p>
+        </div>
+      </section>
+
+      <section className="wrap" style={{ padding: '64px 32px 0' }}>
+        <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
+          <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Questions before you start?</h2>
+          <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Read the handling guide, or reach out — we&apos;d rather you ask than guess.</p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link href="/learn" className="btn btn-primary">Handling guide</Link>
+            <Link href="/contact" className="btn btn-ghost">Contact us</Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
