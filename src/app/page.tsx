@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
+import AnimateIn from '@/components/AnimateIn';
 import { PRODUCTS, FEATURED_IDS } from '@/lib/products';
 
 const REASSURANCE = [
@@ -75,35 +76,45 @@ export default function HomePage() {
   return (
     <div className="rise">
       {/* HERO */}
-      <section style={{ position: 'relative', overflow: 'hidden' }}>
+      <section style={{ position: 'relative', overflow: 'visible' }}>
         <div className="wrap" style={{ paddingTop: 36, paddingBottom: 64 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1.05fr .95fr', gap: 56, alignItems: 'center' }}>
             <div>
-              <span className="eyebrow" style={{ marginBottom: 22 }}>Research-grade · made &amp; shipped in British Columbia</span>
-              <h1 className="display" style={{ fontSize: 'clamp(40px, 5vw, 64px)', lineHeight: 1.02, marginBottom: 22 }}>
-                7OH tablets for<br />clinical research.
-              </h1>
-              <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--ink-2)', maxWidth: 460, marginBottom: 30 }}>
-                Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.
-              </p>
-              <div style={{ display: 'flex', gap: 12, marginBottom: 34, flexWrap: 'wrap' }}>
-                <Link href="/shop" className="btn btn-primary btn-lg">Shop the catalog</Link>
-                <Link href="/learn" className="btn btn-ghost btn-lg">About our 7OH</Link>
-              </div>
+              <AnimateIn>
+                <span className="eyebrow" style={{ marginBottom: 22 }}>Research-grade · made &amp; shipped in British Columbia</span>
+              </AnimateIn>
+              <AnimateIn delay={1}>
+                <h1 className="display" style={{ fontFamily: 'var(--display)', fontSize: 'clamp(3rem, 6vw, 5.5rem)', lineHeight: 1.02, marginBottom: 22 }}>
+                  7OH tablets for<br />clinical research.
+                </h1>
+              </AnimateIn>
+              <AnimateIn delay={2}>
+                <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--ink-2)', maxWidth: 460, marginBottom: 30 }}>
+                  Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.
+                </p>
+              </AnimateIn>
+              <AnimateIn delay={3}>
+                <div style={{ display: 'flex', gap: 12, marginBottom: 34, flexWrap: 'wrap' }}>
+                  <Link href="/shop" className="btn btn-primary btn-lg">Shop the catalog</Link>
+                  <Link href="/learn" className="btn btn-ghost btn-lg">About our 7OH</Link>
+                </div>
+              </AnimateIn>
               <div style={{ display: 'flex', gap: 26, flexWrap: 'wrap' }}>
                 {[
                   { n: '100%', l: 'batches lab-tested' },
                   { n: '15–50 mg', l: 'calibrated tablet strengths' },
                   { n: 'BC', l: 'shipped domestically in Canada' },
-                ].map(({ n, l }) => (
-                  <div key={l}>
-                    <div className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
-                    <div style={{ fontSize: 13, color: 'var(--ink-3)', maxWidth: 130 }}>{l}</div>
-                  </div>
+                ].map(({ n, l }, i) => (
+                  <AnimateIn key={l} delay={(i + 4) as 4 | 5}>
+                    <div>
+                      <div className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--amber-vivid)' }}>{n}</div>
+                      <div style={{ fontSize: 13, color: 'var(--ink-3)', maxWidth: 130 }}>{l}</div>
+                    </div>
+                  </AnimateIn>
                 ))}
               </div>
             </div>
-            <div style={{ position: 'relative' }}>
+            <div style={{ position: 'relative', marginRight: '-40px' }}>
               <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)' }}>
                 <div className="ph-mark"><span>7OHYEA</span></div>
                 <span className="ph-label">hero — apothecary still life</span>
@@ -168,16 +179,20 @@ export default function HomePage() {
 
       {/* FEATURED PRODUCTS */}
       <section className="wrap" style={{ paddingBottom: 30 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20 }}>
-          <div>
-            <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
-            <h2 className="display" style={{ fontSize: 32 }}>Considered picks</h2>
+        <AnimateIn>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20 }}>
+            <div>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
+              <h2 className="display" style={{ fontSize: 32 }}>Considered picks</h2>
+            </div>
+            <Link href="/shop" className="btn btn-ghost">View all products →</Link>
           </div>
-          <Link href="/shop" className="btn btn-ghost">View all products →</Link>
-        </div>
+        </AnimateIn>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20 }}>
-          {featured.map(p => (
-            <ProductCard key={p.id} p={p} href={`/product/${p.id}`} />
+          {featured.map((p, i) => (
+            <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
+              <ProductCard p={p} href={`/product/${p.id}`} />
+            </AnimateIn>
           ))}
         </div>
       </section>

@@ -46,12 +46,18 @@ export default function BlogPage() {
       {/* Featured */}
       <section className="wrap" style={{ padding: '48px 32px 0' }}>
         <Link href={`/blog/${feat.id}`} style={{ textDecoration: 'none' }}>
-          <article className="card" style={{
+          <article className="card product-card-hover" style={{
             overflow: 'hidden', display: 'grid', gridTemplateColumns: '1.05fr .95fr', cursor: 'pointer',
-            transition: 'box-shadow .25s',
+            transition: 'box-shadow .25s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
-          onMouseEnter={e => (e.currentTarget.style.boxShadow = 'var(--sh-2)')}
-          onMouseLeave={e => (e.currentTarget.style.boxShadow = 'none')}
+          onMouseEnter={e => {
+            (e.currentTarget as HTMLElement).style.boxShadow = '0 12px 40px var(--amber-glow, rgba(232,129,58,0.18)), 0 4px 12px rgba(0,0,0,0.3)';
+            (e.currentTarget as HTMLElement).style.transform = 'translateY(-4px)';
+          }}
+          onMouseLeave={e => {
+            (e.currentTarget as HTMLElement).style.boxShadow = 'none';
+            (e.currentTarget as HTMLElement).style.transform = 'none';
+          }}
           >
             <div className={`ph ${feat.tone}`} style={{ minHeight: 320, borderRadius: 0 }}>
               <div className="ph-mark"><span>7OHYEA</span></div>
@@ -79,17 +85,9 @@ export default function BlogPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 22 }}>
           {rest.map(p => (
             <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
-              <article className="card" style={{
+              <article className="card product-card-hover" style={{
                 overflow: 'hidden', cursor: 'pointer', display: 'flex', flexDirection: 'column',
-                transition: 'box-shadow .25s, transform .25s', height: '100%',
-              }}
-              onMouseEnter={e => {
-                (e.currentTarget as HTMLElement).style.boxShadow = 'var(--sh-2)';
-                (e.currentTarget as HTMLElement).style.transform = 'translateY(-3px)';
-              }}
-              onMouseLeave={e => {
-                (e.currentTarget as HTMLElement).style.boxShadow = 'none';
-                (e.currentTarget as HTMLElement).style.transform = 'none';
+                transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1)', height: '100%',
               }}
               >
                 <div className={`ph ${p.tone}`} style={{ aspectRatio: '3/2', borderRadius: 0 }}>

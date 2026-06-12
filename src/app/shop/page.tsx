@@ -90,9 +90,11 @@ export default function ShopPage() {
 
         {/* Grid */}
         {list.length ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 22 }}>
-            {list.map(p => (
-              <ProductCard key={p.id} p={p} href={`/product/${p.id}`} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22, gridAutoFlow: 'dense' }}>
+            {list.map((p, i) => (
+              <div key={p.id} className={i === 0 ? 'product-card-featured' : undefined}>
+                <ProductCard p={p} href={`/product/${p.id}`} />
+              </div>
             ))}
           </div>
         ) : (

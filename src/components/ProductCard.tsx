@@ -15,8 +15,8 @@ function Stars({ value }: { value: number }) {
     <span style={{ display: 'inline-flex', gap: 2 }}>
       {[1, 2, 3, 4, 5].map(i => (
         <svg key={i} width="13" height="13" viewBox="0 0 24 24"
-          fill={i <= Math.round(value) ? 'var(--amber)' : 'none'}
-          stroke={i <= Math.round(value) ? 'var(--amber)' : 'var(--ink-4)'}
+          fill={i <= Math.round(value) ? 'var(--amber-vivid)' : 'none'}
+          stroke={i <= Math.round(value) ? 'var(--amber-vivid)' : 'var(--ink-4)'}
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
         </svg>
@@ -39,21 +39,12 @@ export default function ProductCard({ p, href }: ProductCardProps) {
 
   return (
     <Link href={href} style={{ textDecoration: 'none', display: 'block' }}>
-      <div className="card" style={{
+      <div className="card product-card-hover" style={{
         overflow: 'hidden',
-        transition: 'box-shadow .22s, transform .22s',
         cursor: 'pointer',
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-      }}
-      onMouseEnter={e => {
-        (e.currentTarget as HTMLDivElement).style.boxShadow = 'var(--sh-2)';
-        (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-3px)';
-      }}
-      onMouseLeave={e => {
-        (e.currentTarget as HTMLDivElement).style.boxShadow = '';
-        (e.currentTarget as HTMLDivElement).style.transform = '';
       }}>
         {/* Image placeholder */}
         <div className={`ph ${p.tone}`} style={{
@@ -92,6 +83,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               lineHeight: 1.2,
               marginBottom: 4,
               color: 'var(--ink)',
+              fontFamily: 'var(--display)',
             }}>
               {p.name}
             </h3>
@@ -130,7 +122,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
             <button
               className="btn btn-primary btn-sm"
               onClick={handleAdd}
-              style={{ flexShrink: 0, fontSize: 13 }}
+              style={{ flexShrink: 0, fontSize: 13, background: 'var(--amber-vivid)', color: '#fff' }}
             >
               {added ? (
                 <>
