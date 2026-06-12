@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 
 interface AgeGateProps {
   onPass: () => void;
@@ -30,10 +31,10 @@ export default function AgeGate({ onPass }: AgeGateProps) {
         border: '1px solid var(--line-2)',
       }}>
         {/* Logo */}
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: 10,
-          marginBottom: 36,
-        }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 28 }}>
+          <Image src="/logo.png" alt="7OHYEA" width={72} height={72} style={{ objectFit: 'contain' }} />
+        </div>
+        <div style={{ display: 'none' }}>
           <div style={{
             width: 44, height: 44, borderRadius: '50%',
             background: 'var(--forest)',

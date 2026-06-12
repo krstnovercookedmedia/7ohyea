@@ -1,5 +1,5 @@
 /* ============================================================
-   7ohyea — Product catalog, types, and constants
+   7OHYEA — Product catalog, types, and constants
    Canadian (BC) · for laboratory & research use
    ============================================================ */
 
@@ -41,7 +41,7 @@ export const STRENGTHS: Record<string, { label: string; mg: number; dot: string;
 
 export const PRODUCTS: Product[] = [
   {
-    id: 'berry-cherry-15',
+    id: 'berry-cherry-15', img: '/products/berry-cherry-15.webp',
     name: '15 mg 7OH Tablet — Berry Cherry',
     sub: 'Lowest strength · flavored',
     cat: 'tab7oh', strength: 's15', tone: 't6',
@@ -54,7 +54,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'grape-15',
+    id: 'grape-15', img: '/products/grape-15.webp',
     name: '15 mg 7OH Tablet — Grape',
     sub: 'Lowest strength · flavored',
     cat: 'tab7oh', strength: 's15', tone: 't3',
@@ -67,7 +67,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'blue-razz-30',
+    id: 'blue-razz-30', img: '/products/blue-razz-30.webp',
     name: '30 mg 7OH Tablet — Blue Raspberry',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't2',
@@ -80,7 +80,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'strawberry-lime-30',
+    id: 'strawberry-lime-30', img: '/products/strawberry-lime-30.webp',
     name: '30 mg 7OH Tablet — Strawberry Lime',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't1',
@@ -93,7 +93,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'lime-30',
+    id: 'lime-30', img: '/products/lime-30.webp',
     name: '30 mg 7OH Tablet — Lime',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't4',
@@ -106,7 +106,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'orange-50',
+    id: 'orange-50', img: '/products/orange-50.webp',
     name: '50 mg 7OH Tablet — Orange',
     sub: 'Highest strength · flavored',
     cat: 'tab7oh', strength: 's50', tone: 't5',
@@ -119,7 +119,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'fruit-punch-50',
+    id: 'fruit-punch-50', img: '/products/fruit-punch-50.webp',
     name: '50 mg 7OH Tablet — Fruit Punch',
     sub: 'Highest strength · flavored',
     cat: 'tab7oh', strength: 's50', tone: 't6',
@@ -132,7 +132,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'lemon-mit-100',
+    id: 'lemon-mit-100', img: '/products/lemon-mit-100.webp',
     name: '100 mg Mitragynine Tablet — Lemon',
     sub: 'Mitragynine reference · flavored',
     cat: 'mit', strength: 'pure', tone: 't4',
@@ -145,7 +145,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'mit-fullspectrum-43',
+    id: 'mit-fullspectrum-43', img: '/products/mit-fullspectrum-43.webp',
     name: '43% Mitragynine "Full Spectrum" Powder',
     sub: 'Full-spectrum reference material',
     cat: 'mit', strength: 'pure', tone: 't3',
@@ -158,7 +158,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'mit-95',
+    id: 'mit-95', img: '/products/mit-95.webp',
     name: '95% Mitragynine Powder',
     sub: 'High-purity reference material',
     cat: 'mit', strength: 'pure', tone: 't2',
@@ -170,7 +170,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'powder-7oh-77',
+    id: 'powder-7oh-77', img: '/products/powder-7oh-77.webp',
     name: '77% Pure 7OH Powder',
     sub: '7OH reference material',
     cat: 'powder', strength: 'pure', tone: 't1',
@@ -182,7 +182,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'powder-7oh-83',
+    id: 'powder-7oh-83', img: '/products/powder-7oh-83.webp',
     name: '83% Pure 7OH Powder',
     sub: '7OH reference material',
     cat: 'powder', strength: 'pure', tone: 't5',
@@ -194,7 +194,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'powder-7oh-93',
+    id: 'powder-7oh-93', img: '/products/powder-7oh-93.webp',
     name: '93% Pure 7OH Powder',
     sub: 'Highest-purity 7OH reference',
     cat: 'powder', strength: 'pure', tone: 't6',

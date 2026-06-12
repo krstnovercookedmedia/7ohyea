@@ -3,7 +3,7 @@ import './globals.css';
 import ClientWrapper from '@/components/ClientWrapper';
 
 export const metadata: Metadata = {
-  title: '7ohyea — Research-Grade 7-Hydroxymitragynine · British Columbia',
+  title: '7OHYEA — Research-Grade 7-Hydroxymitragynine · British Columbia',
   description: 'Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Ships from British Columbia, Canada.',
 };
 

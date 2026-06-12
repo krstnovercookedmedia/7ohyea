@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useState } from 'react';
 import { useCart } from '@/lib/cart';
 import type { Product } from '@/lib/products';
@@ -65,43 +66,30 @@ export default function ProductCard({ p, href }: ProductCardProps) {
         display: 'flex',
         flexDirection: 'column',
       }}>
-        {/* Product color preview */}
+        {/* Product image */}
         <div style={{
           aspectRatio: '4 / 3',
           width: '100%',
           background: colors.bg,
+          position: 'relative',
+          overflow: 'hidden',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          position: 'relative',
-          overflow: 'hidden',
         }}>
-          {/* Ambient glow */}
-          <div style={{
-            position: 'absolute',
-            width: 120, height: 120,
-            borderRadius: '50%',
-            background: colors.fg,
-            opacity: 0.12,
-            filter: 'blur(40px)',
-          }} />
-          {/* Product shape — disc for tablets, mound for powder */}
-          {isPowder ? (
-            <div style={{
-              width: 80, height: 48,
-              borderRadius: '50% 50% 44% 44% / 60% 60% 40% 40%',
-              background: `radial-gradient(ellipse at 35% 35%, ${colors.fg}cc, ${colors.fg}55)`,
-              boxShadow: `0 8px 24px ${colors.fg}33`,
-              position: 'relative', zIndex: 1,
-            }} />
+          {p.img ? (
+            <Image
+              src={p.img}
+              alt={p.name}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              style={{ objectFit: 'contain', padding: '16px' }}
+            />
           ) : (
             <div style={{
-              width: 72, height: 18,
+              width: 72, height: 72,
               borderRadius: '50%',
-              background: `radial-gradient(ellipse at 35% 30%, ${colors.fg}ee, ${colors.fg}88)`,
-              boxShadow: `0 6px 20px ${colors.fg}44, 0 2px 0 ${colors.fg}33`,
-              position: 'relative', zIndex: 1,
-              transform: 'perspective(120px) rotateX(12deg)',
+              background: `radial-gradient(ellipse at 35% 30%, ${colors.fg}ee, ${colors.fg}55)`,
             }} />
           )}
           {p.badge && (
@@ -121,13 +109,6 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               {p.badge}
             </span>
           )}
-          <span style={{
-            position: 'absolute', bottom: 10, right: 10,
-            fontSize: 11, color: colors.fg, opacity: 0.5,
-            fontFamily: 'var(--mono)', letterSpacing: '0.08em',
-          }}>
-            {p.mg}
-          </span>
         </div>
 
         {/* Info */}

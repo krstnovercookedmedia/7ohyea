@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function Footer() {
   return (
@@ -15,24 +16,8 @@ export default function Footer() {
         }}>
           {/* Brand column */}
           <div>
-            <Link href="/" style={{
-              display: 'inline-flex', alignItems: 'center', gap: 10,
-              textDecoration: 'none', marginBottom: 20,
-            }}>
-              <div style={{
-                width: 38, height: 38, borderRadius: '50%',
-                background: 'var(--forest)',
-                display: 'grid', placeItems: 'center',
-              }}>
-                <div style={{
-                  width: 9, height: 9, borderRadius: '50%',
-                  background: 'var(--paper)',
-                }} />
-              </div>
-              <span className="display" style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>
-                <span style={{ color: '#7fb89a' }}>7OH</span>
-                <span style={{ color: 'var(--paper)' }}>YEA</span>
-              </span>
+            <Link href="/" style={{ display: 'inline-block', textDecoration: 'none', marginBottom: 20 }}>
+              <Image src="/logo.png" alt="7OHYEA" width={56} height={56} style={{ objectFit: 'contain', filter: 'invert(1)' }} />
             </Link>
 
             <p style={{

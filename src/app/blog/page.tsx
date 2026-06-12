@@ -11,7 +11,7 @@ const POSTS = [
     read: '6 min',
     date: 'May 2026',
     tone: 't1',
-    excerpt: 'The alkaloid behind the name 7ohyea — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
+    excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
     featured: true,
   },
   { id: 'start-low', title: 'Start low, go slow: a beginner\'s first week', cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
