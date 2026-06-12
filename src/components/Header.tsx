@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 
@@ -69,24 +70,15 @@ export default function Header() {
           height: 68, gap: 24,
         }}>
           {/* Logo */}
-          <Link href="/" style={{
-            display: 'inline-flex', alignItems: 'center', gap: 10,
-            textDecoration: 'none', flexShrink: 0,
-          }}>
-            <div style={{
-              width: 36, height: 36, borderRadius: '50%',
-              background: 'var(--forest)',
-              display: 'grid', placeItems: 'center',
-            }}>
-              <div style={{
-                width: 8, height: 8, borderRadius: '50%',
-                background: 'var(--paper)',
-              }} />
-            </div>
-            <span className="display" style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.02em' }}>
-              <span style={{ color: 'var(--forest)' }}>7OH</span>
-              <span style={{ color: 'var(--ink)' }}>YEA</span>
-            </span>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
+            <Image
+              src="/logo.png"
+              alt="7OHYEA"
+              width={56}
+              height={56}
+              style={{ filter: 'invert(1)', objectFit: 'contain' }}
+              priority
+            />
           </Link>
 
           {/* Desktop Nav */}
