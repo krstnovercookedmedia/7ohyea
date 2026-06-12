@@ -9,7 +9,7 @@ const POSTS = [
     read: '6 min',
     date: 'May 2026',
     tone: 't1',
-    excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
+    excerpt: 'The alkaloid behind the name 7ohyea — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
     featured: true,
   },
   { id: 'start-low', title: "Start low, go slow: a beginner's first week", cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
@@ -47,7 +47,7 @@ export default function ArticlePage({ params }: { params: { slug: string } }) {
 
       <div className="wrap" style={{ maxWidth: 760, padding: '0 32px' }}>
         <div className={`ph ${post.tone}`} style={{ aspectRatio: '16/9', borderRadius: 'var(--r-lg)', marginBottom: 36 }}>
-          <div className="ph-mark"><span>7OHYEA</span></div>
+          <div className="ph-mark"><span>7ohyea</span></div>
           <span className="ph-label">article hero</span>
         </div>
       </div>
@@ -105,7 +105,7 @@ export default function ArticlePage({ params }: { params: { slug: string } }) {
                 onMouseLeave={e => ((e.currentTarget as HTMLElement).style.boxShadow = 'none')}
               >
                 <div className={`ph ${p.tone}`} style={{ aspectRatio: '3/2', borderRadius: 0 }}>
-                  <div className="ph-mark"><span>7OHYEA</span></div>
+                  <div className="ph-mark"><span>7ohyea</span></div>
                 </div>
                 <div style={{ padding: '18px 18px 20px' }}>
                   <span className="tag tag-lab" style={{ marginBottom: 10, display: 'inline-flex' }}>{p.cat}</span>

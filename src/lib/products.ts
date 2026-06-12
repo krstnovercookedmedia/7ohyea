@@ -1,5 +1,5 @@
 /* ============================================================
-   7OHYEA — Product catalog, types, and constants
+   7ohyea — Product catalog, types, and constants
    Canadian (BC) · for laboratory & research use
    ============================================================ */
 

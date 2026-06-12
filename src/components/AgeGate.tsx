@@ -85,7 +85,7 @@ export default function AgeGate({ onPass }: AgeGateProps) {
           marginBottom: 32,
           maxWidth: 340, margin: '0 auto 32px',
         }}>
-          7OHYEA sells research-grade 7-hydroxymitragynine for laboratory and analytical use only. You must be 19 years or older to enter.
+          7ohyea sells research-grade 7-hydroxymitragynine for laboratory and analytical use only. You must be 19 years or older to enter.
         </p>
 
         <button

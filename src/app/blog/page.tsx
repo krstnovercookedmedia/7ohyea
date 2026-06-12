@@ -11,7 +11,7 @@ const POSTS = [
     read: '6 min',
     date: 'May 2026',
     tone: 't1',
-    excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
+    excerpt: 'The alkaloid behind the name 7ohyea — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
     featured: true,
   },
   { id: 'start-low', title: 'Start low, go slow: a beginner\'s first week', cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
@@ -60,7 +60,7 @@ export default function BlogPage() {
           }}
           >
             <div className={`ph ${feat.tone}`} style={{ minHeight: 320, borderRadius: 0 }}>
-              <div className="ph-mark"><span>7OHYEA</span></div>
+              <div className="ph-mark"><span>7ohyea</span></div>
             </div>
             <div style={{ padding: '40px 38px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16 }}>
@@ -91,7 +91,7 @@ export default function BlogPage() {
               }}
               >
                 <div className={`ph ${p.tone}`} style={{ aspectRatio: '3/2', borderRadius: 0 }}>
-                  <div className="ph-mark"><span>7OHYEA</span></div>
+                  <div className="ph-mark"><span>7ohyea</span></div>
                 </div>
                 <div style={{ padding: '20px 20px 22px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>

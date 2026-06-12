@@ -109,7 +109,7 @@ export default function LearnPage() {
               ))}
             </div>
             <div className="ph t3" style={{ aspectRatio: '4/3', borderRadius: 'var(--r-xl)' }}>
-              <div className="ph-mark"><span>7OHYEA</span></div>
+              <div className="ph-mark"><span>7ohyea</span></div>
               <span className="ph-label">tablet cross-section / purity assay</span>
             </div>
           </div>

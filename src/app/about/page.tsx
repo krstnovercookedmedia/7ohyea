@@ -30,7 +30,7 @@ export default function AboutPage() {
         <div style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 48, alignItems: 'center' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {[
-              '7OHYEA supplies research-grade 7-hydroxymitragynine (7OH) to teams across Canada for analytical and structured study environments. All materials are intended strictly for research and laboratory purposes — not for human consumption.',
+              '7ohyea supplies research-grade 7-hydroxymitragynine (7OH) to teams across Canada for analytical and structured study environments. All materials are intended strictly for research and laboratory purposes — not for human consumption.',
               '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most potent compounds. It is widely studied, but remains under research and is not approved for human consumption or medical use.',
               'We offer calibrated 15 mg, 30 mg, and 50 mg tablets, plus Mitragynine and high-purity 7OH reference powders, so labs have consistent material for comparative studies, method development, and reproducible alkaloid measurements. All orders are processed and shipped from British Columbia.',
             ].map((p, i) => (
@@ -38,7 +38,7 @@ export default function AboutPage() {
             ))}
           </div>
           <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-2)' }}>
-            <div className="ph-mark"><span>7OHYEA</span></div>
+            <div className="ph-mark"><span>7ohyea</span></div>
             <span className="ph-label">facility — Nanaimo, BC</span>
           </div>
         </div>

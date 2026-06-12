@@ -205,7 +205,7 @@ export default function Footer() {
           flexWrap: 'wrap',
         }}>
           <p style={{ fontSize: 12.5, color: '#6b7e72', lineHeight: 1.55, maxWidth: 640 }}>
-            © 2026 7OHYEA · British Columbia, Canada. Products are for laboratory and research use only and are not intended for human consumption, nor to diagnose, treat, cure, or prevent any disease.
+            © 2026 7ohyea · British Columbia, Canada. Products are for laboratory and research use only and are not intended for human consumption, nor to diagnose, treat, cure, or prevent any disease.
           </p>
           <div style={{ display: 'flex', gap: 16 }}>
             <Link href="/terms" style={{ fontSize: 12.5, color: '#6b7e72', textDecoration: 'none' }}>Terms</Link>

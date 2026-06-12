@@ -57,7 +57,7 @@ export default function ProductPage() {
           {/* Gallery */}
           <div style={{ position: 'sticky', top: 92 }}>
             <div className={`ph ${p.tone}`} style={{ aspectRatio: '1/1', borderRadius: 'var(--r-xl)' }}>
-              <div className="ph-mark"><span>7OHYEA</span></div>
+              <div className="ph-mark"><span>7ohyea</span></div>
               <span className="ph-label">{p.form.toLowerCase()}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginTop: 12 }}>

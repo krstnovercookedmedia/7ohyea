@@ -73,7 +73,7 @@ export default function Header() {
           <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
             <Image
               src="/logo.png"
-              alt="7OHYEA"
+              alt="7ohyea"
               width={44}
               height={44}
               style={{ filter: 'invert(1)', objectFit: 'contain', display: 'block' }}

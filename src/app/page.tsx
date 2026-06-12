@@ -39,7 +39,7 @@ function NewsletterSignup() {
           <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Exclusive offers</span>
           <h2 className="display" style={{ fontSize: 32, margin: '16px 0 12px', maxWidth: 420 }}>Stay in the loop</h2>
           <p style={{ fontSize: 15.5, lineHeight: 1.6, opacity: .82, maxWidth: 440, marginBottom: 28 }}>
-            Get updates on new drops, product news, exclusive offers, and important announcements from 7OHYEA.
+            Get updates on new drops, product news, exclusive offers, and important announcements from 7ohyea.
           </p>
           {done ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 600 }}>
@@ -62,7 +62,7 @@ function NewsletterSignup() {
         </div>
         <div style={{ position: 'relative', background: 'var(--forest-deep)', display: 'grid', placeItems: 'center' }}>
           <div className="ph t2" style={{ position: 'absolute', inset: 0, borderRadius: 0, width: '100%', height: '100%' }}>
-            <div className="ph-mark"><span>7OHYEA</span></div>
+            <div className="ph-mark"><span>7ohyea</span></div>
           </div>
         </div>
       </div>
@@ -116,7 +116,7 @@ export default function HomePage() {
             </div>
             <div style={{ position: 'relative', marginRight: '-40px' }}>
               <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)' }}>
-                <div className="ph-mark"><span>7OHYEA</span></div>
+                <div className="ph-mark"><span>7ohyea</span></div>
                 <span className="ph-label">hero — apothecary still life</span>
               </div>
               <div className="card" style={{
