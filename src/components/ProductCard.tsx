@@ -25,9 +25,28 @@ function Stars({ value }: { value: number }) {
   );
 }
 
+// Real product colors matched to actual tablet/powder photos
+const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
+  'berry-cherry-15':    { bg: '#2a1e2e', fg: '#c9a8d8' },
+  'grape-15':           { bg: '#1e1e2a', fg: '#9e94c0' },
+  'blue-razz-30':       { bg: '#0f2228', fg: '#6eb5c0' },
+  'strawberry-lime-30': { bg: '#2a1520', fg: '#e8918a' },
+  'lime-30':            { bg: '#142214', fg: '#7ac48a' },
+  'orange-50':          { bg: '#231a0a', fg: '#d4a855' },
+  'fruit-punch-50':     { bg: '#2a1518', fg: '#e88888' },
+  'lemon-mit-100':      { bg: '#1e1e0a', fg: '#d4c85e' },
+  'mit-fullspectrum-43':{ bg: '#1e1608', fg: '#c4a87e' },
+  'mit-95':             { bg: '#161616', fg: '#b8b4a8' },
+  'powder-7oh-77':      { bg: '#1e1008', fg: '#c47840' },
+  'powder-7oh-83':      { bg: '#1e1600', fg: '#d4a830' },
+  'powder-7oh-93':      { bg: '#1a1800', fg: '#e0d4a0' },
+};
+
 export default function ProductCard({ p, href }: ProductCardProps) {
   const addItem = useCart(s => s.addItem);
   const [added, setAdded] = useState(false);
+  const colors = PRODUCT_COLORS[p.id] ?? { bg: '#181b22', fg: 'var(--forest)' };
+  const isPowder = p.form === 'Loose powder';
 
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -46,26 +65,69 @@ export default function ProductCard({ p, href }: ProductCardProps) {
         display: 'flex',
         flexDirection: 'column',
       }}>
-        {/* Image placeholder */}
-        <div className={`ph ${p.tone}`} style={{
+        {/* Product color preview */}
+        <div style={{
           aspectRatio: '4 / 3',
-          borderRadius: 0,
           width: '100%',
+          background: colors.bg,
           display: 'flex',
-          alignItems: 'flex-end',
-          justifyContent: 'space-between',
-          padding: 12,
+          alignItems: 'center',
+          justifyContent: 'center',
           position: 'relative',
+          overflow: 'hidden',
         }}>
-          <div className="ph-mark">
-            <span>7OHYEA</span>
-          </div>
-          <span className="ph-label">{p.form.toLowerCase()}</span>
+          {/* Ambient glow */}
+          <div style={{
+            position: 'absolute',
+            width: 120, height: 120,
+            borderRadius: '50%',
+            background: colors.fg,
+            opacity: 0.12,
+            filter: 'blur(40px)',
+          }} />
+          {/* Product shape — disc for tablets, mound for powder */}
+          {isPowder ? (
+            <div style={{
+              width: 80, height: 48,
+              borderRadius: '50% 50% 44% 44% / 60% 60% 40% 40%',
+              background: `radial-gradient(ellipse at 35% 35%, ${colors.fg}cc, ${colors.fg}55)`,
+              boxShadow: `0 8px 24px ${colors.fg}33`,
+              position: 'relative', zIndex: 1,
+            }} />
+          ) : (
+            <div style={{
+              width: 72, height: 18,
+              borderRadius: '50%',
+              background: `radial-gradient(ellipse at 35% 30%, ${colors.fg}ee, ${colors.fg}88)`,
+              boxShadow: `0 6px 20px ${colors.fg}44, 0 2px 0 ${colors.fg}33`,
+              position: 'relative', zIndex: 1,
+              transform: 'perspective(120px) rotateX(12deg)',
+            }} />
+          )}
           {p.badge && (
-            <span className="tag tag-clay" style={{ zIndex: 1 }}>
+            <span style={{
+              position: 'absolute', top: 10, left: 10,
+              background: 'var(--amber-vivid)',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 700,
+              fontFamily: 'var(--mono)',
+              letterSpacing: '0.06em',
+              padding: '3px 8px',
+              borderRadius: 4,
+              textTransform: 'uppercase',
+              zIndex: 2,
+            }}>
               {p.badge}
             </span>
           )}
+          <span style={{
+            position: 'absolute', bottom: 10, right: 10,
+            fontSize: 11, color: colors.fg, opacity: 0.5,
+            fontFamily: 'var(--mono)', letterSpacing: '0.08em',
+          }}>
+            {p.mg}
+          </span>
         </div>
 
         {/* Info */}

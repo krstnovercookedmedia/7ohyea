@@ -74,9 +74,9 @@ export default function Header() {
             <Image
               src="/logo.png"
               alt="7OHYEA"
-              width={56}
-              height={56}
-              style={{ filter: 'invert(1)', objectFit: 'contain' }}
+              width={44}
+              height={44}
+              style={{ filter: 'invert(1)', objectFit: 'contain', display: 'block' }}
               priority
             />
           </Link>
