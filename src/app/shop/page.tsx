@@ -47,25 +47,6 @@ export default function ShopPage() {
             <h1 className="display" style={{ fontSize: 40, maxWidth: 520 }}>
               Lab-tested, research-grade 7OH — calibrated for your studies.
             </h1>
-            <div style={{ marginTop: 20, position: 'relative', maxWidth: 380 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
-                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-              </svg>
-              <input
-                type="search"
-                placeholder="Search products…"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                style={{
-                  width: '100%', padding: '11px 14px 11px 40px', fontFamily: 'var(--sans)',
-                  fontSize: 14.5, border: '1px solid var(--line)', borderRadius: 'var(--r-pill)',
-                  background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
-                }}
-                onFocus={e => (e.target.style.borderColor = 'var(--forest)')}
-                onBlur={e => (e.target.style.borderColor = 'var(--line)')}
-              />
-            </div>
             <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
               Every item links to its certificate of analysis. Filter by strength or format to match your protocol.
             </p>
@@ -74,6 +55,27 @@ export default function ShopPage() {
       </section>
 
       <section className="wrap" style={{ padding: '30px 32px 40px' }}>
+        {/* Search */}
+        <div style={{ position: 'relative', marginBottom: 18 }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+            style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
+            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input
+            type="search"
+            placeholder="Search products…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{
+              width: '100%', padding: '11px 14px 11px 40px', fontFamily: 'var(--sans)',
+              fontSize: 14.5, border: '1px solid var(--line)', borderRadius: 'var(--r-pill)',
+              background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
+            }}
+            onFocus={e => (e.target.style.borderColor = 'var(--forest)')}
+            onBlur={e => (e.target.style.borderColor = 'var(--line)')}
+          />
+        </div>
+
         {/* Category filters */}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
           {CATEGORIES.map(c => (
