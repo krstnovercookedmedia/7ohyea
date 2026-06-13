@@ -16,62 +16,18 @@ export default function LearnPage() {
   const [openFaq, setOpenFaq] = useState<number>(-1);
 
   return (
-    <div>
-      {/* Hero — editorial two-column, headline bleeds */}
-      <section style={{
-        background: 'var(--forest)',
-        color: '#fff',
-        overflow: 'hidden',
-        position: 'relative',
-        minHeight: 380,
-      }}>
-        {/* Background number watermark */}
-        <div style={{
-          position: 'absolute', right: -20, top: -40,
-          fontFamily: 'var(--display)', fontSize: 'clamp(200px, 30vw, 340px)',
-          fontWeight: 800, color: 'rgba(255,255,255,0.04)',
-          lineHeight: 1, userSelect: 'none', pointerEvents: 'none',
-          letterSpacing: '-0.04em',
-        }}>7OH</div>
-
-        <div className="wrap" style={{ padding: '72px 32px 64px', position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'end', gap: 40 }}>
-            <div>
-              <span style={{
-                fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '0.18em',
-                textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)',
-                display: 'block', marginBottom: 20,
-              }}>
-                Handling & purity
-              </span>
-              <h1 className="display" style={{
-                fontSize: 'clamp(42px, 6vw, 80px)',
-                lineHeight: 0.95, margin: '0 0 28px',
-                letterSpacing: '-0.03em', fontWeight: 800,
-              }}>
-                What 7OH is,<br />
-                <span style={{ color: 'rgba(255,255,255,0.45)' }}>and how to handle it.</span>
-              </h1>
-              <p style={{ fontSize: 17, lineHeight: 1.6, color: 'rgba(255,255,255,0.65)', maxWidth: 500 }}>
-                7-hydroxymitragynine is a potent alkaloid from Mitragyna speciosa, studied for its interaction with opioid receptors. Supplied here for laboratory use only.
-              </p>
-            </div>
-            {/* Stat block — right side */}
-            <div style={{
-              display: 'flex', flexDirection: 'column', gap: 24,
-              paddingBottom: 4, flexShrink: 0,
-            }} className="hero-stats">
-              {[
-                { n: '100%', l: 'batches lab-tested' },
-                { n: '15–50mg', l: 'calibrated range' },
-                { n: 'BC', l: 'made in Canada' },
-              ].map(s => (
-                <div key={s.n} style={{ textAlign: 'right' }}>
-                  <div className="display" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{s.n}</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontFamily: 'var(--mono)', letterSpacing: '0.06em', marginTop: 2 }}>{s.l}</div>
-                </div>
-              ))}
-            </div>
+    <div className="rise">
+      {/* Header band — matches shop/about style */}
+      <section style={{ background: 'var(--card)', borderBottom: '1px solid var(--line)' }}>
+        <div className="wrap" style={{ padding: '48px 32px 44px' }}>
+          <span className="eyebrow" style={{ marginBottom: 14 }}>Handling &amp; purity</span>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' }}>
+            <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: 0, maxWidth: 620 }}>
+              What 7OH is, and how to handle it safely.
+            </h1>
+            <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.6, flexShrink: 0 }}>
+              Every batch is third-party tested. This page covers handling, alkaloid profiles, and our COA archive.
+            </p>
           </div>
         </div>
       </section>
@@ -82,48 +38,49 @@ export default function LearnPage() {
         background: 'var(--subnav-bg)', backdropFilter: 'blur(10px)',
         borderBottom: '1px solid var(--line)',
       }}>
-        <div className="wrap" style={{ display: 'flex', gap: 6, padding: '12px 32px', overflowX: 'auto' }}>
+        <div className="wrap" style={{ display: 'flex', gap: 6, padding: '10px 32px', overflowX: 'auto' }}>
           {SECTIONS.map(s => (
             <a key={s.id} href={`#sec-${s.id}`} className="chip static" style={{ flexShrink: 0, textDecoration: 'none' }}>{s.label}</a>
           ))}
         </div>
       </div>
 
-      <div className="wrap" style={{ padding: '72px 32px 0' }}>
+      <div className="wrap" style={{ padding: '64px 32px 0' }}>
 
-        {/* HANDLING — asymmetric grid, not uniform boxes */}
-        <section id="sec-dosing" style={{ scrollMarginTop: 130, marginBottom: 96 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 48 }}>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-4)', letterSpacing: '0.1em' }}>01</span>
-            <h2 className="display" style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 800, letterSpacing: '-0.025em', margin: 0 }}>
+        {/* HANDLING */}
+        <section id="sec-dosing" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
+          <div style={{ marginBottom: 36 }}>
+            <span className="eyebrow" style={{ marginBottom: 12 }}>01 — Handling</span>
+            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
               Approach with care.
             </h2>
           </div>
 
-          {/* First card spans full width — featured */}
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: 2, marginBottom: 2 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
             {EDU.dosing.map((d, i) => (
-              <div key={i} style={{
-                padding: i === 0 ? '40px 36px' : '28px 24px',
-                background: i === 0 ? 'var(--forest)' : 'var(--card)',
-                color: i === 0 ? '#fff' : 'var(--ink)',
+              <div key={i} className="card" style={{
+                padding: '28px 24px',
+                borderTop: `3px solid ${i === 0 ? 'var(--forest)' : 'var(--line)'}`,
               }}>
                 <div className="display" style={{
-                  fontSize: i === 0 ? 52 : 36, fontWeight: 800,
-                  color: i === 0 ? '#fff' : 'var(--forest)',
-                  lineHeight: 1, marginBottom: 12,
+                  fontSize: 32, fontWeight: 800,
+                  color: 'var(--forest)', lineHeight: 1, marginBottom: 10,
                 }}>
                   {d.range}
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, letterSpacing: '0.02em', textTransform: 'uppercase', opacity: i === 0 ? 0.7 : 1 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
                   {d.label}
                 </div>
-                <p style={{ fontSize: 13.5, lineHeight: 1.55, opacity: 0.65 }}>{d.note}</p>
+                <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink-3)' }}>{d.note}</p>
               </div>
             ))}
           </div>
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 16, padding: '14px 18px', background: 'var(--warn-bg)', borderRadius: 'var(--r)', color: 'var(--warn)', fontSize: 13.5 }}>
+          <div style={{
+            display: 'flex', gap: 10, alignItems: 'center',
+            padding: '14px 18px', background: 'var(--warn-bg)',
+            borderRadius: 'var(--r)', color: 'var(--warn)', fontSize: 13.5,
+          }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
               <path d="M12 2L2 20h20L12 2z" strokeLinejoin="round"/>
               <path d="M12 9v5M12 17h.01" strokeLinecap="round"/>
@@ -132,29 +89,29 @@ export default function LearnPage() {
           </div>
         </section>
 
-        {/* RULES — editorial numbered list, no boxes */}
-        <section id="sec-rules" style={{ scrollMarginTop: 130, marginBottom: 96 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 48 }}>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-4)', letterSpacing: '0.1em' }}>02</span>
-            <h2 className="display" style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 800, letterSpacing: '-0.025em', margin: 0 }}>
+        {/* RULES */}
+        <section id="sec-rules" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
+          <div style={{ marginBottom: 36 }}>
+            <span className="eyebrow" style={{ marginBottom: 12 }}>02 — Responsible use</span>
+            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
               Six principles.
             </h2>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0 64px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0 56px' }}>
             {EDU.rules.map((r, i) => (
               <div key={i} style={{
-                padding: '32px 0',
+                padding: '28px 0',
                 borderTop: '1px solid var(--line)',
-                display: 'grid', gridTemplateColumns: '48px 1fr', gap: 20, alignItems: 'start',
+                display: 'grid', gridTemplateColumns: '40px 1fr', gap: 20, alignItems: 'start',
               }}>
                 <span className="display" style={{
-                  fontSize: 48, fontWeight: 800, lineHeight: 0.9,
+                  fontSize: 40, fontWeight: 800, lineHeight: 0.9,
                   color: 'var(--line)', letterSpacing: '-0.04em',
                 }}>
                   {String(i + 1)}
                 </span>
                 <div>
-                  <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>{r.t}</h3>
+                  <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 6px' }}>{r.t}</h3>
                   <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.6, margin: 0 }}>{r.d}</p>
                 </div>
               </div>
@@ -163,26 +120,26 @@ export default function LearnPage() {
         </section>
 
         {/* ALKALOIDS */}
-        <section id="sec-alkaloids" style={{ scrollMarginTop: 130, marginBottom: 96 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 48 }}>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-4)', letterSpacing: '0.1em' }}>03</span>
-            <h2 className="display" style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 800, letterSpacing: '-0.025em', margin: 0 }}>
+        <section id="sec-alkaloids" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
+          <div style={{ marginBottom: 36 }}>
+            <span className="eyebrow" style={{ marginBottom: 12 }}>03 — What&apos;s inside</span>
+            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
               What&apos;s in our catalog.
             </h2>
           </div>
-          <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 40, lineHeight: 1.6 }}>
+          <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
             Purified, standardized reference materials — not raw leaf. Every item states its concentration. No mystery fillers.
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
             {EDU.alkaloids.map((a, i) => (
               <div key={i} style={{
-                display: 'grid', gridTemplateColumns: '120px 1fr',
-                padding: '24px 0', borderTop: '1px solid var(--line)',
-                alignItems: 'center', gap: 32,
+                display: 'grid', gridTemplateColumns: '100px 1fr',
+                padding: '22px 0', borderTop: '1px solid var(--line)',
+                alignItems: 'center', gap: 28,
               }}>
-                <span className="display" style={{ fontSize: 36, fontWeight: 800, color: 'var(--forest)', lineHeight: 1 }}>{a.pct}</span>
+                <span className="display" style={{ fontSize: 32, fontWeight: 800, color: 'var(--forest)', lineHeight: 1 }}>{a.pct}</span>
                 <div>
-                  <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>{a.name}</div>
+                  <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 3 }}>{a.name}</div>
                   <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.5, margin: 0 }}>{a.role}</p>
                 </div>
               </div>
@@ -191,14 +148,14 @@ export default function LearnPage() {
         </section>
 
         {/* LABS */}
-        <section id="sec-labs" style={{ scrollMarginTop: 130, marginBottom: 96 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 48 }}>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-4)', letterSpacing: '0.1em' }}>04</span>
-            <h2 className="display" style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 800, letterSpacing: '-0.025em', margin: 0 }}>
+        <section id="sec-labs" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
+          <div style={{ marginBottom: 36 }}>
+            <span className="eyebrow" style={{ marginBottom: 12 }}>04 — Lab results</span>
+            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
               Every batch, on the record.
             </h2>
           </div>
-          <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 40, lineHeight: 1.6 }}>
+          <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
             The number on your packaging always matches a report here.
           </p>
           <div className="card" style={{ overflow: 'hidden' }}>
@@ -230,10 +187,10 @@ export default function LearnPage() {
         </section>
 
         {/* FAQ */}
-        <section id="sec-faq" style={{ scrollMarginTop: 130, marginBottom: 40 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 48 }}>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-4)', letterSpacing: '0.1em' }}>05</span>
-            <h2 className="display" style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 800, letterSpacing: '-0.025em', margin: 0 }}>
+        <section id="sec-faq" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
+          <div style={{ marginBottom: 36 }}>
+            <span className="eyebrow" style={{ marginBottom: 12 }}>05 — FAQ</span>
+            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
               Honest answers.
             </h2>
           </div>
@@ -243,7 +200,7 @@ export default function LearnPage() {
                 <div key={i} style={{ borderBottom: '1px solid var(--line)' }}>
                   <button
                     onClick={() => setOpenFaq(openFaq === i ? -1 : i)}
-                    style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '22px 0', textAlign: 'left', background: 'none' }}
+                    style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '20px 0', textAlign: 'left', background: 'none' }}
                   >
                     <span style={{ fontSize: 16, fontWeight: 600 }}>{f.q}</span>
                     <span style={{
@@ -260,12 +217,12 @@ export default function LearnPage() {
               ))}
             </div>
             <div style={{ position: 'sticky', top: 130 }}>
-              <div style={{ padding: '32px', background: 'var(--card)', borderRadius: 'var(--r-lg)', border: '1px solid var(--line)' }}>
+              <div className="card" style={{ padding: 28, borderTop: '3px solid var(--forest)' }}>
                 <h3 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Canadian support</h3>
                 <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.6, marginBottom: 20 }}>
                   Free, confidential support available 24/7.
                 </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {[
                     { l: 'Crisis Helpline', n: 'Call or text 988' },
                     { l: 'Health advice line', n: 'Dial 811' },
@@ -277,29 +234,23 @@ export default function LearnPage() {
                   ))}
                 </div>
               </div>
+              <div style={{ marginTop: 16 }}>
+                <Link href="/shop" className="btn btn-primary btn-block" style={{ textAlign: 'center' }}>
+                  Shop the catalog →
+                </Link>
+              </div>
             </div>
           </div>
         </section>
+
       </div>
 
-      {/* CTA — full bleed */}
-      <section style={{ marginTop: 80, background: 'var(--forest)', padding: '80px 32px' }}>
-        <div className="wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 32 }}>
-          <div>
-            <h2 className="display" style={{ fontSize: 'clamp(28px, 4vw, 48px)', color: '#fff', margin: '0 0 12px', letterSpacing: '-0.025em', fontWeight: 800 }}>
-              Ready to order?
-            </h2>
-            <p style={{ fontSize: 16, color: 'rgba(255,255,255,0.6)', margin: 0 }}>Calibrated 7OH tablets and reference powders. Ships from BC.</p>
-          </div>
-          <Link href="/shop" className="btn btn-lg" style={{ background: 'var(--amber-vivid)', color: '#fff', flexShrink: 0, fontSize: 16, padding: '14px 32px' }}>
-            Shop the catalog →
-          </Link>
-        </div>
-      </section>
+      {/* Bottom spacer */}
+      <div style={{ height: 80 }} />
 
       <style>{`
         @media (max-width: 768px) {
-          .hero-stats { display: none !important; }
+          #sec-dosing > div:nth-child(2) { grid-template-columns: repeat(2, 1fr) !important; }
         }
         @media (max-width: 640px) {
           #sec-rules > div:last-child { grid-template-columns: 1fr !important; }
