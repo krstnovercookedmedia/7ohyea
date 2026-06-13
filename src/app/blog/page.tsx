@@ -1,32 +1,34 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
-const POSTS = [
-  {
-    id: 'what-is-7oh',
-    title: 'What is 7-hydroxymitragynine, really?',
-    cat: 'Science',
-    read: '6 min',
-    date: 'May 2026',
-    tone: 't1',
-    excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
-    featured: true,
-  },
-  { id: 'start-low', title: 'Start low, go slow: a beginner\'s first week', cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
+type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean };
+
+const STATIC_POSTS: Post[] = [
+  { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
+  { id: 'start-low', title: "Start low, go slow: a beginner's first week", cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
   { id: 'read-coa', title: 'How to actually read a certificate of analysis', cat: 'Transparency', read: '4 min', date: 'Apr 2026', tone: 't3', excerpt: 'Alkaloid percentages, heavy-metal limits, microbial screens — decoded line by line.' },
   { id: 'kratom-sleep', title: '7OH, rest, and recovery: what people report', cat: 'Wellness', read: '5 min', date: 'Apr 2026', tone: 't5', excerpt: 'Why some reach for a low evening dose — and the honest limits of what we can claim.' },
   { id: 'tolerance', title: 'Tolerance and rest days, explained', cat: 'Responsible use', read: '4 min', date: 'Mar 2026', tone: 't6', excerpt: 'How tolerance builds, why daily use backfires, and how rotation keeps your baseline honest.' },
-  { id: 'storage', title: 'Storing botanicals so they actually last', cat: 'Practical', read: '3 min', date: 'Mar 2026', tone: 't2', excerpt: 'Light, heat, and humidity are the enemies of alkaloid content. Here\'s the simple fix.' },
+  { id: 'storage', title: 'Storing botanicals so they actually last', cat: 'Practical', read: '3 min', date: 'Mar 2026', tone: 't2', excerpt: "Light, heat, and humidity are the enemies of alkaloid content. Here's the simple fix." },
 ];
 
 const CATS = ['All', 'Science', 'Responsible use', 'Transparency', 'Wellness', 'Practical'];
 
 export default function BlogPage() {
   const [cat, setCat] = useState('All');
-  const feat = POSTS.find(p => p.featured)!;
-  const rest = POSTS.filter(p => !p.featured && (cat === 'All' || p.cat === cat));
+  const [posts, setPosts] = useState<Post[]>(STATIC_POSTS);
+
+  useEffect(() => {
+    fetch('/api/blog')
+      .then(r => r.json())
+      .then(d => { if (d.posts?.length) setPosts(d.posts); })
+      .catch(() => {});
+  }, []);
+
+  const feat = posts.find(p => p.featured) ?? posts[0];
+  const rest = posts.filter(p => !p.featured && (cat === 'All' || p.cat === cat));
 
   return (
     <div className="rise">

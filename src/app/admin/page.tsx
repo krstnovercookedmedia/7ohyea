@@ -2,79 +2,529 @@
 
 import { useState, useEffect, useCallback } from 'react';
 
+// ── Types ──────────────────────────────────────────────────────────────────
+
 interface Order {
-  id: string;
-  order_number: string;
-  created_at: string;
-  email: string;
-  name: string;
-  total: number;
-  payment_method: string;
+  id: string; order_number: string; created_at: string; email: string; name: string;
+  total: number; payment_method: string;
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   fulfillment_status: 'unfulfilled' | 'fulfilled' | 'cancelled';
   items: Array<{ id: string; qty: number }>;
 }
 
-const ADMIN_PASSWORD = '7ohyea-admin';
+interface DbProduct {
+  id: string; name: string; sub: string; cat: string; strength: string; tone: string;
+  price: number; compare_at?: number; count: string; mg: string; purity: string; form: string;
+  rating: number; reviews: number; badge?: string; blurb: string; use_note: string;
+  serving: string; img?: string; active: boolean; sort_order: number;
+}
 
-function StatusBadge({ status, type }: { status: string; type: 'payment' | 'fulfillment' }) {
-  const colors: Record<string, { bg: string; color: string }> = {
-    pending:     { bg: 'var(--warn-bg)', color: 'var(--warn)' },
-    paid:        { bg: 'var(--sage-tint)', color: 'var(--forest-deep)' },
-    failed:      { bg: '#fce8e8', color: '#c0392b' },
-    refunded:    { bg: '#f0f0f0', color: '#666' },
-    unfulfilled: { bg: 'var(--paper-2)', color: 'var(--ink-3)' },
-    fulfilled:   { bg: 'var(--sage-tint)', color: 'var(--forest-deep)' },
-    cancelled:   { bg: '#fce8e8', color: '#c0392b' },
+interface DbPost {
+  id: string; title: string; cat: string; read_time: string; date_label: string; tone: string;
+  excerpt: string; body: string; featured: boolean; published: boolean; sort_order: number;
+}
+
+const ADMIN_KEY = '7ohyea-admin';
+const ADMIN_PW  = '7ohyea-admin';
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+const aFetch = (url: string, init: RequestInit = {}) =>
+  fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'x-admin-key': ADMIN_KEY, ...(init.headers as object) } });
+
+function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
+  const MAP: Record<string, { bg: string; color: string }> = {
+    pending:     { bg: 'var(--warn-bg)',    color: 'var(--warn)' },
+    paid:        { bg: 'var(--sage-tint)',  color: 'var(--forest-deep)' },
+    failed:      { bg: '#fce8e8',           color: '#c0392b' },
+    refunded:    { bg: 'var(--paper-2)',    color: 'var(--ink-3)' },
+    unfulfilled: { bg: 'var(--paper-2)',    color: 'var(--ink-3)' },
+    fulfilled:   { bg: 'var(--sage-tint)',  color: 'var(--forest-deep)' },
+    cancelled:   { bg: '#fce8e8',           color: '#c0392b' },
   };
-  const c = colors[status] || { bg: 'var(--paper-2)', color: 'var(--ink-3)' };
+  const c = MAP[s] || { bg: 'var(--paper-2)', color: 'var(--ink-3)' };
   return (
-    <span style={{
-      display: 'inline-block', padding: '4px 10px', borderRadius: 'var(--r-pill)',
-      fontSize: 12, fontWeight: 600, background: c.bg, color: c.color,
-      fontFamily: 'var(--mono)', letterSpacing: '0.04em', textTransform: 'uppercase',
-    }}>
-      {status}
+    <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 600, background: c.bg, color: c.color, fontFamily: 'var(--mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+      {s}
     </span>
   );
 }
+
+function Field({ label, value, onChange, textarea, placeholder }: { label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string }) {
+  const shared = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
+  return (
+    <label style={{ display: 'block' }}>
+      <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>{label}</span>
+      {textarea
+        ? <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} rows={6} style={{ ...shared, resize: 'vertical', lineHeight: 1.5 }} />
+        : <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={shared} />
+      }
+    </label>
+  );
+}
+
+// ── Sections ───────────────────────────────────────────────────────────────
+
+function OrdersSection() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [updating, setUpdating] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const res = await aFetch('/api/orders'); const d = await res.json();
+      if (d.orders) setOrders(d.orders); else setError('Could not load orders.');
+    } catch { setError('Network error.'); }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const patch = async (id: string, body: object) => {
+    setUpdating(id);
+    await aFetch('/api/orders', { method: 'PATCH', body: JSON.stringify({ id, ...body }) });
+    await load();
+    setUpdating(null);
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <h2 style={{ fontSize: 20 }}>Orders</h2>
+        <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+      </div>
+      <div className="grid-4col-gap16" style={{ marginBottom: 28 }}>
+        {[
+          { label: 'Total orders',      value: orders.length },
+          { label: 'Pending payment',   value: orders.filter(o => o.payment_status === 'pending').length },
+          { label: 'Paid',              value: orders.filter(o => o.payment_status === 'paid').length },
+          { label: 'Needs fulfillment', value: orders.filter(o => o.fulfillment_status === 'unfulfilled' && o.payment_status === 'paid').length },
+        ].map((s, i) => (
+          <div key={i} className="card" style={{ padding: '18px 22px' }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>{s.label}</div>
+            <div className="display" style={{ fontSize: 28, fontWeight: 700, color: 'var(--forest)' }}>{s.value}</div>
+          </div>
+        ))}
+      </div>
+      {loading && <p style={{ color: 'var(--ink-3)' }}>Loading…</p>}
+      {error   && <p style={{ color: 'var(--warn)' }}>{error}</p>}
+      {!loading && !error && orders.length === 0 && (
+        <div className="card" style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No orders yet.</div>
+      )}
+      {orders.length > 0 && (
+        <div className="card" style={{ overflow: 'auto' }}>
+          <div style={{ minWidth: 860 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.5fr 0.8fr 0.9fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Order</span><span>Date</span><span>Customer</span><span>Total</span><span>Method</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
+            </div>
+            {orders.map((o, i) => {
+              const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+              return (
+                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.5fr 0.8fr 0.9fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
+                  <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.email}</div>
+                  </div>
+                  <span className="display" style={{ fontWeight: 700 }}>${o.total.toFixed(2)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{o.payment_method}</span>
+                  <Badge s={o.payment_status} type="payment" />
+                  <Badge s={o.fulfillment_status} type="fulfillment" />
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    {o.payment_status === 'pending' && (
+                      <button className="btn btn-sm" style={{ background: 'var(--forest)', color: 'var(--paper)', fontSize: 11, padding: '6px 10px' }} onClick={() => patch(o.id, { payment_status: 'paid' })} disabled={updating === o.id}>
+                        {updating === o.id ? '…' : 'Mark paid'}
+                      </button>
+                    )}
+                    {o.payment_status === 'paid' && o.fulfillment_status === 'unfulfilled' && (
+                      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '6px 10px' }} onClick={() => patch(o.id, { fulfillment_status: 'fulfilled' })} disabled={updating === o.id}>
+                        {updating === o.id ? '…' : 'Fulfill'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Products Section ───────────────────────────────────────────────────────
+
+const EMPTY_PRODUCT: Partial<DbProduct> = {
+  id: '', name: '', sub: '', cat: 'tab7oh', strength: 's15', tone: 't1',
+  price: 0, compare_at: undefined, count: '', mg: '', purity: 'Lab-tested',
+  form: 'Pressed tablet', rating: 4.8, reviews: 0, badge: '', blurb: '',
+  use_note: 'Analytical & research use only', serving: 'Not for human consumption',
+  img: '', active: true, sort_order: 0,
+};
+
+function ProductsSection() {
+  const [products, setProducts] = useState<DbProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<Partial<DbProduct> | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await aFetch('/api/admin/products');
+      const d = await res.json();
+      setProducts(d.products || []);
+    } catch {}
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const startNew = () => { setEditing({ ...EMPTY_PRODUCT }); setIsNew(true); };
+  const startEdit = (p: DbProduct) => { setEditing({ ...p }); setIsNew(false); };
+  const cancel = () => { setEditing(null); setIsNew(false); };
+
+  const save = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const payload = { ...editing, price: Number(editing.price), compare_at: editing.compare_at ? Number(editing.compare_at) : null, sort_order: Number(editing.sort_order) || 0 };
+      const res = await aFetch('/api/admin/products', { method: isNew ? 'POST' : 'PATCH', body: JSON.stringify(payload) });
+      const d = await res.json();
+      if (d.error) { setNotice('Error: ' + d.error); } else { setNotice('Saved!'); setEditing(null); setIsNew(false); await load(); }
+    } catch { setNotice('Save failed.'); }
+    setSaving(false);
+    setTimeout(() => setNotice(''), 3000);
+  };
+
+  const toggleActive = async (p: DbProduct) => {
+    await aFetch('/api/admin/products', { method: 'PATCH', body: JSON.stringify({ id: p.id, active: !p.active }) });
+    await load();
+  };
+
+  const del = async (id: string) => {
+    if (!confirm('Delete this product? This cannot be undone.')) return;
+    await aFetch('/api/admin/products', { method: 'DELETE', body: JSON.stringify({ id }) });
+    await load();
+  };
+
+  const set = (k: keyof DbProduct, v: unknown) => setEditing(e => e ? { ...e, [k]: v } : e);
+
+  if (editing) {
+    return (
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
+          <button className="btn btn-ghost btn-sm" onClick={cancel}>← Back</button>
+          <h2 style={{ fontSize: 20 }}>{isNew ? 'New product' : 'Edit product'}</h2>
+        </div>
+        <div className="card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="grid-2col-cart">
+            <Field label="Product ID (slug, no spaces)" value={editing.id || ''} onChange={v => set('id', v)} placeholder="e.g. blue-razz-30" />
+            <Field label="Name" value={editing.name || ''} onChange={v => set('name', v)} placeholder="30 mg 7OH Tablet — Blue Raspberry" />
+          </div>
+          <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength · flavored" />
+          <div className="grid-2col-cart">
+            <Field label="Price (CAD)" value={String(editing.price || '')} onChange={v => set('price', v)} placeholder="6.00" />
+            <Field label="Compare-at price (leave blank to hide)" value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || undefined)} placeholder="7.00" />
+          </div>
+          <div className="grid-2col-cart">
+            <Field label="Badge text (leave blank to hide)" value={editing.badge || ''} onChange={v => set('badge', v || undefined)} placeholder="On sale" />
+            <Field label="Image path" value={editing.img || ''} onChange={v => set('img', v)} placeholder="/products/blue-razz-30.webp" />
+          </div>
+          <div className="grid-2col-cart">
+            <label style={{ display: 'block' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Category</span>
+              <select value={editing.cat || 'tab7oh'} onChange={e => set('cat', e.target.value)} style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
+                <option value="tab7oh">7OH Tablets</option>
+                <option value="mit">Mitragynine</option>
+                <option value="powder">7OH Powder</option>
+              </select>
+            </label>
+            <label style={{ display: 'block' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Strength</span>
+              <select value={editing.strength || 's15'} onChange={e => set('strength', e.target.value)} style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
+                <option value="s15">15 mg</option>
+                <option value="s30">30 mg</option>
+                <option value="s50">50 mg</option>
+                <option value="pure">Powder</option>
+              </select>
+            </label>
+          </div>
+          <div className="grid-2col-cart">
+            <Field label="mg label (e.g. 15 mg)" value={editing.mg || ''} onChange={v => set('mg', v)} />
+            <Field label="Count label (e.g. Single tablet · 15 mg 7OH)" value={editing.count || ''} onChange={v => set('count', v)} />
+          </div>
+          <Field label="Description" value={editing.blurb || ''} onChange={v => set('blurb', v)} textarea placeholder="Short product description…" />
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <input type="checkbox" checked={editing.active ?? true} onChange={e => set('active', e.target.checked)} style={{ width: 16, height: 16, accentColor: 'var(--forest)' }} />
+            <span style={{ fontSize: 14 }}>Show on website (active)</span>
+          </label>
+          {notice && <p style={{ color: notice.startsWith('Error') ? 'var(--warn)' : 'var(--forest)', fontSize: 13 }}>{notice}</p>}
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save product'}</button>
+            <button className="btn btn-ghost" onClick={cancel}>Cancel</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <h2 style={{ fontSize: 20 }}>Products <span style={{ fontSize: 14, color: 'var(--ink-3)', fontWeight: 400 }}>({products.length})</span></h2>
+        <button className="btn btn-primary btn-sm" onClick={startNew}>+ Add product</button>
+      </div>
+      {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
+      {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
+        <div className="card" style={{ overflow: 'hidden' }}>
+          {products.map((p, i) => (
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
+              <div style={{ width: 44, height: 44, borderRadius: 8, background: 'var(--sage-tint)', flexShrink: 0, overflow: 'hidden', position: 'relative' }}>
+                {p.img && <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{p.sub}</div>
+              </div>
+              <span className="display" style={{ fontWeight: 700, fontSize: 16, flexShrink: 0 }}>${p.price.toFixed(2)}</span>
+              {p.badge && <span style={{ fontSize: 11, padding: '3px 8px', background: 'var(--warn-bg)', color: 'var(--warn)', borderRadius: 4, fontFamily: 'var(--mono)', flexShrink: 0 }}>{p.badge}</span>}
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', flexShrink: 0 }}>
+                <input type="checkbox" checked={p.active} onChange={() => toggleActive(p)} style={{ width: 15, height: 15, accentColor: 'var(--forest)' }} />
+                <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>Visible</span>
+              </label>
+              <button className="btn btn-ghost btn-sm" onClick={() => startEdit(p)} style={{ flexShrink: 0 }}>Edit</button>
+              <button onClick={() => del(p.id)} style={{ padding: '6px', color: 'var(--ink-4)', flexShrink: 0 }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Blog Section ───────────────────────────────────────────────────────────
+
+const EMPTY_POST: Partial<DbPost> = {
+  id: '', title: '', cat: 'General', read_time: '5 min', date_label: '',
+  tone: 't1', excerpt: '', body: '', featured: false, published: false, sort_order: 0,
+};
+
+function BlogSection() {
+  const [posts, setPosts] = useState<DbPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<Partial<DbPost> | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await aFetch('/api/admin/blog');
+      const d = await res.json();
+      setPosts(d.posts || []);
+    } catch {}
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const startNew = () => { setEditing({ ...EMPTY_POST, date_label: new Date().toLocaleDateString('en-CA', { month: 'short', year: 'numeric' }) }); setIsNew(true); };
+  const startEdit = (p: DbPost) => { setEditing({ ...p }); setIsNew(false); };
+  const cancel = () => { setEditing(null); setIsNew(false); };
+
+  const save = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const res = await aFetch('/api/admin/blog', { method: isNew ? 'POST' : 'PATCH', body: JSON.stringify(editing) });
+      const d = await res.json();
+      if (d.error) { setNotice('Error: ' + d.error); } else { setNotice('Saved!'); setEditing(null); setIsNew(false); await load(); }
+    } catch { setNotice('Save failed.'); }
+    setSaving(false);
+    setTimeout(() => setNotice(''), 3000);
+  };
+
+  const publish = async (p: DbPost) => {
+    await aFetch('/api/admin/blog', { method: 'PATCH', body: JSON.stringify({ id: p.id, published: !p.published }) });
+    await load();
+  };
+
+  const del = async (id: string) => {
+    if (!confirm('Delete this post? This cannot be undone.')) return;
+    await aFetch('/api/admin/blog', { method: 'DELETE', body: JSON.stringify({ id }) });
+    await load();
+  };
+
+  const set = (k: keyof DbPost, v: unknown) => setEditing(e => e ? { ...e, [k]: v } : e);
+
+  if (editing) {
+    return (
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
+          <button className="btn btn-ghost btn-sm" onClick={cancel}>← Back</button>
+          <h2 style={{ fontSize: 20 }}>{isNew ? 'New article' : 'Edit article'}</h2>
+        </div>
+        <div className="card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {isNew && <Field label="URL slug (no spaces, e.g. my-article-title)" value={editing.id || ''} onChange={v => set('id', v)} placeholder="my-article-title" />}
+          <Field label="Title" value={editing.title || ''} onChange={v => set('title', v)} placeholder="Article title" />
+          <Field label="Excerpt (short summary, shown on blog list)" value={editing.excerpt || ''} onChange={v => set('excerpt', v)} textarea />
+          <Field label="Article body (HTML — use &lt;p&gt;, &lt;h2&gt;, &lt;ul&gt;, &lt;blockquote&gt; tags)" value={editing.body || ''} onChange={v => set('body', v)} textarea placeholder="<p>Write your article here…</p>" />
+          <div className="grid-3col-cart">
+            <Field label="Category" value={editing.cat || ''} onChange={v => set('cat', v)} placeholder="Science" />
+            <Field label="Read time" value={editing.read_time || ''} onChange={v => set('read_time', v)} placeholder="5 min" />
+            <Field label="Date (display)" value={editing.date_label || ''} onChange={v => set('date_label', v)} placeholder="Jun 2026" />
+          </div>
+          <div style={{ display: 'flex', gap: 24 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input type="checkbox" checked={editing.published ?? false} onChange={e => set('published', e.target.checked)} style={{ width: 15, height: 15, accentColor: 'var(--forest)' }} />
+              <span style={{ fontSize: 14 }}>Published (visible on site)</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input type="checkbox" checked={editing.featured ?? false} onChange={e => set('featured', e.target.checked)} style={{ width: 15, height: 15, accentColor: 'var(--forest)' }} />
+              <span style={{ fontSize: 14 }}>Featured (shown large at top)</span>
+            </label>
+          </div>
+          {notice && <p style={{ color: notice.startsWith('Error') ? 'var(--warn)' : 'var(--forest)', fontSize: 13 }}>{notice}</p>}
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save article'}</button>
+            <button className="btn btn-ghost" onClick={cancel}>Cancel</button>
+          </div>
+        </div>
+        <div className="card" style={{ padding: 16, marginTop: 16, background: 'var(--sage-tint)', border: 'none' }}>
+          <p style={{ fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5 }}>
+            <strong style={{ color: 'var(--ink-2)' }}>HTML tips:</strong> Use <code style={{ background: 'var(--paper-2)', padding: '1px 5px', borderRadius: 3 }}>&lt;p&gt;paragraph&lt;/p&gt;</code> for paragraphs, <code style={{ background: 'var(--paper-2)', padding: '1px 5px', borderRadius: 3 }}>&lt;h2&gt;heading&lt;/h2&gt;</code> for sections, <code style={{ background: 'var(--paper-2)', padding: '1px 5px', borderRadius: 3 }}>&lt;strong&gt;bold&lt;/strong&gt;</code> for bold text.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <h2 style={{ fontSize: 20 }}>Blog posts <span style={{ fontSize: 14, color: 'var(--ink-3)', fontWeight: 400 }}>({posts.length})</span></h2>
+        <button className="btn btn-primary btn-sm" onClick={startNew}>+ New article</button>
+      </div>
+      {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
+      {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
+        <div className="card" style={{ overflow: 'hidden' }}>
+          {posts.length === 0 && <div style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No posts yet. Click &quot;New article&quot; to write one.</div>}
+          {posts.map((p, i) => (
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{p.cat} · {p.date_label}</div>
+              </div>
+              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 4, fontFamily: 'var(--mono)', flexShrink: 0, background: p.published ? 'var(--sage-tint)' : 'var(--paper-2)', color: p.published ? 'var(--forest-deep)' : 'var(--ink-4)' }}>
+                {p.published ? 'Published' : 'Draft'}
+              </span>
+              {p.featured && <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 4, fontFamily: 'var(--mono)', flexShrink: 0, background: 'var(--warn-bg)', color: 'var(--warn)' }}>Featured</span>}
+              <button className="btn btn-ghost btn-sm" onClick={() => publish(p)} style={{ flexShrink: 0, fontSize: 12 }}>
+                {p.published ? 'Unpublish' : 'Publish'}
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={() => startEdit(p)} style={{ flexShrink: 0 }}>Edit</button>
+              <button onClick={() => del(p.id)} style={{ padding: '6px', color: 'var(--ink-4)', flexShrink: 0 }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Content Section ────────────────────────────────────────────────────────
+
+const CONTENT_LABELS: Record<string, string> = {
+  home_headline: 'Homepage — main headline',
+  home_subtext:  'Homepage — subtitle paragraph',
+  home_eyebrow:  'Homepage — eyebrow tag (small text above headline)',
+  about_headline:'About page — headline',
+  about_body_1:  'About page — first paragraph',
+  about_body_2:  'About page — second paragraph',
+  about_body_3:  'About page — third paragraph',
+};
+
+function ContentSection() {
+  const [content, setContent] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [notices, setNotices] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    aFetch('/api/admin/content').then(r => r.json()).then(d => {
+      if (d.content) setContent(d.content);
+      setLoading(false);
+    });
+  }, []);
+
+  const save = async (key: string) => {
+    setSavingKey(key);
+    const res = await aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key, value: content[key] || '' }) });
+    const d = await res.json();
+    setNotices(n => ({ ...n, [key]: d.ok ? 'Saved!' : 'Error saving.' }));
+    setSavingKey(null);
+    setTimeout(() => setNotices(n => { const x = { ...n }; delete x[key]; return x; }), 2500);
+  };
+
+  if (loading) return <p style={{ color: 'var(--ink-3)' }}>Loading…</p>;
+
+  return (
+    <div>
+      <div style={{ marginBottom: 20 }}>
+        <h2 style={{ fontSize: 20, marginBottom: 6 }}>Page content</h2>
+        <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>Edit text that appears on the homepage and About page. Click Save after each field.</p>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {Object.entries(CONTENT_LABELS).map(([key, label]) => (
+          <div key={key} className="card" style={{ padding: '20px 24px' }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 10 }}>{label}</div>
+            <textarea
+              value={content[key] || ''}
+              onChange={e => setContent(c => ({ ...c, [key]: e.target.value }))}
+              rows={key.includes('body') ? 4 : 2}
+              style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical', lineHeight: 1.5, outline: 'none' }}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+              <button className="btn btn-primary btn-sm" onClick={() => save(key)} disabled={savingKey === key}>
+                {savingKey === key ? 'Saving…' : 'Save'}
+              </button>
+              {notices[key] && <span style={{ fontSize: 13, color: notices[key] === 'Saved!' ? 'var(--forest)' : 'var(--warn)' }}>{notices[key]}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Main Admin Page ────────────────────────────────────────────────────────
+
+type Tab = 'orders' | 'products' | 'blog' | 'content';
 
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false);
   const [pw, setPw] = useState('');
   const [pwError, setPwError] = useState('');
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [updating, setUpdating] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('orders');
+  const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem('7oh_admin') === '1') setAuthed(true);
-    } catch {}
+    try { if (sessionStorage.getItem('7oh_admin') === '1') setAuthed(true); } catch {}
   }, []);
-
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch('/api/orders');
-      const data = await res.json();
-      if (data.orders) setOrders(data.orders);
-      else setError('Could not load orders.');
-    } catch {
-      setError('Network error loading orders.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (authed) fetchOrders();
-  }, [authed, fetchOrders]);
 
   const handleLogin = () => {
-    if (pw === ADMIN_PASSWORD) {
+    if (pw === ADMIN_PW) {
       try { sessionStorage.setItem('7oh_admin', '1'); } catch {}
       setAuthed(true);
     } else {
@@ -82,52 +532,10 @@ export default function AdminPage() {
     }
   };
 
-  const markPaid = async (orderId: string) => {
-    setUpdating(orderId);
-    try {
-      const res = await fetch('/api/orders', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: orderId, payment_status: 'paid' }),
-      });
-      const data = await res.json();
-      if (data.order) {
-        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, payment_status: 'paid' } : o));
-      }
-    } catch {}
-    setUpdating(null);
-  };
-
-  const markFulfilled = async (orderId: string) => {
-    setUpdating(orderId);
-    try {
-      const res = await fetch('/api/orders', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: orderId, fulfillment_status: 'fulfilled' }),
-      });
-      const data = await res.json();
-      if (data.order) {
-        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, fulfillment_status: 'fulfilled' } : o));
-      }
-    } catch {}
-    setUpdating(null);
-  };
-
-  // Password gate
   if (!authed) {
     return (
-      <div style={{
-        position: 'fixed', inset: 0,
-        background: 'var(--forest-darker)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 24,
-      }}>
-        <div style={{
-          background: 'var(--card)', borderRadius: 'var(--r-xl)',
-          padding: '48px', maxWidth: 380, width: '100%',
-          boxShadow: 'var(--sh-3)',
-        }}>
+      <div style={{ position: 'fixed', inset: 0, background: 'var(--forest-darker)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 48, maxWidth: 380, width: '100%', boxShadow: 'var(--sh-3)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 32 }}>
             <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--forest)', display: 'grid', placeItems: 'center' }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--paper)' }} />
@@ -138,159 +546,67 @@ export default function AdminPage() {
               <span style={{ color: 'var(--ink-3)', fontWeight: 400, fontSize: 14, marginLeft: 6 }}>Admin</span>
             </span>
           </div>
-
-          <h1 style={{ fontSize: 22, marginBottom: 22 }}>Sign in to admin</h1>
+          <h1 style={{ fontSize: 22, marginBottom: 22 }}>Sign in</h1>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <label style={{ display: 'block' }}>
+            <label>
               <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Password</span>
-              <input
-                type="password"
-                value={pw}
-                onChange={e => { setPw(e.target.value); setPwError(''); }}
-                onKeyDown={e => e.key === 'Enter' && handleLogin()}
-                placeholder="Admin password"
-                autoFocus
-                style={{
-                  width: '100%', padding: '12px 16px', fontFamily: 'var(--sans)', fontSize: 15,
-                  border: '1px solid var(--line)', borderRadius: 'var(--r-sm)',
-                  background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
-                }}
-              />
+              <input type="password" value={pw} onChange={e => { setPw(e.target.value); setPwError(''); }} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="Admin password" autoFocus
+                style={{ width: '100%', padding: '12px 16px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
             </label>
             {pwError && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>{pwError}</p>}
-            <button className="btn btn-primary btn-block" onClick={handleLogin}>
-              Sign in
-            </button>
+            <button className="btn btn-primary btn-block" onClick={handleLogin}>Sign in</button>
           </div>
         </div>
       </div>
     );
   }
 
+  const TABS: { id: Tab; label: string; badge?: number }[] = [
+    { id: 'orders',   label: 'Orders', badge: pendingCount || undefined },
+    { id: 'products', label: 'Products' },
+    { id: 'blog',     label: 'Blog' },
+    { id: 'content',  label: 'Page content' },
+  ];
+
   return (
     <div style={{ background: 'var(--paper-2)', minHeight: '100vh' }}>
-      {/* Admin header */}
-      <div style={{
-        background: 'var(--forest-darker)', color: 'var(--paper)',
-        borderBottom: '1px solid rgba(255,255,255,.07)',
-      }}>
-        <div className="wrap" style={{ padding: '16px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--forest)', display: 'grid', placeItems: 'center' }}>
-              <div style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--paper)' }} />
-            </div>
-            <span className="display" style={{ fontSize: 17, fontWeight: 700 }}>
-              <span style={{ color: '#7fb89a' }}>7OH</span>YEA
-              <span style={{ color: 'var(--sage)', fontWeight: 400, fontSize: 13, marginLeft: 8 }}>Admin</span>
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none' }} onClick={fetchOrders}>
-              Refresh
-            </button>
-            <button
-              className="btn btn-sm"
-              style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none' }}
-              onClick={() => { try { sessionStorage.removeItem('7oh_admin'); } catch {} setAuthed(false); }}
-            >
+      {/* Header */}
+      <div style={{ background: 'var(--forest-darker)', color: 'var(--paper)', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
+        <div className="wrap" style={{ padding: '14px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span className="display" style={{ fontSize: 17, fontWeight: 700 }}>
+            <span style={{ color: '#7fb89a' }}>7OH</span>YEA
+            <span style={{ color: 'var(--sage)', fontWeight: 400, fontSize: 13, marginLeft: 8 }}>Admin</span>
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13 }}>View site ↗</a>
+            <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13 }}
+              onClick={() => { try { sessionStorage.removeItem('7oh_admin'); } catch {} setAuthed(false); }}>
               Sign out
             </button>
           </div>
         </div>
-      </div>
-
-      <div className="wrap" style={{ padding: '40px 32px' }}>
-        {/* Stats */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginBottom: 36 }}>
-          {[
-            { label: 'Total orders', value: orders.length },
-            { label: 'Pending payment', value: orders.filter(o => o.payment_status === 'pending').length },
-            { label: 'Paid', value: orders.filter(o => o.payment_status === 'paid').length },
-            { label: 'Unfulfilled', value: orders.filter(o => o.fulfillment_status === 'unfulfilled' && o.payment_status === 'paid').length },
-          ].map((stat, i) => (
-            <div key={i} className="card" style={{ padding: '20px 24px' }}>
-              <div style={{ fontSize: 13, color: 'var(--ink-3)', marginBottom: 6 }}>{stat.label}</div>
-              <div className="display" style={{ fontSize: 32, fontWeight: 700, color: 'var(--forest)' }}>{stat.value}</div>
-            </div>
+        {/* Tab nav */}
+        <div className="wrap" style={{ padding: '0 32px', display: 'flex', gap: 2 }}>
+          {TABS.map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)} style={{
+              padding: '12px 18px', fontSize: 14, fontWeight: 500, background: 'none', border: 'none',
+              color: tab === t.id ? '#fff' : 'rgba(255,255,255,.5)',
+              borderBottom: tab === t.id ? '2px solid #7fb89a' : '2px solid transparent',
+              marginBottom: -1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+            }}>
+              {t.label}
+              {t.badge ? <span style={{ background: 'var(--warn)', color: '#fff', borderRadius: 99, fontSize: 10, padding: '2px 6px', fontWeight: 700 }}>{t.badge}</span> : null}
+            </button>
           ))}
         </div>
+      </div>
 
-        <h1 style={{ fontSize: 24, marginBottom: 22 }}>Orders</h1>
-
-        {loading && <p style={{ color: 'var(--ink-3)' }}>Loading orders…</p>}
-        {error && <p style={{ color: 'var(--warn)' }}>{error}</p>}
-
-        {!loading && !error && orders.length === 0 && (
-          <div className="card" style={{ padding: '60px 32px', textAlign: 'center', color: 'var(--ink-3)' }}>
-            No orders yet.
-          </div>
-        )}
-
-        {orders.length > 0 && (
-          <div className="card" style={{ overflow: 'hidden' }}>
-            {/* Table header */}
-            <div style={{
-              display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.5fr 1fr 1fr 1fr 1fr auto',
-              padding: '12px 20px', background: 'var(--paper-2)',
-              fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)',
-              gap: 12,
-            }}>
-              <span>Order</span>
-              <span>Date</span>
-              <span>Customer</span>
-              <span>Total</span>
-              <span>Method</span>
-              <span>Payment</span>
-              <span>Fulfillment</span>
-              <span>Actions</span>
-            </div>
-
-            {orders.map((order, i) => {
-              const date = new Date(order.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
-              return (
-                <div key={order.id} style={{
-                  display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.5fr 1fr 1fr 1fr 1fr auto',
-                  padding: '14px 20px', borderTop: '1px solid var(--line-2)',
-                  alignItems: 'center', fontSize: 13.5, gap: 12,
-                  background: i % 2 === 0 ? 'transparent' : 'rgba(0,0,0,.012)',
-                }}>
-                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{order.order_number}</span>
-                  <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{order.name || '—'}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{order.email}</div>
-                  </div>
-                  <span className="display" style={{ fontWeight: 700 }}>${order.total.toFixed(2)}</span>
-                  <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{order.payment_method}</span>
-                  <StatusBadge status={order.payment_status} type="payment" />
-                  <StatusBadge status={order.fulfillment_status} type="fulfillment" />
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                    {order.payment_status === 'pending' && (
-                      <button
-                        className="btn btn-sm"
-                        style={{ background: 'var(--forest)', color: 'var(--paper)', fontSize: 11.5, padding: '6px 12px' }}
-                        onClick={() => markPaid(order.id)}
-                        disabled={updating === order.id}
-                      >
-                        {updating === order.id ? '…' : 'Mark paid'}
-                      </button>
-                    )}
-                    {order.payment_status === 'paid' && order.fulfillment_status === 'unfulfilled' && (
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        style={{ fontSize: 11.5, padding: '6px 12px' }}
-                        onClick={() => markFulfilled(order.id)}
-                        disabled={updating === order.id}
-                      >
-                        {updating === order.id ? '…' : 'Fulfill'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+      {/* Content */}
+      <div className="wrap" style={{ padding: '32px 32px 80px' }}>
+        {tab === 'orders'   && <OrdersSection />}
+        {tab === 'products' && <ProductsSection />}
+        {tab === 'blog'     && <BlogSection />}
+        {tab === 'content'  && <ContentSection />}
       </div>
     </div>
   );

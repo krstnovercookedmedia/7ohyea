@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import ProductCard from '@/components/ProductCard';
-import { PRODUCTS, CATEGORIES, STRENGTHS } from '@/lib/products';
+import { PRODUCTS, CATEGORIES } from '@/lib/products';
+import type { Product } from '@/lib/products';
 
 const STRENGTH_FILTERS = [
   { id: 'all', label: 'All strengths', dot: null },
@@ -16,8 +17,16 @@ export default function ShopPage() {
   const [cat, setCat] = useState('all');
   const [strength, setStrength] = useState('all');
   const [sort, setSort] = useState('featured');
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
 
-  let list = PRODUCTS.filter(p =>
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => r.json())
+      .then(d => { if (d.products?.length) setProducts(d.products); })
+      .catch(() => {});
+  }, []);
+
+  let list = products.filter(p =>
     (cat === 'all' || p.cat === cat) &&
     (strength === 'all' || p.strength === strength)
   );
@@ -91,7 +100,7 @@ export default function ShopPage() {
         {/* Grid */}
         {list.length ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22, gridAutoFlow: 'dense' }}>
-            {list.map((p, i) => (
+            {list.map((p: Product, i: number) => (
               <div key={p.id} className={i === 0 ? 'product-card-featured' : undefined}>
                 <ProductCard p={p} href={`/product/${p.id}`} />
               </div>

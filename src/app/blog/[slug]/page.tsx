@@ -1,17 +1,13 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-const POSTS = [
-  {
-    id: 'what-is-7oh',
-    title: 'What is 7-hydroxymitragynine, really?',
-    cat: 'Science',
-    read: '6 min',
-    date: 'May 2026',
-    tone: 't1',
-    excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.',
-    featured: true,
-  },
+type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; body?: string };
+
+const STATIC_POSTS: Post[] = [
+  { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
   { id: 'start-low', title: "Start low, go slow: a beginner's first week", cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
   { id: 'read-coa', title: 'How to actually read a certificate of analysis', cat: 'Transparency', read: '4 min', date: 'Apr 2026', tone: 't3', excerpt: 'Alkaloid percentages, heavy-metal limits, microbial screens — decoded line by line.' },
   { id: 'kratom-sleep', title: '7OH, rest, and recovery: what people report', cat: 'Wellness', read: '5 min', date: 'Apr 2026', tone: 't5', excerpt: 'Why some reach for a low evening dose — and the honest limits of what we can claim.' },
@@ -19,17 +15,34 @@ const POSTS = [
   { id: 'storage', title: 'Storing botanicals so they actually last', cat: 'Practical', read: '3 min', date: 'Mar 2026', tone: 't2', excerpt: "Light, heat, and humidity are the enemies of alkaloid content. Here's the simple fix." },
 ];
 
-export function generateStaticParams() {
-  return POSTS.map(p => ({ slug: p.id }));
-}
+const WHAT_IS_7OH_BODY = `<p>You&apos;ve probably seen &ldquo;7OH&rdquo; on labels and in forum threads, usually wrapped in either hype or fear. The truth is more ordinary, and more useful: <strong>7-hydroxymitragynine is one of the alkaloids that occurs naturally in the kratom leaf</strong> — present in small amounts, and considerably more active than the leaf&apos;s primary compound, mitragynine.</p><h2>It&apos;s a minor alkaloid by quantity, a major one by effect</h2><p>Raw kratom leaf is mostly mitragynine, with 7-hydroxymitragynine making up a fraction of a percent. But potency and quantity aren&apos;t the same thing. A little 7OH goes a long way, which is exactly why concentrated tablets deserve more respect — not less — than a scoop of powder.</p><blockquote>The more potent the format, the smaller your starting step should be. Potency is a reason to slow down, never to speed up.</blockquote><h2>Why we standardize and test every batch</h2><p>Because 7OH is so active, small variations matter. That&apos;s the entire reason we produce in a controlled facility and put each batch through an independent lab: so the number on the label is the number in the tablet. When you can see the alkaloid content, you can make a real decision instead of a hopeful guess.</p><ul><li><strong>Known content</strong> — every batch is quantified before it ships.</li><li><strong>No spiking</strong> — we don&apos;t lace products with mystery additives.</li><li><strong>Matched paperwork</strong> — the COA you read is the batch you receive.</li></ul><h2>What this means for how you use it</h2><p>If you&apos;re coming from raw leaf, do not assume your usual amount translates. Start at the lowest available step, wait a full 45 minutes, and judge from there. Keep rest days. Don&apos;t combine it with alcohol or other sedatives. And if any of this feels like it&apos;s slipping out of your control, that&apos;s a signal worth taking seriously — there&apos;s a support line on our contact page, no judgment attached.</p><div class="callout"><strong>Not medical advice.</strong> This article is general information, not a recommendation. 7OH products are sold for laboratory and research use and aren&apos;t approved to treat any condition. Talk to a healthcare professional about your situation.</div>`;
 
 export default function ArticlePage({ params }: { params: { slug: string } }) {
-  const post = POSTS.find(p => p.id === params.slug);
-  if (!post) notFound();
+  const [post, setPost] = useState<Post | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const more = POSTS.filter(p => p.id !== post.id).slice(0, 3);
+  useEffect(() => {
+    fetch(`/api/blog/${params.slug}`)
+      .then(r => r.json())
+      .then(d => {
+        setPost(d.post ?? null);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [params.slug]);
 
-  const isMainArticle = post.id === 'what-is-7oh';
+  if (loading) {
+    return (
+      <div className="rise wrap" style={{ padding: '80px 32px', textAlign: 'center', color: 'var(--ink-3)' }}>
+        Loading…
+      </div>
+    );
+  }
+
+  if (!post) return notFound();
+
+  const body = post.body || (post.id === 'what-is-7oh' ? WHAT_IS_7OH_BODY : '<p>This article is coming soon. Check back for the full piece, or subscribe to our newsletter to be notified when new articles go live.</p><div class="callout"><strong>Research use only.</strong> Content on this site is for informational purposes and does not constitute medical advice.</div>');
+  const more = STATIC_POSTS.filter(p => p.id !== post.id).slice(0, 3);
 
   return (
     <div className="rise">
@@ -52,47 +65,11 @@ export default function ArticlePage({ params }: { params: { slug: string } }) {
         </div>
       </div>
 
-      {isMainArticle ? (
-        <div className="wrap article-body" style={{ maxWidth: 680, padding: '0 32px' }}>
-          <p>
-            You&apos;ve probably seen &ldquo;7OH&rdquo; on labels and in forum threads, usually wrapped in either hype or fear. The truth is more ordinary, and more useful: <strong>7-hydroxymitragynine is one of the alkaloids that occurs naturally in the kratom leaf</strong> — present in small amounts, and considerably more active than the leaf&apos;s primary compound, mitragynine.
-          </p>
-
-          <h2>It&apos;s a minor alkaloid by quantity, a major one by effect</h2>
-          <p>
-            Raw kratom leaf is mostly mitragynine, with 7-hydroxymitragynine making up a fraction of a percent. But potency and quantity aren&apos;t the same thing. A little 7OH goes a long way, which is exactly why concentrated tablets deserve more respect — not less — than a scoop of powder.
-          </p>
-          <blockquote>The more potent the format, the smaller your starting step should be. Potency is a reason to slow down, never to speed up.</blockquote>
-
-          <h2>Why we standardize and test every batch</h2>
-          <p>
-            Because 7OH is so active, small variations matter. That&apos;s the entire reason we produce in a controlled facility and put each batch through an independent lab: so the number on the label is the number in the tablet. When you can see the alkaloid content, you can make a real decision instead of a hopeful guess.
-          </p>
-          <ul>
-            <li><strong>Known content</strong> — every batch is quantified before it ships.</li>
-            <li><strong>No spiking</strong> — we don&apos;t lace products with mystery additives.</li>
-            <li><strong>Matched paperwork</strong> — the COA you read is the batch you receive.</li>
-          </ul>
-
-          <h2>What this means for how you use it</h2>
-          <p>
-            If you&apos;re coming from raw leaf, do not assume your usual amount translates. Start at the lowest available step, wait a full 45 minutes, and judge from there. Keep rest days. Don&apos;t combine it with alcohol or other sedatives. And if any of this feels like it&apos;s slipping out of your control, that&apos;s a signal worth taking seriously — there&apos;s a support line on our contact page, no judgment attached.
-          </p>
-
-          <div className="callout">
-            <strong>Not medical advice.</strong> This article is general information, not a recommendation. 7OH products are sold for laboratory and research use and aren&apos;t approved to treat any condition. Talk to a healthcare professional about your situation.
-          </div>
-
-          <p>The name on our door is a wink, but the way we handle the compound isn&apos;t. Potent things deserve careful hands — ours, and yours.</p>
-        </div>
-      ) : (
-        <div className="wrap article-body" style={{ maxWidth: 680, padding: '0 32px' }}>
-          <p>This article is coming soon. Check back for the full piece, or subscribe to our newsletter to be notified when new articles go live.</p>
-          <div className="callout">
-            <strong>Research use only.</strong> Content on this site is for informational purposes and does not constitute medical advice.
-          </div>
-        </div>
-      )}
+      <div
+        className="wrap article-body"
+        style={{ maxWidth: 680, padding: '0 32px' }}
+        dangerouslySetInnerHTML={{ __html: body }}
+      />
 
       {/* More articles */}
       <section className="wrap" style={{ padding: '60px 32px 0' }}>
