@@ -25,11 +25,14 @@ const MORE_LINKS = [
 export default function Header() {
   const pathname = usePathname();
   const cartCount = useCart(s => s.cartCount());
+  const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setMounted(true); }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => setUserEmail(session?.user?.email ?? null));
@@ -235,7 +238,7 @@ export default function Header() {
                 <path d="M16 10a4 4 0 01-8 0"/>
               </svg>
               Cart
-              {cartCount > 0 && (
+              {mounted && cartCount > 0 && (
                 <span style={{
                   position: 'absolute', top: -6, right: -6,
                   width: 20, height: 20,

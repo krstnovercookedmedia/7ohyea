@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import AnimateIn from '@/components/AnimateIn';
@@ -71,6 +71,17 @@ function NewsletterSignup() {
 
 export default function HomePage() {
   const featured = PRODUCTS.filter(p => FEATURED_IDS.includes(p.id));
+  const [eyebrow, setEyebrow] = useState('Research-grade · made & shipped in British Columbia');
+  const [headline, setHeadline] = useState('7OH tablets for\nclinical research.');
+  const [subtext, setSubtext] = useState('Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.');
+
+  useEffect(() => {
+    fetch('/api/content').then(r => r.json()).then(d => {
+      if (d.content?.home_eyebrow) setEyebrow(d.content.home_eyebrow);
+      if (d.content?.home_headline) setHeadline(d.content.home_headline);
+      if (d.content?.home_subtext) setSubtext(d.content.home_subtext);
+    }).catch(() => {});
+  }, []);
 
   return (
     <div className="rise">
@@ -80,16 +91,16 @@ export default function HomePage() {
           <div className="grid-hero">
             <div>
               <AnimateIn>
-                <span className="eyebrow" style={{ marginBottom: 22 }}>Research-grade · made &amp; shipped in British Columbia</span>
+                <span className="eyebrow" style={{ marginBottom: 22 }}>{eyebrow}</span>
               </AnimateIn>
               <AnimateIn delay={1}>
                 <h1 className="display" style={{ fontFamily: 'var(--display)', fontSize: 'clamp(3rem, 6vw, 5.5rem)', lineHeight: 1.02, marginBottom: 22 }}>
-                  7OH tablets for<br />clinical research.
+                  {headline.split('\n').map((line, i) => <span key={i}>{line}{i === 0 && headline.includes('\n') && <br />}</span>)}
                 </h1>
               </AnimateIn>
               <AnimateIn delay={2}>
                 <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--ink-2)', maxWidth: 460, marginBottom: 30 }}>
-                  Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.
+                  {subtext}
                 </p>
               </AnimateIn>
               <AnimateIn delay={3}>

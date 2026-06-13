@@ -48,8 +48,8 @@ export default function BlogPage() {
       {/* Featured */}
       <section className="wrap" style={{ padding: '48px 32px 0' }}>
         <Link href={`/blog/${feat.id}`} style={{ textDecoration: 'none' }}>
-          <article className="card product-card-hover" style={{
-            overflow: 'hidden', display: 'grid', gridTemplateColumns: '1.05fr .95fr', cursor: 'pointer',
+          <article className="card product-card-hover grid-blog-featured" style={{
+            overflow: 'hidden', cursor: 'pointer',
             transition: 'box-shadow .25s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
           onMouseEnter={e => {
@@ -84,7 +84,7 @@ export default function BlogPage() {
             <button key={c} className={'chip' + (cat === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
           ))}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 22 }}>
+        <div className="grid-blog-posts">
           {rest.map(p => (
             <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
               <article className="card product-card-hover" style={{

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
@@ -30,9 +30,18 @@ export default function ProductPage() {
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState('about');
   const [added, setAdded] = useState(false);
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const addItem = useCart(s => s.addItem);
 
   const related = PRODUCTS.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
+
+  useEffect(() => {
+    const key = '7oh_recently_viewed';
+    const stored = JSON.parse(localStorage.getItem(key) || '[]') as string[];
+    const updated = [id, ...stored.filter(i => i !== id)].slice(0, 6);
+    localStorage.setItem(key, JSON.stringify(updated));
+    setRecentlyViewed(stored.filter(i => i !== id).slice(0, 4));
+  }, [id]);
 
   const handleAdd = () => {
     addItem(p.id, qty);
@@ -162,6 +171,12 @@ export default function ProductPage() {
                 </svg>
                 Discreet packaging · ships in 1 business day · age verified at delivery
               </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12.5, color: 'var(--ink-3)' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
+                </svg>
+                Flat $12 shipping to any Canadian address
+              </div>
             </div>
 
             {/* Tabs */}
@@ -259,6 +274,22 @@ export default function ProductPage() {
             </div>
           </div>
         )}
+
+        {/* Recently viewed */}
+        {recentlyViewed.length > 0 && (() => {
+          const rvProducts = recentlyViewed.map(rid => PRODUCTS.find(x => x.id === rid)).filter(Boolean);
+          if (!rvProducts.length) return null;
+          return (
+            <div style={{ marginTop: 60 }}>
+              <h2 className="display" style={{ fontSize: 26, marginBottom: 22 }}>Recently viewed</h2>
+              <div className="grid-4col">
+                {rvProducts.map(r => r && (
+                  <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

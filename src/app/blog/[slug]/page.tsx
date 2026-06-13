@@ -74,7 +74,7 @@ export default function ArticlePage({ params }: { params: { slug: string } }) {
       {/* More articles */}
       <section className="wrap" style={{ padding: '60px 32px 0' }}>
         <h2 className="display" style={{ fontSize: 24, marginBottom: 22 }}>Keep reading</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 22 }}>
+        <div className="grid-blog-posts">
           {more.map(p => (
             <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
               <article className="card" style={{ overflow: 'hidden', cursor: 'pointer', transition: 'box-shadow .25s' }}

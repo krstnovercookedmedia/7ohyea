@@ -210,6 +210,12 @@ export default function CartPage() {
                     </div>
                   ))}
                 </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', marginBottom: 16, fontSize: 13, color: 'var(--ink-3)' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
+                  </svg>
+                  <span>Flat <strong>$12 shipping</strong> to any Canadian address — calculated below</span>
+                </div>
                 <button className="btn btn-primary" onClick={() => setStep('checkout')}>
                   Proceed to checkout →
                 </button>

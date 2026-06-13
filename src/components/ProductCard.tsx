@@ -114,12 +114,14 @@ export default function ProductCard({ p, href }: ProductCardProps) {
         {/* Info */}
         <div style={{ padding: '18px 18px 20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
           <div style={{ marginBottom: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-              <Stars value={p.rating} />
-              <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 500 }}>
-                {p.rating}
-              </span>
-            </div>
+            {p.reviews > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <Stars value={p.rating} />
+                <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 500 }}>
+                  {p.rating} ({p.reviews})
+                </span>
+              </div>
+            )}
             <h3 style={{
               fontSize: 15.5,
               fontWeight: 600,

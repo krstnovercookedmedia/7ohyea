@@ -1,7 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { useCart } from '@/lib/cart';
+import { PRODUCTS } from '@/lib/products';
 import type { User } from '@supabase/supabase-js';
 
 interface Order {
@@ -20,6 +23,7 @@ export default function AccountPage() {
   const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const addItem = useCart(s => s.addItem);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -73,7 +77,7 @@ export default function AccountPage() {
                   <p style={{ fontWeight: 700, fontFamily: 'var(--mono)', fontSize: 13, marginBottom: 4 }}>{order.order_number}</p>
                   <p style={{ fontSize: 13, color: 'var(--ink-3)' }}>{new Date(order.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <span style={{
                     padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 600,
                     background: order.payment_status === 'paid' ? 'rgba(47,107,79,0.15)' : 'var(--warn-bg)',
@@ -89,6 +93,18 @@ export default function AccountPage() {
                     {order.fulfillment_status === 'fulfilled' ? 'Shipped' : 'Processing'}
                   </span>
                   <span style={{ fontWeight: 700, fontSize: 16 }}>${order.total.toFixed(2)}</span>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      order.items.forEach(item => {
+                        if (PRODUCTS.find(p => p.id === item.id)) addItem(item.id, item.qty);
+                      });
+                      router.push('/cart');
+                    }}
+                    style={{ fontSize: 12 }}
+                  >
+                    Reorder
+                  </button>
                 </div>
               </div>
               {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (

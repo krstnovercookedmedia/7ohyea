@@ -1,4 +1,13 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
+import { createServiceClient } from '@/lib/supabase';
+
+export const revalidate = 60;
+
+export const metadata: Metadata = {
+  title: 'About Us',
+  description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Lab-tested, transparent, and built for reproducible analytical work.',
+};
 
 const VALUES = [
   { t: 'Research-grade quality', d: 'Superior purity, reliability, and consistency — the qualities accurate testing and analysis depend on.' },
@@ -13,7 +22,26 @@ const STATS = [
   { n: 'Research', l: 'Use only — not for consumption' },
 ];
 
-export default function AboutPage() {
+async function getContent() {
+  try {
+    const sb = createServiceClient();
+    const { data } = await sb.from('site_content').select('key,value');
+    const content: Record<string, string> = {};
+    for (const row of data || []) content[row.key] = row.value;
+    return content;
+  } catch {
+    return {};
+  }
+}
+
+export default async function AboutPage() {
+  const content = await getContent();
+
+  const headline = content.about_headline || 'Premium-grade 7OH for research purposes, supplied from Canada.';
+  const body1 = content.about_body_1 || '7ohyea supplies research-grade 7-hydroxymitragynine (7OH) to teams across Canada for analytical and structured study environments. All materials are intended strictly for research and laboratory purposes — not for human consumption.';
+  const body2 = content.about_body_2 || '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most potent compounds. It is widely studied, but remains under research and is not approved for human consumption or medical use.';
+  const body3 = content.about_body_3 || 'We offer calibrated 15 mg, 30 mg, and 50 mg tablets, plus Mitragynine and high-purity 7OH reference powders, so labs have consistent material for comparative studies, method development, and reproducible alkaloid measurements. All orders are processed and shipped from British Columbia.';
+
   return (
     <div className="rise">
       {/* Hero */}
@@ -21,7 +49,7 @@ export default function AboutPage() {
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
           <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Our story</span>
           <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
-            Premium-grade 7OH for research purposes, supplied from Canada.
+            {headline}
           </h1>
         </div>
       </section>
@@ -29,11 +57,7 @@ export default function AboutPage() {
       <section className="wrap" style={{ padding: '56px 32px 0' }}>
         <div className="grid-2col-about">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {[
-              '7ohyea supplies research-grade 7-hydroxymitragynine (7OH) to teams across Canada for analytical and structured study environments. All materials are intended strictly for research and laboratory purposes — not for human consumption.',
-              '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most potent compounds. It is widely studied, but remains under research and is not approved for human consumption or medical use.',
-              'We offer calibrated 15 mg, 30 mg, and 50 mg tablets, plus Mitragynine and high-purity 7OH reference powders, so labs have consistent material for comparative studies, method development, and reproducible alkaloid measurements. All orders are processed and shipped from British Columbia.',
-            ].map((p, i) => (
+            {[body1, body2, body3].map((p, i) => (
               <p key={i} style={{ fontSize: i === 0 ? 18 : 16, lineHeight: 1.65, color: i === 0 ? 'var(--ink-2)' : 'var(--ink-3)' }}>{p}</p>
             ))}
           </div>

@@ -160,6 +160,7 @@ export default function Footer() {
                 { href: '/contact', label: 'Contact' },
                 { href: '/partner', label: 'Partner program' },
                 { href: '/terms', label: 'Terms & conditions' },
+                { href: '/privacy', label: 'Privacy policy' },
               ].map(({ href, label }) => (
                 <Link key={href} href={href} style={{
                   fontSize: 14.5,
@@ -194,6 +195,7 @@ export default function Footer() {
           </p>
           <div style={{ display: 'flex', gap: 16 }}>
             <Link href="/terms" style={{ fontSize: 12.5, color: '#6b7e72', textDecoration: 'none' }}>Terms</Link>
+            <Link href="/privacy" style={{ fontSize: 12.5, color: '#6b7e72', textDecoration: 'none' }}>Privacy</Link>
             <Link href="/contact" style={{ fontSize: 12.5, color: '#6b7e72', textDecoration: 'none' }}>Contact</Link>
           </div>
         </div>
