@@ -3,7 +3,7 @@ import './globals.css';
 import ClientWrapper from '@/components/ClientWrapper';
 
 export const metadata: Metadata = {
-  title: '7OHYEA — High Potency 7OH Tablets · Made in BC',
+  title: '7OHYEA',
   description: 'Research-grade, lab-tested 7-hydroxymitragynine tablets in calibrated strengths. Ships from British Columbia, Canada.',
 };
 
