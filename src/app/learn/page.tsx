@@ -56,7 +56,7 @@ export default function LearnPage() {
             </h2>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
+          <div className="grid-4col learn-handling-grid" style={{ gap: 12, marginBottom: 16 }}>
             {EDU.dosing.map((d, i) => (
               <div key={i} className="card" style={{
                 padding: '28px 24px',
@@ -249,12 +249,12 @@ export default function LearnPage() {
       <div style={{ height: 80 }} />
 
       <style>{`
-        @media (max-width: 768px) {
-          #sec-dosing > div:nth-child(2) { grid-template-columns: repeat(2, 1fr) !important; }
-        }
         @media (max-width: 640px) {
-          #sec-rules > div:last-child { grid-template-columns: 1fr !important; }
+          #sec-rules > div:last-child { grid-template-columns: 1fr !important; gap: 0 !important; }
           #sec-faq > div:last-child { grid-template-columns: 1fr !important; }
+          #sec-alkaloids > div:last-child > div { grid-template-columns: 80px 1fr !important; gap: 16px !important; }
+          #sec-labs .card > div { grid-template-columns: 1fr !important; }
+          #sec-labs .card > div span:nth-child(n+3) { display: none; }
         }
       `}</style>
     </div>

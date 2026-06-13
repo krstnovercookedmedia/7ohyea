@@ -30,10 +30,9 @@ function NewsletterSignup() {
 
   return (
     <section className="wrap" style={{ padding: '80px 32px' }}>
-      <div className="card" style={{
+      <div className="card grid-2col-newsletter" style={{
         padding: 0, overflow: 'hidden', border: 'none',
         background: 'var(--forest)', color: 'var(--on-accent)',
-        display: 'grid', gridTemplateColumns: '1.15fr .85fr', alignItems: 'stretch',
       }}>
         <div style={{ padding: '48px 48px 50px' }}>
           <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Exclusive offers</span>
@@ -60,7 +59,7 @@ function NewsletterSignup() {
           )}
           <p style={{ fontSize: 12, opacity: .6, marginTop: 16 }}>No spam. Unsubscribe anytime. Research use only.</p>
         </div>
-        <div style={{ position: 'relative', background: 'var(--forest-deep)', display: 'grid', placeItems: 'center' }}>
+        <div className="hide-mobile" style={{ position: 'relative', background: 'var(--forest-deep)', display: 'grid', placeItems: 'center' }}>
           <div className="ph t2" style={{ position: 'absolute', inset: 0, borderRadius: 0, width: '100%', height: '100%' }}>
             <div className="ph-mark"><span>7ohyea</span></div>
           </div>
@@ -78,7 +77,7 @@ export default function HomePage() {
       {/* HERO */}
       <section style={{ position: 'relative', overflow: 'visible' }}>
         <div className="wrap" style={{ paddingTop: 36, paddingBottom: 64 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1.05fr .95fr', gap: 56, alignItems: 'center' }}>
+          <div className="grid-hero">
             <div>
               <AnimateIn>
                 <span className="eyebrow" style={{ marginBottom: 22 }}>Research-grade · made &amp; shipped in British Columbia</span>
@@ -114,7 +113,7 @@ export default function HomePage() {
                 ))}
               </div>
             </div>
-            <div style={{ position: 'relative', marginRight: '-40px' }}>
+            <div className="hide-mobile" style={{ position: 'relative', marginRight: '-40px' }}>
               <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)' }}>
                 <div className="ph-mark"><span>7ohyea</span></div>
                 <span className="ph-label">hero — apothecary still life</span>
@@ -137,7 +136,7 @@ export default function HomePage() {
 
         {/* Reassurance strip */}
         <div style={{ borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
-          <div className="wrap" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          <div className="wrap grid-reassurance">
             {REASSURANCE.map((r, i) => (
               <div key={i} style={{ padding: '22px 22px 22px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
                 <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>{r.k}</div>
@@ -150,7 +149,7 @@ export default function HomePage() {
 
       {/* POSITIONING */}
       <section className="wrap" style={{ padding: '80px 32px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+        <div className="grid-2col-pos">
           <div className="card" style={{ padding: 38, background: 'var(--forest)', color: 'var(--on-accent)', border: 'none' }}>
             <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Research use only</span>
             <h2 className="display" style={{ fontSize: 30, margin: '16px 0 14px', maxWidth: 360 }}>Reference material, not a product for people.</h2>
@@ -188,7 +187,7 @@ export default function HomePage() {
             <Link href="/shop" className="btn btn-ghost">View all products →</Link>
           </div>
         </AnimateIn>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20 }}>
+        <div className="grid-4col">
           {featured.map((p, i) => (
             <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
               <ProductCard p={p} href={`/product/${p.id}`} />
@@ -199,7 +198,7 @@ export default function HomePage() {
 
       {/* DOSING TEASER */}
       <section className="wrap" style={{ padding: '70px 32px 10px' }}>
-        <div className="card" style={{ padding: 0, overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1.1fr' }}>
+        <div className="card grid-2col-dosing" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '46px 44px' }}>
             <span className="eyebrow" style={{ marginBottom: 16 }}>Handling reference</span>
             <h2 className="display" style={{ fontSize: 30, marginBottom: 14 }}>Built for reproducible lab work.</h2>
@@ -208,7 +207,7 @@ export default function HomePage() {
             </p>
             <Link href="/learn" className="btn btn-dark">Read handling &amp; purity notes</Link>
           </div>
-          <div style={{ background: 'var(--sage-tint)', padding: '40px 44px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
+          <div className="hide-mobile" style={{ background: 'var(--sage-tint)', padding: '40px 44px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
             {DOSING.map((d, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 <span className="mono" style={{ width: 64, fontSize: 14, fontWeight: 700, color: 'var(--forest-deep)' }}>{d.range}</span>

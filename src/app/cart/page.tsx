@@ -176,7 +176,7 @@ export default function CartPage() {
           {step === 'cart' ? 'Your cart' : 'Checkout'}
         </h1>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 40, alignItems: 'start' }}>
+        <div className="grid-cart-layout">
           {/* Main */}
           <div>
             {step === 'cart' ? (
@@ -219,12 +219,12 @@ export default function CartPage() {
               <div className="card" style={{ padding: 32 }}>
                 <h2 style={{ fontSize: 20, marginBottom: 22 }}>Shipping information</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <div className="grid-2col-cart">
                     <FormField label="Full name *" value={form.name} onChange={v => setF('name', v)} placeholder="Your name" />
                     <FormField label="Email *" value={form.email} onChange={v => setF('email', v)} placeholder="you@email.com" type="email" />
                   </div>
                   <FormField label="Street address *" value={form.address} onChange={v => setF('address', v)} placeholder="123 Main Street" />
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
+                  <div className="grid-3col-cart">
                     <FormField label="City *" value={form.city} onChange={v => setF('city', v)} placeholder="Nanaimo" />
                     <div>
                       <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Province</label>
@@ -291,7 +291,7 @@ export default function CartPage() {
           </div>
 
           {/* Order summary */}
-          <div className="card" style={{ padding: 24, position: 'sticky', top: 88 }}>
+          <div className="card" style={{ padding: 24, position: 'sticky', top: 88, alignSelf: 'start' }}>
             <h2 style={{ fontSize: 17, marginBottom: 18 }}>Order summary</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>
               {cartProducts.map(({ id, qty, product }) => product && (

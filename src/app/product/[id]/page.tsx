@@ -53,9 +53,9 @@ export default function ProductPage() {
           ← Back to shop
         </Link>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'start', marginTop: 16 }}>
+        <div className="grid-2col-product" style={{ marginTop: 16 }}>
           {/* Gallery */}
-          <div style={{ position: 'sticky', top: 92 }}>
+          <div className="product-sticky" style={{ position: 'sticky', top: 92 }}>
             <div className={`ph ${p.tone}`} style={{ aspectRatio: '1/1', borderRadius: 'var(--r-xl)' }}>
               <div className="ph-mark"><span>7ohyea</span></div>
               <span className="ph-label">{p.form.toLowerCase()}</span>
@@ -252,7 +252,7 @@ export default function ProductPage() {
         {related.length > 0 && (
           <div style={{ marginTop: 70 }}>
             <h2 className="display" style={{ fontSize: 26, marginBottom: 22 }}>Pairs well with</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 22 }}>
+            <div className="grid-3col-related">
               {related.map(r => (
                 <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />
               ))}

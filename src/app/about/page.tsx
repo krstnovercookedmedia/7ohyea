@@ -27,7 +27,7 @@ export default function AboutPage() {
       </section>
 
       <section className="wrap" style={{ padding: '56px 32px 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr .9fr', gap: 48, alignItems: 'center' }}>
+        <div className="grid-2col-about">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {[
               '7ohyea supplies research-grade 7-hydroxymitragynine (7OH) to teams across Canada for analytical and structured study environments. All materials are intended strictly for research and laboratory purposes — not for human consumption.',
@@ -45,7 +45,7 @@ export default function AboutPage() {
       </section>
 
       <section className="wrap" style={{ padding: '60px 32px 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16 }}>
+        <div className="grid-4col-gap16">
           {VALUES.map((v, i) => (
             <div key={i} className="card" style={{ padding: 24, borderTop: '3px solid var(--forest)' }}>
               <h3 style={{ fontSize: 17, marginBottom: 8 }}>{v.t}</h3>
@@ -56,7 +56,7 @@ export default function AboutPage() {
       </section>
 
       <section className="wrap" style={{ padding: '60px 32px 0' }}>
-        <div className="card" style={{ padding: 0, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)' }}>
+        <div className="card grid-3col-stats" style={{ padding: 0, overflow: 'hidden' }}>
           {STATS.map(({ n, l }, i) => (
             <div key={i} style={{ padding: '34px 28px', borderLeft: i ? '1px solid var(--line-2)' : 'none' }}>
               <div className="display" style={{ fontSize: 32, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
