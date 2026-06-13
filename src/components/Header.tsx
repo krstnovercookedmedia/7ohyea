@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
+import { supabase } from '@/lib/supabase';
 
 const NAV_LINKS = [
   { href: '/shop', label: 'Shop' },
@@ -27,7 +28,14 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => setUserEmail(session?.user?.email ?? null));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => { setUserEmail((session as { user?: { email?: string } } | null)?.user?.email ?? null); });
+    return () => subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -173,27 +181,40 @@ export default function Header() {
               19+ only
             </span>
 
-            {/* Sign in */}
-            <Link href="/account/login" style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              padding: '9px 16px',
-              borderRadius: 'var(--r-pill)',
-              border: '1px solid var(--line)',
-              color: 'var(--ink-2)',
-              fontSize: 14,
-              fontWeight: 500,
-              textDecoration: 'none',
-              transition: 'border-color .15s, color .15s',
-            }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--forest)'; e.currentTarget.style.color = 'var(--forest)'; }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--line)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-              </svg>
-              Sign in
-            </Link>
+            {/* Sign in / Account */}
+            {userEmail ? (
+              <Link href="/account" style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                padding: '9px 16px', borderRadius: 'var(--r-pill)',
+                border: '1px solid var(--line)', color: 'var(--ink-2)',
+                fontSize: 14, fontWeight: 500, textDecoration: 'none',
+                transition: 'border-color .15s, color .15s',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--forest)'; e.currentTarget.style.color = 'var(--forest)'; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--line)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                </svg>
+                My account
+              </Link>
+            ) : (
+              <Link href="/account/login" style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                padding: '9px 16px', borderRadius: 'var(--r-pill)',
+                border: '1px solid var(--line)', color: 'var(--ink-2)',
+                fontSize: 14, fontWeight: 500, textDecoration: 'none',
+                transition: 'border-color .15s, color .15s',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--forest)'; e.currentTarget.style.color = 'var(--forest)'; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--line)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                </svg>
+                Sign in
+              </Link>
+            )}
 
             {/* Cart */}
             <Link href="/cart" style={{

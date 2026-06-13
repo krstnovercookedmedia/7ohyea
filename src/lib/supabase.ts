@@ -13,12 +13,19 @@ export function getSupabase(): SupabaseClient {
   return _supabase;
 }
 
-// Named export for convenience — matches existing usage pattern
+// Full client export — use this everywhere
 export const supabase = {
   from: (table: string) => getSupabase().from(table),
   auth: {
     getUser: () => getSupabase().auth.getUser(),
+    getSession: () => getSupabase().auth.getSession(),
     signOut: () => getSupabase().auth.signOut(),
+    signInWithPassword: (creds: { email: string; password: string }) =>
+      getSupabase().auth.signInWithPassword(creds),
+    signUp: (creds: { email: string; password: string; options?: object }) =>
+      getSupabase().auth.signUp(creds),
+    onAuthStateChange: (cb: (event: string, session: unknown) => void) =>
+      getSupabase().auth.onAuthStateChange(cb as Parameters<SupabaseClient['auth']['onAuthStateChange']>[0]),
   },
 };
 
