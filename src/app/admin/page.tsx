@@ -24,13 +24,13 @@ interface DbPost {
   excerpt: string; body: string; featured: boolean; published: boolean; sort_order: number;
 }
 
-const ADMIN_KEY = '7ohyea-admin';
-const ADMIN_PW  = '7ohyea-admin';
-
 // ── Helpers ────────────────────────────────────────────────────────────────
 
+// adminKey is the password typed by the user — sent as x-admin-key header,
+// validated server-side against process.env.ADMIN_PASSWORD. Never hardcoded.
+let _adminKey = '';
 const aFetch = (url: string, init: RequestInit = {}) =>
-  fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'x-admin-key': ADMIN_KEY, ...(init.headers as object) } });
+  fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'x-admin-key': _adminKey, ...(init.headers as object) } });
 
 function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
   const MAP: Record<string, { bg: string; color: string }> = {
@@ -516,20 +516,38 @@ export default function AdminPage() {
   const [authed, setAuthed] = useState(false);
   const [pw, setPw] = useState('');
   const [pwError, setPwError] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
   const [tab, setTab] = useState<Tab>('orders');
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
-    try { if (sessionStorage.getItem('7oh_admin') === '1') setAuthed(true); } catch {}
+    try {
+      const saved = sessionStorage.getItem('7oh_admin_key');
+      if (saved) { _adminKey = saved; setAuthed(true); }
+    } catch {}
   }, []);
 
-  const handleLogin = () => {
-    if (pw === ADMIN_PW) {
-      try { sessionStorage.setItem('7oh_admin', '1'); } catch {}
-      setAuthed(true);
-    } else {
-      setPwError('Incorrect password.');
+  const handleLogin = async () => {
+    if (!pw || loggingIn) return;
+    setLoggingIn(true);
+    setPwError('');
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw }),
+      });
+      if (res.ok) {
+        _adminKey = pw;
+        try { sessionStorage.setItem('7oh_admin_key', pw); } catch {}
+        setAuthed(true);
+      } else {
+        setPwError('Incorrect password.');
+      }
+    } catch {
+      setPwError('Could not connect. Try again.');
     }
+    setLoggingIn(false);
   };
 
   if (!authed) {
@@ -554,7 +572,7 @@ export default function AdminPage() {
                 style={{ width: '100%', padding: '12px 16px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
             </label>
             {pwError && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>{pwError}</p>}
-            <button className="btn btn-primary btn-block" onClick={handleLogin}>Sign in</button>
+            <button className="btn btn-primary btn-block" onClick={handleLogin} disabled={loggingIn}>{loggingIn ? 'Checking…' : 'Sign in'}</button>
           </div>
         </div>
       </div>
@@ -580,7 +598,7 @@ export default function AdminPage() {
           <div style={{ display: 'flex', gap: 8 }}>
             <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13 }}>View site ↗</a>
             <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13 }}
-              onClick={() => { try { sessionStorage.removeItem('7oh_admin'); } catch {} setAuthed(false); }}>
+              onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); } catch {} setAuthed(false); }}>
               Sign out
             </button>
           </div>
