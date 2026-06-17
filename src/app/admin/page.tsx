@@ -443,6 +443,51 @@ function BlogSection() {
   );
 }
 
+// ── Subscribers Section ────────────────────────────────────────────────────
+
+function SubscribersSection() {
+  const [subscribers, setSubscribers] = useState<{ id: string; email: string; created_at: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    aFetch('/api/subscribe').then(r => r.json()).then(d => {
+      setSubscribers(d.subscribers || []);
+      setLoading(false);
+    });
+  }, []);
+
+  const copyAll = () => {
+    const emails = subscribers.map(s => s.email).join('\n');
+    navigator.clipboard.writeText(emails).catch(() => {});
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <h2 style={{ fontSize: 20 }}>Newsletter subscribers <span style={{ fontSize: 14, color: 'var(--ink-3)', fontWeight: 400 }}>({subscribers.length})</span></h2>
+        {subscribers.length > 0 && (
+          <button className="btn btn-ghost btn-sm" onClick={copyAll}>Copy all emails</button>
+        )}
+      </div>
+      {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : subscribers.length === 0 ? (
+        <div className="card" style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No subscribers yet.</div>
+      ) : (
+        <div className="card" style={{ overflow: 'hidden' }}>
+          <div style={{ padding: '10px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', display: 'grid', gridTemplateColumns: '1fr auto', gap: 12 }}>
+            <span>Email</span><span>Date</span>
+          </div>
+          {subscribers.map((s, i) => (
+            <div key={s.id} style={{ display: 'grid', gridTemplateColumns: '1fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13.5, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+              <span>{s.email}</span>
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{new Date(s.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Content Section ────────────────────────────────────────────────────────
 
 const CONTENT_LABELS: Record<string, string> = {
@@ -510,7 +555,7 @@ function ContentSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'orders' | 'products' | 'blog' | 'content';
+type Tab = 'orders' | 'products' | 'blog' | 'content' | 'subscribers';
 
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false);
@@ -562,10 +607,11 @@ export default function AdminPage() {
   }
 
   const TABS: { id: Tab; label: string; badge?: number }[] = [
-    { id: 'orders',   label: 'Orders', badge: pendingCount || undefined },
-    { id: 'products', label: 'Products' },
-    { id: 'blog',     label: 'Blog' },
-    { id: 'content',  label: 'Page content' },
+    { id: 'orders',      label: 'Orders', badge: pendingCount || undefined },
+    { id: 'products',    label: 'Products' },
+    { id: 'blog',        label: 'Blog' },
+    { id: 'content',     label: 'Page content' },
+    { id: 'subscribers', label: 'Subscribers' },
   ];
 
   return (
@@ -603,10 +649,11 @@ export default function AdminPage() {
 
       {/* Content */}
       <div className="wrap" style={{ padding: '32px 32px 80px' }}>
-        {tab === 'orders'   && <OrdersSection />}
-        {tab === 'products' && <ProductsSection />}
-        {tab === 'blog'     && <BlogSection />}
-        {tab === 'content'  && <ContentSection />}
+        {tab === 'orders'      && <OrdersSection />}
+        {tab === 'products'    && <ProductsSection />}
+        {tab === 'blog'        && <BlogSection />}
+        {tab === 'content'     && <ContentSection />}
+        {tab === 'subscribers' && <SubscribersSection />}
       </div>
     </div>
   );

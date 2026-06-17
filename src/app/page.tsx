@@ -23,9 +23,23 @@ const DOSING = [
 function NewsletterSignup() {
   const [email, setEmail] = useState('');
   const [done, setDone] = useState(false);
-  const submit = (e: React.FormEvent) => {
+  const [loading, setLoading] = useState(false);
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) setDone(true);
+    if (!email.trim() || loading) return;
+    setLoading(true);
+    try {
+      await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      setDone(true);
+    } catch {
+      setDone(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -54,7 +68,7 @@ function NewsletterSignup() {
                 placeholder="Enter your email here"
                 style={{ flex: 1, minWidth: 220, padding: '14px 18px', fontFamily: 'var(--sans)', fontSize: 15, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.14)', color: 'var(--on-accent)', outline: 'none' }}
               />
-              <button type="submit" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Subscribe now</button>
+              <button type="submit" disabled={loading} className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700, opacity: loading ? 0.7 : 1 }}>{loading ? 'Subscribing…' : 'Subscribe now'}</button>
             </form>
           )}
           <p style={{ fontSize: 12, opacity: .6, marginTop: 16 }}>No spam. Unsubscribe anytime. Research use only.</p>
