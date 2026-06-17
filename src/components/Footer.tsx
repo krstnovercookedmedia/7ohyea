@@ -9,11 +9,7 @@ export default function Footer() {
       marginTop: 80,
     }}>
       <div className="wrap" style={{ padding: '64px 32px 0' }}>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: '1.4fr 1fr 1fr 1fr',
-          gap: 48,
-        }}>
+        <div className="grid-footer">
           {/* Brand column */}
           <div>
             <Link href="/" style={{ display: 'inline-block', textDecoration: 'none', marginBottom: 20 }}>
