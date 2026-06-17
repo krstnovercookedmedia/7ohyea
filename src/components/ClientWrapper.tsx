@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import AgeGate from './AgeGate';
 import Header from './Header';
 import Footer from './Footer';
@@ -25,24 +26,14 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
         background: 'var(--forest-darker)',
         display: 'grid', placeItems: 'center',
       }}>
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: 10,
-        }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: '50%',
-            background: 'var(--forest)',
-            display: 'grid', placeItems: 'center',
-          }}>
-            <div style={{
-              width: 8, height: 8, borderRadius: '50%',
-              background: 'var(--paper)',
-            }} />
-          </div>
-          <span className="display" style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>
-            <span style={{ color: '#7fb89a' }}>7OH</span>
-            <span style={{ color: 'var(--paper)' }}>YEA</span>
-          </span>
-        </div>
+        <Image
+          src="/logo.png"
+          alt="7OHYEA"
+          width={64}
+          height={64}
+          style={{ objectFit: 'contain', filter: 'invert(1)', opacity: 0.9 }}
+          priority
+        />
       </div>
     );
   }
