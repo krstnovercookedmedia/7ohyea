@@ -184,7 +184,7 @@ export default function CartPage() {
                 {/* Cart items */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>
                   {cartProducts.map(({ id, qty, product }) => product && (
-                    <div key={id} className="card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 18 }}>
+                    <div key={id} className="card cart-item-row" style={{ padding: '16px 20px' }}>
                       <div className={`ph ${product.tone}`} style={{ width: 72, height: 72, borderRadius: 'var(--r)', flexShrink: 0 }}>
                         <div className="ph-mark"><span style={{ fontSize: 9 }}>7OH</span></div>
                       </div>
@@ -192,7 +192,7 @@ export default function CartPage() {
                         <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 3 }}>{product.name}</h3>
                         <p style={{ fontSize: 13, color: 'var(--ink-3)' }}>{product.sub}</p>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div className="cart-item-controls">
                         <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
                           <button onClick={() => setQty(id, qty - 1)} style={{ padding: '8px 13px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
                           <span className="tnum" style={{ width: 24, textAlign: 'center', fontWeight: 600, fontSize: 14 }}>{qty}</span>

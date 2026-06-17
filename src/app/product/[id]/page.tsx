@@ -69,7 +69,7 @@ export default function ProductPage() {
               <div className="ph-mark"><span>7ohyea</span></div>
               <span className="ph-label">{p.form.toLowerCase()}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginTop: 12 }}>
+            <div className="grid-product-thumbs">
               {['front', 'back · label', 'texture', 'COA scan'].map((l, i) => (
                 <div key={i} className={`ph ${p.tone}`} style={{
                   aspectRatio: '1/1',
@@ -126,7 +126,7 @@ export default function ProductPage() {
             <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--ink-2)', marginBottom: 24 }}>{p.blurb}</p>
 
             {/* Spec strip */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 0, border: '1px solid var(--line)', borderRadius: 'var(--r)', overflow: 'hidden', marginBottom: 26 }}>
+            <div className="grid-spec-strip">
               {[['7OH / tablet', p.mg], ['Purity', p.purity], ['Count', p.count]].map(([k, val], i) => (
                 <div key={k} style={{ padding: '14px 16px', borderLeft: i ? '1px solid var(--line)' : 'none', background: 'var(--card)' }}>
                   <div className="mono" style={{ fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 4 }}>{k}</div>

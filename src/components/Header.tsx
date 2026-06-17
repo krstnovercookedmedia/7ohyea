@@ -180,44 +180,46 @@ export default function Header() {
               19+ only
             </span>
 
-            <span className="chip" style={{ padding: '5px 12px', fontSize: 12 }}>
+            <span className="chip hide-mobile" style={{ padding: '5px 12px', fontSize: 12 }}>
               19+ only
             </span>
 
-            {/* Sign in / Account */}
-            {userEmail ? (
-              <Link href="/account" style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '9px 16px', borderRadius: 'var(--r-pill)',
-                border: '1px solid var(--line)', color: 'var(--ink-2)',
-                fontSize: 14, fontWeight: 500, textDecoration: 'none',
-                transition: 'border-color .15s, color .15s',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--forest)'; e.currentTarget.style.color = 'var(--forest)'; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--line)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
-                </svg>
-                My account
-              </Link>
-            ) : (
-              <Link href="/account/login" style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '9px 16px', borderRadius: 'var(--r-pill)',
-                border: '1px solid var(--line)', color: 'var(--ink-2)',
-                fontSize: 14, fontWeight: 500, textDecoration: 'none',
-                transition: 'border-color .15s, color .15s',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--forest)'; e.currentTarget.style.color = 'var(--forest)'; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--line)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
-                </svg>
-                Sign in
-              </Link>
-            )}
+            {/* Sign in / Account — hidden on mobile (available in mobile nav) */}
+            <div className="hide-mobile">
+              {userEmail ? (
+                <Link href="/account" style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6,
+                  padding: '9px 16px', borderRadius: 'var(--r-pill)',
+                  border: '1px solid var(--line)', color: 'var(--ink-2)',
+                  fontSize: 14, fontWeight: 500, textDecoration: 'none',
+                  transition: 'border-color .15s, color .15s',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--forest)'; e.currentTarget.style.color = 'var(--forest)'; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--line)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                  </svg>
+                  My account
+                </Link>
+              ) : (
+                <Link href="/account/login" style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6,
+                  padding: '9px 16px', borderRadius: 'var(--r-pill)',
+                  border: '1px solid var(--line)', color: 'var(--ink-2)',
+                  fontSize: 14, fontWeight: 500, textDecoration: 'none',
+                  transition: 'border-color .15s, color .15s',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--forest)'; e.currentTarget.style.color = 'var(--forest)'; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--line)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                  </svg>
+                  Sign in
+                </Link>
+              )}
+            </div>
 
             {/* Cart */}
             <Link href="/cart" style={{
@@ -306,6 +308,11 @@ export default function Header() {
               </Link>
             ))}
             <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {userEmail ? (
+                <Link href="/account" className="btn btn-ghost btn-block">My account</Link>
+              ) : (
+                <Link href="/account/login" className="btn btn-ghost btn-block">Sign in</Link>
+              )}
               <Link href="/cart" className="btn btn-primary btn-block">
                 Cart {cartCount > 0 && `(${cartCount})`}
               </Link>
