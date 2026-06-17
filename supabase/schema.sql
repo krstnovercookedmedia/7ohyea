@@ -3,19 +3,6 @@
 -- Run this in the SQL Editor at supabase.com
 -- ============================================================
 
--- Subscribers table (newsletter)
-CREATE TABLE IF NOT EXISTS public.subscribers (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  email TEXT NOT NULL UNIQUE,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-ALTER TABLE public.subscribers ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Service role full access" ON public.subscribers
-  USING (auth.role() = 'service_role')
-  WITH CHECK (auth.role() = 'service_role');
-
 -- Orders table
 CREATE TABLE IF NOT EXISTS public.orders (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
