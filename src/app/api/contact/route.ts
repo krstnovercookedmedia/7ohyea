@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     }
 
     await sendEmail(
-      process.env.ADMIN_EMAIL || '7ohyea@gmail.com',
+      process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
       `New ${body.type || 'contact'} inquiry from ${body.name}`,
       `<h2>New ${body.type || 'contact'} inquiry</h2><p><strong>From:</strong> ${body.name} (${body.email})</p><p><strong>Subject:</strong> ${body.subject || '—'}</p><p><strong>Message:</strong></p><p>${body.message}</p>`,
     );

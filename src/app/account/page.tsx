@@ -109,7 +109,7 @@ export default function AccountPage() {
               </div>
               {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
                 <div style={{ marginTop: 16, padding: '12px 16px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)' }}>
-                  Send e-Transfer to <strong>7ohyea@gmail.com</strong> — use <strong>{order.order_number}</strong> as the message.
+                  Send e-Transfer to <strong>marketing7ohyea@gmail.com</strong> — use <strong>{order.order_number}</strong> as the message.
                 </div>
               )}
             </div>

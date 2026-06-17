@@ -37,10 +37,10 @@ export async function POST(req: NextRequest) {
     await sendEmail(
       body.email,
       `Your 7OHYEA order is confirmed — ${orderNumber}`,
-      `<h2>Order confirmed: ${orderNumber}</h2><p>Hi ${body.name},</p><p>We've received your order.</p><ul>${itemsHtml}</ul><p><strong>Total: $${body.total.toFixed(2)} CAD</strong></p><hr/><h3>Complete your e-Transfer</h3><ul><li><strong>Send to:</strong> 7ohyea@gmail.com</li><li><strong>Amount:</strong> $${body.total.toFixed(2)} CAD</li><li><strong>Message:</strong> ${orderNumber}</li></ul><p style="font-size:12px;color:#999">7OHYEA — for laboratory and research use only.</p>`,
+      `<h2>Order confirmed: ${orderNumber}</h2><p>Hi ${body.name},</p><p>We've received your order.</p><ul>${itemsHtml}</ul><p><strong>Total: $${body.total.toFixed(2)} CAD</strong></p><hr/><h3>Complete your e-Transfer</h3><ul><li><strong>Send to:</strong> marketing7ohyea@gmail.com</li><li><strong>Amount:</strong> $${body.total.toFixed(2)} CAD</li><li><strong>Message:</strong> ${orderNumber}</li></ul><p style="font-size:12px;color:#999">7OHYEA — for laboratory and research use only.</p>`,
     );
     await sendEmail(
-      process.env.ADMIN_EMAIL || '7ohyea@gmail.com',
+      process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
       `New order: ${orderNumber} — $${body.total.toFixed(2)}`,
       `<h2>New order</h2><p><strong>${orderNumber}</strong> — ${body.name} (${body.email}) — $${body.total.toFixed(2)}</p><ul>${itemsHtml}</ul>`,
     );

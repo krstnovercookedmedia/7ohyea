@@ -71,9 +71,9 @@ export default function WholesalePage() {
         <div className="card" style={{ padding: '26px 30px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap', background: 'var(--sage-tint)', border: 'none' }}>
           <div>
             <div className="mono" style={{ fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--forest-deep)', marginBottom: 6 }}>For bulk purchasing options, contact</div>
-            <a href="mailto:7ohyea@gmail.com" className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--forest-deep)', textDecoration: 'none' }}>7ohyea@gmail.com</a>
+            <a href="mailto:marketing7ohyea@gmail.com" className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--forest-deep)', textDecoration: 'none' }}>marketing7ohyea@gmail.com</a>
           </div>
-          <a className="btn btn-primary" href="mailto:7ohyea@gmail.com?subject=Wholesale%20inquiry">Email us</a>
+          <a className="btn btn-primary" href="mailto:marketing7ohyea@gmail.com?subject=Wholesale%20inquiry">Email us</a>
         </div>
       </section>
 

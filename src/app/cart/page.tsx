@@ -121,7 +121,7 @@ export default function CartPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ padding: '14px 18px', background: 'rgba(255,255,255,.1)', borderRadius: 'var(--r-sm)' }}>
                 <div style={{ fontSize: 12, color: 'var(--sage-soft)', marginBottom: 4, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Send to</div>
-                <div className="display" style={{ fontSize: 22, fontWeight: 700 }}>7ohyea@gmail.com</div>
+                <div className="display" style={{ fontSize: 22, fontWeight: 700 }}>marketing7ohyea@gmail.com</div>
               </div>
               <div style={{ padding: '14px 18px', background: 'rgba(255,255,255,.1)', borderRadius: 'var(--r-sm)' }}>
                 <div style={{ fontSize: 12, color: 'var(--sage-soft)', marginBottom: 4, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Amount</div>
@@ -250,7 +250,7 @@ export default function CartPage() {
                     <h2 style={{ fontSize: 20, marginBottom: 16 }}>Payment method</h2>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       {([
-                        { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: 'Send to 7ohyea@gmail.com after placing order', icon: '🏦' },
+                        { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: 'Send to marketing7ohyea@gmail.com after placing order', icon: '🏦' },
                         { id: 'card' as PaymentMethod, label: 'Credit card', sub: 'Visa, Mastercard, Amex — via Stripe', icon: '💳' },
                         { id: 'debit' as PaymentMethod, label: 'Debit card', sub: 'Interac debit via Stripe', icon: '💳' },
                       ] as const).map(method => (
