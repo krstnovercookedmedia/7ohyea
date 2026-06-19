@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import { SkeletonArticle } from '@/components/Skeleton';
 
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; body?: string };
 
@@ -31,13 +33,7 @@ export default function ArticlePage({ params }: { params: { slug: string } }) {
       .catch(() => setLoading(false));
   }, [params.slug]);
 
-  if (loading) {
-    return (
-      <div className="rise wrap" style={{ padding: '80px 32px', textAlign: 'center', color: 'var(--ink-3)' }}>
-        Loading…
-      </div>
-    );
-  }
+  if (loading) return <div className="rise"><SkeletonArticle /></div>;
 
   if (!post) return notFound();
 
@@ -45,6 +41,7 @@ export default function ArticlePage({ params }: { params: { slug: string } }) {
   const more = STATIC_POSTS.filter(p => p.id !== post.id).slice(0, 3);
 
   return (
+    <ErrorBoundary>
     <div className="rise">
       <article className="wrap" style={{ maxWidth: 760, padding: '32px 32px 0' }}>
         <Link href="/blog" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 24, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -94,5 +91,6 @@ export default function ArticlePage({ params }: { params: { slug: string } }) {
         </div>
       </section>
     </div>
+    </ErrorBoundary>
   );
 }

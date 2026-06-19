@@ -448,6 +448,20 @@ img { display: block; max-width: 100%; }
   .grid-spec-strip > div:first-child { border-top: none; }
 }
 
+/* ================================================================
+   SKELETON LOADING
+   ================================================================ */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+.skeleton {
+  background: var(--line);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+  display: block;
+}
+
 /* Next.js app shell */
 .app-shell { display: flex; flex-direction: column; min-height: 100vh; }
 .main-content { flex: 1; }

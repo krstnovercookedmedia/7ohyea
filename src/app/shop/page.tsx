@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import ProductCard from '@/components/ProductCard';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import { SkeletonProductCard } from '@/components/Skeleton';
 import { PRODUCTS, CATEGORIES } from '@/lib/products';
 import type { Product } from '@/lib/products';
 
@@ -19,12 +21,15 @@ export default function ShopPage() {
   const [sort, setSort] = useState('featured');
   const [search, setSearch] = useState('');
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     fetch('/api/products')
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setProducts(d.products); })
-      .catch(() => {});
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }, []);
 
   const q = search.toLowerCase();
@@ -122,27 +127,37 @@ export default function ShopPage() {
         </div>
 
         {/* Grid */}
-        {list.length ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22, gridAutoFlow: 'dense' }}>
-            {list.map((p: Product, i: number) => (
-              <div key={p.id} className={i === 0 ? 'product-card-featured' : undefined}>
-                <ProductCard p={p} href={`/product/${p.id}`} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
-            No products match those filters.
-            <div style={{ marginTop: 14 }}>
-              <button
-                className="btn btn-ghost btn-sm"
-                onClick={() => { setCat('all'); setStrength('all'); setSearch(''); }}
-              >
-                Clear filters
-              </button>
+        <ErrorBoundary>
+          {loading ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22 }}>
+              {Array.from({ length: 6 }).map((_, i) => <SkeletonProductCard key={i} />)}
             </div>
-          </div>
-        )}
+          ) : error ? (
+            <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
+              <p style={{ marginBottom: 14 }}>Could not load products. Showing defaults.</p>
+            </div>
+          ) : list.length ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22, gridAutoFlow: 'dense' }}>
+              {list.map((p: Product, i: number) => (
+                <div key={p.id} className={i === 0 ? 'product-card-featured' : undefined}>
+                  <ProductCard p={p} href={`/product/${p.id}`} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
+              No products match those filters.
+              <div style={{ marginTop: 14 }}>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => { setCat('all'); setStrength('all'); setSearch(''); }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            </div>
+          )}
+        </ErrorBoundary>
       </section>
     </div>
   );

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
 
 interface Order {
@@ -44,12 +46,21 @@ export default function AccountPage() {
   };
 
   if (loading) return (
-    <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <p style={{ color: 'var(--ink-3)' }}>Loading…</p>
+    <div className="wrap" style={{ padding: '60px 32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 48 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <SkeletonOrderRow />
+          <div style={{ width: 200, height: 36 }} className="skeleton" />
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {Array.from({ length: 3 }).map((_, i) => <SkeletonOrderRow key={i} />)}
+      </div>
     </div>
   );
 
   return (
+    <ErrorBoundary>
     <div className="wrap" style={{ padding: '60px 32px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 48, flexWrap: 'wrap', gap: 16 }}>
         <div>
@@ -117,5 +128,6 @@ export default function AccountPage() {
         </div>
       )}
     </div>
+    </ErrorBoundary>
   );
 }

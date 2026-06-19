@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import { SkeletonBlogCard } from '@/components/Skeleton';
 
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean };
 
@@ -19,12 +21,14 @@ const CATS = ['All', 'Science', 'Responsible use', 'Transparency', 'Wellness', '
 export default function BlogPage() {
   const [cat, setCat] = useState('All');
   const [posts, setPosts] = useState<Post[]>(STATIC_POSTS);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch('/api/blog')
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.posts?.length) setPosts(d.posts); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const feat = posts.find(p => p.featured) ?? posts[0];
@@ -84,8 +88,9 @@ export default function BlogPage() {
             <button key={c} className={'chip' + (cat === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
           ))}
         </div>
+        <ErrorBoundary>
         <div className="grid-blog-posts">
-          {rest.map(p => (
+          {loading ? Array.from({ length: 5 }).map((_, i) => <SkeletonBlogCard key={i} />) : rest.map(p => (
             <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
               <article className="card product-card-hover" style={{
                 overflow: 'hidden', cursor: 'pointer', display: 'flex', flexDirection: 'column',
@@ -108,6 +113,7 @@ export default function BlogPage() {
             </Link>
           ))}
         </div>
+        </ErrorBoundary>
       </section>
 
       {/* Newsletter */}
