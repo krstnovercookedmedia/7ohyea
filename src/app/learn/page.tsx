@@ -158,31 +158,34 @@ export default function LearnPage() {
           <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
             The number on your packaging always matches a report here.
           </p>
-          <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{
-              display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr 1fr .8fr',
-              padding: '14px 22px', background: 'var(--paper-2)',
-              fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-4)',
-            }}>
-              <span>Batch</span><span>Product</span><span>Purity</span><span>Metals</span><span>Microbial</span><span></span>
-            </div>
-            {EDU.coa.map((row, i) => (
-              <div key={i} style={{
+          <div style={{ overflowX: 'auto', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
+            <div style={{ minWidth: 540 }}>
+              <div style={{
                 display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr 1fr .8fr',
-                padding: '18px 22px', borderTop: '1px solid var(--line-2)', fontSize: 14, alignItems: 'center',
+                padding: '14px 22px', background: 'var(--paper-2)',
+                fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-4)',
               }}>
-                <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)' }}>#{row.batch}</span>
-                <span style={{ color: 'var(--ink-2)' }}>{row.product}</span>
-                <span style={{ fontWeight: 600 }}>{row.mit}</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.metals}
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.micro}
-                </span>
-                <button className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }}>COA</button>
+                <span>Batch</span><span>Product</span><span>Purity</span><span>Metals</span><span>Microbial</span><span></span>
               </div>
-            ))}
+              {EDU.coa.map((row, i) => (
+                <div key={i} style={{
+                  display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr 1fr .8fr',
+                  padding: '18px 22px', borderTop: '1px solid var(--line-2)', fontSize: 14, alignItems: 'center',
+                  background: 'var(--card)',
+                }}>
+                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)' }}>#{row.batch}</span>
+                  <span style={{ color: 'var(--ink-2)' }}>{row.product}</span>
+                  <span style={{ fontWeight: 600 }}>{row.mit}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.metals}
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.micro}
+                  </span>
+                  <button className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }}>COA</button>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -253,8 +256,6 @@ export default function LearnPage() {
           #sec-rules > div:last-child { grid-template-columns: 1fr !important; gap: 0 !important; }
           #sec-faq > div:last-child { grid-template-columns: 1fr !important; }
           #sec-alkaloids > div:last-child > div { grid-template-columns: 80px 1fr !important; gap: 16px !important; }
-          #sec-labs .card > div { grid-template-columns: 1fr !important; }
-          #sec-labs .card > div span:nth-child(n+3) { display: none; }
         }
       `}</style>
     </div>

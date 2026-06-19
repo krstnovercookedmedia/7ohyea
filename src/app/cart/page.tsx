@@ -44,6 +44,8 @@ export default function CartPage() {
     return { ...item, product: p };
   }).filter(x => x.product);
 
+  const unavailableItems = items.filter(item => !PRODUCTS.find(x => x.id === item.id));
+
   const handleCheckout = async () => {
     if (!form.name || !form.email || !form.address || !form.city || !form.postal) {
       alert('Please fill in all required fields.');
@@ -182,7 +184,17 @@ export default function CartPage() {
             {step === 'cart' ? (
               <>
                 {/* Cart items */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>
+                {unavailableItems.length > 0 && (
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 16px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', marginBottom: 16, fontSize: 13, color: 'var(--warn)' }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+                      <path d="M12 2L2 20h20L12 2z" strokeLinejoin="round"/><path d="M12 9v5M12 17h.01" strokeLinecap="round"/>
+                    </svg>
+                    <span>
+                      {unavailableItems.length === 1 ? '1 item' : `${unavailableItems.length} items`} in your cart {unavailableItems.length === 1 ? 'is' : 'are'} no longer available and {unavailableItems.length === 1 ? 'has' : 'have'} been removed from your order.
+                    </span>
+                  </div>
+                )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>
                   {cartProducts.map(({ id, qty, product }) => product && (
                     <div key={id} className="card cart-item-row" style={{ padding: '16px 20px' }}>
                       <div className={`ph ${product.tone}`} style={{ width: 72, height: 72, borderRadius: 'var(--r)', flexShrink: 0 }}>
@@ -196,8 +208,13 @@ export default function CartPage() {
                         <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
                           <button onClick={() => setQty(id, qty - 1)} style={{ padding: '8px 13px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
                           <span className="tnum" style={{ width: 24, textAlign: 'center', fontWeight: 600, fontSize: 14 }}>{qty}</span>
-                          <button onClick={() => setQty(id, qty + 1)} style={{ padding: '8px 13px', fontSize: 16, color: 'var(--ink-2)' }}>+</button>
-                        </div>
+                          <button
+                            onClick={() => setQty(id, Math.min(20, qty + 1))}
+                            style={{ padding: '8px 13px', fontSize: 16, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)' }}
+                            disabled={qty >= 20}
+                            title={qty >= 20 ? 'Maximum quantity reached' : undefined}
+                          >+</button>
+                        </div>{qty >= 20 && <span style={{ fontSize: 11, color: 'var(--ink-3)', display: 'block', textAlign: 'center', marginTop: 3 }}>Max 20</span>}
                         <span className="display" style={{ fontSize: 18, fontWeight: 700, minWidth: 72, textAlign: 'right' }}>
                           ${(product.price * qty).toFixed(2)}
                         </span>

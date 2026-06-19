@@ -10,32 +10,39 @@ const PERKS = [
   { t: 'Domestic & discreet', d: 'Shipped from British Columbia within Canada — no border fees, no USD exchange, plain packaging.' },
 ];
 
-function FormField({ label, value, onChange, placeholder, type = 'text' }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string;
+function FormField({ label, value, onChange, placeholder, type = 'text', error }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string; error?: string;
 }) {
   return (
     <label style={{ display: 'block' }}>
       <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>{label}</span>
       <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-        style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+        style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5, border: `1px solid ${error ? 'var(--warn)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
         onFocus={e => (e.target.style.borderColor = 'var(--forest)')}
-        onBlur={e => (e.target.style.borderColor = 'var(--line)')}
+        onBlur={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--line)')}
       />
+      {error && <span style={{ fontSize: 12, color: 'var(--warn)', marginTop: 4, display: 'block' }}>{error}</span>}
     </label>
   );
 }
 
+const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
+
 export default function WholesalePage() {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
+  const [emailError, setEmailError] = useState('');
   const [f, setF] = useState({ name: '', email: '', phone: '', volume: '', message: '' });
   const setK = (k: string, v: string) => setF(p => ({ ...p, [k]: v }));
 
   const send = async () => {
-    if (!f.email) return;
+    if (!isValidEmail(f.email)) { setEmailError('Please enter a valid email address.'); return; }
+    setEmailError('');
+    setSubmitError(false);
     setSubmitting(true);
     try {
-      await fetch('/api/contact', {
+      const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -46,8 +53,11 @@ export default function WholesalePage() {
           message: `Phone: ${f.phone || '—'}\nEstimated volume: ${f.volume || '—'}\n\n${f.message}`,
         }),
       });
-    } catch {}
-    setSent(true);
+      if (!res.ok) throw new Error();
+      setSent(true);
+    } catch {
+      setSubmitError(true);
+    }
     setSubmitting(false);
   };
 
@@ -107,7 +117,7 @@ export default function WholesalePage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <FormField label="Name / business" placeholder="Your name or company" value={f.name} onChange={v => setK('name', v)} />
-                <FormField label="Email" placeholder="you@email.com" value={f.email} onChange={v => setK('email', v)} type="email" />
+                <FormField label="Email" placeholder="you@email.com" value={f.email} onChange={v => { setK('email', v); setEmailError(''); }} type="email" error={emailError} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <FormField label="Phone (optional)" placeholder="(555) 000-0000" value={f.phone} onChange={v => setK('phone', v)} />
@@ -121,6 +131,7 @@ export default function WholesalePage() {
                   onBlur={e => (e.target.style.borderColor = 'var(--line)')}
                 />
               </label>
+              {submitError && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>Something went wrong. Please try again or email us directly.</p>}
               <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={send} disabled={submitting}>
                 {submitting ? 'Submitting…' : 'Submit inquiry'}
               </button>

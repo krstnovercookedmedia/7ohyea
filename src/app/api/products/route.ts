@@ -26,6 +26,7 @@ function dbToProduct(r: Record<string, unknown>): Product {
     use:       (r.use_note as string) || 'Analytical & research use only',
     serving:   (r.serving as string) || 'Not for human consumption',
     img:       r.img as string | undefined,
+    batch:     (r.batch as string) || '',
   };
 }
 

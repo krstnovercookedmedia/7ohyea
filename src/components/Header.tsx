@@ -311,7 +311,10 @@ export default function Header() {
               {userEmail ? (
                 <Link href="/account" className="btn btn-ghost btn-block">My account</Link>
               ) : (
-                <Link href="/account/login" className="btn btn-ghost btn-block">Sign in</Link>
+                <>
+                  <Link href="/account/login" className="btn btn-ghost btn-block">Sign in</Link>
+                  <Link href="/account/register" className="btn btn-ghost btn-block">Create account</Link>
+                </>
               )}
               <Link href="/cart" className="btn btn-primary btn-block">
                 Cart {cartCount > 0 && `(${cartCount})`}

@@ -2,10 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS, STRENGTHS } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
+
+const MAX_QTY = 20;
 
 function Stars({ value }: { value: number }) {
   return (
@@ -30,6 +33,7 @@ export default function ProductPage() {
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState('about');
   const [added, setAdded] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const addItem = useCart(s => s.addItem);
 
@@ -43,6 +47,9 @@ export default function ProductPage() {
     setRecentlyViewed(stored.filter(i => i !== id).slice(0, 4));
   }, [id]);
 
+  // Reset image error when product changes
+  useEffect(() => { setImgError(false); }, [id]);
+
   const handleAdd = () => {
     addItem(p.id, qty);
     setAdded(true);
@@ -55,8 +62,30 @@ export default function ProductPage() {
     { id: 'dosing', label: 'Handling' },
   ];
 
+  const structuredData = {
+    '@context': 'https://schema.org/',
+    '@type': 'Product',
+    name: p.name,
+    description: p.blurb,
+    image: p.img ? `https://7ohyea.com${p.img}` : undefined,
+    brand: { '@type': 'Brand', name: '7OHYEA' },
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'CAD',
+      price: p.price.toFixed(2),
+      availability: 'https://schema.org/InStock',
+      url: `https://7ohyea.com/product/${p.id}`,
+      seller: { '@type': 'Organization', name: '7OHYEA' },
+    },
+  };
+
   return (
     <div className="rise">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
+
       <div className="wrap" style={{ padding: '26px 32px 20px' }}>
         <Link href="/shop" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 22, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           ← Back to shop
@@ -65,19 +94,47 @@ export default function ProductPage() {
         <div className="grid-2col-product" style={{ marginTop: 16 }}>
           {/* Gallery */}
           <div className="product-sticky" style={{ position: 'sticky', top: 92 }}>
-            <div className={`ph ${p.tone}`} style={{ aspectRatio: '1/1', borderRadius: 'var(--r-xl)' }}>
-              <div className="ph-mark"><span>7ohyea</span></div>
-              <span className="ph-label">{p.form.toLowerCase()}</span>
+            <div style={{ aspectRatio: '1/1', borderRadius: 'var(--r-xl)', overflow: 'hidden', position: 'relative' }}>
+              {p.img && !imgError ? (
+                <Image
+                  src={p.img}
+                  alt={p.name}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  style={{ objectFit: 'cover' }}
+                  onError={() => setImgError(true)}
+                  priority
+                />
+              ) : (
+                <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
+                  <div className="ph-mark"><span>7ohyea</span></div>
+                  <span className="ph-label">{p.form.toLowerCase()}</span>
+                </div>
+              )}
             </div>
             <div className="grid-product-thumbs">
               {['front', 'back · label', 'texture', 'COA scan'].map((l, i) => (
-                <div key={i} className={`ph ${p.tone}`} style={{
+                <div key={i} style={{
                   aspectRatio: '1/1',
                   borderRadius: 'var(--r)',
+                  overflow: 'hidden',
+                  position: 'relative',
                   opacity: i ? .7 : 1,
                   border: i === 0 ? '2px solid var(--forest)' : '1px solid var(--line)',
                 }}>
-                  <span className="ph-label" style={{ fontSize: 9 }}>{l}</span>
+                  {i === 0 && p.img && !imgError ? (
+                    <Image
+                      src={p.img}
+                      alt={p.name}
+                      fill
+                      sizes="80px"
+                      style={{ objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
+                      <span className="ph-label" style={{ fontSize: 9 }}>{l}</span>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -100,7 +157,7 @@ export default function ProductPage() {
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/>
                 </svg>
-                Batch #7OH-2406 · COA
+                Batch #{p.batch} · COA
               </span>
               {p.badge && <span className="tag tag-clay">{p.badge}</span>}
             </div>
@@ -152,10 +209,19 @@ export default function ProductPage() {
                 <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{p.serving}</span>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
-                  <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '12px 16px', fontSize: 18, color: 'var(--ink-2)' }}>−</button>
-                  <span className="tnum" style={{ width: 28, textAlign: 'center', fontWeight: 600 }}>{qty}</span>
-                  <button onClick={() => setQty(q => q + 1)} style={{ padding: '12px 16px', fontSize: 18, color: 'var(--ink-2)' }}>+</button>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
+                    <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '12px 16px', fontSize: 18, color: 'var(--ink-2)' }}>−</button>
+                    <span className="tnum" style={{ width: 28, textAlign: 'center', fontWeight: 600 }}>{qty}</span>
+                    <button
+                      onClick={() => setQty(q => Math.min(MAX_QTY, q + 1))}
+                      style={{ padding: '12px 16px', fontSize: 18, color: qty >= MAX_QTY ? 'var(--ink-4)' : 'var(--ink-2)' }}
+                      disabled={qty >= MAX_QTY}
+                    >+</button>
+                  </div>
+                  {qty >= MAX_QTY && (
+                    <p style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, textAlign: 'center' }}>Max {MAX_QTY} per order</p>
+                  )}
                 </div>
                 <button
                   className="btn btn-primary btn-block"
@@ -212,7 +278,7 @@ export default function ProductPage() {
               {tab === 'lab' && (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · Batch #7OH-2406</span>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · Batch #{p.batch}</span>
                     <button className="btn btn-ghost btn-sm">Download PDF</button>
                   </div>
                   {[

@@ -15,32 +15,39 @@ const PRINCIPLES = [
   "Every partner is reviewed individually — we can say no, and sometimes do.",
 ];
 
-function FormField({ label, value, onChange, placeholder, type = 'text' }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string;
+function FormField({ label, value, onChange, placeholder, type = 'text', error }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string; error?: string;
 }) {
   return (
     <label style={{ display: 'block' }}>
       <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>{label}</span>
       <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-        style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+        style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5, border: `1px solid ${error ? 'var(--warn)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
         onFocus={e => (e.target.style.borderColor = 'var(--forest)')}
-        onBlur={e => (e.target.style.borderColor = 'var(--line)')}
+        onBlur={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--line)')}
       />
+      {error && <span style={{ fontSize: 12, color: 'var(--warn)', marginTop: 4, display: 'block' }}>{error}</span>}
     </label>
   );
 }
 
+const isValidEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
+
 export default function PartnerPage() {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
+  const [emailError, setEmailError] = useState('');
   const [pf, setPf] = useState({ name: '', email: '', track: 'Wholesale', message: '' });
   const setPK = (k: string, v: string) => setPf(p => ({ ...p, [k]: v }));
 
   const sendPartner = async () => {
-    if (!pf.email) return;
+    if (!isValidEmail(pf.email)) { setEmailError('Please enter a valid email address.'); return; }
+    setEmailError('');
+    setSubmitError(false);
     setSubmitting(true);
     try {
-      await fetch('/api/contact', {
+      const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -51,8 +58,11 @@ export default function PartnerPage() {
           message: pf.message,
         }),
       });
-    } catch {}
-    setSent(true);
+      if (!res.ok) throw new Error();
+      setSent(true);
+    } catch {
+      setSubmitError(true);
+    }
     setSubmitting(false);
   };
 
@@ -115,7 +125,7 @@ export default function PartnerPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <FormField label="Name / business" placeholder="Your name or company" value={pf.name} onChange={v => setPK('name', v)} />
-                <FormField label="Email" placeholder="you@email.com" value={pf.email} onChange={v => setPK('email', v)} type="email" />
+                <FormField label="Email" placeholder="you@email.com" value={pf.email} onChange={v => { setPK('email', v); setEmailError(''); }} type="email" error={emailError} />
               </div>
               <label style={{ display: 'block' }}>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Which track?</span>
@@ -134,6 +144,7 @@ export default function PartnerPage() {
                   onBlur={e => (e.target.style.borderColor = 'var(--line)')}
                 />
               </label>
+              {submitError && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>Something went wrong. Please try again or email us directly.</p>}
               <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={sendPartner} disabled={submitting}>
                 {submitting ? 'Submitting…' : 'Submit application'}
               </button>
