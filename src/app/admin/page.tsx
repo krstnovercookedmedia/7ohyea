@@ -552,12 +552,9 @@ export default function AdminPage() {
 
   if (!authed) {
     return (
-      <div style={{ position: 'fixed', inset: 0, background: 'var(--forest-darker)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div style={{ position: 'fixed', inset: 0, background: 'var(--forest-darker)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 200 }}>
         <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 48, maxWidth: 380, width: '100%', boxShadow: 'var(--sh-3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 32 }}>
-            <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--forest)', display: 'grid', placeItems: 'center' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--paper)' }} />
-            </div>
+          <div style={{ marginBottom: 32 }}>
             <span className="display" style={{ fontSize: 18, fontWeight: 700 }}>
               <span style={{ color: 'var(--forest)' }}>7OH</span>
               <span style={{ color: 'var(--ink)' }}>YEA</span>
