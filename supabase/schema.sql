@@ -1,6 +1,6 @@
 -- ============================================================
 -- 7OHYEA — Supabase Schema
--- Run this in the SQL Editor at supabase.com
+-- Safe to re-run: uses IF NOT EXISTS and drops policies before recreating
 -- ============================================================
 
 -- Orders table
@@ -24,10 +24,9 @@ CREATE TABLE IF NOT EXISTS public.orders (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Enable RLS
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 
--- Service role can do everything (used by API routes)
+DROP POLICY IF EXISTS "service_full_access" ON public.orders;
 CREATE POLICY "service_full_access" ON public.orders
   TO service_role USING (true) WITH CHECK (true);
 
@@ -44,6 +43,8 @@ CREATE TABLE IF NOT EXISTS public.inquiries (
 );
 
 ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "service_full_access" ON public.inquiries;
 CREATE POLICY "service_full_access" ON public.inquiries
   TO service_role USING (true) WITH CHECK (true);
 
@@ -56,15 +57,15 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS on_orders_updated ON public.orders;
 CREATE TRIGGER on_orders_updated
   BEFORE UPDATE ON public.orders
   FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
 
 -- ================================================================
--- CMS TABLES (run this block to enable the admin dashboard)
+-- CMS TABLES
 -- ================================================================
 
--- ── Products ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public.products (
   id          text PRIMARY KEY,
   name        text NOT NULL,
@@ -91,7 +92,6 @@ CREATE TABLE IF NOT EXISTS public.products (
   updated_at  timestamptz DEFAULT now()
 );
 
--- ── Blog Posts ──────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public.blog_posts (
   id          text PRIMARY KEY,
   title       text NOT NULL,
@@ -108,36 +108,30 @@ CREATE TABLE IF NOT EXISTS public.blog_posts (
   updated_at  timestamptz DEFAULT now()
 );
 
--- ── Site Content (key-value pairs for editable page text) ───────
 CREATE TABLE IF NOT EXISTS public.site_content (
   key         text PRIMARY KEY,
   value       text,
   updated_at  timestamptz DEFAULT now()
 );
 
--- ── RLS: service role full access ───────────────────────────────
-ALTER TABLE public.products    ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.blog_posts  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.products     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.blog_posts   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_content ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "service_full_access" ON public.products
-  TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "service_full_access"        ON public.products;
+DROP POLICY IF EXISTS "public read active products" ON public.products;
+CREATE POLICY "service_full_access"        ON public.products TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY "public read active products" ON public.products FOR SELECT USING (active = true);
 
-CREATE POLICY "service_full_access" ON public.blog_posts
-  TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "service_full_access"         ON public.blog_posts;
+DROP POLICY IF EXISTS "public read published posts"  ON public.blog_posts;
+CREATE POLICY "service_full_access"         ON public.blog_posts TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY "public read published posts"  ON public.blog_posts FOR SELECT USING (published = true);
 
-CREATE POLICY "service_full_access" ON public.site_content
-  TO service_role USING (true) WITH CHECK (true);
-
--- Public can read active products + published posts + all content
-CREATE POLICY "public read active products" ON public.products
-  FOR SELECT USING (active = true);
-
-CREATE POLICY "public read published posts" ON public.blog_posts
-  FOR SELECT USING (published = true);
-
-CREATE POLICY "public read site content" ON public.site_content
-  FOR SELECT USING (true);
+DROP POLICY IF EXISTS "service_full_access"      ON public.site_content;
+DROP POLICY IF EXISTS "public read site content" ON public.site_content;
+CREATE POLICY "service_full_access"      ON public.site_content TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY "public read site content" ON public.site_content FOR SELECT USING (true);
 
 -- ================================================================
 -- SEED DATA – Products (all 13)
@@ -178,7 +172,7 @@ INSERT INTO public.blog_posts (id, title, cat, read_time, date_label, tone, exce
 ON CONFLICT (id) DO NOTHING;
 
 -- ================================================================
--- SEED DATA – Site Content (homepage + about page text)
+-- SEED DATA – Site Content
 -- ================================================================
 INSERT INTO public.site_content (key, value) VALUES
   ('home_eyebrow',   'Lab-tested · ships from Nanaimo, BC'),
