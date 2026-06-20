@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import ProductCard from '@/components/ProductCard';
 import AnimateIn from '@/components/AnimateIn';
 import { PRODUCTS, FEATURED_IDS } from '@/lib/products';
@@ -20,12 +21,22 @@ const DOSING = [
   { range: 'Not for', label: 'Consumption', note: 'For analytical and laboratory use only.' },
 ];
 
+const TESTIMONIALS = [
+  { q: "Batch numbers match the COA every time. That's all I ask for.", name: 'T.M.', role: 'Independent researcher, BC' },
+  { q: "The 30 mg tablets give consistent results across protocols. Domestic shipping is a bonus.", name: 'J.K.', role: 'Lab technician, Ontario' },
+  { q: "Finally a Canadian source that publishes real lab data. Straightforward and no hype.", name: 'A.R.', role: 'Harm reduction worker, Alberta' },
+];
+
 function NewsletterSignup() {
   const [email, setEmail] = useState('');
   const [done, setDone] = useState(false);
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) setDone(true);
+    if (!email.trim()) return;
+    try {
+      await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    } catch {}
+    setDone(true);
   };
 
   return (
@@ -57,7 +68,7 @@ function NewsletterSignup() {
               <button type="submit" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Subscribe now</button>
             </form>
           )}
-          <p style={{ fontSize: 12, opacity: .6, marginTop: 16 }}>No spam. Unsubscribe anytime. Research use only.</p>
+          <p style={{ fontSize: 12, opacity: .6, marginTop: 16 }}>No spam. Unsubscribe anytime.</p>
         </div>
         <div className="hide-mobile" style={{ position: 'relative', background: 'var(--forest-deep)', display: 'grid', placeItems: 'center' }}>
           <div className="ph t2" style={{ position: 'absolute', inset: 0, borderRadius: 0, width: '100%', height: '100%' }}>
@@ -124,10 +135,9 @@ export default function HomePage() {
                 ))}
               </div>
             </div>
-            <div className="hide-mobile" style={{ position: 'relative', marginRight: '-40px' }}>
-              <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)' }}>
-                <div className="ph-mark"><span>7ohyea</span></div>
-                <span className="ph-label">hero — apothecary still life</span>
+            <div style={{ position: 'relative', marginRight: '-40px' }}>
+              <div style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)', overflow: 'hidden', position: 'relative' }}>
+                <Image src="/products/orange-50.webp" alt="Orange 50mg 7OH tablet" fill style={{ objectFit: 'cover' }} />
               </div>
               <div className="card" style={{
                 position: 'absolute', bottom: -22, left: -26, padding: '16px 18px',
@@ -162,7 +172,6 @@ export default function HomePage() {
       <section className="wrap" style={{ padding: '80px 32px' }}>
         <div className="grid-2col-pos">
           <div className="card" style={{ padding: 38, background: 'var(--forest)', color: 'var(--on-accent)', border: 'none' }}>
-            <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Research use only</span>
             <h2 className="display" style={{ fontSize: 30, margin: '16px 0 14px', maxWidth: 360 }}>Reference material, not a product for people.</h2>
             <p style={{ fontSize: 15.5, lineHeight: 1.65, color: 'var(--on-accent)', opacity: .82, maxWidth: 420 }}>
               Our 7OH is supplied strictly for controlled laboratory environments — calibrated strengths, verified purity, and consistent reproducibility for method development and comparative studies. It is not for human consumption.
@@ -203,6 +212,24 @@ export default function HomePage() {
             <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
               <ProductCard p={p} href={`/product/${p.id}`} />
             </AnimateIn>
+          ))}
+        </div>
+      </section>
+
+      {/* TESTIMONIALS */}
+      <section className="wrap" style={{ padding: '40px 32px 0' }}>
+        <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
+        <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by labs across Canada</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+          {TESTIMONIALS.map((t, i) => (
+            <div key={i} className="card" style={{ padding: 28, borderTop: '3px solid var(--forest)', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ fontSize: 48, color: 'var(--forest)', lineHeight: 1, marginBottom: 8 }}>&ldquo;</div>
+              <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)', flex: 1 }}>{t.q}</p>
+              <div style={{ marginTop: 16 }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{t.name}</div>
+                <div style={{ color: 'var(--ink-3)', fontSize: 13 }}>{t.role}</div>
+              </div>
+            </div>
           ))}
         </div>
       </section>

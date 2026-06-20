@@ -267,9 +267,9 @@ export default function CartPage() {
                     <h2 style={{ fontSize: 20, marginBottom: 16 }}>Payment method</h2>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       {([
-                        { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: 'Send to marketing7ohyea@gmail.com after placing order', icon: '🏦' },
                         { id: 'card' as PaymentMethod, label: 'Credit card', sub: 'Visa, Mastercard, Amex — via Stripe', icon: '💳' },
                         { id: 'debit' as PaymentMethod, label: 'Debit card', sub: 'Interac debit via Stripe', icon: '💳' },
+                        { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: 'Send to marketing7ohyea@gmail.com after placing order', icon: '🏦' },
                       ] as const).map(method => (
                         <label key={method.id} style={{
                           display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px',
