@@ -26,6 +26,10 @@ export const supabase = {
       getSupabase().auth.signUp(creds),
     onAuthStateChange: (cb: (event: string, session: unknown) => void) =>
       getSupabase().auth.onAuthStateChange(cb as Parameters<SupabaseClient['auth']['onAuthStateChange']>[0]),
+    resetPasswordForEmail: (email: string, options?: { redirectTo?: string }) =>
+      getSupabase().auth.resetPasswordForEmail(email, options),
+    updateUser: (attrs: { password?: string; email?: string; data?: object }) =>
+      getSupabase().auth.updateUser(attrs),
   },
 };
 

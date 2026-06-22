@@ -53,7 +53,10 @@ export default function LoginPage() {
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: 'var(--ink-2)' }}>Password</label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)' }}>Password</label>
+              <Link href="/account/forgot-password" style={{ fontSize: 12.5, color: 'var(--forest)', fontWeight: 500 }}>Forgot password?</Link>
+            </div>
             <input
               type="password" required value={password} onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"

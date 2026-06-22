@@ -570,6 +570,9 @@ export default function AdminPage() {
             </label>
             {pwError && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>{pwError}</p>}
             <button className="btn btn-primary btn-block" onClick={handleLogin} disabled={loggingIn}>{loggingIn ? 'Checking…' : 'Sign in'}</button>
+            <p style={{ textAlign: 'center', margin: 0 }}>
+              <a href="/admin/forgot-password" style={{ fontSize: 13, color: 'var(--ink-3)' }}>Forgot password?</a>
+            </p>
           </div>
         </div>
       </div>
