@@ -159,6 +159,86 @@ export default function ShopPage() {
           )}
         </ErrorBoundary>
       </section>
+
+      {/* SEO content */}
+      <section style={{ borderTop: '1px solid var(--line)', background: 'var(--card)' }}>
+        <div className="wrap" style={{ padding: '72px 32px', maxWidth: 860 }}>
+          <span className="eyebrow" style={{ marginBottom: 18 }}>Research supply</span>
+          <h2 className="display" style={{ fontSize: 36, marginBottom: 20, lineHeight: 1.1 }}>
+            7OH Tablets for Clinical Research in Canada
+          </h2>
+          <p style={{ fontSize: 16, lineHeight: 1.72, color: 'var(--ink-2)', marginBottom: 40 }}>
+            Buy 7OH tablets here in Canada for your controlled studies. Check our official lab supply catalog above. Our Canadian 7OH products are not intended for human consumption. Developed for analytical research only.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 48 }}>
+
+            <div>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Buy 7OH Research Grade Tablets in Canada</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                Research teams across Canada rely on 7OH Canada tablets for various analytical and structured study environments. To support these needs, 7OHyea offers tablets in calibrated strengths — 15 mg, 30 mg, and 50 mg options — that meet the specific requirements of laboratories. These sizes ensure consistent availability of 7-OH reference material for use in comparative studies, controlled workflows, and research requiring stable and reproducible alkaloid measurements. Whether referencing &ldquo;buy 7-OH Canada&rdquo; specifications or integrating 7OH structures into method development, 7OHyea offers reliable, domestic access to high-quality formulations. All orders are processed and shipped from British Columbia, Canada, ensuring fast and dependable delivery. All materials are intended strictly for research and laboratory purposes.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Premium Grade 7OH for Research Purposes Only</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                When searching for high-quality research chemicals, particularly 7OH, it&apos;s important to ensure you&apos;re sourcing from a reputable supplier who offers premium grade products for laboratory testing. Our 7OH for sale in Canada is of research-grade quality, specifically intended for lab testing only. We take pride in offering one of the highest-quality 7-hydroxymitragynine (7OH) compounds available on the market — but we emphasize that this product is not for human consumption.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>What is 7OH?</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                7-hydroxymitragynine (7OH) is a naturally occurring alkaloid found in the leaves of <em>Mitragyna speciosa</em>, better known as Kratom. It is one of the most active and potent compounds derived from Kratom, known for its potential effects on opioid receptors in the brain. 7OH is widely studied for its analgesic properties, as well as its potential mood-influencing and sedative effects. It has not been approved for human consumption or medical use. Our 7OH is supplied strictly for research purposes, intended for use in controlled laboratory environments where scientists and professionals can conduct experiments to understand its potential applications.
+              </p>
+            </div>
+
+            <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-lg)', padding: '28px 32px', border: '1px solid var(--line)' }}>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14, color: 'var(--forest-deep)' }}>Is 7OH Legal in Canada?</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                In Canada, 7-hydroxymitragynine is not listed as a controlled substance under the Controlled Drugs and Substances Act (CDSA). This means it is not illegal to purchase or possess 7OH for research purposes. However, 7OH is not approved for human consumption and should only be used in laboratory settings by qualified professionals. Legality may vary by province and laws surrounding research chemicals can change over time — always stay updated with local regulations.
+              </p>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginTop: 14 }}>
+                Because we sell our 7OH exclusively for research purposes, it remains fully compliant with Canadian laws. Our commitment to adhering to legal guidelines ensures that our customers can confidently buy 7OH in Canada knowing they are purchasing from a legitimate and responsible source.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>The Best Place to Buy 7OH in Canada</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                When looking to buy 7OH in Canada, it&apos;s crucial to choose a supplier that provides high-quality, research-grade chemicals. We take pride in offering premium-grade 7OH with verified purity levels, ensuring that each batch is rigorously tested before reaching our customers. Our focus is on quality and consistency — products that meet the highest standards so your scientific studies yield the most accurate and reliable results.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Dosage Guide Canada</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginBottom: 16 }}>
+                While our 7OH product is not for human consumption, the appropriate dosage for laboratory use depends on the type of experiments being conducted and the specific protocol. Always ensure that you follow standard safety protocols when handling research chemicals, including use of protective equipment, proper ventilation, and adherence to your institution&apos;s health and safety guidelines. Key factors to consider:
+              </p>
+              <ul style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <li><strong style={{ color: 'var(--ink)' }}>Purity of the compound</strong> — Higher purity 7OH leads to more predictable and consistent results in experiments.</li>
+                <li><strong style={{ color: 'var(--ink)' }}>Type of research</strong> — Different study designs may require different quantities of the chemical.</li>
+                <li><strong style={{ color: 'var(--ink)' }}>Safety guidelines</strong> — Always follow your institution&apos;s handling procedures.</li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Effects Canada</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                7OH is known for its analgesic and sedative effects, and research has suggested that it may interact with opioid receptors in the brain. However, the full range of 7OH effects remains under study. These effects are only relevant in controlled research environments and are not an indication of safety for human consumption. Researchers use 7OH to gain deeper insights into its possible interactions with the body, its pain-relieving properties, and its potential to influence various neurological pathways.
+              </p>
+            </div>
+
+          </div>
+
+          <div style={{ marginTop: 52, padding: '20px 24px', background: 'var(--warn-bg)', borderRadius: 'var(--r)', border: '1px solid rgba(180,83,9,.15)' }}>
+            <p style={{ fontSize: 13, color: 'var(--warn)', lineHeight: 1.6 }}>
+              <strong>Disclaimer:</strong> Our 7OH product is strictly for research use only and is not intended for human consumption. Always follow local regulations and safety guidelines when handling research chemicals.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
