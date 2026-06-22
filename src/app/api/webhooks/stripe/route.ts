@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createServiceClient } from '@/lib/supabase';
+import { PRODUCTS } from '@/lib/products';
+import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
 import Stripe from 'stripe';
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
   const sig = req.headers.get('stripe-signature');
 
-  if (!sig) {
-    return NextResponse.json({ error: 'No signature' }, { status: 400 });
-  }
+  if (!sig) return NextResponse.json({ error: 'No signature' }, { status: 400 });
 
   let event: Stripe.Event;
   try {
@@ -22,17 +22,25 @@ export async function POST(req: NextRequest) {
     const session = event.data.object as Stripe.Checkout.Session;
     const supabase = createServiceClient();
 
+    const orderNumber = session.metadata?.order_number || ('ORD-' + Date.now().toString(36).toUpperCase());
+    const customerName = session.metadata?.customer_name || '';
+    const customerEmail = session.customer_email || '';
+    const rawItems: { id: string; qty: number }[] = JSON.parse(session.metadata?.items || '[]');
+    const address = JSON.parse(session.metadata?.address || '{}');
+    const total = (session.amount_total || 0) / 100;
+
     const { error } = await supabase.from('orders').insert({
-      order_number: session.metadata?.order_number,
-      email: session.customer_email,
-      name: session.metadata?.customer_name,
-      address: JSON.parse(session.metadata?.address || '{}'),
-      items: JSON.parse(session.metadata?.items || '[]'),
-      subtotal: (session.amount_total || 0) / 100,
+      order_number: orderNumber,
+      email: customerEmail,
+      name: customerName,
+      address,
+      items: rawItems,
+      subtotal: total,
       shipping: 0,
-      total: (session.amount_total || 0) / 100,
-      payment_method: 'stripe',
+      total,
+      payment_method: session.payment_method_types?.[0] === 'card' ? 'card' : 'stripe',
       payment_status: 'paid',
+      fulfillment_status: 'unfulfilled',
       stripe_session_id: session.id,
       stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : null,
     });
@@ -41,6 +49,68 @@ export async function POST(req: NextRequest) {
       console.error('Supabase insert error:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+
+    // Build enriched item list with product names and prices
+    const enrichedItems = rawItems.map(item => {
+      const product = PRODUCTS.find(p => p.id === item.id);
+      return { ...item, name: product?.name || item.id, price: product?.price };
+    });
+
+    const itemsTable = orderItemsHtml(enrichedItems);
+    const addressLine = [address.street, address.city, address.province, address.postal].filter(Boolean).join(', ');
+
+    // Customer confirmation email
+    await sendEmail(
+      customerEmail,
+      `Order confirmed — ${orderNumber}`,
+      emailWrapper(`
+        <h2 style="margin:0 0 6px;font-size:22px;color:#111">Your order is confirmed</h2>
+        <p style="margin:0 0 24px;color:#6b7280">Hi ${customerName}, your payment went through and we're preparing your order.</p>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">
+          ${itemsTable}
+        </table>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
+          <tr>
+            <td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td>
+            <td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;color:#6b7280;font-size:14px">Total paid</td>
+            <td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total.toFixed(2)} CAD</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td>
+            <td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td>
+          </tr>
+        </table>
+
+        <div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
+          <p style="margin:0;font-size:14px;color:#0f6e47;font-weight:600">Payment received ✓</p>
+          <p style="margin:6px 0 0;font-size:13px;color:#374151">Orders are typically fulfilled within 1–2 business days. You'll receive a shipping notification once dispatched.</p>
+        </div>
+
+        <p style="margin:0;font-size:13px;color:#9ca3af">Questions? Reply to this email or contact us at marketing7ohyea@gmail.com</p>
+      `),
+    );
+
+    // Admin notification
+    await sendEmail(
+      process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
+      `New paid order: ${orderNumber} — $${total.toFixed(2)} CAD`,
+      emailWrapper(`
+        <h2 style="margin:0 0 16px;font-size:18px;color:#111">New Stripe order</h2>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order</td><td style="padding:4px 0;font-weight:600;font-family:monospace;text-align:right">${orderNumber}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Customer</td><td style="padding:4px 0;text-align:right">${customerName}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Email</td><td style="padding:4px 0;text-align:right">${customerEmail}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;font-weight:700;text-align:right">$${total.toFixed(2)} CAD</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right">${addressLine}</td></tr>
+        </table>
+        <table style="width:100%;border-collapse:collapse">${itemsTable}</table>
+      `),
+    );
   }
 
   return NextResponse.json({ received: true });

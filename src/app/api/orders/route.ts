@@ -1,16 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-
-async function sendEmail(to: string, subject: string, html: string) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return;
-  const from = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to, subject, html }),
-  }).catch(() => {});
-}
+import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
+import { PRODUCTS } from '@/lib/products';
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,16 +24,55 @@ export async function POST(req: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    const itemsHtml = (body.items as {id:string;qty:number}[]).map(i => `<li>${i.id} × ${i.qty}</li>`).join('');
+    const enrichedItems = (body.items as { id: string; qty: number }[]).map(item => {
+      const product = PRODUCTS.find(p => p.id === item.id);
+      return { ...item, name: product?.name || item.id, price: product?.price };
+    });
+    const itemsTable = orderItemsHtml(enrichedItems);
+    const addressLine = [body.address?.street, body.address?.city, body.address?.province, body.address?.postal].filter(Boolean).join(', ');
+
     await sendEmail(
       body.email,
-      `Your 7OHYEA order is confirmed — ${orderNumber}`,
-      `<h2>Order confirmed: ${orderNumber}</h2><p>Hi ${body.name},</p><p>We've received your order.</p><ul>${itemsHtml}</ul><p><strong>Total: $${body.total.toFixed(2)} CAD</strong></p><hr/><h3>Complete your e-Transfer</h3><ul><li><strong>Send to:</strong> marketing7ohyea@gmail.com</li><li><strong>Amount:</strong> $${body.total.toFixed(2)} CAD</li><li><strong>Message:</strong> ${orderNumber}</li></ul><p style="font-size:12px;color:#999">7OHYEA — for laboratory and research use only.</p>`,
+      `Order received — ${orderNumber}`,
+      emailWrapper(`
+        <h2 style="margin:0 0 6px;font-size:22px;color:#111">We received your order</h2>
+        <p style="margin:0 0 24px;color:#6b7280">Hi ${body.name}, your order is placed. Complete your e-Transfer to confirm it.</p>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${itemsTable}</table>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${body.total.toFixed(2)} CAD</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
+        </table>
+
+        <div style="background:#fef3c7;border-radius:8px;padding:16px 18px;margin-bottom:24px">
+          <p style="margin:0;font-size:14px;color:#b45309;font-weight:600">Action required — send your e-Transfer</p>
+          <table style="width:100%;border-collapse:collapse;margin-top:10px">
+            <tr><td style="padding:3px 0;font-size:13px;color:#374151;width:90px">Send to</td><td style="padding:3px 0;font-size:13px;font-weight:600">marketing7ohyea@gmail.com</td></tr>
+            <tr><td style="padding:3px 0;font-size:13px;color:#374151">Amount</td><td style="padding:3px 0;font-size:13px;font-weight:600">$${body.total.toFixed(2)} CAD</td></tr>
+            <tr><td style="padding:3px 0;font-size:13px;color:#374151">Message</td><td style="padding:3px 0;font-size:13px;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
+          </table>
+        </div>
+
+        <p style="margin:0;font-size:13px;color:#9ca3af">Order will be fulfilled within 1–2 business days of payment. Questions? Reply to this email.</p>
+      `),
     );
+
     await sendEmail(
       process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
-      `New order: ${orderNumber} — $${body.total.toFixed(2)}`,
-      `<h2>New order</h2><p><strong>${orderNumber}</strong> — ${body.name} (${body.email}) — $${body.total.toFixed(2)}</p><ul>${itemsHtml}</ul>`,
+      `New e-transfer order: ${orderNumber} — $${body.total.toFixed(2)} CAD`,
+      emailWrapper(`
+        <h2 style="margin:0 0 16px;font-size:18px;color:#111">New e-Transfer order (pending payment)</h2>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order</td><td style="padding:4px 0;font-weight:600;font-family:monospace;text-align:right">${orderNumber}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Customer</td><td style="padding:4px 0;text-align:right">${body.name}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Email</td><td style="padding:4px 0;text-align:right">${body.email}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;font-weight:700;text-align:right">$${body.total.toFixed(2)} CAD</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right">${addressLine}</td></tr>
+        </table>
+        <table style="width:100%;border-collapse:collapse">${itemsTable}</table>
+      `),
     );
 
     return NextResponse.json({ order: data });

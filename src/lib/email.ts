@@ -1,0 +1,44 @@
+export async function sendEmail(to: string, subject: string, html: string) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return;
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
+      to,
+      subject,
+      html,
+    }),
+  }).catch(() => {});
+}
+
+export function orderItemsHtml(items: { id: string; qty: number; name?: string; price?: number }[]) {
+  return items.map(i => {
+    const label = i.name ? `${i.name} × ${i.qty}` : `${i.id} × ${i.qty}`;
+    const price = i.price != null ? ` — $${(i.price * i.qty).toFixed(2)}` : '';
+    return `<tr>
+      <td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">${label}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111">${price}</td>
+    </tr>`;
+  }).join('');
+}
+
+export function emailWrapper(content: string) {
+  return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:system-ui,sans-serif">
+  <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #e5e7eb;overflow:hidden">
+    <div style="background:#0f6e47;padding:24px 32px">
+      <span style="font-size:20px;font-weight:700;color:#fff;letter-spacing:-0.02em">7OH<span style="opacity:.7">YEA</span></span>
+    </div>
+    <div style="padding:32px">
+      ${content}
+    </div>
+    <div style="padding:16px 32px;background:#f4f6f8;border-top:1px solid #e5e7eb">
+      <p style="margin:0;font-size:12px;color:#9ca3af">7OHYEA · For laboratory and research use only · British Columbia, Canada</p>
+    </div>
+  </div>
+</body></html>`;
+}
