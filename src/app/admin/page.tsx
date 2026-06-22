@@ -554,14 +554,17 @@ export default function AdminPage() {
     return (
       <div style={{ position: 'fixed', inset: 0, background: 'var(--forest-darker)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 200 }}>
         <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 48, maxWidth: 380, width: '100%', boxShadow: 'var(--sh-3)' }}>
-          <div style={{ marginBottom: 32 }}>
-            <span className="display" style={{ fontSize: 18, fontWeight: 700 }}>
+          <div style={{ marginBottom: 32, textAlign: 'center' }}>
+            <div style={{ width: 72, height: 72, borderRadius: 20, background: 'var(--forest)', display: 'grid', placeItems: 'center', margin: '0 auto 18px' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="7OHYEA" width={44} height={44} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
+            </div>
+            <span className="display" style={{ fontSize: 20, fontWeight: 700 }}>
               <span style={{ color: 'var(--forest)' }}>7OH</span>
               <span style={{ color: 'var(--ink)' }}>YEA</span>
-              <span style={{ color: 'var(--ink-3)', fontWeight: 400, fontSize: 14, marginLeft: 6 }}>Admin</span>
             </span>
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-4)', fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 4 }}>Admin panel</span>
           </div>
-          <h1 style={{ fontSize: 22, marginBottom: 22 }}>Sign in</h1>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <label>
               <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Password</span>
