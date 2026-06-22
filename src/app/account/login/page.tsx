@@ -53,10 +53,7 @@ export default function LoginPage() {
             />
           </div>
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)' }}>Password</label>
-              <Link href="/account/forgot-password" style={{ fontSize: 12.5, color: 'var(--forest)', fontWeight: 500 }}>Forgot password?</Link>
-            </div>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: 'var(--ink-2)' }}>Password</label>
             <input
               type="password" required value={password} onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -76,6 +73,9 @@ export default function LoginPage() {
         <p style={{ textAlign: 'center', marginTop: 24, fontSize: 14, color: 'var(--ink-3)' }}>
           Don&apos;t have an account?{' '}
           <Link href="/account/register" style={{ color: 'var(--forest)', fontWeight: 600 }}>Create one</Link>
+        </p>
+        <p style={{ textAlign: 'center', marginTop: 12, fontSize: 14 }}>
+          <Link href="/account/forgot-password" style={{ color: 'var(--ink-3)' }}>Forgot password?</Link>
         </p>
       </div>
     </div>
