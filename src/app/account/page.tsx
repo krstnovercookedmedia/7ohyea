@@ -140,21 +140,25 @@ export default function AccountPage() {
                   {!(order.payment_status === 'pending' && order.payment_method === 'etransfer') && (
                     <div style={{ flex: 1 }} />
                   )}
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={() => handleReorder(order)}
-                    disabled={reordering === order.id}
-                    style={{ flexShrink: 0 }}
-                  >
-                    {reordering === order.id ? 'Adding…' : (
-                      <>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
-                        </svg>
-                        Reorder
-                      </>
-                    )}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+                    <Link href={`/account/orders/${order.id}`} className="btn btn-ghost btn-sm">
+                      View details
+                    </Link>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      onClick={() => handleReorder(order)}
+                      disabled={reordering === order.id}
+                    >
+                      {reordering === order.id ? 'Adding…' : (
+                        <>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+                          </svg>
+                          Reorder
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
             );
