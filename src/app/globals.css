@@ -7,28 +7,28 @@
 
 :root {
   /* --- Greens (primary — brand constant) --- */
-  --forest:        #1e6b4a;
-  --forest-deep:   #145c3c;
-  --forest-darker: #0d3f29;
-  --sage:          #6b9080;
-  --sage-soft:     #bfcfc8;
-  --sage-tint:     #e6f0eb;
+  --forest:        #0f6e47;
+  --forest-deep:   #085c39;
+  --forest-darker: #054028;
+  --sage:          #5c8a74;
+  --sage-soft:     #a8c4b8;
+  --sage-tint:     #eaf4ef;
 
-  /* --- Crisp white neutrals (medical-modern) --- */
-  --paper:    #f7f9fa;
-  --paper-2:  #f0f3f7;
-  --paper-3:  #e8ecf2;
+  /* --- Pure white backgrounds (clearly clinical) --- */
+  --paper:    #f4f6f8;
+  --paper-2:  #edf0f4;
+  --paper-3:  #e4e8ee;
   --card:     #ffffff;
 
-  /* --- Ink (cooler slate) --- */
-  --ink:      #111827;
-  --ink-2:    #374151;
-  --ink-3:    #6b7280;
-  --ink-4:    #9ca3af;
-  --line:     #e5e7eb;
-  --line-2:   #f3f4f6;
+  /* --- Ink (cool, precise) --- */
+  --ink:      #0d1117;
+  --ink-2:    #2d3748;
+  --ink-3:    #64748b;
+  --ink-4:    #94a3b8;
+  --line:     #dde3ec;
+  --line-2:   #edf0f5;
 
-  /* --- Clay / amber (reserved for price & sale callouts) --- */
+  /* --- Clay / amber (sale callouts only) --- */
   --clay:      #b85c38;
   --clay-soft: #fde8d8;
   --amber:     #d97706;
@@ -38,9 +38,9 @@
   --warn-bg:  #fef3c7;
 
   /* --- Theme-aware surfaces --- */
-  --header-bg-scrolled: rgba(247,249,250,.94);
-  --subnav-bg:          rgba(247,249,250,.97);
-  --ph-glow:            rgba(30,107,74,0);
+  --header-bg-scrolled: rgba(244,246,248,.96);
+  --subnav-bg:          rgba(244,246,248,.98);
+  --ph-glow:            rgba(15,110,71,0);
   --on-accent:          #ffffff;
 
   /* --- Amber accent (buttons, badges) --- */
@@ -51,17 +51,17 @@
   --sans:    "Hanken Grotesk", system-ui, sans-serif;
   --mono:    "Space Mono", ui-monospace, monospace;
 
-  /* --- Radii (tighter for clinical feel) --- */
+  /* --- Radii (tight, clinical) --- */
   --r-sm: 6px;
-  --r:    10px;
-  --r-lg: 16px;
-  --r-xl: 24px;
+  --r:    8px;
+  --r-lg: 14px;
+  --r-xl: 20px;
   --r-pill: 999px;
 
-  /* --- Shadow (crisper, cooler) --- */
-  --sh-1: 0 1px 3px rgba(17,24,39,.06), 0 1px 2px rgba(17,24,39,.04);
-  --sh-2: 0 4px 6px rgba(17,24,39,.07), 0 10px 15px rgba(17,24,39,.05);
-  --sh-3: 0 20px 40px rgba(17,24,39,.12);
+  /* --- Shadow (clean, lifted) --- */
+  --sh-1: 0 1px 3px rgba(13,17,23,.08), 0 1px 2px rgba(13,17,23,.05);
+  --sh-2: 0 4px 8px rgba(13,17,23,.08), 0 12px 24px rgba(13,17,23,.06);
+  --sh-3: 0 20px 48px rgba(13,17,23,.14);
 
   --maxw: 1240px;
 }
@@ -116,9 +116,9 @@ img { display: block; max-width: 100%; }
   font-family: var(--sans);
   font-weight: 600;
   font-size: 15px;
-  letter-spacing: -0.01em;
-  padding: 14px 24px;
-  border-radius: var(--r-pill);
+  letter-spacing: 0em;
+  padding: 13px 22px;
+  border-radius: var(--r);
   transition: transform .18s cubic-bezier(.2,.8,.3,1), background .18s, color .18s, box-shadow .18s, border-color .18s;
   white-space: nowrap;
   border: 1px solid transparent;
@@ -168,8 +168,9 @@ img { display: block; max-width: 100%; }
 /* ---- card ---- */
 .card {
   background: var(--card);
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line);
   border-radius: var(--r-lg);
+  box-shadow: var(--sh-1);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
 }
 
