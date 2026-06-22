@@ -87,7 +87,7 @@ export default function Header() {
               alt="7OHYEA"
               width={36}
               height={36}
-              style={{ objectFit: 'contain', display: 'block' }}
+              style={{ objectFit: 'contain', display: 'block', filter: 'brightness(0) saturate(100%) invert(18%) sepia(50%) saturate(600%) hue-rotate(104deg) brightness(95%)' }}
               priority
             />
             <span className="display" style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
