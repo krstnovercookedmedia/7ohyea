@@ -21,7 +21,7 @@ const DOSING = [
   { range: 'Not for', label: 'Consumption', note: 'For analytical and laboratory use only.' },
 ];
 
-const TESTIMONIALS = [
+const FALLBACK_TESTIMONIALS = [
   { q: "Batch numbers match the COA every time. That's all I ask for.", name: 'T.M.', role: 'Independent researcher, BC' },
   { q: "The 30 mg tablets give consistent results across protocols. Domestic shipping is a bonus.", name: 'J.K.', role: 'Lab technician, Ontario' },
   { q: "Finally a Canadian source that publishes real lab data. Straightforward and no hype.", name: 'A.R.', role: 'Harm reduction worker, Alberta' },
@@ -85,6 +85,7 @@ export default function HomePage() {
   const [eyebrow, setEyebrow] = useState('Research-grade · made & shipped in British Columbia');
   const [headline, setHeadline] = useState('7OH tablets for\nclinical research.');
   const [subtext, setSubtext] = useState('Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.');
+  const [testimonials, setTestimonials] = useState(FALLBACK_TESTIMONIALS);
 
   useEffect(() => {
     fetch('/api/content').then(r => r.json()).then(d => {
@@ -92,6 +93,17 @@ export default function HomePage() {
       if (d.content?.home_headline) setHeadline(d.content.home_headline);
       if (d.content?.home_subtext) setSubtext(d.content.home_subtext);
     }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/reviews?featured=true&limit=3')
+      .then(r => r.json())
+      .then(d => {
+        if (d.reviews?.length >= 2) {
+          setTestimonials(d.reviews.map((r: { comment: string; name: string; role?: string }) => ({ q: r.comment, name: r.name, role: r.role || '' })));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   return (
@@ -227,7 +239,7 @@ export default function HomePage() {
         <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
         <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by labs across Canada</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-          {TESTIMONIALS.map((t, i) => (
+          {testimonials.map((t, i) => (
             <div key={i} className="card" style={{ padding: 28, borderTop: '3px solid var(--forest)', display: 'flex', flexDirection: 'column' }}>
               <div style={{ fontSize: 48, color: 'var(--forest)', lineHeight: 1, marginBottom: 8 }}>&ldquo;</div>
               <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)', flex: 1 }}>{t.q}</p>

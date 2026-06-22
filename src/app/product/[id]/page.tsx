@@ -10,19 +10,50 @@ import ProductCard from '@/components/ProductCard';
 
 const MAX_QTY = 20;
 
-function Stars({ value }: { value: number }) {
+function Stars({ value, interactive = false, onChange }: { value: number; interactive?: boolean; onChange?: (v: number) => void }) {
+  const [hover, setHover] = useState(0);
   return (
-    <span style={{ display: 'inline-flex', gap: 2 }}>
-      {[1, 2, 3, 4, 5].map(i => (
-        <svg key={i} width="14" height="14" viewBox="0 0 24 24"
-          fill={i <= Math.round(value) ? 'var(--amber)' : 'none'}
-          stroke={i <= Math.round(value) ? 'var(--amber)' : 'var(--ink-4)'}
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-        </svg>
-      ))}
+    <span style={{ display: 'inline-flex', gap: interactive ? 4 : 2 }}>
+      {[1, 2, 3, 4, 5].map(i => {
+        const filled = interactive ? (hover || value) >= i : i <= Math.round(value);
+        return (
+          <svg
+            key={i}
+            width={interactive ? 28 : 14}
+            height={interactive ? 28 : 14}
+            viewBox="0 0 24 24"
+            fill={filled ? 'var(--amber)' : 'none'}
+            stroke={filled ? 'var(--amber)' : 'var(--ink-4)'}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ cursor: interactive ? 'pointer' : 'default', transition: 'fill .1s' }}
+            onMouseEnter={() => interactive && setHover(i)}
+            onMouseLeave={() => interactive && setHover(0)}
+            onClick={() => interactive && onChange?.(i)}
+          >
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+        );
+      })}
     </span>
   );
+}
+
+interface Review {
+  id: string;
+  name: string;
+  role?: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+}
+
+interface ReviewsData {
+  reviews: Review[];
+  count: number;
+  avg: number;
+  dist: { star: number; count: number }[];
 }
 
 export default function ProductPage() {
@@ -37,6 +68,12 @@ export default function ProductPage() {
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const addItem = useCart(s => s.addItem);
 
+  const [reviewsData, setReviewsData] = useState<ReviewsData | null>(null);
+  const [reviewForm, setReviewForm] = useState({ name: '', role: '', rating: 0, comment: '' });
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewDone, setReviewDone] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+
   const related = PRODUCTS.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
 
   useEffect(() => {
@@ -47,8 +84,14 @@ export default function ProductPage() {
     setRecentlyViewed(stored.filter(i => i !== id).slice(0, 4));
   }, [id]);
 
-  // Reset image error when product changes
   useEffect(() => { setImgError(false); }, [id]);
+
+  useEffect(() => {
+    fetch(`/api/reviews?product_id=${id}`)
+      .then(r => r.json())
+      .then(d => { if (!d.error) setReviewsData(d); })
+      .catch(() => {});
+  }, [id]);
 
   const handleAdd = () => {
     if (!inStock) return;
@@ -57,10 +100,30 @@ export default function ProductPage() {
     setTimeout(() => setAdded(false), 1400);
   };
 
+  const submitReview = async () => {
+    if (!reviewForm.rating) { setReviewError('Please select a star rating.'); return; }
+    if (!reviewForm.name.trim()) { setReviewError('Please enter your name.'); return; }
+    if (reviewForm.comment.trim().length < 10) { setReviewError('Comment must be at least 10 characters.'); return; }
+    setReviewSubmitting(true); setReviewError('');
+    const res = await fetch('/api/reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_id: id, ...reviewForm }),
+    });
+    const data = await res.json();
+    setReviewSubmitting(false);
+    if (data.id) { setReviewDone(true); }
+    else { setReviewError(data.error || 'Something went wrong. Try again.'); }
+  };
+
+  const reviewCount = reviewsData?.count ?? p.reviews;
+  const displayRating = reviewsData?.avg ?? p.rating;
+
   const tabs = [
     { id: 'about', label: 'About' },
     { id: 'lab', label: 'Lab report' },
     { id: 'dosing', label: 'Handling' },
+    { id: 'reviews', label: `Reviews${reviewCount ? ` (${reviewCount})` : ''}` },
   ];
 
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
@@ -74,10 +137,10 @@ export default function ProductPage() {
     brand: { '@type': 'Brand', name: '7OHYEA' },
     sku: p.id,
     mpn: p.batch || p.id,
-    aggregateRating: p.reviews > 0 ? {
+    aggregateRating: reviewCount > 0 ? {
       '@type': 'AggregateRating',
-      ratingValue: p.rating.toFixed(1),
-      reviewCount: p.reviews,
+      ratingValue: displayRating.toFixed(1),
+      reviewCount,
       bestRating: 5,
       worstRating: 1,
     } : undefined,
@@ -136,13 +199,7 @@ export default function ProductPage() {
                   border: i === 0 ? '2px solid var(--forest)' : '1px solid var(--line)',
                 }}>
                   {i === 0 && p.img && !imgError ? (
-                    <Image
-                      src={p.img}
-                      alt={p.name}
-                      fill
-                      sizes="80px"
-                      style={{ objectFit: 'cover' }}
-                    />
+                    <Image src={p.img} alt={p.name} fill sizes="80px" style={{ objectFit: 'cover' }} />
                   ) : (
                     <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
                       <span className="ph-label" style={{ fontSize: 9 }}>{l}</span>
@@ -158,14 +215,9 @@ export default function ProductPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 7,
-                padding: '6px 12px',
-                borderRadius: 'var(--r-sm)',
-                background: 'var(--sage-tint)',
-                color: 'var(--forest-deep)',
-                fontSize: 11,
-                fontFamily: 'var(--mono)',
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
+                padding: '6px 12px', borderRadius: 'var(--r-sm)',
+                background: 'var(--sage-tint)', color: 'var(--forest-deep)',
+                fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.04em', textTransform: 'uppercase',
               }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/>
@@ -179,10 +231,14 @@ export default function ProductPage() {
             <p style={{ fontSize: 16, color: 'var(--ink-3)', marginBottom: 16 }}>{p.sub}</p>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 22 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                <Stars value={p.rating} />
-                <span style={{ fontSize: 13.5, color: 'var(--ink-2)' }}>{p.rating}</span>
-              </span>
+              <button
+                onClick={() => setTab('reviews')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              >
+                <Stars value={displayRating} />
+                <span style={{ fontSize: 13.5, color: 'var(--ink-2)' }}>{displayRating}</span>
+                {reviewCount > 0 && <span style={{ fontSize: 13, color: 'var(--ink-4)' }}>({reviewCount})</span>}
+              </button>
               <span style={{ color: 'var(--line)' }}>|</span>
               {STRENGTHS[p.strength] && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
@@ -226,54 +282,33 @@ export default function ProductPage() {
                   <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
                     <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '12px 16px', fontSize: 18, color: 'var(--ink-2)' }}>−</button>
                     <span className="tnum" style={{ width: 28, textAlign: 'center', fontWeight: 600 }}>{qty}</span>
-                    <button
-                      onClick={() => setQty(q => Math.min(MAX_QTY, q + 1))}
-                      style={{ padding: '12px 16px', fontSize: 18, color: qty >= MAX_QTY ? 'var(--ink-4)' : 'var(--ink-2)' }}
-                      disabled={qty >= MAX_QTY}
-                    >+</button>
+                    <button onClick={() => setQty(q => Math.min(MAX_QTY, q + 1))} style={{ padding: '12px 16px', fontSize: 18, color: qty >= MAX_QTY ? 'var(--ink-4)' : 'var(--ink-2)' }} disabled={qty >= MAX_QTY}>+</button>
                   </div>
-                  {qty >= MAX_QTY && (
-                    <p style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, textAlign: 'center' }}>Max {MAX_QTY} per order</p>
-                  )}
+                  {qty >= MAX_QTY && <p style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, textAlign: 'center' }}>Max {MAX_QTY} per order</p>}
                 </div>
-                <button
-                  className="btn btn-primary btn-block"
-                  style={{ flex: 1, opacity: inStock ? 1 : 0.6 }}
-                  onClick={handleAdd}
-                  disabled={!inStock}
-                >
+                <button className="btn btn-primary btn-block" style={{ flex: 1, opacity: inStock ? 1 : 0.6 }} onClick={handleAdd} disabled={!inStock}>
                   {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add ${qty} to cart · $${(p.price * qty).toFixed(2)}`}
                 </button>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                </svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 Discreet packaging · ships in 1 business day · age verified at delivery
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12.5, color: 'var(--ink-3)' }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
-                </svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
                 Flat $12 shipping to any Canadian address
               </div>
             </div>
 
             {/* Tabs */}
-            <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 18 }}>
+            <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 18, overflowX: 'auto' }}>
               {tabs.map(t => (
-                <button
-                  key={t.id}
-                  onClick={() => setTab(t.id)}
-                  style={{
-                    padding: '10px 16px', fontSize: 14.5, fontWeight: 600,
-                    color: tab === t.id ? 'var(--forest)' : 'var(--ink-3)',
-                    borderBottom: tab === t.id ? '2px solid var(--forest)' : '2px solid transparent',
-                    marginBottom: -1, background: 'none',
-                  }}
-                >
-                  {t.label}
-                </button>
+                <button key={t.id} onClick={() => setTab(t.id)} style={{
+                  padding: '10px 16px', fontSize: 14.5, fontWeight: 600, whiteSpace: 'nowrap',
+                  color: tab === t.id ? 'var(--forest)' : 'var(--ink-3)',
+                  borderBottom: tab === t.id ? '2px solid var(--forest)' : '2px solid transparent',
+                  marginBottom: -1, background: 'none',
+                }}>{t.label}</button>
               ))}
             </div>
 
@@ -296,11 +331,11 @@ export default function ProductPage() {
                     <button className="btn btn-ghost btn-sm">Download PDF</button>
                   </div>
                   {[
-                    ['7-hydroxymitragynine', p.mg + ' / tablet', 'ok'],
-                    ['Purity', p.purity, 'ok'],
-                    ['Heavy metals', 'Below limit', 'ok'],
-                    ['Salmonella / E. coli', 'Not detected', 'ok'],
-                    ['Tablet weight uniformity', 'Pass', 'ok'],
+                    ['7-hydroxymitragynine', p.mg + ' / tablet'],
+                    ['Purity', p.purity],
+                    ['Heavy metals', 'Below limit'],
+                    ['Salmonella / E. coli', 'Not detected'],
+                    ['Tablet weight uniformity', 'Pass'],
                   ].map(([k, val]) => (
                     <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line-2)', fontSize: 14 }}>
                       <span style={{ color: 'var(--ink-2)' }}>{k}</span>
@@ -332,30 +367,109 @@ export default function ProductPage() {
                     </div>
                   ))}
                   <div style={{ padding: 14, background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)', lineHeight: 1.5, marginTop: 6 }}>
-                    Not for human or animal consumption. For research and analytical use only. Confirm the legal status of these materials in your jurisdiction before ordering.
+                    Not for human or animal consumption. For research and analytical use only.
                   </div>
-                  <Link href="/learn" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-                    Learn more →
-                  </Link>
+                  <Link href="/learn" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start', marginTop: 4 }}>Learn more →</Link>
+                </div>
+              )}
+              {tab === 'reviews' && (
+                <div>
+                  {reviewsData && reviewsData.count > 0 && (
+                    <div style={{ display: 'flex', gap: 28, alignItems: 'center', marginBottom: 28, padding: '20px 22px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
+                      <div style={{ textAlign: 'center', flexShrink: 0 }}>
+                        <div className="display" style={{ fontSize: 44, fontWeight: 700, lineHeight: 1, color: 'var(--forest)' }}>{reviewsData.avg}</div>
+                        <Stars value={reviewsData.avg} />
+                        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>{reviewsData.count} reviews</div>
+                      </div>
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        {reviewsData.dist.map(({ star, count }) => (
+                          <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                            <span style={{ color: 'var(--ink-3)', width: 8 }}>{star}</span>
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--amber)" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                            <div style={{ flex: 1, height: 6, background: 'var(--line)', borderRadius: 99, overflow: 'hidden' }}>
+                              <div style={{ height: '100%', background: 'var(--amber)', borderRadius: 99, width: reviewsData.count ? `${(count / reviewsData.count) * 100}%` : '0%' }} />
+                            </div>
+                            <span style={{ color: 'var(--ink-4)', width: 14, textAlign: 'right' }}>{count}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {reviewsData && reviewsData.reviews.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28 }}>
+                      {reviewsData.reviews.map(r => (
+                        <div key={r.id} style={{ padding: '16px 18px', border: '1px solid var(--line)', borderRadius: 'var(--r)', background: 'var(--card)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                            <div>
+                              <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span>
+                              {r.role && <span style={{ fontSize: 12, color: 'var(--ink-4)', marginLeft: 8 }}>{r.role}</span>}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Stars value={r.rating} />
+                              <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{new Date(r.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short' })}</span>
+                            </div>
+                          </div>
+                          <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>No reviews yet — be the first.</p>
+                  )}
+
+                  <div style={{ borderTop: '1px solid var(--line)', paddingTop: 22 }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Leave a review</h3>
+                    {reviewDone ? (
+                      <div style={{ padding: '16px 18px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)', fontSize: 14, color: 'var(--forest-deep)' }}>
+                        Thanks for your feedback! Your review is pending approval and will appear shortly.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <div>
+                          <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Rating <span style={{ color: 'var(--warn)' }}>*</span></label>
+                          <Stars value={reviewForm.rating} interactive onChange={v => setReviewForm(f => ({ ...f, rating: v }))} />
+                        </div>
+                        <div className="grid-2col-cart">
+                          <div>
+                            <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Name <span style={{ color: 'var(--warn)' }}>*</span></label>
+                            <input value={reviewForm.name} onChange={e => setReviewForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name"
+                              style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Role <span style={{ color: 'var(--ink-4)', fontWeight: 400 }}>(optional)</span></label>
+                            <input value={reviewForm.role} onChange={e => setReviewForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Lab technician, BC"
+                              style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+                          </div>
+                        </div>
+                        <div>
+                          <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Your review <span style={{ color: 'var(--warn)' }}>*</span></label>
+                          <textarea value={reviewForm.comment} onChange={e => setReviewForm(f => ({ ...f, comment: e.target.value }))} placeholder="Share your experience with this product…" rows={4}
+                            style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none', resize: 'vertical' }} />
+                        </div>
+                        {reviewError && <p style={{ fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{reviewError}</p>}
+                        <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={submitReview} disabled={reviewSubmitting}>
+                          {reviewSubmitting ? 'Submitting…' : 'Submit review'}
+                        </button>
+                        <p style={{ fontSize: 12, color: 'var(--ink-4)' }}>Reviews are moderated before appearing publicly.</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Related products */}
         {related.length > 0 && (
           <div style={{ marginTop: 70 }}>
             <h2 className="display" style={{ fontSize: 26, marginBottom: 22 }}>Pairs well with</h2>
             <div className="grid-3col-related">
-              {related.map(r => (
-                <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />
-              ))}
+              {related.map(r => <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />)}
             </div>
           </div>
         )}
 
-        {/* Recently viewed */}
         {recentlyViewed.length > 0 && (() => {
           const rvProducts = recentlyViewed.map(rid => PRODUCTS.find(x => x.id === rid)).filter(Boolean);
           if (!rvProducts.length) return null;
@@ -363,9 +477,7 @@ export default function ProductPage() {
             <div style={{ marginTop: 60 }}>
               <h2 className="display" style={{ fontSize: 26, marginBottom: 22 }}>Recently viewed</h2>
               <div className="grid-4col">
-                {rvProducts.map(r => r && (
-                  <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />
-                ))}
+                {rvProducts.map(r => r && <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />)}
               </div>
             </div>
           );

@@ -840,7 +840,125 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'orders' | 'customers' | 'products' | 'blog' | 'content' | 'promotions';
+type Tab = 'orders' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews';
+
+// ── Reviews Section ────────────────────────────────────────────────────────
+
+interface AdminReview {
+  id: string; product_id: string; name: string; role?: string; email?: string;
+  rating: number; comment: string; approved: boolean; featured: boolean; created_at: string;
+}
+
+function ReviewStars({ value }: { value: number }) {
+  return (
+    <span style={{ display: 'inline-flex', gap: 2 }}>
+      {[1,2,3,4,5].map(i => (
+        <svg key={i} width="12" height="12" viewBox="0 0 24 24"
+          fill={i <= value ? 'var(--amber)' : 'none'}
+          stroke={i <= value ? 'var(--amber)' : 'var(--line)'}
+          strokeWidth="2">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+function ReviewsSection() {
+  const [reviews, setReviews] = useState<AdminReview[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<'all' | 'pending' | 'approved'>('pending');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const res = await aFetch('/api/admin/reviews');
+    const data = await res.json();
+    setReviews(data.reviews ?? []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const patch = async (id: string, updates: Partial<AdminReview>) => {
+    await aFetch('/api/admin/reviews', { method: 'PATCH', body: JSON.stringify({ id, ...updates }) });
+    setReviews(prev => prev.map(r => r.id === id ? { ...r, ...updates } : r));
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm('Delete this review permanently?')) return;
+    await aFetch('/api/admin/reviews', { method: 'DELETE', body: JSON.stringify({ id }) });
+    setReviews(prev => prev.filter(r => r.id !== id));
+  };
+
+  const filtered = reviews.filter(r =>
+    filter === 'all' ? true : filter === 'pending' ? !r.approved : r.approved
+  );
+
+  const pending = reviews.filter(r => !r.approved).length;
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+        <div>
+          <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Reviews</h2>
+          {pending > 0 && <p style={{ fontSize: 13, color: 'var(--warn)', margin: '4px 0 0' }}>{pending} pending approval</p>}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {(['pending', 'approved', 'all'] as const).map(f => (
+            <button key={f} onClick={() => setFilter(f)}
+              className={'btn btn-sm' + (filter === f ? ' btn-primary' : ' btn-ghost')}
+              style={{ fontSize: 13, textTransform: 'capitalize' }}>
+              {f}{f === 'pending' && pending > 0 ? ` (${pending})` : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <p style={{ color: 'var(--ink-3)', fontSize: 14 }}>Loading…</p>
+      ) : filtered.length === 0 ? (
+        <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>
+          No {filter === 'all' ? '' : filter} reviews.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {filtered.map(r => (
+            <div key={r.id} className="card" style={{ padding: '18px 20px', borderLeft: `3px solid ${r.approved ? 'var(--forest)' : 'var(--warn)'}` }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+                    <ReviewStars value={r.rating} />
+                    <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span>
+                    {r.role && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{r.role}</span>}
+                    <span className="mono" style={{ fontSize: 11, color: 'var(--ink-4)' }}>{r.product_id}</span>
+                    <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>{new Date(r.created_at).toLocaleDateString('en-CA')}</span>
+                  </div>
+                  <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+                  {r.email && <p style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 6 }}>{r.email}</p>}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
+                  {!r.approved ? (
+                    <button className="btn btn-sm btn-primary" style={{ fontSize: 12 }} onClick={() => patch(r.id, { approved: true })}>Approve</button>
+                  ) : (
+                    <button className="btn btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={() => patch(r.id, { approved: false })}>Unapprove</button>
+                  )}
+                  <button
+                    className="btn btn-sm"
+                    style={{ fontSize: 12, background: r.featured ? 'var(--amber)' : 'var(--paper-2)', color: r.featured ? '#fff' : 'var(--ink-3)', border: '1px solid var(--line)' }}
+                    onClick={() => patch(r.id, { featured: !r.featured })}
+                    title="Featured reviews appear on the homepage">
+                    {r.featured ? '★ Featured' : '☆ Feature'}
+                  </button>
+                  <button className="btn btn-sm btn-ghost" style={{ fontSize: 12, color: '#c0392b', borderColor: '#fce8e8' }} onClick={() => remove(r.id)}>Delete</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false);
@@ -918,8 +1036,9 @@ export default function AdminPage() {
     { id: 'customers',  label: 'Customers' },
     { id: 'products',   label: 'Products' },
     { id: 'promotions', label: 'Promotions' },
+    { id: 'reviews',    label: 'Reviews' },
     { id: 'blog',       label: 'Blog' },
-    { id: 'content',  label: 'Page content' },
+    { id: 'content',    label: 'Page content' },
   ];
 
   return (
@@ -961,6 +1080,7 @@ export default function AdminPage() {
         {tab === 'customers'  && <CustomersSection />}
         {tab === 'products'   && <ProductsSection />}
         {tab === 'promotions' && <PromotionsSection />}
+        {tab === 'reviews'    && <ReviewsSection />}
         {tab === 'blog'       && <BlogSection />}
         {tab === 'content'    && <ContentSection />}
       </div>
