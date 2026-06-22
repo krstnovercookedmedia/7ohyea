@@ -27,6 +27,7 @@ function dbToProduct(r: Record<string, unknown>): Product {
     serving:   (r.serving as string) || 'Not for human consumption',
     img:       r.img as string | undefined,
     batch:     (r.batch as string) || '',
+    stock:     r.stock !== undefined && r.stock !== null ? Number(r.stock) : undefined,
   };
 }
 

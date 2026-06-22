@@ -1,42 +1,75 @@
 import { MetadataRoute } from 'next';
+import { createServiceClient } from '@/lib/supabase';
+import { PRODUCTS } from '@/lib/products';
 
 const BASE = 'https://7ohyea.com';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const staticPages = [
-    { url: BASE, priority: 1.0, changeFrequency: 'weekly' as const },
-    { url: `${BASE}/shop`, priority: 0.9, changeFrequency: 'weekly' as const },
-    { url: `${BASE}/about`, priority: 0.7, changeFrequency: 'monthly' as const },
-    { url: `${BASE}/learn`, priority: 0.8, changeFrequency: 'monthly' as const },
-    { url: `${BASE}/blog`, priority: 0.8, changeFrequency: 'weekly' as const },
-    { url: `${BASE}/contact`, priority: 0.6, changeFrequency: 'yearly' as const },
-    { url: `${BASE}/shipping`, priority: 0.5, changeFrequency: 'monthly' as const },
-    { url: `${BASE}/terms`, priority: 0.4, changeFrequency: 'yearly' as const },
-    { url: `${BASE}/privacy`, priority: 0.4, changeFrequency: 'yearly' as const },
-    { url: `${BASE}/wholesale`, priority: 0.6, changeFrequency: 'monthly' as const },
-    { url: `${BASE}/partner`, priority: 0.5, changeFrequency: 'monthly' as const },
-  ];
+const STATIC_BLOG_SLUGS = [
+  'what-is-7oh', 'start-low', 'read-coa', 'kratom-sleep', 'tolerance', 'storage',
+];
 
-  const products = [
-    'berry-cherry-15', 'grape-15', 'blue-razz-30', 'strawberry-lime-30', 'lime-30',
-    'orange-50', 'fruit-punch-50', 'lemon-mit-100', 'mit-fullspectrum-43', 'mit-95',
-    'powder-7oh-77', 'powder-7oh-83', 'powder-7oh-93',
-  ].map(id => ({
+export const revalidate = 3600; // regenerate every hour
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticPages: MetadataRoute.Sitemap = [
+    { url: BASE, priority: 1.0, changeFrequency: 'weekly' },
+    { url: `${BASE}/shop`, priority: 0.9, changeFrequency: 'weekly' },
+    { url: `${BASE}/about`, priority: 0.7, changeFrequency: 'monthly' },
+    { url: `${BASE}/learn`, priority: 0.8, changeFrequency: 'monthly' },
+    { url: `${BASE}/blog`, priority: 0.8, changeFrequency: 'weekly' },
+    { url: `${BASE}/contact`, priority: 0.6, changeFrequency: 'yearly' },
+    { url: `${BASE}/shipping`, priority: 0.5, changeFrequency: 'monthly' },
+    { url: `${BASE}/terms`, priority: 0.4, changeFrequency: 'yearly' },
+    { url: `${BASE}/privacy`, priority: 0.4, changeFrequency: 'yearly' },
+    { url: `${BASE}/wholesale`, priority: 0.6, changeFrequency: 'monthly' },
+    { url: `${BASE}/partner`, priority: 0.5, changeFrequency: 'monthly' },
+  ].map(p => ({ ...p, lastModified: new Date() }));
+
+  // Fetch active products from DB; fall back to static list
+  let productIds: string[] = PRODUCTS.map(p => p.id);
+  let productDates: Record<string, Date> = {};
+  try {
+    const sb = createServiceClient();
+    const { data } = await sb
+      .from('products')
+      .select('id, updated_at')
+      .eq('active', true)
+      .order('sort_order');
+    if (data?.length) {
+      productIds = data.map(p => p.id);
+      productDates = Object.fromEntries(data.map(p => [p.id, new Date(p.updated_at)]));
+    }
+  } catch {}
+
+  const productPages: MetadataRoute.Sitemap = productIds.map(id => ({
     url: `${BASE}/product/${id}`,
     priority: 0.85,
-    changeFrequency: 'monthly' as const,
+    changeFrequency: 'monthly',
+    lastModified: productDates[id] ?? new Date(),
   }));
 
-  const blogPosts = [
-    'what-is-7oh', 'start-low', 'read-coa', 'kratom-sleep', 'tolerance', 'storage',
-  ].map(slug => ({
+  // Fetch published blog posts from DB; fall back to static slugs
+  let blogSlugs: string[] = STATIC_BLOG_SLUGS;
+  let blogDates: Record<string, Date> = {};
+  try {
+    const sb = createServiceClient();
+    const { data } = await sb
+      .from('posts')
+      .select('id, updated_at')
+      .eq('published', true)
+      .order('sort_order');
+    if (data?.length) {
+      blogSlugs = data.map(p => p.id);
+      blogDates = Object.fromEntries(data.map(p => [p.id, new Date(p.updated_at)]));
+    }
+  } catch {}
+
+  const blogPages: MetadataRoute.Sitemap = blogSlugs.map(slug => ({
     url: `${BASE}/blog/${slug}`,
     priority: 0.7,
-    changeFrequency: 'monthly' as const,
+    changeFrequency: 'monthly',
+    lastModified: blogDates[slug] ?? new Date(),
   }));
 
-  return [...staticPages, ...products, ...blogPosts].map(p => ({
-    ...p,
-    lastModified: new Date(),
-  }));
+  return [...staticPages, ...productPages, ...blogPages];
 }

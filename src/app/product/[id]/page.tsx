@@ -51,6 +51,7 @@ export default function ProductPage() {
   useEffect(() => { setImgError(false); }, [id]);
 
   const handleAdd = () => {
+    if (!inStock) return;
     addItem(p.id, qty);
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
@@ -62,6 +63,8 @@ export default function ProductPage() {
     { id: 'dosing', label: 'Handling' },
   ];
 
+  const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
+
   const structuredData = {
     '@context': 'https://schema.org/',
     '@type': 'Product',
@@ -69,13 +72,23 @@ export default function ProductPage() {
     description: p.blurb,
     image: p.img ? `https://7ohyea.com${p.img}` : undefined,
     brand: { '@type': 'Brand', name: '7OHYEA' },
+    sku: p.id,
+    mpn: p.batch || p.id,
+    aggregateRating: p.reviews > 0 ? {
+      '@type': 'AggregateRating',
+      ratingValue: p.rating.toFixed(1),
+      reviewCount: p.reviews,
+      bestRating: 5,
+      worstRating: 1,
+    } : undefined,
     offers: {
       '@type': 'Offer',
       priceCurrency: 'CAD',
       price: p.price.toFixed(2),
-      availability: 'https://schema.org/InStock',
+      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       url: `https://7ohyea.com/product/${p.id}`,
       seller: { '@type': 'Organization', name: '7OHYEA' },
+      priceValidUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     },
   };
 
@@ -225,10 +238,11 @@ export default function ProductPage() {
                 </div>
                 <button
                   className="btn btn-primary btn-block"
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, opacity: inStock ? 1 : 0.6 }}
                   onClick={handleAdd}
+                  disabled={!inStock}
                 >
-                  {added ? 'Added to cart ✓' : `Add ${qty} to cart · $${(p.price * qty).toFixed(2)}`}
+                  {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add ${qty} to cart · $${(p.price * qty).toFixed(2)}`}
                 </button>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>

@@ -81,6 +81,8 @@ function IconTransfer() {
   );
 }
 
+interface PromoApplied { id: string; code: string; type: string; value: number; savings: number }
+
 export default function CartPage() {
   const { items, removeItem, setQty, clearCart, cartTotal } = useCart();
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
@@ -88,6 +90,10 @@ export default function CartPage() {
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof OrderForm, string>>>({});
   const [autoCheckout, setAutoCheckout] = useState(false);
+  const [promoCode, setPromoCode] = useState('');
+  const [promoApplied, setPromoApplied] = useState<PromoApplied | null>(null);
+  const [promoError, setPromoError] = useState('');
+  const [promoLoading, setPromoLoading] = useState(false);
 
   const [form, setForm] = useState<OrderForm>({
     name: '', email: '', address: '', city: '', province: 'BC', postal: '',
@@ -114,7 +120,22 @@ export default function CartPage() {
 
   const subtotal = cartTotal();
   const shipping = subtotal > 0 ? 12 : 0;
-  const total = subtotal + shipping;
+  const discount = promoApplied?.savings ?? 0;
+  const total = subtotal + shipping - discount;
+
+  const applyPromo = async () => {
+    if (!promoCode.trim()) return;
+    setPromoLoading(true); setPromoError('');
+    const res = await fetch('/api/discount', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: promoCode, subtotal }),
+    });
+    const data = await res.json();
+    if (data.valid) { setPromoApplied(data); setPromoCode(''); }
+    else { setPromoError(data.error || 'Invalid code'); }
+    setPromoLoading(false);
+  };
 
   const cartProducts = items.map(item => {
     const p = PRODUCTS.find(x => x.id === item.id);
@@ -151,6 +172,8 @@ export default function CartPage() {
             subtotal,
             shipping,
             total,
+            discount_code: promoApplied?.code,
+            discount_amount: discount,
           }),
         });
         const data = await res.json();
@@ -170,6 +193,7 @@ export default function CartPage() {
             name: form.name,
             address: { street: form.address, city: form.city, province: form.province, postal: form.postal },
             shipping,
+            discount: promoApplied ? { id: promoApplied.id, code: promoApplied.code, savings: promoApplied.savings } : null,
           }),
         });
         const data = await res.json();
@@ -424,15 +448,49 @@ export default function CartPage() {
               ))}
             </div>
             <hr className="rule" style={{ marginBottom: 14 }} />
+
+            {/* Promo code */}
+            {promoApplied ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', marginBottom: 12, border: '1px solid var(--line)' }}>
+                <div>
+                  <span style={{ fontSize: 12, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--forest)' }}>{promoApplied.code}</span>
+                  <span style={{ fontSize: 12, color: 'var(--forest)', marginLeft: 8 }}>−${promoApplied.savings.toFixed(2)}</span>
+                </div>
+                <button onClick={() => setPromoApplied(null)} style={{ fontSize: 11, color: 'var(--ink-4)', background: 'none', border: 'none', cursor: 'pointer' }}>Remove</button>
+              </div>
+            ) : (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    value={promoCode}
+                    onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoError(''); }}
+                    onKeyDown={e => e.key === 'Enter' && applyPromo()}
+                    placeholder="Promo code"
+                    style={{ flex: 1, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: `1px solid ${promoError ? 'var(--warn)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none', textTransform: 'uppercase' }}
+                  />
+                  <button className="btn btn-ghost btn-sm" onClick={applyPromo} disabled={promoLoading || !promoCode.trim()} style={{ flexShrink: 0, fontSize: 13 }}>
+                    {promoLoading ? '…' : 'Apply'}
+                  </button>
+                </div>
+                {promoError && <p style={{ fontSize: 12, color: 'var(--warn)', marginTop: 4 }}>{promoError}</p>}
+              </div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
               <span style={{ color: 'var(--ink-3)' }}>Subtotal</span>
               <span>${subtotal.toFixed(2)}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
               <span style={{ color: 'var(--ink-3)' }}>Shipping (Canada)</span>
               <span>${shipping.toFixed(2)}</span>
             </div>
-            <hr className="rule" style={{ marginBottom: 14 }} />
+            {discount > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8, color: 'var(--forest)' }}>
+                <span>Discount ({promoApplied?.code})</span>
+                <span>−${discount.toFixed(2)}</span>
+              </div>
+            )}
+            <hr className="rule" style={{ marginBottom: 14, marginTop: 6 }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 18 }}>
               <span>Total</span>
               <span className="display">${total.toFixed(2)} CAD</span>

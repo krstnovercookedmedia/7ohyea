@@ -17,7 +17,7 @@ interface DbProduct {
   id: string; name: string; sub: string; cat: string; strength: string; tone: string;
   price: number; compare_at?: number; count: string; mg: string; purity: string; form: string;
   rating: number; reviews: number; badge?: string; blurb: string; use_note: string;
-  serving: string; img?: string; active: boolean; sort_order: number;
+  serving: string; img?: string; active: boolean; sort_order: number; stock?: number;
 }
 
 interface DbPost {
@@ -282,9 +282,10 @@ function ProductsSection() {
             <Field label="Name" value={editing.name || ''} onChange={v => set('name', v)} placeholder="30 mg 7OH Tablet — Blue Raspberry" />
           </div>
           <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength · flavored" />
-          <div className="grid-2col-cart">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
             <Field label="Price (CAD)" value={String(editing.price || '')} onChange={v => set('price', v)} placeholder="6.00" />
-            <Field label="Compare-at price (leave blank to hide)" value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || undefined)} placeholder="7.00" />
+            <Field label="Compare-at price (blank = hide)" value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || undefined)} placeholder="7.00" />
+            <Field label="Stock qty (blank = unlimited)" value={editing.stock !== undefined && editing.stock !== null ? String(editing.stock) : ''} onChange={v => set('stock', v === '' ? undefined : Number(v))} placeholder="e.g. 50" />
           </div>
           <div className="grid-2col-cart">
             <Field label="Badge text (leave blank to hide)" value={editing.badge || ''} onChange={v => set('badge', v || undefined)} placeholder="On sale" />
@@ -562,6 +563,140 @@ function ContentSection() {
   );
 }
 
+// ── Promotions Section ────────────────────────────────────────────────────
+
+interface DiscountCode {
+  id: string; code: string; type: 'percent' | 'fixed'; value: number;
+  active: boolean; max_uses: number | null; uses_count: number; expires_at: string | null; created_at: string;
+}
+
+const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, expires_at: null };
+
+function PromotionsSection() {
+  const [codes, setCodes] = useState<DiscountCode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState<Partial<DiscountCode>>(BLANK_CODE);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await aFetch('/api/admin/discount-codes');
+      const d = await res.json();
+      setCodes(d.codes || []);
+    } catch {}
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const setF = (k: keyof DiscountCode, v: unknown) => setForm(f => ({ ...f, [k]: v }));
+
+  const save = async () => {
+    if (!form.code?.trim()) { setNotice('Code is required.'); return; }
+    setSaving(true);
+    const payload = {
+      code: form.code.toUpperCase().trim(),
+      type: form.type,
+      value: Number(form.value),
+      active: form.active ?? true,
+      max_uses: form.max_uses ? Number(form.max_uses) : null,
+      expires_at: form.expires_at || null,
+    };
+    const res = await aFetch('/api/admin/discount-codes', { method: 'POST', body: JSON.stringify(payload) });
+    const d = await res.json();
+    if (d.error) { setNotice('Error: ' + d.error); } else { setNotice('Code created!'); setShowForm(false); setForm(BLANK_CODE); await load(); }
+    setSaving(false);
+    setTimeout(() => setNotice(''), 3000);
+  };
+
+  const toggle = async (c: DiscountCode) => {
+    await aFetch('/api/admin/discount-codes', { method: 'PATCH', body: JSON.stringify({ id: c.id, active: !c.active }) });
+    await load();
+  };
+
+  const del = async (id: string) => {
+    if (!confirm('Delete this discount code?')) return;
+    await aFetch('/api/admin/discount-codes', { method: 'DELETE', body: JSON.stringify({ id }) });
+    await load();
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <h2 style={{ fontSize: 20 }}>Promotions</h2>
+        <div style={{ display: 'flex', gap: 10 }}>
+          {notice && <span style={{ fontSize: 13, color: notice.startsWith('Error') ? 'var(--warn)' : 'var(--forest)', padding: '8px 0' }}>{notice}</span>}
+          <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+          {!showForm && <button className="btn btn-primary btn-sm" onClick={() => setShowForm(true)}>+ New code</button>}
+        </div>
+      </div>
+
+      {showForm && (
+        <div className="card" style={{ padding: 24, marginBottom: 24 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 18 }}>New discount code</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14 }}>
+            <Field label="Code (auto-uppercased)" value={form.code || ''} onChange={v => setF('code', v)} placeholder="SAVE10" />
+            <label style={{ display: 'block' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Type</span>
+              <select value={form.type || 'percent'} onChange={e => setF('type', e.target.value)} style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
+                <option value="percent">Percent off (%)</option>
+                <option value="fixed">Fixed amount ($)</option>
+              </select>
+            </label>
+            <Field label={form.type === 'fixed' ? 'Discount amount ($)' : 'Discount (%)'} value={String(form.value || '')} onChange={v => setF('value', v)} placeholder={form.type === 'fixed' ? '5.00' : '10'} />
+            <Field label="Max uses (blank = unlimited)" value={form.max_uses ? String(form.max_uses) : ''} onChange={v => setF('max_uses', v || null)} placeholder="e.g. 100" />
+            <label style={{ display: 'block' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Expires at (blank = never)</span>
+              <input type="date" value={form.expires_at?.split('T')[0] || ''} onChange={e => setF('expires_at', e.target.value || null)}
+                style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }} />
+            </label>
+          </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+            <button className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Create code'}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setShowForm(false); setForm(BLANK_CODE); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {loading && <p style={{ color: 'var(--ink-3)' }}>Loading…</p>}
+      {!loading && codes.length === 0 && !showForm && (
+        <div className="card" style={{ padding: 48, textAlign: 'center', color: 'var(--ink-3)' }}>No promo codes yet. Create one above.</div>
+      )}
+
+      {codes.length > 0 && (
+        <div className="card" style={{ overflow: 'auto' }}>
+          <div style={{ minWidth: 700 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Code</span><span>Type</span><span>Value</span><span>Uses</span><span>Expires</span><span>Status</span><span>Actions</span>
+            </div>
+            {codes.map((c, i) => (
+              <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest-deep)' }}>{c.code}</span>
+                <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
+                <span style={{ fontWeight: 600 }}>{c.type === 'percent' ? `${c.value}%` : `$${Number(c.value).toFixed(2)}`}</span>
+                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''}</span>
+                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+                  {c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Never'}
+                </span>
+                <Badge s={c.active ? 'paid' : 'cancelled'} type="payment" />
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '5px 9px' }} onClick={() => toggle(c)}>
+                    {c.active ? 'Disable' : 'Enable'}
+                  </button>
+                  <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '5px 9px', color: 'var(--warn)' }} onClick={() => del(c.id)}>Del</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Customers Section ──────────────────────────────────────────────────────
 
 interface Customer {
@@ -705,7 +840,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'orders' | 'customers' | 'products' | 'blog' | 'content';
+type Tab = 'orders' | 'customers' | 'products' | 'blog' | 'content' | 'promotions';
 
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false);
@@ -779,10 +914,11 @@ export default function AdminPage() {
   }
 
   const TABS: { id: Tab; label: string; badge?: number }[] = [
-    { id: 'orders',    label: 'Orders', badge: pendingCount || undefined },
-    { id: 'customers', label: 'Customers' },
-    { id: 'products',  label: 'Products' },
-    { id: 'blog',      label: 'Blog' },
+    { id: 'orders',     label: 'Orders', badge: pendingCount || undefined },
+    { id: 'customers',  label: 'Customers' },
+    { id: 'products',   label: 'Products' },
+    { id: 'promotions', label: 'Promotions' },
+    { id: 'blog',       label: 'Blog' },
     { id: 'content',  label: 'Page content' },
   ];
 
@@ -821,11 +957,12 @@ export default function AdminPage() {
 
       {/* Content */}
       <div className="wrap" style={{ padding: '32px 32px 80px' }}>
-        {tab === 'orders'    && <OrdersSection />}
-        {tab === 'customers' && <CustomersSection />}
-        {tab === 'products'  && <ProductsSection />}
-        {tab === 'blog'      && <BlogSection />}
-        {tab === 'content'   && <ContentSection />}
+        {tab === 'orders'     && <OrdersSection />}
+        {tab === 'customers'  && <CustomersSection />}
+        {tab === 'products'   && <ProductsSection />}
+        {tab === 'promotions' && <PromotionsSection />}
+        {tab === 'blog'       && <BlogSection />}
+        {tab === 'content'    && <ContentSection />}
       </div>
     </div>
   );

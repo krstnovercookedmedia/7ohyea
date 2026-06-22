@@ -5,7 +5,7 @@ import { PRODUCTS } from '@/lib/products';
 
 export async function POST(req: NextRequest) {
   try {
-    const { items, email, name, address, shipping } = await req.json();
+    const { items, email, name, address, shipping, discount } = await req.json();
 
     const lineItems = items.map(({ id, qty }: { id: string; qty: number }) => {
       const p = PRODUCTS.find(x => x.id === id);
@@ -31,6 +31,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Create a one-time Stripe coupon if a discount is applied
+    let discounts: Stripe.Checkout.SessionCreateParams.Discount[] | undefined;
+    if (discount?.savings > 0) {
+      const coupon = await stripe.coupons.create({
+        amount_off: Math.round(discount.savings * 100),
+        currency: 'cad',
+        duration: 'once',
+        name: `Promo: ${discount.code}`,
+        max_redemptions: 1,
+      });
+      discounts = [{ coupon: coupon.id }];
+    }
+
     const orderNumber = 'ORD-' + Date.now().toString(36).toUpperCase();
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
@@ -39,6 +52,7 @@ export async function POST(req: NextRequest) {
       line_items: lineItems,
       mode: 'payment',
       customer_email: email,
+      ...(discounts ? { discounts } : {}),
       success_url: `${siteUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl}/cart`,
       metadata: {
@@ -46,6 +60,7 @@ export async function POST(req: NextRequest) {
         customer_name: name,
         items: JSON.stringify(items),
         address: JSON.stringify(address),
+        ...(discount ? { discount_code: discount.code, discount_id: discount.id, discount_amount: String(discount.savings) } : {}),
       },
     });
 

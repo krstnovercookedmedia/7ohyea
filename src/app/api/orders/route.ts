@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
       total: body.total,
       payment_method: 'etransfer',
       payment_status: 'pending',
+      ...(body.discount_code ? { discount_code: body.discount_code, discount_amount: body.discount_amount ?? 0 } : {}),
     }).select().single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });

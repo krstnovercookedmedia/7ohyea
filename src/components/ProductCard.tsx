@@ -49,9 +49,12 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   const colors = PRODUCT_COLORS[p.id] ?? { bg: '#181b22', fg: 'var(--forest)' };
   const isPowder = p.form === 'Loose powder';
 
+  const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
+
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!inStock) return;
     addItem(p.id, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
@@ -92,7 +95,12 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               background: `radial-gradient(ellipse at 35% 30%, ${colors.fg}ee, ${colors.fg}55)`,
             }} />
           )}
-          {p.badge && (
+          {!inStock && (
+            <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
+              <span style={{ background: 'rgba(0,0,0,.7)', color: '#fff', fontWeight: 700, fontSize: 12, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', padding: '6px 12px', borderRadius: 4 }}>Out of stock</span>
+            </div>
+          )}
+          {p.badge && inStock && (
             <span style={{
               position: 'absolute', top: 10, left: 10,
               background: 'var(--amber-vivid)',
@@ -167,7 +175,8 @@ export default function ProductCard({ p, href }: ProductCardProps) {
             <button
               className="btn btn-primary btn-sm"
               onClick={handleAdd}
-              style={{ flexShrink: 0, fontSize: 13, background: 'var(--amber-vivid)', color: '#fff' }}
+              disabled={!inStock}
+              style={{ flexShrink: 0, fontSize: 13, background: inStock ? 'var(--amber-vivid)' : 'var(--line)', color: inStock ? '#fff' : 'var(--ink-4)', cursor: inStock ? 'pointer' : 'default' }}
             >
               {added ? (
                 <>
@@ -181,7 +190,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
-                  Add
+                  {inStock ? 'Add' : 'Out of stock'}
                 </>
               )}
             </button>

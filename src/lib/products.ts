@@ -24,6 +24,7 @@ export interface Product {
   serving: string;
   img?: string;
   batch: string;
+  stock?: number; // undefined = unlimited, 0 = out of stock
 }
 
 export const CATEGORIES = [
