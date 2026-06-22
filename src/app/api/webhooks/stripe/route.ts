@@ -29,6 +29,9 @@ export async function POST(req: NextRequest) {
     const address = JSON.parse(session.metadata?.address || '{}');
     const total = (session.amount_total || 0) / 100;
 
+    const discountCode = session.metadata?.discount_code;
+    const discountAmount = session.metadata?.discount_amount ? parseFloat(session.metadata.discount_amount) : undefined;
+
     const { error } = await supabase.from('orders').insert({
       order_number: orderNumber,
       email: customerEmail,
@@ -43,11 +46,16 @@ export async function POST(req: NextRequest) {
       fulfillment_status: 'unfulfilled',
       stripe_session_id: session.id,
       stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : null,
+      ...(discountCode ? { discount_code: discountCode, discount_amount: discountAmount ?? 0 } : {}),
     });
 
     if (error) {
       console.error('Supabase insert error:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (session.metadata?.discount_code) {
+      await supabase.rpc('increment_discount_uses', { code_val: session.metadata.discount_code });
     }
 
     // Build enriched item list with product names and prices

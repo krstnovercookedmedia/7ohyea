@@ -25,6 +25,10 @@ export async function POST(req: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+    if (body.discount_code) {
+      await supabase.rpc('increment_discount_uses', { code_val: body.discount_code });
+    }
+
     const enrichedItems = (body.items as { id: string; qty: number }[]).map(item => {
       const product = PRODUCTS.find(p => p.id === item.id);
       return { ...item, name: product?.name || item.id, price: product?.price };

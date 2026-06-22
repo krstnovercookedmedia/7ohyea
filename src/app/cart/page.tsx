@@ -4,6 +4,17 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
+import { supabase } from '@/lib/supabase';
+
+interface SavedAddress {
+  id: string;
+  label: string;
+  name: string;
+  street: string;
+  city: string;
+  province: string;
+  postal: string;
+}
 
 type PaymentMethod = 'card' | 'debit' | 'etransfer';
 
@@ -94,6 +105,8 @@ export default function CartPage() {
   const [promoApplied, setPromoApplied] = useState<PromoApplied | null>(null);
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedSavedId, setSelectedSavedId] = useState('');
 
   const [form, setForm] = useState<OrderForm>({
     name: '', email: '', address: '', city: '', province: 'BC', postal: '',
@@ -108,6 +121,18 @@ export default function CartPage() {
   }, []);
 
   useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) return;
+      const addresses: SavedAddress[] = session.user.user_metadata?.addresses ?? [];
+      setSavedAddresses(addresses);
+      if (session.user.email && !form.email) {
+        setForm(p => ({ ...p, email: session.user.email ?? '' }));
+      }
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     if (autoCheckout && items.length > 0 && step === 'cart') {
       setStep('checkout');
     }
@@ -116,6 +141,23 @@ export default function CartPage() {
   const setF = (k: keyof OrderForm, v: string) => {
     setForm(p => ({ ...p, [k]: v }));
     if (errors[k]) setErrors(p => ({ ...p, [k]: undefined }));
+  };
+
+  const applyAddress = (id: string) => {
+    setSelectedSavedId(id);
+    if (!id) return;
+    const addr = savedAddresses.find(a => a.id === id);
+    if (!addr) return;
+    setForm(p => ({
+      ...p,
+      name: addr.name || p.name,
+      street: addr.street,
+      address: addr.street,
+      city: addr.city,
+      province: addr.province || 'BC',
+      postal: addr.postal,
+    }));
+    setErrors({});
   };
 
   const subtotal = cartTotal();
@@ -350,6 +392,27 @@ export default function CartPage() {
                     <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--forest)', color: '#fff', display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0 }}>1</span>
                     Shipping information
                   </h2>
+                  {savedAddresses.length > 0 && (
+                    <div style={{ marginBottom: 20 }}>
+                      <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Saved addresses</label>
+                      <select
+                        value={selectedSavedId}
+                        onChange={e => applyAddress(e.target.value)}
+                        style={{
+                          width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5,
+                          border: '1px solid var(--line)', borderRadius: 'var(--r-sm)',
+                          background: 'var(--card)', color: 'var(--ink)',
+                        }}
+                      >
+                        <option value="">— Enter new address —</option>
+                        {savedAddresses.map(a => (
+                          <option key={a.id} value={a.id}>
+                            {a.label ? `${a.label} · ` : ''}{a.street}, {a.city}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <div className="grid-2col-cart">
                       <FormField label="Full name" required value={form.name} onChange={v => setF('name', v)} placeholder="Your name" error={errors.name} />
