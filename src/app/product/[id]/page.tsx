@@ -162,7 +162,7 @@ export default function ProductPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
 
-      <div className="wrap" style={{ padding: '26px 32px 20px' }}>
+      <div className="wrap" style={{ paddingTop: 26, paddingBottom: 20 }}>
         <Link href="/shop" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 22, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           ← Back to shop
         </Link>

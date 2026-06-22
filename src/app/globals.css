@@ -385,6 +385,11 @@ img { display: block; max-width: 100%; }
 .grid-blog-featured { display: grid; grid-template-columns: 1.05fr .95fr; }
 .grid-blog-posts    { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 
+/* Inline-grid layouts that need mobile collapse */
+.grid-contact           { display: grid; grid-template-columns: 1.2fr .8fr; gap: 40px; align-items: start; }
+.grid-form-2col         { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3col-testimonials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
 /* hamburger */
 .hamburger-btn { display: none; background: none; border: none; cursor: pointer; padding: 8px; color: var(--ink); }
 .mobile-nav-overlay { display: none; }
@@ -425,6 +430,17 @@ img { display: block; max-width: 100%; }
 
   /* reduce section padding on mobile */
   .wrap[style*="padding: '80px"] { padding-top: 40px !important; padding-bottom: 40px !important; }
+
+  /* Inline-grid collapse overrides */
+  .grid-contact           { grid-template-columns: 1fr; gap: 24px; }
+  .grid-3col-testimonials { grid-template-columns: 1fr; gap: 16px; }
+
+  /* Hero: remove negative right margin that overflows on small screens */
+  .hero-image-col { margin-right: 0 !important; }
+
+  /* Blog newsletter: reduce heavy side padding and allow form to shrink */
+  .blog-newsletter      { padding-left: 24px !important; padding-right: 24px !important; }
+  .blog-newsletter-form { min-width: 0 !important; width: 100%; }
 }
 
 @media (max-width: 480px) {
@@ -437,6 +453,7 @@ img { display: block; max-width: 100%; }
   .grid-footer         { grid-template-columns: 1fr; gap: 24px; }
   .grid-3col-stats     { grid-template-columns: repeat(3, 1fr); }
   .grid-reassurance    { grid-template-columns: 1fr; }
+  .grid-form-2col      { grid-template-columns: 1fr; }
 }
 
 /* Product page: thumbnail strip and spec grid */

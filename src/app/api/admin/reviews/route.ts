@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { verifyAdminToken } from '@/lib/admin-auth';
+import { isAdminKey } from '@/lib/admin-auth';
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get('admin_token')?.value;
-  if (!token || !verifyAdminToken(token)) {
+  if (!token || !isAdminKey(token)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   const token = req.cookies.get('admin_token')?.value;
-  if (!token || !verifyAdminToken(token)) {
+  if (!token || !isAdminKey(token)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -55,7 +55,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const token = req.cookies.get('admin_token')?.value;
-  if (!token || !verifyAdminToken(token)) {
+  if (!token || !isAdminKey(token)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

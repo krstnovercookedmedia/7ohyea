@@ -118,12 +118,12 @@ export default function BlogPage() {
 
       {/* Newsletter */}
       <section className="wrap" style={{ padding: '56px 32px 0' }}>
-        <div className="card" style={{ padding: '38px 40px', background: 'var(--forest)', color: 'var(--paper)', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
+        <div className="card blog-newsletter" style={{ padding: '38px 40px', background: 'var(--forest)', color: 'var(--paper)', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
           <div style={{ maxWidth: 440 }}>
             <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>Responsible-use notes, occasionally.</h3>
             <p style={{ fontSize: 14.5, color: '#d4ddcf', lineHeight: 1.55 }}>New lab batches and the odd well-researched article. No spam, no hype.</p>
           </div>
-          <div style={{ display: 'flex', gap: 10, flex: 1, minWidth: 280, maxWidth: 420 }}>
+          <div className="blog-newsletter-form" style={{ display: 'flex', gap: 10, flex: 1, minWidth: 280, maxWidth: 420 }}>
             <input placeholder="you@email.com" style={{ flex: 1, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.12)', color: 'var(--paper)', outline: 'none' }} />
             <button className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Subscribe</button>
           </div>

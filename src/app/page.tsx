@@ -153,7 +153,7 @@ export default function HomePage() {
                 ))}
               </div>
             </div>
-            <div style={{ position: 'relative', marginRight: '-40px' }}>
+            <div className="hero-image-col" style={{ position: 'relative', marginRight: '-40px' }}>
               <div style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)', overflow: 'hidden', position: 'relative' }}>
                 <Image src="/products/orange-50.webp" alt="Orange 50mg 7OH tablet" fill style={{ objectFit: 'cover' }} />
               </div>
@@ -217,7 +217,7 @@ export default function HomePage() {
       {/* FEATURED PRODUCTS */}
       <section className="wrap" style={{ paddingBottom: 30 }}>
         <AnimateIn>
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
             <div>
               <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
               <h2 className="display" style={{ fontSize: 32 }}>Considered picks</h2>
@@ -238,7 +238,7 @@ export default function HomePage() {
       <section className="wrap" style={{ padding: '40px 32px 0' }}>
         <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
         <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by labs across Canada</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+        <div className="grid-3col-testimonials">
           {testimonials.map((t, i) => (
             <div key={i} className="card" style={{ padding: 28, borderTop: '3px solid var(--forest)', display: 'flex', flexDirection: 'column' }}>
               <div style={{ fontSize: 48, color: 'var(--forest)', lineHeight: 1, marginBottom: 8 }}>&ldquo;</div>

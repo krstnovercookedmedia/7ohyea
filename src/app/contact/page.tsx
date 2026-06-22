@@ -71,7 +71,7 @@ export default function ContactPage() {
       </section>
 
       <section className="wrap" style={{ padding: '52px 32px 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr .8fr', gap: 40, alignItems: 'start' }}>
+        <div className="grid-contact">
           {/* Form */}
           <div className="card" style={{ padding: 28 }}>
             {sent ? (
@@ -86,7 +86,7 @@ export default function ContactPage() {
               <>
                 <h3 style={{ fontSize: 19, marginBottom: 18 }}>Send us a message</h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <div className="grid-form-2col">
                     <FormField label="Name" placeholder="Your name" value={f.name} onChange={v => setK('name', v)} />
                     <FormField label="Email" placeholder="you@email.com" value={f.email} onChange={v => { setK('email', v); setEmailError(''); }} type="email" error={emailError} />
                   </div>
