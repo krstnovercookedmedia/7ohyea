@@ -1,67 +1,64 @@
 @import "tailwindcss";
 
 /* ============================================================
-   7OHYEA — Medical-modern design system
-   Clinical precision · clean white · botanical green
+   7OHYEA — VerdantRx-inspired design system
+   Deep forest green · clean grid · serif italic accents
    ============================================================ */
 
 :root {
-  /* --- Greens (primary — brand constant) --- */
-  --forest:        #0f6e47;
-  --forest-deep:   #085c39;
-  --forest-darker: #054028;
-  --sage:          #5c8a74;
-  --sage-soft:     #a8c4b8;
-  --sage-tint:     #eaf4ef;
+  /* --- Greens (primary) --- */
+  --forest:        #1a3d28;
+  --forest-deep:   #122b1c;
+  --forest-darker: #0c1f13;
+  --sage:          #5c7a66;
+  --sage-soft:     #a8bfb0;
+  --sage-tint:     #e6f0ea;
 
-  /* --- Pure white backgrounds (clearly clinical) --- */
-  --paper:    #f4f6f8;
-  --paper-2:  #edf0f4;
-  --paper-3:  #e4e8ee;
+  /* --- Backgrounds (slightly green-tinted) --- */
+  --paper:    #f2f6f3;
+  --paper-2:  #ebf0ec;
+  --paper-3:  #e2e9e4;
   --card:     #ffffff;
 
-  /* --- Ink (cool, precise) --- */
-  --ink:      #0d1117;
-  --ink-2:    #2d3748;
-  --ink-3:    #64748b;
-  --ink-4:    #94a3b8;
-  --line:     #dde3ec;
-  --line-2:   #edf0f5;
+  /* --- Ink (warm dark green-black) --- */
+  --ink:      #0f1c14;
+  --ink-2:    #2a3d30;
+  --ink-3:    #5a7060;
+  --ink-4:    #8fa898;
+  --line:     #cdd8d1;
+  --line-2:   #e2eae5;
 
-  /* --- Clay / amber (sale callouts only) --- */
+  /* --- Accents --- */
   --clay:      #b85c38;
   --clay-soft: #fde8d8;
   --amber:     #d97706;
-
-  /* --- Functional --- */
-  --warn:     #b45309;
-  --warn-bg:  #fef3c7;
-
-  /* --- Theme-aware surfaces --- */
-  --header-bg-scrolled: rgba(244,246,248,.96);
-  --subnav-bg:          rgba(244,246,248,.98);
-  --ph-glow:            rgba(15,110,71,0);
-  --on-accent:          #ffffff;
-
-  /* --- Amber accent (buttons, badges) --- */
+  --warn:      #b45309;
+  --warn-bg:   #fef3c7;
   --amber-vivid: #e8813a;
 
-  /* --- Type --- */
-  --display: "Syne", "Space Grotesk", system-ui, sans-serif;
-  --sans:    "Hanken Grotesk", system-ui, sans-serif;
-  --mono:    "Space Mono", ui-monospace, monospace;
+  /* --- Theme surfaces --- */
+  --header-bg-scrolled: rgba(242,246,243,.96);
+  --subnav-bg:          rgba(242,246,243,.98);
+  --ph-glow:            rgba(26,61,40,0);
+  --on-accent:          #ffffff;
 
-  /* --- Radii (tight, clinical) --- */
-  --r-sm: 6px;
-  --r:    8px;
-  --r-lg: 14px;
-  --r-xl: 20px;
+  /* --- Type --- */
+  --display:      "Syne", system-ui, sans-serif;
+  --display-serif:"Cormorant Garamond", "Georgia", serif;
+  --sans:         "Hanken Grotesk", system-ui, sans-serif;
+  --mono:         "Space Mono", ui-monospace, monospace;
+
+  /* --- Radii --- */
+  --r-sm: 8px;
+  --r:    12px;
+  --r-lg: 18px;
+  --r-xl: 28px;
   --r-pill: 999px;
 
-  /* --- Shadow (clean, lifted) --- */
-  --sh-1: 0 1px 3px rgba(13,17,23,.08), 0 1px 2px rgba(13,17,23,.05);
-  --sh-2: 0 4px 8px rgba(13,17,23,.08), 0 12px 24px rgba(13,17,23,.06);
-  --sh-3: 0 20px 48px rgba(13,17,23,.14);
+  /* --- Shadow --- */
+  --sh-1: 0 1px 3px rgba(15,28,20,.07), 0 1px 2px rgba(15,28,20,.05);
+  --sh-2: 0 4px 12px rgba(15,28,20,.08), 0 10px 28px rgba(15,28,20,.06);
+  --sh-3: 0 20px 50px rgba(15,28,20,.14);
 
   --maxw: 1240px;
 }
@@ -71,7 +68,11 @@ html, body { margin: 0; padding: 0; }
 
 body {
   font-family: var(--sans);
-  background: var(--paper);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(rgba(26,61,40,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(26,61,40,.055) 1px, transparent 1px);
+  background-size: 44px 44px;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -116,16 +117,16 @@ img { display: block; max-width: 100%; }
   font-family: var(--sans);
   font-weight: 600;
   font-size: 15px;
-  letter-spacing: 0em;
-  padding: 13px 22px;
-  border-radius: var(--r);
+  letter-spacing: -0.01em;
+  padding: 13px 24px;
+  border-radius: var(--r-pill);
   transition: transform .18s cubic-bezier(.2,.8,.3,1), background .18s, color .18s, box-shadow .18s, border-color .18s;
   white-space: nowrap;
   border: 1px solid transparent;
 }
 .btn:active { transform: translateY(1px) scale(.99); }
-.btn-primary { background: var(--forest); color: var(--paper); box-shadow: var(--sh-1); }
-.btn-primary:hover { background: var(--forest-deep); box-shadow: var(--sh-2); }
+.btn-primary { background: var(--forest); color: #fff; box-shadow: var(--sh-1); }
+.btn-primary:hover { background: var(--forest-deep); box-shadow: var(--sh-2); transform: translateY(-1px); }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 .btn-ghost:hover { border-color: var(--forest); color: var(--forest); }
 .btn-dark { background: var(--ink); color: var(--paper); }
@@ -172,6 +173,14 @@ img { display: block; max-width: 100%; }
   border-radius: var(--r-lg);
   box-shadow: var(--sh-1);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+
+/* ---- serif italic accent (VerdantRx style) ---- */
+.serif-italic {
+  font-family: var(--display-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--forest);
 }
 
 /* ---- placeholder imagery (striped) ---- */
@@ -306,15 +315,15 @@ img { display: block; max-width: 100%; }
   --sh-3: 0 28px 80px rgba(0,0,0,.62);
 }
 
-/* primary button uses amber as background in restraint theme */
+/* primary button stays forest green in all themes */
 [data-theme="restraint"] .btn-primary {
-  background: var(--amber-vivid);
+  background: var(--forest);
   color: #fff;
-  box-shadow: 0 2px 16px rgba(232,129,58,0.25);
+  box-shadow: 0 2px 16px rgba(26,61,40,0.3);
 }
 [data-theme="restraint"] .btn-primary:hover {
-  background: #d4722e;
-  box-shadow: 0 4px 24px rgba(232,129,58,0.35);
+  background: var(--forest-deep);
+  box-shadow: 0 4px 24px rgba(26,61,40,0.4);
   transform: translateY(-1px);
 }
 [data-theme="restraint"] .btn-primary:active {

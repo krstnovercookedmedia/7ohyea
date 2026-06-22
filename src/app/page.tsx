@@ -105,8 +105,14 @@ export default function HomePage() {
                 <span className="eyebrow" style={{ marginBottom: 22 }}>{eyebrow}</span>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <h1 className="display" style={{ fontFamily: 'var(--display)', fontSize: 'clamp(3rem, 6vw, 5.5rem)', lineHeight: 1.02, marginBottom: 22 }}>
-                  {headline.split('\n').map((line, i) => <span key={i}>{line}{i === 0 && headline.includes('\n') && <br />}</span>)}
+                <h1 className="display" style={{ fontSize: 'clamp(2.8rem, 6vw, 5.2rem)', lineHeight: 1.04, marginBottom: 22 }}>
+                  {headline.split('\n').map((line, i) =>
+                    i === 1 ? (
+                      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '1.08em' }}>{line}</span>
+                    ) : (
+                      <span key={i}>{line}{headline.includes('\n') && i === 0 && <br />}</span>
+                    )
+                  )}
                 </h1>
               </AnimateIn>
               <AnimateIn delay={2}>
@@ -128,7 +134,7 @@ export default function HomePage() {
                 ].map(({ n, l }, i) => (
                   <AnimateIn key={l} delay={(i + 4) as 4 | 5}>
                     <div>
-                      <div className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--amber-vivid)' }}>{n}</div>
+                      <div className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
                       <div style={{ fontSize: 13, color: 'var(--ink-3)', maxWidth: 130 }}>{l}</div>
                     </div>
                   </AnimateIn>
