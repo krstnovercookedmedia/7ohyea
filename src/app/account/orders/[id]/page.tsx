@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
+import { trackingUrl } from '@/app/account/page';
 
 interface Order {
   id: string;
@@ -19,6 +20,8 @@ interface Order {
   payment_method: string;
   payment_status: string;
   fulfillment_status: string;
+  tracking_number?: string;
+  carrier?: string;
   created_at: string;
 }
 
@@ -146,6 +149,34 @@ export default function OrderDetailPage() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Tracking */}
+      {order.fulfillment_status === 'fulfilled' && order.tracking_number && (
+        <div style={{
+          background: 'var(--sage-tint)', borderRadius: 'var(--r)', padding: '14px 20px',
+          marginBottom: 20, border: '1px solid rgba(26,61,40,0.12)',
+          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+        }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+            <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
+          </svg>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--forest)', marginBottom: 2 }}>
+              {order.carrier ? `Shipped via ${order.carrier}` : 'Shipped'}
+            </p>
+            <p style={{ fontSize: 12.5, fontFamily: 'var(--mono)', color: 'var(--ink-3)' }}>{order.tracking_number}</p>
+          </div>
+          <a href={trackingUrl(order.carrier, order.tracking_number)} target="_blank" rel="noreferrer"
+            className="btn btn-sm" style={{ background: 'var(--forest)', color: 'var(--paper)', border: 'none', flexShrink: 0 }}>
+            Track package →
+          </a>
+        </div>
+      )}
+      {order.fulfillment_status === 'fulfilled' && !order.tracking_number && (
+        <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r)', padding: '12px 20px', marginBottom: 20, fontSize: 13.5, color: 'var(--forest)' }}>
+          Your order has shipped. Tracking info will appear here once available.
         </div>
       )}
 

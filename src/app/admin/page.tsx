@@ -9,6 +9,7 @@ interface Order {
   total: number; payment_method: string;
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   fulfillment_status: 'unfulfilled' | 'fulfilled' | 'cancelled';
+  tracking_number?: string; carrier?: string;
   items: Array<{ id: string; qty: number }>;
 }
 
@@ -65,11 +66,16 @@ function Field({ label, value, onChange, textarea, placeholder }: { label: strin
 
 // ── Sections ───────────────────────────────────────────────────────────────
 
+const CARRIERS = ['Canada Post', 'UPS', 'FedEx', 'Purolator', 'DHL', 'Other'];
+
 function OrdersSection() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState<string | null>(null);
+  const [fulfillModal, setFulfillModal] = useState<string | null>(null);
+  const [trackingNum, setTrackingNum] = useState('');
+  const [carrier, setCarrier] = useState('Canada Post');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -87,6 +93,17 @@ function OrdersSection() {
     await aFetch('/api/orders', { method: 'PATCH', body: JSON.stringify({ id, ...body }) });
     await load();
     setUpdating(null);
+  };
+
+  const openFulfill = (id: string) => { setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post'); };
+
+  const submitFulfill = async () => {
+    if (!fulfillModal) return;
+    await patch(fulfillModal, {
+      fulfillment_status: 'fulfilled',
+      ...(trackingNum.trim() ? { tracking_number: trackingNum.trim(), carrier } : {}),
+    });
+    setFulfillModal(null);
   };
 
   return (
@@ -140,14 +157,51 @@ function OrdersSection() {
                       </button>
                     )}
                     {o.payment_status === 'paid' && o.fulfillment_status === 'unfulfilled' && (
-                      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '6px 10px' }} onClick={() => patch(o.id, { fulfillment_status: 'fulfilled' })} disabled={updating === o.id}>
-                        {updating === o.id ? '…' : 'Fulfill'}
+                      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '6px 10px' }} onClick={() => openFulfill(o.id)} disabled={updating === o.id}>
+                        {updating === o.id ? '…' : 'Ship'}
                       </button>
+                    )}
+                    {o.fulfillment_status === 'fulfilled' && o.tracking_number && (
+                      <span style={{ fontSize: 11, color: 'var(--ink-3)', fontFamily: 'var(--mono)', padding: '6px 0' }} title={`${o.carrier}: ${o.tracking_number}`}>
+                        📦 {o.tracking_number.slice(0, 10)}{o.tracking_number.length > 10 ? '…' : ''}
+                      </span>
                     )}
                   </div>
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Fulfill / Ship modal */}
+      {fulfillModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 500, padding: 24 }}>
+          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 32, maxWidth: 420, width: '100%', boxShadow: 'var(--sh-3)' }}>
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>Ship order</h3>
+            <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 24 }}>
+              Enter tracking info (optional) then mark as shipped.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <label>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Carrier</span>
+                <select value={carrier} onChange={e => setCarrier(e.target.value)}
+                  style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
+                  {CARRIERS.map(c => <option key={c}>{c}</option>)}
+                </select>
+              </label>
+              <label>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Tracking number</span>
+                <input value={trackingNum} onChange={e => setTrackingNum(e.target.value)} placeholder="Optional"
+                  style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+              </label>
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                <button className="btn btn-primary" style={{ flex: 1 }} onClick={submitFulfill} disabled={updating === fulfillModal}>
+                  {updating === fulfillModal ? 'Saving…' : 'Mark as shipped'}
+                </button>
+                <button className="btn btn-ghost" onClick={() => setFulfillModal(null)}>Cancel</button>
+              </div>
+            </div>
           </div>
         </div>
       )}

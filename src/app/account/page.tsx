@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -9,6 +9,8 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
 
+type AccountTab = 'orders' | 'profile' | 'security' | 'addresses';
+
 interface Order {
   id: string;
   order_number: string;
@@ -16,13 +18,26 @@ interface Order {
   payment_method: string;
   payment_status: string;
   fulfillment_status: string;
+  tracking_number?: string;
+  carrier?: string;
   created_at: string;
   items: { id: string; qty: number }[];
 }
 
-export default function AccountPage() {
+interface SavedAddress {
+  id: string;
+  label: string;
+  name: string;
+  street: string;
+  city: string;
+  province: string;
+  postal: string;
+}
+
+// ── Sub-sections ────────────────────────────────────────────────────────────
+
+function OrdersSection({ user }: { user: User }) {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [reordering, setReordering] = useState<string | null>(null);
@@ -30,22 +45,9 @@ export default function AccountPage() {
   const clearCart = useCart(s => s.clearCart);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) { router.push('/account/login'); return; }
-      setUser(session.user);
-      supabase
-        .from('orders')
-        .select('*')
-        .eq('email', session.user.email)
-        .order('created_at', { ascending: false })
-        .then(({ data }) => { setOrders(data || []); setLoading(false); });
-    });
-  }, [router]);
-
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    router.push('/');
-  };
+    supabase.from('orders').select('*').eq('email', user.email).order('created_at', { ascending: false })
+      .then(({ data }) => { setOrders(data || []); setLoading(false); });
+  }, [user.email]);
 
   const handleReorder = (order: Order) => {
     setReordering(order.id);
@@ -54,6 +56,334 @@ export default function AccountPage() {
       if (PRODUCTS.find(p => p.id === item.id)) addItem(item.id, item.qty);
     });
     setTimeout(() => router.push('/cart?checkout=1'), 80);
+  };
+
+  if (loading) return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {Array.from({ length: 3 }).map((_, i) => <SkeletonOrderRow key={i} />)}
+    </div>
+  );
+
+  if (orders.length === 0) return (
+    <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--ink-3)' }}>
+      <p style={{ marginBottom: 20 }}>No orders yet.</p>
+      <Link href="/shop" className="btn btn-primary">Shop now</Link>
+    </div>
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {orders.map(order => {
+        const orderProducts = order.items
+          .map(item => ({ ...item, product: PRODUCTS.find(p => p.id === item.id) }))
+          .filter(x => x.product);
+
+        return (
+          <div key={order.id} className="card" style={{ padding: '20px 24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+              <div>
+                <p style={{ fontWeight: 700, fontFamily: 'var(--mono)', fontSize: 13, marginBottom: 3 }}>{order.order_number}</p>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>
+                  {new Date(order.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })}
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <StatusPill type={order.payment_status === 'paid' ? 'paid' : 'pending'} label={order.payment_status === 'paid' ? 'Paid' : 'Pending payment'} />
+                <StatusPill type={order.fulfillment_status === 'fulfilled' ? 'shipped' : 'processing'} label={order.fulfillment_status === 'fulfilled' ? 'Shipped' : 'Processing'} />
+                <span style={{ fontWeight: 700, fontSize: 16, fontFamily: 'var(--display)' }}>${order.total.toFixed(2)}</span>
+              </div>
+            </div>
+
+            {orderProducts.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 14, borderBottom: '1px solid var(--line-2)', marginBottom: 14 }}>
+                {orderProducts.map(({ id, qty, product }) => product && (
+                  <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5 }}>
+                    <div className={`ph ${product.tone}`} style={{ width: 32, height: 32, borderRadius: 6, flexShrink: 0 }}>
+                      <div className="ph-mark"><span style={{ fontSize: 7 }}>7OH</span></div>
+                    </div>
+                    <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}</span>
+                    <span style={{ color: 'var(--ink-4)', flexShrink: 0 }}>×{qty}</span>
+                    <span style={{ fontWeight: 600, flexShrink: 0, color: 'var(--ink)' }}>${(product.price * qty).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Tracking */}
+            {order.fulfillment_status === 'fulfilled' && order.tracking_number && (
+              <div style={{ padding: '10px 14px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
+                </svg>
+                <span style={{ fontSize: 13, color: 'var(--forest)', flex: 1 }}>
+                  {order.carrier && <strong>{order.carrier} · </strong>}
+                  <span style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{order.tracking_number}</span>
+                </span>
+                <a href={trackingUrl(order.carrier, order.tracking_number)} target="_blank" rel="noreferrer"
+                  style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--forest)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                  Track package →
+                </a>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
+                <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
+                  Send e-Transfer to <strong>marketing7ohyea@gmail.com</strong> — ref <strong>{order.order_number}</strong>
+                </p>
+              )}
+              {!(order.payment_status === 'pending' && order.payment_method === 'etransfer') && <div style={{ flex: 1 }} />}
+              <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+                <Link href={`/account/orders/${order.id}`} className="btn btn-ghost btn-sm">View details</Link>
+                <button className="btn btn-primary btn-sm" onClick={() => handleReorder(order)} disabled={reordering === order.id}>
+                  {reordering === order.id ? 'Adding…' : (
+                    <>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+                      </svg>
+                      Reorder
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProfileSection({ user, onUpdate }: { user: User; onUpdate: (u: User) => void }) {
+  const [name, setName] = useState(user.user_metadata?.full_name || '');
+  const [email, setEmail] = useState(user.email || '');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const save = async () => {
+    setSaving(true); setMsg(''); setErr('');
+    const updates: { data?: object; email?: string } = {};
+    if (name.trim() !== (user.user_metadata?.full_name || '')) updates.data = { full_name: name.trim() };
+    if (email.trim() !== user.email) updates.email = email.trim();
+    if (!Object.keys(updates).length) { setMsg('No changes.'); setSaving(false); return; }
+
+    const { data, error } = await supabase.auth.updateUser(updates);
+    if (error) { setErr(error.message); }
+    else {
+      if (updates.email) setMsg('Confirmation email sent to your new address.');
+      else { setMsg('Profile saved.'); if (data.user) onUpdate(data.user); }
+    }
+    setSaving(false);
+  };
+
+  return (
+    <div style={{ maxWidth: 480 }}>
+      <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 24 }}>Profile</h2>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <label>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Full name</span>
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name"
+            style={inputStyle} />
+        </label>
+        <label>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Email address</span>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
+            style={inputStyle} />
+          <span style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 4, display: 'block' }}>Changing email sends a confirmation to your new address.</span>
+        </label>
+        {msg && <p style={{ fontSize: 13, color: 'var(--forest)', margin: 0 }}>{msg}</p>}
+        {err && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>{err}</p>}
+        <button className="btn btn-primary" onClick={save} disabled={saving} style={{ alignSelf: 'flex-start' }}>
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SecuritySection() {
+  const [newPw, setNewPw] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const changePassword = async () => {
+    setErr(''); setMsg('');
+    if (newPw.length < 8) { setErr('Password must be at least 8 characters.'); return; }
+    if (newPw !== confirm) { setErr("Passwords don't match."); return; }
+    setSaving(true);
+    const { error } = await supabase.auth.updateUser({ password: newPw });
+    if (error) { setErr(error.message); }
+    else { setMsg('Password updated successfully.'); setNewPw(''); setConfirm(''); }
+    setSaving(false);
+  };
+
+  return (
+    <div style={{ maxWidth: 480 }}>
+      <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 24 }}>Password</h2>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <label>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>New password</span>
+          <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder="At least 8 characters"
+            style={inputStyle} />
+        </label>
+        <label>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Confirm new password</span>
+          <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Repeat password"
+            onKeyDown={e => e.key === 'Enter' && changePassword()}
+            style={inputStyle} />
+        </label>
+        {msg && <p style={{ fontSize: 13, color: 'var(--forest)', margin: 0 }}>{msg}</p>}
+        {err && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>{err}</p>}
+        <button className="btn btn-primary" onClick={changePassword} disabled={saving} style={{ alignSelf: 'flex-start' }}>
+          {saving ? 'Updating…' : 'Update password'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const PROVINCES = ['AB','BC','MB','NB','NL','NS','NT','NU','ON','PE','QC','SK','YT'];
+const BLANK_ADDR: Omit<SavedAddress, 'id'> = { label: 'Home', name: '', street: '', city: '', province: 'BC', postal: '' };
+
+function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) => void }) {
+  const [addresses, setAddresses] = useState<SavedAddress[]>(user.user_metadata?.addresses || []);
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [form, setForm] = useState<Omit<SavedAddress, 'id'>>(BLANK_ADDR);
+  const [saving, setSaving] = useState(false);
+
+  const persist = useCallback(async (list: SavedAddress[]) => {
+    setSaving(true);
+    const { data, error } = await supabase.auth.updateUser({ data: { addresses: list } });
+    if (!error) {
+      setAddresses(list);
+      if (data.user) onUpdate(data.user);
+    }
+    setSaving(false);
+    return !error;
+  }, [onUpdate]);
+
+  const openAdd = () => { setForm(BLANK_ADDR); setEditId(null); setShowForm(true); };
+  const openEdit = (a: SavedAddress) => { setForm({ label: a.label, name: a.name, street: a.street, city: a.city, province: a.province, postal: a.postal }); setEditId(a.id); setShowForm(true); };
+
+  const submit = async () => {
+    if (!form.name || !form.street || !form.city || !form.postal) return;
+    const list = editId
+      ? addresses.map(a => a.id === editId ? { ...form, id: editId } : a)
+      : [...addresses, { ...form, id: Date.now().toString() }];
+    const ok = await persist(list);
+    if (ok) { setShowForm(false); setEditId(null); }
+  };
+
+  const remove = async (id: string) => {
+    await persist(addresses.filter(a => a.id !== id));
+  };
+
+  const f = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm(prev => ({ ...prev, [field]: e.target.value }));
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 700 }}>Saved addresses</h2>
+        {!showForm && (
+          <button className="btn btn-ghost btn-sm" onClick={openAdd}>+ Add address</button>
+        )}
+      </div>
+
+      {addresses.length === 0 && !showForm && (
+        <div className="card" style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--ink-3)' }}>
+          <p style={{ marginBottom: 16 }}>No saved addresses yet.</p>
+          <button className="btn btn-primary btn-sm" onClick={openAdd}>Add your first address</button>
+        </div>
+      )}
+
+      {addresses.length > 0 && !showForm && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14, marginBottom: 16 }}>
+          {addresses.map(addr => (
+            <div key={addr.id} className="card" style={{ padding: '18px 20px', position: 'relative' }}>
+              <p style={{ fontSize: 11, fontWeight: 700, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--forest)', marginBottom: 8 }}>{addr.label}</p>
+              <p style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)', marginBottom: 4 }}>{addr.name}</p>
+              <p style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>{addr.street}</p>
+              <p style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>{[addr.city, addr.province, addr.postal].filter(Boolean).join(', ')}</p>
+              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <button className="btn btn-ghost btn-sm" style={{ fontSize: 12 }} onClick={() => openEdit(addr)}>Edit</button>
+                <button className="btn btn-ghost btn-sm" style={{ fontSize: 12, color: 'var(--warn)' }} onClick={() => remove(addr.id)} disabled={saving}>Remove</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showForm && (
+        <div className="card" style={{ padding: '24px', maxWidth: 480 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 20 }}>{editId ? 'Edit address' : 'New address'}</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <label>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Label</span>
+              <select value={form.label} onChange={f('label')} style={inputStyle}>
+                {['Home', 'Work', 'Other'].map(l => <option key={l}>{l}</option>)}
+              </select>
+            </label>
+            <label>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Full name</span>
+              <input value={form.name} onChange={f('name')} placeholder="Name on package" style={inputStyle} />
+            </label>
+            <label>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Street address</span>
+              <input value={form.street} onChange={f('street')} placeholder="123 Main St" style={inputStyle} />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px 90px', gap: 10 }}>
+              <label>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>City</span>
+                <input value={form.city} onChange={f('city')} placeholder="Vancouver" style={inputStyle} />
+              </label>
+              <label>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Province</span>
+                <select value={form.province} onChange={f('province')} style={inputStyle}>
+                  {PROVINCES.map(p => <option key={p}>{p}</option>)}
+                </select>
+              </label>
+              <label>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Postal</span>
+                <input value={form.postal} onChange={f('postal')} placeholder="V6B 1A1" style={{ ...inputStyle, textTransform: 'uppercase' }} />
+              </label>
+            </div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-primary btn-sm" onClick={submit} disabled={saving || !form.name || !form.street || !form.city || !form.postal}>
+                {saving ? 'Saving…' : editId ? 'Save changes' : 'Add address'}
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={() => { setShowForm(false); setEditId(null); }}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Main page ───────────────────────────────────────────────────────────────
+
+export default function AccountPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<AccountTab>('orders');
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) { router.push('/account/login'); return; }
+      setUser(session.user);
+      setLoading(false);
+    });
+  }, [router]);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.push('/');
   };
 
   if (loading) return (
@@ -70,105 +400,60 @@ export default function AccountPage() {
     </div>
   );
 
+  if (!user) return null;
+
+  const TABS: { id: AccountTab; label: string }[] = [
+    { id: 'orders',    label: 'Orders' },
+    { id: 'profile',   label: 'Profile' },
+    { id: 'security',  label: 'Password' },
+    { id: 'addresses', label: 'Addresses' },
+  ];
+
   return (
     <ErrorBoundary>
-    <div className="wrap" style={{ padding: '60px 32px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 48, flexWrap: 'wrap', gap: 16 }}>
-        <div>
-          <p className="eyebrow" style={{ marginBottom: 8 }}>Account</p>
-          <h1 className="display" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700 }}>
-            {user?.user_metadata?.full_name || user?.email}
-          </h1>
+      <div className="wrap" style={{ padding: '48px 32px 80px' }}>
+        {/* Header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 36, flexWrap: 'wrap', gap: 16 }}>
+          <div>
+            <p className="eyebrow" style={{ marginBottom: 8 }}>Account</p>
+            <h1 className="display" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 700 }}>
+              {user.user_metadata?.full_name || user.email}
+            </h1>
+          </div>
+          <button onClick={handleSignOut} className="btn btn-ghost" style={{ fontSize: 14 }}>Sign out</button>
         </div>
-        <button onClick={handleSignOut} className="btn btn-ghost" style={{ fontSize: 14 }}>Sign out</button>
+
+        {/* Tabs */}
+        <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--line-2)', marginBottom: 32, overflowX: 'auto' }}>
+          {TABS.map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)} style={{
+              padding: '10px 18px', fontSize: 14, fontWeight: 500, background: 'none', border: 'none', cursor: 'pointer',
+              color: tab === t.id ? 'var(--forest)' : 'var(--ink-3)',
+              borderBottom: tab === t.id ? '2px solid var(--forest)' : '2px solid transparent',
+              marginBottom: -1, whiteSpace: 'nowrap', transition: 'color .15s',
+            }}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Content */}
+        {tab === 'orders'    && <OrdersSection user={user} />}
+        {tab === 'profile'   && <ProfileSection user={user} onUpdate={setUser} />}
+        {tab === 'security'  && <SecuritySection />}
+        {tab === 'addresses' && <AddressesSection user={user} onUpdate={setUser} />}
       </div>
-
-      <h2 style={{ fontSize: 11, fontWeight: 700, marginBottom: 20, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>Order history</h2>
-
-      {orders.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--ink-3)' }}>
-          <p style={{ marginBottom: 20 }}>No orders yet.</p>
-          <Link href="/shop" className="btn btn-primary">Shop now</Link>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {orders.map(order => {
-            const orderProducts = order.items
-              .map(item => ({ ...item, product: PRODUCTS.find(p => p.id === item.id) }))
-              .filter(x => x.product);
-
-            return (
-              <div key={order.id} className="card" style={{ padding: '20px 24px' }}>
-                {/* Header row */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-                  <div>
-                    <p style={{ fontWeight: 700, fontFamily: 'var(--mono)', fontSize: 13, marginBottom: 3 }}>{order.order_number}</p>
-                    <p style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>
-                      {new Date(order.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })}
-                    </p>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    <StatusPill type={order.payment_status === 'paid' ? 'paid' : 'pending'} label={order.payment_status === 'paid' ? 'Paid' : 'Pending payment'} />
-                    <StatusPill type={order.fulfillment_status === 'fulfilled' ? 'shipped' : 'processing'} label={order.fulfillment_status === 'fulfilled' ? 'Shipped' : 'Processing'} />
-                    <span style={{ fontWeight: 700, fontSize: 16, fontFamily: 'var(--display)' }}>${order.total.toFixed(2)}</span>
-                  </div>
-                </div>
-
-                {/* Items list */}
-                {orderProducts.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 14, borderBottom: '1px solid var(--line-2)', marginBottom: 14 }}>
-                    {orderProducts.map(({ id, qty, product }) => product && (
-                      <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5 }}>
-                        <div className={`ph ${product.tone}`} style={{ width: 32, height: 32, borderRadius: 6, flexShrink: 0 }}>
-                          <div className="ph-mark"><span style={{ fontSize: 7 }}>7OH</span></div>
-                        </div>
-                        <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}</span>
-                        <span style={{ color: 'var(--ink-4)', flexShrink: 0 }}>×{qty}</span>
-                        <span style={{ fontWeight: 600, flexShrink: 0, color: 'var(--ink)' }}>${(product.price * qty).toFixed(2)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Reorder */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                  {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
-                    <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
-                      Send e-Transfer to <strong>marketing7ohyea@gmail.com</strong> — reference <strong>{order.order_number}</strong>
-                    </p>
-                  )}
-                  {!(order.payment_status === 'pending' && order.payment_method === 'etransfer') && (
-                    <div style={{ flex: 1 }} />
-                  )}
-                  <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
-                    <Link href={`/account/orders/${order.id}`} className="btn btn-ghost btn-sm">
-                      View details
-                    </Link>
-                    <button
-                      className="btn btn-primary btn-sm"
-                      onClick={() => handleReorder(order)}
-                      disabled={reordering === order.id}
-                    >
-                      {reordering === order.id ? 'Adding…' : (
-                        <>
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
-                          </svg>
-                          Reorder
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
     </ErrorBoundary>
   );
 }
+
+// ── Shared helpers ───────────────────────────────────────────────────────────
+
+const inputStyle: React.CSSProperties = {
+  width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14,
+  border: '1px solid var(--line)', borderRadius: 'var(--r-sm)',
+  background: 'var(--paper)', color: 'var(--ink)', outline: 'none', boxSizing: 'border-box',
+};
 
 function StatusPill({ type, label }: { type: 'paid' | 'pending' | 'shipped' | 'processing'; label: string }) {
   const styles: Record<string, { bg: string; color: string }> = {
@@ -179,11 +464,21 @@ function StatusPill({ type, label }: { type: 'paid' | 'pending' | 'shipped' | 'p
   };
   const s = styles[type] || styles.processing;
   return (
-    <span style={{
-      padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 600,
-      background: s.bg, color: s.color,
-    }}>
+    <span style={{ padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 600, background: s.bg, color: s.color }}>
       {label}
     </span>
   );
+}
+
+export function trackingUrl(carrier?: string, tracking?: string): string {
+  if (!tracking) return '#';
+  const t = encodeURIComponent(tracking);
+  switch ((carrier || '').toLowerCase()) {
+    case 'canada post': return `https://www.canadapost-postescanada.ca/cpotools/apps/track/personal/findByTrackNumber?trackingNumber=${t}`;
+    case 'ups':         return `https://www.ups.com/track?tracknum=${t}`;
+    case 'fedex':       return `https://www.fedex.com/apps/fedextrack/?tracknumbers=${t}`;
+    case 'purolator':   return `https://eshiponline.purolator.com/ShipOnline/Public/Track.aspx?piecePIN=${t}`;
+    case 'dhl':         return `https://www.dhl.com/ca-en/home/tracking.html?tracking-id=${t}`;
+    default:            return `https://www.google.com/search?q=${encodeURIComponent((carrier ? carrier + ' ' : '') + tracking + ' tracking')}`;
+  }
 }

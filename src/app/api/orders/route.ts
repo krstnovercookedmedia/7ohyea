@@ -100,12 +100,14 @@ export async function GET() {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { id, payment_status, fulfillment_status } = await req.json();
+    const { id, payment_status, fulfillment_status, tracking_number, carrier } = await req.json();
     const supabase = createServiceClient();
 
     const updates: Record<string, string> = {};
     if (payment_status) updates.payment_status = payment_status;
     if (fulfillment_status) updates.fulfillment_status = fulfillment_status;
+    if (tracking_number !== undefined) updates.tracking_number = tracking_number;
+    if (carrier !== undefined) updates.carrier = carrier;
 
     const { data, error } = await supabase
       .from('orders')
