@@ -11,19 +11,20 @@ const STATIC_BLOG_SLUGS = [
 export const revalidate = 3600; // regenerate every hour
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date();
   const staticPages: MetadataRoute.Sitemap = [
-    { url: BASE, priority: 1.0, changeFrequency: 'weekly' },
-    { url: `${BASE}/shop`, priority: 0.9, changeFrequency: 'weekly' },
-    { url: `${BASE}/about`, priority: 0.7, changeFrequency: 'monthly' },
-    { url: `${BASE}/learn`, priority: 0.8, changeFrequency: 'monthly' },
-    { url: `${BASE}/blog`, priority: 0.8, changeFrequency: 'weekly' },
-    { url: `${BASE}/contact`, priority: 0.6, changeFrequency: 'yearly' },
-    { url: `${BASE}/shipping`, priority: 0.5, changeFrequency: 'monthly' },
-    { url: `${BASE}/terms`, priority: 0.4, changeFrequency: 'yearly' },
-    { url: `${BASE}/privacy`, priority: 0.4, changeFrequency: 'yearly' },
-    { url: `${BASE}/wholesale`, priority: 0.6, changeFrequency: 'monthly' },
-    { url: `${BASE}/partner`, priority: 0.5, changeFrequency: 'monthly' },
-  ].map(p => ({ ...p, lastModified: new Date() }));
+    { url: BASE, priority: 1.0, changeFrequency: 'weekly' as const, lastModified: now },
+    { url: `${BASE}/shop`, priority: 0.9, changeFrequency: 'weekly' as const, lastModified: now },
+    { url: `${BASE}/about`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: now },
+    { url: `${BASE}/learn`, priority: 0.8, changeFrequency: 'monthly' as const, lastModified: now },
+    { url: `${BASE}/blog`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: now },
+    { url: `${BASE}/contact`, priority: 0.6, changeFrequency: 'yearly' as const, lastModified: now },
+    { url: `${BASE}/shipping`, priority: 0.5, changeFrequency: 'monthly' as const, lastModified: now },
+    { url: `${BASE}/terms`, priority: 0.4, changeFrequency: 'yearly' as const, lastModified: now },
+    { url: `${BASE}/privacy`, priority: 0.4, changeFrequency: 'yearly' as const, lastModified: now },
+    { url: `${BASE}/wholesale`, priority: 0.6, changeFrequency: 'monthly' as const, lastModified: now },
+    { url: `${BASE}/partner`, priority: 0.5, changeFrequency: 'monthly' as const, lastModified: now },
+  ];
 
   // Fetch active products from DB; fall back to static list
   let productIds: string[] = PRODUCTS.map(p => p.id);
@@ -44,7 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const productPages: MetadataRoute.Sitemap = productIds.map(id => ({
     url: `${BASE}/product/${id}`,
     priority: 0.85,
-    changeFrequency: 'monthly',
+    changeFrequency: 'monthly' as const,
     lastModified: productDates[id] ?? new Date(),
   }));
 
@@ -67,7 +68,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogPages: MetadataRoute.Sitemap = blogSlugs.map(slug => ({
     url: `${BASE}/blog/${slug}`,
     priority: 0.7,
-    changeFrequency: 'monthly',
+    changeFrequency: 'monthly' as const,
     lastModified: blogDates[slug] ?? new Date(),
   }));
 
