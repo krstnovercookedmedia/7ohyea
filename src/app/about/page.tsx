@@ -10,14 +10,14 @@ export const metadata: Metadata = {
 };
 
 const VALUES = [
-  { t: 'Research-grade quality', d: 'Superior purity, reliability, and consistency — the qualities accurate testing and analysis depend on.' },
+  { t: 'High-potency & consistent', d: 'Produced in Canada with strict quality controls for consistency — calibrated 15 mg, 30 mg, and 50 mg strengths.' },
   { t: 'Verified before it ships', d: 'Each batch is rigorously tested for purity so your reference material is dependable, batch after batch.' },
-  { t: 'Domestic, no border friction', d: 'Processed and shipped from British Columbia for fast, dependable delivery within Canada.' },
+  { t: 'Fast Canadian shipping', d: 'Every order ships from Nanaimo, BC. No border fees, no US exchange rates — just fast domestic delivery.' },
   { t: 'Transparent & compliant', d: 'Clear handling guidance and a research-only sale model that stays within Canadian regulations.' },
 ];
 
 const STATS = [
-  { n: 'BC', l: 'Processed & shipped in Canada' },
+  { n: 'Nanaimo', l: 'Shipped from Nanaimo, BC' },
   { n: '100%', l: 'Batches lab-tested for purity' },
   { n: 'Research', l: 'Use only — not for consumption' },
 ];
@@ -37,10 +37,10 @@ async function getContent() {
 export default async function AboutPage() {
   const content = await getContent();
 
-  const headline = content.about_headline || 'Premium-grade 7OH for research purposes, supplied from Canada.';
-  const body1 = content.about_body_1 || '7ohyea supplies research-grade 7-hydroxymitragynine (7OH) to teams across Canada for analytical and structured study environments. All materials are intended strictly for research and laboratory purposes — not for human consumption.';
-  const body2 = content.about_body_2 || '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most potent compounds. It is widely studied, but remains under research and is not approved for human consumption or medical use.';
-  const body3 = content.about_body_3 || 'We offer calibrated 15 mg, 30 mg, and 50 mg tablets, plus Mitragynine and high-purity 7OH reference powders, so labs have consistent material for comparative studies, method development, and reproducible alkaloid measurements. All orders are processed and shipped from British Columbia.';
+  const headline = content.about_headline || 'High-potency 7OH tablets for laboratory use, shipped fast from Nanaimo, BC.';
+  const body1 = content.about_body_1 || 'Located in Nanaimo, BC, we\'re dedicated to providing Canadians with high-potency 7-hydroxymitragynine (7OH) tablets for laboratory use and testing purposes. These 7OH tablets are produced in Canada with strict quality controls for consistency.';
+  const body2 = content.about_body_2 || '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most potent compounds. It is widely studied for its analgesic properties, but remains under research and is not approved for human consumption or medical use.';
+  const body3 = content.about_body_3 || 'Every order ships fast from within Canada — no border fees or US exchange rates. We offer calibrated 15 mg, 30 mg, and 50 mg tablets so labs have consistent reference material for comparative studies, method development, and reproducible alkaloid measurements.';
 
   return (
     <div className="rise">
