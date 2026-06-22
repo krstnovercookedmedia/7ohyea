@@ -1,7 +1,7 @@
 import { createHmac } from 'crypto';
 
-function secret() {
-  return process.env.ADMIN_PASSWORD || '7ohyea-admin';
+function secret(): string {
+  return process.env.ADMIN_PASSWORD ?? '';
 }
 
 export function isAdminKey(key: string | null): boolean {

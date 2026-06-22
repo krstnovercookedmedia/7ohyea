@@ -542,7 +542,8 @@ export default function AdminPage() {
         try { sessionStorage.setItem('7oh_admin_key', pw); } catch {}
         setAuthed(true);
       } else {
-        setPwError('Incorrect password.');
+        const body = await res.json().catch(() => ({}));
+        setPwError(res.status === 429 ? (body.error ?? 'Too many attempts. Try again later.') : 'Incorrect password.');
       }
     } catch {
       setPwError('Could not connect. Try again.');
