@@ -565,8 +565,9 @@ function ContentSection() {
 // ── Customers Section ──────────────────────────────────────────────────────
 
 interface Customer {
-  email: string; name: string; orderCount: number; totalSpent: number;
-  firstOrder: string; lastOrder: string;
+  email: string; name: string; joinedAt: string; lastSignIn: string | null;
+  orderCount: number; totalSpent: number; firstOrder: string | null; lastOrder: string | null;
+  hasAccount: boolean;
   orders: Array<{ id: string; order_number: string; total: number; payment_status: string; fulfillment_status: string; created_at: string }>;
 }
 
@@ -604,10 +605,10 @@ function CustomersSection() {
 
       <div className="grid-4col-gap16" style={{ marginBottom: 28 }}>
         {[
-          { label: 'Total customers', value: customers.length },
-          { label: 'Total revenue',   value: `$${totalRevenue.toFixed(2)}` },
-          { label: 'Avg order value', value: customers.length ? `$${(totalRevenue / customers.reduce((s, c) => s + c.orderCount, 0) || 0).toFixed(2)}` : '—' },
-          { label: 'Repeat buyers',   value: customers.filter(c => c.orderCount > 1).length },
+          { label: 'Registered accounts', value: customers.filter(c => c.hasAccount).length },
+          { label: 'Total revenue',        value: `$${totalRevenue.toFixed(2)}` },
+          { label: 'Avg order value',      value: (() => { const total = customers.reduce((s, c) => s + c.orderCount, 0); return total ? `$${(totalRevenue / total).toFixed(2)}` : '—'; })() },
+          { label: 'Repeat buyers',        value: customers.filter(c => c.orderCount > 1).length },
         ].map((s, i) => (
           <div key={i} className="card" style={{ padding: '18px 22px' }}>
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>{s.label}</div>
@@ -630,55 +631,72 @@ function CustomersSection() {
       )}
 
       {filtered.length > 0 && (
-        <div className="card" style={{ overflow: 'hidden' }}>
-          {/* Header */}
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 1fr 1fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-            <span>Customer</span><span>Last order</span><span>Orders</span><span>Total spent</span><span></span>
-          </div>
-          {filtered.map((c, i) => (
-            <div key={c.email}>
-              <div
-                onClick={() => setExpanded(expanded === c.email ? null : c.email)}
-                style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 1fr 1fr 1fr', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent', cursor: 'pointer' }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || '—'}</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.email}</div>
-                </div>
-                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>
-                  {new Date(c.lastOrder).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}
-                </span>
-                <span style={{ fontFamily: 'var(--mono)', fontWeight: 600 }}>{c.orderCount}</span>
-                <span className="display" style={{ fontWeight: 700 }}>${c.totalSpent.toFixed(2)}</span>
-                <span style={{ color: 'var(--ink-3)', fontSize: 12, textAlign: 'right' }}>
-                  {expanded === c.email ? '▲ Hide' : '▼ Orders'}
-                </span>
-              </div>
-
-              {/* Expanded order history */}
-              {expanded === c.email && (
-                <div style={{ borderTop: '1px solid var(--line-2)', background: 'var(--paper-2)', padding: '12px 20px 16px' }}>
-                  <p style={{ fontSize: 11, fontFamily: 'var(--mono)', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-3)', marginBottom: 10 }}>Order history</p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {c.orders.map(o => (
-                      <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 12.5, padding: '8px 12px', background: 'var(--card)', borderRadius: 'var(--r-sm)', border: '1px solid var(--line-2)' }}>
-                        <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--forest-deep)', minWidth: 130 }}>{o.order_number}</span>
-                        <span style={{ color: 'var(--ink-3)', minWidth: 100 }}>
-                          {new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </span>
-                        <Badge s={o.payment_status} type="payment" />
-                        <Badge s={o.fulfillment_status} type="fulfillment" />
-                        <span style={{ fontWeight: 700, marginLeft: 'auto' }}>${o.total.toFixed(2)}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ marginTop: 12, fontSize: 12.5, color: 'var(--ink-3)' }}>
-                    Customer since {new Date(c.firstOrder).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })} · <a href={`mailto:${c.email}`} style={{ color: 'var(--forest)' }}>Email customer</a>
-                  </div>
-                </div>
-              )}
+        <div className="card" style={{ overflow: 'auto' }}>
+          <div style={{ minWidth: 760 }}>
+            {/* Header */}
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Customer</span><span>Joined</span><span>Last sign-in</span><span>Orders</span><span>Spent</span><span></span>
             </div>
-          ))}
+            {filtered.map((c, i) => (
+              <div key={c.email}>
+                <div
+                  onClick={() => setExpanded(expanded === c.email ? null : c.email)}
+                  style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 1fr', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent', cursor: 'pointer' }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
+                      <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || '—'}</span>
+                      {!c.hasAccount && (
+                        <span style={{ fontSize: 10, fontFamily: 'var(--mono)', background: 'var(--warn-bg)', color: 'var(--warn)', borderRadius: 4, padding: '1px 5px', flexShrink: 0 }}>guest</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.email}</div>
+                  </div>
+                  <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+                    {new Date(c.joinedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </span>
+                  <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+                    {c.lastSignIn ? new Date(c.lastSignIn).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                  </span>
+                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 600 }}>{c.orderCount || '—'}</span>
+                  <span className="display" style={{ fontWeight: 700 }}>{c.totalSpent > 0 ? `$${c.totalSpent.toFixed(2)}` : '—'}</span>
+                  <span style={{ color: 'var(--ink-3)', fontSize: 12, textAlign: 'right' }}>
+                    {expanded === c.email ? '▲ Hide' : c.orderCount ? '▼ Orders' : '—'}
+                  </span>
+                </div>
+
+                {/* Expanded order history */}
+                {expanded === c.email && (
+                  <div style={{ borderTop: '1px solid var(--line-2)', background: 'var(--paper-2)', padding: '12px 20px 16px' }}>
+                    {c.orders.length > 0 ? (
+                      <>
+                        <p style={{ fontSize: 11, fontFamily: 'var(--mono)', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-3)', marginBottom: 10 }}>Order history</p>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          {c.orders.map(o => (
+                            <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 12.5, padding: '8px 12px', background: 'var(--card)', borderRadius: 'var(--r-sm)', border: '1px solid var(--line-2)' }}>
+                              <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--forest-deep)', minWidth: 130 }}>{o.order_number}</span>
+                              <span style={{ color: 'var(--ink-3)', minWidth: 100 }}>
+                                {new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}
+                              </span>
+                              <Badge s={o.payment_status} type="payment" />
+                              <Badge s={o.fulfillment_status} type="fulfillment" />
+                              <span style={{ fontWeight: 700, marginLeft: 'auto' }}>${o.total.toFixed(2)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>No orders placed yet.</p>
+                    )}
+                    <div style={{ marginTop: 12, fontSize: 12.5, color: 'var(--ink-3)' }}>
+                      {c.firstOrder && <>Member since {new Date(c.firstOrder).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })} · </>}
+                      <a href={`mailto:${c.email}`} style={{ color: 'var(--forest)' }}>Email customer</a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
