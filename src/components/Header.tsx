@@ -81,15 +81,18 @@ export default function Header() {
           height: 68, gap: 24,
         }}>
           {/* Logo */}
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
             <Image
               src="/logo.png"
               alt="7OHYEA"
-              width={44}
-              height={44}
-              style={{ filter: 'invert(1)', objectFit: 'contain', display: 'block' }}
+              width={36}
+              height={36}
+              style={{ objectFit: 'contain', display: 'block' }}
               priority
             />
+            <span className="display" style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
+              <span style={{ color: 'var(--forest)' }}>7OH</span>YEA
+            </span>
           </Link>
 
           {/* Desktop Nav */}
