@@ -25,7 +25,9 @@ export default function AccountPage() {
   const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reordering, setReordering] = useState<string | null>(null);
   const addItem = useCart(s => s.addItem);
+  const clearCart = useCart(s => s.clearCart);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -43,6 +45,15 @@ export default function AccountPage() {
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     router.push('/');
+  };
+
+  const handleReorder = (order: Order) => {
+    setReordering(order.id);
+    clearCart();
+    order.items.forEach(item => {
+      if (PRODUCTS.find(p => p.id === item.id)) addItem(item.id, item.qty);
+    });
+    setTimeout(() => router.push('/cart?checkout=1'), 80);
   };
 
   if (loading) return (
@@ -72,62 +83,103 @@ export default function AccountPage() {
         <button onClick={handleSignOut} className="btn btn-ghost" style={{ fontSize: 14 }}>Sign out</button>
       </div>
 
-      <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 24 }}>Your orders</h2>
+      <h2 style={{ fontSize: 11, fontWeight: 700, marginBottom: 20, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>Order history</h2>
 
       {orders.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--ink-3)' }}>
           <p style={{ marginBottom: 20 }}>No orders yet.</p>
-          <a href="/shop" className="btn btn-primary">Shop now</a>
+          <Link href="/shop" className="btn btn-primary">Shop now</Link>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {orders.map(order => (
-            <div key={order.id} className="card" style={{ padding: '20px 24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                <div>
-                  <p style={{ fontWeight: 700, fontFamily: 'var(--mono)', fontSize: 13, marginBottom: 4 }}>{order.order_number}</p>
-                  <p style={{ fontSize: 13, color: 'var(--ink-3)' }}>{new Date(order.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {orders.map(order => {
+            const orderProducts = order.items
+              .map(item => ({ ...item, product: PRODUCTS.find(p => p.id === item.id) }))
+              .filter(x => x.product);
+
+            return (
+              <div key={order.id} className="card" style={{ padding: '20px 24px' }}>
+                {/* Header row */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+                  <div>
+                    <p style={{ fontWeight: 700, fontFamily: 'var(--mono)', fontSize: 13, marginBottom: 3 }}>{order.order_number}</p>
+                    <p style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>
+                      {new Date(order.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })}
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <StatusPill type={order.payment_status === 'paid' ? 'paid' : 'pending'} label={order.payment_status === 'paid' ? 'Paid' : 'Pending payment'} />
+                    <StatusPill type={order.fulfillment_status === 'fulfilled' ? 'shipped' : 'processing'} label={order.fulfillment_status === 'fulfilled' ? 'Shipped' : 'Processing'} />
+                    <span style={{ fontWeight: 700, fontSize: 16, fontFamily: 'var(--display)' }}>${order.total.toFixed(2)}</span>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <span style={{
-                    padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 600,
-                    background: order.payment_status === 'paid' ? 'rgba(47,107,79,0.15)' : 'var(--warn-bg)',
-                    color: order.payment_status === 'paid' ? 'var(--forest)' : 'var(--warn)',
-                  }}>
-                    {order.payment_status === 'paid' ? 'Paid' : 'Pending payment'}
-                  </span>
-                  <span style={{
-                    padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 600,
-                    background: order.fulfillment_status === 'fulfilled' ? 'rgba(47,107,79,0.15)' : 'var(--sage-tint)',
-                    color: order.fulfillment_status === 'fulfilled' ? 'var(--forest)' : 'var(--ink-3)',
-                  }}>
-                    {order.fulfillment_status === 'fulfilled' ? 'Shipped' : 'Processing'}
-                  </span>
-                  <span style={{ fontWeight: 700, fontSize: 16 }}>${order.total.toFixed(2)}</span>
+
+                {/* Items list */}
+                {orderProducts.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 14, borderBottom: '1px solid var(--line-2)', marginBottom: 14 }}>
+                    {orderProducts.map(({ id, qty, product }) => product && (
+                      <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5 }}>
+                        <div className={`ph ${product.tone}`} style={{ width: 32, height: 32, borderRadius: 6, flexShrink: 0 }}>
+                          <div className="ph-mark"><span style={{ fontSize: 7 }}>7OH</span></div>
+                        </div>
+                        <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}</span>
+                        <span style={{ color: 'var(--ink-4)', flexShrink: 0 }}>×{qty}</span>
+                        <span style={{ fontWeight: 600, flexShrink: 0, color: 'var(--ink)' }}>${(product.price * qty).toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Reorder */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                  {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
+                    <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
+                      Send e-Transfer to <strong>marketing7ohyea@gmail.com</strong> — reference <strong>{order.order_number}</strong>
+                    </p>
+                  )}
+                  {!(order.payment_status === 'pending' && order.payment_method === 'etransfer') && (
+                    <div style={{ flex: 1 }} />
+                  )}
                   <button
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      order.items.forEach(item => {
-                        if (PRODUCTS.find(p => p.id === item.id)) addItem(item.id, item.qty);
-                      });
-                      router.push('/cart');
-                    }}
-                    style={{ fontSize: 12 }}
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleReorder(order)}
+                    disabled={reordering === order.id}
+                    style={{ flexShrink: 0 }}
                   >
-                    Reorder
+                    {reordering === order.id ? 'Adding…' : (
+                      <>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+                        </svg>
+                        Reorder
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
-              {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
-                <div style={{ marginTop: 16, padding: '12px 16px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)' }}>
-                  Send e-Transfer to <strong>marketing7ohyea@gmail.com</strong> — use <strong>{order.order_number}</strong> as the message.
-                </div>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
     </ErrorBoundary>
+  );
+}
+
+function StatusPill({ type, label }: { type: 'paid' | 'pending' | 'shipped' | 'processing'; label: string }) {
+  const styles: Record<string, { bg: string; color: string }> = {
+    paid:       { bg: 'rgba(30,107,74,0.12)', color: 'var(--forest)' },
+    pending:    { bg: 'var(--warn-bg)', color: 'var(--warn)' },
+    shipped:    { bg: 'rgba(30,107,74,0.12)', color: 'var(--forest)' },
+    processing: { bg: 'var(--line-2)', color: 'var(--ink-3)' },
+  };
+  const s = styles[type] || styles.processing;
+  return (
+    <span style={{
+      padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 600,
+      background: s.bg, color: s.color,
+    }}>
+      {label}
+    </span>
   );
 }
