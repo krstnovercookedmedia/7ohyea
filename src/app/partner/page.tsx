@@ -82,7 +82,7 @@ export default function PartnerPage() {
       </section>
 
       <section className="wrap" style={{ padding: '52px 32px 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+        <div className="grid-3col" style={{ gap: 16 }}>
           {TRACKS.map((t, i) => (
             <div key={i} className="card" style={{ padding: 28 }}>
               <span className="mono" style={{ fontSize: 13, color: 'var(--forest)', fontWeight: 700 }}>{String(i + 1).padStart(2, '0')}</span>
@@ -123,7 +123,7 @@ export default function PartnerPage() {
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div className="grid-form-2col">
                 <FormField label="Name / business" placeholder="Your name or company" value={pf.name} onChange={v => setPK('name', v)} />
                 <FormField label="Email" placeholder="you@email.com" value={pf.email} onChange={v => { setPK('email', v); setEmailError(''); }} type="email" error={emailError} />
               </div>
