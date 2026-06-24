@@ -8,10 +8,10 @@ import AnimateIn from '@/components/AnimateIn';
 import { PRODUCTS, FEATURED_IDS } from '@/lib/products';
 
 const REASSURANCE = [
-  { k: 'Third-party lab tested', v: 'Each batch verified for purity and alkaloid content before it ships' },
-  { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets for reproducible reference measurements' },
-  { k: 'Ships from British Columbia', v: 'Fast domestic delivery within Canada — no border fees or USD exchange' },
-  { k: 'Research use only', v: 'Supplied for analytical and laboratory work — not for human consumption' },
+  { k: 'Third-party lab tested', v: 'Every batch independently verified for purity and alkaloid content before it ships' },
+  { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets — consistent, reproducible, and clearly labelled' },
+  { k: 'No waitlist. No prescription.', v: 'Order privately online, shipped discreetly from BC. Arrives fast, anywhere in Canada' },
+  { k: 'Research use only', v: 'Supplied for analytical and laboratory work — not intended for human consumption' },
 ];
 
 const DOSING = [

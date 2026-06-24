@@ -14,36 +14,36 @@
   --sage-soft:     #a8bfb0;
   --sage-tint:     #e6f0ea;
 
-  /* --- Backgrounds (slightly green-tinted) --- */
-  --paper:    #f2f6f3;
-  --paper-2:  #ebf0ec;
-  --paper-3:  #e2e9e4;
+  /* --- Backgrounds (clean white-dominant canvas) --- */
+  --paper:    #f7f9f7;
+  --paper-2:  #f0f3f0;
+  --paper-3:  #e8ebe8;
   --card:     #ffffff;
 
-  /* --- Ink (warm dark green-black) --- */
-  --ink:      #0f1c14;
-  --ink-2:    #2a3d30;
-  --ink-3:    #5a7060;
-  --ink-4:    #8fa898;
-  --line:     #cdd8d1;
-  --line-2:   #e2eae5;
+  /* --- Ink (near-neutral dark, minimal green cast) --- */
+  --ink:      #111714;
+  --ink-2:    #2e3d34;
+  --ink-3:    #5e7066;
+  --ink-4:    #92a49a;
+  --line:     #d0d8d2;
+  --line-2:   #e4eae6;
 
-  /* --- Accents --- */
-  --clay:      #b85c38;
-  --clay-soft: #fde8d8;
-  --amber:     #d97706;
-  --warn:      #b45309;
-  --warn-bg:   #fef3c7;
-  --amber-vivid: #e8813a;
+  /* --- Accents (cooler, more restrained) --- */
+  --clay:      #9d6248;
+  --clay-soft: #f5e6da;
+  --amber:     #b87a10;
+  --warn:      #a05208;
+  --warn-bg:   #fef5e0;
+  --amber-vivid: #c9783a;
 
   /* --- Theme surfaces --- */
-  --header-bg-scrolled: rgba(242,246,243,.96);
-  --subnav-bg:          rgba(242,246,243,.98);
+  --header-bg-scrolled: rgba(247,249,247,.96);
+  --subnav-bg:          rgba(247,249,247,.98);
   --ph-glow:            rgba(26,61,40,0);
   --on-accent:          #ffffff;
 
   /* --- Type --- */
-  --display:      "Syne", system-ui, sans-serif;
+  --display:      "Hanken Grotesk", system-ui, sans-serif;
   --display-serif:"Cormorant Garamond", "Georgia", serif;
   --sans:         "Hanken Grotesk", system-ui, sans-serif;
   --mono:         "Space Mono", ui-monospace, monospace;
@@ -69,10 +69,6 @@ html, body { margin: 0; padding: 0; }
 body {
   font-family: var(--sans);
   background-color: var(--paper);
-  background-image:
-    linear-gradient(rgba(26,61,40,.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(26,61,40,.055) 1px, transparent 1px);
-  background-size: 44px 44px;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -81,14 +77,15 @@ body {
 
 #root { min-height: 100vh; }
 
-h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -0.02em; line-height: 1.08; }
+h1, h2, h3, h4 { margin: 0; font-weight: 700; letter-spacing: -0.025em; line-height: 1.06; }
+h3, h4 { font-weight: 600; letter-spacing: -0.018em; }
 p { margin: 0; }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; border: none; background: none; }
 img { display: block; max-width: 100%; }
 ::selection { background: var(--forest); color: var(--paper); }
 
-.display { font-family: var(--display); }
+.display { font-family: var(--display); font-weight: 700; }
 .mono { font-family: var(--mono); }
 
 /* ---- layout helpers ---- */
