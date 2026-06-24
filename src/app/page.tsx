@@ -120,7 +120,7 @@ export default function HomePage() {
                 <h1 className="display" style={{ fontSize: 'clamp(2.8rem, 6vw, 5.2rem)', lineHeight: 1.04, marginBottom: 22 }}>
                   {headline.split('\n').map((line, i) =>
                     i === 1 ? (
-                      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '1.08em' }}>{line}</span>
+                      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em' }}>{line}</span>
                     ) : (
                       <span key={i}>{line}{headline.includes('\n') && i === 0 && <br />}</span>
                     )

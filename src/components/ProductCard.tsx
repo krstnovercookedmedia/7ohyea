@@ -157,7 +157,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               <span className="display" style={{
                 fontSize: 20,
                 fontWeight: 700,
-                color: p.compareAt ? 'var(--warn)' : 'var(--ink)',
+                color: p.compareAt ? 'var(--forest)' : 'var(--ink)',
               }}>
                 ${p.price.toFixed(2)}
               </span>
@@ -176,7 +176,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               className="btn btn-primary btn-sm"
               onClick={handleAdd}
               disabled={!inStock}
-              style={{ flexShrink: 0, fontSize: 13, background: inStock ? 'var(--amber-vivid)' : 'var(--line)', color: inStock ? '#fff' : 'var(--ink-4)', cursor: inStock ? 'pointer' : 'default' }}
+              style={{ flexShrink: 0, fontSize: 13 }}
             >
               {added ? (
                 <>

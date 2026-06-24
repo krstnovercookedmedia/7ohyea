@@ -336,7 +336,7 @@ function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) 
               <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Street address</span>
               <input value={form.street} onChange={f('street')} placeholder="123 Main St" style={inputStyle} />
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px 90px', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
               <label>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>City</span>
                 <input value={form.city} onChange={f('city')} placeholder="Vancouver" style={inputStyle} />

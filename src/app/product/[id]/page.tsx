@@ -328,7 +328,7 @@ export default function ProductPage() {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                     <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · Batch #{p.batch}</span>
-                    <button className="btn btn-ghost btn-sm">Download PDF</button>
+                    <a href="mailto:marketing7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" title="Request the full COA PDF by email">Request PDF</a>
                   </div>
                   {[
                     ['7-hydroxymitragynine', p.mg + ' / tablet'],

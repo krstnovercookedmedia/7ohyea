@@ -182,7 +182,7 @@ export default function LearnPage() {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.micro}
                   </span>
-                  <button className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }}>COA</button>
+                  <a href="mailto:marketing7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }} title="Request COA by email">COA</a>
                 </div>
               ))}
             </div>

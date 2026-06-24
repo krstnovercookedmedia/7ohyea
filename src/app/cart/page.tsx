@@ -201,6 +201,7 @@ export default function CartPage() {
   const handleCheckout = async () => {
     if (!validate()) return;
     setSubmitting(true);
+    let navigating = false;
     try {
       if (form.paymentMethod === 'etransfer') {
         const res = await fetch('/api/orders', {
@@ -240,6 +241,7 @@ export default function CartPage() {
         });
         const data = await res.json();
         if (data.url) {
+          navigating = true;
           clearCart();
           window.location.href = data.url;
         } else {
@@ -249,7 +251,7 @@ export default function CartPage() {
     } catch {
       setErrors({ name: 'Network error — check your connection and try again.' });
     } finally {
-      setSubmitting(false);
+      if (!navigating) setSubmitting(false);
     }
   };
 

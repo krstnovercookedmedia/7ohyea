@@ -22,6 +22,9 @@ export default function BlogPage() {
   const [cat, setCat] = useState('All');
   const [posts, setPosts] = useState<Post[]>(STATIC_POSTS);
   const [loading, setLoading] = useState(true);
+  const [nlEmail, setNlEmail] = useState('');
+  const [nlDone, setNlDone] = useState(false);
+  const [nlLoading, setNlLoading] = useState(false);
 
   useEffect(() => {
     fetch('/api/blog')
@@ -30,6 +33,17 @@ export default function BlogPage() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  const subscribeNewsletter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nlEmail.trim()) return;
+    setNlLoading(true);
+    try {
+      await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: nlEmail }) });
+    } catch {}
+    setNlDone(true);
+    setNlLoading(false);
+  };
 
   const feat = posts.find(p => p.featured) ?? posts[0];
   const rest = posts.filter(p => !p.featured && (cat === 'All' || p.cat === cat));
@@ -123,10 +137,14 @@ export default function BlogPage() {
             <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>Responsible-use notes, occasionally.</h3>
             <p style={{ fontSize: 14.5, color: '#d4ddcf', lineHeight: 1.55 }}>New lab batches and the odd well-researched article. No spam, no hype.</p>
           </div>
-          <div className="blog-newsletter-form" style={{ display: 'flex', gap: 10, flex: 1, minWidth: 280, maxWidth: 420 }}>
-            <input placeholder="you@email.com" style={{ flex: 1, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.12)', color: 'var(--paper)', outline: 'none' }} />
-            <button className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Subscribe</button>
-          </div>
+          {nlDone ? (
+            <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-soft)' }}>You&apos;re subscribed — thanks!</p>
+          ) : (
+            <form onSubmit={subscribeNewsletter} className="blog-newsletter-form" style={{ display: 'flex', gap: 10, flex: 1, minWidth: 280, maxWidth: 420 }}>
+              <input type="email" required value={nlEmail} onChange={e => setNlEmail(e.target.value)} placeholder="you@email.com" style={{ flex: 1, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.12)', color: 'var(--paper)', outline: 'none' }} />
+              <button type="submit" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }} disabled={nlLoading}>{nlLoading ? '…' : 'Subscribe'}</button>
+            </form>
+          )}
         </div>
       </section>
     </div>

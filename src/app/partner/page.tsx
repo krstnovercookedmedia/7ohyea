@@ -71,7 +71,7 @@ export default function PartnerPage() {
       {/* Hero — dark */}
       <section style={{ background: 'var(--forest)', color: 'var(--paper)' }}>
         <div className="wrap" style={{ padding: '58px 32px 54px' }}>
-          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Partner program</span>
+          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,.7)' }}>Partner program</span>
           <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
             A vetted partner network — not a volume affiliate scheme.
           </h1>

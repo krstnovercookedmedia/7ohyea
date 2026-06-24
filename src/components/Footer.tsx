@@ -66,7 +66,7 @@ export default function Footer() {
 
             <p style={{
               fontSize: 13.5, lineHeight: 1.65,
-              color: '#8ea898',
+              color: 'var(--sage-soft)',
               maxWidth: 280, marginBottom: 24,
             }}>
               Research-grade, lab-tested 7-hydroxymitragynine, supplied from British Columbia for analytical and laboratory use only. Not for human consumption.
@@ -79,7 +79,7 @@ export default function Footer() {
                 fontFamily: 'var(--mono)',
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
-                color: '#6b7e72',
+                color: 'rgba(255,255,255,.42)',
                 marginBottom: 10,
               }}>
                 We accept
@@ -93,7 +93,7 @@ export default function Footer() {
                     border: '1px solid rgba(255,255,255,.1)',
                     fontSize: 11.5,
                     fontWeight: 600,
-                    color: '#c0cfc7',
+                    color: 'rgba(255,255,255,.75)',
                     letterSpacing: '0.02em',
                   }}>
                     {b}
@@ -108,7 +108,7 @@ export default function Footer() {
               borderRadius: 'var(--r-pill)',
               background: 'rgba(255,255,255,.06)',
               fontSize: 12,
-              color: '#8ea898',
+              color: 'rgba(255,255,255,.56)',
             }}>
               <span style={{
                 width: 7, height: 7, borderRadius: '50%',
@@ -120,15 +120,15 @@ export default function Footer() {
 
             {/* Social links */}
             <div style={{ marginTop: 28 }}>
-              <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: '#6b7e72', marginBottom: 14 }}>
+              <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', marginBottom: 14 }}>
                 Community
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {SOCIALS.map(({ href, label, icon }) => (
                   <a key={label} href={href} target="_blank" rel="noopener noreferrer" title={label}
-                    style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: '#a8b8af', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
+                    style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: 'rgba(255,255,255,.68)', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.18)'; (e.currentTarget as HTMLElement).style.color = 'var(--paper)'; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.07)'; (e.currentTarget as HTMLElement).style.color = '#a8b8af'; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,.68)'; }}
                   >
                     {icon}
                   </a>
@@ -144,7 +144,7 @@ export default function Footer() {
               fontSize: 11,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: '#6b7e72',
+              color: 'rgba(255,255,255,.42)',
               marginBottom: 18,
             }}>
               Shop
@@ -158,12 +158,12 @@ export default function Footer() {
               ].map(({ href, label }) => (
                 <Link key={href} href={href} style={{
                   fontSize: 14.5,
-                  color: '#a8b8af',
+                  color: 'rgba(255,255,255,.68)',
                   textDecoration: 'none',
                   transition: 'color .15s',
                 }}
                 onMouseEnter={e => (e.currentTarget.style.color = 'var(--paper)')}
-                onMouseLeave={e => (e.currentTarget.style.color = '#a8b8af')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,.68)')}
                 >
                   {label}
                 </Link>
@@ -178,7 +178,7 @@ export default function Footer() {
               fontSize: 11,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: '#6b7e72',
+              color: 'rgba(255,255,255,.42)',
               marginBottom: 18,
             }}>
               Learn
@@ -192,12 +192,12 @@ export default function Footer() {
               ].map(({ href, label }) => (
                 <Link key={href} href={href} style={{
                   fontSize: 14.5,
-                  color: '#a8b8af',
+                  color: 'rgba(255,255,255,.68)',
                   textDecoration: 'none',
                   transition: 'color .15s',
                 }}
                 onMouseEnter={e => (e.currentTarget.style.color = 'var(--paper)')}
-                onMouseLeave={e => (e.currentTarget.style.color = '#a8b8af')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,.68)')}
                 >
                   {label}
                 </Link>
@@ -212,7 +212,7 @@ export default function Footer() {
               fontSize: 11,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: '#6b7e72',
+              color: 'rgba(255,255,255,.42)',
               marginBottom: 18,
             }}>
               Company
@@ -226,12 +226,12 @@ export default function Footer() {
               ].map(({ href, label }) => (
                 <Link key={href} href={href} style={{
                   fontSize: 14.5,
-                  color: '#a8b8af',
+                  color: 'rgba(255,255,255,.68)',
                   textDecoration: 'none',
                   transition: 'color .15s',
                 }}
                 onMouseEnter={e => (e.currentTarget.style.color = 'var(--paper)')}
-                onMouseLeave={e => (e.currentTarget.style.color = '#a8b8af')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,.68)')}
                 >
                   {label}
                 </Link>
@@ -252,13 +252,13 @@ export default function Footer() {
           gap: 16,
           flexWrap: 'wrap',
         }}>
-          <p style={{ fontSize: 12.5, color: '#6b7e72', lineHeight: 1.55, maxWidth: 640 }}>
+          <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', lineHeight: 1.55, maxWidth: 640 }}>
             © 2026 7ohyea · British Columbia, Canada. Products are for laboratory and research use only and are not intended for human consumption, nor to diagnose, treat, cure, or prevent any disease.
           </p>
           <div style={{ display: 'flex', gap: 16 }}>
-            <Link href="/terms" style={{ fontSize: 12.5, color: '#6b7e72', textDecoration: 'none' }}>Terms</Link>
-            <Link href="/privacy" style={{ fontSize: 12.5, color: '#6b7e72', textDecoration: 'none' }}>Privacy</Link>
-            <Link href="/contact" style={{ fontSize: 12.5, color: '#6b7e72', textDecoration: 'none' }}>Contact</Link>
+            <Link href="/terms" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', textDecoration: 'none' }}>Terms</Link>
+            <Link href="/privacy" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', textDecoration: 'none' }}>Privacy</Link>
+            <Link href="/contact" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', textDecoration: 'none' }}>Contact</Link>
           </div>
         </div>
       </div>
