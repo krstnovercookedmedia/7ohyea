@@ -118,23 +118,6 @@ export default function Footer() {
               Research use only · Ships within Canada
             </div>
 
-            {/* Social links */}
-            <div style={{ marginTop: 28 }}>
-              <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', marginBottom: 14 }}>
-                Community
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {SOCIALS.map(({ href, label, icon }) => (
-                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" title={label}
-                    style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: 'rgba(255,255,255,.68)', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.18)'; (e.currentTarget as HTMLElement).style.color = 'var(--paper)'; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,.68)'; }}
-                  >
-                    {icon}
-                  </a>
-                ))}
-              </div>
-            </div>
           </div>
 
           {/* Shop */}
@@ -235,6 +218,31 @@ export default function Footer() {
                 >
                   {label}
                 </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Community — spans below Learn + Company */}
+          <div className="footer-community">
+            <h4 style={{
+              fontFamily: 'var(--mono)',
+              fontSize: 11,
+              letterSpacing: '0.12em',
+              textTransform: 'uppercase',
+              color: 'rgba(255,255,255,.42)',
+              marginBottom: 14,
+            }}>
+              Community
+            </h4>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {SOCIALS.map(({ href, label, icon }) => (
+                <a key={label} href={href} target="_blank" rel="noopener noreferrer" title={label}
+                  style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: 'rgba(255,255,255,.68)', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.18)'; (e.currentTarget as HTMLElement).style.color = 'var(--paper)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,.68)'; }}
+                >
+                  {icon}
+                </a>
               ))}
             </div>
           </div>
