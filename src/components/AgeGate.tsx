@@ -32,7 +32,7 @@ export default function AgeGate({ onPass }: AgeGateProps) {
       }}>
         {/* Logo */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 28 }}>
-          <Image src="/logo.png" alt="7OHYEA" width={72} height={72} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
+          <Image src="/logo.png" alt="7OHYEA" width={72} height={72} style={{ objectFit: 'contain', filter: 'brightness(0)' }} />
         </div>
         <div style={{ display: 'none' }}>
           <div style={{

@@ -72,36 +72,6 @@ export default function Footer() {
               Research-grade, lab-tested 7-hydroxymitragynine, supplied from British Columbia for analytical and laboratory use only. Not for human consumption.
             </p>
 
-            {/* Payment badges */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{
-                fontSize: 11,
-                fontFamily: 'var(--mono)',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                color: 'rgba(255,255,255,.42)',
-                marginBottom: 10,
-              }}>
-                We accept
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {['Interac', 'Visa', 'Mastercard', 'Amex', 'Debit'].map(b => (
-                  <span key={b} style={{
-                    padding: '5px 10px',
-                    borderRadius: 6,
-                    background: 'rgba(255,255,255,.08)',
-                    border: '1px solid rgba(255,255,255,.1)',
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: 'rgba(255,255,255,.75)',
-                    letterSpacing: '0.02em',
-                  }}>
-                    {b}
-                  </span>
-                ))}
-              </div>
-            </div>
-
             <div style={{
               display: 'inline-flex', alignItems: 'center', gap: 8,
               padding: '7px 14px',
@@ -222,19 +192,51 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Community — spans below Learn + Company */}
-          <div className="footer-community">
-            <h4 style={{
-              fontFamily: 'var(--mono)',
-              fontSize: 11,
-              letterSpacing: '0.12em',
-              textTransform: 'uppercase',
-              color: 'rgba(255,255,255,.42)',
-              marginBottom: 14,
+        </div>
+
+        {/* Payments + Community band */}
+        <div style={{
+          marginTop: 40,
+          paddingTop: 28,
+          paddingBottom: 28,
+          borderTop: '1px solid rgba(255,255,255,.07)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 24,
+          flexWrap: 'wrap',
+        }}>
+          {/* Payment badges */}
+          <div>
+            <div style={{
+              fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em',
+              textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', marginBottom: 10,
+            }}>
+              We accept
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {['Interac', 'Visa', 'Mastercard', 'Amex', 'Debit'].map(b => (
+                <span key={b} style={{
+                  padding: '5px 10px', borderRadius: 6,
+                  background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.1)',
+                  fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,.75)', letterSpacing: '0.02em',
+                }}>
+                  {b}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Community social icons */}
+          <div>
+            <div style={{
+              fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em',
+              textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', marginBottom: 10,
+              textAlign: 'right',
             }}>
               Community
-            </h4>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {SOCIALS.map(({ href, label, icon }) => (
                 <a key={label} href={href} target="_blank" rel="noopener noreferrer" title={label}
                   style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: 'rgba(255,255,255,.68)', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
