@@ -85,7 +85,7 @@ export default function Footer() {
                 background: '#5b9b6e',
                 boxShadow: '0 0 0 3px rgba(91,155,110,.25)',
               }} />
-              Research use only · Ships within Canada
+              19+ only · Ships within Canada
             </div>
 
           </div>
@@ -199,7 +199,6 @@ export default function Footer() {
           marginTop: 40,
           paddingTop: 28,
           paddingBottom: 28,
-          borderTop: '1px solid rgba(255,255,255,.07)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
