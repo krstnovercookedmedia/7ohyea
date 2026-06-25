@@ -168,15 +168,21 @@ export default function CartPage() {
   const applyPromo = async () => {
     if (!promoCode.trim()) return;
     setPromoLoading(true); setPromoError('');
-    const res = await fetch('/api/discount', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: promoCode, subtotal }),
-    });
-    const data = await res.json();
-    if (data.valid) { setPromoApplied(data); setPromoCode(''); }
-    else { setPromoError(data.error || 'Invalid code'); }
-    setPromoLoading(false);
+    try {
+      const res = await fetch('/api/discount', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: promoCode, subtotal }),
+      });
+      if (!res.ok) { setPromoError('Something went wrong — try again.'); return; }
+      const data = await res.json();
+      if (data.valid) { setPromoApplied(data); setPromoCode(''); }
+      else { setPromoError(data.error || 'Invalid code'); }
+    } catch {
+      setPromoError('Network error — check your connection.');
+    } finally {
+      setPromoLoading(false);
+    }
   };
 
   const cartProducts = items.map(item => {

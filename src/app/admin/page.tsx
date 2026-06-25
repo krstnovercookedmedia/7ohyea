@@ -68,7 +68,7 @@ function Field({ label, value, onChange, textarea, placeholder }: { label: strin
 
 const CARRIERS = ['Canada Post', 'UPS', 'FedEx', 'Purolator', 'DHL', 'Other'];
 
-function OrdersSection() {
+function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -81,10 +81,13 @@ function OrdersSection() {
     setLoading(true); setError('');
     try {
       const res = await aFetch('/api/orders'); const d = await res.json();
-      if (d.orders) setOrders(d.orders); else setError('Could not load orders.');
+      if (d.orders) {
+        setOrders(d.orders);
+        onPendingCount?.(d.orders.filter((o: Order) => o.payment_status === 'pending').length);
+      } else setError('Could not load orders.');
     } catch { setError('Network error.'); }
     setLoading(false);
-  }, []);
+  }, [onPendingCount]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -1103,7 +1106,7 @@ export default function AdminPage() {
 
       {/* Content */}
       <div className="wrap" style={{ padding: '32px 32px 80px' }}>
-        {tab === 'orders'     && <OrdersSection />}
+        {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
         {tab === 'customers'  && <CustomersSection />}
         {tab === 'products'   && <ProductsSection />}
         {tab === 'promotions' && <PromotionsSection />}

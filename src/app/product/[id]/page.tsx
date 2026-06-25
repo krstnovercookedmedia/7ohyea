@@ -65,6 +65,7 @@ export default function ProductPage() {
   const [tab, setTab] = useState('about');
   const [added, setAdded] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const [activeThumb, setActiveThumb] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const addItem = useCart(s => s.addItem);
 
@@ -84,7 +85,7 @@ export default function ProductPage() {
     setRecentlyViewed(stored.filter(i => i !== id).slice(0, 4));
   }, [id]);
 
-  useEffect(() => { setImgError(false); }, [id]);
+  useEffect(() => { setImgError(false); setActiveThumb(0); }, [id]);
 
   useEffect(() => {
     fetch(`/api/reviews?product_id=${id}`)
@@ -105,15 +106,20 @@ export default function ProductPage() {
     if (!reviewForm.name.trim()) { setReviewError('Please enter your name.'); return; }
     if (reviewForm.comment.trim().length < 10) { setReviewError('Comment must be at least 10 characters.'); return; }
     setReviewSubmitting(true); setReviewError('');
-    const res = await fetch('/api/reviews', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ product_id: id, ...reviewForm }),
-    });
-    const data = await res.json();
-    setReviewSubmitting(false);
-    if (data.id) { setReviewDone(true); }
-    else { setReviewError(data.error || 'Something went wrong. Try again.'); }
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: id, ...reviewForm }),
+      });
+      const data = await res.json();
+      if (res.ok && data.id) { setReviewDone(true); }
+      else { setReviewError(data.error || 'Something went wrong. Try again.'); }
+    } catch {
+      setReviewError('Network error — check your connection and try again.');
+    } finally {
+      setReviewSubmitting(false);
+    }
   };
 
   const reviewCount = reviewsData?.count ?? p.reviews;
@@ -190,13 +196,15 @@ export default function ProductPage() {
             </div>
             <div className="grid-product-thumbs">
               {['front', 'back · label', 'texture', 'COA scan'].map((l, i) => (
-                <div key={i} style={{
+                <div key={i} onClick={() => setActiveThumb(i)} style={{
                   aspectRatio: '1/1',
                   borderRadius: 'var(--r)',
                   overflow: 'hidden',
                   position: 'relative',
-                  opacity: i ? .7 : 1,
-                  border: i === 0 ? '2px solid var(--forest)' : '1px solid var(--line)',
+                  cursor: 'pointer',
+                  opacity: activeThumb === i ? 1 : 0.6,
+                  border: activeThumb === i ? '2px solid var(--forest)' : '1px solid var(--line)',
+                  transition: 'opacity .15s, border-color .15s',
                 }}>
                   {i === 0 && p.img && !imgError ? (
                     <Image src={p.img} alt={p.name} fill sizes="80px" style={{ objectFit: 'cover' }} />
