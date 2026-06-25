@@ -56,7 +56,7 @@ export default function Footer() {
       color: 'var(--paper)',
       marginTop: 80,
     }}>
-      <div className="wrap" style={{ padding: '64px 32px 0' }}>
+      <div className="wrap" style={{ padding: '44px 32px 0' }}>
         <div className="grid-footer">
           {/* Brand column */}
           <div>
@@ -67,7 +67,7 @@ export default function Footer() {
             <p style={{
               fontSize: 13.5, lineHeight: 1.65,
               color: 'var(--sage-soft)',
-              maxWidth: 280, marginBottom: 24,
+              maxWidth: 280, marginBottom: 16,
             }}>
               Research-grade, lab-tested 7-hydroxymitragynine, supplied from British Columbia for analytical and laboratory use only. Not for human consumption.
             </p>
@@ -196,9 +196,9 @@ export default function Footer() {
 
         {/* Payments + Community band */}
         <div style={{
-          marginTop: 40,
-          paddingTop: 28,
-          paddingBottom: 28,
+          marginTop: 24,
+          paddingTop: 20,
+          paddingBottom: 20,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -251,9 +251,9 @@ export default function Footer() {
 
         {/* Bottom bar */}
         <div style={{
-          marginTop: 48,
-          paddingTop: 24,
-          paddingBottom: 28,
+          marginTop: 0,
+          paddingTop: 16,
+          paddingBottom: 20,
           borderTop: '1px solid rgba(255,255,255,.07)',
           display: 'flex',
           alignItems: 'center',

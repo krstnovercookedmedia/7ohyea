@@ -378,7 +378,7 @@ img { display: block; max-width: 100%; }
 .grid-3col          { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .grid-3col-related  { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .grid-3col-stats    { display: grid; grid-template-columns: repeat(3, 1fr); }
-.grid-footer        { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 40px; }
+.grid-footer        { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 28px; }
 .grid-blog-featured { display: grid; grid-template-columns: 1.05fr .95fr; }
 .grid-blog-posts    { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 
