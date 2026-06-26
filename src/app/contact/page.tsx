@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import AnimateIn from '@/components/AnimateIn';
 
 const CONTACT_BLOCKS = [
   { h: 'Email', lines: ['marketing7ohyea@gmail.com'] },
@@ -60,19 +61,26 @@ export default function ContactPage() {
       {/* Hero */}
       <section style={{ borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
-          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Contact</span>
-          <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
-            Questions about an order or a batch? Get in touch.
-          </h1>
-          <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-3)', maxWidth: 560, marginTop: 16 }}>
-            Reach our team for questions about products, lab data, or your order. We answer every message — usually within one business day.
-          </p>
+          <AnimateIn>
+            <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Contact</span>
+          </AnimateIn>
+          <AnimateIn delay={1}>
+            <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
+              Questions about an order or a batch? Get in touch.
+            </h1>
+          </AnimateIn>
+          <AnimateIn delay={2}>
+            <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-3)', maxWidth: 560, marginTop: 16 }}>
+              Reach our team for questions about products, lab data, or your order. We answer every message — usually within one business day.
+            </p>
+          </AnimateIn>
         </div>
       </section>
 
       <section className="wrap" style={{ padding: '52px 32px 0' }}>
         <div className="grid-contact">
           {/* Form */}
+          <AnimateIn delay={1}>
           <div className="card" style={{ padding: 28 }}>
             {sent ? (
               <div style={{ textAlign: 'center', padding: '40px 0' }}>
@@ -107,32 +115,39 @@ export default function ContactPage() {
               </>
             )}
           </div>
+          </AnimateIn>
 
           {/* Info */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {CONTACT_BLOCKS.map((b, i) => (
-              <div key={i} className="card" style={{ padding: 22 }}>
-                <h4 style={{ fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>{b.h}</h4>
-                {b.lines.map((l, j) => <div key={j} style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 3 }}>{l}</div>)}
-              </div>
+              <AnimateIn key={i} delay={(i + 1) as 1 | 2 | 3}>
+                <div className="card card-hover" style={{ padding: 22 }}>
+                  <h4 style={{ fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>{b.h}</h4>
+                  {b.lines.map((l, j) => <div key={j} style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 3 }}>{l}</div>)}
+                </div>
+              </AnimateIn>
             ))}
-            <div className="card" style={{ padding: 22, background: 'var(--forest-darker)', color: 'var(--paper)', border: 'none' }}>
-              <h4 style={{ fontSize: 15, marginBottom: 6 }}>Research use only</h4>
-              <p style={{ fontSize: 13.5, color: '#cdd7c9', lineHeight: 1.55, marginBottom: 10 }}>
-                Our products are supplied strictly for laboratory and analytical research, and are not intended for human consumption. Always follow local regulations and your lab&apos;s safety protocols.
-              </p>
-              <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>marketing7ohyea@gmail.com</div>
-            </div>
+            <AnimateIn delay={4}>
+              <div className="card" style={{ padding: 22, background: 'var(--forest-darker)', color: 'var(--paper)', border: 'none' }}>
+                <h4 style={{ fontSize: 15, marginBottom: 6 }}>Research use only</h4>
+                <p style={{ fontSize: 13.5, color: '#cdd7c9', lineHeight: 1.55, marginBottom: 10 }}>
+                  Our products are supplied strictly for laboratory and analytical research, and are not intended for human consumption. Always follow local regulations and your lab&apos;s safety protocols.
+                </p>
+                <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>marketing7ohyea@gmail.com</div>
+              </div>
+            </AnimateIn>
           </div>
         </div>
       </section>
 
       <section className="wrap" style={{ padding: '64px 32px 0' }}>
-        <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
-          <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Looking for answers?</h2>
-          <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Check our handling guide — many questions are answered there.</p>
-          <Link href="/learn" className="btn btn-primary">Handling guide</Link>
-        </div>
+        <AnimateIn>
+          <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
+            <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Looking for answers?</h2>
+            <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Check our handling guide — many questions are answered there.</p>
+            <Link href="/learn" className="btn btn-primary">Handling guide</Link>
+          </div>
+        </AnimateIn>
       </section>
     </div>
   );

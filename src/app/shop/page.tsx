@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import ProductCard from '@/components/ProductCard';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonProductCard } from '@/components/Skeleton';
+import AnimateIn from '@/components/AnimateIn';
 import { PRODUCTS, CATEGORIES } from '@/lib/products';
 import type { Product } from '@/lib/products';
 
@@ -47,15 +48,19 @@ export default function ShopPage() {
       {/* Header band */}
       <section style={{ background: 'var(--card)', borderBottom: '1px solid var(--line)' }}>
         <div className="wrap" style={{ padding: '44px 32px 40px' }}>
-          <span className="eyebrow" style={{ marginBottom: 14 }}>The shop</span>
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-            <h1 className="display" style={{ fontSize: 40, maxWidth: 520 }}>
-              Lab-tested, research-grade 7OH — calibrated for your studies.
-            </h1>
-            <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
-              Every item links to its certificate of analysis. Filter by strength or format to match your protocol.
-            </p>
-          </div>
+          <AnimateIn>
+            <span className="eyebrow" style={{ marginBottom: 14 }}>The shop</span>
+          </AnimateIn>
+          <AnimateIn delay={1}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
+              <h1 className="display" style={{ fontSize: 40, maxWidth: 520 }}>
+                Lab-tested, research-grade 7OH — calibrated for your studies.
+              </h1>
+              <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
+                Every item links to its certificate of analysis. Filter by strength or format to match your protocol.
+              </p>
+            </div>
+          </AnimateIn>
         </div>
       </section>
 
@@ -163,7 +168,10 @@ export default function ShopPage() {
       {/* SEO content */}
       <section style={{ borderTop: '1px solid var(--line)', background: 'var(--card)' }}>
         <div className="wrap" style={{ padding: '72px 32px', maxWidth: 860 }}>
-          <span className="eyebrow" style={{ marginBottom: 18 }}>Research supply</span>
+          <AnimateIn>
+            <span className="eyebrow" style={{ marginBottom: 18 }}>Research supply</span>
+          </AnimateIn>
+          <AnimateIn delay={1}>
           <h2 className="display" style={{ fontSize: 36, marginBottom: 20, lineHeight: 1.1 }}>
             7OH Tablets for Clinical Research in Canada
           </h2>
@@ -237,6 +245,7 @@ export default function ShopPage() {
               <strong>Disclaimer:</strong> Our 7OH product is strictly for research use only and is not intended for human consumption. Always follow local regulations and safety guidelines when handling research chemicals.
             </p>
           </div>
+          </AnimateIn>
         </div>
       </section>
     </div>

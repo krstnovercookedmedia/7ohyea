@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import AnimateIn from '@/components/AnimateIn';
 import { EDU, FAQ } from '@/lib/products';
 
 const SECTIONS = [
@@ -20,15 +21,19 @@ export default function LearnPage() {
       {/* Header band — matches shop/about style */}
       <section style={{ background: 'var(--card)', borderBottom: '1px solid var(--line)' }}>
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
-          <span className="eyebrow" style={{ marginBottom: 14 }}>Handling &amp; purity</span>
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' }}>
-            <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: 0, maxWidth: 620 }}>
-              What 7OH is, and how to handle it safely.
-            </h1>
-            <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.6, flexShrink: 0 }}>
-              Every batch is third-party tested. This page covers handling, alkaloid profiles, and our COA archive.
-            </p>
-          </div>
+          <AnimateIn>
+            <span className="eyebrow" style={{ marginBottom: 14 }}>Handling &amp; purity</span>
+          </AnimateIn>
+          <AnimateIn delay={1}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' }}>
+              <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: 0, maxWidth: 620 }}>
+                What 7OH is, and how to handle it safely.
+              </h1>
+              <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.6, flexShrink: 0 }}>
+                Every batch is third-party tested. This page covers handling, alkaloid profiles, and our COA archive.
+              </p>
+            </div>
+          </AnimateIn>
         </div>
       </section>
 
@@ -49,18 +54,22 @@ export default function LearnPage() {
 
         {/* HANDLING */}
         <section id="sec-dosing" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
-          <div style={{ marginBottom: 36 }}>
-            <span className="eyebrow" style={{ marginBottom: 12 }}>01 — Handling</span>
-            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
-              Approach with care.
-            </h2>
-          </div>
+          <AnimateIn>
+            <div style={{ marginBottom: 36 }}>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>01 — Handling</span>
+              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                Approach with care.
+              </h2>
+            </div>
+          </AnimateIn>
 
           <div className="grid-4col learn-handling-grid" style={{ gap: 12, marginBottom: 16 }}>
             {EDU.dosing.map((d, i) => (
-              <div key={i} className="card" style={{
+              <AnimateIn key={i} delay={(i + 1) as 1 | 2 | 3 | 4}>
+              <div className="card card-hover" style={{
                 padding: '28px 24px',
                 borderTop: `3px solid ${i === 0 ? 'var(--forest)' : 'var(--line)'}`,
+                height: '100%',
               }}>
                 <div className="display" style={{
                   fontSize: 32, fontWeight: 800,
@@ -73,6 +82,7 @@ export default function LearnPage() {
                 </div>
                 <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink-3)' }}>{d.note}</p>
               </div>
+              </AnimateIn>
             ))}
           </div>
 
@@ -91,12 +101,14 @@ export default function LearnPage() {
 
         {/* RULES */}
         <section id="sec-rules" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
-          <div style={{ marginBottom: 36 }}>
-            <span className="eyebrow" style={{ marginBottom: 12 }}>02 — Responsible use</span>
-            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
-              Six principles.
-            </h2>
-          </div>
+          <AnimateIn>
+            <div style={{ marginBottom: 36 }}>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>02 — Responsible use</span>
+              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                Six principles.
+              </h2>
+            </div>
+          </AnimateIn>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0 56px' }}>
             {EDU.rules.map((r, i) => (
               <div key={i} style={{
@@ -121,18 +133,21 @@ export default function LearnPage() {
 
         {/* ALKALOIDS */}
         <section id="sec-alkaloids" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
-          <div style={{ marginBottom: 36 }}>
-            <span className="eyebrow" style={{ marginBottom: 12 }}>03 — What&apos;s inside</span>
-            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
-              What&apos;s in our catalog.
-            </h2>
-          </div>
-          <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
-            Purified, standardized reference materials — not raw leaf. Every item states its concentration. No mystery fillers.
-          </p>
+          <AnimateIn>
+            <div style={{ marginBottom: 36 }}>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>03 — What&apos;s inside</span>
+              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                What&apos;s in our catalog.
+              </h2>
+            </div>
+            <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
+              Purified, standardized reference materials — not raw leaf. Every item states its concentration. No mystery fillers.
+            </p>
+          </AnimateIn>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {EDU.alkaloids.map((a, i) => (
-              <div key={i} style={{
+              <AnimateIn key={i} delay={(i % 4) as 0 | 1 | 2 | 3}>
+              <div style={{
                 display: 'grid', gridTemplateColumns: '100px 1fr',
                 padding: '22px 0', borderTop: '1px solid var(--line)',
                 alignItems: 'center', gap: 28,
@@ -143,21 +158,24 @@ export default function LearnPage() {
                   <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.5, margin: 0 }}>{a.role}</p>
                 </div>
               </div>
+              </AnimateIn>
             ))}
           </div>
         </section>
 
         {/* LABS */}
         <section id="sec-labs" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
-          <div style={{ marginBottom: 36 }}>
-            <span className="eyebrow" style={{ marginBottom: 12 }}>04 — Lab results</span>
-            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
-              Every batch, on the record.
-            </h2>
-          </div>
-          <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
-            The number on your packaging always matches a report here.
-          </p>
+          <AnimateIn>
+            <div style={{ marginBottom: 36 }}>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>04 — Lab results</span>
+              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                Every batch, on the record.
+              </h2>
+            </div>
+            <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
+              The number on your packaging always matches a report here.
+            </p>
+          </AnimateIn>
           <div style={{ overflowX: 'auto', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
             <div style={{ minWidth: 540 }}>
               <div style={{
@@ -191,12 +209,14 @@ export default function LearnPage() {
 
         {/* FAQ */}
         <section id="sec-faq" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
-          <div style={{ marginBottom: 36 }}>
-            <span className="eyebrow" style={{ marginBottom: 12 }}>05 — FAQ</span>
-            <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
-              Honest answers.
-            </h2>
-          </div>
+          <AnimateIn>
+            <div style={{ marginBottom: 36 }}>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>05 — FAQ</span>
+              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                Honest answers.
+              </h2>
+            </div>
+          </AnimateIn>
           <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 56, alignItems: 'start' }}>
             <div>
               {FAQ.map((f, i) => (

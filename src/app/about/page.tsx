@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { createServiceClient } from '@/lib/supabase';
+import AnimateIn from '@/components/AnimateIn';
 
 export const revalidate = 60;
 
@@ -47,10 +48,14 @@ export default async function AboutPage() {
       {/* Hero */}
       <section style={{ borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
-          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Our story</span>
-          <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
-            {headline}
-          </h1>
+          <AnimateIn>
+            <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Our story</span>
+          </AnimateIn>
+          <AnimateIn delay={1}>
+            <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
+              {headline}
+            </h1>
+          </AnimateIn>
         </div>
       </section>
 
@@ -58,58 +63,70 @@ export default async function AboutPage() {
         <div className="grid-2col-about">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {[body1, body2, body3].map((p, i) => (
-              <p key={i} style={{ fontSize: i === 0 ? 18 : 16, lineHeight: 1.65, color: i === 0 ? 'var(--ink-2)' : 'var(--ink-3)' }}>{p}</p>
+              <AnimateIn key={i} delay={(i + 1) as 1 | 2 | 3}>
+                <p style={{ fontSize: i === 0 ? 18 : 16, lineHeight: 1.65, color: i === 0 ? 'var(--ink-2)' : 'var(--ink-3)' }}>{p}</p>
+              </AnimateIn>
             ))}
           </div>
-          <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-2)' }}>
-            <div className="ph-mark"><span>7ohyea</span></div>
-            <span className="ph-label">facility — Nanaimo, BC</span>
-          </div>
+          <AnimateIn delay={2}>
+            <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-2)' }}>
+              <div className="ph-mark"><span>7ohyea</span></div>
+              <span className="ph-label">facility — Nanaimo, BC</span>
+            </div>
+          </AnimateIn>
         </div>
       </section>
 
       <section className="wrap" style={{ padding: '60px 32px 0' }}>
         <div className="grid-4col-gap16">
           {VALUES.map((v, i) => (
-            <div key={i} className="card" style={{ padding: 24, borderTop: '3px solid var(--forest)' }}>
-              <h3 style={{ fontSize: 17, marginBottom: 8 }}>{v.t}</h3>
-              <p style={{ fontSize: 13.5, color: 'var(--ink-3)', lineHeight: 1.5 }}>{v.d}</p>
-            </div>
+            <AnimateIn key={i} delay={(i % 4 + 1) as 1 | 2 | 3 | 4}>
+              <div className="card card-hover" style={{ padding: 24, borderTop: '3px solid var(--forest)', height: '100%' }}>
+                <h3 style={{ fontSize: 17, marginBottom: 8 }}>{v.t}</h3>
+                <p style={{ fontSize: 13.5, color: 'var(--ink-3)', lineHeight: 1.5 }}>{v.d}</p>
+              </div>
+            </AnimateIn>
           ))}
         </div>
       </section>
 
       <section className="wrap" style={{ padding: '60px 32px 0' }}>
-        <div className="card grid-3col-stats" style={{ padding: 0, overflow: 'hidden' }}>
-          {STATS.map(({ n, l }, i) => (
-            <div key={i} style={{ padding: '34px 28px', borderLeft: i ? '1px solid var(--line-2)' : 'none' }}>
-              <div className="display" style={{ fontSize: 32, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
-              <div style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 4 }}>{l}</div>
-            </div>
-          ))}
-        </div>
+        <AnimateIn>
+          <div className="card grid-3col-stats" style={{ padding: 0, overflow: 'hidden' }}>
+            {STATS.map(({ n, l }, i) => (
+              <div key={i} style={{ padding: '34px 28px', borderLeft: i ? '1px solid var(--line-2)' : 'none' }}>
+                <div className="display" style={{ fontSize: 32, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
+                <div style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 4 }}>{l}</div>
+              </div>
+            ))}
+          </div>
+        </AnimateIn>
       </section>
 
       <section className="wrap" style={{ padding: '44px 32px 0' }}>
-        <div className="card" style={{ padding: '20px 24px', background: 'var(--warn-bg)', border: 'none', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" style={{ flexShrink: 0, marginTop: 1 }}>
-            <circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01" strokeLinecap="round"/>
-          </svg>
-          <p style={{ fontSize: 13.5, color: 'var(--warn)', lineHeight: 1.55 }}>
-            Products are sold for laboratory and research use. They are not approved by Health Canada or the FDA, and nothing on this site is intended to diagnose, treat, cure, or prevent any disease. You must be of legal age in your province to purchase.
-          </p>
-        </div>
+        <AnimateIn>
+          <div className="card" style={{ padding: '20px 24px', background: 'var(--warn-bg)', border: 'none', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" style={{ flexShrink: 0, marginTop: 1 }}>
+              <circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01" strokeLinecap="round"/>
+            </svg>
+            <p style={{ fontSize: 13.5, color: 'var(--warn)', lineHeight: 1.55 }}>
+              Products are sold for laboratory and research use. They are not approved by Health Canada or the FDA, and nothing on this site is intended to diagnose, treat, cure, or prevent any disease. You must be of legal age in your province to purchase.
+            </p>
+          </div>
+        </AnimateIn>
       </section>
 
       <section className="wrap" style={{ padding: '64px 32px 0' }}>
-        <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
-          <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Questions before you start?</h2>
-          <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Read the handling guide, or reach out — we&apos;d rather you ask than guess.</p>
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link href="/learn" className="btn btn-primary">Handling guide</Link>
-            <Link href="/contact" className="btn btn-ghost">Contact us</Link>
+        <AnimateIn>
+          <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
+            <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Questions before you start?</h2>
+            <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Read the handling guide, or reach out — we&apos;d rather you ask than guess.</p>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Link href="/learn" className="btn btn-primary">Handling guide</Link>
+              <Link href="/contact" className="btn btn-ghost">Contact us</Link>
+            </div>
           </div>
-        </div>
+        </AnimateIn>
       </section>
     </div>
   );

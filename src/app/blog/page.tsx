@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import AnimateIn from '@/components/AnimateIn';
 import { SkeletonBlogCard } from '@/components/Skeleton';
 
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean };
@@ -53,18 +54,25 @@ export default function BlogPage() {
       {/* Hero */}
       <section style={{ borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
-          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Blog</span>
-          <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
-            Notes on the leaf — and using it well.
-          </h1>
-          <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-3)', maxWidth: 560, marginTop: 16 }}>
-            Plain-spoken writing about kratom and 7OH: the science, the responsible-use practices, and the transparency the category usually skips.
-          </p>
+          <AnimateIn>
+            <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Blog</span>
+          </AnimateIn>
+          <AnimateIn delay={1}>
+            <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
+              Notes on the leaf — and using it well.
+            </h1>
+          </AnimateIn>
+          <AnimateIn delay={2}>
+            <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-3)', maxWidth: 560, marginTop: 16 }}>
+              Plain-spoken writing about kratom and 7OH: the science, the responsible-use practices, and the transparency the category usually skips.
+            </p>
+          </AnimateIn>
         </div>
       </section>
 
       {/* Featured */}
       <section className="wrap" style={{ padding: '48px 32px 0' }}>
+        <AnimateIn>
         <Link href={`/blog/${feat.id}`} style={{ textDecoration: 'none' }}>
           <article className="card product-card-hover grid-blog-featured" style={{
             overflow: 'hidden', cursor: 'pointer',
@@ -93,6 +101,7 @@ export default function BlogPage() {
             </div>
           </article>
         </Link>
+        </AnimateIn>
       </section>
 
       {/* Filters + grid */}
@@ -132,6 +141,7 @@ export default function BlogPage() {
 
       {/* Newsletter */}
       <section className="wrap" style={{ padding: '56px 32px 0' }}>
+        <AnimateIn>
         <div className="card blog-newsletter" style={{ padding: '38px 40px', background: 'var(--forest)', color: 'var(--paper)', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
           <div style={{ maxWidth: 440 }}>
             <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>Responsible-use notes, occasionally.</h3>
@@ -146,6 +156,7 @@ export default function BlogPage() {
             </form>
           )}
         </div>
+        </AnimateIn>
       </section>
     </div>
   );

@@ -523,6 +523,28 @@ input, textarea, select {
 }
 .animate-fade.visible { opacity: 1; }
 
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-in, .animate-fade {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* General card hover — subtler than product cards */
+.card-hover {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-hover:hover { transform: none; }
+}
+
 /* Product card hover lift + glow */
 .product-card-hover {
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),

@@ -189,26 +189,30 @@ export default function HomePage() {
       {/* POSITIONING */}
       <section className="wrap" style={{ padding: '80px 32px' }}>
         <div className="grid-2col-pos">
-          <div className="card" style={{ padding: 38, background: 'var(--forest)', color: 'var(--on-accent)', border: 'none' }}>
-            <h2 className="display" style={{ fontSize: 30, margin: '16px 0 14px', maxWidth: 360 }}>Reference material, not a product for people.</h2>
-            <p style={{ fontSize: 15.5, lineHeight: 1.65, color: 'var(--on-accent)', opacity: .82, maxWidth: 420 }}>
-              Our 7OH is supplied strictly for controlled laboratory environments — calibrated strengths, verified purity, and consistent reproducibility for method development and comparative studies. It is not for human consumption.
-            </p>
-            <div style={{ display: 'flex', gap: 10, marginTop: 26, flexWrap: 'wrap' }}>
-              {['Research-grade purity', 'Lab-tested batches'].map(tag => (
-                <span key={tag} className="tag" style={{ background: 'rgba(255,255,255,.14)', color: 'var(--on-accent)' }}>{tag}</span>
-              ))}
+          <AnimateIn>
+            <div className="card" style={{ padding: 38, background: 'var(--forest)', color: 'var(--on-accent)', border: 'none' }}>
+              <h2 className="display" style={{ fontSize: 30, margin: '16px 0 14px', maxWidth: 360 }}>Reference material, not a product for people.</h2>
+              <p style={{ fontSize: 15.5, lineHeight: 1.65, color: 'var(--on-accent)', opacity: .82, maxWidth: 420 }}>
+                Our 7OH is supplied strictly for controlled laboratory environments — calibrated strengths, verified purity, and consistent reproducibility for method development and comparative studies. It is not for human consumption.
+              </p>
+              <div style={{ display: 'flex', gap: 10, marginTop: 26, flexWrap: 'wrap' }}>
+                {['Research-grade purity', 'Lab-tested batches'].map(tag => (
+                  <span key={tag} className="tag" style={{ background: 'rgba(255,255,255,.14)', color: 'var(--on-accent)' }}>{tag}</span>
+                ))}
+              </div>
             </div>
-          </div>
+          </AnimateIn>
           <div style={{ display: 'grid', gridTemplateRows: '1fr 1fr', gap: 18 }}>
             {[
               { t: 'Every product carries its certificate', d: 'Tap the COA on any item to see the exact 7OH content and purity, matched to your batch number — not a generic sample.' },
               { t: 'Designed for reproducible results', d: 'Calibrated tablets give labs stable, reproducible alkaloid measurements across comparative studies and method development.' },
-            ].map(b => (
-              <div key={b.t} className="card" style={{ padding: 28 }}>
-                <h3 style={{ fontSize: 19, marginBottom: 8 }}>{b.t}</h3>
-                <p style={{ fontSize: 14.5, color: 'var(--ink-3)', lineHeight: 1.55 }}>{b.d}</p>
-              </div>
+            ].map((b, i) => (
+              <AnimateIn key={b.t} delay={(i + 1) as 1 | 2}>
+                <div className="card card-hover" style={{ padding: 28, height: '100%' }}>
+                  <h3 style={{ fontSize: 19, marginBottom: 8 }}>{b.t}</h3>
+                  <p style={{ fontSize: 14.5, color: 'var(--ink-3)', lineHeight: 1.55 }}>{b.d}</p>
+                </div>
+              </AnimateIn>
             ))}
           </div>
         </div>
@@ -236,24 +240,29 @@ export default function HomePage() {
 
       {/* TESTIMONIALS */}
       <section className="wrap" style={{ padding: '40px 32px 0' }}>
-        <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
-        <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by labs across Canada</h2>
+        <AnimateIn>
+          <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
+          <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by labs across Canada</h2>
+        </AnimateIn>
         <div className="grid-3col-testimonials">
           {testimonials.map((t, i) => (
-            <div key={i} className="card" style={{ padding: 28, borderTop: '3px solid var(--forest)', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 48, color: 'var(--forest)', lineHeight: 1, marginBottom: 8 }}>&ldquo;</div>
-              <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)', flex: 1 }}>{t.q}</p>
-              <div style={{ marginTop: 16 }}>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>{t.name}</div>
-                <div style={{ color: 'var(--ink-3)', fontSize: 13 }}>{t.role}</div>
+            <AnimateIn key={i} delay={(i + 1) as 1 | 2 | 3}>
+              <div className="card card-hover" style={{ padding: 28, borderTop: '3px solid var(--forest)', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                <div style={{ fontSize: 48, color: 'var(--forest)', lineHeight: 1, marginBottom: 8 }}>&ldquo;</div>
+                <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)', flex: 1 }}>{t.q}</p>
+                <div style={{ marginTop: 16 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{t.name}</div>
+                  <div style={{ color: 'var(--ink-3)', fontSize: 13 }}>{t.role}</div>
+                </div>
               </div>
-            </div>
+            </AnimateIn>
           ))}
         </div>
       </section>
 
       {/* DOSING TEASER */}
       <section className="wrap" style={{ padding: '70px 32px 10px' }}>
+        <AnimateIn>
         <div className="card grid-2col-dosing" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '46px 44px' }}>
             <span className="eyebrow" style={{ marginBottom: 16 }}>Handling reference</span>
@@ -275,9 +284,12 @@ export default function HomePage() {
             ))}
           </div>
         </div>
+        </AnimateIn>
       </section>
 
-      <NewsletterSignup />
+      <AnimateIn>
+        <NewsletterSignup />
+      </AnimateIn>
     </div>
   );
 }
