@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
+import { funnel } from '@/lib/track';
 import { PRODUCTS } from '@/lib/products';
 import { supabase } from '@/lib/supabase';
 
@@ -206,6 +207,7 @@ export default function CartPage() {
 
   const handleCheckout = async () => {
     if (!validate()) return;
+    funnel.beginCheckout(items.length, total, form.paymentMethod);
     setSubmitting(true);
     let navigating = false;
     try {

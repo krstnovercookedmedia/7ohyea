@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
+import { funnel } from '@/lib/track';
 import { Suspense } from 'react';
 
 function SuccessContent() {
@@ -21,7 +22,15 @@ function SuccessContent() {
       .then(r => r.json())
       .then(data => {
         setVerified(true);
-        if (data.orderNumber) setOrderNumber(data.orderNumber);
+        if (data.orderNumber) {
+          setOrderNumber(data.orderNumber);
+          // Fire purchase once per session, so a page refresh doesn't double-count
+          const key = `tracked_${sessionId}`;
+          if (!sessionStorage.getItem(key)) {
+            funnel.purchase(data.orderNumber, data.total ?? 0);
+            sessionStorage.setItem(key, '1');
+          }
+        }
       })
       .catch(() => setVerified(true));
   }, [sessionId, clearCart]);

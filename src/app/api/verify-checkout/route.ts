@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
       status: session.payment_status,
       orderNumber: session.metadata?.order_number,
       email: session.customer_email,
+      total: (session.amount_total || 0) / 100,
     });
   } catch {
     return NextResponse.json({ status: 'unknown' });

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useState } from 'react';
 import { useCart } from '@/lib/cart';
+import { funnel } from '@/lib/track';
 import type { Product } from '@/lib/products';
 
 interface ProductCardProps {
@@ -56,6 +57,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
     e.stopPropagation();
     if (!inStock) return;
     addItem(p.id, 1);
+    funnel.addToCart(p.id, p.name, p.price, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
   };

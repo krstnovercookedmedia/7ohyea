@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
+import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 
@@ -97,6 +98,7 @@ export default function ProductPage() {
   const handleAdd = () => {
     if (!inStock) return;
     addItem(p.id, qty);
+    funnel.addToCart(p.id, p.name, p.price, qty);
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
   };
