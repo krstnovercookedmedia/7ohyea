@@ -156,7 +156,7 @@ export default function OrderDetailPage() {
       {order.fulfillment_status === 'fulfilled' && order.tracking_number && (
         <div style={{
           background: 'var(--sage-tint)', borderRadius: 'var(--r)', padding: '14px 20px',
-          marginBottom: 20, border: '1px solid rgba(26,61,40,0.12)',
+          marginBottom: 20, border: '1px solid rgba(0,0,0,0.1)',
           display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
         }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>

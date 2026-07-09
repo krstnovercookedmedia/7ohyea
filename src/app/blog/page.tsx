@@ -145,7 +145,7 @@ export default function BlogPage() {
         <div className="card blog-newsletter" style={{ padding: '38px 40px', background: 'var(--forest)', color: 'var(--paper)', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
           <div style={{ maxWidth: 440 }}>
             <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>Responsible-use notes, occasionally.</h3>
-            <p style={{ fontSize: 14.5, color: '#d4ddcf', lineHeight: 1.55 }}>New lab batches and the odd well-researched article. No spam, no hype.</p>
+            <p style={{ fontSize: 14.5, color: '#c7ccd4', lineHeight: 1.55 }}>New drops and the occasional well-researched note. No spam.</p>
           </div>
           {nlDone ? (
             <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-soft)' }}>You&apos;re subscribed — thanks!</p>

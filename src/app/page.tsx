@@ -276,7 +276,7 @@ export default function HomePage() {
             {DOSING.map((d, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 <span className="mono" style={{ width: 64, fontSize: 14, fontWeight: 700, color: 'var(--forest-deep)' }}>{d.range}</span>
-                <div style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(47,107,79,.14)', overflow: 'hidden' }}>
+                <div style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(0,0,0,.08)', overflow: 'hidden' }}>
                   <div style={{ width: `${(i + 1) * 24}%`, height: '100%', background: i === 3 ? 'var(--warn)' : 'var(--forest)', borderRadius: 99 }} />
                 </div>
                 <span style={{ width: 92, fontSize: 13, fontWeight: 600, color: i === 3 ? 'var(--warn)' : 'var(--ink-2)' }}>{d.label}</span>

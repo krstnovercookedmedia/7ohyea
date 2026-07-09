@@ -130,7 +130,7 @@ export default function ContactPage() {
             <AnimateIn delay={4}>
               <div className="card" style={{ padding: 22, background: 'var(--forest-darker)', color: 'var(--paper)', border: 'none' }}>
                 <h4 style={{ fontSize: 15, marginBottom: 6 }}>Research use only</h4>
-                <p style={{ fontSize: 13.5, color: '#cdd7c9', lineHeight: 1.55, marginBottom: 10 }}>
+                <p style={{ fontSize: 13.5, color: '#c7ccd4', lineHeight: 1.55, marginBottom: 10 }}>
                   Our products are supplied strictly for laboratory and analytical research, and are not intended for human consumption. Always follow local regulations and your lab&apos;s safety protocols.
                 </p>
                 <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>marketing7ohyea@gmail.com</div>

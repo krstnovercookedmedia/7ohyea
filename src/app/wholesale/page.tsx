@@ -70,7 +70,7 @@ export default function WholesalePage() {
           <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
             Bulk 7OH for retailers, clinics, and labs.
           </h1>
-          <p style={{ fontSize: 17, lineHeight: 1.6, color: '#d4ddcf', maxWidth: 560, marginTop: 16 }}>
+          <p style={{ fontSize: 17, lineHeight: 1.6, color: '#c7ccd4', maxWidth: 560, marginTop: 16 }}>
             Ordering at volume? We supply licensed retailers and research teams across Canada with tiered pricing and full batch documentation.
           </p>
         </div>
