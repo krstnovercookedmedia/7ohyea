@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS } from '@/lib/products';
-import ProductCard from '@/components/ProductCard';
+import ProductCard, { PRODUCT_COLORS } from '@/components/ProductCard';
 
 const MAX_QTY = 20;
 
@@ -77,6 +77,10 @@ export default function ProductPage() {
   const [reviewError, setReviewError] = useState('');
 
   const related = PRODUCTS.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
+
+  // Premium image styling — per-product color for backdrop + glow
+  const pc = PRODUCT_COLORS[p.id] ?? { bg: '#181b22', fg: '#8fb59a' };
+  const glow = pc.fg.startsWith('#') ? `${pc.fg}55` : 'rgba(255,255,255,.28)';
 
   useEffect(() => {
     const key = '7oh_recently_viewed';
@@ -178,17 +182,31 @@ export default function ProductPage() {
         <div className="grid-2col-product" style={{ marginTop: 16 }}>
           {/* Gallery */}
           <div className="product-sticky" style={{ position: 'sticky', top: 92 }}>
-            <div style={{ aspectRatio: '1/1', borderRadius: 'var(--r-xl)', overflow: 'hidden', position: 'relative' }}>
+            <div style={{
+              aspectRatio: '1/1', borderRadius: 'var(--r-xl)', overflow: 'hidden', position: 'relative',
+              background: `radial-gradient(125% 110% at 50% 28%, ${pc.bg} 0%, #0a0d0b 100%)`,
+              display: 'grid', placeItems: 'center',
+              boxShadow: 'var(--sh-2)',
+            }}>
               {p.img && !imgError ? (
-                <Image
-                  src={p.img}
-                  alt={p.name}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  style={{ objectFit: 'cover' }}
-                  onError={() => setImgError(true)}
-                  priority
-                />
+                <>
+                  {/* soft glow behind the product */}
+                  <div style={{
+                    position: 'absolute', width: '62%', aspectRatio: '1', borderRadius: '50%',
+                    background: `radial-gradient(circle, ${glow}, transparent 68%)`, filter: 'blur(16px)',
+                    pointerEvents: 'none',
+                  }} />
+                  <Image
+                    src={p.img}
+                    alt={p.name}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    className="product-float"
+                    style={{ objectFit: 'contain', padding: '15%', filter: 'drop-shadow(0 26px 34px rgba(0,0,0,.55))' }}
+                    onError={() => setImgError(true)}
+                    priority
+                  />
+                </>
               ) : (
                 <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
                   <div className="ph-mark"><span>7ohyea</span></div>
@@ -209,7 +227,9 @@ export default function ProductPage() {
                   transition: 'opacity .15s, border-color .15s',
                 }}>
                   {i === 0 && p.img && !imgError ? (
-                    <Image src={p.img} alt={p.name} fill sizes="80px" style={{ objectFit: 'cover' }} />
+                    <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(120% 110% at 50% 28%, ${pc.bg}, #0a0d0b)` }}>
+                      <Image src={p.img} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain', padding: '14%' }} />
+                    </div>
                   ) : (
                     <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
                       <span className="ph-label" style={{ fontSize: 9 }}>{l}</span>

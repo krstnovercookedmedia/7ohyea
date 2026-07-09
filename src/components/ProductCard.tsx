@@ -28,7 +28,7 @@ function Stars({ value }: { value: number }) {
 }
 
 // Real product colors matched to actual tablet/powder photos
-const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
+export const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
   'berry-cherry-15':    { bg: '#2a1e2e', fg: '#c9a8d8' },
   'grape-15':           { bg: '#1e1e2a', fg: '#9e94c0' },
   'blue-razz-30':       { bg: '#0f2228', fg: '#6eb5c0' },
