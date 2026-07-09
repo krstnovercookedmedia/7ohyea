@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ProductCard from '@/components/ProductCard';
 import AnimateIn from '@/components/AnimateIn';
-import { PRODUCTS, FEATURED_IDS } from '@/lib/products';
+import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
 
 const REASSURANCE = [
   { k: 'Third-party lab tested', v: 'Every batch independently verified for purity and alkaloid content before it ships' },
@@ -74,6 +74,44 @@ function NewsletterSignup() {
           <div className="ph t2" style={{ position: 'absolute', inset: 0, borderRadius: 0, width: '100%', height: '100%' }}>
             <div className="ph-mark"><span>7ohyea</span></div>
           </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HomeFaq() {
+  const [open, setOpen] = useState<number>(-1);
+  const items = FAQ.slice(0, 6);
+  return (
+    <section className="wrap" style={{ padding: '80px 32px 20px' }}>
+      <AnimateIn>
+        <div style={{ textAlign: 'center', marginBottom: 36 }}>
+          <span className="eyebrow" style={{ marginBottom: 12, display: 'inline-block' }}>Questions</span>
+          <h2 className="display" style={{ fontSize: 32 }}>Frequently asked</h2>
+        </div>
+      </AnimateIn>
+      <div style={{ maxWidth: 760, margin: '0 auto' }}>
+        {items.map((f, i) => (
+          <div key={i} style={{ borderBottom: '1px solid var(--line)' }}>
+            <button
+              onClick={() => setOpen(open === i ? -1 : i)}
+              style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '20px 0', textAlign: 'left', background: 'none' }}
+            >
+              <span style={{ fontSize: 16, fontWeight: 600 }}>{f.q}</span>
+              <span style={{
+                width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--line)',
+                display: 'grid', placeItems: 'center', flexShrink: 0, fontSize: 18, color: 'var(--forest)',
+                transform: open === i ? 'rotate(45deg)' : 'none', transition: 'transform .25s',
+              }}>+</span>
+            </button>
+            <div style={{ maxHeight: open === i ? 400 : 0, overflow: 'hidden', transition: 'max-height .3s ease' }}>
+              <p style={{ fontSize: 14.5, color: 'var(--ink-3)', lineHeight: 1.65, paddingBottom: 22, maxWidth: 640 }}>{f.a}</p>
+            </div>
+          </div>
+        ))}
+        <div style={{ textAlign: 'center', marginTop: 28 }}>
+          <Link href="/learn#sec-faq" className="btn btn-ghost">See all FAQs →</Link>
         </div>
       </div>
     </section>
@@ -286,6 +324,9 @@ export default function HomePage() {
         </div>
         </AnimateIn>
       </section>
+
+      {/* FAQs live at the very bottom per IA brief */}
+      <HomeFaq />
 
       <AnimateIn>
         <NewsletterSignup />

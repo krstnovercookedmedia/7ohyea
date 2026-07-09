@@ -190,16 +190,16 @@ export default function ShopPage() {
             </div>
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Premium Grade 7OH for Research Purposes Only</h3>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Research-Grade 7OH for Laboratory Use Only</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                When searching for high-quality research chemicals, particularly 7OH, it&apos;s important to ensure you&apos;re sourcing from a reputable supplier who offers premium grade products for laboratory testing. Our 7OH for sale in Canada is of research-grade quality, specifically intended for lab testing only. We take pride in offering one of the highest-quality 7-hydroxymitragynine (7OH) compounds available on the market — but we emphasize that this product is not for human consumption.
+                When sourcing 7OH for research, it helps to work with a supplier that documents every batch. Our 7OH for sale in Canada is research-grade and intended for laboratory testing only. Each batch is independently tested for purity before it ships — and this product is not for human consumption.
               </p>
             </div>
 
             <div>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>What is 7OH?</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                7-hydroxymitragynine (7OH) is a naturally occurring alkaloid found in the leaves of <em>Mitragyna speciosa</em>, better known as Kratom. It is one of the most active and potent compounds derived from Kratom, known for its potential effects on opioid receptors in the brain. 7OH is widely studied for its analgesic properties, as well as its potential mood-influencing and sedative effects. It has not been approved for human consumption or medical use. Our 7OH is supplied strictly for research purposes, intended for use in controlled laboratory environments where scientists and professionals can conduct experiments to understand its potential applications.
+                7-hydroxymitragynine (7OH) is a naturally occurring alkaloid found in the leaves of <em>Mitragyna speciosa</em>, better known as Kratom. It is one of the most-studied compounds derived from Kratom, researched for its potential effects on opioid receptors in the brain. 7OH is widely studied for its analgesic properties, as well as its potential mood-influencing and sedative effects. It has not been approved for human consumption or medical use. Our 7OH is supplied strictly for research purposes, intended for use in controlled laboratory environments where scientists and professionals can conduct experiments to understand its potential applications.
               </p>
             </div>
 
@@ -214,9 +214,9 @@ export default function ShopPage() {
             </div>
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>The Best Place to Buy 7OH in Canada</h3>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Buying Research-Grade 7OH in Canada</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                When looking to buy 7OH in Canada, it&apos;s crucial to choose a supplier that provides high-quality, research-grade chemicals. We take pride in offering premium-grade 7OH with verified purity levels, ensuring that each batch is rigorously tested before reaching our customers. Our focus is on quality and consistency — products that meet the highest standards so your scientific studies yield the most accurate and reliable results.
+                When buying 7OH in Canada, it helps to choose a supplier that documents purity batch by batch. We provide research-grade 7OH with verified purity levels, and every batch is independently tested before it reaches you — so your work stays consistent and reproducible.
               </p>
             </div>
 
