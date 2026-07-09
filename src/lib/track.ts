@@ -19,8 +19,8 @@ export const funnel = {
   addToCart: (id: string, name: string, price: number, qty: number) =>
     track('add_to_cart', { product_id: id, product_name: name, price, qty }),
 
-  beginCheckout: (itemCount: number, total: number, method: string) =>
-    track('begin_checkout', { item_count: itemCount, total, payment_method: method }),
+  beginCheckout: (itemCount: number, total: number, method: string, source?: string) =>
+    track('begin_checkout', { item_count: itemCount, total, payment_method: method, ...(source ? { source } : {}) }),
 
   purchase: (orderNumber: string, total: number) =>
     track('purchase', { order_number: orderNumber, total }),

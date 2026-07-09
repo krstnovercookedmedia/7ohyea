@@ -5,11 +5,13 @@ import Image from 'next/image';
 import AgeGate from './AgeGate';
 import Header from './Header';
 import Footer from './Footer';
+import { captureAttribution } from '@/lib/attribution';
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
   const [ageVerified, setAgeVerified] = useState<boolean | null>(null);
 
   useEffect(() => {
+    captureAttribution(); // record sales source on first landing
     try {
       const verified = localStorage.getItem('7oh_age') === '1';
       setAgeVerified(verified);

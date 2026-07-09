@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
+import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS } from '@/lib/products';
 import { supabase } from '@/lib/supabase';
 
@@ -207,7 +208,8 @@ export default function CartPage() {
 
   const handleCheckout = async () => {
     if (!validate()) return;
-    funnel.beginCheckout(items.length, total, form.paymentMethod);
+    const attribution = getAttribution();
+    funnel.beginCheckout(items.length, total, form.paymentMethod, attribution.source);
     setSubmitting(true);
     let navigating = false;
     try {
@@ -223,6 +225,7 @@ export default function CartPage() {
             subtotal,
             shipping,
             total,
+            attribution,
             discount_code: promoApplied?.code,
             discount_amount: discount,
           }),
@@ -244,6 +247,7 @@ export default function CartPage() {
             name: form.name,
             address: { street: form.address, city: form.city, province: form.province, postal: form.postal },
             shipping,
+            attribution,
             discount: promoApplied ? { id: promoApplied.id, code: promoApplied.code, savings: promoApplied.savings } : null,
           }),
         });
@@ -274,14 +278,29 @@ export default function CartPage() {
                 <path d="M20 6L9 17l-5-5"/>
               </svg>
             </div>
-            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>Order confirmed</h1>
+            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>Order confirmed — choose how to pay</h1>
             <p style={{ fontSize: 15, color: 'var(--ink-3)' }}>
               {etransferOrder.orderNumber} · Confirmation sent to {etransferOrder.email}
             </p>
           </div>
 
+          {/* Option 1 — pay by card (branded redirect hides the processor origin) */}
+          <div className="card" style={{ padding: 24, marginBottom: 16, border: '1px solid var(--line)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700 }}>Option 1 · Fastest</span>
+            </div>
+            <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by credit card</h2>
+            <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
+              Pay <strong>${etransferOrder.total.toFixed(2)} CAD</strong> securely by card. Use your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> as the reference.
+            </p>
+            <a href="/pay" target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-block" style={{ textAlign: 'center' }}>
+              Pay ${etransferOrder.total.toFixed(2)} by card →
+            </a>
+          </div>
+
           <div className="card" style={{ padding: 28, background: 'var(--forest)', color: '#fff', border: 'none', marginBottom: 20 }}>
-            <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Complete via Interac e-Transfer</h2>
+            <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'rgba(255,255,255,.7)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>Option 2 · No fees</span>
+            <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Pay by Interac e-Transfer</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {[
                 { label: 'Send to', value: 'marketing7ohyea@gmail.com' },

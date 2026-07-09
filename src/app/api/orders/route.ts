@@ -9,6 +9,10 @@ export async function POST(req: NextRequest) {
     const supabase = createServiceClient();
     const orderNumber = 'ORD-' + Date.now().toString(36).toUpperCase();
 
+    const attr = body.attribution || {};
+    const sourceLine = [attr.source, attr.medium && attr.medium !== '(none)' ? `(${attr.medium})` : '', attr.campaign ? `· ${attr.campaign}` : '']
+      .filter(Boolean).join(' ') || 'direct';
+
     const { data, error } = await supabase.from('orders').insert({
       order_number: orderNumber,
       email: body.email,
@@ -75,6 +79,7 @@ export async function POST(req: NextRequest) {
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Email</td><td style="padding:4px 0;text-align:right">${body.email}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;font-weight:700;text-align:right">$${body.total.toFixed(2)} CAD</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right">${addressLine}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Source</td><td style="padding:4px 0;text-align:right;font-weight:600">${sourceLine}</td></tr>
         </table>
         <table style="width:100%;border-collapse:collapse">${itemsTable}</table>
       `),

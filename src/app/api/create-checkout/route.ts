@@ -5,7 +5,7 @@ import { PRODUCTS } from '@/lib/products';
 
 export async function POST(req: NextRequest) {
   try {
-    const { items, email, name, address, shipping, discount } = await req.json();
+    const { items, email, name, address, shipping, discount, attribution } = await req.json();
 
     const lineItems = items.map(({ id, qty }: { id: string; qty: number }) => {
       const p = PRODUCTS.find(x => x.id === id);
@@ -61,6 +61,13 @@ export async function POST(req: NextRequest) {
         items: JSON.stringify(items),
         address: JSON.stringify(address),
         ...(discount ? { discount_code: discount.code, discount_id: discount.id, discount_amount: String(discount.savings) } : {}),
+        ...(attribution ? {
+          attr_source: String(attribution.source || 'direct').slice(0, 60),
+          attr_medium: String(attribution.medium || '').slice(0, 60),
+          ...(attribution.campaign ? { attr_campaign: String(attribution.campaign).slice(0, 100) } : {}),
+          ...(attribution.referrer ? { attr_referrer: String(attribution.referrer).slice(0, 100) } : {}),
+          ...(attribution.landing ? { attr_landing: String(attribution.landing).slice(0, 100) } : {}),
+        } : {}),
       },
     });
 

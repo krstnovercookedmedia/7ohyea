@@ -266,3 +266,13 @@ export const EDU = {
 };
 
 export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'powder-7oh-93'];
+
+// Best sellers only — cap the storefront at 10 (top by review volume).
+// Data for the others is kept so existing links/pages don't break; they're
+// just not surfaced in the catalog grid.
+export const BESTSELLER_IDS = [...PRODUCTS]
+  .sort((a, b) => b.reviews - a.reviews)
+  .slice(0, 10)
+  .map(p => p.id);
+
+export const isBestSeller = (id: string) => BESTSELLER_IDS.includes(id);
