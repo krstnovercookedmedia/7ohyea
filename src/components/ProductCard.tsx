@@ -83,18 +83,23 @@ export default function ProductCard({ p, href }: ProductCardProps) {
           justifyContent: 'center',
         }}>
           {p.img ? (
-            <Image
-              src={p.img}
-              alt={p.name}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              style={{ objectFit: 'contain', padding: '16px' }}
-            />
+            <>
+              <Image
+                src={p.img}
+                alt={p.name}
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="product-float"
+                style={{ objectFit: 'contain', padding: '16px', animationDelay: `-${(p.id.length % 6) * 0.7}s` }}
+              />
+              <span className="product-shine" />
+            </>
           ) : (
-            <div style={{
+            <div className="product-float" style={{
               width: 72, height: 72,
               borderRadius: '50%',
               background: `radial-gradient(ellipse at 35% 30%, ${colors.fg}ee, ${colors.fg}55)`,
+              animationDelay: `-${(p.id.length % 6) * 0.7}s`,
             }} />
           )}
           {!inStock && (
