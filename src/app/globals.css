@@ -43,10 +43,10 @@
   --on-accent:          #ffffff;
 
   /* --- Type --- */
-  --display:      "Hanken Grotesk", system-ui, sans-serif;
-  --display-serif:"Cormorant Garamond", "Georgia", serif;
-  --sans:         "Hanken Grotesk", system-ui, sans-serif;
-  --mono:         "Space Mono", ui-monospace, monospace;
+  --display:      var(--font-hanken, "Hanken Grotesk"), system-ui, sans-serif;
+  --display-serif:var(--font-cormorant, "Cormorant Garamond"), "Georgia", serif;
+  --sans:         var(--font-hanken, "Hanken Grotesk"), system-ui, sans-serif;
+  --mono:         var(--font-space-mono, "Space Mono"), ui-monospace, monospace;
 
   /* --- Radii --- */
   --r-sm: 8px;
