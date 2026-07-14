@@ -14,11 +14,13 @@ const REASSURANCE = [
   { k: 'Research use only', v: 'Supplied for analytical and laboratory work — not intended for human consumption' },
 ];
 
-const DOSING = [
-  { range: 'PPE', label: 'Always', note: 'Handle with gloves and eye protection in a ventilated space.' },
-  { range: 'Store', label: 'Cool & dark', note: 'Keep sealed and away from light and moisture.' },
-  { range: 'Measure', label: 'By mass', note: 'Use a calibrated analytical balance. Never estimate by eye.' },
-  { range: 'Not for', label: 'Consumption', note: 'For analytical and laboratory use only.' },
+// Slim moving trust banner — small, subtle motion that signals an established brand.
+const MARQUEE = [
+  'Third-party lab-tested',
+  'COA on every batch',
+  'Calibrated 15 / 30 / 50 mg',
+  'Shipped discreetly from BC',
+  'Adults 19+ only',
 ];
 
 const FALLBACK_TESTIMONIALS = [
@@ -26,6 +28,23 @@ const FALLBACK_TESTIMONIALS = [
   { q: "The 30 mg tablets give consistent results across protocols. Domestic shipping is a bonus.", name: 'J.K.', role: 'Lab technician, Ontario' },
   { q: "Finally a Canadian source that publishes real lab data. Straightforward and no hype.", name: 'A.R.', role: 'Harm reduction worker, Alberta' },
 ];
+
+function MarqueeBanner() {
+  // Duplicated content lets the -50% keyframe loop seamlessly.
+  const items = [...MARQUEE, ...MARQUEE];
+  return (
+    <div style={{ background: 'var(--forest-deep)', borderBottom: '1px solid var(--line-2)', overflow: 'hidden' }} aria-hidden>
+      <div className="sc-marquee-track" style={{ padding: '9px 0' }}>
+        {items.map((t, i) => (
+          <span key={i} style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--platinum)', fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.05em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+            <span style={{ padding: '0 26px' }}>{t}</span>
+            <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--forest)', flexShrink: 0 }} />
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function NewsletterSignup() {
   const [email, setEmail] = useState('');
@@ -40,7 +59,7 @@ function NewsletterSignup() {
   };
 
   return (
-    <section className="wrap" style={{ padding: '80px 32px' }}>
+    <section className="wrap" style={{ padding: '76px 32px' }}>
       <div className="card grid-2col-newsletter" style={{
         padding: 0, overflow: 'hidden', border: 'none',
         background: 'var(--forest)', color: 'var(--on-accent)',
@@ -146,16 +165,27 @@ export default function HomePage() {
 
   return (
     <div className="rise">
-      {/* HERO */}
+      {/* Slim moving trust banner */}
+      <MarqueeBanner />
+
+      {/* HERO — compact, left-aligned: logo + key info left, one small animated image right */}
       <section style={{ position: 'relative', overflow: 'visible' }}>
-        <div className="wrap" style={{ paddingTop: 36, paddingBottom: 64 }}>
+        <div className="wrap" style={{ paddingTop: 30, paddingBottom: 48 }}>
           <div className="grid-hero">
             <div>
               <AnimateIn>
-                <span className="eyebrow" style={{ marginBottom: 22 }}>{eyebrow}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
+                  <Image src="/logo.png" alt="7OHYEA" width={38} height={38} style={{ objectFit: 'contain', filter: 'brightness(0)' }} priority />
+                  <span className="display" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em' }}>
+                    <span style={{ color: 'var(--forest)' }}>7OH</span>YEA
+                  </span>
+                </div>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <h1 className="display" style={{ fontSize: 'clamp(2.8rem, 6vw, 5.2rem)', lineHeight: 1.04, marginBottom: 22 }}>
+                <span className="eyebrow" style={{ marginBottom: 18, display: 'inline-block' }}>{eyebrow}</span>
+              </AnimateIn>
+              <AnimateIn delay={1}>
+                <h1 className="display" style={{ fontSize: 'clamp(2.3rem, 4.6vw, 3.9rem)', lineHeight: 1.05, marginBottom: 20 }}>
                   {headline.split('\n').map((line, i) =>
                     i === 1 ? (
                       <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em' }}>{line}</span>
@@ -166,12 +196,12 @@ export default function HomePage() {
                 </h1>
               </AnimateIn>
               <AnimateIn delay={2}>
-                <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--ink-2)', maxWidth: 460, marginBottom: 30 }}>
+                <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-2)', maxWidth: 452, marginBottom: 28 }}>
                   {subtext}
                 </p>
               </AnimateIn>
               <AnimateIn delay={3}>
-                <div style={{ display: 'flex', gap: 12, marginBottom: 34, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 12, marginBottom: 30, flexWrap: 'wrap' }}>
                   <Link href="/shop" className="btn btn-primary btn-lg">Shop the catalog</Link>
                   <Link href="/learn" className="btn btn-ghost btn-lg">About our 7OH</Link>
                 </div>
@@ -184,27 +214,31 @@ export default function HomePage() {
                 ].map(({ n, l }, i) => (
                   <AnimateIn key={l} delay={(i + 4) as 4 | 5}>
                     <div>
-                      <div className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
+                      <div className="display" style={{ fontSize: 25, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
                       <div style={{ fontSize: 13, color: 'var(--ink-3)', maxWidth: 130 }}>{l}</div>
                     </div>
                   </AnimateIn>
                 ))}
               </div>
             </div>
-            <div className="hero-image-col" style={{ position: 'relative', marginRight: '-40px' }}>
-              <div style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)', overflow: 'hidden', position: 'relative' }}>
-                <Image src="/products/orange-50.webp" alt="Orange 50mg 7OH tablet" fill style={{ objectFit: 'cover' }} />
+
+            {/* One small, impactful image with subtle idle motion */}
+            <div className="hero-image-col" style={{ position: 'relative' }}>
+              <div className="sc-float" style={{ maxWidth: 380, marginLeft: 'auto' }}>
+                <div style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)', overflow: 'hidden', position: 'relative' }}>
+                  <Image src="/products/orange-50.webp" alt="Orange 50mg 7OH reference tablet" fill sizes="(max-width: 768px) 100vw, 380px" style={{ objectFit: 'cover' }} priority />
+                </div>
               </div>
               <div className="card" style={{
-                position: 'absolute', bottom: -22, left: -26, padding: '16px 18px',
-                display: 'flex', alignItems: 'center', gap: 13, boxShadow: 'var(--sh-2)', maxWidth: 250,
+                position: 'absolute', bottom: -20, left: -14, padding: '14px 16px',
+                display: 'flex', alignItems: 'center', gap: 12, boxShadow: 'var(--sh-2)', maxWidth: 236,
               }}>
-                <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--sage-tint)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                <div style={{ width: 40, height: 40, borderRadius: 11, background: 'var(--sage-tint)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
                 </div>
                 <div>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>Lab-tested batches</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>Verified purity · reference material</div>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>Lab-tested batches</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>Verified purity · reference material</div>
                 </div>
               </div>
             </div>
@@ -215,8 +249,8 @@ export default function HomePage() {
         <div style={{ borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
           <div className="wrap grid-reassurance">
             {REASSURANCE.map((r, i) => (
-              <div key={i} style={{ padding: '22px 22px 22px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>{r.k}</div>
+              <div key={i} style={{ padding: '20px 22px 20px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{r.k}</div>
                 <div style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.45 }}>{r.v}</div>
               </div>
             ))}
@@ -224,40 +258,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* POSITIONING */}
-      <section className="wrap" style={{ padding: '80px 32px' }}>
-        <div className="grid-2col-pos">
-          <AnimateIn>
-            <div className="card" style={{ padding: 38, background: 'var(--forest)', color: 'var(--on-accent)', border: 'none' }}>
-              <h2 className="display" style={{ fontSize: 30, margin: '16px 0 14px', maxWidth: 360 }}>Reference material, not a product for people.</h2>
-              <p style={{ fontSize: 15.5, lineHeight: 1.65, color: 'var(--on-accent)', opacity: .82, maxWidth: 420 }}>
-                Our 7OH is supplied strictly for controlled laboratory environments — calibrated strengths, verified purity, and consistent reproducibility for method development and comparative studies. It is not for human consumption.
-              </p>
-              <div style={{ display: 'flex', gap: 10, marginTop: 26, flexWrap: 'wrap' }}>
-                {['Research-grade purity', 'Lab-tested batches'].map(tag => (
-                  <span key={tag} className="tag" style={{ background: 'rgba(255,255,255,.14)', color: 'var(--on-accent)' }}>{tag}</span>
-                ))}
-              </div>
-            </div>
-          </AnimateIn>
-          <div style={{ display: 'grid', gridTemplateRows: '1fr 1fr', gap: 18 }}>
-            {[
-              { t: 'Every product carries its certificate', d: 'Tap the COA on any item to see the exact 7OH content and purity, matched to your batch number — not a generic sample.' },
-              { t: 'Designed for reproducible results', d: 'Calibrated tablets give labs stable, reproducible alkaloid measurements across comparative studies and method development.' },
-            ].map((b, i) => (
-              <AnimateIn key={b.t} delay={(i + 1) as 1 | 2}>
-                <div className="card card-hover" style={{ padding: 28, height: '100%' }}>
-                  <h3 style={{ fontSize: 19, marginBottom: 8 }}>{b.t}</h3>
-                  <p style={{ fontSize: 14.5, color: 'var(--ink-3)', lineHeight: 1.55 }}>{b.d}</p>
-                </div>
-              </AnimateIn>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURED PRODUCTS */}
-      <section className="wrap" style={{ paddingBottom: 30 }}>
+      {/* FEATURED PRODUCTS — the core of the page, straight after the hero */}
+      <section className="wrap" style={{ paddingTop: 60, paddingBottom: 30 }}>
         <AnimateIn>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
             <div>
@@ -276,8 +278,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* TESTIMONIALS */}
-      <section className="wrap" style={{ padding: '40px 32px 0' }}>
+      {/* TESTIMONIALS — reviews shown alongside the products */}
+      <section className="wrap" style={{ padding: '46px 32px 0' }}>
         <AnimateIn>
           <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
           <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by labs across Canada</h2>
@@ -296,33 +298,6 @@ export default function HomePage() {
             </AnimateIn>
           ))}
         </div>
-      </section>
-
-      {/* DOSING TEASER */}
-      <section className="wrap" style={{ padding: '70px 32px 10px' }}>
-        <AnimateIn>
-        <div className="card grid-2col-dosing" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '46px 44px' }}>
-            <span className="eyebrow" style={{ marginBottom: 16 }}>Handling reference</span>
-            <h2 className="display" style={{ fontSize: 30, marginBottom: 14 }}>Built for reproducible lab work.</h2>
-            <p style={{ fontSize: 15.5, color: 'var(--ink-2)', lineHeight: 1.6, marginBottom: 26, maxWidth: 420 }}>
-              Calibrated 15 mg, 30 mg, and 50 mg tablets give labs stable, reproducible alkaloid measurements across comparative studies and method development. Always follow your institution&apos;s handling and safety protocols.
-            </p>
-            <Link href="/learn" className="btn btn-dark">Read handling &amp; purity notes</Link>
-          </div>
-          <div className="hide-mobile" style={{ background: 'var(--sage-tint)', padding: '40px 44px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 12 }}>
-            {DOSING.map((d, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <span className="mono" style={{ width: 64, fontSize: 14, fontWeight: 700, color: 'var(--forest-deep)' }}>{d.range}</span>
-                <div style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(0,0,0,.08)', overflow: 'hidden' }}>
-                  <div style={{ width: `${(i + 1) * 24}%`, height: '100%', background: i === 3 ? 'var(--warn)' : 'var(--forest)', borderRadius: 99 }} />
-                </div>
-                <span style={{ width: 92, fontSize: 13, fontWeight: 600, color: i === 3 ? 'var(--warn)' : 'var(--ink-2)' }}>{d.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        </AnimateIn>
       </section>
 
       {/* FAQs live at the very bottom per IA brief */}
