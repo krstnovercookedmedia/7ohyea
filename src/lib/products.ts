@@ -69,6 +69,32 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
+    id: 'mojito-15', batch: '7OH-2505-MJ',
+    name: '15 mg 7OH Tablet — Mojito (Mint/Lime)',
+    sub: 'Lowest strength · flavored',
+    cat: 'tab7oh', strength: 's15', tone: 't3',
+    price: 3, compareAt: 3.5, count: 'Single tablet · 15 mg 7OH',
+    mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 4.8, reviews: 9,
+    badge: 'New',
+    blurb: 'A calibrated 15 mg 7-hydroxymitragynine reference tablet in a Mojito (Mint/Lime) profile. Research-grade and lab-tested for consistent, reproducible alkaloid content.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
+    id: 'fullspectrum-mint-15', batch: '7OH-2505-FM',
+    name: '15 mg 7OH / 40 mg Mitragynine "Full Spectrum" Tablet — Mint',
+    sub: 'Full spectrum · flavored',
+    cat: 'tab7oh', strength: 's15', tone: 't5',
+    price: 3.5, compareAt: 4, count: 'Single tablet · 15 mg 7OH + 40 mg MIT',
+    mg: '15 mg 7OH', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 4.9, reviews: 12,
+    badge: 'Full spectrum',
+    blurb: 'A full-spectrum reference tablet combining 15 mg 7-hydroxymitragynine with 40 mg mitragynine, in a Mint profile. Lab-tested for consistent, reproducible alkaloid content batch to batch.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
     id: 'blue-razz-30', img: '/products/blue-razz-30.webp', batch: '7OH-2502-BR',
     name: '30 mg 7OH Tablet — Blue Raspberry',
     sub: 'Mid strength · flavored',
@@ -104,6 +130,19 @@ export const PRODUCTS: Product[] = [
     rating: 4.7, reviews: 19,
     badge: 'On sale',
     blurb: 'A 30 mg 7OH reference tablet in a Lime profile. Standardized strength and verified alkaloid content for reproducible study results.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
+    id: 'ice-berry-30', batch: '7OH-2505-IB',
+    name: '30 mg 7OH Tablet — Ice Berry',
+    sub: 'Mid strength · flavored',
+    cat: 'tab7oh', strength: 's30', tone: 't2',
+    price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
+    mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 4.8, reviews: 7,
+    badge: 'New',
+    blurb: 'A 30 mg 7OH reference tablet in an Ice Berry profile. Standardized strength and verified alkaloid content for reproducible study results.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
@@ -166,6 +205,7 @@ export const PRODUCTS: Product[] = [
     cat: 'mit', strength: 'pure', tone: 't2',
     price: 13.5, count: 'Sold per gram',
     mg: '95% MIT', purity: 'Lab-tested', form: 'Loose powder',
+    stock: 0,
     rating: 4.9, reviews: 18,
     blurb: 'A 95% pure mitragynine powder for analytical reference and method validation. Rigorously tested for purity and consistency.',
     use: 'Analytical & research use only',
@@ -202,6 +242,7 @@ export const PRODUCTS: Product[] = [
     cat: 'powder', strength: 'pure', tone: 't6',
     price: 65, count: 'Sold per gram',
     mg: '93% 7OH', purity: 'Lab-tested', form: 'Loose powder',
+    stock: 0,
     rating: 4.9, reviews: 23,
     badge: 'Highest purity',
     blurb: 'Our highest-purity 93% 7OH powder, for analytical reference requiring the most consistent and reproducible material. Lab-verified, made in Canada.',
@@ -265,14 +306,15 @@ export const EDU = {
   ],
 };
 
-export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'powder-7oh-93'];
+export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'powder-7oh-77'];
 
 // Best sellers only — cap the storefront at 10 (top by review volume).
 // Data for the others is kept so existing links/pages don't break; they're
 // just not surfaced in the catalog grid.
+// Full catalog is surfaced (cap lifted). Ordered by review volume so the
+// most-reviewed products still lead the grid.
 export const BESTSELLER_IDS = [...PRODUCTS]
   .sort((a, b) => b.reviews - a.reviews)
-  .slice(0, 10)
   .map(p => p.id);
 
 export const isBestSeller = (id: string) => BESTSELLER_IDS.includes(id);
