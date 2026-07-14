@@ -148,6 +148,27 @@ export default function CartPage() {
     }
   }, []);
 
+  // Keep the payment-instructions screen reachable: if the customer returns to
+  // their order (e.g. after tapping "Pay by card"), re-show it. ?preview=pay
+  // renders it with sample data so it can be viewed any time.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('preview') === 'pay') {
+      setEtransferOrder({ orderNumber: 'ORD-PREVIEW', total: 36, email: 'you@example.com' });
+      return;
+    }
+    if (params.get('order')) {
+      try {
+        const saved = localStorage.getItem('7oh_last_order');
+        if (saved) {
+          const o = JSON.parse(saved) as EtransferOrder;
+          if (o?.orderNumber === params.get('order')) setEtransferOrder(o);
+        }
+      } catch {}
+    }
+  }, []);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) return;
@@ -259,9 +280,15 @@ export default function CartPage() {
         const data = await res.json();
         if (data.order) {
           clearCart();
-          setEtransferOrder({ orderNumber: data.order.order_number, total, email: form.email });
+          const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email };
+          // Persist so the payment instructions survive leaving/returning.
+          try {
+            localStorage.setItem('7oh_last_order', JSON.stringify(order));
+            window.history.replaceState(null, '', `/cart?order=${encodeURIComponent(order.orderNumber)}`);
+          } catch {}
+          setEtransferOrder(order);
         } else {
-          setErrors({ name: 'Something went wrong — please try again.' });
+          setErrors({ name: data.error || 'Something went wrong — please try again.' });
         }
       } else {
         const res = await fetch('/api/create-checkout', {
@@ -359,7 +386,7 @@ export default function CartPage() {
           )}
 
           <div style={{ textAlign: 'center' }}>
-            <Link href="/shop" className="btn btn-ghost">Continue shopping</Link>
+            <Link href="/shop" onClick={() => { try { localStorage.removeItem('7oh_last_order'); } catch {} }} className="btn btn-ghost">Continue shopping</Link>
           </div>
         </div>
       </div>
