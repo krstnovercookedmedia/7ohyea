@@ -225,9 +225,21 @@ export default function HomePage() {
 
             {/* One small, impactful image with subtle idle motion */}
             <div className="hero-image-col" style={{ position: 'relative' }}>
-              <div className="sc-float" style={{ maxWidth: 380, marginLeft: 'auto' }}>
-                <div style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)', overflow: 'hidden', position: 'relative' }}>
-                  <Image src="/products/orange-50.webp" alt="Orange 50mg 7OH reference tablet" fill sizes="(max-width: 768px) 100vw, 380px" style={{ objectFit: 'cover' }} priority />
+              <div className="sc-float" style={{ maxWidth: 360, marginLeft: 'auto' }}>
+                <div style={{
+                  aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)',
+                  overflow: 'hidden', position: 'relative',
+                  background: 'radial-gradient(120% 100% at 50% 32%, #24242c 0%, #0d0d10 100%)',
+                  border: '1px solid rgba(255,255,255,.08)',
+                }}>
+                  <Image
+                    src="/products/orange-50.webp"
+                    alt="Orange 50mg 7OH reference tablet"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 360px"
+                    style={{ objectFit: 'contain', padding: '22%', filter: 'drop-shadow(0 18px 26px rgba(0,0,0,.5))' }}
+                    priority
+                  />
                 </div>
               </div>
               <div className="card" style={{
