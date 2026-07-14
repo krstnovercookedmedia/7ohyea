@@ -9,13 +9,21 @@ import { NextRequest, NextResponse } from 'next/server';
  * customer's browser still lands on the processor's real domain. It is not a
  * way to conceal what is being sold from the processor's own review.
  */
-export function GET(_req: NextRequest) {
-  const link = process.env.PAYMENT_LINK || process.env.NEXT_PUBLIC_PAYMENT_LINK;
+// Optional hardcoded fallback — paste the card payment link here if you'd
+// rather not set a Vercel env var. Env var takes precedence when present.
+const PAYMENT_LINK_FALLBACK = '';
+
+export function GET(req: NextRequest) {
+  const link =
+    process.env.PAYMENT_LINK ||
+    process.env.NEXT_PUBLIC_PAYMENT_LINK ||
+    PAYMENT_LINK_FALLBACK;
+
   if (!link) {
-    return NextResponse.json(
-      { error: 'Payment link not configured. Set PAYMENT_LINK in the environment.' },
-      { status: 503 },
-    );
+    // Not configured yet — send the customer somewhere useful instead of a
+    // raw error. The checkout screen still offers e-Transfer & crypto.
+    const url = new URL('/contact?reason=card-payment', req.url);
+    return NextResponse.redirect(url, 302);
   }
   return NextResponse.redirect(link, 302);
 }
