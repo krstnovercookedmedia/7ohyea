@@ -311,13 +311,23 @@ export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'po
 // Best sellers only — cap the storefront at 10 (top by review volume).
 // Data for the others is kept so existing links/pages don't break; they're
 // just not surfaced in the catalog grid.
-// Full catalog is surfaced (cap lifted). Ordered by review volume so the
-// most-reviewed products still lead the grid.
-export const BESTSELLER_IDS = [...PRODUCTS]
-  .sort((a, b) => b.reviews - a.reviews)
-  .map(p => p.id);
+// Curated storefront catalog — the products shown in the shop (10 SKUs:
+// 6 tablets + 2 powders + Full-Spectrum Mint + Lemon 100mg). Everything else
+// stays in PRODUCTS so its /product page and existing links keep working, but
+// it's hidden from the grid. To show/hide a product, just edit this list —
+// no other changes needed.
+export const CATALOG_IDS = [
+  'berry-cherry-15', 'grape-15', 'fullspectrum-mint-15',
+  'blue-razz-30', 'strawberry-lime-30',
+  'orange-50', 'fruit-punch-50',
+  'lemon-mit-100',
+  'mit-fullspectrum-43', 'powder-7oh-77',
+];
 
-export const isBestSeller = (id: string) => BESTSELLER_IDS.includes(id);
+// Back-compat alias; isBestSeller now means "surfaced in the catalog".
+export const BESTSELLER_IDS = CATALOG_IDS;
+export const isBestSeller = (id: string) => CATALOG_IDS.includes(id);
+export const isInCatalog = (id: string) => CATALOG_IDS.includes(id);
 
 // ── Multi-pack pricing ───────────────────────────────────────────────
 // Bulk-discount tiers applied to tablet products, shown as clickable blocks
