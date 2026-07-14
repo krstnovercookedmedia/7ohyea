@@ -30,12 +30,17 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
-    const { id, approved, featured } = await req.json();
+    const { id, approved, featured, verified, owner_reply } = await req.json();
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
-    const updates: Record<string, boolean> = {};
+    const updates: Record<string, unknown> = {};
     if (approved !== undefined) updates.approved = approved;
     if (featured !== undefined) updates.featured = featured;
+    if (verified !== undefined) updates.verified = verified;
+    if (owner_reply !== undefined) {
+      updates.owner_reply = owner_reply || null;
+      updates.owner_reply_at = owner_reply ? new Date().toISOString() : null;
+    }
 
     const supabase = createServiceClient();
     const { data, error } = await supabase

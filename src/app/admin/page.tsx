@@ -850,6 +850,7 @@ type Tab = 'orders' | 'customers' | 'products' | 'blog' | 'content' | 'promotion
 interface AdminReview {
   id: string; product_id: string; name: string; role?: string; email?: string;
   rating: number; comment: string; approved: boolean; featured: boolean; created_at: string;
+  verified?: boolean; owner_reply?: string | null; helpful_count?: number;
 }
 
 function ReviewStars({ value }: { value: number }) {
@@ -864,6 +865,28 @@ function ReviewStars({ value }: { value: number }) {
         </svg>
       ))}
     </span>
+  );
+}
+
+function ReplyEditor({ review, onSave }: { review: AdminReview; onSave: (text: string) => void }) {
+  const [text, setText] = useState(review.owner_reply ?? '');
+  const [open, setOpen] = useState(!!review.owner_reply);
+  if (!open) {
+    return (
+      <button className="btn btn-sm btn-ghost" style={{ fontSize: 12, marginTop: 10 }} onClick={() => setOpen(true)}>
+        {review.owner_reply ? 'Edit reply' : '↳ Reply as Store Owner'}
+      </button>
+    );
+  }
+  return (
+    <div style={{ marginTop: 10 }}>
+      <textarea value={text} onChange={e => setText(e.target.value)} rows={2} placeholder="Reply as Store Owner…"
+        style={{ width: '100%', fontFamily: 'var(--sans)', fontSize: 13, padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical' }} />
+      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+        <button className="btn btn-sm btn-primary" style={{ fontSize: 12 }} onClick={() => onSave(text.trim())}>Save reply</button>
+        {review.owner_reply && <button className="btn btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={() => { setText(''); onSave(''); }}>Remove</button>}
+      </div>
+    </div>
   );
 }
 
@@ -938,6 +961,7 @@ function ReviewsSection() {
                   </div>
                   <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
                   {r.email && <p style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 6 }}>{r.email}</p>}
+                  <ReplyEditor review={r} onSave={(text) => patch(r.id, { owner_reply: text })} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
                   {!r.approved ? (
@@ -945,6 +969,13 @@ function ReviewsSection() {
                   ) : (
                     <button className="btn btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={() => patch(r.id, { approved: false })}>Unapprove</button>
                   )}
+                  <button
+                    className="btn btn-sm"
+                    style={{ fontSize: 12, background: (r.verified ?? true) ? 'var(--sage-tint)' : 'var(--paper-2)', color: (r.verified ?? true) ? 'var(--forest)' : 'var(--ink-3)', border: '1px solid var(--line)' }}
+                    onClick={() => patch(r.id, { verified: !(r.verified ?? true) })}
+                    title="Show a Verified badge on this review">
+                    {(r.verified ?? true) ? '✓ Verified' : 'Unverified'}
+                  </button>
                   <button
                     className="btn btn-sm"
                     style={{ fontSize: 12, background: r.featured ? 'var(--amber)' : 'var(--paper-2)', color: r.featured ? '#fff' : 'var(--ink-3)', border: '1px solid var(--line)' }}

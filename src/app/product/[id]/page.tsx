@@ -48,6 +48,10 @@ interface Review {
   rating: number;
   comment: string;
   created_at: string;
+  verified?: boolean;
+  helpful_count?: number;
+  owner_reply?: string | null;
+  owner_reply_at?: string | null;
 }
 
 interface ReviewsData {
@@ -75,6 +79,26 @@ export default function ProductPage() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewDone, setReviewDone] = useState(false);
   const [reviewError, setReviewError] = useState('');
+  const [reviewFilter, setReviewFilter] = useState(0); // 0 = all stars
+  const [reviewSort, setReviewSort] = useState<'newest' | 'highest' | 'helpful'>('newest');
+  const [helpfulClicked, setHelpfulClicked] = useState<Record<string, boolean>>({});
+  const [helpfulLocal, setHelpfulLocal] = useState<Record<string, number>>({});
+
+  const markHelpful = async (rid: string, current: number) => {
+    if (helpfulClicked[rid]) return;
+    setHelpfulClicked(prev => ({ ...prev, [rid]: true }));
+    setHelpfulLocal(prev => ({ ...prev, [rid]: (prev[rid] ?? current) + 1 }));
+    try {
+      const res = await fetch('/api/reviews/helpful', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: rid }),
+      });
+      const d = await res.json();
+      if (typeof d.helpful_count === 'number') {
+        setHelpfulLocal(prev => ({ ...prev, [rid]: d.helpful_count }));
+      }
+    } catch {}
+  };
 
   const related = PRODUCTS.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
 
@@ -415,9 +439,9 @@ export default function ProductPage() {
                         {reviewsData.dist.map(({ star, count }) => (
                           <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
                             <span style={{ color: 'var(--ink-3)', width: 8 }}>{star}</span>
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--amber)" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--forest)" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                             <div style={{ flex: 1, height: 6, background: 'var(--line)', borderRadius: 99, overflow: 'hidden' }}>
-                              <div style={{ height: '100%', background: 'var(--amber)', borderRadius: 99, width: reviewsData.count ? `${(count / reviewsData.count) * 100}%` : '0%' }} />
+                              <div style={{ height: '100%', background: 'var(--forest)', borderRadius: 99, width: reviewsData.count ? `${(count / reviewsData.count) * 100}%` : '0%' }} />
                             </div>
                             <span style={{ color: 'var(--ink-4)', width: 14, textAlign: 'right' }}>{count}</span>
                           </div>
@@ -426,25 +450,86 @@ export default function ProductPage() {
                     </div>
                   )}
 
-                  {reviewsData && reviewsData.reviews.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28 }}>
-                      {reviewsData.reviews.map(r => (
-                        <div key={r.id} style={{ padding: '16px 18px', border: '1px solid var(--line)', borderRadius: 'var(--r)', background: 'var(--card)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-                            <div>
-                              <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span>
-                              {r.role && <span style={{ fontSize: 12, color: 'var(--ink-4)', marginLeft: 8 }}>{r.role}</span>}
+                  {reviewsData && reviewsData.reviews.length > 0 ? (() => {
+                    const list = reviewsData.reviews
+                      .filter(r => reviewFilter === 0 || Math.round(r.rating) === reviewFilter)
+                      .slice()
+                      .sort((a, b) => {
+                        if (reviewSort === 'highest') return b.rating - a.rating;
+                        if (reviewSort === 'helpful') return (helpfulLocal[b.id] ?? b.helpful_count ?? 0) - (helpfulLocal[a.id] ?? a.helpful_count ?? 0);
+                        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                      });
+                    return (
+                    <>
+                      {/* Filter + sort */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {[0, 5, 4, 3, 2, 1].map(s => (
+                            <button key={s} onClick={() => setReviewFilter(s)}
+                              className={'btn btn-sm' + (reviewFilter === s ? ' btn-primary' : ' btn-ghost')}
+                              style={{ fontSize: 12.5, padding: '5px 11px' }}>
+                              {s === 0 ? 'All stars' : `${s}★`}
+                            </button>
+                          ))}
+                        </div>
+                        <label style={{ fontSize: 13, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          Sort by
+                          <select value={reviewSort} onChange={e => setReviewSort(e.target.value as 'newest' | 'highest' | 'helpful')}
+                            style={{ fontFamily: 'var(--sans)', fontSize: 13, padding: '6px 10px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
+                            <option value="newest">Newest</option>
+                            <option value="highest">Highest rated</option>
+                            <option value="helpful">Most helpful</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28 }}>
+                        {list.length === 0 ? (
+                          <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>No {reviewFilter}★ reviews yet.</p>
+                        ) : list.map(r => {
+                          const hc = helpfulLocal[r.id] ?? r.helpful_count ?? 0;
+                          return (
+                          <div key={r.id} style={{ padding: '16px 18px', border: '1px solid var(--line)', borderRadius: 'var(--r)', background: 'var(--card)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span>
+                                {r.verified && (
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--forest)', background: 'var(--sage-tint)', padding: '2px 7px', borderRadius: 99 }}>
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                    Verified
+                                  </span>
+                                )}
+                                {r.role && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{r.role}</span>}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <Stars value={r.rating} />
+                                <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{new Date(r.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                              </div>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <Stars value={r.rating} />
-                              <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{new Date(r.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short' })}</span>
+                            <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+
+                            {r.owner_reply && (
+                              <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--red-glow)', borderRadius: 'var(--r-sm)', borderLeft: '3px solid var(--forest)' }}>
+                                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--forest-deep)', marginBottom: 3 }}>Store Owner</div>
+                                <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink-2)', margin: 0 }}>{r.owner_reply}</p>
+                              </div>
+                            )}
+
+                            <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <button
+                                onClick={() => markHelpful(r.id, r.helpful_count ?? 0)}
+                                disabled={!!helpfulClicked[r.id]}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: helpfulClicked[r.id] ? 'var(--forest)' : 'var(--ink-3)', background: 'none', border: '1px solid var(--line)', borderRadius: 99, padding: '5px 12px', cursor: helpfulClicked[r.id] ? 'default' : 'pointer' }}>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+                                {helpfulClicked[r.id] ? 'Thanks!' : 'Was this helpful?'}{hc > 0 ? ` · ${hc}` : ''}
+                              </button>
                             </div>
                           </div>
-                          <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
+                        );})}
+                      </div>
+                    </>
+                    );
+                  })() : (
                     <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>No reviews yet — be the first.</p>
                   )}
 

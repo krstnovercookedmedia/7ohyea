@@ -22,16 +22,41 @@ export async function GET(req: NextRequest) {
 
     if (!productId) return NextResponse.json({ error: 'product_id required' }, { status: 400 });
 
-    const { data, error } = await supabase
+    // Try the full field set (Verified / helpful / owner reply). If those
+    // columns aren't migrated yet, fall back to the base fields so live
+    // reviews never break.
+    const EXT = 'id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at';
+    const BASE = 'id, name, role, rating, comment, created_at';
+    const extRes = await supabase
       .from('reviews')
-      .select('id, name, role, rating, comment, created_at')
+      .select(EXT)
       .eq('product_id', productId)
       .eq('approved', true)
       .order('created_at', { ascending: false });
+    const res = extRes.error
+      ? await supabase
+          .from('reviews')
+          .select(BASE)
+          .eq('product_id', productId)
+          .eq('approved', true)
+          .order('created_at', { ascending: false })
+      : extRes;
+    if (res.error) return NextResponse.json({ error: res.error.message }, { status: 500 });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-    const reviews = data ?? [];
+    // Normalize so the UI always has the fields, migrated or not.
+    const rows = (res.data ?? []) as Array<Record<string, unknown>>;
+    const reviews = rows.map((r) => ({
+      id: r.id as string,
+      name: r.name as string,
+      role: (r.role as string) ?? '',
+      rating: Number(r.rating) || 0,
+      comment: r.comment as string,
+      created_at: r.created_at as string,
+      verified: (r.verified as boolean) ?? true,
+      helpful_count: Number(r.helpful_count) || 0,
+      owner_reply: (r.owner_reply as string | null) ?? null,
+      owner_reply_at: (r.owner_reply_at as string | null) ?? null,
+    }));
     const count = reviews.length;
     const avg = count > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / count : 0;
     const dist = [5, 4, 3, 2, 1].map(star => ({
