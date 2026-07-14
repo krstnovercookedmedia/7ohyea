@@ -178,7 +178,7 @@ export default function HomePage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
                   <Image src="/logo.png" alt="7OHYEA" width={38} height={38} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} priority />
                   <span className="display" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em', color: '#fff' }}>
-                    <span style={{ color: 'var(--forest)' }}>7OH</span>YEA
+                    <span style={{ color: '#e0526a' }}>7OH</span><span className="chrome-text">YEA</span>
                   </span>
                 </div>
               </AnimateIn>
