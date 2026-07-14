@@ -1,20 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
-import { PRODUCTS } from '@/lib/products';
+import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 
 export async function POST(req: NextRequest) {
   try {
     const { items, email, name, address, shipping, discount, attribution } = await req.json();
 
-    const lineItems = items.map(({ id, qty }: { id: string; qty: number }) => {
+    const lineItems = items.map(({ id, qty, pack = 1 }: { id: string; qty: number; pack?: number }) => {
       const p = PRODUCTS.find(x => x.id === id);
       if (!p) throw new Error(`Product not found: ${id}`);
+      // Price is always recomputed server-side from the product + pack tier —
+      // never trusted from the client.
+      const isPack = pack > 1;
       return {
         price_data: {
           currency: 'cad',
-          product_data: { name: p.name, description: p.sub },
-          unit_amount: Math.round(p.price * 100),
+          product_data: {
+            name: isPack ? `${p.name} — ${packTierLabel(pack)}` : p.name,
+            description: p.sub,
+          },
+          unit_amount: Math.round(packPrice(p.price, pack) * 100),
         },
         quantity: qty,
       };

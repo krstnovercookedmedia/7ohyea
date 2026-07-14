@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createServiceClient } from '@/lib/supabase';
-import { PRODUCTS } from '@/lib/products';
+import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
 import Stripe from 'stripe';
 
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const orderNumber = session.metadata?.order_number || ('ORD-' + Date.now().toString(36).toUpperCase());
     const customerName = session.metadata?.customer_name || '';
     const customerEmail = session.customer_email || '';
-    const rawItems: { id: string; qty: number }[] = JSON.parse(session.metadata?.items || '[]');
+    const rawItems: { id: string; qty: number; pack?: number }[] = JSON.parse(session.metadata?.items || '[]');
     const address = JSON.parse(session.metadata?.address || '{}');
     const total = (session.amount_total || 0) / 100;
 
@@ -61,7 +61,11 @@ export async function POST(req: NextRequest) {
     // Build enriched item list with product names and prices
     const enrichedItems = rawItems.map(item => {
       const product = PRODUCTS.find(p => p.id === item.id);
-      return { ...item, name: product?.name || item.id, price: product?.price };
+      const pk = item.pack ?? 1;
+      const name = product
+        ? (pk > 1 ? `${product.name} — ${packTierLabel(pk)}` : product.name)
+        : item.id;
+      return { ...item, name, price: product ? packPrice(product.price, pk) : undefined };
     });
 
     const itemsTable = orderItemsHtml(enrichedItems);

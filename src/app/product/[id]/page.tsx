@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
 import ProductCard, { PRODUCT_COLORS } from '@/components/ProductCard';
 
 const MAX_QTY = 20;
@@ -67,6 +67,7 @@ export default function ProductPage() {
   const p = PRODUCTS.find(x => x.id === id) || PRODUCTS[0];
 
   const [qty, setQty] = useState(1);
+  const [pack, setPack] = useState(1);
   const [tab, setTab] = useState('about');
   const [added, setAdded] = useState(false);
   const [imgError, setImgError] = useState(false);
@@ -123,10 +124,13 @@ export default function ProductPage() {
       .catch(() => {});
   }, [id]);
 
+  const hasPacks = productSupportsPacks(p);
+  const unitTotal = hasPacks ? packPrice(p.price, pack) : p.price;
+
   const handleAdd = () => {
     if (!inStock) return;
-    addItem(p.id, qty);
-    funnel.addToCart(p.id, p.name, p.price, qty);
+    addItem(p.id, qty, hasPacks ? pack : 1);
+    funnel.addToCart(p.id, p.name, unitTotal, qty);
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
   };
@@ -317,19 +321,51 @@ export default function ProductPage() {
 
             {/* Purchase */}
             <div className="card" style={{ padding: 22, marginBottom: 22 }}>
+              {/* Pack selector — clickable blocks, no dropdown */}
+              {hasPacks && (
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Choose your pack</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(74px, 1fr))', gap: 8 }}>
+                    {PACK_TIERS.map(t => {
+                      const total = packPrice(p.price, t.qty);
+                      const per = total / t.qty;
+                      const active = pack === t.qty;
+                      const save = Math.round(t.off * 100);
+                      return (
+                        <button key={t.qty} onClick={() => setPack(t.qty)} type="button"
+                          style={{
+                            position: 'relative', textAlign: 'center', padding: '13px 6px 10px',
+                            borderRadius: 'var(--r)', cursor: 'pointer', background: active ? 'var(--sage-tint)' : 'var(--card)',
+                            border: active ? '2px solid var(--forest)' : '1px solid var(--line)',
+                            transition: 'border-color .15s, background .15s',
+                          }}>
+                          {save > 0 && (
+                            <span style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', background: 'var(--forest)', color: '#fff', fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 99, whiteSpace: 'nowrap' }}>save {save}%</span>
+                          )}
+                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{t.qty === 1 ? 'Single' : `${t.qty}-pack`}</div>
+                          <div className="display" style={{ fontSize: 16, fontWeight: 700, color: active ? 'var(--forest)' : 'var(--ink)', marginTop: 3 }}>${total.toFixed(2)}</div>
+                          <div style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 1 }}>${per.toFixed(2)}/ea</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                  <span className="display" style={{ fontSize: 30, fontWeight: 700, color: p.compareAt ? 'var(--warn)' : 'inherit' }}>
-                    ${p.price.toFixed(2)}
+                  <span className="display" style={{ fontSize: 30, fontWeight: 700, color: (p.compareAt || (hasPacks && pack > 1)) ? 'var(--warn)' : 'inherit' }}>
+                    ${unitTotal.toFixed(2)}
                   </span>
-                  {p.compareAt && (
+                  {hasPacks && pack > 1 ? (
+                    <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>${(unitTotal / pack).toFixed(2)}/ea</span>
+                  ) : p.compareAt && (
                     <>
                       <span style={{ fontSize: 18, color: 'var(--ink-3)', textDecoration: 'line-through' }}>${p.compareAt.toFixed(2)}</span>
                       <span className="tag tag-lab" style={{ fontSize: 11 }}>Save ${(p.compareAt - p.price).toFixed(2)}</span>
                     </>
                   )}
                 </span>
-                <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{p.serving}</span>
+                <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{hasPacks && pack > 1 ? packTierLabel(pack) : p.serving}</span>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
                 <div>
@@ -341,7 +377,7 @@ export default function ProductPage() {
                   {qty >= MAX_QTY && <p style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, textAlign: 'center' }}>Max {MAX_QTY} per order</p>}
                 </div>
                 <button className="btn btn-primary btn-block" style={{ flex: 1, opacity: inStock ? 1 : 0.6 }} onClick={handleAdd} disabled={!inStock}>
-                  {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add ${qty} to cart · $${(p.price * qty).toFixed(2)}`}
+                  {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add to cart · $${(unitTotal * qty).toFixed(2)}`}
                 </button>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>

@@ -276,3 +276,32 @@ export const BESTSELLER_IDS = [...PRODUCTS]
   .map(p => p.id);
 
 export const isBestSeller = (id: string) => BESTSELLER_IDS.includes(id);
+
+// ── Multi-pack pricing ───────────────────────────────────────────────
+// Bulk-discount tiers applied to tablet products, shown as clickable blocks
+// (no dropdowns). Server-authoritative: BOTH the cart total and the Stripe
+// checkout line items are computed from packPrice(), so customers can never
+// be charged a client-forged amount.
+export interface PackTier { qty: number; label: string; off: number; }
+
+export const PACK_TIERS: PackTier[] = [
+  { qty: 1,  label: 'Single',  off: 0 },
+  { qty: 10, label: '10-pack', off: 0.07 },
+  { qty: 30, label: '30-pack', off: 0.17 },
+  { qty: 60, label: '60-pack', off: 0.22 },
+];
+
+// Which products offer packs (tablets). Powders are sold per gram — no packs.
+export function productSupportsPacks(p: Product): boolean {
+  return p.cat === 'tab7oh';
+}
+
+// Total price (to the cent) for one pack of `tierQty` units at per-unit `base`.
+export function packPrice(base: number, tierQty: number): number {
+  const tier = PACK_TIERS.find(t => t.qty === tierQty) ?? PACK_TIERS[0];
+  return Math.round(base * tier.qty * (1 - tier.off) * 100) / 100;
+}
+
+export function packTierLabel(tierQty: number): string {
+  return PACK_TIERS.find(t => t.qty === tierQty)?.label ?? `${tierQty}-pack`;
+}

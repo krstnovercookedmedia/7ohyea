@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
 import { getAttribution } from '@/lib/attribution';
-import { PRODUCTS } from '@/lib/products';
+import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import { supabase } from '@/lib/supabase';
 
 interface SavedAddress {
@@ -371,29 +371,31 @@ export default function CartPage() {
                   </div>
                 )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
-                  {cartProducts.map(({ id, qty, product }) => product && (
-                    <div key={id} className="card cart-item-row" style={{ padding: '14px 18px' }}>
+                  {cartProducts.map(({ id, qty, pack, product }) => product && (
+                    <div key={`${id}::${pack ?? 1}`} className="card cart-item-row" style={{ padding: '14px 18px' }}>
                       <div className={`ph ${product.tone}`} style={{ width: 64, height: 64, borderRadius: 'var(--r)', flexShrink: 0 }}>
                         <div className="ph-mark"><span style={{ fontSize: 9 }}>7OH</span></div>
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <h3 style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 3 }}>{product.name}</h3>
-                        <p style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{product.sub}</p>
+                        <p style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>
+                          {(pack ?? 1) > 1 ? `${packTierLabel(pack ?? 1)} · $${packPrice(product.price, pack ?? 1).toFixed(2)} ea` : product.sub}
+                        </p>
                       </div>
                       <div className="cart-item-controls">
                         <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
-                          <button onClick={() => setQty(id, qty - 1)} style={{ padding: '7px 12px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
+                          <button onClick={() => setQty(id, qty - 1, pack)} style={{ padding: '7px 12px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
                           <span className="tnum" style={{ width: 24, textAlign: 'center', fontWeight: 600, fontSize: 14 }}>{qty}</span>
                           <button
-                            onClick={() => setQty(id, Math.min(20, qty + 1))}
+                            onClick={() => setQty(id, Math.min(20, qty + 1), pack)}
                             style={{ padding: '7px 12px', fontSize: 16, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)' }}
                             disabled={qty >= 20}
                           >+</button>
                         </div>
                         <span className="display" style={{ fontSize: 17, fontWeight: 700, minWidth: 68, textAlign: 'right' }}>
-                          ${(product.price * qty).toFixed(2)}
+                          ${(packPrice(product.price, pack ?? 1) * qty).toFixed(2)}
                         </span>
-                        <button onClick={() => removeItem(id)} style={{ padding: 6, color: 'var(--ink-4)' }} title="Remove">
+                        <button onClick={() => removeItem(id, pack)} style={{ padding: 6, color: 'var(--ink-4)' }} title="Remove">
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                             <path d="M18 6L6 18M6 6l12 12"/>
                           </svg>
@@ -532,10 +534,10 @@ export default function CartPage() {
           <div className="card" style={{ padding: 24, position: 'sticky', top: 88, alignSelf: 'start' }}>
             <h2 style={{ fontSize: 11, fontWeight: 700, marginBottom: 18, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em', fontFamily: 'var(--mono)' }}>Order summary</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 18 }}>
-              {cartProducts.map(({ id, qty, product }) => product && (
-                <div key={id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13.5 }}>
-                  <span style={{ color: 'var(--ink-2)' }}>{product.name} <span style={{ color: 'var(--ink-4)' }}>×{qty}</span></span>
-                  <span style={{ fontWeight: 600, flexShrink: 0 }}>${(product.price * qty).toFixed(2)}</span>
+              {cartProducts.map(({ id, qty, pack, product }) => product && (
+                <div key={`${id}::${pack ?? 1}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13.5 }}>
+                  <span style={{ color: 'var(--ink-2)' }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''} <span style={{ color: 'var(--ink-4)' }}>×{qty}</span></span>
+                  <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product.price, pack ?? 1) * qty).toFixed(2)}</span>
                 </div>
               ))}
             </div>
