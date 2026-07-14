@@ -8,6 +8,32 @@ import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import { supabase } from '@/lib/supabase';
 
+// Crypto wallets shown on the payment screen. LEAVE EMPTY until you paste your
+// REAL receiving addresses — a wrong/placeholder address would send customer
+// funds to the void. Add entries and the crypto option appears automatically.
+const CRYPTO_WALLETS: { label: string; symbol: string; network?: string; address: string }[] = [
+  // { label: 'Bitcoin', symbol: 'BTC', network: 'Bitcoin network', address: 'bc1...' },
+  // { label: 'USDT',    symbol: 'USDT', network: 'Tron (TRC-20)',   address: 'T...'   },
+];
+
+function CryptoRow({ w }: { w: { label: string; symbol: string; network?: string; address: string } }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div style={{ padding: '12px 16px', background: 'var(--paper-2)', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+          {w.label} ({w.symbol}){w.network ? ` · ${w.network}` : ''}
+        </span>
+        <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(w.address); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch {} }}
+          style={{ fontSize: 12, color: copied ? 'var(--forest)' : 'var(--ink-3)', border: '1px solid var(--line)', borderRadius: 99, padding: '3px 10px' }}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <div className="mono" style={{ fontSize: 13, fontWeight: 700, wordBreak: 'break-all' }}>{w.address}</div>
+    </div>
+  );
+}
+
 interface SavedAddress {
   id: string;
   label: string;
@@ -317,6 +343,20 @@ export default function CartPage() {
               Your order is processed once we receive your e-Transfer. Typically fulfilled within 1–2 business days of payment.
             </p>
           </div>
+
+          {/* Option 3 — pay by crypto (only shows once real addresses are set) */}
+          {CRYPTO_WALLETS.length > 0 && (
+            <div className="card" style={{ padding: 24, marginBottom: 20, border: '1px solid var(--line)' }}>
+              <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>Option 3 · No fees</span>
+              <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by crypto</h2>
+              <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
+                Send the equivalent of <strong>${etransferOrder.total.toFixed(2)} CAD</strong>. Put your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> in the transaction memo where supported.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {CRYPTO_WALLETS.map(w => <CryptoRow key={w.symbol} w={w} />)}
+              </div>
+            </div>
+          )}
 
           <div style={{ textAlign: 'center' }}>
             <Link href="/shop" className="btn btn-ghost">Continue shopping</Link>
