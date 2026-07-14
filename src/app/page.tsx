@@ -33,7 +33,7 @@ function MarqueeBanner() {
   // Duplicated content lets the -50% keyframe loop seamlessly.
   const items = [...MARQUEE, ...MARQUEE];
   return (
-    <div style={{ background: 'var(--forest-deep)', borderBottom: '1px solid var(--line-2)', overflow: 'hidden' }} aria-hidden>
+    <div style={{ position: 'sticky', top: 68, zIndex: 99, background: 'var(--forest-deep)', borderBottom: '1px solid var(--line-2)', overflow: 'hidden' }} aria-hidden>
       <div className="sc-marquee-track" style={{ padding: '9px 0' }}>
         {items.map((t, i) => (
           <span key={i} style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--platinum)', fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.05em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
@@ -164,9 +164,10 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="rise">
-      {/* Slim moving trust banner */}
+    <>
+      {/* Slim moving trust banner — sticky so it stays visible while scrolling */}
       <MarqueeBanner />
+      <div className="rise">
 
       {/* HERO — compact, left-aligned: logo + key info left, one small animated image right */}
       <section style={{ position: 'relative', overflow: 'visible' }}>
@@ -306,6 +307,7 @@ export default function HomePage() {
       <AnimateIn>
         <NewsletterSignup />
       </AnimateIn>
-    </div>
+      </div>
+    </>
   );
 }
