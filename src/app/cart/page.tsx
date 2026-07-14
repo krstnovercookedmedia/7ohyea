@@ -7,6 +7,7 @@ import { funnel } from '@/lib/track';
 import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import { supabase } from '@/lib/supabase';
+import { SITE } from '@/config/site';
 
 // Crypto wallets shown on the payment screen. LEAVE EMPTY until you paste your
 // REAL receiving addresses — a wrong/placeholder address would send customer
@@ -356,7 +357,7 @@ export default function CartPage() {
             <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Pay by Interac e-Transfer</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {[
-                { label: 'Send to', value: 'marketing7ohyea@gmail.com' },
+                { label: 'Send to', value: SITE.etransferEmail },
                 { label: 'Amount', value: `$${etransferOrder.total.toFixed(2)} CAD` },
                 { label: 'Message / reference', value: etransferOrder.orderNumber },
               ].map(row => (
@@ -545,7 +546,7 @@ export default function CartPage() {
                     {([
                       { id: 'card' as PaymentMethod, label: 'Credit card', sub: 'Visa, Mastercard, Amex — via Stripe', Icon: IconCard },
                       { id: 'debit' as PaymentMethod, label: 'Debit card', sub: 'Interac debit — via Stripe', Icon: IconCard },
-                      { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: 'Send to marketing7ohyea@gmail.com after ordering', Icon: IconTransfer },
+                      { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: `Send to ${SITE.etransferEmail} after ordering`, Icon: IconTransfer },
                     ] as const).map(method => {
                       const active = form.paymentMethod === method.id;
                       return (
