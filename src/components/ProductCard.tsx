@@ -27,7 +27,10 @@ export const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
 };
 
 export default function ProductCard({ p, href }: ProductCardProps) {
-  const colors = PRODUCT_COLORS[p.id] ?? { bg: '#181b22', fg: 'var(--forest)' };
+  // Uniform premium dark tile for every product (no green/colored backdrops) —
+  // gives the pale tablets consistent contrast on the white product section.
+  const fg = (PRODUCT_COLORS[p.id] ?? { fg: 'var(--platinum)' }).fg;
+  const colors = { bg: 'linear-gradient(160deg, #17171b 0%, #0f0f12 100%)', fg };
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
 
   return (

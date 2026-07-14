@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* ============================================================
-   7OHYEA — VerdantRx-inspired design system
-   Deep forest green · clean grid · serif italic accents
+   7OHYEA — luxury design system
+   Red / black / platinum · clean grid · serif italic accents
    ============================================================ */
 
 :root {
@@ -166,10 +166,11 @@ img { display: block; max-width: 100%; }
 .tag-ink   { background: var(--ink); color: var(--paper); }
 
 /* strain dots */
-.vein-green { background: #5b8f5b; }
-.vein-red   { background: #a8553f; }
-.vein-white { background: #cfc7b2; }
-.vein-gold  { background: #c79a3e; }
+/* strength dots — platinum→red scale (no green, no gold) */
+.vein-green { background: #b9bec7; } /* platinum — lowest */
+.vein-red   { background: #a4122b; } /* brand red — highest */
+.vein-white { background: #d6d9df; } /* light platinum */
+.vein-gold  { background: #8a8f99; } /* steel platinum — mid */
 
 /* ---- card ---- */
 .card {
@@ -225,12 +226,13 @@ img { display: block; max-width: 100%; }
 }
 
 /* tonal placeholder variants for product variety */
-.ph.t1 { background-color: #e7ece2; }
-.ph.t2 { background-color: #eee7d8; }
-.ph.t3 { background-color: #e3e9e4; }
-.ph.t4 { background-color: #efe6db; }
-.ph.t5 { background-color: #e6ebe6; }
-.ph.t6 { background-color: #ece6da; }
+/* placeholder tones — cool platinum greys (no green/tan casts) */
+.ph.t1 { background-color: #eef0f3; }
+.ph.t2 { background-color: #e9ebef; }
+.ph.t3 { background-color: #f1f2f5; }
+.ph.t4 { background-color: #e7e9ee; }
+.ph.t5 { background-color: #eceef2; }
+.ph.t6 { background-color: #e9ebf0; }
 
 /* ---- divider ---- */
 .rule { height: 1px; background: var(--line); border: 0; }
@@ -320,7 +322,7 @@ img { display: block; max-width: 100%; }
   --sh-3: 0 28px 80px rgba(0,0,0,.62);
 }
 
-/* primary button stays forest green in all themes */
+/* primary button stays brand red in all themes */
 [data-theme="restraint"] .btn-primary {
   background: var(--forest);
   color: #fff;

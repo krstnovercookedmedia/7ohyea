@@ -169,27 +169,27 @@ export default function HomePage() {
       <MarqueeBanner />
       <div className="rise">
 
-      {/* HERO — compact, left-aligned: logo + key info left, one small animated image right */}
-      <section style={{ position: 'relative', overflow: 'visible' }}>
+      {/* HERO — dark top, transitions to the white product section below */}
+      <section style={{ position: 'relative', overflow: 'visible', background: 'linear-gradient(180deg, #141418 0%, #16161b 55%, #1c1c22 100%)' }}>
         <div className="wrap" style={{ paddingTop: 30, paddingBottom: 48 }}>
           <div className="grid-hero">
             <div>
               <AnimateIn>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
-                  <Image src="/logo.png" alt="7OHYEA" width={38} height={38} style={{ objectFit: 'contain', filter: 'brightness(0)' }} priority />
-                  <span className="display" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em' }}>
+                  <Image src="/logo.png" alt="7OHYEA" width={38} height={38} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} priority />
+                  <span className="display" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em', color: '#fff' }}>
                     <span style={{ color: 'var(--forest)' }}>7OH</span>YEA
                   </span>
                 </div>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <span className="eyebrow" style={{ marginBottom: 18, display: 'inline-block' }}>{eyebrow}</span>
+                <span className="eyebrow" style={{ marginBottom: 18, display: 'inline-block', color: '#e0526a' }}>{eyebrow}</span>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <h1 className="display" style={{ fontSize: 'clamp(2.3rem, 4.6vw, 3.9rem)', lineHeight: 1.05, marginBottom: 20 }}>
+                <h1 className="display" style={{ fontSize: 'clamp(2.3rem, 4.6vw, 3.9rem)', lineHeight: 1.05, marginBottom: 20, color: '#fff' }}>
                   {headline.split('\n').map((line, i) =>
                     i === 1 ? (
-                      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em' }}>{line}</span>
+                      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: 'var(--platinum)' }}>{line}</span>
                     ) : (
                       <span key={i}>{line}{headline.includes('\n') && i === 0 && <br />}</span>
                     )
@@ -197,14 +197,14 @@ export default function HomePage() {
                 </h1>
               </AnimateIn>
               <AnimateIn delay={2}>
-                <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-2)', maxWidth: 452, marginBottom: 28 }}>
+                <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 452, marginBottom: 28 }}>
                   {subtext}
                 </p>
               </AnimateIn>
               <AnimateIn delay={3}>
                 <div style={{ display: 'flex', gap: 12, marginBottom: 30, flexWrap: 'wrap' }}>
                   <Link href="/shop" className="btn btn-primary btn-lg">Shop the catalog</Link>
-                  <Link href="/learn" className="btn btn-ghost btn-lg">About our 7OH</Link>
+                  <Link href="/learn" className="btn btn-ghost btn-lg" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.28)' }}>About our 7OH</Link>
                 </div>
               </AnimateIn>
               <div style={{ display: 'flex', gap: 26, flexWrap: 'wrap' }}>
@@ -215,8 +215,8 @@ export default function HomePage() {
                 ].map(({ n, l }, i) => (
                   <AnimateIn key={l} delay={(i + 4) as 4 | 5}>
                     <div>
-                      <div className="display" style={{ fontSize: 25, fontWeight: 700, color: 'var(--forest)' }}>{n}</div>
-                      <div style={{ fontSize: 13, color: 'var(--ink-3)', maxWidth: 130 }}>{l}</div>
+                      <div className="display" style={{ fontSize: 25, fontWeight: 700, color: '#e0526a' }}>{n}</div>
+                      <div style={{ fontSize: 13, color: 'var(--platinum-2)', maxWidth: 130 }}>{l}</div>
                     </div>
                   </AnimateIn>
                 ))}

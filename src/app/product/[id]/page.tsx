@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
-import ProductCard, { PRODUCT_COLORS } from '@/components/ProductCard';
+import ProductCard from '@/components/ProductCard';
 
 const MAX_QTY = 20;
 
@@ -103,9 +103,9 @@ export default function ProductPage() {
 
   const related = PRODUCTS.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
 
-  // Premium image styling — per-product color for backdrop + glow
-  const pc = PRODUCT_COLORS[p.id] ?? { bg: '#181b22', fg: '#8fb59a' };
-  const glow = pc.fg.startsWith('#') ? `${pc.fg}55` : 'rgba(255,255,255,.28)';
+  // Uniform premium dark backdrop + subtle platinum glow (no green/gold)
+  const pc = { bg: '#16161b' };
+  const glow = 'rgba(200,205,214,.30)';
 
   useEffect(() => {
     const key = '7oh_recently_viewed';
