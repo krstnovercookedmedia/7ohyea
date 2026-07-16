@@ -10,7 +10,7 @@ import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
 import { SITE } from '@/config/site';
 
 const HERO_BG = SITE.bannerImage
-  ? `linear-gradient(180deg, rgba(12,12,14,.72), rgba(12,12,14,.86)), url('${SITE.bannerImage}') center/cover no-repeat`
+  ? `linear-gradient(180deg, rgba(10,10,13,.52), rgba(10,10,13,.72)), url('${SITE.bannerImage}') center/cover no-repeat`
   : `radial-gradient(120% 75% at 12% 16%, rgba(164,18,43,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(150,25,45,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
 
 const REASSURANCE = [
