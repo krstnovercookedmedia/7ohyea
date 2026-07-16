@@ -7,6 +7,11 @@ import ProductCard from '@/components/ProductCard';
 import AnimateIn from '@/components/AnimateIn';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
+import { SITE } from '@/config/site';
+
+const HERO_BG = SITE.bannerImage
+  ? `linear-gradient(180deg, rgba(12,12,14,.72), rgba(12,12,14,.86)), url('${SITE.bannerImage}') center/cover no-repeat`
+  : `radial-gradient(120% 75% at 12% 16%, rgba(164,18,43,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(150,25,45,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
 
 const REASSURANCE = [
   { k: 'Third-party lab tested', v: 'Every batch independently verified for purity and alkaloid content before it ships' },
@@ -170,9 +175,9 @@ export default function HomePage() {
       <MarqueeBanner />
       <div className="rise">
 
-      {/* HERO — dark top, transitions to the white product section below */}
-      <section style={{ position: 'relative', overflow: 'visible', background: 'linear-gradient(180deg, #141418 0%, #16161b 55%, #1c1c22 100%)' }}>
-        <div className="wrap" style={{ paddingTop: 30, paddingBottom: 48 }}>
+      {/* HERO — full-screen banner, then scroll down to products */}
+      <section style={{ position: 'relative', overflow: 'visible', background: HERO_BG }}>
+        <div className="wrap hero-banner" style={{ minHeight: '86vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 44, paddingBottom: 64 }}>
           <div className="grid-hero">
             <div>
               <AnimateIn>
@@ -260,6 +265,12 @@ export default function HomePage() {
               </div>
             </div>
           </div>
+          <AnimateIn delay={5}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 52 }}>
+              <span className="mono" style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--platinum-2)' }}>Scroll to shop</span>
+              <svg className="scroll-cue" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--platinum)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+            </div>
+          </AnimateIn>
         </div>
 
         {/* Reassurance strip */}

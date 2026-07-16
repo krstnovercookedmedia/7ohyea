@@ -26,6 +26,13 @@ export const SITE = {
    */
   etransferEmail: 'marketing7ohyea@gmail.com',
 
+  /**
+   * Optional full-bleed hero banner background image (wide, ~2000px+).
+   * Empty string = use the designed red/black/platinum gradient banner.
+   * Drop a file in /public and set its path here, e.g. '/banner.jpg'.
+   */
+  bannerImage: '',
+
   /** Social handles (empty string = hidden). */
   social: {
     instagram: '',
