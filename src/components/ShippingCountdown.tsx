@@ -49,7 +49,7 @@ function Unit({ value, label }: { value: string; label: string }) {
 }
 
 export default function ShippingCountdown() {
-  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean } | null>(null);
+  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; localTime: string } | null>(null);
 
   useEffect(() => {
     const tick = () => {
@@ -57,11 +57,14 @@ export default function ShippingCountdown() {
       const rem = Math.max(0, target - Date.now());
       const total = Math.floor(rem / 1000);
       const pad = (n: number) => String(n).padStart(2, '0');
+      // The cutoff instant expressed in THIS visitor's own local time.
+      const localTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(target));
       setState({
         h: pad(Math.floor(total / 3600)),
         m: pad(Math.floor((total % 3600) / 60)),
         s: pad(total % 60),
         shipsToday,
+        localTime,
       });
     };
     tick();
@@ -95,7 +98,8 @@ export default function ShippingCountdown() {
         <Unit value={state.s} label="sec" />
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--sage-soft)', marginTop: 12 }}>
-        Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong> for {SITE.shipping.promise} · ships from {SITE.region.split(',')[0]}
+        Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong>
+        {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) for {SITE.shipping.promise} · ships from {SITE.region.split(',')[0]}
       </div>
     </div>
   );
