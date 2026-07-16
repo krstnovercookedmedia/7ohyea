@@ -55,7 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const sb = createServiceClient();
     const { data } = await sb
-      .from('posts')
+      .from('blog_posts')
       .select('id, updated_at')
       .eq('published', true)
       .order('sort_order');
