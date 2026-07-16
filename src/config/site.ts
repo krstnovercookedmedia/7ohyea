@@ -32,6 +32,19 @@ export const SITE = {
     x: '',
     tiktok: '',
   },
+
+  /**
+   * Daily shipping cutoff. The hero countdown ticks down to this instant, so it
+   * is automatically correct for every visitor's timezone (same time-remaining
+   * everywhere). Set the hour/minute in the STORE's timezone.
+   */
+  shipping: {
+    cutoffHour: 14,                 // 24-hour clock, in `timeZone`
+    cutoffMinute: 0,
+    timeZone: 'America/Vancouver',  // BC / Pacific
+    cutoffLabel: '2:00 PM PT',      // shown to customers
+    promise: 'same-day shipping',
+  },
 } as const;
 
 export type SiteConfig = typeof SITE;

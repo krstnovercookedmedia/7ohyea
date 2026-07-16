@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ProductCard from '@/components/ProductCard';
 import AnimateIn from '@/components/AnimateIn';
+import ShippingCountdown from '@/components/ShippingCountdown';
 import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
 
 const REASSURANCE = [
@@ -197,9 +198,12 @@ export default function HomePage() {
                 </h1>
               </AnimateIn>
               <AnimateIn delay={2}>
-                <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 452, marginBottom: 28 }}>
+                <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 452, marginBottom: 24 }}>
                   {subtext}
                 </p>
+              </AnimateIn>
+              <AnimateIn delay={2}>
+                <ShippingCountdown />
               </AnimateIn>
               <AnimateIn delay={3}>
                 <div style={{ display: 'flex', gap: 12, marginBottom: 30, flexWrap: 'wrap' }}>
