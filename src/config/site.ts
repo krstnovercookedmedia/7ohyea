@@ -31,7 +31,7 @@ export const SITE = {
    * Empty string = use the designed red/black/platinum gradient banner.
    * Drop a file in /public and set its path here, e.g. '/banner.jpg'.
    */
-  bannerImage: '',
+  bannerImage: '/banner.jpg',
 
   /** Social handles (empty string = hidden). */
   social: {
