@@ -17,6 +17,13 @@ const CRYPTO_WALLETS: { label: string; symbol: string; network?: string; address
   // { label: 'USDT',    symbol: 'USDT', network: 'Tron (TRC-20)',   address: 'T...'   },
 ];
 
+// Sample wallets shown ONLY in the ?preview=pay demo (never on a real order),
+// so the crypto layout can be previewed without risking real customer funds.
+const DEMO_CRYPTO_WALLETS = [
+  { label: 'Bitcoin', symbol: 'BTC', network: 'Bitcoin network', address: 'bc1qexampleexampleexampleexampleexample0demo' },
+  { label: 'USDT', symbol: 'USDT', network: 'Tron (TRC-20)', address: 'TExampleExampleExampleExampleExampleDemo' },
+];
+
 function CryptoRow({ w }: { w: { label: string; symbol: string; network?: string; address: string } }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -372,19 +379,30 @@ export default function CartPage() {
             </p>
           </div>
 
-          {/* Option 3 — pay by crypto (only shows once real addresses are set) */}
-          {CRYPTO_WALLETS.length > 0 && (
+          {/* Option 3 — pay by crypto. Real wallets when set; demo wallets only in ?preview=pay. */}
+          {(() => {
+            const isPreview = etransferOrder.orderNumber === 'ORD-PREVIEW';
+            const cryptoWallets = CRYPTO_WALLETS.length > 0 ? CRYPTO_WALLETS : (isPreview ? DEMO_CRYPTO_WALLETS : []);
+            const isDemo = cryptoWallets === DEMO_CRYPTO_WALLETS;
+            if (cryptoWallets.length === 0) return null;
+            return (
             <div className="card" style={{ padding: 24, marginBottom: 20, border: '1px solid var(--line)' }}>
               <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>Option 3 · No fees</span>
               <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by crypto</h2>
+              {isDemo && (
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', padding: '7px 10px', marginBottom: 12 }}>
+                  ⚠ Preview only — sample addresses. Not shown to real customers until live wallets are set.
+                </div>
+              )}
               <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
                 Send the equivalent of <strong>${etransferOrder.total.toFixed(2)} CAD</strong>. Put your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> in the transaction memo where supported.
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {CRYPTO_WALLETS.map(w => <CryptoRow key={w.symbol} w={w} />)}
+                {cryptoWallets.map(w => <CryptoRow key={w.symbol} w={w} />)}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           <div style={{ textAlign: 'center' }}>
             <Link href="/shop" onClick={() => { try { localStorage.removeItem('7oh_last_order'); } catch {} }} className="btn btn-ghost">Continue shopping</Link>
