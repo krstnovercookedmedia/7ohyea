@@ -3,6 +3,7 @@ import { Hanken_Grotesk, Space_Mono, Cormorant_Garamond } from 'next/font/google
 import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
 import ClientWrapper from '@/components/ClientWrapper';
+import { SITE } from '@/config/site';
 
 const hanken = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-hanken', display: 'swap' });
 const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono', display: 'swap' });
@@ -42,6 +43,9 @@ export default function RootLayout({
     <html lang="en" className={`${hanken.variable} ${spaceMono.variable} ${cormorant.variable}`}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/* Tracking / analytics (LeadJourney, Meta Pixel, GA…) — set in config/site.ts */}
+        {SITE.tracking.src ? <script src={SITE.tracking.src} async /> : null}
+        {SITE.tracking.inline ? <script dangerouslySetInnerHTML={{ __html: SITE.tracking.inline }} /> : null}
       </head>
       <body>
         <ClientWrapper>

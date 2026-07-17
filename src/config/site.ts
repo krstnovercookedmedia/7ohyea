@@ -52,6 +52,18 @@ export const SITE = {
     cutoffLabel: '2:00 PM PT',      // shown to customers
     promise: 'same-day shipping',
   },
+
+  /**
+   * Site-wide tracking / analytics install code (LeadJourney, Meta Pixel, GA…).
+   * Paste from the tool's dashboard, then redeploy. Both are optional:
+   *   src    = an external script URL   → <script src="…" async>
+   *   inline = the inline JS body only  → runs in a <script> tag (no <script> tags here)
+   * Leave empty to disable.
+   */
+  tracking: {
+    src: '',
+    inline: '',
+  },
 } as const;
 
 export type SiteConfig = typeof SITE;
