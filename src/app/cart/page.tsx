@@ -52,7 +52,7 @@ interface SavedAddress {
   postal: string;
 }
 
-type PaymentMethod = 'card' | 'debit' | 'etransfer';
+type PaymentMethod = 'card' | 'debit' | 'etransfer' | 'crypto';
 
 interface OrderForm {
   name: string;
@@ -68,6 +68,7 @@ interface EtransferOrder {
   orderNumber: string;
   total: number;
   email: string;
+  method?: string;
 }
 
 function StepBar({ step }: { step: 'cart' | 'checkout' }) {
@@ -268,7 +269,7 @@ export default function CartPage() {
     setSubmitting(true);
     let navigating = false;
     try {
-      if (form.paymentMethod === 'etransfer') {
+      if (form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') {
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -288,7 +289,7 @@ export default function CartPage() {
         const data = await res.json();
         if (data.order) {
           clearCart();
-          const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email };
+          const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod };
           // Persist so the payment instructions survive leaving/returning.
           try {
             localStorage.setItem('7oh_last_order', JSON.stringify(order));
@@ -382,11 +383,14 @@ export default function CartPage() {
           {/* Option 3 — pay by crypto. Real wallets when set; demo wallets only in ?preview=pay. */}
           {(() => {
             const isPreview = etransferOrder.orderNumber === 'ORD-PREVIEW';
-            const cryptoWallets = CRYPTO_WALLETS.length > 0 ? CRYPTO_WALLETS : (isPreview ? DEMO_CRYPTO_WALLETS : []);
-            const isDemo = cryptoWallets === DEMO_CRYPTO_WALLETS;
-            if (cryptoWallets.length === 0) return null;
+            const realWallets = CRYPTO_WALLETS.length > 0;
+            const choseCrypto = etransferOrder.method === 'crypto';
+            // Show crypto if it's live, in preview, or the customer picked it.
+            if (!realWallets && !isPreview && !choseCrypto) return null;
+            const cryptoWallets = realWallets ? CRYPTO_WALLETS : (isPreview ? DEMO_CRYPTO_WALLETS : []);
+            const isDemo = !realWallets && isPreview;
             return (
-            <div className="card" style={{ padding: 24, marginBottom: 20, border: '1px solid var(--line)' }}>
+            <div className="card" style={{ padding: 24, marginBottom: 20, border: choseCrypto ? '2px solid var(--forest)' : '1px solid var(--line)' }}>
               <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>Option 3 · No fees</span>
               <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by crypto</h2>
               {isDemo && (
@@ -394,12 +398,20 @@ export default function CartPage() {
                   ⚠ Preview only — sample addresses. Not shown to real customers until live wallets are set.
                 </div>
               )}
-              <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
-                Send the equivalent of <strong>${etransferOrder.total.toFixed(2)} CAD</strong>. Put your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> in the transaction memo where supported.
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {cryptoWallets.map(w => <CryptoRow key={w.symbol} w={w} />)}
-              </div>
+              {cryptoWallets.length > 0 ? (
+                <>
+                  <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
+                    Send the equivalent of <strong>${etransferOrder.total.toFixed(2)} CAD</strong>. Put your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> in the transaction memo where supported.
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {cryptoWallets.map(w => <CryptoRow key={w.symbol} w={w} />)}
+                  </div>
+                </>
+              ) : (
+                <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55 }}>
+                  Thanks! We&apos;ll email the wallet address for your <strong>${etransferOrder.total.toFixed(2)} CAD</strong> crypto payment to <strong>{etransferOrder.email}</strong> shortly — reference order <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span>.
+                </p>
+              )}
             </div>
             );
           })()}
@@ -565,6 +577,7 @@ export default function CartPage() {
                       { id: 'card' as PaymentMethod, label: 'Credit card', sub: 'Visa, Mastercard, Amex — via Stripe', Icon: IconCard },
                       { id: 'debit' as PaymentMethod, label: 'Debit card', sub: 'Interac debit — via Stripe', Icon: IconCard },
                       { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: `Send to ${SITE.etransferEmail} after ordering`, Icon: IconTransfer },
+                      { id: 'crypto' as PaymentMethod, label: 'Crypto', sub: 'BTC / USDT — wallet details after ordering', Icon: IconTransfer },
                     ] as const).map(method => {
                       const active = form.paymentMethod === method.id;
                       return (
@@ -608,7 +621,7 @@ export default function CartPage() {
                       onClick={handleCheckout}
                       disabled={submitting}
                     >
-                      {submitting ? 'Processing…' : form.paymentMethod === 'etransfer' ? 'Place order' : 'Pay with Stripe →'}
+                      {submitting ? 'Processing…' : (form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') ? 'Place order' : 'Pay with Stripe →'}
                     </button>
                   </div>
                 </div>
