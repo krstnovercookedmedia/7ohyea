@@ -193,7 +193,7 @@ export default function HomePage() {
                 <span className="eyebrow" style={{ marginBottom: 18, display: 'inline-block', color: '#e0526a' }}>{eyebrow}</span>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <h1 className="display" style={{ fontSize: 'clamp(2.3rem, 4.6vw, 3.9rem)', lineHeight: 1.05, marginBottom: 20, color: '#fff' }}>
+                <h1 className="display" style={{ fontSize: 'clamp(3rem, 6vw, 5.4rem)', fontWeight: 800, lineHeight: 1.0, letterSpacing: '-0.03em', marginBottom: 22, color: '#fff' }}>
                   {headline.split('\n').map((line, i) =>
                     i === 1 ? (
                       <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: 'var(--platinum)' }}>{line}</span>
@@ -204,7 +204,7 @@ export default function HomePage() {
                 </h1>
               </AnimateIn>
               <AnimateIn delay={2}>
-                <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 452, marginBottom: 24 }}>
+                <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 500, marginBottom: 24 }}>
                   {subtext}
                 </p>
               </AnimateIn>
