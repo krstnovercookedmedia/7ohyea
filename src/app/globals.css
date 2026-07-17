@@ -101,13 +101,24 @@ img { display: block; max-width: 100%; }
 .display { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; }
 .mono { font-family: var(--mono); }
 
-/* chrome / diamond metallic text — use on DARK backgrounds only */
+/* chrome / diamond metallic text with a slow moving sheen — dark bg only */
 .chrome-text {
-  background: linear-gradient(135deg, #f6f7f9 0%, #c2c7d0 26%, #ffffff 48%, #a6acb7 70%, #dfe2e8 100%);
+  background: linear-gradient(105deg, #dfe2e8 0%, #ffffff 34%, #9aa0ab 50%, #ffffff 66%, #dfe2e8 100%);
+  background-size: 240% auto;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
+  animation: chromeShimmer 5.5s linear infinite;
+}
+@keyframes chromeShimmer { to { background-position: -240% center; } }
+
+/* breathing glow (for hero light layers) */
+@keyframes breathe { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: .95; transform: scale(1.09); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome-text { animation: none; }
+  .breathe-glow { animation: none !important; }
 }
 
 /* ---- layout helpers ---- */
@@ -149,7 +160,20 @@ img { display: block; max-width: 100%; }
   color: #fff;
   letter-spacing: 0.005em;
   box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 6px 18px rgba(164,18,43,.24);
+  position: relative;
+  overflow: hidden;
 }
+/* light sweep across primary buttons on hover */
+.btn-primary::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: -75%; width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.32), transparent);
+  transform: skewX(-18deg);
+  transition: left .6s cubic-bezier(.2,.8,.3,1);
+  pointer-events: none;
+}
+.btn-primary:hover::after { left: 135%; }
+@media (prefers-reduced-motion: reduce) { .btn-primary::after { display: none; } }
 .btn-primary:hover {
   background: linear-gradient(180deg, #bd1833 0%, #a91230 55%, #920f26 100%);
   box-shadow: 0 2px 5px rgba(0,0,0,.16), 0 12px 30px rgba(164,18,43,.34);
