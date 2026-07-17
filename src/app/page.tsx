@@ -10,7 +10,7 @@ import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
 import { SITE } from '@/config/site';
 
 const HERO_BG = SITE.bannerImage
-  ? `linear-gradient(180deg, rgba(10,10,13,.52), rgba(10,10,13,.72)), url('${SITE.bannerImage}') center/cover no-repeat`
+  ? `linear-gradient(90deg, rgba(8,8,11,.66) 0%, rgba(8,8,11,.30) 46%, rgba(8,8,11,0) 72%), url('${SITE.bannerImage}') center/cover no-repeat`
   : `radial-gradient(120% 75% at 12% 16%, rgba(164,18,43,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(150,25,45,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
 
 const REASSURANCE = [
@@ -233,38 +233,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* One small, impactful image with subtle idle motion */}
-            <div className="hero-image-col" style={{ position: 'relative' }}>
-              <div className="sc-float" style={{ maxWidth: 360, marginLeft: 'auto' }}>
-                <div style={{
-                  aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-3)',
-                  overflow: 'hidden', position: 'relative',
-                  background: 'radial-gradient(120% 100% at 50% 32%, #24242c 0%, #0d0d10 100%)',
-                  border: '1px solid rgba(255,255,255,.08)',
-                }}>
-                  <Image
-                    src="/products/orange-50.webp"
-                    alt="Orange 50mg 7OH reference tablet"
-                    fill
-                    sizes="(max-width: 768px) 100vw, 360px"
-                    style={{ objectFit: 'contain', padding: '22%', filter: 'drop-shadow(0 18px 26px rgba(0,0,0,.5))' }}
-                    priority
-                  />
-                </div>
-              </div>
-              <div className="card" style={{
-                position: 'absolute', bottom: -20, left: -14, padding: '14px 16px',
-                display: 'flex', alignItems: 'center', gap: 12, boxShadow: 'var(--sh-2)', maxWidth: 236,
-              }}>
-                <div style={{ width: 40, height: 40, borderRadius: 11, background: 'var(--sage-tint)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>Lab-tested batches</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>Verified purity · reference material</div>
-                </div>
-              </div>
-            </div>
+            {/* right column left open so the banner photo (model + product) shows through */}
+            <div aria-hidden />
           </div>
           <AnimateIn delay={5}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 52 }}>
