@@ -263,7 +263,7 @@ export default function HomePage() {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
             <div>
               <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
-              <h2 className="display" style={{ fontSize: 32 }}>Considered picks</h2>
+              <h2 className="display" style={{ fontSize: 32 }}>Top Picks</h2>
             </div>
             <Link href="/shop" className="btn btn-ghost">View all products →</Link>
           </div>
