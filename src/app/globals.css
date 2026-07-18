@@ -455,10 +455,16 @@ img { display: block; max-width: 100%; }
   .grid-reassurance { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* full-screen banner height (tunable per breakpoint) */
+.hero-banner { min-height: 72vh; }
+
 @media (max-width: 768px) {
   .wrap { padding-left: 16px !important; padding-right: 16px !important; }
 
-  .grid-hero           { grid-template-columns: 1fr; gap: 32px; }
+  /* banner: shorter on phones, tighter gap, and the empty photo column removed */
+  .hero-banner { min-height: 58vh; }
+  .grid-hero           { grid-template-columns: 1fr; gap: 20px; }
+  .grid-hero > [aria-hidden] { display: none; }
   .grid-2col           { grid-template-columns: 1fr; gap: 28px; }
   .grid-2col-pos       { grid-template-columns: 1fr; }
   .grid-2col-about     { grid-template-columns: 1fr; gap: 28px; }

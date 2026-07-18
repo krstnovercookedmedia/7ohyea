@@ -178,7 +178,7 @@ export default function HomePage() {
       {/* HERO — full-screen banner, then scroll down to products */}
       <section style={{ position: 'relative', overflow: 'visible', background: HERO_BG }}>
         <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(164,18,43,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
-        <div className="wrap hero-banner" style={{ minHeight: '72vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
+        <div className="wrap hero-banner" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
           <div className="grid-hero">
             <div>
               <AnimateIn>
@@ -193,7 +193,7 @@ export default function HomePage() {
                 <span className="eyebrow" style={{ marginBottom: 18, display: 'inline-block', color: '#e0526a' }}>{eyebrow}</span>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <h1 className="display" style={{ fontSize: 'clamp(3rem, 6vw, 5.4rem)', fontWeight: 800, lineHeight: 1.0, letterSpacing: '-0.03em', marginBottom: 22, color: '#fff' }}>
+                <h1 className="display" style={{ fontSize: 'clamp(2.1rem, 6.2vw, 5.4rem)', fontWeight: 800, lineHeight: 1.02, letterSpacing: '-0.03em', marginBottom: 22, color: '#fff' }}>
                   {headline.split('\n').map((line, i) =>
                     i === 1 ? (
                       <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: 'var(--platinum)' }}>{line}</span>
