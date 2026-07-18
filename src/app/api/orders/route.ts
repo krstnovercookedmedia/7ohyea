@@ -3,6 +3,20 @@ import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
 import { PRODUCTS } from '@/lib/products';
 
+// Carrier → tracking URL (server-safe copy of the account-page helper).
+function trackingUrl(carrier?: string, tracking?: string): string {
+  if (!tracking) return '#';
+  const t = encodeURIComponent(tracking);
+  switch ((carrier || '').toLowerCase()) {
+    case 'canada post': return `https://www.canadapost-postescanada.ca/cpotools/apps/track/personal/findByTrackNumber?trackingNumber=${t}`;
+    case 'ups':         return `https://www.ups.com/track?tracknum=${t}`;
+    case 'fedex':       return `https://www.fedex.com/apps/fedextrack/?tracknumbers=${t}`;
+    case 'purolator':   return `https://eshiponline.purolator.com/ShipOnline/Public/Track.aspx?piecePIN=${t}`;
+    case 'dhl':         return `https://www.dhl.com/ca-en/home/tracking.html?tracking-id=${t}`;
+    default:            return `https://www.google.com/search?q=${encodeURIComponent((carrier ? carrier + ' ' : '') + tracking + ' tracking')}`;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -127,6 +141,34 @@ export async function PATCH(req: NextRequest) {
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Customer status emails (best-effort — never block the update)
+    try {
+      const o = data as { email?: string; order_number?: string; total?: number; carrier?: string; tracking_number?: string };
+      const btn = (href: string, label: string) =>
+        `<a href="${href}" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">${label}</a>`;
+
+      if (payment_status === 'paid' && o?.email) {
+        await sendEmail(o.email, `Payment received — order ${o.order_number}`, emailWrapper(`
+          <h1 style="margin:0 0 12px;font-size:22px;color:#111">Payment received ✓</h1>
+          <p style="margin:0 0 10px;color:#374151;line-height:1.6">We've received payment for order <strong>${o.order_number}</strong>. It's now being prepared for shipment — you'll get another email with tracking once it ships.</p>
+          <p style="margin:0;color:#374151">Total: <strong>$${Number(o.total || 0).toFixed(2)} CAD</strong></p>
+        `));
+      }
+
+      if (fulfillment_status === 'fulfilled' && o?.email) {
+        const tn = o.tracking_number;
+        await sendEmail(o.email, `Your order has shipped — ${o.order_number}`, emailWrapper(`
+          <h1 style="margin:0 0 12px;font-size:22px;color:#111">Your order is on its way 📦</h1>
+          <p style="margin:0 0 14px;color:#374151;line-height:1.6">Order <strong>${o.order_number}</strong> has shipped${o.carrier ? ` via ${o.carrier}` : ''}.</p>
+          ${tn ? `<p style="margin:0 0 6px;color:#374151">Tracking number:</p>
+          <p style="margin:0 0 18px;font-family:monospace;font-weight:700;color:#111">${tn}</p>
+          <p style="margin:0">${btn(trackingUrl(o.carrier, tn), 'Track your package →')}</p>` :
+          `<p style="margin:0;color:#374151">Your tracking number will follow shortly.</p>`}
+        `));
+      }
+    } catch {}
+
     return NextResponse.json({ order: data });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
