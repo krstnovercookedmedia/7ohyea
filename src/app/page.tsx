@@ -287,7 +287,11 @@ export default function HomePage() {
           {testimonials.map((t, i) => (
             <AnimateIn key={i} delay={(i + 1) as 1 | 2 | 3}>
               <div className="card card-hover" style={{ padding: 28, borderTop: '3px solid var(--forest)', display: 'flex', flexDirection: 'column', height: '100%' }}>
-                <div style={{ fontSize: 48, color: 'var(--forest)', lineHeight: 1, marginBottom: 8 }}>&ldquo;</div>
+                <div style={{ display: 'flex', gap: 3, marginBottom: 14 }} aria-label="5 out of 5 stars">
+                  {[1, 2, 3, 4, 5].map(s => (
+                    <svg key={s} width="18" height="18" viewBox="0 0 24 24" fill="var(--forest)" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  ))}
+                </div>
                 <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)', flex: 1 }}>{t.q}</p>
                 <div style={{ marginTop: 16 }}>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>{t.name}</div>
