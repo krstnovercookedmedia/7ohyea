@@ -458,10 +458,16 @@ img { display: block; max-width: 100%; }
 /* full-screen banner height (tunable per breakpoint) */
 .hero-banner { min-height: 72vh; }
 
+/* Responsive hero background: wide photo on desktop, portrait photo on phones */
+.hero-bg {
+  background: linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('/banner.jpg') 72% center / cover no-repeat;
+}
+
 @media (max-width: 768px) {
   .wrap { padding-left: 16px !important; padding-right: 16px !important; }
 
-  /* banner: shorter on phones, tighter gap, and the empty photo column removed */
+  /* banner: portrait photo, shorter, tighter gap, empty photo column removed */
+  .hero-bg { background: linear-gradient(180deg, rgba(9,9,12,.40) 0%, rgba(9,9,12,.12) 42%, rgba(9,9,12,.48) 100%), url('/banner-mobile.jpg') center top / cover no-repeat; }
   .hero-banner { min-height: 58vh; }
   .grid-hero           { grid-template-columns: 1fr; gap: 20px; }
   .grid-hero > [aria-hidden] { display: none; }

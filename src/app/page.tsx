@@ -176,7 +176,7 @@ export default function HomePage() {
       <div className="rise">
 
       {/* HERO — full-screen banner, then scroll down to products */}
-      <section style={{ position: 'relative', overflow: 'visible', background: HERO_BG }}>
+      <section className={SITE.bannerImage ? 'hero-bg' : undefined} style={{ position: 'relative', overflow: 'visible', ...(SITE.bannerImage ? {} : { background: HERO_BG }) }}>
         <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(164,18,43,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
         <div className="wrap hero-banner" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
           <div className="grid-hero">
