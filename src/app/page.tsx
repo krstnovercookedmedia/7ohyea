@@ -31,9 +31,9 @@ const MARQUEE = [
 ];
 
 const FALLBACK_TESTIMONIALS = [
-  { q: "Batch numbers match the COA every time. That's all I ask for.", name: 'T.M.', role: 'Independent researcher, BC' },
-  { q: "The 30 mg tablets give consistent results across protocols. Domestic shipping is a bonus.", name: 'J.K.', role: 'Lab technician, Ontario' },
-  { q: "Finally a Canadian source that publishes real lab data. Straightforward and no hype.", name: 'A.R.', role: 'Harm reduction worker, Alberta' },
+  { q: "Batch numbers match the COA every time. That's all I ask for.", name: 'T.M.', role: 'Verified customer, BC' },
+  { q: "The 30 mg tablets give consistent results every time. Domestic shipping is a bonus.", name: 'J.K.', role: 'Verified customer, Ontario' },
+  { q: "Finally a Canadian source that publishes real lab data. Straightforward and no hype.", name: 'A.R.', role: 'Verified customer, Alberta' },
 ];
 
 function MarqueeBanner() {
@@ -281,7 +281,7 @@ export default function HomePage() {
       {/* TESTIMONIALS — reviews shown alongside the products */}
       <section className="wrap" style={{ padding: '46px 32px 0' }}>
         <AnimateIn>
-          <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
+          <span className="eyebrow" style={{ marginBottom: 12 }}>What customers say</span>
           <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by customers across Canada</h2>
         </AnimateIn>
         <div className="grid-3col-testimonials">

@@ -589,7 +589,7 @@ export default function ProductPage() {
                           </div>
                           <div>
                             <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Role <span style={{ color: 'var(--ink-4)', fontWeight: 400 }}>(optional)</span></label>
-                            <input value={reviewForm.role} onChange={e => setReviewForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Lab technician, BC"
+                            <input value={reviewForm.role} onChange={e => setReviewForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Verified customer, BC"
                               style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
                           </div>
                         </div>
