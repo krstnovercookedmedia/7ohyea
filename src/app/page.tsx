@@ -282,7 +282,7 @@ export default function HomePage() {
       <section className="wrap" style={{ padding: '46px 32px 0' }}>
         <AnimateIn>
           <span className="eyebrow" style={{ marginBottom: 12 }}>What researchers say</span>
-          <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by labs across Canada</h2>
+          <h2 className="display" style={{ fontSize: 28, marginBottom: 24 }}>Trusted by customers across Canada</h2>
         </AnimateIn>
         <div className="grid-3col-testimonials">
           {testimonials.map((t, i) => (
