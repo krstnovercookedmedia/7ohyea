@@ -8,6 +8,7 @@ import AnimateIn from '@/components/AnimateIn';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
 import { SITE } from '@/config/site';
+import { CITIES } from '@/lib/cities';
 
 const HERO_BG = SITE.bannerImage
   ? `linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('${SITE.bannerImage}') 72% center / cover no-repeat`
@@ -305,6 +306,30 @@ export default function HomePage() {
 
       {/* FAQs live at the very bottom per IA brief */}
       <HomeFaq />
+
+      {/* CITIES WE SERVE — internal links to all 15 city pages (SEO crawl) */}
+      <section className="wrap" style={{ padding: '70px 32px 20px' }}>
+        <AnimateIn>
+          <div style={{ textAlign: 'center', marginBottom: 30 }}>
+            <span className="eyebrow" style={{ marginBottom: 12, display: 'inline-block' }}>Local delivery</span>
+            <h2 className="display" style={{ fontSize: 32, marginBottom: 10 }}>We Ship 7OH Tablets Across Canada</h2>
+            <p style={{ fontSize: 15.5, color: 'var(--ink-3)', maxWidth: 560, margin: '0 auto', lineHeight: 1.6 }}>
+              Fast tracked delivery from our Canadian facility to your city. No customs, no delays.
+            </p>
+          </div>
+        </AnimateIn>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10, maxWidth: 900, margin: '0 auto 22px' }}>
+          {CITIES.map(c => (
+            <Link key={c.slug} href={`/cities/${c.slug}`} className="card card-hover" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textDecoration: 'none' }}>
+              <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink)' }}>{c.name}</span>
+              <span style={{ color: 'var(--forest)', fontWeight: 700 }}>→</span>
+            </Link>
+          ))}
+        </div>
+        <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--ink-4)', maxWidth: 640, margin: '0 auto' }}>
+          Free shipping on orders over $300 CAD to every province and territory. Same-day processing on orders placed before 2 PM EST.
+        </p>
+      </section>
 
       <AnimateIn>
         <NewsletterSignup />

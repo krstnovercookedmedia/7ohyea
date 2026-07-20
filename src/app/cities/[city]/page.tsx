@@ -1,0 +1,156 @@
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import type { Metadata } from 'next';
+import ProductCard from '@/components/ProductCard';
+import AnimateIn from '@/components/AnimateIn';
+import CityFaqAccordion from '@/components/CityFaq';
+import { PRODUCTS, FEATURED_IDS } from '@/lib/products';
+import { CITIES, CITY_SLUGS, getCity } from '@/lib/cities';
+
+const SITE_URL = 'https://7ohyea.com'; // canonical domain (matches sitemap + metadataBase)
+
+export function generateStaticParams() {
+  return CITY_SLUGS.map(city => ({ city }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ city: string }> }): Promise<Metadata> {
+  const { city } = await params;
+  const c = getCity(city);
+  if (!c) return {};
+  const url = `${SITE_URL}/cities/${c.slug}`;
+  return {
+    title: c.metaTitle,
+    description: c.metaDescription,
+    alternates: { canonical: url },
+    openGraph: { title: c.metaTitle, description: c.metaDescription, url, type: 'website' },
+  };
+}
+
+export default async function CityPage({ params }: { params: Promise<{ city: string }> }) {
+  const { city } = await params;
+  const c = getCity(city);
+  if (!c) notFound();
+
+  const featured = PRODUCTS.filter(p => FEATURED_IDS.includes(p.id));
+  const others = CITIES.filter(x => x.slug !== c.slug).slice(0, 4);
+  const url = `${SITE_URL}/cities/${c.slug}`;
+
+  // Split the body into readable paragraphs (2 sentences each).
+  const sentences = c.body.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean);
+  const paras: string[] = [];
+  for (let i = 0; i < sentences.length; i += 2) paras.push(sentences.slice(i, i + 2).join(' '));
+
+  // JSON-LD (no aggregateRating per content-package instructions).
+  const productSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: `7OH Tablets — ${c.name}`,
+    description: `Premium lab-tested 7-hydroxymitragynine tablets with fast shipping to ${c.name}, Canada.`,
+    brand: { '@type': 'Brand', name: '7OHYEA' },
+    offers: {
+      '@type': 'Offer',
+      url,
+      priceCurrency: 'CAD',
+      availability: 'https://schema.org/InStock',
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'CA', addressRegion: c.province },
+      },
+    },
+  };
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: c.faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  };
+
+  return (
+    <div className="rise">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+
+      {/* HERO */}
+      <section style={{ position: 'relative', background: 'linear-gradient(180deg, #141418 0%, #17171c 60%, #1d1d23 100%)' }}>
+        <div className="wrap" style={{ paddingTop: 64, paddingBottom: 60, textAlign: 'center' }}>
+          <AnimateIn>
+            <span className="eyebrow" style={{ marginBottom: 16, display: 'inline-block', color: '#e0526a' }}>Lab-tested · Ships across Canada</span>
+          </AnimateIn>
+          <AnimateIn delay={1}>
+            <h1 className="display" style={{ fontSize: 'clamp(2.1rem, 5vw, 3.6rem)', fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.03em', color: '#fff', marginBottom: 18, maxWidth: 780, marginLeft: 'auto', marginRight: 'auto' }}>
+              {c.h1}
+            </h1>
+          </AnimateIn>
+          <AnimateIn delay={2}>
+            <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 620, margin: '0 auto 28px' }}>{c.intro}</p>
+          </AnimateIn>
+          <AnimateIn delay={3}>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Link href="/shop" className="btn btn-primary btn-lg">Shop 7OH tablets</Link>
+              <Link href="/learn" className="btn btn-ghost btn-lg" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.28)' }}>About our 7OH</Link>
+            </div>
+          </AnimateIn>
+        </div>
+      </section>
+
+      {/* PRODUCTS */}
+      <section className="wrap" style={{ paddingTop: 60, paddingBottom: 20 }}>
+        <AnimateIn>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
+            <div>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>Fast delivery to {c.name}</span>
+              <h2 className="display" style={{ fontSize: 30 }}>Shop our 7OH tablets</h2>
+            </div>
+            <Link href="/shop" className="btn btn-ghost">View all products →</Link>
+          </div>
+        </AnimateIn>
+        <div className="grid-4col">
+          {featured.map((p, i) => (
+            <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
+              <ProductCard p={p} href={`/product/${p.id}`} />
+            </AnimateIn>
+          ))}
+        </div>
+      </section>
+
+      {/* BODY COPY */}
+      <section className="wrap" style={{ padding: '50px 32px 20px' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+          {paras.map((p, i) => (
+            <AnimateIn key={i} delay={(Math.min(i + 1, 3)) as 1 | 2 | 3}>
+              <p style={{ fontSize: 16, lineHeight: 1.75, color: 'var(--ink-2)', marginBottom: 20 }}>{p}</p>
+            </AnimateIn>
+          ))}
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="wrap" style={{ padding: '50px 32px 20px' }}>
+        <AnimateIn>
+          <div style={{ textAlign: 'center', marginBottom: 32 }}>
+            <span className="eyebrow" style={{ marginBottom: 12, display: 'inline-block' }}>Questions</span>
+            <h2 className="display" style={{ fontSize: 30 }}>{c.name} — frequently asked</h2>
+          </div>
+        </AnimateIn>
+        <CityFaqAccordion items={c.faq} />
+      </section>
+
+      {/* WE SHIP ACROSS CANADA */}
+      <section className="wrap" style={{ padding: '60px 32px 80px' }}>
+        <div className="card" style={{ padding: '40px 36px', background: 'var(--forest)', color: '#fff', border: 'none', textAlign: 'center' }}>
+          <h2 className="display" style={{ fontSize: 26, marginBottom: 8, color: '#fff' }}>We ship 7OH tablets across Canada</h2>
+          <p style={{ fontSize: 15, opacity: .85, maxWidth: 520, margin: '0 auto 22px' }}>
+            Fast, tracked delivery from our Canadian facility. Free shipping on orders over $300 CAD. Also serving:
+          </p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 22 }}>
+            {others.map(o => (
+              <Link key={o.slug} href={`/cities/${o.slug}`} style={{ background: 'rgba(255,255,255,.14)', color: '#fff', padding: '8px 16px', borderRadius: 'var(--r-pill)', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+                {o.name}
+              </Link>
+            ))}
+          </div>
+          <Link href="/shop" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Shop the catalog →</Link>
+        </div>
+      </section>
+    </div>
+  );
+}

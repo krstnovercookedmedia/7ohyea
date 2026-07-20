@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next';
 import { createServiceClient } from '@/lib/supabase';
 import { PRODUCTS } from '@/lib/products';
+import { CITY_SLUGS } from '@/lib/cities';
 
 const BASE = 'https://7ohyea.com';
 
@@ -72,5 +73,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: blogDates[slug] ?? new Date(),
   }));
 
-  return [...staticPages, ...productPages, ...blogPages];
+  const cityPages: MetadataRoute.Sitemap = CITY_SLUGS.map(slug => ({
+    url: `${BASE}/cities/${slug}`,
+    priority: 0.85,
+    changeFrequency: 'monthly' as const,
+    lastModified: now,
+  }));
+
+  return [...staticPages, ...productPages, ...blogPages, ...cityPages];
 }
