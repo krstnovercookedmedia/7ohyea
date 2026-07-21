@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
+import { createServiceClient } from '@/lib/supabase';
+import { normalizeEmail } from '@/lib/coupons';
 
 export async function POST(req: NextRequest) {
   try {
-    const { items, email, name, address, shipping, discount, attribution: bodyAttr } = await req.json();
+    const { items, email, name, address, shipping, discount, token, attribution: bodyAttr } = await req.json();
 
     // Merge the HttpOnly first-touch cookie (authoritative) over the client payload.
     let cookieAttr: Record<string, string> = {};
@@ -85,6 +87,15 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    if (discount?.code) {
+      try {
+        const sb = createServiceClient();
+        let uid: string | null = null;
+        let uemail: string = email || '';
+        if (token) { const { data: u } = await sb.auth.getUser(token); if (u?.user) { uid = u.user.id; uemail = u.user.email || uemail; } }
+        await sb.from('coupon_redemptions').insert({ code: String(discount.code).toUpperCase(), user_id: uid, email: uemail, norm_email: normalizeEmail(uemail), order_number: orderNumber });
+      } catch {}
+    }
     return NextResponse.json({ url: session.url, orderNumber });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';

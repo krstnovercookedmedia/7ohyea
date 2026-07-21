@@ -227,10 +227,11 @@ export default function CartPage() {
     if (!promoCode.trim()) return;
     setPromoLoading(true); setPromoError('');
     try {
+      const { data: { session: ps } } = await supabase.auth.getSession();
       const res = await fetch('/api/discount', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: promoCode, subtotal }),
+        body: JSON.stringify({ code: promoCode, subtotal, token: ps?.access_token }),
       });
       if (!res.ok) { setPromoError('Something went wrong — try again.'); return; }
       const data = await res.json();
@@ -269,6 +270,8 @@ export default function CartPage() {
     setSubmitting(true);
     let navigating = false;
     try {
+      const { data: { session: coSession } } = await supabase.auth.getSession();
+      const token = coSession?.access_token;
       if (form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') {
         const res = await fetch('/api/orders', {
           method: 'POST',
@@ -284,6 +287,7 @@ export default function CartPage() {
             attribution,
             discount_code: promoApplied?.code,
             discount_amount: discount,
+            token,
           }),
         });
         const data = await res.json();
@@ -311,6 +315,7 @@ export default function CartPage() {
             shipping,
             attribution,
             discount: promoApplied ? { id: promoApplied.id, code: promoApplied.code, savings: promoApplied.savings } : null,
+            token,
           }),
         });
         const data = await res.json();

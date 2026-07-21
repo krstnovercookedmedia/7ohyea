@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
+import { requirePerm } from '@/lib/admin-auth';
+import { normalizeEmail } from '@/lib/coupons';
 import { PRODUCTS } from '@/lib/products';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
@@ -64,6 +66,16 @@ export async function POST(req: NextRequest) {
 
     if (body.discount_code) {
       await supabase.rpc('increment_discount_uses', { code_val: body.discount_code });
+      let uid: string | null = null;
+      let uemail: string = body.email || '';
+      if (body.token) {
+        const { data: u } = await supabase.auth.getUser(body.token);
+        if (u?.user) { uid = u.user.id; uemail = u.user.email || uemail; }
+      }
+      await supabase.from('coupon_redemptions').insert({
+        code: String(body.discount_code).toUpperCase(),
+        user_id: uid, email: uemail, norm_email: normalizeEmail(uemail), order_number: orderNumber,
+      });
     }
 
     const enrichedItems = (body.items as { id: string; qty: number }[]).map(item => {
@@ -125,7 +137,8 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!requirePerm(req, 'orders')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const supabase = createServiceClient();
     const { data, error } = await supabase
@@ -142,6 +155,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  if (!requirePerm(req, 'orders')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const { id, payment_status, fulfillment_status, tracking_number, carrier } = await req.json();
     const supabase = createServiceClient();

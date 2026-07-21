@@ -1265,9 +1265,10 @@ function ContentSection() {
 interface DiscountCode {
   id: string; code: string; type: 'percent' | 'fixed'; value: number;
   active: boolean; max_uses: number | null; uses_count: number; expires_at: string | null; created_at: string;
+  login_required?: boolean; per_account_limit?: number | null;
 }
 
-const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, expires_at: null };
+const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, expires_at: null, login_required: true, per_account_limit: 1 };
 
 function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
@@ -1301,6 +1302,8 @@ function PromotionsSection() {
       active: form.active ?? true,
       max_uses: form.max_uses ? Number(form.max_uses) : null,
       expires_at: form.expires_at || null,
+      login_required: form.login_required !== false,
+      per_account_limit: form.login_required !== false ? 1 : null,
     };
     const res = await aFetch('/api/admin/discount-codes', { method: 'POST', body: JSON.stringify(payload) });
     const d = await res.json();
@@ -1351,6 +1354,10 @@ function PromotionsSection() {
                 style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }} />
             </label>
           </div>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, cursor: 'pointer', fontSize: 13.5 }}>
+            <input type="checkbox" checked={form.login_required !== false} onChange={e => setF('login_required', e.target.checked)} style={{ marginTop: 3 }} />
+            <span><strong>One-time use per account</strong> — customer must be signed in; blocks reuse even if they change their name or tweak their email.</span>
+          </label>
           <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
             <button className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Create code'}</button>
             <button className="btn btn-ghost btn-sm" onClick={() => { setShowForm(false); setForm(BLANK_CODE); }}>Cancel</button>
