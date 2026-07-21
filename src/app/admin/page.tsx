@@ -100,6 +100,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [convos, setConvos] = useState<ChatConvo[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [curConv, setCurConv] = useState<ChatConvoDetail | null>(null);
+  const [curOrders, setCurOrders] = useState<Array<{ order_number: string; total: number; payment_status: string; fulfillment_status: string; created_at: string }>>([]);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
@@ -169,6 +170,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
       const d = await aFetch(`/api/admin/chat?c=${encodeURIComponent(id)}`).then(r => r.json());
       if (Array.isArray(d.messages)) setMsgs(d.messages);
       if (d.conversation) setCurConv(d.conversation);
+      setCurOrders(Array.isArray(d.orders) ? d.orders : []);
     } catch {}
   };
 
@@ -361,6 +363,23 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
                     {curConv?.topic && <span style={{ fontSize: 11, background: 'var(--paper-2)', padding: '2px 8px', borderRadius: 6, color: 'var(--ink-2)' }}>🏷 {curConv.topic}</span>}
                     {curConv?.page && <span style={{ fontSize: 11, background: 'var(--paper-2)', padding: '2px 8px', borderRadius: 6, color: 'var(--ink-2)' }}>📍 {curConv.page}</span>}
                     {curConv?.context && <span style={{ fontSize: 11, background: 'var(--paper-2)', padding: '2px 8px', borderRadius: 6, color: 'var(--ink-2)' }}>🛒 {curConv.context}</span>}
+                  </div>
+                )}
+                {/* Linked order history (matched by email) */}
+                {curOrders.length > 0 && (
+                  <div style={{ marginTop: 8, background: 'var(--paper-2)', borderRadius: 8, padding: '8px 10px' }}>
+                    <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 5 }}>Order history · {curOrders.length}</div>
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      {curOrders.map(o => (
+                        <div key={o.order_number} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, flexWrap: 'wrap' }}>
+                          <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)' }}>{o.order_number}</span>
+                          <span style={{ fontWeight: 600 }}>${o.total.toFixed(2)}</span>
+                          <Badge s={o.payment_status} type="payment" />
+                          <Badge s={o.fulfillment_status} type="fulfillment" />
+                          <span style={{ color: 'var(--ink-4)' }}>{new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

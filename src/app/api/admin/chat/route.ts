@@ -16,7 +16,17 @@ export async function GET(req: NextRequest) {
       .eq('conversation_id', convId).order('created_at');
     await sb.from('chat_conversations').update({ admin_unread: 0 }).eq('id', convId);
     const { data: conversation } = await sb.from('chat_conversations').select('*').eq('id', convId).single();
-    return NextResponse.json({ conversation, messages: messages || [] });
+
+    // Order-linking: pull this visitor's order history by email (best-effort).
+    let orders: unknown[] = [];
+    if (conversation?.email) {
+      const { data: od } = await sb.from('orders')
+        .select('order_number, total, payment_status, fulfillment_status, created_at')
+        .eq('email', conversation.email)
+        .order('created_at', { ascending: false }).limit(5);
+      orders = od || [];
+    }
+    return NextResponse.json({ conversation, messages: messages || [], orders });
   }
 
   const { data } = await sb.from('chat_conversations')
