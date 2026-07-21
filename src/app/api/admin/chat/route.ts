@@ -20,8 +20,8 @@ export async function GET(req: NextRequest) {
   }
 
   const { data } = await sb.from('chat_conversations')
-    .select('id, name, email, status, admin_unread, last_message_at, last_admin_at')
-    .order('last_message_at', { ascending: false }).limit(100);
+    .select('id, name, email, topic, status, admin_unread, last_message_at, last_admin_at')
+    .order('last_message_at', { ascending: false }).limit(200);
   return NextResponse.json({ conversations: data || [] });
 }
 

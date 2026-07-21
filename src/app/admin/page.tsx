@@ -69,39 +69,57 @@ function Field({ label, value, onChange, textarea, placeholder }: { label: strin
 
 const CARRIERS = ['Canada Post', 'UPS', 'FedEx', 'Purolator', 'DHL', 'Other'];
 
-interface ChatConvo { id: string; name?: string; email?: string; status: string; admin_unread: number; last_message_at: string; }
-interface ChatMsg { id: string; sender: 'visitor' | 'admin'; body: string; created_at: string; }
+interface ChatConvo { id: string; name?: string; email?: string; topic?: string; status: string; admin_unread: number; last_message_at: string; }
+interface ChatConvoDetail extends ChatConvo { page?: string; context?: string; created_at?: string; }
+interface ChatMsg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: string; created_at: string; }
+
+const CANNED = [
+  { label: 'Shipping', text: 'We ship across Canada with tracked delivery — usually 1–4 business days depending on your province. Orders before 2 PM PT ship same day.' },
+  { label: 'Legality', text: '7-hydroxymitragynine is legal to buy and possess across Canada.' },
+  { label: 'Free shipping', text: 'Shipping is free on orders over $300 CAD.' },
+  { label: 'Payment', text: 'We accept Interac e-Transfer (and card where available). Payment instructions are shown at checkout.' },
+];
 
 const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
 
 function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [convos, setConvos] = useState<ChatConvo[]>([]);
   const [sel, setSel] = useState<string | null>(null);
+  const [curConv, setCurConv] = useState<ChatConvoDetail | null>(null);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
   const thread = useRef<HTMLDivElement>(null);
 
-  // Auto-reply settings (stored in site_content).
+  // Settings (stored in site_content).
   const [autoEnabled, setAutoEnabled] = useState(true);
   const [autoMsg, setAutoMsg] = useState('');
+  const [online, setOnline] = useState(false);
+  const [expectation, setExpectation] = useState('');
   const [autoSaved, setAutoSaved] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     aFetch('/api/admin/content').then(r => r.json()).then(d => {
       const c = d.content || {};
       setAutoEnabled(c['chat_autoreply_enabled'] !== '0');
       setAutoMsg(c['chat_autoreply_message'] || DEFAULT_AUTOREPLY);
+      setOnline(c['chat_online'] === '1');
+      setExpectation(c['chat_expectation'] || 'We typically reply within a few hours.');
     }).catch(() => setAutoMsg(DEFAULT_AUTOREPLY));
   }, []);
 
   const saveAuto = async () => {
     setAutoSaving(true);
     try {
-      await aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key: 'chat_autoreply_enabled', value: autoEnabled ? '1' : '0' }) });
-      await aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key: 'chat_autoreply_message', value: autoMsg.trim() }) });
+      const put = (key: string, value: string) => aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key, value }) });
+      await put('chat_autoreply_enabled', autoEnabled ? '1' : '0');
+      await put('chat_autoreply_message', autoMsg.trim());
+      await put('chat_online', online ? '1' : '0');
+      await put('chat_expectation', expectation.trim());
       setAutoSaved(true); setTimeout(() => setAutoSaved(false), 2000);
     } catch {}
     setAutoSaving(false);
@@ -122,6 +140,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
     try {
       const d = await aFetch(`/api/admin/chat?c=${encodeURIComponent(id)}`).then(r => r.json());
       if (Array.isArray(d.messages)) setMsgs(d.messages);
+      if (d.conversation) setCurConv(d.conversation);
     } catch {}
   };
 
@@ -157,60 +176,96 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const label = (c: ChatConvo) => c.name || c.email || 'Visitor';
   const when = (t: string) => new Date(t).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? convos.filter(c => [c.name, c.email, c.topic].filter(Boolean).some(v => v!.toLowerCase().includes(q)))
+    : convos;
+
+  // Basic analytics
+  const openCount = convos.filter(c => c.status !== 'closed').length;
+  const unanswered = convos.filter(c => (c.admin_unread || 0) > 0).length;
+  const topicCounts: Record<string, number> = {};
+  for (const c of convos) if (c.topic) topicCounts[c.topic] = (topicCounts[c.topic] || 0) + 1;
+  const topTopic = Object.entries(topicCounts).sort((a, b) => b[1] - a[1])[0];
+
+  const stat = (label: string, value: string | number) => (
+    <div className="card" style={{ padding: '12px 16px' }}>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>{label}</div>
+      <div className="display" style={{ fontSize: 22, fontWeight: 700, marginTop: 2 }}>{value}</div>
+    </div>
+  );
+
   return (
     <div>
-      <h2 style={{ fontSize: 20, marginBottom: 16 }}>Messages</h2>
-
-      {/* Auto-reply settings */}
-      <div className="card" style={{ padding: '18px 20px', marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: autoEnabled ? 12 : 0, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>Automatic first reply</div>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>Sent instantly when a visitor starts a new chat.</div>
-          </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
-            <input type="checkbox" checked={autoEnabled} onChange={e => setAutoEnabled(e.target.checked)} />
-            {autoEnabled ? 'On' : 'Off'}
-          </label>
-        </div>
-        {autoEnabled && (
-          <>
-            <textarea value={autoMsg} onChange={e => setAutoMsg(e.target.value)} rows={3}
-              placeholder={DEFAULT_AUTOREPLY}
-              style={{ width: '100%', padding: '10px 12px', fontSize: 13.5, fontFamily: 'inherit', lineHeight: 1.5, border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical' }} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-              <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
-                {autoSaving ? 'Saving…' : 'Save'}
-              </button>
-              {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
-            </div>
-          </>
-        )}
-        {!autoEnabled && (
-          <div style={{ marginTop: 12 }}>
-            <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
-              {autoSaving ? 'Saving…' : 'Save'}
-            </button>
-            {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)', marginLeft: 12 }}>✓ Saved</span>}
-          </div>
-        )}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 20 }}>Messages</h2>
+        <button className="btn btn-sm btn-ghost" onClick={() => setShowSettings(s => !s)} style={{ fontSize: 13 }}>
+          {showSettings ? 'Hide settings' : '⚙ Settings'}
+        </button>
       </div>
+
+      {/* Analytics */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12, marginBottom: 16 }}>
+        {stat('Conversations', convos.length)}
+        {stat('Open', openCount)}
+        {stat('Unanswered', unanswered)}
+        {stat('Top topic', topTopic ? `${topTopic[0]}` : '—')}
+      </div>
+
+      {/* Settings (collapsible) */}
+      {showSettings && (
+        <div className="card" style={{ padding: '18px 20px', marginBottom: 16, display: 'grid', gap: 16 }}>
+          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>Show as “Online” to visitors</div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>Turn on only when you can reply quickly. Off shows “Away” + the expectation below.</div>
+            </div>
+            <input type="checkbox" checked={online} onChange={e => setOnline(e.target.checked)} />
+          </label>
+          <div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 6 }}>“Away” expectation line</div>
+            <input value={expectation} onChange={e => setExpectation(e.target.value)} placeholder="We typically reply within a few hours."
+              style={{ width: '100%', padding: '9px 12px', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>Automatic first reply</div>
+            <input type="checkbox" checked={autoEnabled} onChange={e => setAutoEnabled(e.target.checked)} />
+          </label>
+          {autoEnabled && (
+            <textarea value={autoMsg} onChange={e => setAutoMsg(e.target.value)} rows={3} placeholder={DEFAULT_AUTOREPLY}
+              style={{ width: '100%', padding: '10px 12px', fontSize: 13.5, fontFamily: 'inherit', lineHeight: 1.5, border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical', marginTop: -4 }} />
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
+              {autoSaving ? 'Saving…' : 'Save settings'}
+            </button>
+            {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
+          </div>
+        </div>
+      )}
 
       <div className="card" style={{ display: 'grid', gridTemplateColumns: '300px 1fr', minHeight: 520, overflow: 'hidden', padding: 0 }}>
         {/* Conversation list */}
         <div style={{ borderRight: '1px solid var(--line)', overflowY: 'auto', maxHeight: 620 }}>
+          <div style={{ padding: 10, borderBottom: '1px solid var(--line-2)', position: 'sticky', top: 0, background: 'var(--card)', zIndex: 1 }}>
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, topic…"
+              style={{ width: '100%', padding: '8px 11px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
+          </div>
           {loading && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>Loading…</div>}
-          {!loading && convos.length === 0 && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>No messages yet.</div>}
-          {convos.map(c => (
+          {!loading && filtered.length === 0 && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>{convos.length ? 'No matches.' : 'No messages yet.'}</div>}
+          {filtered.map(c => (
             <button key={c.id} onClick={() => setSel(c.id)} style={{
-              display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: sel === c.id ? 'var(--paper-2)' : 'none',
+              display: 'block', width: '100%', textAlign: 'left', padding: '13px 16px', background: sel === c.id ? 'var(--paper-2)' : 'none',
               border: 'none', borderBottom: '1px solid var(--line-2)', cursor: 'pointer',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(c)}</span>
                 {c.admin_unread > 0 && <span style={{ flexShrink: 0, background: 'var(--forest)', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 10, padding: '1px 7px' }}>{c.admin_unread}</span>}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 3 }}>{when(c.last_message_at)}{c.status === 'closed' ? ' · closed' : ''}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                {c.topic && <span style={{ fontSize: 10.5, fontWeight: 600, background: 'var(--paper-2)', color: 'var(--ink-2)', padding: '1px 7px', borderRadius: 6 }}>{c.topic}</span>}
+                <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{when(c.last_message_at)}{c.status === 'closed' ? ' · closed' : ''}</span>
+              </div>
             </button>
           ))}
         </div>
@@ -220,25 +275,48 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
           {!current && <div style={{ margin: 'auto', color: 'var(--ink-3)', fontSize: 14 }}>Select a conversation.</div>}
           {current && (
             <>
-              <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{label(current)}</div>
-                  {current.email && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{current.email}</div>}
+              <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--line)' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{label(current)}</div>
+                    {current.email && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{current.email}</div>}
+                  </div>
+                  <button className="btn btn-sm btn-ghost" onClick={() => setStatus(current.id, current.status === 'closed' ? 'open' : 'closed')} style={{ fontSize: 12, flexShrink: 0 }}>
+                    {current.status === 'closed' ? 'Reopen' : 'Close'}
+                  </button>
                 </div>
-                <button className="btn btn-sm btn-ghost" onClick={() => setStatus(current.id, current.status === 'closed' ? 'open' : 'closed')} style={{ fontSize: 12, flexShrink: 0 }}>
-                  {current.status === 'closed' ? 'Reopen' : 'Close'}
-                </button>
+                {/* Handoff context */}
+                {(curConv?.topic || curConv?.page || curConv?.context) && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    {curConv?.topic && <span style={{ fontSize: 11, background: 'var(--paper-2)', padding: '2px 8px', borderRadius: 6, color: 'var(--ink-2)' }}>🏷 {curConv.topic}</span>}
+                    {curConv?.page && <span style={{ fontSize: 11, background: 'var(--paper-2)', padding: '2px 8px', borderRadius: 6, color: 'var(--ink-2)' }}>📍 {curConv.page}</span>}
+                    {curConv?.context && <span style={{ fontSize: 11, background: 'var(--paper-2)', padding: '2px 8px', borderRadius: 6, color: 'var(--ink-2)' }}>🛒 {curConv.context}</span>}
+                  </div>
+                )}
               </div>
               <div ref={thread} style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--paper)' }}>
-                {msgs.map(m => (
-                  <div key={m.id} style={{ alignSelf: m.sender === 'admin' ? 'flex-end' : 'flex-start', maxWidth: '78%' }}>
-                    <div style={{
-                      padding: '9px 13px', borderRadius: 14, fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                      background: m.sender === 'admin' ? 'var(--forest)' : '#fff', color: m.sender === 'admin' ? '#fff' : 'var(--ink)',
-                      border: m.sender === 'admin' ? 'none' : '1px solid var(--line)',
-                    }}>{m.body}</div>
-                    <div style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 3, textAlign: m.sender === 'admin' ? 'right' : 'left' }}>{when(m.created_at)}</div>
-                  </div>
+                {msgs.map(m => {
+                  const mine = m.sender === 'admin' || m.sender === 'auto';
+                  return (
+                    <div key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '78%' }}>
+                      <div style={{
+                        padding: '9px 13px', borderRadius: 14, fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                        background: m.sender === 'admin' ? 'var(--forest)' : m.sender === 'auto' ? 'var(--paper-2)' : '#fff',
+                        color: m.sender === 'admin' ? '#fff' : 'var(--ink)',
+                        border: m.sender === 'visitor' ? '1px solid var(--line)' : m.sender === 'auto' ? '1px solid var(--line-2)' : 'none',
+                      }}>{m.body}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 3, textAlign: mine ? 'right' : 'left' }}>{m.sender === 'auto' ? 'Auto-reply · ' : ''}{when(m.created_at)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              {/* Canned replies */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 12px 0' }}>
+                {CANNED.map(c => (
+                  <button key={c.label} onClick={() => setReply(r => (r ? r + '\n' : '') + c.text)}
+                    style={{ fontSize: 11.5, fontWeight: 600, background: 'var(--paper-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', padding: '4px 10px', borderRadius: 999, cursor: 'pointer' }}>
+                    + {c.label}
+                  </button>
                 ))}
               </div>
               <div style={{ borderTop: '1px solid var(--line)', padding: 12, display: 'flex', gap: 8, alignItems: 'flex-end' }}>

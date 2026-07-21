@@ -677,3 +677,7 @@ body::after {
 @media (max-width: 640px) {
   .product-card-featured { grid-column: span 1; }
 }
+
+/* Live chat widget */
+@keyframes chatPanelIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes chatDot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }

@@ -16,7 +16,7 @@ function escapeHtml(s: string): string {
 // POST — start a conversation and/or send a visitor message.
 export async function POST(req: NextRequest) {
   try {
-    const { conversationId, token, body, email, name } = await req.json();
+    const { conversationId, token, body, email, name, topic, page, context } = await req.json();
     const text = String(body || '').trim();
     if (!text) return NextResponse.json({ error: 'Empty message' }, { status: 400 });
     if (text.length > 2000) return NextResponse.json({ error: 'Message too long' }, { status: 400 });
@@ -33,7 +33,13 @@ export async function POST(req: NextRequest) {
       conv = data;
     } else {
       const { data, error } = await sb.from('chat_conversations')
-        .insert({ visitor_token: token, email: email || null, name: name || null })
+        .insert({
+          visitor_token: token,
+          email: email || null, name: name || null,
+          topic: topic || null,
+          page: (page || '').toString().slice(0, 200) || null,
+          context: (context || '').toString().slice(0, 500) || null,
+        })
         .select().single();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       conv = data; convId = data.id as string; isNew = true;
@@ -83,7 +89,7 @@ export async function POST(req: NextRequest) {
       const enabled = map['chat_autoreply_enabled'] !== '0'; // default on
       const autoMsg = (map['chat_autoreply_message'] || DEFAULT_AUTOREPLY).trim();
       if (enabled && autoMsg) {
-        await sb.from('chat_messages').insert({ conversation_id: convId, sender: 'admin', body: autoMsg });
+        await sb.from('chat_messages').insert({ conversation_id: convId, sender: 'auto', body: autoMsg });
       }
     }
 
