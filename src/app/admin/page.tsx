@@ -1116,7 +1116,7 @@ export default function AdminPage() {
       <div style={{ background: 'var(--forest-darker)', color: 'var(--paper)', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
         <div className="wrap" style={{ padding: '14px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span className="display" style={{ fontSize: 17, fontWeight: 700 }}>
-            <span style={{ color: '#7fb89a' }}>7OH</span>YEA
+            <span style={{ color: '#e0526a' }}>7OH</span>YEA
             <span style={{ color: 'var(--sage)', fontWeight: 400, fontSize: 13, marginLeft: 8 }}>Admin</span>
           </span>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -1133,7 +1133,7 @@ export default function AdminPage() {
             <button key={t.id} onClick={() => setTab(t.id)} style={{
               padding: '12px 18px', fontSize: 14, fontWeight: 500, background: 'none', border: 'none',
               color: tab === t.id ? '#fff' : 'rgba(255,255,255,.5)',
-              borderBottom: tab === t.id ? '2px solid #7fb89a' : '2px solid transparent',
+              borderBottom: tab === t.id ? '2px solid #e0526a' : '2px solid transparent',
               marginBottom: -1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
             }}>
               {t.label}
