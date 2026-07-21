@@ -1567,50 +1567,46 @@ export default function AdminPage() {
   ];
 
   return (
-    <div style={{ background: 'var(--paper-2)', minHeight: '100vh' }}>
-      {/* Header */}
-      <div style={{ background: 'var(--forest-darker)', color: 'var(--paper)', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
-        <div className="wrap" style={{ padding: '14px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span className="display" style={{ fontSize: 17, fontWeight: 700 }}>
+    <div className="admin-shell">
+      {/* Sidebar */}
+      <aside className="admin-side">
+        <div className="admin-brand">
+          <span className="display" style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>
             <span style={{ color: '#e0526a' }}>7OH</span>YEA
-            <span style={{ color: 'var(--sage)', fontWeight: 400, fontSize: 13, marginLeft: 8 }}>Admin</span>
           </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13 }}>View site ↗</a>
-            <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13 }}
-              onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); } catch {} setAuthed(false); }}>
-              Sign out
-            </button>
-          </div>
+          <div style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>Admin</div>
         </div>
-        {/* Tab nav */}
-        <div className="wrap" style={{ padding: '0 32px', display: 'flex', gap: 2 }}>
+        <nav className="admin-nav">
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{
-              padding: '12px 18px', fontSize: 14, fontWeight: 500, background: 'none', border: 'none',
-              color: tab === t.id ? '#fff' : 'rgba(255,255,255,.5)',
-              borderBottom: tab === t.id ? '2px solid #e0526a' : '2px solid transparent',
-              marginBottom: -1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-            }}>
-              {t.label}
-              {t.badge ? <span style={{ background: 'var(--warn)', color: '#fff', borderRadius: 99, fontSize: 10, padding: '2px 6px', fontWeight: 700 }}>{t.badge}</span> : null}
+            <button key={t.id} onClick={() => setTab(t.id)} className={`admin-nav-btn${tab === t.id ? ' active' : ''}`}>
+              <span>{t.label}</span>
+              {t.badge ? <span style={{ background: 'var(--forest)', color: '#fff', borderRadius: 99, fontSize: 10, padding: '2px 7px', fontWeight: 700 }}>{t.badge}</span> : null}
             </button>
           ))}
+        </nav>
+        <div className="admin-foot">
+          <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}>View site ↗</a>
+          <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}
+            onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); } catch {} setAuthed(false); }}>
+            Sign out
+          </button>
         </div>
-      </div>
+      </aside>
 
       {/* Content */}
-      <div className="wrap" style={{ padding: '32px 32px 80px' }}>
-        {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
-        {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
-        {tab === 'messages'   && <MessagesSection onUnread={setChatUnread} />}
-        {tab === 'customers'  && <CustomersSection />}
-        {tab === 'products'   && <ProductsSection />}
-        {tab === 'promotions' && <PromotionsSection />}
-        {tab === 'reviews'    && <ReviewsSection />}
-        {tab === 'blog'       && <BlogSection />}
-        {tab === 'content'    && <ContentSection />}
-      </div>
+      <main className="admin-main">
+        <div className="admin-content">
+          {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
+          {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
+          {tab === 'messages'   && <MessagesSection onUnread={setChatUnread} />}
+          {tab === 'customers'  && <CustomersSection />}
+          {tab === 'products'   && <ProductsSection />}
+          {tab === 'promotions' && <PromotionsSection />}
+          {tab === 'reviews'    && <ReviewsSection />}
+          {tab === 'blog'       && <BlogSection />}
+          {tab === 'content'    && <ContentSection />}
+        </div>
+      </main>
     </div>
   );
 }
