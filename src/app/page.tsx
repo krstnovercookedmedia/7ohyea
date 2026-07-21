@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import ProductCard from '@/components/ProductCard';
+import BuyItAgain from '@/components/BuyItAgain';
 import AnimateIn from '@/components/AnimateIn';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
@@ -257,6 +258,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* BUY IT AGAIN — only renders for signed-in customers with past orders */}
+      <BuyItAgain />
 
       {/* FEATURED PRODUCTS — the core of the page, straight after the hero */}
       <section className="wrap" style={{ paddingTop: 60, paddingBottom: 30 }}>
