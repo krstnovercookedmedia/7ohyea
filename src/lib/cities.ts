@@ -48,7 +48,7 @@ export const CITIES: CityContent[] = [
     "faq": [
       {
         "q": "How long does shipping take to Vancouver?",
-        "a": "Vancouver and Lower Mainland orders typically arrive in 2-3 business days with full tracking. Title: Buy 7OH Tablets in Vancouver | Lab-Tested, Canadian-Owned | 7OHYea • Description: Premium 7OH tablets shipped fast to Vancouver & the Lower Mainland. Lab-tested purity, no customs. Order from Canada's trusted 7OH source. • Slug: /cities/vancouver • H1: Buy 7OH Tablets in Vancouver • Keywords: 7OH tablets Vancouver, buy 7OH Vancouver, 7-hydroxymitragynine Vancouver, 7OH BC •"
+        "a": "Vancouver and Lower Mainland orders typically arrive in 2-3 business days with full tracking."
       },
       {
         "q": "Is 7OH legal in British Columbia?",
@@ -76,7 +76,7 @@ export const CITIES: CityContent[] = [
     "faq": [
       {
         "q": "How fast is shipping to Montreal?",
-        "a": "Montreal orders typically arrive in 2-3 business days via tracked shipping. Title: Buy 7OH Tablets in Montreal | Livraison Rapide au Canada | 7OHYea • Description: Order premium 7OH tablets in Montreal. Lab-tested, Canadian-owned, fast domestic shipping. No customs delays. Shop . • 7OHYea.ca Slug: /cities/montreal • H1: Buy 7OH Tablets in Montreal • Keywords: 7OH tablets Montreal, buy 7OH Montreal, 7-hydroxymitragynine Montreal, acheter 7OH Montreal •"
+        "a": "Montreal orders typically arrive in 2-3 business days via tracked shipping."
       },
       {
         "q": "Is 7OH legal in Quebec?",
@@ -115,7 +115,7 @@ export const CITIES: CityContent[] = [
         "a": "Yes! We ship to all Alberta addresses. Edmonton customers can expect similar delivery times."
       },
       {
-        "q": "What payment methods do you accept? Title: Buy 7OH Tablets in Calgary | Fast Alberta Shipping | 7OHYea • Description: Premium 7OH tablets delivered fast to Calgary. Lab-tested, Canadian-owned, no customs. Alberta's trusted 7-hydroxymitragynine source. • Slug: /cities/calgary • H1: Buy 7OH Tablets in Calgary • Keywords: 7OH tablets Calgary, buy 7OH Calgary, 7-hydroxymitragynine Alberta, 7OH Calgary •",
+        "q": "What payment methods do you accept?",
         "a": "We accept e-transfer and major payment methods. All transactions are in Canadian dollars."
       }
     ]
@@ -276,7 +276,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Do you ship to other Maritime provinces?",
-        "a": "Yes! We ship to all of New Brunswick, PEI, Nova Scotia, and Newfoundland & Labrador. Title: Buy 7OH Tablets in Halifax | Atlantic Canada's 7OH Source | 7OHYea • Description: Premium 7OH tablets shipped to Halifax & Atlantic Canada. Lab-tested purity, domestic shipping, no customs. Order from . • 7OHYea.ca Slug: /cities/halifax • H1: Buy 7OH Tablets in Halifax • Keywords: 7OH tablets Halifax, buy 7OH Halifax, 7-hydroxymitragynine Nova Scotia, 7OH Atlantic Canada •"
+        "a": "Yes! We ship to all of New Brunswick, PEI, Nova Scotia, and Newfoundland & Labrador."
       },
       {
         "q": "Is 7OH legal in Nova Scotia?",
@@ -312,7 +312,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "How is this different from what I'd find at a head shop?",
-        "a": "Our products are independently lab-tested with published COAs. We guarantee potency, purity, and exact dosing, which no head shop product can match. Title: Buy 7OH Tablets in London, Ontario | Fast Shipping | 7OHYea • Description: Premium 7OH tablets shipped fast to London, ON. Lab-tested, Canadian-owned. 1-2 day Ontario delivery. Shop . • 7OHYea.ca Slug: /cities/london • H1: Buy 7OH Tablets in London, Ontario • Keywords: 7OH tablets London Ontario, buy 7OH London ON, 7-hydroxymitragynine London, 7OH southwestern Ontario •"
+        "a": "Our products are independently lab-tested with published COAs. We guarantee potency, purity, and exact dosing, which no head shop product can match."
       }
     ]
   },
