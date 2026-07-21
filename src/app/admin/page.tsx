@@ -17,7 +17,7 @@ interface Order {
 
 interface DbProduct {
   id: string; name: string; sub: string; cat: string; strength: string; tone: string;
-  price: number; compare_at?: number; count: string; mg: string; purity: string; form: string;
+  price: number; cost?: number; compare_at?: number; count: string; mg: string; purity: string; form: string;
   rating: number; reviews: number; badge?: string; blurb: string; use_note: string;
   serving: string; img?: string; active: boolean; sort_order: number; stock?: number;
 }
@@ -100,6 +100,105 @@ function Collapsible({ title, subtitle, badge, defaultOpen, children }: { title:
         <span style={{ transform: o ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: 'var(--ink-3)', fontSize: 12, flexShrink: 0 }}>▼</span>
       </button>
       {o && <div style={{ padding: '0 15px 15px' }}>{children}</div>}
+    </div>
+  );
+}
+
+interface ReportBucket { key: string; label: string; revenue: number; profit: number; orders: number; }
+interface ReportTotals { revenue: number; profit: number; orders: number; }
+interface ReportData { period: string; costsSet: boolean; series: ReportBucket[]; today: ReportTotals; week: ReportTotals; month: ReportTotals; }
+
+function ReportsSection() {
+  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
+  const [data, setData] = useState<ReportData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    aFetch(`/api/admin/reports?period=${period}`).then(r => r.json()).then(d => { if (!d.error) setData(d); }).catch(() => {}).finally(() => setLoading(false));
+  }, [period]);
+
+  const money = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
+  const maxRev = Math.max(1, ...(data?.series || []).map(s => s.revenue));
+  const periodLabel = period === 'day' ? 'Daily (30 days)' : period === 'week' ? 'Weekly (12 weeks)' : 'Monthly (12 months)';
+  const cards = [{ label: 'Today', v: data?.today }, { label: 'This week', v: data?.week }, { label: 'This month', v: data?.month }];
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 20 }}>Reports</h2>
+        <div style={{ display: 'flex', gap: 4, background: 'var(--paper-2)', padding: 4, borderRadius: 10 }}>
+          {(['day', 'week', 'month'] as const).map(p => (
+            <button key={p} onClick={() => setPeriod(p)} style={{ fontSize: 13, fontWeight: 600, padding: '6px 14px', borderRadius: 7, border: 'none', cursor: 'pointer', background: period === p ? 'var(--card)' : 'transparent', color: period === p ? 'var(--ink)' : 'var(--ink-3)', boxShadow: period === p ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
+              {p === 'day' ? 'Daily' : p === 'week' ? 'Weekly' : 'Monthly'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary: today / week / month */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 20 }}>
+        {cards.map(({ label, v }) => (
+          <div key={label} className="card" style={{ padding: '16px 20px' }}>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{label}</div>
+            <div className="display" style={{ fontSize: 26, fontWeight: 800, marginTop: 6 }}>{v ? money(v.revenue) : '—'}</div>
+            <div style={{ fontSize: 13, marginTop: 4 }}>
+              <span style={{ color: '#1f9d55', fontWeight: 600 }}>{v ? `${money(v.profit)} profit` : ''}</span>
+              <span style={{ color: 'var(--ink-3)' }}>{v ? ` · ${v.orders} orders` : ''}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {data && !data.costsSet && (
+        <div className="card" style={{ padding: '12px 16px', marginBottom: 16, fontSize: 13, color: 'var(--ink-2)' }}>
+          💡 Profit currently equals revenue because product costs aren’t set. Go to <strong>Products</strong> → edit each product → fill the <strong>Cost</strong> field for real profit.
+        </div>
+      )}
+
+      {/* Chart */}
+      <div className="card" style={{ padding: '20px 22px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700 }}>Revenue &amp; profit — {periodLabel}</h3>
+          <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--ink-3)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--forest)' }} /> Revenue</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: '#1f9d55' }} /> Profit</span>
+          </div>
+        </div>
+        {loading && <div style={{ padding: 20, color: 'var(--ink-3)', fontSize: 13 }}>Loading…</div>}
+        {!loading && (!data || data.series.length === 0) && <div style={{ padding: 20, color: 'var(--ink-3)', fontSize: 13 }}>No paid orders in this range yet.</div>}
+        {!loading && data && data.series.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 200, overflowX: 'auto', paddingBottom: 20 }}>
+            {data.series.map(s => (
+              <div key={s.key} title={`${s.label}: ${money(s.revenue)} revenue · ${money(s.profit)} profit · ${s.orders} orders`}
+                style={{ flex: '1 0 24px', minWidth: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                <div style={{ width: '100%', height: 160, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 2 }}>
+                  <div style={{ width: '42%', background: 'var(--forest)', borderRadius: '3px 3px 0 0', height: `${(s.revenue / maxRev) * 100}%`, minHeight: s.revenue > 0 ? 2 : 0 }} />
+                  <div style={{ width: '42%', background: '#1f9d55', borderRadius: '3px 3px 0 0', height: `${(Math.max(0, s.profit) / maxRev) * 100}%`, minHeight: s.profit > 0 ? 2 : 0 }} />
+                </div>
+                <span style={{ fontSize: 9.5, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{s.label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Table */}
+      {data && data.series.length > 0 && (
+        <div className="card" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.7fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
+            <span>Period</span><span>Revenue</span><span>Profit</span><span>Orders</span>
+          </div>
+          {[...data.series].reverse().map(s => (
+            <div key={s.key} style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.7fr', padding: '11px 20px', borderTop: '1px solid var(--line-2)', fontSize: 13 }}>
+              <span>{s.label}</span>
+              <span style={{ fontWeight: 600 }}>{money(s.revenue)}</span>
+              <span style={{ color: '#1f9d55', fontWeight: 600 }}>{money(s.profit)}</span>
+              <span style={{ color: 'var(--ink-3)' }}>{s.orders}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -757,7 +856,7 @@ function ProductsSection() {
     if (!editing) return;
     setSaving(true);
     try {
-      const payload = { ...editing, price: Number(editing.price), compare_at: editing.compare_at ? Number(editing.compare_at) : null, sort_order: Number(editing.sort_order) || 0 };
+      const payload = { ...editing, price: Number(editing.price), cost: editing.cost !== undefined && editing.cost !== null && String(editing.cost) !== '' ? Number(editing.cost) : 0, compare_at: editing.compare_at ? Number(editing.compare_at) : null, sort_order: Number(editing.sort_order) || 0 };
       const res = await aFetch('/api/admin/products', { method: isNew ? 'POST' : 'PATCH', body: JSON.stringify(payload) });
       const d = await res.json();
       if (d.error) { setNotice('Error: ' + d.error); } else { setNotice('Saved!'); setEditing(null); setIsNew(false); await load(); }
@@ -794,6 +893,7 @@ function ProductsSection() {
           <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength · flavored" />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
             <Field label="Price (CAD)" value={String(editing.price || '')} onChange={v => set('price', v)} placeholder="6.00" />
+            <Field label="Cost — your cost (for profit)" value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''} onChange={v => set('cost', v === '' ? undefined : Number(v))} placeholder="2.50" />
             <Field label="Compare-at price (blank = hide)" value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || undefined)} placeholder="7.00" />
             <Field label="Stock qty (blank = unlimited)" value={editing.stock !== undefined && editing.stock !== null ? String(editing.stock) : ''} onChange={v => set('stock', v === '' ? undefined : Number(v))} placeholder="e.g. 50" />
           </div>
@@ -1350,7 +1450,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews' | 'reports';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -1627,6 +1727,7 @@ export default function AdminPage() {
     { id: 'reviews',    label: 'Reviews' },
     { id: 'blog',       label: 'Blog' },
     { id: 'content',    label: 'Page content' },
+    { id: 'reports',    label: 'Reports' },
   ];
 
   return (
@@ -1668,6 +1769,7 @@ export default function AdminPage() {
           {tab === 'reviews'    && <ReviewsSection />}
           {tab === 'blog'       && <BlogSection />}
           {tab === 'content'    && <ContentSection />}
+          {tab === 'reports'    && <ReportsSection />}
         </div>
       </main>
     </div>
