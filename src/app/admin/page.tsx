@@ -124,6 +124,32 @@ function ReportsSection() {
 
   const money = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
   const maxRev = Math.max(1, ...(data?.series || []).map(s => s.revenue));
+
+  function exportCsv() {
+    if (!data) return;
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rangeLabel = data.custom && from && to ? `${from} to ${to}` : periodLabel;
+    const num = (n: number) => n.toFixed(2);
+    const lines: string[] = [];
+    lines.push('7OHYEA Sales Report');
+    lines.push(`Range,${esc(rangeLabel)}`);
+    lines.push('');
+    lines.push(['Period', 'Revenue', 'Profit', 'Orders'].join(','));
+    for (const s of data.series) lines.push([esc(s.label), num(s.revenue), num(s.profit), s.orders].join(','));
+    lines.push('');
+    lines.push(['By source', 'Revenue', 'Profit', 'Orders'].join(','));
+    for (const r of data.bySource) lines.push([esc(r.name), num(r.revenue), num(r.profit), r.orders].join(','));
+    lines.push('');
+    lines.push(['By location', 'Revenue', 'Profit', 'Orders'].join(','));
+    for (const r of data.byPlace) lines.push([esc(r.name), num(r.revenue), num(r.profit), r.orders].join(','));
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `7ohyea-report-${data.custom && from ? `${from}_${to}` : period}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   const periodLabel = period === 'day' ? 'Daily (30 days)' : period === 'week' ? 'Weekly (12 weeks)' : 'Monthly (12 months)';
   const cards = [{ label: 'Today', v: data?.today }, { label: 'This week', v: data?.week }, { label: 'This month', v: data?.month }];
 
@@ -148,6 +174,7 @@ function ReportsSection() {
         <input type="date" value={to} onChange={e => setTo(e.target.value)} style={{ padding: '7px 10px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)' }} />
         {(from || to) && <button className="btn btn-sm btn-ghost" onClick={() => { setFrom(''); setTo(''); }} style={{ fontSize: 12 }}>Clear</button>}
         {data?.custom && <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>· Range: <strong style={{ color: 'var(--ink)' }}>${Math.round(data.rangeTotal.revenue).toLocaleString('en-CA')}</strong> rev · <strong style={{ color: '#1f9d55' }}>${Math.round(data.rangeTotal.profit).toLocaleString('en-CA')}</strong> profit · {data.rangeTotal.orders} orders</span>}
+        <button className="btn btn-sm" onClick={exportCsv} disabled={!data} style={{ marginLeft: 'auto', background: 'var(--forest)', color: '#fff', fontSize: 12.5 }}>↓ Export CSV</button>
       </div>
 
       {/* Summary: today / week / month */}
