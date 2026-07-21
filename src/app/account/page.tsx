@@ -71,8 +71,26 @@ function OrdersSection({ user }: { user: User }) {
     </div>
   );
 
+  const last = orders[0];
+  const lastNames = last.items.map(i => PRODUCTS.find(p => p.id === i.id)?.name).filter(Boolean) as string[];
+  const lastSummary = lastNames.length
+    ? lastNames.slice(0, 2).join(', ') + (lastNames.length > 2 ? ` +${lastNames.length - 2} more` : '')
+    : '';
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* One-tap reorder of the most recent order */}
+      {lastNames.length > 0 && (
+        <div className="card" style={{ padding: '18px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', background: 'var(--forest)', color: '#fff', border: 'none' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 2 }}>Order again in one tap</div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Reorder your last order — {lastSummary}</div>
+          </div>
+          <button className="btn btn-sm" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700, flexShrink: 0 }} onClick={() => handleReorder(last)} disabled={reordering === last.id}>
+            {reordering === last.id ? 'Adding…' : '↻ Reorder last order'}
+          </button>
+        </div>
+      )}
       {orders.map(order => {
         const orderProducts = order.items
           .map(item => ({ ...item, product: PRODUCTS.find(p => p.id === item.id) }))
