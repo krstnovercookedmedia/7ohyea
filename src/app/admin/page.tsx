@@ -76,6 +76,24 @@ interface ChatMsg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: stri
 
 const EDIT_INP = { width: '100%', padding: '9px 12px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--card)', color: 'var(--ink)' } as const;
 
+function Collapsible({ title, subtitle, badge, defaultOpen, children }: { title: string; subtitle?: string; badge?: number; defaultOpen?: boolean; children: React.ReactNode }) {
+  const [o, setO] = useState(!!defaultOpen);
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 12, overflow: 'hidden', background: 'var(--card)' }}>
+      <button onClick={() => setO(v => !v)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '13px 15px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+        <span>
+          <span style={{ fontWeight: 600, fontSize: 14, display: 'block' }}>
+            {title}{badge !== undefined && <span style={{ marginLeft: 7, fontSize: 11, fontWeight: 700, color: 'var(--ink-3)' }}>{badge}</span>}
+          </span>
+          {subtitle && <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{subtitle}</span>}
+        </span>
+        <span style={{ transform: o ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: 'var(--ink-3)', fontSize: 12, flexShrink: 0 }}>▼</span>
+      </button>
+      {o && <div style={{ padding: '0 15px 15px' }}>{children}</div>}
+    </div>
+  );
+}
+
 const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
 
 function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
@@ -222,72 +240,76 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
         {stat('Top topic', topTopic ? `${topTopic[0]}` : '—')}
       </div>
 
-      {/* Settings (collapsible) */}
+      {/* Settings modal */}
       {showSettings && (
-        <div className="card" style={{ padding: '18px 20px', marginBottom: 16, display: 'grid', gap: 16 }}>
-          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}>
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>Show as “Online” to visitors</div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>Turn on only when you can reply quickly. Off shows “Away” + the expectation below.</div>
+        <div onClick={() => setShowSettings(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 200, padding: 20 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', borderRadius: 16, width: 'min(580px, 100%)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: 'var(--sh-3)' }}>
+            <div style={{ padding: '15px 20px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>Chat settings</div>
+              <button onClick={() => setShowSettings(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'var(--ink-3)', lineHeight: 1 }}>×</button>
             </div>
-            <input type="checkbox" checked={online} onChange={e => setOnline(e.target.checked)} />
-          </label>
-          <div>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 6 }}>“Away” expectation line</div>
-            <input value={expectation} onChange={e => setExpectation(e.target.value)} placeholder="We typically reply within a few hours."
-              style={{ width: '100%', padding: '9px 12px', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
-          </div>
-          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>Automatic first reply</div>
-            <input type="checkbox" checked={autoEnabled} onChange={e => setAutoEnabled(e.target.checked)} />
-          </label>
-          {autoEnabled && (
-            <textarea value={autoMsg} onChange={e => setAutoMsg(e.target.value)} rows={3} placeholder={DEFAULT_AUTOREPLY}
-              style={{ width: '100%', padding: '10px 12px', fontSize: 13.5, fontFamily: 'inherit', lineHeight: 1.5, border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical', marginTop: -4 }} />
-          )}
-          {/* FAQ editor */}
-          <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 16 }}>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>Quick FAQ answers</div>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '2px 0 12px' }}>Tappable questions in the chat — visitors get the answer instantly. Keep questions short.</div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {faqs.map((f, i) => (
-                <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, background: 'var(--paper)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Question {i + 1}</span>
-                    <button onClick={() => removeFaq(i)} title="Remove" style={{ background: 'none', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
-                  </div>
-                  <input value={f.q} onChange={e => updateFaq(i, 'q', e.target.value)} placeholder="Question (e.g. Shipping times?)" style={EDIT_INP} />
-                  <textarea value={f.a} onChange={e => updateFaq(i, 'a', e.target.value)} rows={2} placeholder="Answer shown when tapped" style={{ ...EDIT_INP, marginTop: 8, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} />
-                </div>
-              ))}
-            </div>
-            <button onClick={addFaq} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add question</button>
-          </div>
 
-          {/* Canned replies editor */}
-          <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 16 }}>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>Saved replies</div>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '2px 0 12px' }}>One-click replies you can drop into a conversation. The label is the button text.</div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {canned.map((c, i) => (
-                <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, background: 'var(--paper)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Reply {i + 1}</span>
-                    <button onClick={() => removeCanned(i)} title="Remove" style={{ background: 'none', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
-                  </div>
-                  <input value={c.label} onChange={e => updateCanned(i, 'label', e.target.value)} placeholder="Button label (e.g. Shipping)" style={EDIT_INP} />
-                  <textarea value={c.text} onChange={e => updateCanned(i, 'text', e.target.value)} rows={2} placeholder="Reply text" style={{ ...EDIT_INP, marginTop: 8, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} />
-                </div>
-              ))}
-            </div>
-            <button onClick={addCanned} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add reply</button>
-          </div>
+            <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'grid', gap: 10, background: 'var(--paper-2)' }}>
+              <Collapsible title="Availability" subtitle="Online / away status shown to visitors" defaultOpen>
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', marginBottom: 12 }}>
+                  <span style={{ fontSize: 13.5 }}>Show as “Online” to visitors</span>
+                  <input type="checkbox" checked={online} onChange={e => setOnline(e.target.checked)} />
+                </label>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 6 }}>“Away” expectation line</div>
+                <input value={expectation} onChange={e => setExpectation(e.target.value)} placeholder="We typically reply within a few hours." style={EDIT_INP} />
+              </Collapsible>
 
-          <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 16, display: 'flex', alignItems: 'center', gap: 12, position: 'sticky', bottom: 0, background: 'var(--card)' }}>
-            <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
-              {autoSaving ? 'Saving…' : 'Save all settings'}
-            </button>
-            {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
+              <Collapsible title="Automatic first reply" subtitle="Instant greeting when a chat starts">
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', marginBottom: 10 }}>
+                  <span style={{ fontSize: 13.5 }}>Enabled</span>
+                  <input type="checkbox" checked={autoEnabled} onChange={e => setAutoEnabled(e.target.checked)} />
+                </label>
+                {autoEnabled && (
+                  <textarea value={autoMsg} onChange={e => setAutoMsg(e.target.value)} rows={3} placeholder={DEFAULT_AUTOREPLY}
+                    style={{ ...EDIT_INP, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} />
+                )}
+              </Collapsible>
+
+              <Collapsible title="Quick FAQ answers" badge={faqs.length} subtitle="Tappable questions in the chat">
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {faqs.map((f, i) => (
+                    <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, background: 'var(--paper)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Question {i + 1}</span>
+                        <button onClick={() => removeFaq(i)} title="Remove" style={{ background: 'none', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
+                      </div>
+                      <input value={f.q} onChange={e => updateFaq(i, 'q', e.target.value)} placeholder="Question (e.g. Shipping times?)" style={EDIT_INP} />
+                      <textarea value={f.a} onChange={e => updateFaq(i, 'a', e.target.value)} rows={2} placeholder="Answer shown when tapped" style={{ ...EDIT_INP, marginTop: 8, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} />
+                    </div>
+                  ))}
+                </div>
+                <button onClick={addFaq} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add question</button>
+              </Collapsible>
+
+              <Collapsible title="Saved replies" badge={canned.length} subtitle="One-click replies in a conversation">
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {canned.map((c, i) => (
+                    <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, background: 'var(--paper)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Reply {i + 1}</span>
+                        <button onClick={() => removeCanned(i)} title="Remove" style={{ background: 'none', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
+                      </div>
+                      <input value={c.label} onChange={e => updateCanned(i, 'label', e.target.value)} placeholder="Button label (e.g. Shipping)" style={EDIT_INP} />
+                      <textarea value={c.text} onChange={e => updateCanned(i, 'text', e.target.value)} rows={2} placeholder="Reply text" style={{ ...EDIT_INP, marginTop: 8, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} />
+                    </div>
+                  ))}
+                </div>
+                <button onClick={addCanned} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add reply</button>
+              </Collapsible>
+            </div>
+
+            <div style={{ padding: '13px 20px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
+                {autoSaving ? 'Saving…' : 'Save all settings'}
+              </button>
+              {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
+              <button className="btn btn-sm btn-ghost" onClick={() => setShowSettings(false)} style={{ marginLeft: 'auto' }}>Close</button>
+            </div>
           </div>
         </div>
       )}
