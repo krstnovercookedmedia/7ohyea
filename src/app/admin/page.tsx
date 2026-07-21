@@ -1525,7 +1525,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews' | 'reports';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews' | 'reports' | 'users';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -1676,22 +1676,151 @@ function ReviewsSection() {
   );
 }
 
+
+const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['reports','Reports']];
+interface AdminUser { id: string; email: string; name?: string; perms: string[]; active: boolean; created_at: string; }
+
+function UsersSection() {
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState('');
+  const [form, setForm] = useState<{ email: string; name: string; password: string; perms: string[] }>({ email: '', name: '', password: '', perms: [] });
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try { const d = await aFetch('/api/admin/users').then(r => r.json()); if (Array.isArray(d.users)) setUsers(d.users); } catch {}
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, []);
+
+  const toggleFormPerm = (x: string) => setForm(f => ({ ...f, perms: f.perms.includes(x) ? f.perms.filter(y => y !== x) : [...f.perms, x] }));
+  const create = async () => {
+    if (!form.email.trim() || form.password.length < 6) { setNotice('Email and a 6+ character password are required.'); return; }
+    setSaving(true);
+    const d = await aFetch('/api/admin/users', { method: 'POST', body: JSON.stringify(form) }).then(r => r.json());
+    setSaving(false);
+    if (d.error) { setNotice(d.error); return; }
+    setForm({ email: '', name: '', password: '', perms: [] }); setShowForm(false); setNotice(''); load();
+  };
+  const updatePerms = async (u: AdminUser, x: string) => {
+    const next = u.perms.includes(x) ? u.perms.filter(y => y !== x) : [...u.perms, x];
+    setUsers(list => list.map(z => z.id === u.id ? { ...z, perms: next } : z));
+    await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, perms: next }) });
+  };
+  const toggleActive = async (u: AdminUser) => {
+    setUsers(list => list.map(z => z.id === u.id ? { ...z, active: !z.active } : z));
+    await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, active: !u.active }) });
+  };
+  const resetPw = async (u: AdminUser) => {
+    const np = prompt(`New password for ${u.email} (min 6 characters):`);
+    if (!np) return;
+    const d = await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, password: np }) }).then(r => r.json());
+    setNotice(d.error ? d.error : 'Password updated.'); setTimeout(() => setNotice(''), 2500);
+  };
+  const del = async (u: AdminUser) => {
+    if (!confirm(`Delete ${u.email}? They will lose access.`)) return;
+    await aFetch('/api/admin/users', { method: 'DELETE', body: JSON.stringify({ id: u.id }) }); load();
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 20 }}>Users &amp; access</h2>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {notice && <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{notice}</span>}
+          {!showForm && <button className="btn btn-primary btn-sm" onClick={() => { setShowForm(true); setNotice(''); }}>+ Add user</button>}
+        </div>
+      </div>
+      <div className="card" style={{ padding: '12px 16px', marginBottom: 16, fontSize: 13, color: 'var(--ink-2)' }}>
+        Add team members and tick exactly which sections they can access. You (owner) always have full access; staff sign in with their email + password.
+      </div>
+      {showForm && (
+        <div className="card" style={{ padding: 24, marginBottom: 16 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16 }}>New user</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, marginBottom: 16 }}>
+            <Field label="Email" value={form.email} onChange={v => setForm(f => ({ ...f, email: v }))} placeholder="andrew@example.com" />
+            <Field label="Name" value={form.name} onChange={v => setForm(f => ({ ...f, name: v }))} placeholder="Andrew" />
+            <Field label="Temp password (6+ chars)" value={form.password} onChange={v => setForm(f => ({ ...f, password: v }))} placeholder="At least 6 characters" />
+          </div>
+          <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 8 }}>Allowed sections</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
+            {USER_SECTIONS.map(([id, label]) => (
+              <button key={id} onClick={() => toggleFormPerm(id)} style={{ fontSize: 12.5, fontWeight: 600, padding: '6px 12px', borderRadius: 999, cursor: 'pointer', border: '1px solid ' + (form.perms.includes(id) ? 'var(--forest)' : 'var(--line)'), background: form.perms.includes(id) ? 'var(--forest)' : 'var(--paper)', color: form.perms.includes(id) ? '#fff' : 'var(--ink-2)' }}>
+                {form.perms.includes(id) ? '✓ ' : ''}{label}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button className="btn btn-primary btn-sm" onClick={create} disabled={saving}>{saving ? 'Adding…' : 'Add user'}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setShowForm(false); setForm({ email: '', name: '', password: '', perms: [] }); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {loading && <p style={{ color: 'var(--ink-3)' }}>Loading…</p>}
+      {!loading && users.length === 0 && !showForm && <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>No staff users yet. Add one above.</div>}
+      {users.map(u => (
+        <div key={u.id} className="card" style={{ padding: '16px 20px', marginBottom: 12, opacity: u.active ? 1 : 0.6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14.5 }}>{u.name || u.email}{!u.active && <span style={{ fontSize: 11, color: 'var(--warn)', fontWeight: 600 }}> · disabled</span>}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{u.email}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn btn-ghost btn-sm" style={{ fontSize: 12 }} onClick={() => resetPw(u)}>Reset password</button>
+              <button className="btn btn-ghost btn-sm" style={{ fontSize: 12 }} onClick={() => toggleActive(u)}>{u.active ? 'Disable' : 'Enable'}</button>
+              <button className="btn btn-ghost btn-sm" style={{ fontSize: 12, color: 'var(--warn)' }} onClick={() => del(u)}>Delete</button>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+            {USER_SECTIONS.map(([id, label]) => (
+              <button key={id} onClick={() => updatePerms(u, id)} style={{ fontSize: 11.5, fontWeight: 600, padding: '4px 10px', borderRadius: 999, cursor: 'pointer', border: '1px solid ' + (u.perms.includes(id) ? 'var(--forest)' : 'var(--line)'), background: u.perms.includes(id) ? 'var(--forest)' : 'var(--paper)', color: u.perms.includes(id) ? '#fff' : 'var(--ink-3)' }}>
+                {u.perms.includes(id) ? '✓ ' : ''}{label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false);
   const [pw, setPw] = useState('');
+  const [email, setEmail] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [pwError, setPwError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
   const [pendingCount, setPendingCount] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
+  const [perms, setPerms] = useState<string[]>([]);
+  const [owner, setOwner] = useState(false);
+
+  const can = (section: string) => owner || perms.includes(section);
 
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem('7oh_admin_key');
-      if (saved) { _adminKey = saved; setAuthed(true); }
+      if (saved) {
+        _adminKey = saved;
+        setPerms(JSON.parse(sessionStorage.getItem('7oh_admin_perms') || '[]'));
+        setOwner(sessionStorage.getItem('7oh_admin_owner') === '1');
+        setAuthed(true);
+      }
     } catch {}
   }, []);
+
+  // If the current tab isn't permitted (staff), jump to the first allowed one.
+  useEffect(() => {
+    if (!authed || owner) return;
+    if (!perms.includes(tab)) {
+      const first = ['overview','orders','messages','customers','products','promotions','reviews','blog','content','reports'].find(x => perms.includes(x));
+      if (first) setTab(first as Tab);
+    }
+  }, [authed, owner, perms, tab]);
 
   // Keep the Messages badge fresh regardless of which tab is open.
   useEffect(() => {
@@ -1718,15 +1847,22 @@ export default function AdminPage() {
       const res = await fetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pw }),
+        body: JSON.stringify({ email: email.trim(), password: pw }),
       });
-      if (res.ok) {
-        _adminKey = pw;
-        try { sessionStorage.setItem('7oh_admin_key', pw); } catch {}
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body.token) {
+        _adminKey = body.token;
+        const p = Array.isArray(body.perms) ? body.perms : [];
+        try {
+          sessionStorage.setItem('7oh_admin_key', body.token);
+          sessionStorage.setItem('7oh_admin_perms', JSON.stringify(p));
+          sessionStorage.setItem('7oh_admin_owner', body.owner ? '1' : '0');
+        } catch {}
+        setPerms(p); setOwner(!!body.owner);
+        if (!body.owner && p.length && !p.includes('overview')) setTab(p[0] as Tab);
         setAuthed(true);
       } else {
-        const body = await res.json().catch(() => ({}));
-        setPwError(res.status === 429 ? (body.error ?? 'Too many attempts. Try again later.') : 'Incorrect password.');
+        setPwError(res.status === 429 ? (body.error ?? 'Too many attempts. Try again later.') : (body.error ?? 'Incorrect email or password.'));
       }
     } catch {
       setPwError('Could not connect. Try again.');
@@ -1751,6 +1887,11 @@ export default function AdminPage() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Email <span style={{ color: 'var(--ink-4)' }}>(staff — blank for owner)</span></span>
+              <input type="email" value={email} onChange={e => { setEmail(e.target.value); setPwError(''); }} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="you@example.com"
+                style={{ width: '100%', padding: '12px 16px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+            </div>
+            <div>
               <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Password</span>
               <div style={{ position: 'relative' }}>
                 <input
@@ -1758,7 +1899,7 @@ export default function AdminPage() {
                   value={pw}
                   onChange={e => { setPw(e.target.value); setPwError(''); }}
                   onKeyDown={e => e.key === 'Enter' && handleLogin()}
-                  placeholder="Admin password"
+                  placeholder="Password"
                   autoFocus
                   style={{ width: '100%', padding: '12px 44px 12px 16px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
                 />
@@ -1803,6 +1944,7 @@ export default function AdminPage() {
     { id: 'blog',       label: 'Blog' },
     { id: 'content',    label: 'Page content' },
     { id: 'reports',    label: 'Reports' },
+    { id: 'users',      label: 'Users' },
   ];
 
   return (
@@ -1816,7 +1958,7 @@ export default function AdminPage() {
           <div style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>Admin</div>
         </div>
         <nav className="admin-nav">
-          {TABS.map(t => (
+          {TABS.filter(t => can(t.id)).map(t => (
             <button key={t.id} onClick={() => setTab(t.id)} className={`admin-nav-btn${tab === t.id ? ' active' : ''}`}>
               <span>{t.label}</span>
               {t.badge ? <span style={{ background: 'var(--forest)', color: '#fff', borderRadius: 99, fontSize: 10, padding: '2px 7px', fontWeight: 700 }}>{t.badge}</span> : null}
@@ -1826,7 +1968,7 @@ export default function AdminPage() {
         <div className="admin-foot">
           <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}>View site ↗</a>
           <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}
-            onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); } catch {} setAuthed(false); }}>
+            onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); sessionStorage.removeItem('7oh_admin_perms'); sessionStorage.removeItem('7oh_admin_owner'); } catch {} setPerms([]); setOwner(false); setAuthed(false); }}>
             Sign out
           </button>
         </div>
@@ -1845,6 +1987,7 @@ export default function AdminPage() {
           {tab === 'blog'       && <BlogSection />}
           {tab === 'content'    && <ContentSection />}
           {tab === 'reports'    && <ReportsSection />}
+          {tab === 'users'      && <UsersSection />}
         </div>
       </main>
     </div>

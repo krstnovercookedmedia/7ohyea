@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { isAdminKey } from '@/lib/admin-auth';
+import { requirePerm } from '@/lib/admin-auth';
 
-const auth = (req: NextRequest) => isAdminKey(req.headers.get('x-admin-key'));
+const auth = (req: NextRequest) => requirePerm(req, 'promotions');
 
 export async function GET(req: NextRequest) {
   if (!auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
+import { createServiceClient } from '@/lib/supabase';
+import { issueToken, verifyPassword, ALL_SECTIONS } from '@/lib/admin-auth';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -64,22 +66,35 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { password } = await req.json();
+    const { password, email } = await req.json();
     const adminPassword = process.env.ADMIN_PASSWORD;
 
     if (!adminPassword) {
       return NextResponse.json({ error: 'Admin password not configured' }, { status: 500 });
     }
 
+    if (email && String(email).trim() && String(email).trim().toLowerCase() !== 'owner') {
+      const sb = createServiceClient();
+      const { data: user } = await sb.from('admin_users')
+        .select('id, email, name, password_hash, perms, active')
+        .eq('email', String(email).trim().toLowerCase()).maybeSingle();
+      if (!user || !user.active || !verifyPassword(password ?? '', user.password_hash)) {
+        await new Promise(r => setTimeout(r, 500));
+        return NextResponse.json({ error: 'Incorrect email or password' }, { status: 401 });
+      }
+      buckets.delete(ip);
+      const perms = Array.isArray(user.perms) ? user.perms : [];
+      const token = issueToken({ uid: user.id, email: user.email, name: user.name || user.email, perms, owner: false });
+      return NextResponse.json({ ok: true, token, perms, name: user.name || user.email, owner: false });
+    }
+
     if (!safeEqual(password ?? '', adminPassword)) {
-      // artificial delay to slow automated attacks
       await new Promise(r => setTimeout(r, 500));
       return NextResponse.json({ error: 'Incorrect password' }, { status: 401 });
     }
-
-    // successful login — reset this IP's counter
     buckets.delete(ip);
-    return NextResponse.json({ ok: true });
+    const token = issueToken({ uid: 'owner', email: 'owner', name: 'Owner', perms: ALL_SECTIONS, owner: true });
+    return NextResponse.json({ ok: true, token, perms: ALL_SECTIONS, name: 'Owner', owner: true });
   } catch {
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }

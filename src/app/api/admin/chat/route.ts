@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { isAdminKey } from '@/lib/admin-auth';
+import { requirePerm } from '@/lib/admin-auth';
 
 // GET — list conversations, or (?c=<id>) load one thread and mark it read.
 export async function GET(req: NextRequest) {
-  if (!isAdminKey(req.headers.get('x-admin-key'))) {
+  if (!requirePerm(req, 'messages')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const sb = createServiceClient();
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 
 // POST — admin reply to a conversation.
 export async function POST(req: NextRequest) {
-  if (!isAdminKey(req.headers.get('x-admin-key'))) {
+  if (!requirePerm(req, 'messages')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const { conversationId, body } = await req.json();
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
 
 // PATCH — open/close a conversation.
 export async function PATCH(req: NextRequest) {
-  if (!isAdminKey(req.headers.get('x-admin-key'))) {
+  if (!requirePerm(req, 'messages')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const { conversationId, status, assigned_to } = await req.json();

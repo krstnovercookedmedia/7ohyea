@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { isAdminKey } from '@/lib/admin-auth';
+import { requirePerm } from '@/lib/admin-auth';
 
 // Dashboard summary: KPIs, recent orders (with source), recent chats (with preview).
 export async function GET(req: NextRequest) {
-  if (!isAdminKey(req.headers.get('x-admin-key'))) {
+  if (!requirePerm(req, 'overview')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const sb = createServiceClient();

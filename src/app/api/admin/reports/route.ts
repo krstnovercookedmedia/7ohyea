@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { isAdminKey } from '@/lib/admin-auth';
+import { requirePerm } from '@/lib/admin-auth';
 
 type Item = { id: string; qty: number; pack?: number };
 type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; address?: { province?: string; city?: string } };
@@ -19,7 +19,7 @@ function bucket(d: Date, period: string): { key: string; label: string } {
 }
 
 export async function GET(req: NextRequest) {
-  if (!isAdminKey(req.headers.get('x-admin-key'))) {
+  if (!requirePerm(req, 'reports')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const sp = req.nextUrl.searchParams;
