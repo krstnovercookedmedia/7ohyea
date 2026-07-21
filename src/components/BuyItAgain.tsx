@@ -3,17 +3,24 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import AnimateIn from './AnimateIn';
 
+type OrderItem = { id: string; qty: number; pack?: number };
+
 // Shown only to signed-in customers who have ordered before: their previously
-// purchased products, with one-tap add-to-cart.
+// purchased products, with one-tap add-to-cart plus a whole-last-order reorder.
 export default function BuyItAgain() {
+  const router = useRouter();
   const [ids, setIds] = useState<string[]>([]);
+  const [lastItems, setLastItems] = useState<OrderItem[]>([]);
   const [added, setAdded] = useState<Record<string, boolean>>({});
+  const [reordering, setReordering] = useState(false);
   const addItem = useCart(s => s.addItem);
+  const clearCart = useCart(s => s.clearCart);
 
   useEffect(() => {
     let alive = true;
@@ -31,9 +38,19 @@ export default function BuyItAgain() {
         }
       }
       setIds(seen.slice(0, 6));
+      const first = (data[0]?.items || []) as OrderItem[];
+      setLastItems(first.filter(it => PRODUCTS.some(p => p.id === it.id)));
     });
     return () => { alive = false; };
   }, []);
+
+  const reorderLast = () => {
+    if (!lastItems.length) return;
+    setReordering(true);
+    clearCart();
+    lastItems.forEach(it => addItem(it.id, it.qty || 1, it.pack || 1));
+    setTimeout(() => router.push('/cart?checkout=1'), 80);
+  };
 
   if (ids.length === 0) return null;
   const products = ids.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean) as typeof PRODUCTS;
@@ -52,7 +69,14 @@ export default function BuyItAgain() {
             <span className="eyebrow" style={{ marginBottom: 10, display: 'inline-block' }}>Welcome back</span>
             <h2 className="display" style={{ fontSize: 28 }}>Buy it again</h2>
           </div>
-          <Link href="/account" className="btn btn-ghost btn-sm">Your orders →</Link>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            {lastItems.length > 0 && (
+              <button className="btn btn-sm" style={{ background: 'var(--forest)', color: '#fff', fontWeight: 700 }} onClick={reorderLast} disabled={reordering}>
+                {reordering ? 'Adding…' : '↻ Reorder last order'}
+              </button>
+            )}
+            <Link href="/account" className="btn btn-ghost btn-sm">Your orders →</Link>
+          </div>
         </div>
       </AnimateIn>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
