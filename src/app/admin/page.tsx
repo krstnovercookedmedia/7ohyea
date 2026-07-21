@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -73,13 +74,7 @@ interface ChatConvo { id: string; name?: string; email?: string; topic?: string;
 interface ChatConvoDetail extends ChatConvo { page?: string; context?: string; created_at?: string; }
 interface ChatMsg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: string; created_at: string; }
 
-const CANNED = [
-  { label: 'Shipping', text: 'We ship from within Canada (BC) — Standard 2–4 business days, Express 1–2. Orders placed before 2:00 PM PT on a business day usually process the same or next business day, and tracking is emailed once it ships.' },
-  { label: 'Free shipping', text: "Shipping is calculated at checkout and it's free on orders over $300 CAD." },
-  { label: 'Payment', text: 'We accept Interac e-Transfer — the recipient details show on the payment screen after you order. Please add your order number (ORD-…) as the e-Transfer reference/message.' },
-  { label: 'Returns', text: "Opened research materials can't be returned. Unopened items in original packaging can be returned within 30 days (less shipping). Damaged or incorrect orders are replaced — just contact us within 7 days." },
-  { label: 'Who can order', text: 'Products are sold for laboratory and research use only — not for human or animal consumption. You confirm the material is legal to possess where you are and that you are of legal age in your province.' },
-];
+const EDIT_INP = { width: '100%', padding: '9px 12px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--card)', color: 'var(--ink)' } as const;
 
 const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
 
@@ -99,6 +94,8 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [autoMsg, setAutoMsg] = useState('');
   const [online, setOnline] = useState(false);
   const [expectation, setExpectation] = useState('');
+  const [faqs, setFaqs] = useState<ChatFaq[]>(DEFAULT_FAQS);
+  const [canned, setCanned] = useState<ChatCanned[]>(DEFAULT_CANNED);
   const [autoSaved, setAutoSaved] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -110,6 +107,8 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
       setAutoMsg(c['chat_autoreply_message'] || DEFAULT_AUTOREPLY);
       setOnline(c['chat_online'] === '1');
       setExpectation(c['chat_expectation'] || 'We typically reply within a few hours.');
+      setFaqs(parseFaqs(c['chat_faqs']));
+      setCanned(parseCanned(c['chat_canned']));
     }).catch(() => setAutoMsg(DEFAULT_AUTOREPLY));
   }, []);
 
@@ -121,10 +120,20 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
       await put('chat_autoreply_message', autoMsg.trim());
       await put('chat_online', online ? '1' : '0');
       await put('chat_expectation', expectation.trim());
+      await put('chat_faqs', JSON.stringify(faqs.filter(f => f.q.trim() && f.a.trim())));
+      await put('chat_canned', JSON.stringify(canned.filter(c => c.label.trim() && c.text.trim())));
       setAutoSaved(true); setTimeout(() => setAutoSaved(false), 2000);
     } catch {}
     setAutoSaving(false);
   };
+
+  // FAQ + canned editors
+  const updateFaq = (i: number, key: 'q' | 'a', v: string) => setFaqs(list => list.map((f, j) => j === i ? { ...f, [key]: v } : f));
+  const addFaq = () => setFaqs(list => [...list, { q: '', a: '' }]);
+  const removeFaq = (i: number) => setFaqs(list => list.filter((_, j) => j !== i));
+  const updateCanned = (i: number, key: 'label' | 'text', v: string) => setCanned(list => list.map((c, j) => j === i ? { ...c, [key]: v } : c));
+  const addCanned = () => setCanned(list => [...list, { label: '', text: '' }]);
+  const removeCanned = (i: number) => setCanned(list => list.filter((_, j) => j !== i));
 
   const loadList = async () => {
     try {
@@ -236,9 +245,47 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
             <textarea value={autoMsg} onChange={e => setAutoMsg(e.target.value)} rows={3} placeholder={DEFAULT_AUTOREPLY}
               style={{ width: '100%', padding: '10px 12px', fontSize: 13.5, fontFamily: 'inherit', lineHeight: 1.5, border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical', marginTop: -4 }} />
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {/* FAQ editor */}
+          <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 16 }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>Quick FAQ answers</div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '2px 0 12px' }}>Tappable questions in the chat — visitors get the answer instantly. Keep questions short.</div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {faqs.map((f, i) => (
+                <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, background: 'var(--paper)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Question {i + 1}</span>
+                    <button onClick={() => removeFaq(i)} title="Remove" style={{ background: 'none', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
+                  </div>
+                  <input value={f.q} onChange={e => updateFaq(i, 'q', e.target.value)} placeholder="Question (e.g. Shipping times?)" style={EDIT_INP} />
+                  <textarea value={f.a} onChange={e => updateFaq(i, 'a', e.target.value)} rows={2} placeholder="Answer shown when tapped" style={{ ...EDIT_INP, marginTop: 8, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} />
+                </div>
+              ))}
+            </div>
+            <button onClick={addFaq} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add question</button>
+          </div>
+
+          {/* Canned replies editor */}
+          <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 16 }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>Saved replies</div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '2px 0 12px' }}>One-click replies you can drop into a conversation. The label is the button text.</div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {canned.map((c, i) => (
+                <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, background: 'var(--paper)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Reply {i + 1}</span>
+                    <button onClick={() => removeCanned(i)} title="Remove" style={{ background: 'none', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
+                  </div>
+                  <input value={c.label} onChange={e => updateCanned(i, 'label', e.target.value)} placeholder="Button label (e.g. Shipping)" style={EDIT_INP} />
+                  <textarea value={c.text} onChange={e => updateCanned(i, 'text', e.target.value)} rows={2} placeholder="Reply text" style={{ ...EDIT_INP, marginTop: 8, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} />
+                </div>
+              ))}
+            </div>
+            <button onClick={addCanned} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add reply</button>
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 16, display: 'flex', alignItems: 'center', gap: 12, position: 'sticky', bottom: 0, background: 'var(--card)' }}>
             <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
-              {autoSaving ? 'Saving…' : 'Save settings'}
+              {autoSaving ? 'Saving…' : 'Save all settings'}
             </button>
             {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
           </div>
@@ -313,8 +360,8 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
               </div>
               {/* Canned replies */}
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 12px 0' }}>
-                {CANNED.map(c => (
-                  <button key={c.label} onClick={() => setReply(r => (r ? r + '\n' : '') + c.text)}
+                {canned.map((c, i) => (
+                  <button key={i} onClick={() => setReply(r => (r ? r + '\n' : '') + c.text)}
                     style={{ fontSize: 11.5, fontWeight: 600, background: 'var(--paper-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', padding: '4px 10px', borderRadius: 999, cursor: 'pointer' }}>
                     + {c.label}
                   </button>
