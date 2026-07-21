@@ -5,6 +5,10 @@ import { sendEmail, emailWrapper } from '@/lib/email';
 // Don't spam the admin inbox — at most one alert per conversation per window.
 const NOTIFY_THROTTLE_MS = 5 * 60 * 1000;
 
+// Shown automatically as the first reply unless the admin edits/disables it.
+const DEFAULT_AUTOREPLY =
+  "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -21,6 +25,7 @@ export async function POST(req: NextRequest) {
     const sb = createServiceClient();
     let convId: string | undefined = conversationId;
     let conv: Record<string, unknown> | null = null;
+    let isNew = false;
 
     if (convId) {
       const { data } = await sb.from('chat_conversations').select('*').eq('id', convId).single();
@@ -31,7 +36,7 @@ export async function POST(req: NextRequest) {
         .insert({ visitor_token: token, email: email || null, name: name || null })
         .select().single();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      conv = data; convId = data.id as string;
+      conv = data; convId = data.id as string; isNew = true;
     }
 
     if (!conv || !convId) return NextResponse.json({ error: 'Conversation error' }, { status: 500 });
@@ -64,6 +69,21 @@ export async function POST(req: NextRequest) {
           <p style="margin:0;color:#6b7280;font-size:13px">Reply from the admin panel → <strong>Messages</strong>.</p>
         `));
         await sb.from('chat_conversations').update({ last_notified_at: now }).eq('id', convId);
+      }
+    }
+
+    // Automatic first reply so the visitor gets an instant acknowledgment.
+    // Editable/toggleable from the admin panel (site_content); on by default.
+    // Only fires on the first message of a new conversation, and never touches
+    // admin_unread — a human still needs to answer.
+    if (isNew) {
+      const { data: settings } = await sb.from('site_content')
+        .select('key, value').in('key', ['chat_autoreply_enabled', 'chat_autoreply_message']);
+      const map: Record<string, string> = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
+      const enabled = map['chat_autoreply_enabled'] !== '0'; // default on
+      const autoMsg = (map['chat_autoreply_message'] || DEFAULT_AUTOREPLY).trim();
+      if (enabled && autoMsg) {
+        await sb.from('chat_messages').insert({ conversation_id: convId, sender: 'admin', body: autoMsg });
       }
     }
 

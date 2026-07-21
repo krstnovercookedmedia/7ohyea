@@ -72,6 +72,8 @@ const CARRIERS = ['Canada Post', 'UPS', 'FedEx', 'Purolator', 'DHL', 'Other'];
 interface ChatConvo { id: string; name?: string; email?: string; status: string; admin_unread: number; last_message_at: string; }
 interface ChatMsg { id: string; sender: 'visitor' | 'admin'; body: string; created_at: string; }
 
+const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
+
 function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [convos, setConvos] = useState<ChatConvo[]>([]);
   const [sel, setSel] = useState<string | null>(null);
@@ -80,6 +82,30 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const thread = useRef<HTMLDivElement>(null);
+
+  // Auto-reply settings (stored in site_content).
+  const [autoEnabled, setAutoEnabled] = useState(true);
+  const [autoMsg, setAutoMsg] = useState('');
+  const [autoSaved, setAutoSaved] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
+
+  useEffect(() => {
+    aFetch('/api/admin/content').then(r => r.json()).then(d => {
+      const c = d.content || {};
+      setAutoEnabled(c['chat_autoreply_enabled'] !== '0');
+      setAutoMsg(c['chat_autoreply_message'] || DEFAULT_AUTOREPLY);
+    }).catch(() => setAutoMsg(DEFAULT_AUTOREPLY));
+  }, []);
+
+  const saveAuto = async () => {
+    setAutoSaving(true);
+    try {
+      await aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key: 'chat_autoreply_enabled', value: autoEnabled ? '1' : '0' }) });
+      await aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key: 'chat_autoreply_message', value: autoMsg.trim() }) });
+      setAutoSaved(true); setTimeout(() => setAutoSaved(false), 2000);
+    } catch {}
+    setAutoSaving(false);
+  };
 
   const loadList = async () => {
     try {
@@ -134,6 +160,42 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   return (
     <div>
       <h2 style={{ fontSize: 20, marginBottom: 16 }}>Messages</h2>
+
+      {/* Auto-reply settings */}
+      <div className="card" style={{ padding: '18px 20px', marginBottom: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: autoEnabled ? 12 : 0, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>Automatic first reply</div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>Sent instantly when a visitor starts a new chat.</div>
+          </div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+            <input type="checkbox" checked={autoEnabled} onChange={e => setAutoEnabled(e.target.checked)} />
+            {autoEnabled ? 'On' : 'Off'}
+          </label>
+        </div>
+        {autoEnabled && (
+          <>
+            <textarea value={autoMsg} onChange={e => setAutoMsg(e.target.value)} rows={3}
+              placeholder={DEFAULT_AUTOREPLY}
+              style={{ width: '100%', padding: '10px 12px', fontSize: 13.5, fontFamily: 'inherit', lineHeight: 1.5, border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
+              <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
+                {autoSaving ? 'Saving…' : 'Save'}
+              </button>
+              {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
+            </div>
+          </>
+        )}
+        {!autoEnabled && (
+          <div style={{ marginTop: 12 }}>
+            <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
+              {autoSaving ? 'Saving…' : 'Save'}
+            </button>
+            {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)', marginLeft: 12 }}>✓ Saved</span>}
+          </div>
+        )}
+      </div>
+
       <div className="card" style={{ display: 'grid', gridTemplateColumns: '300px 1fr', minHeight: 520, overflow: 'hidden', padding: 0 }}>
         {/* Conversation list */}
         <div style={{ borderRight: '1px solid var(--line)', overflowY: 'auto', maxHeight: 620 }}>
