@@ -70,9 +70,19 @@ function Field({ label, value, onChange, textarea, placeholder }: { label: strin
 
 const CARRIERS = ['Canada Post', 'UPS', 'FedEx', 'Purolator', 'DHL', 'Other'];
 
-interface ChatConvo { id: string; name?: string; email?: string; topic?: string; status: string; admin_unread: number; last_message_at: string; }
+interface ChatConvo { id: string; name?: string; email?: string; topic?: string; status: string; admin_unread: number; last_message_at: string; assigned_to?: string; }
 interface ChatConvoDetail extends ChatConvo { page?: string; context?: string; created_at?: string; }
 interface ChatMsg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: string; created_at: string; }
+
+const TEAM = ['Kristine', 'Andrew', 'Jasmin'];
+function avatarColor(s: string): string {
+  let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 52% 42%)`;
+}
+function initialsOf(name?: string, email?: string): string {
+  const base = (name || email || 'V').trim();
+  return (base.split(/\s+/).map(w => w[0]).slice(0, 2).join('') || base[0] || 'V').toUpperCase();
+}
 
 const EDIT_INP = { width: '100%', padding: '9px 12px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--card)', color: 'var(--ink)' } as const;
 
@@ -183,12 +193,14 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [convos, setConvos] = useState<ChatConvo[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [curConv, setCurConv] = useState<ChatConvoDetail | null>(null);
-  const [curOrders, setCurOrders] = useState<Array<{ order_number: string; total: number; payment_status: string; fulfillment_status: string; created_at: string }>>([]);
+  const [curOrders, setCurOrders] = useState<Array<{ order_number: string; source?: string; total: number; payment_status: string; fulfillment_status: string; created_at: string }>>([]);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<string>('all');
+  const [showCanned, setShowCanned] = useState(false);
   const thread = useRef<HTMLDivElement>(null);
 
   // Settings (stored in site_content).
@@ -285,26 +297,39 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
     loadList();
   };
 
+  const assign = async (id: string, who: string) => {
+    setCurConv(c => c ? { ...c, assigned_to: who } : c);
+    await aFetch('/api/admin/chat', { method: 'PATCH', body: JSON.stringify({ conversationId: id, assigned_to: who }) });
+    loadList();
+  };
+
   const current = convos.find(c => c.id === sel);
   const label = (c: ChatConvo) => c.name || c.email || 'Visitor';
   const when = (t: string) => new Date(t).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
   const q = search.trim().toLowerCase();
+  const byFilter = convos.filter(c => {
+    if (filter === 'open') return c.status !== 'closed';
+    if (filter === 'unanswered') return (c.admin_unread || 0) > 0;
+    if (filter.startsWith('topic:')) return c.topic === filter.slice(6);
+    return true;
+  });
   const filtered = q
-    ? convos.filter(c => [c.name, c.email, c.topic].filter(Boolean).some(v => v!.toLowerCase().includes(q)))
-    : convos;
+    ? byFilter.filter(c => [c.name, c.email, c.topic, c.assigned_to].filter(Boolean).some(v => v!.toLowerCase().includes(q)))
+    : byFilter;
 
   // Basic analytics
   const openCount = convos.filter(c => c.status !== 'closed').length;
   const unanswered = convos.filter(c => (c.admin_unread || 0) > 0).length;
   const topicCounts: Record<string, number> = {};
   for (const c of convos) if (c.topic) topicCounts[c.topic] = (topicCounts[c.topic] || 0) + 1;
+  const topics = Object.keys(topicCounts);
   const topTopic = Object.entries(topicCounts).sort((a, b) => b[1] - a[1])[0];
 
-  const stat = (label: string, value: string | number) => (
+  const stat = (label: string, value: string | number, color?: string) => (
     <div className="card" style={{ padding: '12px 16px' }}>
       <div style={{ fontSize: 11, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>{label}</div>
-      <div className="display" style={{ fontSize: 22, fontWeight: 700, marginTop: 2 }}>{value}</div>
+      <div className="display" style={{ fontSize: 22, fontWeight: 700, marginTop: 2, color: color || 'inherit' }}>{value}</div>
     </div>
   );
 
@@ -321,7 +346,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12, marginBottom: 16 }}>
         {stat('Conversations', convos.length)}
         {stat('Open', openCount)}
-        {stat('Unanswered', unanswered)}
+        {stat('Unanswered', unanswered, unanswered > 0 ? '#c0392b' : '#1f9d55')}
         {stat('Top topic', topTopic ? `${topTopic[0]}` : '—')}
       </div>
 
@@ -396,26 +421,53 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
         {/* Conversation list */}
         <div style={{ borderRight: '1px solid var(--line)', overflowY: 'auto', maxHeight: 620 }}>
           <div style={{ padding: 10, borderBottom: '1px solid var(--line-2)', position: 'sticky', top: 0, background: 'var(--card)', zIndex: 1 }}>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8 }}>
+              {[['all', 'All'], ['open', 'Open'], ['unanswered', 'Unanswered']].map(([id, lbl]) => (
+                <button key={id} onClick={() => setFilter(id)} style={{
+                  fontSize: 11.5, fontWeight: 600, padding: '4px 10px', borderRadius: 999, cursor: 'pointer',
+                  border: '1px solid ' + (filter === id ? 'var(--forest)' : 'var(--line)'),
+                  background: filter === id ? 'var(--forest)' : 'var(--paper)', color: filter === id ? '#fff' : 'var(--ink-2)',
+                }}>{lbl}</button>
+              ))}
+              {topics.map(t => (
+                <button key={t} onClick={() => setFilter(`topic:${t}`)} style={{
+                  fontSize: 11.5, fontWeight: 600, padding: '4px 10px', borderRadius: 999, cursor: 'pointer',
+                  border: '1px solid ' + (filter === `topic:${t}` ? 'var(--forest)' : 'var(--line)'),
+                  background: filter === `topic:${t}` ? 'var(--forest)' : 'var(--paper)', color: filter === `topic:${t}` ? '#fff' : 'var(--ink-2)',
+                }}>{t}</button>
+              ))}
+            </div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, topic…"
               style={{ width: '100%', padding: '8px 11px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
           </div>
           {loading && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>Loading…</div>}
           {!loading && filtered.length === 0 && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>{convos.length ? 'No matches.' : 'No messages yet.'}</div>}
-          {filtered.map(c => (
-            <button key={c.id} onClick={() => setSel(c.id)} style={{
-              display: 'block', width: '100%', textAlign: 'left', padding: '13px 16px', background: sel === c.id ? 'var(--paper-2)' : 'none',
-              border: 'none', borderBottom: '1px solid var(--line-2)', cursor: 'pointer',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(c)}</span>
-                {c.admin_unread > 0 && <span style={{ flexShrink: 0, background: 'var(--forest)', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 10, padding: '1px 7px' }}>{c.admin_unread}</span>}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                {c.topic && <span style={{ fontSize: 10.5, fontWeight: 600, background: 'var(--paper-2)', color: 'var(--ink-2)', padding: '1px 7px', borderRadius: 6 }}>{c.topic}</span>}
-                <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{when(c.last_message_at)}{c.status === 'closed' ? ' · closed' : ''}</span>
-              </div>
-            </button>
-          ))}
+          {filtered.map(c => {
+            const unread = (c.admin_unread || 0) > 0;
+            return (
+              <button key={c.id} onClick={() => setSel(c.id)} style={{
+                display: 'flex', gap: 10, alignItems: 'flex-start', width: '100%', textAlign: 'left', padding: '12px 14px',
+                background: sel === c.id ? 'var(--paper-2)' : 'none', border: 'none', borderBottom: '1px solid var(--line-2)', cursor: 'pointer',
+              }}>
+                <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', background: avatarColor(c.name || c.email || c.id), color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>
+                  {initialsOf(c.name, c.email)}
+                </span>
+                <span style={{ minWidth: 0, flex: 1 }}>
+                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontWeight: unread ? 800 : 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(c)}</span>
+                    {unread
+                      ? <span style={{ flexShrink: 0, width: 9, height: 9, borderRadius: '50%', background: 'var(--forest)' }} />
+                      : null}
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                    {c.topic && <span style={{ fontSize: 10.5, fontWeight: 600, background: 'var(--paper-2)', color: 'var(--ink-2)', padding: '1px 7px', borderRadius: 6 }}>{c.topic}</span>}
+                    {c.assigned_to && <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--forest)' }}>→ {c.assigned_to}</span>}
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{when(c.last_message_at)}{c.status === 'closed' ? ' · closed' : ''}</span>
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Thread */}
@@ -429,9 +481,17 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{label(current)}</div>
                     {current.email && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{current.email}</div>}
                   </div>
-                  <button className="btn btn-sm btn-ghost" onClick={() => setStatus(current.id, current.status === 'closed' ? 'open' : 'closed')} style={{ fontSize: 12, flexShrink: 0 }}>
-                    {current.status === 'closed' ? 'Reopen' : 'Close'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
+                    <select value={curConv?.assigned_to || ''} onChange={e => assign(current.id, e.target.value)}
+                      title="Assign to"
+                      style={{ fontSize: 12, padding: '5px 8px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: curConv?.assigned_to ? 'var(--forest)' : 'var(--ink-3)', fontWeight: 600, cursor: 'pointer' }}>
+                      <option value="">Unassigned</option>
+                      {TEAM.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setStatus(current.id, current.status === 'closed' ? 'open' : 'closed')} style={{ fontSize: 12 }}>
+                      {current.status === 'closed' ? 'Reopen' : 'Close'}
+                    </button>
+                  </div>
                 </div>
                 {/* Handoff context */}
                 {(curConv?.topic || curConv?.page || curConv?.context) && (
@@ -452,6 +512,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
                           <span style={{ fontWeight: 600 }}>${o.total.toFixed(2)}</span>
                           <Badge s={o.payment_status} type="payment" />
                           <Badge s={o.fulfillment_status} type="fulfillment" />
+                          {o.source && <span style={{ color: 'var(--ink-3)', textTransform: 'capitalize' }}>via {o.source}</span>}
                           <span style={{ color: 'var(--ink-4)' }}>{new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span>
                         </div>
                       ))}
@@ -475,14 +536,23 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
                   );
                 })}
               </div>
-              {/* Canned replies */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 12px 0' }}>
-                {canned.map((c, i) => (
-                  <button key={i} onClick={() => setReply(r => (r ? r + '\n' : '') + c.text)}
-                    style={{ fontSize: 11.5, fontWeight: 600, background: 'var(--paper-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', padding: '4px 10px', borderRadius: 999, cursor: 'pointer' }}>
-                    + {c.label}
-                  </button>
-                ))}
+              {/* Canned replies dropdown */}
+              <div style={{ position: 'relative', padding: '10px 12px 0' }}>
+                <button onClick={() => setShowCanned(v => !v)}
+                  style={{ fontSize: 12, fontWeight: 600, background: 'var(--paper-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', padding: '5px 12px', borderRadius: 999, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  Saved replies <span style={{ fontSize: 10 }}>{showCanned ? '▲' : '▼'}</span>
+                </button>
+                {showCanned && (
+                  <div style={{ position: 'absolute', bottom: '100%', left: 12, marginBottom: 6, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, boxShadow: 'var(--sh-2)', minWidth: 200, maxHeight: 220, overflowY: 'auto', zIndex: 5 }}>
+                    {canned.length === 0 && <div style={{ padding: '10px 12px', fontSize: 12.5, color: 'var(--ink-3)' }}>No saved replies.</div>}
+                    {canned.map((c, i) => (
+                      <button key={i} onClick={() => { setReply(r => (r ? r + '\n' : '') + c.text); setShowCanned(false); }}
+                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px', fontSize: 13, background: 'none', border: 'none', borderBottom: i < canned.length - 1 ? '1px solid var(--line-2)' : 'none', cursor: 'pointer', color: 'var(--ink)' }}>
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div style={{ borderTop: '1px solid var(--line)', padding: 12, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
                 <textarea value={reply} onChange={e => setReply(e.target.value)} rows={1} placeholder="Type a reply…"

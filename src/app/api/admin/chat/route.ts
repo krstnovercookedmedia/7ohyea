@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     let orders: unknown[] = [];
     if (conversation?.email) {
       const { data: od } = await sb.from('orders')
-        .select('order_number, total, payment_status, fulfillment_status, created_at')
+        .select('order_number, source, total, payment_status, fulfillment_status, created_at')
         .eq('email', conversation.email)
         .order('created_at', { ascending: false }).limit(5);
       orders = od || [];
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   }
 
   const { data } = await sb.from('chat_conversations')
-    .select('id, name, email, topic, status, admin_unread, last_message_at, last_admin_at')
+    .select('id, name, email, topic, status, admin_unread, last_message_at, last_admin_at, assigned_to')
     .order('last_message_at', { ascending: false }).limit(200);
   return NextResponse.json({ conversations: data || [] });
 }
@@ -61,9 +61,13 @@ export async function PATCH(req: NextRequest) {
   if (!isAdminKey(req.headers.get('x-admin-key'))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const { conversationId, status } = await req.json();
+  const { conversationId, status, assigned_to } = await req.json();
+  const patch: Record<string, unknown> = {};
+  if (status !== undefined) patch.status = status;
+  if (assigned_to !== undefined) patch.assigned_to = assigned_to || null;
+  if (!Object.keys(patch).length) return NextResponse.json({ ok: true });
   const sb = createServiceClient();
-  const { error } = await sb.from('chat_conversations').update({ status }).eq('id', conversationId);
+  const { error } = await sb.from('chat_conversations').update(patch).eq('id', conversationId);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
