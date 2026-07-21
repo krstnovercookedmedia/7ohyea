@@ -13,13 +13,14 @@ const OPEN_POLL = 2500;
 const IDLE_POLL = 9000;
 
 const FAQS = [
-  { q: 'Shipping times?', a: 'We ship across Canada with tracked delivery — usually 1–4 business days depending on your province. Orders placed before 2 PM PT ship the same day.' },
-  { q: 'Is 7OH legal in Canada?', a: 'Yes — 7-hydroxymitragynine is legal to buy and possess across Canada.' },
-  { q: 'Shipping cost?', a: "Flat-rate tracked shipping — and it's free on orders over $300 CAD." },
-  { q: 'Payment methods?', a: "We accept Interac e-Transfer (and card where available). You'll get payment instructions at checkout." },
-  { q: 'Track my order', a: "Once your order ships you'll get a tracking number by email. Send us your order number (ORD-…) here and we'll check it." },
+  { q: 'Shipping times?', a: 'We ship from within Canada (BC). Standard is 2–4 business days, Express 1–2. Orders placed before 2:00 PM PT on a business day are usually processed the same or next business day, and tracking is emailed once it ships.' },
+  { q: 'Shipping cost?', a: "Shipping is calculated at checkout, and it's free on orders over $300 CAD. Everything ships tracked from within Canada." },
+  { q: 'Payment methods?', a: 'We accept Interac e-Transfer — the recipient details appear on the payment screen after you place your order. Just add your order number (ORD-…) as the reference.' },
+  { q: 'Returns & damaged orders', a: "Because these are research materials, opened items can't be returned. Unopened items in original packaging can be returned within 30 days (less shipping). If an order arrives damaged or incorrect, contact us within 7 days and we'll replace it." },
+  { q: 'Who can order?', a: 'Products are sold for laboratory and research use only — not for human or animal consumption. By ordering you confirm you are of legal age in your province and that the material is legal to possess where you are.' },
+  { q: 'Track my order', a: "You'll get a tracking number by email once your order ships. Send us your order number (ORD-…) here and we can check the status for you." },
 ];
-const TOPICS = ['General question', 'Shipping', 'Product / dosing', 'My order', 'Payment', 'Wholesale'];
+const TOPICS = ['General question', 'Shipping', 'Product / research use', 'My order', 'Payment', 'Wholesale'];
 
 function linkify(text: string) {
   return text.split(/(https?:\/\/[^\s]+)/g).map((p, i) =>

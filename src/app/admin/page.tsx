@@ -74,10 +74,11 @@ interface ChatConvoDetail extends ChatConvo { page?: string; context?: string; c
 interface ChatMsg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: string; created_at: string; }
 
 const CANNED = [
-  { label: 'Shipping', text: 'We ship across Canada with tracked delivery — usually 1–4 business days depending on your province. Orders before 2 PM PT ship same day.' },
-  { label: 'Legality', text: '7-hydroxymitragynine is legal to buy and possess across Canada.' },
-  { label: 'Free shipping', text: 'Shipping is free on orders over $300 CAD.' },
-  { label: 'Payment', text: 'We accept Interac e-Transfer (and card where available). Payment instructions are shown at checkout.' },
+  { label: 'Shipping', text: 'We ship from within Canada (BC) — Standard 2–4 business days, Express 1–2. Orders placed before 2:00 PM PT on a business day usually process the same or next business day, and tracking is emailed once it ships.' },
+  { label: 'Free shipping', text: "Shipping is calculated at checkout and it's free on orders over $300 CAD." },
+  { label: 'Payment', text: 'We accept Interac e-Transfer — the recipient details show on the payment screen after you order. Please add your order number (ORD-…) as the e-Transfer reference/message.' },
+  { label: 'Returns', text: "Opened research materials can't be returned. Unopened items in original packaging can be returned within 30 days (less shipping). Damaged or incorrect orders are replaced — just contact us within 7 days." },
+  { label: 'Who can order', text: 'Products are sold for laboratory and research use only — not for human or animal consumption. You confirm the material is legal to possess where you are and that you are of legal age in your province.' },
 ];
 
 const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
