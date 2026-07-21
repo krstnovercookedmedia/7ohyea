@@ -23,7 +23,14 @@ export async function POST(req: NextRequest) {
     const supabase = createServiceClient();
     const orderNumber = 'ORD-' + Date.now().toString(36).toUpperCase();
 
-    const attr = body.attribution || {};
+    // Authoritative attribution comes from the HttpOnly first-touch cookie set
+    // by middleware (edge, ad-blocker-proof); fall back to the client payload.
+    let cookieAttr: Record<string, string> = {};
+    const rawCookie = req.cookies.get('first_touch_source')?.value;
+    if (rawCookie) {
+      try { cookieAttr = JSON.parse(decodeURIComponent(rawCookie)); } catch {}
+    }
+    const attr = { ...(body.attribution || {}), ...cookieAttr };
     const sourceLine = [attr.source, attr.medium && attr.medium !== '(none)' ? `(${attr.medium})` : '', attr.campaign ? `· ${attr.campaign}` : '']
       .filter(Boolean).join(' ') || 'direct';
 
@@ -42,6 +49,18 @@ export async function POST(req: NextRequest) {
     }).select().single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Persist attribution to queryable columns. Best-effort: a returned error
+    // (e.g. columns not migrated yet) is ignored so checkout never breaks.
+    if (data?.id) {
+      await supabase.from('orders').update({
+        source: attr.source || 'direct',
+        medium: attr.medium || null,
+        campaign: attr.campaign || null,
+        referrer: attr.referrer || null,
+        landing: attr.landing || null,
+      }).eq('id', data.id);
+    }
 
     if (body.discount_code) {
       await supabase.rpc('increment_discount_uses', { code_val: body.discount_code });

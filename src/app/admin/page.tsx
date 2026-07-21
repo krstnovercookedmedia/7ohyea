@@ -10,6 +10,7 @@ interface Order {
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   fulfillment_status: 'unfulfilled' | 'fulfilled' | 'cancelled';
   tracking_number?: string; carrier?: string;
+  source?: string; medium?: string; campaign?: string; referrer?: string; landing?: string;
   items: Array<{ id: string; qty: number }>;
 }
 
@@ -135,14 +136,14 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       )}
       {orders.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 860 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.5fr 0.8fr 0.9fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-              <span>Order</span><span>Date</span><span>Customer</span><span>Total</span><span>Method</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
+          <div style={{ minWidth: 980 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Order</span><span>Date</span><span>Customer</span><span>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
             </div>
             {orders.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
-                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.5fr 0.8fr 0.9fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
                   <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
                   <div style={{ minWidth: 0 }}>
@@ -151,6 +152,13 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                   </div>
                   <span className="display" style={{ fontWeight: 700 }}>${o.total.toFixed(2)}</span>
                   <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{o.payment_method}</span>
+                  <span
+                    title={[o.source, o.medium, o.campaign && `campaign: ${o.campaign}`, o.referrer && `ref: ${o.referrer}`, o.landing && `landed: ${o.landing}`].filter(Boolean).join(' · ') || 'direct'}
+                    style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  >
+                    <span style={{ fontWeight: 600, color: 'var(--ink-2)', textTransform: 'capitalize' }}>{o.source || 'direct'}</span>
+                    {o.medium && o.medium !== '(none)' ? ` · ${o.medium}` : ''}
+                  </span>
                   <Badge s={o.payment_status} type="payment" />
                   <Badge s={o.fulfillment_status} type="fulfillment" />
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>

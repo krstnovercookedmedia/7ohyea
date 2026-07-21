@@ -5,7 +5,15 @@ import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 
 export async function POST(req: NextRequest) {
   try {
-    const { items, email, name, address, shipping, discount, attribution } = await req.json();
+    const { items, email, name, address, shipping, discount, attribution: bodyAttr } = await req.json();
+
+    // Merge the HttpOnly first-touch cookie (authoritative) over the client payload.
+    let cookieAttr: Record<string, string> = {};
+    const rawCookie = req.cookies.get('first_touch_source')?.value;
+    if (rawCookie) {
+      try { cookieAttr = JSON.parse(decodeURIComponent(rawCookie)); } catch {}
+    }
+    const attribution = { ...(bodyAttr || {}), ...cookieAttr };
 
     const lineItems = items.map(({ id, qty, pack = 1 }: { id: string; qty: number; pack?: number }) => {
       const p = PRODUCTS.find(x => x.id === id);

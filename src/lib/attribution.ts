@@ -24,7 +24,7 @@ const EMPTY: Attribution = {
   referrer: '', landing: '', clickId: '', ts: '',
 };
 
-function hostToSource(host: string): { source: string; medium: string } {
+export function hostToSource(host: string): { source: string; medium: string } {
   const h = host.toLowerCase();
   if (!h) return { source: 'direct', medium: '(none)' };
   if (h.includes('google')) return { source: 'google', medium: 'organic' };
@@ -39,6 +39,45 @@ function hostToSource(host: string): { source: string; medium: string } {
   return { source: h.replace(/^www\./, ''), medium: 'referral' };
 }
 
+/**
+ * Pure first-touch resolver — no DOM/window access, so it's safe to import
+ * from Edge middleware as well as the browser. Given the landing URL's query
+ * params and the referring host, it derives source/medium/campaign/etc.
+ */
+export function deriveAttribution(
+  params: URLSearchParams,
+  referrerHost: string,
+  landing: string,
+  ts: string,
+): Attribution {
+  const gclid = params.get('gclid') || '';
+  const fbclid = params.get('fbclid') || '';
+
+  let source = params.get('utm_source') || '';
+  let medium = params.get('utm_medium') || '';
+
+  if (!source) {
+    if (gclid) { source = 'google'; medium = medium || 'cpc'; }
+    else if (fbclid) { source = 'facebook'; medium = medium || 'cpc'; }
+    else {
+      const derived = hostToSource(referrerHost);
+      source = derived.source; medium = medium || derived.medium;
+    }
+  }
+
+  return {
+    source: source || 'direct',
+    medium: medium || '(none)',
+    campaign: params.get('utm_campaign') || '',
+    content: params.get('utm_content') || '',
+    term: params.get('utm_term') || '',
+    referrer: referrerHost,
+    landing,
+    clickId: gclid || fbclid || '',
+    ts,
+  };
+}
+
 /** Run once on first page load. Stores first-touch attribution if not already set. */
 export function captureAttribution(): void {
   try {
@@ -47,36 +86,15 @@ export function captureAttribution(): void {
 
     const q = new URLSearchParams(window.location.search);
     const referrerHost = (() => {
-      try { return document.referrer ? new URL(document.referrer).hostname : ''; }
-      catch { return ''; }
+      try {
+        if (!document.referrer) return '';
+        const h = new URL(document.referrer).hostname;
+        // Ignore our own domain — internal navigation isn't a "referral".
+        return h === window.location.hostname ? '' : h;
+      } catch { return ''; }
     })();
 
-    const gclid = q.get('gclid') || '';
-    const fbclid = q.get('fbclid') || '';
-
-    let source = q.get('utm_source') || '';
-    let medium = q.get('utm_medium') || '';
-
-    if (!source) {
-      if (gclid) { source = 'google'; medium = medium || 'cpc'; }
-      else if (fbclid) { source = 'facebook'; medium = medium || 'cpc'; }
-      else {
-        const derived = hostToSource(referrerHost);
-        source = derived.source; medium = medium || derived.medium;
-      }
-    }
-
-    const attr: Attribution = {
-      source: source || 'direct',
-      medium: medium || '(none)',
-      campaign: q.get('utm_campaign') || '',
-      content: q.get('utm_content') || '',
-      term: q.get('utm_term') || '',
-      referrer: referrerHost,
-      landing: window.location.pathname,
-      clickId: gclid || fbclid || '',
-      ts: new Date().toISOString(),
-    };
+    const attr = deriveAttribution(q, referrerHost, window.location.pathname, new Date().toISOString());
     localStorage.setItem(KEY, JSON.stringify(attr));
   } catch {
     /* storage blocked — attribution is best-effort */
