@@ -375,7 +375,14 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<string>('all');
   const [showCanned, setShowCanned] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const thread = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mq = () => setIsMobile(window.innerWidth < 720);
+    mq(); window.addEventListener('resize', mq);
+    return () => window.removeEventListener('resize', mq);
+  }, []);
 
   // Settings (stored in site_content).
   const [autoEnabled, setAutoEnabled] = useState(true);
@@ -591,9 +598,10 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
         </div>
       )}
 
-      <div className="card" style={{ display: 'grid', gridTemplateColumns: '300px 1fr', minHeight: 520, overflow: 'hidden', padding: 0 }}>
-        {/* Conversation list */}
-        <div style={{ borderRight: '1px solid var(--line)', overflowY: 'auto', maxHeight: 620 }}>
+      <div className="card" style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '300px 1fr', minHeight: 520, overflow: 'hidden', padding: 0 }}>
+        {/* Conversation list — hidden on mobile once a chat is open */}
+        {(!isMobile || !sel) && (
+        <div style={{ borderRight: isMobile ? 'none' : '1px solid var(--line)', overflowY: 'auto', maxHeight: isMobile ? undefined : 620 }}>
           <div style={{ padding: 10, borderBottom: '1px solid var(--line-2)', position: 'sticky', top: 0, background: 'var(--card)', zIndex: 1 }}>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8 }}>
               {[['all', 'All'], ['open', 'Open'], ['unanswered', 'Unanswered']].map(([id, lbl]) => (
@@ -643,13 +651,16 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
             );
           })}
         </div>
+        )}
 
-        {/* Thread */}
+        {/* Thread — hidden on mobile until a chat is selected */}
+        {(!isMobile || sel) && (
         <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 620 }}>
           {!current && <div style={{ margin: 'auto', color: 'var(--ink-3)', fontSize: 14 }}>Select a conversation.</div>}
           {current && (
             <>
               <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--line)' }}>
+                {isMobile && <button onClick={() => setSel(null)} style={{ background: 'none', border: 'none', color: 'var(--forest)', cursor: 'pointer', fontSize: 13, fontWeight: 600, padding: '0 0 10px' }}>← All conversations</button>}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{label(current)}</div>
@@ -737,6 +748,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
             </>
           )}
         </div>
+        )}
       </div>
     </div>
   );
