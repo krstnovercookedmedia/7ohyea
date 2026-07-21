@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServiceClient } from '@/lib/supabase';
+import { sendEmail, emailWrapper } from '@/lib/email';
+
+// Don't spam the admin inbox — at most one alert per conversation per window.
+const NOTIFY_THROTTLE_MS = 5 * 60 * 1000;
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// POST — start a conversation and/or send a visitor message.
+export async function POST(req: NextRequest) {
+  try {
+    const { conversationId, token, body, email, name } = await req.json();
+    const text = String(body || '').trim();
+    if (!text) return NextResponse.json({ error: 'Empty message' }, { status: 400 });
+    if (text.length > 2000) return NextResponse.json({ error: 'Message too long' }, { status: 400 });
+    if (!token || typeof token !== 'string') return NextResponse.json({ error: 'Missing token' }, { status: 400 });
+
+    const sb = createServiceClient();
+    let convId: string | undefined = conversationId;
+    let conv: Record<string, unknown> | null = null;
+
+    if (convId) {
+      const { data } = await sb.from('chat_conversations').select('*').eq('id', convId).single();
+      if (!data || data.visitor_token !== token) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      conv = data;
+    } else {
+      const { data, error } = await sb.from('chat_conversations')
+        .insert({ visitor_token: token, email: email || null, name: name || null })
+        .select().single();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      conv = data; convId = data.id as string;
+    }
+
+    if (!conv || !convId) return NextResponse.json({ error: 'Conversation error' }, { status: 500 });
+
+    const { data: inserted, error: msgErr } = await sb.from('chat_messages')
+      .insert({ conversation_id: convId, sender: 'visitor', body: text })
+      .select('id, created_at').single();
+    if (msgErr) return NextResponse.json({ error: msgErr.message }, { status: 500 });
+
+    const now = new Date().toISOString();
+    const patch: Record<string, unknown> = {
+      last_message_at: now, last_visitor_at: now,
+      admin_unread: (Number(conv.admin_unread) || 0) + 1, status: 'open',
+    };
+    if (email && !conv.email) patch.email = email;
+    if (name && !conv.name) patch.name = name;
+    await sb.from('chat_conversations').update(patch).eq('id', convId);
+
+    // Throttled admin email so an offline admin still learns about the question.
+    const lastNotified = conv.last_notified_at ? new Date(conv.last_notified_at as string).getTime() : 0;
+    if (Date.now() - lastNotified > NOTIFY_THROTTLE_MS) {
+      const to = process.env.ADMIN_EMAIL || process.env.RESEND_FROM_EMAIL || '';
+      if (to) {
+        const who = (conv.name as string) || 'A visitor';
+        const em = conv.email ? ` (${conv.email})` : (email ? ` (${email})` : '');
+        await sendEmail(to, `New chat message — ${who}`, emailWrapper(`
+          <h2 style="margin:0 0 8px;font-size:20px;color:#111">New live-chat message</h2>
+          <p style="margin:0 0 10px;color:#374151">${escapeHtml(who)}${escapeHtml(em)} wrote:</p>
+          <blockquote style="margin:0 0 16px;padding:12px 16px;background:#f5f5f5;border-radius:8px;color:#111;line-height:1.5">${escapeHtml(text)}</blockquote>
+          <p style="margin:0;color:#6b7280;font-size:13px">Reply from the admin panel → <strong>Messages</strong>.</p>
+        `));
+        await sb.from('chat_conversations').update({ last_notified_at: now }).eq('id', convId);
+      }
+    }
+
+    return NextResponse.json({ conversationId: convId, message: inserted });
+  } catch {
+    return NextResponse.json({ error: 'Bad request' }, { status: 400 });
+  }
+}
+
+// GET — poll for messages (?c=<id>&t=<token>&after=<ISO>).
+export async function GET(req: NextRequest) {
+  const p = req.nextUrl.searchParams;
+  const convId = p.get('c'); const token = p.get('t'); const after = p.get('after');
+  if (!convId || !token) return NextResponse.json({ messages: [] });
+
+  const sb = createServiceClient();
+  const { data: conv } = await sb.from('chat_conversations')
+    .select('id, visitor_token').eq('id', convId).single();
+  if (!conv || conv.visitor_token !== token) return NextResponse.json({ messages: [] });
+
+  let q = sb.from('chat_messages')
+    .select('id, sender, body, created_at')
+    .eq('conversation_id', convId).order('created_at');
+  if (after) q = q.gt('created_at', after);
+  const { data } = await q;
+  return NextResponse.json({ messages: data || [] });
+}

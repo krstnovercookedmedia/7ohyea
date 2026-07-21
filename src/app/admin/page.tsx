@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -68,6 +68,130 @@ function Field({ label, value, onChange, textarea, placeholder }: { label: strin
 // ── Sections ───────────────────────────────────────────────────────────────
 
 const CARRIERS = ['Canada Post', 'UPS', 'FedEx', 'Purolator', 'DHL', 'Other'];
+
+interface ChatConvo { id: string; name?: string; email?: string; status: string; admin_unread: number; last_message_at: string; }
+interface ChatMsg { id: string; sender: 'visitor' | 'admin'; body: string; created_at: string; }
+
+function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
+  const [convos, setConvos] = useState<ChatConvo[]>([]);
+  const [sel, setSel] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<ChatMsg[]>([]);
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const thread = useRef<HTMLDivElement>(null);
+
+  const loadList = async () => {
+    try {
+      const d = await aFetch('/api/admin/chat').then(r => r.json());
+      if (Array.isArray(d.conversations)) {
+        setConvos(d.conversations);
+        onUnread?.(d.conversations.filter((c: ChatConvo) => (c.admin_unread || 0) > 0).length);
+      }
+    } catch {}
+    setLoading(false);
+  };
+
+  const loadThread = async (id: string) => {
+    try {
+      const d = await aFetch(`/api/admin/chat?c=${encodeURIComponent(id)}`).then(r => r.json());
+      if (Array.isArray(d.messages)) setMsgs(d.messages);
+    } catch {}
+  };
+
+  useEffect(() => { loadList(); const t = setInterval(loadList, 8000); return () => clearInterval(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!sel) return;
+    loadThread(sel);
+    loadList(); // clears the unread badge for this convo
+    const t = setInterval(() => loadThread(sel), 3000);
+    return () => clearInterval(t);
+  }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { thread.current?.scrollTo({ top: 1e9 }); }, [msgs]);
+
+  const send = async () => {
+    const text = reply.trim();
+    if (!text || !sel || sending) return;
+    setSending(true);
+    setMsgs(prev => [...prev, { id: 'tmp-' + Date.now(), sender: 'admin', body: text, created_at: new Date().toISOString() }]);
+    setReply('');
+    try {
+      await aFetch('/api/admin/chat', { method: 'POST', body: JSON.stringify({ conversationId: sel, body: text }) });
+      loadThread(sel);
+    } catch {}
+    setSending(false);
+  };
+
+  const setStatus = async (id: string, status: string) => {
+    await aFetch('/api/admin/chat', { method: 'PATCH', body: JSON.stringify({ conversationId: id, status }) });
+    loadList();
+  };
+
+  const current = convos.find(c => c.id === sel);
+  const label = (c: ChatConvo) => c.name || c.email || 'Visitor';
+  const when = (t: string) => new Date(t).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+  return (
+    <div>
+      <h2 style={{ fontSize: 20, marginBottom: 16 }}>Messages</h2>
+      <div className="card" style={{ display: 'grid', gridTemplateColumns: '300px 1fr', minHeight: 520, overflow: 'hidden', padding: 0 }}>
+        {/* Conversation list */}
+        <div style={{ borderRight: '1px solid var(--line)', overflowY: 'auto', maxHeight: 620 }}>
+          {loading && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>Loading…</div>}
+          {!loading && convos.length === 0 && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>No messages yet.</div>}
+          {convos.map(c => (
+            <button key={c.id} onClick={() => setSel(c.id)} style={{
+              display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: sel === c.id ? 'var(--paper-2)' : 'none',
+              border: 'none', borderBottom: '1px solid var(--line-2)', cursor: 'pointer',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(c)}</span>
+                {c.admin_unread > 0 && <span style={{ flexShrink: 0, background: 'var(--forest)', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 10, padding: '1px 7px' }}>{c.admin_unread}</span>}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 3 }}>{when(c.last_message_at)}{c.status === 'closed' ? ' · closed' : ''}</div>
+            </button>
+          ))}
+        </div>
+
+        {/* Thread */}
+        <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 620 }}>
+          {!current && <div style={{ margin: 'auto', color: 'var(--ink-3)', fontSize: 14 }}>Select a conversation.</div>}
+          {current && (
+            <>
+              <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{label(current)}</div>
+                  {current.email && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{current.email}</div>}
+                </div>
+                <button className="btn btn-sm btn-ghost" onClick={() => setStatus(current.id, current.status === 'closed' ? 'open' : 'closed')} style={{ fontSize: 12, flexShrink: 0 }}>
+                  {current.status === 'closed' ? 'Reopen' : 'Close'}
+                </button>
+              </div>
+              <div ref={thread} style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--paper)' }}>
+                {msgs.map(m => (
+                  <div key={m.id} style={{ alignSelf: m.sender === 'admin' ? 'flex-end' : 'flex-start', maxWidth: '78%' }}>
+                    <div style={{
+                      padding: '9px 13px', borderRadius: 14, fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                      background: m.sender === 'admin' ? 'var(--forest)' : '#fff', color: m.sender === 'admin' ? '#fff' : 'var(--ink)',
+                      border: m.sender === 'admin' ? 'none' : '1px solid var(--line)',
+                    }}>{m.body}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 3, textAlign: m.sender === 'admin' ? 'right' : 'left' }}>{when(m.created_at)}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ borderTop: '1px solid var(--line)', padding: 12, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                <textarea value={reply} onChange={e => setReply(e.target.value)} rows={1} placeholder="Type a reply…"
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+                  style={{ flex: 1, resize: 'none', maxHeight: 110, padding: '10px 12px', fontSize: 14, fontFamily: 'inherit', border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
+                <button className="btn btn-sm" onClick={send} disabled={sending || !reply.trim()} style={{ background: 'var(--forest)', color: '#fff', flexShrink: 0 }}>Send</button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -851,7 +975,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'orders' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews';
+type Tab = 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -1010,6 +1134,7 @@ export default function AdminPage() {
   const [loggingIn, setLoggingIn] = useState(false);
   const [tab, setTab] = useState<Tab>('orders');
   const [pendingCount, setPendingCount] = useState(0);
+  const [chatUnread, setChatUnread] = useState(0);
 
   useEffect(() => {
     try {
@@ -1017,6 +1142,23 @@ export default function AdminPage() {
       if (saved) { _adminKey = saved; setAuthed(true); }
     } catch {}
   }, []);
+
+  // Keep the Messages badge fresh regardless of which tab is open.
+  useEffect(() => {
+    if (!authed) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const d = await aFetch('/api/admin/chat').then(r => r.json());
+        if (alive && Array.isArray(d.conversations)) {
+          setChatUnread(d.conversations.filter((c: { admin_unread?: number }) => (c.admin_unread || 0) > 0).length);
+        }
+      } catch {}
+    };
+    tick();
+    const id = setInterval(tick, 15000);
+    return () => { alive = false; clearInterval(id); };
+  }, [authed]);
 
   const handleLogin = async () => {
     if (!pw || loggingIn) return;
@@ -1102,6 +1244,7 @@ export default function AdminPage() {
 
   const TABS: { id: Tab; label: string; badge?: number }[] = [
     { id: 'orders',     label: 'Orders', badge: pendingCount || undefined },
+    { id: 'messages',   label: 'Messages', badge: chatUnread || undefined },
     { id: 'customers',  label: 'Customers' },
     { id: 'products',   label: 'Products' },
     { id: 'promotions', label: 'Promotions' },
@@ -1146,6 +1289,7 @@ export default function AdminPage() {
       {/* Content */}
       <div className="wrap" style={{ padding: '32px 32px 80px' }}>
         {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
+        {tab === 'messages'   && <MessagesSection onUnread={setChatUnread} />}
         {tab === 'customers'  && <CustomersSection />}
         {tab === 'products'   && <ProductsSection />}
         {tab === 'promotions' && <PromotionsSection />}
