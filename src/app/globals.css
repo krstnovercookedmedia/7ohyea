@@ -681,3 +681,7 @@ body::after {
 /* Live chat widget */
 @keyframes chatPanelIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes chatDot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+/* Admin overview dashboard */
+.overview-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .overview-grid { grid-template-columns: 1fr; } }

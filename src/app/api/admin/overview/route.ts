@@ -1,0 +1,44 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServiceClient } from '@/lib/supabase';
+import { isAdminKey } from '@/lib/admin-auth';
+
+// Dashboard summary: KPIs, recent orders (with source), recent chats (with preview).
+export async function GET(req: NextRequest) {
+  if (!isAdminKey(req.headers.get('x-admin-key'))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const sb = createServiceClient();
+  const startToday = new Date(); startToday.setUTCHours(0, 0, 0, 0);
+  const iso = startToday.toISOString();
+
+  const [recentOrdersRes, todayOrdersRes, pendingRes, recentChatsRes, activeChatsRes] = await Promise.all([
+    sb.from('orders').select('order_number, name, source, total, payment_status, created_at').order('created_at', { ascending: false }).limit(6),
+    sb.from('orders').select('total, payment_status').gte('created_at', iso),
+    sb.from('orders').select('id', { count: 'exact', head: true }).eq('payment_status', 'pending'),
+    sb.from('chat_conversations').select('id, name, topic, last_message_at, admin_unread').order('last_message_at', { ascending: false }).limit(5),
+    sb.from('chat_conversations').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+  ]);
+
+  const todayOrders = todayOrdersRes.data || [];
+  const revenueToday = todayOrders.filter(o => o.payment_status === 'paid').reduce((s, o) => s + Number(o.total || 0), 0);
+
+  // Latest message preview per recent chat (single extra query).
+  const chatIds = (recentChatsRes.data || []).map(c => c.id);
+  const previews: Record<string, string> = {};
+  if (chatIds.length) {
+    const { data: msgs } = await sb.from('chat_messages')
+      .select('conversation_id, body, created_at')
+      .in('conversation_id', chatIds).order('created_at', { ascending: false });
+    for (const m of msgs || []) if (!previews[m.conversation_id]) previews[m.conversation_id] = m.body;
+  }
+  const recentChats = (recentChatsRes.data || []).map(c => ({ ...c, preview: previews[c.id] || '' }));
+
+  return NextResponse.json({
+    revenueToday,
+    ordersToday: todayOrders.length,
+    pending: pendingRes.count || 0,
+    activeChats: activeChatsRes.count || 0,
+    recentOrders: recentOrdersRes.data || [],
+    recentChats,
+  });
+}

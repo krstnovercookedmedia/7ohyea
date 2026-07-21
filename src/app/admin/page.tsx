@@ -96,6 +96,89 @@ function Collapsible({ title, subtitle, badge, defaultOpen, children }: { title:
 
 const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
 
+interface OverviewData {
+  revenueToday: number; ordersToday: number; pending: number; activeChats: number;
+  recentOrders: Array<{ order_number: string; name?: string; source?: string; total: number; payment_status: string; created_at: string }>;
+  recentChats: Array<{ id: string; name?: string; topic?: string; preview?: string; admin_unread: number; last_message_at: string }>;
+}
+
+function OverviewSection({ onNavigate }: { onNavigate: (t: Tab) => void }) {
+  const [data, setData] = useState<OverviewData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = () => aFetch('/api/admin/overview').then(r => r.json()).then(d => { if (!d.error) setData(d); }).catch(() => {}).finally(() => setLoading(false));
+    load();
+    const t = setInterval(load, 20000);
+    return () => clearInterval(t);
+  }, []);
+
+  const initials = (name?: string) => ((name || 'V').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'V');
+
+  const cards = [
+    { label: 'Revenue today', value: data ? `$${Math.round(data.revenueToday).toLocaleString('en-CA')}` : '—' },
+    { label: 'Orders today', value: data ? data.ordersToday : '—' },
+    { label: 'Pending payment', value: data ? data.pending : '—' },
+    { label: 'Active chats', value: data ? data.activeChats : '—' },
+  ];
+
+  return (
+    <div>
+      <h2 style={{ fontSize: 20, marginBottom: 16 }}>Overview</h2>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 20 }}>
+        {cards.map(c => (
+          <div key={c.label} className="card" style={{ padding: '18px 20px' }}>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{c.label}</div>
+            <div className="display" style={{ fontSize: 30, fontWeight: 800, marginTop: 6 }}>{c.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="overview-grid">
+        {/* Recent orders */}
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--line)' }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700 }}>Recent orders</h3>
+            <button className="btn btn-sm btn-ghost" onClick={() => onNavigate('orders')} style={{ fontSize: 12 }}>View all →</button>
+          </div>
+          {loading && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>Loading…</div>}
+          {!loading && (!data || data.recentOrders.length === 0) && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>No orders yet.</div>}
+          {data?.recentOrders.map(o => (
+            <div key={o.order_number} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto auto', gap: 12, alignItems: 'center', padding: '12px 20px', borderBottom: '1px solid var(--line-2)', fontSize: 13 }}>
+              <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</span>
+              <span style={{ fontSize: 11.5, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{o.source || 'direct'}</span>
+              <Badge s={o.payment_status} type="payment" />
+            </div>
+          ))}
+        </div>
+
+        {/* Live chat */}
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--line)' }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700 }}>Live chat</h3>
+            <button className="btn btn-sm btn-ghost" onClick={() => onNavigate('messages')} style={{ fontSize: 12 }}>Open →</button>
+          </div>
+          {!loading && (!data || data.recentChats.length === 0) && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>No conversations yet.</div>}
+          {data?.recentChats.map(c => (
+            <button key={c.id} onClick={() => onNavigate('messages')} style={{ display: 'flex', gap: 11, alignItems: 'flex-start', width: '100%', textAlign: 'left', padding: '13px 20px', borderBottom: '1px solid var(--line-2)', background: 'none', border: 'none', cursor: 'pointer' }}>
+              <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', background: 'var(--paper-2)', color: 'var(--ink-2)', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>{initials(c.name)}</span>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontWeight: 600, fontSize: 13.5 }}>{c.name || 'Visitor'}</span>
+                  {c.admin_unread > 0 && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)' }} />}
+                </span>
+                <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.preview || c.topic || '—'}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [convos, setConvos] = useState<ChatConvo[]>([]);
   const [sel, setSel] = useState<string | null>(null);
@@ -1204,7 +1287,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -1361,7 +1444,7 @@ export default function AdminPage() {
   const [showPw, setShowPw] = useState(false);
   const [pwError, setPwError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
-  const [tab, setTab] = useState<Tab>('orders');
+  const [tab, setTab] = useState<Tab>('overview');
   const [pendingCount, setPendingCount] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
 
@@ -1472,6 +1555,7 @@ export default function AdminPage() {
   }
 
   const TABS: { id: Tab; label: string; badge?: number }[] = [
+    { id: 'overview',   label: 'Overview' },
     { id: 'orders',     label: 'Orders', badge: pendingCount || undefined },
     { id: 'messages',   label: 'Messages', badge: chatUnread || undefined },
     { id: 'customers',  label: 'Customers' },
@@ -1517,6 +1601,7 @@ export default function AdminPage() {
 
       {/* Content */}
       <div className="wrap" style={{ padding: '32px 32px 80px' }}>
+        {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
         {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
         {tab === 'messages'   && <MessagesSection onUnread={setChatUnread} />}
         {tab === 'customers'  && <CustomersSection />}
