@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import AgeGate from './AgeGate';
 import Header from './Header';
@@ -9,6 +10,8 @@ import ChatWidget from './ChatWidget';
 import { captureAttribution } from '@/lib/attribution';
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isAdmin = pathname?.startsWith('/admin');
   const [ageVerified, setAgeVerified] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -20,6 +23,9 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
       setAgeVerified(false);
     }
   }, []);
+
+  // Admin runs standalone — no storefront header/footer/age-gate/chat widget.
+  if (isAdmin) return <>{children}</>;
 
   // Don't render until we've checked localStorage (avoid flash)
   if (ageVerified === null) {
