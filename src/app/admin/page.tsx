@@ -106,17 +106,21 @@ function Collapsible({ title, subtitle, badge, defaultOpen, children }: { title:
 
 interface ReportBucket { key: string; label: string; revenue: number; profit: number; orders: number; }
 interface ReportTotals { revenue: number; profit: number; orders: number; }
-interface ReportData { period: string; costsSet: boolean; series: ReportBucket[]; today: ReportTotals; week: ReportTotals; month: ReportTotals; }
+interface ReportBreak { name: string; revenue: number; profit: number; orders: number; }
+interface ReportData { period: string; costsSet: boolean; custom: boolean; series: ReportBucket[]; bySource: ReportBreak[]; byPlace: ReportBreak[]; rangeTotal: ReportTotals; today: ReportTotals; week: ReportTotals; month: ReportTotals; }
 
 function ReportsSection() {
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    aFetch(`/api/admin/reports?period=${period}`).then(r => r.json()).then(d => { if (!d.error) setData(d); }).catch(() => {}).finally(() => setLoading(false));
-  }, [period]);
+    const range = from && to ? `&from=${from}&to=${to}` : '';
+    aFetch(`/api/admin/reports?period=${period}${range}`).then(r => r.json()).then(d => { if (!d.error) setData(d); }).catch(() => {}).finally(() => setLoading(false));
+  }, [period, from, to]);
 
   const money = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
   const maxRev = Math.max(1, ...(data?.series || []).map(s => s.revenue));
@@ -125,7 +129,7 @@ function ReportsSection() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
         <h2 style={{ fontSize: 20 }}>Reports</h2>
         <div style={{ display: 'flex', gap: 4, background: 'var(--paper-2)', padding: 4, borderRadius: 10 }}>
           {(['day', 'week', 'month'] as const).map(p => (
@@ -134,6 +138,16 @@ function ReportsSection() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Date range */}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>Date range</span>
+        <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ padding: '7px 10px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)' }} />
+        <span style={{ color: 'var(--ink-3)' }}>→</span>
+        <input type="date" value={to} onChange={e => setTo(e.target.value)} style={{ padding: '7px 10px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)' }} />
+        {(from || to) && <button className="btn btn-sm btn-ghost" onClick={() => { setFrom(''); setTo(''); }} style={{ fontSize: 12 }}>Clear</button>}
+        {data?.custom && <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>· Range: <strong style={{ color: 'var(--ink)' }}>${Math.round(data.rangeTotal.revenue).toLocaleString('en-CA')}</strong> rev · <strong style={{ color: '#1f9d55' }}>${Math.round(data.rangeTotal.profit).toLocaleString('en-CA')}</strong> profit · {data.rangeTotal.orders} orders</span>}
       </div>
 
       {/* Summary: today / week / month */}
@@ -199,6 +213,40 @@ function ReportsSection() {
           ))}
         </div>
       )}
+
+      {/* Breakdowns: by source + by location */}
+      {data && (
+        <div className="overview-grid" style={{ marginTop: 16 }}>
+          <BreakdownCard title="By source" caption="How buyers arrived" rows={data.bySource} money={money} />
+          <BreakdownCard title="By location" caption="Province" rows={data.byPlace} money={money} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BreakdownCard({ title, caption, rows, money }: { title: string; caption: string; rows: ReportBreak[]; money: (n: number) => string }) {
+  const max = Math.max(1, ...rows.map(r => r.revenue));
+  return (
+    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '15px 20px', borderBottom: '1px solid var(--line)' }}>
+        <h3 style={{ fontSize: 15, fontWeight: 700 }}>{title}</h3>
+        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 1 }}>{caption}</div>
+      </div>
+      {rows.length === 0 && <div style={{ padding: 20, color: 'var(--ink-3)', fontSize: 13 }}>No data in this range.</div>}
+      {rows.map(r => (
+        <div key={r.name} style={{ padding: '11px 20px', borderTop: '1px solid var(--line-2)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 13, marginBottom: 6 }}>
+            <span style={{ fontWeight: 600, textTransform: 'capitalize', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+            <span style={{ flexShrink: 0, color: 'var(--ink-3)', fontSize: 12 }}>
+              <strong style={{ color: 'var(--ink)' }}>{money(r.revenue)}</strong> · <span style={{ color: '#1f9d55' }}>{money(r.profit)}</span> · {r.orders}
+            </span>
+          </div>
+          <div style={{ height: 6, background: 'var(--paper-2)', borderRadius: 3, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${(r.revenue / max) * 100}%`, background: 'var(--forest)', borderRadius: 3 }} />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

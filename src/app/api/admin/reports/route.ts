@@ -3,45 +3,53 @@ import { createServiceClient } from '@/lib/supabase';
 import { isAdminKey } from '@/lib/admin-auth';
 
 type Item = { id: string; qty: number; pack?: number };
-type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string };
+type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; address?: { province?: string; city?: string } };
 
-// Bucket key + label for a date under a given period.
 function bucket(d: Date, period: string): { key: string; label: string } {
-  const y = d.getUTCFullYear();
-  const m = d.getUTCMonth();
+  const y = d.getUTCFullYear(); const m = d.getUTCMonth();
   if (period === 'month') {
-    const key = `${y}-${String(m + 1).padStart(2, '0')}`;
-    return { key, label: d.toLocaleDateString('en-CA', { month: 'short', year: '2-digit', timeZone: 'UTC' }) };
+    return { key: `${y}-${String(m + 1).padStart(2, '0')}`, label: d.toLocaleDateString('en-CA', { month: 'short', year: '2-digit', timeZone: 'UTC' }) };
   }
   if (period === 'week') {
-    // ISO-ish: bucket by the Monday of that week.
-    const day = (d.getUTCDay() + 6) % 7; // Mon=0
+    const day = (d.getUTCDay() + 6) % 7;
     const monday = new Date(Date.UTC(y, m, d.getUTCDate() - day));
-    const key = monday.toISOString().slice(0, 10);
-    return { key, label: monday.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+    return { key: monday.toISOString().slice(0, 10), label: monday.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
   }
-  const key = d.toISOString().slice(0, 10);
-  return { key, label: d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+  return { key: d.toISOString().slice(0, 10), label: d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
 }
 
 export async function GET(req: NextRequest) {
   if (!isAdminKey(req.headers.get('x-admin-key'))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const period = req.nextUrl.searchParams.get('period') || 'day'; // day | week | month
+  const sp = req.nextUrl.searchParams;
+  const period = sp.get('period') || 'day';
+  const fromParam = sp.get('from');
+  const toParam = sp.get('to');
   const buckets = period === 'month' ? 12 : period === 'week' ? 12 : 30;
   const sb = createServiceClient();
-
-  // How far back to fetch.
   const now = new Date();
-  const since = new Date(now);
-  if (period === 'month') since.setUTCMonth(since.getUTCMonth() - buckets);
-  else if (period === 'week') since.setUTCDate(since.getUTCDate() - buckets * 7);
-  else since.setUTCDate(since.getUTCDate() - buckets);
+
+  // Selected range (custom dates, or derived from the period).
+  let since: Date, until: Date;
+  if (fromParam && toParam) {
+    since = new Date(`${fromParam}T00:00:00Z`);
+    until = new Date(`${toParam}T23:59:59Z`);
+  } else {
+    until = now;
+    since = new Date(now);
+    if (period === 'month') since.setUTCMonth(since.getUTCMonth() - buckets);
+    else if (period === 'week') since.setUTCDate(since.getUTCDate() - buckets * 7);
+    else since.setUTCDate(since.getUTCDate() - buckets);
+  }
+
+  // Fetch far enough back to cover both the range and the month cards.
+  const startMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const fetchSince = new Date(Math.min(since.getTime(), startMonth.getTime()));
 
   const [ordersRes, productsRes] = await Promise.all([
-    sb.from('orders').select('items, subtotal, shipping, total, created_at')
-      .eq('payment_status', 'paid').gte('created_at', since.toISOString()),
+    sb.from('orders').select('items, subtotal, shipping, total, created_at, source, address')
+      .eq('payment_status', 'paid').gte('created_at', fetchSince.toISOString()),
     sb.from('products').select('id, cost'),
   ]);
 
@@ -49,38 +57,49 @@ export async function GET(req: NextRequest) {
   for (const p of productsRes.data || []) costMap[p.id] = Number(p.cost || 0);
   const costsSet = (productsRes.data || []).some(p => Number(p.cost || 0) > 0);
 
-  const orders = (ordersRes.data || []) as Order[];
+  const allOrders = (ordersRes.data || []) as Order[];
   const cogsOf = (o: Order) => (o.items || []).reduce((s, it) => s + (costMap[it.id] || 0) * it.qty * (it.pack || 1), 0);
+  const profitOf = (o: Order) => Number(o.subtotal || 0) - cogsOf(o);
 
-  // Aggregate into buckets.
+  const inRange = allOrders.filter(o => { const t = new Date(o.created_at); return t >= since && t <= until; });
+
+  // Time series over the selected range.
   const map = new Map<string, { key: string; label: string; revenue: number; profit: number; orders: number }>();
-  for (const o of orders) {
-    const d = new Date(o.created_at);
-    const b = bucket(d, period);
-    const cogs = cogsOf(o);
-    const profit = Number(o.subtotal || 0) - cogs; // exclude shipping from both sides
+  for (const o of inRange) {
+    const b = bucket(new Date(o.created_at), period);
     const cur = map.get(b.key) || { key: b.key, label: b.label, revenue: 0, profit: 0, orders: 0 };
-    cur.revenue += Number(o.total || 0);
-    cur.profit += profit;
-    cur.orders += 1;
+    cur.revenue += Number(o.total || 0); cur.profit += profitOf(o); cur.orders += 1;
     map.set(b.key, cur);
   }
   const series = [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
 
-  // Totals for today / this week / this month.
+  // Breakdown helper.
+  const breakdown = (keyOf: (o: Order) => string) => {
+    const m = new Map<string, { name: string; revenue: number; profit: number; orders: number }>();
+    for (const o of inRange) {
+      const name = keyOf(o) || 'Unknown';
+      const cur = m.get(name) || { name, revenue: 0, profit: 0, orders: 0 };
+      cur.revenue += Number(o.total || 0); cur.profit += profitOf(o); cur.orders += 1;
+      m.set(name, cur);
+    }
+    return [...m.values()].sort((a, b) => b.revenue - a.revenue);
+  };
+  const bySource = breakdown(o => o.source || 'direct');
+  const byPlace = breakdown(o => o.address?.province || 'Unknown');
+
+  // Cards (always true today / week / month, from the full fetch).
   const startToday = new Date(); startToday.setUTCHours(0, 0, 0, 0);
   const startWeek = new Date(startToday); startWeek.setUTCDate(startWeek.getUTCDate() - ((startToday.getUTCDay() + 6) % 7));
-  const startMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const sum = (from: Date) => {
-    let rev = 0, prof = 0, n = 0;
-    for (const o of orders) {
-      if (new Date(o.created_at) >= from) { rev += Number(o.total || 0); prof += Number(o.subtotal || 0) - cogsOf(o); n += 1; }
-    }
-    return { revenue: rev, profit: prof, orders: n };
+    let revenue = 0, profit = 0, orders = 0;
+    for (const o of allOrders) if (new Date(o.created_at) >= from) { revenue += Number(o.total || 0); profit += profitOf(o); orders += 1; }
+    return { revenue, profit, orders };
   };
+  const rangeTotal = inRange.reduce((acc, o) => { acc.revenue += Number(o.total || 0); acc.profit += profitOf(o); acc.orders += 1; return acc; }, { revenue: 0, profit: 0, orders: 0 });
 
   return NextResponse.json({
-    period, costsSet, series,
+    period, costsSet, series, bySource, byPlace, rangeTotal,
+    custom: !!(fromParam && toParam),
     today: sum(startToday), week: sum(startWeek), month: sum(startMonth),
   });
 }
