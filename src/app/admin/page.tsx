@@ -325,16 +325,10 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
         {stat('Top topic', topTopic ? `${topTopic[0]}` : '—')}
       </div>
 
-      {/* Settings modal */}
+      {/* Settings (inline, collapsible) */}
       {showSettings && (
-        <div onClick={() => setShowSettings(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 200, padding: 20 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', borderRadius: 16, width: 'min(580px, 100%)', maxHeight: '86vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: 'var(--sh-3)' }}>
-            <div style={{ padding: '15px 20px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontWeight: 700, fontSize: 16 }}>Chat settings</div>
-              <button onClick={() => setShowSettings(false)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'var(--ink-3)', lineHeight: 1 }}>×</button>
-            </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'grid', gap: 10, background: 'var(--paper-2)' }}>
+        <div className="card" style={{ marginBottom: 16, overflow: 'hidden', padding: 0 }}>
+          <div style={{ padding: 14, display: 'grid', gap: 10, background: 'var(--paper-2)' }}>
               <Collapsible title="Availability" subtitle="Online / away status shown to visitors" defaultOpen>
                 <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', marginBottom: 12 }}>
                   <span style={{ fontSize: 13.5 }}>Show as “Online” to visitors</span>
@@ -388,13 +382,12 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
               </Collapsible>
             </div>
 
-            <div style={{ padding: '13px 20px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
-                {autoSaving ? 'Saving…' : 'Save all settings'}
-              </button>
-              {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
-              <button className="btn btn-sm btn-ghost" onClick={() => setShowSettings(false)} style={{ marginLeft: 'auto' }}>Close</button>
-            </div>
+          <div style={{ padding: '13px 16px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
+              {autoSaving ? 'Saving…' : 'Save all settings'}
+            </button>
+            {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
+            <button className="btn btn-sm btn-ghost" onClick={() => setShowSettings(false)} style={{ marginLeft: 'auto' }}>Hide</button>
           </div>
         </div>
       )}
