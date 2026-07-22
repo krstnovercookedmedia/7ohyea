@@ -946,8 +946,18 @@ const EMPTY_PRODUCT: Partial<DbProduct> = {
   img: '', active: true, sort_order: 0,
 };
 
+const FBAR_INPUT = { flex: '1 1 200px', maxWidth: 300, padding: '8px 12px', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' } as const;
+const FBAR_SELECT = { padding: '8px 10px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)', cursor: 'pointer' } as const;
+function fbarChip(on: boolean) {
+  return { fontSize: 12.5, fontWeight: 600, padding: '6px 12px', borderRadius: 999, cursor: 'pointer', border: '1px solid ' + (on ? 'var(--forest)' : 'var(--line)'), background: on ? 'var(--forest)' : 'var(--paper)', color: on ? '#fff' : 'var(--ink-2)' };
+}
+
 function ProductsSection() {
   const [products, setProducts] = useState<DbProduct[]>([]);
+  const [psearch, setPsearch] = useState('');
+  const [pactive, setPactive] = useState<'all' | 'active' | 'inactive'>('all');
+  const [pcat, setPcat] = useState('all');
+  const [pstr, setPstr] = useState('all');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Partial<DbProduct> | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -1057,6 +1067,15 @@ function ProductsSection() {
     );
   }
 
+  const pq = psearch.trim().toLowerCase();
+  const vProducts = products.filter(p => {
+    if (pactive === 'active' && !p.active) return false;
+    if (pactive === 'inactive' && p.active) return false;
+    if (pcat !== 'all' && p.cat !== pcat) return false;
+    if (pstr !== 'all' && p.strength !== pstr) return false;
+    if (pq && !`${p.name} ${p.id}`.toLowerCase().includes(pq)) return false;
+    return true;
+  });
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -1064,9 +1083,22 @@ function ProductsSection() {
         <button className="btn btn-primary btn-sm" onClick={startNew}>+ Add product</button>
       </div>
       {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
+      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input value={psearch} onChange={e => setPsearch(e.target.value)} placeholder="Search name or ID…" style={FBAR_INPUT} />
+        {(['all', 'active', 'inactive'] as const).map(f => (
+          <button key={f} onClick={() => setPactive(f)} style={fbarChip(pactive === f)}>{f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}</button>
+        ))}
+        <select value={pcat} onChange={e => setPcat(e.target.value)} style={FBAR_SELECT}>
+          <option value="all">All categories</option><option value="tab7oh">7OH tablets</option><option value="mit">Mit blend</option><option value="powder">Powder</option>
+        </select>
+        <select value={pstr} onChange={e => setPstr(e.target.value)} style={FBAR_SELECT}>
+          <option value="all">All strengths</option><option value="s15">15 mg</option><option value="s30">30 mg</option><option value="s50">50 mg</option><option value="pure">Powder/pure</option>
+        </select>
+      </div>
       {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
         <div className="card" style={{ overflow: 'hidden' }}>
-          {products.map((p, i) => (
+          {vProducts.length === 0 && <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>No products match.</div>}
+          {vProducts.map((p, i) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
               <div style={{ width: 44, height: 44, borderRadius: 8, background: 'var(--sage-tint)', flexShrink: 0, overflow: 'hidden', position: 'relative' }}>
                 {p.img && <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
@@ -1102,6 +1134,8 @@ const EMPTY_POST: Partial<DbPost> = {
 
 function BlogSection() {
   const [posts, setPosts] = useState<DbPost[]>([]);
+  const [bsearch, setBsearch] = useState('');
+  const [bfilter, setBfilter] = useState<'all' | 'published' | 'draft'>('all');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Partial<DbPost> | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -1191,6 +1225,13 @@ function BlogSection() {
     );
   }
 
+  const bq = bsearch.trim().toLowerCase();
+  const vPosts = posts.filter(p => {
+    if (bfilter === 'published' && !p.published) return false;
+    if (bfilter === 'draft' && p.published) return false;
+    if (bq && !`${p.title} ${p.id}`.toLowerCase().includes(bq)) return false;
+    return true;
+  });
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -1198,10 +1239,16 @@ function BlogSection() {
         <button className="btn btn-primary btn-sm" onClick={startNew}>+ New article</button>
       </div>
       {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
+      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input value={bsearch} onChange={e => setBsearch(e.target.value)} placeholder="Search title…" style={FBAR_INPUT} />
+        {(['all', 'published', 'draft'] as const).map(f => (
+          <button key={f} onClick={() => setBfilter(f)} style={fbarChip(bfilter === f)}>{f === 'all' ? 'All' : f === 'published' ? 'Published' : 'Draft'}</button>
+        ))}
+      </div>
       {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
         <div className="card" style={{ overflow: 'hidden' }}>
-          {posts.length === 0 && <div style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No posts yet. Click &quot;New article&quot; to write one.</div>}
-          {posts.map((p, i) => (
+          {vPosts.length === 0 && <div style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No posts match.</div>}
+          {vPosts.map((p, i) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
@@ -1303,6 +1350,8 @@ const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10
 
 function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
+  const [csearch, setCsearch] = useState('');
+  const [cfilter, setCfilter] = useState<'all' | 'active' | 'expired'>('all');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<Partial<DiscountCode>>(BLANK_CODE);
@@ -1354,6 +1403,14 @@ function PromotionsSection() {
     await load();
   };
 
+  const cq = csearch.trim().toLowerCase();
+  const vCodes = codes.filter(c => {
+    const expired = !!(c.expires_at && new Date(c.expires_at) < new Date());
+    if (cfilter === 'active' && (!c.active || expired)) return false;
+    if (cfilter === 'expired' && !expired) return false;
+    if (cq && !c.code.toLowerCase().includes(cq)) return false;
+    return true;
+  });
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -1402,12 +1459,20 @@ function PromotionsSection() {
       )}
 
       {codes.length > 0 && (
+        <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input value={csearch} onChange={e => setCsearch(e.target.value)} placeholder="Search code…" style={FBAR_INPUT} />
+          {(['all', 'active', 'expired'] as const).map(f => (
+            <button key={f} onClick={() => setCfilter(f)} style={fbarChip(cfilter === f)}>{f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Expired'}</button>
+          ))}
+        </div>
+      )}
+      {vCodes.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
           <div style={{ minWidth: 700 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
               <span>Code</span><span>Type</span><span>Value</span><span>Uses</span><span>Expires</span><span>Status</span><span>Actions</span>
             </div>
-            {codes.map((c, i) => (
+            {vCodes.map((c, i) => (
               <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                 <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest-deep)' }}>{c.code}</span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
@@ -1447,6 +1512,7 @@ function CustomersSection() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [cufilter, setCufilter] = useState<'all' | 'orders' | 'repeat' | 'registered'>('all');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -1460,9 +1526,13 @@ function CustomersSection() {
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = customers.filter(c =>
-    !search || c.email.toLowerCase().includes(search.toLowerCase()) || c.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = customers.filter(c => {
+    if (cufilter === 'orders' && c.orderCount < 1) return false;
+    if (cufilter === 'repeat' && c.orderCount < 2) return false;
+    if (cufilter === 'registered' && !c.hasAccount) return false;
+    if (search && !(c.email.toLowerCase().includes(search.toLowerCase()) || c.name.toLowerCase().includes(search.toLowerCase()))) return false;
+    return true;
+  });
 
   const totalRevenue = customers.reduce((s, c) => s + c.totalSpent, 0);
 
@@ -1487,9 +1557,12 @@ function CustomersSection() {
         ))}
       </div>
 
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or email…"
-          style={{ width: '100%', maxWidth: 360, padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+          style={{ flex: '1 1 240px', maxWidth: 360, padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+        {(['all', 'orders', 'repeat', 'registered'] as const).map(f => (
+          <button key={f} onClick={() => setCufilter(f)} style={fbarChip(cufilter === f)}>{f === 'all' ? 'All' : f === 'orders' ? 'Has orders' : f === 'repeat' ? 'Repeat buyers' : 'Registered'}</button>
+        ))}
       </div>
 
       {loading && <p style={{ color: 'var(--ink-3)' }}>Loading…</p>}
@@ -1626,6 +1699,7 @@ function ReviewsSection() {
   const [reviews, setReviews] = useState<AdminReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved'>('pending');
+  const [rrating, setRrating] = useState<'all' | '5' | '4' | '3' | '2' | '1'>('all');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1648,9 +1722,12 @@ function ReviewsSection() {
     setReviews(prev => prev.filter(r => r.id !== id));
   };
 
-  const filtered = reviews.filter(r =>
-    filter === 'all' ? true : filter === 'pending' ? !r.approved : r.approved
-  );
+  const filtered = reviews.filter(r => {
+    if (filter === 'pending' && r.approved) return false;
+    if (filter === 'approved' && !r.approved) return false;
+    if (rrating !== 'all' && Math.round(r.rating) !== Number(rrating)) return false;
+    return true;
+  });
 
   const pending = reviews.filter(r => !r.approved).length;
 
@@ -1669,6 +1746,9 @@ function ReviewsSection() {
               {f}{f === 'pending' && pending > 0 ? ` (${pending})` : ''}
             </button>
           ))}
+          <select value={rrating} onChange={e => setRrating(e.target.value as typeof rrating)} style={FBAR_SELECT}>
+            <option value="all">All ratings</option><option value="5">5★</option><option value="4">4★</option><option value="3">3★</option><option value="2">2★</option><option value="1">1★</option>
+          </select>
         </div>
       </div>
 
