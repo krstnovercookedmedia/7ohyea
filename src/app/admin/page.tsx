@@ -764,6 +764,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [carrier, setCarrier] = useState('Canada Post');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled'>('all');
+  const [osort, setOsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -831,6 +832,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search order #, name, email…"
             style={{ flex: '1 1 220px', maxWidth: 320, padding: '9px 12px', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
+          <select value={osort} onChange={e => setOsort(e.target.value as typeof osort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="old">Oldest</option><option value="high">Highest total</option><option value="low">Lowest total</option></select>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {FILTERS.map(([id, lbl]) => (
               <button key={id} onClick={() => setFilter(id)} style={{
@@ -856,7 +858,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
             <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
               <span>Order</span><span>Date</span><span>Customer</span><span>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
             </div>
-            {visible.map((o, i) => {
+            {[...visible].sort((a, b) => osort === 'high' ? b.total - a.total : osort === 'low' ? a.total - b.total : osort === 'old' ? +new Date(a.created_at) - +new Date(b.created_at) : +new Date(b.created_at) - +new Date(a.created_at)).map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
                 <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
@@ -958,6 +960,7 @@ function ProductsSection() {
   const [pactive, setPactive] = useState<'all' | 'active' | 'inactive'>('all');
   const [pcat, setPcat] = useState('all');
   const [pstr, setPstr] = useState('all');
+  const [psort, setPsort] = useState<'default' | 'phigh' | 'plow' | 'name'>('default');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Partial<DbProduct> | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -1085,6 +1088,7 @@ function ProductsSection() {
       {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={psearch} onChange={e => setPsearch(e.target.value)} placeholder="Search name or ID…" style={FBAR_INPUT} />
+        <select value={psort} onChange={e => setPsort(e.target.value as typeof psort)} style={FBAR_SELECT}><option value="default">Default order</option><option value="phigh">Price: high→low</option><option value="plow">Price: low→high</option><option value="name">Name A–Z</option></select>
         {(['all', 'active', 'inactive'] as const).map(f => (
           <button key={f} onClick={() => setPactive(f)} style={fbarChip(pactive === f)}>{f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}</button>
         ))}
@@ -1098,7 +1102,7 @@ function ProductsSection() {
       {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
         <div className="card" style={{ overflow: 'hidden' }}>
           {vProducts.length === 0 && <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>No products match.</div>}
-          {vProducts.map((p, i) => (
+          {[...vProducts].sort((a, b) => psort === 'phigh' ? b.price - a.price : psort === 'plow' ? a.price - b.price : psort === 'name' ? a.name.localeCompare(b.name) : (a.sort_order - b.sort_order)).map((p, i) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
               <div style={{ width: 44, height: 44, borderRadius: 8, background: 'var(--sage-tint)', flexShrink: 0, overflow: 'hidden', position: 'relative' }}>
                 {p.img && <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
@@ -1136,6 +1140,7 @@ function BlogSection() {
   const [posts, setPosts] = useState<DbPost[]>([]);
   const [bsearch, setBsearch] = useState('');
   const [bfilter, setBfilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [bsort, setBsort] = useState<'default' | 'title'>('default');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Partial<DbPost> | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -1241,6 +1246,7 @@ function BlogSection() {
       {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={bsearch} onChange={e => setBsearch(e.target.value)} placeholder="Search title…" style={FBAR_INPUT} />
+        <select value={bsort} onChange={e => setBsort(e.target.value as typeof bsort)} style={FBAR_SELECT}><option value="default">Default order</option><option value="title">Title A–Z</option></select>
         {(['all', 'published', 'draft'] as const).map(f => (
           <button key={f} onClick={() => setBfilter(f)} style={fbarChip(bfilter === f)}>{f === 'all' ? 'All' : f === 'published' ? 'Published' : 'Draft'}</button>
         ))}
@@ -1248,7 +1254,7 @@ function BlogSection() {
       {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
         <div className="card" style={{ overflow: 'hidden' }}>
           {vPosts.length === 0 && <div style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No posts match.</div>}
-          {vPosts.map((p, i) => (
+          {[...vPosts].sort((a, b) => bsort === 'title' ? a.title.localeCompare(b.title) : (a.sort_order - b.sort_order)).map((p, i) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
@@ -1352,6 +1358,7 @@ function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
   const [csearch, setCsearch] = useState('');
   const [cfilter, setCfilter] = useState<'all' | 'active' | 'expired'>('all');
+  const [csort, setCsort] = useState<'new' | 'used'>('new');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<Partial<DiscountCode>>(BLANK_CODE);
@@ -1461,6 +1468,7 @@ function PromotionsSection() {
       {codes.length > 0 && (
         <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
           <input value={csearch} onChange={e => setCsearch(e.target.value)} placeholder="Search code…" style={FBAR_INPUT} />
+          <select value={csort} onChange={e => setCsort(e.target.value as typeof csort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="used">Most used</option></select>
           {(['all', 'active', 'expired'] as const).map(f => (
             <button key={f} onClick={() => setCfilter(f)} style={fbarChip(cfilter === f)}>{f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Expired'}</button>
           ))}
@@ -1472,7 +1480,7 @@ function PromotionsSection() {
             <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
               <span>Code</span><span>Type</span><span>Value</span><span>Uses</span><span>Expires</span><span>Status</span><span>Actions</span>
             </div>
-            {vCodes.map((c, i) => (
+            {[...vCodes].sort((a, b) => csort === 'used' ? b.uses_count - a.uses_count : +new Date(b.created_at) - +new Date(a.created_at)).map((c, i) => (
               <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                 <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest-deep)' }}>{c.code}</span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
@@ -1513,6 +1521,7 @@ function CustomersSection() {
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [cufilter, setCufilter] = useState<'all' | 'orders' | 'repeat' | 'registered'>('all');
+  const [cusort, setCusort] = useState<'new' | 'spent' | 'orders' | 'name'>('new');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -1560,6 +1569,7 @@ function CustomersSection() {
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or email…"
           style={{ flex: '1 1 240px', maxWidth: 360, padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+        <select value={cusort} onChange={e => setCusort(e.target.value as typeof cusort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="spent">Most spent</option><option value="orders">Most orders</option><option value="name">Name A–Z</option></select>
         {(['all', 'orders', 'repeat', 'registered'] as const).map(f => (
           <button key={f} onClick={() => setCufilter(f)} style={fbarChip(cufilter === f)}>{f === 'all' ? 'All' : f === 'orders' ? 'Has orders' : f === 'repeat' ? 'Repeat buyers' : 'Registered'}</button>
         ))}
@@ -1580,7 +1590,7 @@ function CustomersSection() {
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
               <span>Customer</span><span>Joined</span><span>Last sign-in</span><span>Orders</span><span>Spent</span><span></span>
             </div>
-            {filtered.map((c, i) => (
+            {[...filtered].sort((a, b) => cusort === 'spent' ? b.totalSpent - a.totalSpent : cusort === 'orders' ? b.orderCount - a.orderCount : cusort === 'name' ? a.name.localeCompare(b.name) : +new Date(b.joinedAt) - +new Date(a.joinedAt)).map((c, i) => (
               <div key={c.email}>
                 <div
                   onClick={() => setExpanded(expanded === c.email ? null : c.email)}
@@ -1700,6 +1710,7 @@ function ReviewsSection() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved'>('pending');
   const [rrating, setRrating] = useState<'all' | '5' | '4' | '3' | '2' | '1'>('all');
+  const [rsort, setRsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1749,6 +1760,7 @@ function ReviewsSection() {
           <select value={rrating} onChange={e => setRrating(e.target.value as typeof rrating)} style={FBAR_SELECT}>
             <option value="all">All ratings</option><option value="5">5★</option><option value="4">4★</option><option value="3">3★</option><option value="2">2★</option><option value="1">1★</option>
           </select>
+          <select value={rsort} onChange={e => setRsort(e.target.value as typeof rsort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="old">Oldest</option><option value="high">Highest rating</option><option value="low">Lowest rating</option></select>
         </div>
       </div>
 
@@ -1760,7 +1772,7 @@ function ReviewsSection() {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {filtered.map(r => (
+          {[...filtered].sort((a, b) => rsort === 'high' ? b.rating - a.rating : rsort === 'low' ? a.rating - b.rating : rsort === 'old' ? +new Date(a.created_at) - +new Date(b.created_at) : +new Date(b.created_at) - +new Date(a.created_at)).map(r => (
             <div key={r.id} className="card" style={{ padding: '18px 20px', borderLeft: `3px solid ${r.approved ? 'var(--forest)' : 'var(--warn)'}` }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
