@@ -1,4 +1,9 @@
-export async function sendEmail(to: string, subject: string, html: string) {
+export async function sendEmail(
+  to: string,
+  subject: string,
+  html: string,
+  attachments?: { filename: string; content: string }[],
+) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return;
   await fetch('https://api.resend.com/emails', {
@@ -12,6 +17,7 @@ export async function sendEmail(to: string, subject: string, html: string) {
       to,
       subject,
       html,
+      ...(attachments?.length ? { attachments } : {}),
     }),
   }).catch(() => {});
 }
