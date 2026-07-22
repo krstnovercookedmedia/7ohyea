@@ -1658,7 +1658,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews' | 'reports' | 'users';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'users';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -1819,7 +1819,7 @@ function ReviewsSection() {
 }
 
 
-const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['reports','Reports']];
+const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['reports','Reports'],['subscribers','Subscribers']];
 interface AdminUser { id: string; email: string; name?: string; perms: string[]; active: boolean; created_at: string; }
 
 function UsersSection() {
@@ -1924,6 +1924,96 @@ function UsersSection() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+
+interface Subscriber { email: string; subscribed_at: string; }
+
+function SubscribersSection() {
+  const [subs, setSubs] = useState<Subscriber[]>([]);
+  const [counts, setCounts] = useState({ total: 0, week: 0, month: 0 });
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'new' | 'old' | 'email'>('new');
+  const [notice, setNotice] = useState('');
+  const [sending, setSending] = useState('');
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const d = await aFetch('/api/admin/subscribers').then(r => r.json());
+      if (d.subscribers) { setSubs(d.subscribers); setCounts({ total: d.total || 0, week: d.week || 0, month: d.month || 0 }); }
+    } catch {}
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, []);
+
+  const sendDigest = async (period: 'week' | 'month') => {
+    setSending(period); setNotice('');
+    try {
+      const d = await aFetch('/api/admin/subscribers', { method: 'POST', body: JSON.stringify({ period }) }).then(r => r.json());
+      setNotice(d.error ? d.error : `Sent ${period === 'week' ? 'weekly' : 'monthly'} digest (${d.count} new) to your team email.`);
+    } catch { setNotice('Failed to send.'); }
+    setSending(''); setTimeout(() => setNotice(''), 4500);
+  };
+
+  const exportCsv = () => {
+    const csv = 'email,subscribed_at\n' + subs.map(s => `${s.email},${s.subscribed_at}`).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = '7ohyea-subscribers.csv'; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const q = search.trim().toLowerCase();
+  const shown = subs.filter(s => !q || s.email.toLowerCase().includes(q))
+    .sort((a, b) => sort === 'email' ? a.email.localeCompare(b.email) : sort === 'old' ? +new Date(a.subscribed_at) - +new Date(b.subscribed_at) : +new Date(b.subscribed_at) - +new Date(a.subscribed_at));
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 20 }}>Subscribers</h2>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {notice && <span style={{ fontSize: 13, color: 'var(--forest)' }}>{notice}</span>}
+          <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!subs.length}>↓ Export CSV</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => sendDigest('week')} disabled={sending === 'week'}>{sending === 'week' ? 'Sending…' : 'Send weekly digest'}</button>
+          <button className="btn btn-primary btn-sm" onClick={() => sendDigest('month')} disabled={sending === 'month'}>{sending === 'month' ? 'Sending…' : 'Send monthly digest'}</button>
+        </div>
+      </div>
+
+      <div className="grid-4col-gap16" style={{ marginBottom: 24 }}>
+        {([['Total list', counts.total], ['New this week', counts.week], ['New this month', counts.month]] as [string, number][]).map(([l, v]) => (
+          <div key={l} className="card" style={{ padding: '18px 22px' }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>{l}</div>
+            <div className="display" style={{ fontSize: 28, fontWeight: 700, color: 'var(--forest)' }}>{v}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search email…" style={FBAR_INPUT} />
+        <select value={sort} onChange={e => setSort(e.target.value as typeof sort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="old">Oldest</option><option value="email">Email A-Z</option></select>
+      </div>
+
+      {loading && <p style={{ color: 'var(--ink-3)' }}>Loading...</p>}
+      {!loading && subs.length === 0 && <div className="card" style={{ padding: 48, textAlign: 'center', color: 'var(--ink-3)' }}>No subscribers yet.</div>}
+      {shown.length > 0 && (
+        <div className="card" style={{ overflow: 'auto' }}>
+          <div style={{ minWidth: 420 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
+              <span>Email</span><span>Signed up</span>
+            </div>
+            {shown.map((s, i) => (
+              <div key={s.email + i} style={{ display: 'grid', gridTemplateColumns: '1fr auto', padding: '11px 20px', borderTop: '1px solid var(--line-2)', fontSize: 13.5, alignItems: 'center', gap: 12 }}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.email}</span>
+                <span style={{ color: 'var(--ink-3)', fontSize: 12.5 }}>{new Date(s.subscribed_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -2086,6 +2176,7 @@ export default function AdminPage() {
     { id: 'blog',       label: 'Blog' },
     { id: 'content',    label: 'Page content' },
     { id: 'reports',    label: 'Reports' },
+    { id: 'subscribers', label: 'Subscribers' },
     { id: 'users',      label: 'Users' },
   ];
 
@@ -2129,6 +2220,7 @@ export default function AdminPage() {
           {tab === 'blog'       && <BlogSection />}
           {tab === 'content'    && <ContentSection />}
           {tab === 'reports'    && <ReportsSection />}
+          {tab === 'subscribers' && <SubscribersSection />}
           {tab === 'users'      && <UsersSection />}
         </div>
       </main>
