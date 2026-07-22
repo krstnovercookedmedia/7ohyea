@@ -762,6 +762,8 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [fulfillModal, setFulfillModal] = useState<string | null>(null);
   const [trackingNum, setTrackingNum] = useState('');
   const [carrier, setCarrier] = useState('Canada Post');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled'>('all');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -785,6 +787,17 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   };
 
   const openFulfill = (id: string) => { setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post'); };
+
+  const q = query.trim().toLowerCase();
+  const visible = orders.filter(o => {
+    if (filter === 'pending' && o.payment_status !== 'pending') return false;
+    if (filter === 'paid' && o.payment_status !== 'paid') return false;
+    if (filter === 'unfulfilled' && !(o.payment_status === 'paid' && o.fulfillment_status === 'unfulfilled')) return false;
+    if (filter === 'fulfilled' && o.fulfillment_status !== 'fulfilled') return false;
+    if (q && ![o.order_number, o.name, o.email].filter(Boolean).some(v => v!.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  const FILTERS: [typeof filter, string][] = [['all', 'All'], ['pending', 'Pending payment'], ['paid', 'Paid'], ['unfulfilled', 'Needs fulfillment'], ['fulfilled', 'Fulfilled']];
 
   const submitFulfill = async () => {
     if (!fulfillModal) return;
@@ -814,18 +827,36 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           </div>
         ))}
       </div>
+      {orders.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search order #, name, email…"
+            style={{ flex: '1 1 220px', maxWidth: 320, padding: '9px 12px', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {FILTERS.map(([id, lbl]) => (
+              <button key={id} onClick={() => setFilter(id)} style={{
+                fontSize: 12.5, fontWeight: 600, padding: '6px 12px', borderRadius: 999, cursor: 'pointer',
+                border: '1px solid ' + (filter === id ? 'var(--forest)' : 'var(--line)'),
+                background: filter === id ? 'var(--forest)' : 'var(--paper)', color: filter === id ? '#fff' : 'var(--ink-2)',
+              }}>{lbl}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {loading && <p style={{ color: 'var(--ink-3)' }}>Loading…</p>}
       {error   && <p style={{ color: 'var(--warn)' }}>{error}</p>}
       {!loading && !error && orders.length === 0 && (
         <div className="card" style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No orders yet.</div>
       )}
-      {orders.length > 0 && (
+      {orders.length > 0 && visible.length === 0 && (
+        <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-3)' }}>No orders match this filter.</div>
+      )}
+      {visible.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
           <div style={{ minWidth: 980 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
               <span>Order</span><span>Date</span><span>Customer</span><span>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
             </div>
-            {orders.map((o, i) => {
+            {visible.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
                 <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
