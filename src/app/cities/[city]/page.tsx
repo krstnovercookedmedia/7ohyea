@@ -73,7 +73,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
       <section style={{ position: 'relative', background: 'linear-gradient(180deg, #141418 0%, #17171c 60%, #1d1d23 100%)' }}>
         <div className="wrap" style={{ paddingTop: 64, paddingBottom: 60, textAlign: 'center' }}>
           <AnimateIn>
-            <span className="eyebrow" style={{ marginBottom: 16, display: 'inline-block', color: '#e0526a' }}>Lab-tested · Ships across Canada</span>
+            <span className="eyebrow" style={{ marginBottom: 16, display: 'inline-block', color: '#d6453d' }}>Lab-tested · Ships across Canada</span>
           </AnimateIn>
           <AnimateIn delay={1}>
             <h1 className="display" style={{ fontSize: 'clamp(2.1rem, 5vw, 3.6rem)', fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.03em', color: '#fff', marginBottom: 18, maxWidth: 780, marginLeft: 'auto', marginRight: 'auto' }}>

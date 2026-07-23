@@ -13,19 +13,19 @@ import { CITIES } from '@/lib/cities';
 
 const HERO_BG = SITE.bannerImage
   ? `linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('${SITE.bannerImage}') 72% center / cover no-repeat`
-  : `radial-gradient(120% 75% at 12% 16%, rgba(164,18,43,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(150,25,45,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
+  : `radial-gradient(120% 75% at 12% 16%, rgba(143,19,32,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(120,16,28,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
 
 const REASSURANCE = [
-  { k: 'Third-party lab tested', v: 'Every batch independently verified for purity and alkaloid content before it ships' },
+  { k: 'Third-party lab tested', v: 'Independently verified for purity and alkaloid content before it ships' },
   { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets — consistent, reproducible, and clearly labelled' },
-  { k: 'No waitlist. No prescription.', v: 'Order privately online, shipped discreetly from BC. Arrives fast, anywhere in Canada' },
+  { k: 'No waitlist. No prescription.', v: 'Order privately online, shipped discreetly from BC\'s West Coast. Arrives fast, anywhere in Canada' },
   { k: 'Research use only', v: 'Supplied for analytical and laboratory work — not intended for human consumption' },
 ];
 
 // Slim moving trust banner — small, subtle motion that signals an established brand.
 const MARQUEE = [
   'Third-party lab-tested',
-  'COA on every batch',
+  'Certificate of analysis available',
   'Calibrated 15 / 30 / 50 mg',
   'Shipped discreetly from BC',
   'Adults 19+ only',
@@ -179,7 +179,7 @@ export default function HomePage() {
 
       {/* HERO — full-screen banner, then scroll down to products */}
       <section className={SITE.bannerImage ? 'hero-bg' : undefined} style={{ position: 'relative', overflow: 'visible', ...(SITE.bannerImage ? {} : { background: HERO_BG }) }}>
-        <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(164,18,43,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
+        <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(143,19,32,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
         <div className="wrap hero-banner" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
           <div className="grid-hero">
             <div>
@@ -187,12 +187,12 @@ export default function HomePage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
                   <Image src="/logo.png" alt="7OHYEA" width={38} height={38} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} priority />
                   <span className="display" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em', color: '#fff' }}>
-                    <span style={{ color: '#e0526a' }}>7OH</span><span className="chrome-text">YEA</span>
+                    <span style={{ color: '#d6453d' }}>7OH</span><span className="chrome-text">YEA</span>
                   </span>
                 </div>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <span className="eyebrow" style={{ marginBottom: 14, display: 'inline-block', color: '#e0526a' }}>{eyebrow}</span>
+                <span className="eyebrow" style={{ marginBottom: 14, display: 'inline-block', color: '#d6453d' }}>{eyebrow}</span>
               </AnimateIn>
               <AnimateIn delay={1}>
                 <div style={{ marginBottom: 20 }}><ShippingCountdown /></div>
@@ -223,11 +223,11 @@ export default function HomePage() {
                 {[
                   { n: '100%', l: 'batches lab-tested' },
                   { n: '15–50 mg', l: 'calibrated tablet strengths' },
-                  { n: 'BC', l: 'shipped domestically in Canada' },
+                  { n: 'BC', l: 'shipped from British Columbia' },
                 ].map(({ n, l }, i) => (
                   <AnimateIn key={l} delay={(i + 4) as 4 | 5}>
                     <div>
-                      <div className="display" style={{ fontSize: 25, fontWeight: 700, color: '#e0526a' }}>{n}</div>
+                      <div className="display" style={{ fontSize: 25, fontWeight: 700, color: '#d6453d' }}>{n}</div>
                       <div style={{ fontSize: 13, color: 'var(--platinum-2)', maxWidth: 130 }}>{l}</div>
                     </div>
                   </AnimateIn>

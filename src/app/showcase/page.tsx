@@ -272,7 +272,7 @@ export default function ShowcasePage() {
           <p style={{ fontSize: 17, lineHeight: 1.6, maxWidth: 480, margin: '0 auto 34px', opacity: .8 }}>
             Calibrated, lab-tested, traceable. Supplied for analytical and laboratory work — not for human consumption.
           </p>
-          <Link href="/shop" className="btn btn-lg" style={{ background: '#0a0f0b', color: '#f4f7f3', fontWeight: 800 }}>
+          <Link href="/shop" className="btn btn-primary btn-lg" style={{ fontWeight: 800 }}>
             Shop the catalog →
           </Link>
         </div>

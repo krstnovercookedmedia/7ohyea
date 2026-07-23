@@ -2186,7 +2186,7 @@ export default function AdminPage() {
       <aside className="admin-side">
         <div className="admin-brand">
           <span className="display" style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>
-            <span style={{ color: '#e0526a' }}>7OH</span>YEA
+            <span style={{ color: '#d6453d' }}>7OH</span>YEA
           </span>
           <div style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>Admin</div>
         </div>
