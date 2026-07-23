@@ -455,7 +455,7 @@ export default function CartPage() {
 
   return (
     <div className="rise">
-      <div className="wrap" style={{ padding: '40px 32px 80px' }}>
+      <div className="wrap cart-safe-bottom" style={{ padding: '40px 32px 80px' }}>
         <StepBar step={step} />
 
         <div className="grid-cart-layout">

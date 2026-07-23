@@ -531,6 +531,10 @@ img { display: block; max-width: 100%; }
   /* Home hero repeats the logo + wordmark that's already in the sticky header;
      drop the duplicate on mobile to save vertical space. */
   .hero-brand-repeat { display: none !important; }
+
+  /* Bottom safe-area on cart/checkout so the floating chat launcher clears the
+     last content (order-summary disclaimer) instead of resting on top of it. */
+  .cart-safe-bottom { padding-bottom: 112px !important; }
 }
 
 @media (max-width: 480px) {
