@@ -192,7 +192,10 @@ export default function HomePage() {
                 </div>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <span className="eyebrow" style={{ marginBottom: 18, display: 'inline-block', color: '#e0526a' }}>{eyebrow}</span>
+                <span className="eyebrow" style={{ marginBottom: 14, display: 'inline-block', color: '#e0526a' }}>{eyebrow}</span>
+              </AnimateIn>
+              <AnimateIn delay={1}>
+                <div style={{ marginBottom: 20 }}><ShippingCountdown /></div>
               </AnimateIn>
               <AnimateIn delay={1}>
                 <h1 className="display" style={{ fontSize: 'clamp(2.1rem, 6.2vw, 5.4rem)', fontWeight: 800, lineHeight: 1.02, letterSpacing: '-0.03em', marginBottom: 22, color: '#fff' }}>
@@ -209,9 +212,6 @@ export default function HomePage() {
                 <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 500, marginBottom: 24 }}>
                   {subtext}
                 </p>
-              </AnimateIn>
-              <AnimateIn delay={2}>
-                <ShippingCountdown />
               </AnimateIn>
               <AnimateIn delay={3}>
                 <div style={{ display: 'flex', gap: 12, marginBottom: 30, flexWrap: 'wrap' }}>
