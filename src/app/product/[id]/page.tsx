@@ -440,25 +440,32 @@ export default function ProductPage() {
               )}
               {tab === 'dosing' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)' }}>
-                    This material is supplied strictly for laboratory and analytical research — <strong>{p.serving}</strong>. Handle only in a controlled environment by trained personnel.
-                  </p>
-                  {[
-                    { t: 'Use protective equipment', d: 'Gloves, eye protection, and proper ventilation when handling reference material.' },
-                    { t: 'Store securely', d: 'Cool, dark, sealed, and away from children and untrained persons.' },
-                    { t: 'Follow your protocol', d: 'Quantities and methods depend on your study design and institutional safety guidelines.' },
-                  ].map((d, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'baseline' }}>
-                      <span className="mono" style={{ width: 60, fontWeight: 700, color: 'var(--forest-deep)', fontSize: 13.5 }}>{String(i + 1).padStart(2, '0')}</span>
-                      <div>
-                        <span style={{ fontWeight: 600, fontSize: 14 }}>{d.t}</span>
-                        <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>{d.d}</div>
-                      </div>
-                    </div>
-                  ))}
-                  <div style={{ padding: 14, background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)', lineHeight: 1.5, marginTop: 6 }}>
-                    Not for human or animal consumption. For research and analytical use only.
+                  {/* Compact, always-visible essential notice */}
+                  <div style={{ padding: 14, background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)', lineHeight: 1.5 }}>
+                    Not for human or animal consumption. For research and analytical use only — <strong>{p.serving}</strong>.
                   </div>
+                  {/* Long handling detail tucked into a click-to-expand */}
+                  <details style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '0 15px' }}>
+                    <summary style={{ cursor: 'pointer', padding: '13px 0', fontWeight: 600, fontSize: 14 }}>Handling &amp; safety details</summary>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 15 }}>
+                      <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)' }}>
+                        Supplied strictly for laboratory and analytical research. Handle only in a controlled environment by trained personnel.
+                      </p>
+                      {[
+                        { t: 'Use protective equipment', d: 'Gloves, eye protection, and proper ventilation when handling reference material.' },
+                        { t: 'Store securely', d: 'Cool, dark, sealed, and away from children and untrained persons.' },
+                        { t: 'Follow your protocol', d: 'Quantities and methods depend on your study design and institutional safety guidelines.' },
+                      ].map((d, i) => (
+                        <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'baseline' }}>
+                          <span className="mono" style={{ width: 60, fontWeight: 700, color: 'var(--forest-deep)', fontSize: 13.5 }}>{String(i + 1).padStart(2, '0')}</span>
+                          <div>
+                            <span style={{ fontWeight: 600, fontSize: 14 }}>{d.t}</span>
+                            <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>{d.d}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
                   <Link href="/learn" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start', marginTop: 4 }}>Learn more →</Link>
                 </div>
               )}
