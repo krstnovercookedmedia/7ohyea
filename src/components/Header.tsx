@@ -63,7 +63,8 @@ export default function Header() {
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    document.body.classList.toggle('nav-open', mobileOpen);
+    return () => { document.body.style.overflow = ''; document.body.classList.remove('nav-open'); };
   }, [mobileOpen]);
 
   return (
@@ -227,7 +228,7 @@ export default function Header() {
             {/* Cart */}
             <Link href="/cart" style={{
               display: 'inline-flex', alignItems: 'center', gap: 8,
-              padding: '9px 18px',
+              padding: '11px 18px',
               borderRadius: 'var(--r-pill)',
               background: 'var(--ink)',
               color: 'var(--paper)',

@@ -74,6 +74,10 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+/* Prevent stray horizontal scroll on mobile. `clip` (not `hidden`) so the
+   sticky header keeps working — `hidden` would turn body into a scroll
+   container and break position: sticky. */
+html, body { overflow-x: clip; }
 
 body {
   font-family: var(--sans);
@@ -481,7 +485,10 @@ img { display: block; max-width: 100%; }
   .grid-cart-layout    { grid-template-columns: 1fr; }
   .grid-2col-cart      { grid-template-columns: 1fr; }
   .grid-3col-cart      { grid-template-columns: 1fr 1fr; }
-  .grid-2col-product   { grid-template-columns: 1fr; gap: 28px; }
+  /* minmax(0,1fr) lets the single column shrink below its content's
+     min-width, otherwise the buy box / pack grid force the track wider than
+     the viewport and clip the right edge. */
+  .grid-2col-product   { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .grid-2col-dosing    { grid-template-columns: 1fr; }
   .grid-2col-newsletter { grid-template-columns: 1fr; }
   .grid-3col           { grid-template-columns: repeat(2, 1fr); gap: 16px; }
@@ -511,6 +518,19 @@ img { display: block; max-width: 100%; }
   /* Blog newsletter: reduce heavy side padding and allow form to shrink */
   .blog-newsletter      { padding-left: 24px !important; padding-right: 24px !important; }
   .blog-newsletter-form { min-width: 0 !important; width: 100%; }
+
+  /* Hide the floating chat launcher while the mobile nav overlay is open so it
+     doesn't sit on top of the menu's Cart button. */
+  body.nav-open .chat-launcher { display: none !important; }
+
+  /* Shop hero: the 40px headline eats the whole first screen on a phone and
+     pushes products far below the fold — scale it down and tighten padding. */
+  .shop-hero-title { font-size: 27px !important; }
+  .shop-hero-wrap  { padding-top: 28px !important; padding-bottom: 26px !important; }
+
+  /* Home hero repeats the logo + wordmark that's already in the sticky header;
+     drop the duplicate on mobile to save vertical space. */
+  .hero-brand-repeat { display: none !important; }
 }
 
 @media (max-width: 480px) {

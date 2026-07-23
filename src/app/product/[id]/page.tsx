@@ -203,7 +203,7 @@ export default function ProductPage() {
       />
 
       <div className="wrap" style={{ paddingTop: 26, paddingBottom: 20 }}>
-        <Link href="/shop" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 22, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <Link href="/shop" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, marginLeft: -8, padding: '8px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           ← Back to shop
         </Link>
 

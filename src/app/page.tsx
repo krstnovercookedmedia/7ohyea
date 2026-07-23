@@ -184,7 +184,7 @@ export default function HomePage() {
           <div className="grid-hero">
             <div>
               <AnimateIn>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
+                <div className="hero-brand-repeat" style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
                   <Image src="/logo.png" alt="7OHYEA" width={38} height={38} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} priority />
                   <span className="display" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em', color: '#fff' }}>
                     <span style={{ color: '#d6453d' }}>7OH</span><span className="chrome-text">YEA</span>

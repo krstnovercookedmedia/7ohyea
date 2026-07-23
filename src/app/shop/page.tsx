@@ -48,13 +48,13 @@ export default function ShopPage() {
     <div className="rise">
       {/* Header band */}
       <section style={{ background: 'var(--card)', borderBottom: '1px solid var(--line)' }}>
-        <div className="wrap" style={{ padding: '44px 32px 40px' }}>
+        <div className="wrap shop-hero-wrap" style={{ padding: '44px 32px 40px' }}>
           <AnimateIn>
             <span className="eyebrow" style={{ marginBottom: 14 }}>The shop</span>
           </AnimateIn>
           <AnimateIn delay={1}>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-              <h1 className="display" style={{ fontSize: 40, maxWidth: 520 }}>
+              <h1 className="display shop-hero-title" style={{ fontSize: 40, maxWidth: 520 }}>
                 Lab-tested, research-grade 7OH — calibrated for your studies.
               </h1>
               <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
