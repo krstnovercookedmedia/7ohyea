@@ -238,8 +238,18 @@ export default function HomePage() {
             {/* right column left open so the banner photo (model + product) shows through */}
             <div aria-hidden />
           </div>
+
+          {/* Mobile-only framed banner photo. On desktop the photo bleeds through
+              the hero background; on phones that stretches it into a dark blur, so
+              here it's shown as a clean, well-framed band instead. */}
+          <div className="hero-photo-mobile">
+            <div className="hero-photo-frame">
+              <Image src="/banner-mobile.jpg" alt="Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia" fill sizes="100vw" style={{ objectFit: 'cover', objectPosition: '50% 30%' }} priority />
+            </div>
+          </div>
+
           <AnimateIn delay={5}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 52 }}>
+            <div className="hero-scroll-cue" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 52 }}>
               <span className="mono" style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--platinum-2)' }}>Scroll to shop</span>
               <svg className="scroll-cue" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--platinum)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
             </div>

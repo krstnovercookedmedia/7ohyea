@@ -467,14 +467,18 @@ img { display: block; max-width: 100%; }
   background: linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('/banner.jpg') 72% center / cover no-repeat;
 }
 
+/* The framed banner photo is mobile-only; on desktop the photo bleeds through
+   the hero background instead. */
+.hero-photo-mobile { display: none; }
+
 @media (max-width: 768px) {
   .wrap { padding-left: 16px !important; padding-right: 16px !important; }
 
-  /* banner: portrait photo anchored to the bottom (model/product below the
-     copy), with a strong top-down scrim so text stays crisp and doesn't fight
-     the image */
-  .hero-bg { background: linear-gradient(180deg, rgba(8,8,11,.88) 0%, rgba(8,8,11,.70) 38%, rgba(8,8,11,.40) 66%, rgba(8,8,11,.16) 100%), url('/banner-mobile.jpg') center bottom / cover no-repeat; }
-  .hero-banner { min-height: 62vh; justify-content: flex-start !important; padding-top: 28px !important; padding-bottom: 32px !important; }
+  /* On phones the full-bleed photo behind all the hero copy stretched into a
+     dark, muddy blur. Instead: give the hero a clean dark background so the
+     text is crisp, and show the photo as a framed band (.hero-photo-mobile). */
+  .hero-bg { background: radial-gradient(120% 75% at 12% 8%, rgba(143,19,32,.28), transparent 55%), linear-gradient(180deg, #121215 0%, #17171c 58%, #1d1d23 100%); }
+  .hero-banner { min-height: auto !important; justify-content: flex-start !important; padding-top: 22px !important; padding-bottom: 28px !important; }
   .grid-hero           { grid-template-columns: 1fr; gap: 20px; }
   .grid-hero > [aria-hidden] { display: none; }
   /* give the copy some breathing room over the photo */
@@ -531,6 +535,16 @@ img { display: block; max-width: 100%; }
   /* Home hero repeats the logo + wordmark that's already in the sticky header;
      drop the duplicate on mobile to save vertical space. */
   .hero-brand-repeat { display: none !important; }
+
+  /* Framed banner photo shown on phones (see .hero-photo-mobile in page.tsx).
+     Full-bleed to the screen edges, fixed aspect so the woman + product read
+     clearly instead of being buried behind the hero copy. */
+  .hero-photo-mobile  { display: block; margin: 16px -16px 0; }
+  .hero-photo-frame   { position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden;
+                        box-shadow: inset 0 -70px 60px -34px rgba(8,8,11,.55); }
+  /* the framed photo already leads the eye into the next section, so the
+     "scroll to shop" cue just leaves an awkward dark gap on mobile — hide it */
+  .hero-scroll-cue    { display: none !important; }
 
   /* Bottom safe-area on cart/checkout so the floating chat launcher clears the
      last content (order-summary disclaimer) instead of resting on top of it. */
