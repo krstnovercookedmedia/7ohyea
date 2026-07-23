@@ -535,6 +535,12 @@ img { display: block; max-width: 100%; }
   /* Bottom safe-area on cart/checkout so the floating chat launcher clears the
      last content (order-summary disclaimer) instead of resting on top of it. */
   .cart-safe-bottom { padding-bottom: 112px !important; }
+
+  /* iOS Safari auto-zooms the page whenever a focused field has a font-size
+     below 16px. Force all form controls to 16px on phones so tapping any input
+     (login, register, contact, checkout, promo code, newsletter, chat) never
+     triggers that jarring zoom. Visually near-identical to the current sizes. */
+  input, select, textarea { font-size: 16px !important; }
 }
 
 @media (max-width: 480px) {
