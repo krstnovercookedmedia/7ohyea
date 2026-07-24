@@ -579,7 +579,8 @@ img { display: block; max-width: 100%; }
 @media (max-width: 480px) {
   .grid-blog-posts     { grid-template-columns: 1fr; }
   .grid-3col           { grid-template-columns: 1fr; }
-  .grid-3col-related   { grid-template-columns: 1fr; }
+  /* "Pairs well with" (related products): two columns on small phones, like the shop */
+  .grid-3col-related   { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .grid-3col-cart      { grid-template-columns: 1fr; }
   .grid-4col           { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .grid-4col-gap16     { grid-template-columns: 1fr; }
