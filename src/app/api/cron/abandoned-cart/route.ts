@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, emailWrapper, orderItemsHtml } from '@/lib/email';
+import { sendEmail, orderItemsHtml } from '@/lib/email';
+import { renderEmail } from '@/lib/emailTemplates';
 import { PRODUCTS, packPrice } from '@/lib/products';
 
 const RECOVERY_CODE = 'COMEBACK5';
@@ -55,27 +56,13 @@ export async function GET(req: NextRequest) {
 
     if (items.length === 0) continue;
 
-    const html = emailWrapper(`
-      <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#a4122b;font-weight:700">Still thinking it over?</p>
-      <h1 style="margin:0 0 12px;font-size:23px;color:#111">You left something in your cart</h1>
-      <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#374151">
-        Your cart is still saved. To help you finish up, here's <strong>$5 off</strong> your order.
-      </p>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:8px">${orderItemsHtml(items)}</table>
-      <div style="margin:22px 0;padding:18px 20px;background:#fdf1f2;border:1px dashed #a4122b;border-radius:10px;text-align:center">
-        <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin-bottom:4px">Your discount code</div>
-        <div style="font-size:24px;font-weight:800;letter-spacing:0.04em;color:#a4122b;font-family:ui-monospace,monospace">${RECOVERY_CODE}</div>
-        <div style="font-size:12px;color:#9ca3af;margin-top:4px">$5 off orders over $${RECOVERY_MIN} · apply at checkout</div>
-      </div>
-      <div style="text-align:center;margin:8px 0 4px">
-        <a href="${siteUrl}/cart" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Complete your order →</a>
-      </div>
-      <p style="margin:20px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
-        Prices in ${'CAD'}. If you've already ordered, please ignore this email. Products are for laboratory and research use only.
-      </p>
-    `);
-
-    await sendEmail(cart.email, `You left something in your cart — here's $5 off`, html);
+    const { subject, html } = await renderEmail('abandoned_cart', {
+      itemsTable: orderItemsHtml(items),
+      code: RECOVERY_CODE,
+      min: String(RECOVERY_MIN),
+      cartUrl: `${siteUrl}/cart`,
+    });
+    await sendEmail(cart.email, subject, html);
     await sb.from('abandoned_carts').update({ reminded_at: new Date().toISOString() }).eq('id', cart.id);
     sent++;
   }
