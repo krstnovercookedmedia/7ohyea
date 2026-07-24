@@ -231,11 +231,11 @@ export default function Footer() {
             <div style={{
               fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em',
               textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', marginBottom: 10,
-              textAlign: 'right',
+              textAlign: 'left',
             }}>
               Community
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
               {SOCIALS.map(({ href, label, icon }) => (
                 <a key={label} href={href} target="_blank" rel="noopener noreferrer" title={label}
                   style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: 'rgba(255,255,255,.68)', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
