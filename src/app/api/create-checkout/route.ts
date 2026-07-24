@@ -4,6 +4,7 @@ import { stripe } from '@/lib/stripe';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import { createServiceClient } from '@/lib/supabase';
 import { normalizeEmail } from '@/lib/coupons';
+import { markCartConverted } from '@/lib/abandonedCart';
 
 export async function POST(req: NextRequest) {
   try {
@@ -96,6 +97,9 @@ export async function POST(req: NextRequest) {
         await sb.from('coupon_redemptions').insert({ code: String(discount.code).toUpperCase(), user_id: uid, email: uemail, norm_email: normalizeEmail(uemail), order_number: orderNumber });
       } catch {}
     }
+    // Reached Stripe checkout — stop any pending abandoned-cart reminder.
+    await markCartConverted(email);
+
     return NextResponse.json({ url: session.url, orderNumber });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';

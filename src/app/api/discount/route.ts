@@ -23,6 +23,9 @@ export async function POST(req: NextRequest) {
   if (data.max_uses !== null && data.uses_count >= data.max_uses) {
     return NextResponse.json({ valid: false, error: 'This code has reached its usage limit' });
   }
+  if (data.min_order && subtotal < Number(data.min_order)) {
+    return NextResponse.json({ valid: false, error: `This code needs a minimum order of $${Number(data.min_order).toFixed(2)}.` });
+  }
 
   // Per-account enforcement — keyed to the signed-in account and a normalized
   // email, so changing your name (or a letter/dot in your email) can't reuse it.

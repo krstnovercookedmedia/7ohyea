@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
 import { requirePerm } from '@/lib/admin-auth';
 import { normalizeEmail } from '@/lib/coupons';
+import { markCartConverted } from '@/lib/abandonedCart';
 import { PRODUCTS } from '@/lib/products';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
@@ -51,6 +52,9 @@ export async function POST(req: NextRequest) {
     }).select().single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // They completed checkout — stop any pending abandoned-cart reminder.
+    await markCartConverted(body.email);
 
     // Persist attribution to queryable columns. Best-effort: a returned error
     // (e.g. columns not migrated yet) is ignored so checkout never breaks.

@@ -196,6 +196,23 @@ export default function CartPage() {
     }
   }, [autoCheckout, items.length, step]);
 
+  // Abandoned-checkout capture: once the customer is on the checkout step with a
+  // valid email and items, save their cart (debounced) so the recovery cron can
+  // email them a $5 code if they don't complete the order.
+  useEffect(() => {
+    if (step !== 'checkout' || items.length === 0) return;
+    const email = form.email.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
+    const t = setTimeout(() => {
+      fetch('/api/abandoned-cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, items, subtotal: cartTotal() }),
+      }).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [step, form.email, items, cartTotal]);
+
   const setF = (k: keyof OrderForm, v: string) => {
     setForm(p => ({ ...p, [k]: v }));
     if (errors[k]) setErrors(p => ({ ...p, [k]: undefined }));
