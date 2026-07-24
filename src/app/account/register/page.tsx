@@ -18,7 +18,7 @@ export default function RegisterPage() {
     if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
     setLoading(true);
     setError('');
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: name } },
@@ -27,6 +27,14 @@ export default function RegisterPage() {
       setError(error.message);
       setLoading(false);
     } else {
+      // Branded welcome email via Resend (best-effort — never blocks signup).
+      if (data?.user?.id) {
+        fetch('/api/welcome', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: data.user.id, name }),
+        }).catch(() => {});
+      }
       setDone(true);
     }
   };
