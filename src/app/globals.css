@@ -441,6 +441,10 @@ img { display: block; max-width: 100%; }
 .grid-3col-stats    { display: grid; grid-template-columns: repeat(3, 1fr); }
 /* learn page FAQ: accordion + sticky support sidebar; stacks on mobile */
 .learn-faq-grid     { grid-template-columns: 1.4fr 1fr; gap: 56px; }
+
+/* learn page Lab results: wide table on desktop, stacked cards on mobile */
+.coa-cards { display: none; }
+.coa-dot   { width: 7px; height: 7px; border-radius: 50%; background: var(--forest); display: inline-block; flex-shrink: 0; }
 .grid-footer        { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 28px; }
 .grid-blog-featured { display: grid; grid-template-columns: 1.05fr .95fr; }
 .grid-blog-posts    { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
@@ -501,6 +505,14 @@ img { display: block; max-width: 100%; }
   .grid-3col-related   { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .grid-3col-stats     { grid-template-columns: 1fr; }
   .learn-faq-grid      { grid-template-columns: 1fr; gap: 28px; }
+  /* Lab results: show the stacked cards, hide the wide table (via hide-mobile) */
+  .coa-cards           { display: grid; gap: 12px; }
+  .coa-card            { border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; background: var(--card); }
+  .coa-card-top        { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .coa-card-facts      { display: grid; gap: 9px; }
+  .coa-card-facts > div { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+  .coa-k               { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-4); }
+  .coa-v               { font-size: 14px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
   /* stat strip stacks on mobile — move the dividers from left to top so they
      read correctly between stacked rows */
   .grid-3col-stats > div         { border-left: none !important; border-top: 1px solid var(--line-2); }

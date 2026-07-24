@@ -176,7 +176,7 @@ export default function LearnPage() {
               The number on your packaging always matches a report here.
             </p>
           </AnimateIn>
-          <div style={{ overflowX: 'auto', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
+          <div className="hide-mobile" style={{ overflowX: 'auto', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
             <div style={{ minWidth: 540 }}>
               <div style={{
                 display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr 1fr .8fr',
@@ -204,6 +204,24 @@ export default function LearnPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Mobile: stacked cards instead of the wide, scrolling table */}
+          <div className="coa-cards">
+            {EDU.coa.map((row, i) => (
+              <div key={i} className="coa-card">
+                <div className="coa-card-top">
+                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)', fontSize: 14 }}>#{row.batch}</span>
+                  <a href="mailto:marketing7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" title="Request COA by email">COA</a>
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', marginBottom: 12 }}>{row.product}</div>
+                <div className="coa-card-facts">
+                  <div><span className="coa-k">Purity</span><span className="coa-v">{row.mit}</span></div>
+                  <div><span className="coa-k">Metals</span><span className="coa-v"><span className="coa-dot" />{row.metals}</span></div>
+                  <div><span className="coa-k">Microbial</span><span className="coa-v"><span className="coa-dot" />{row.micro}</span></div>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
