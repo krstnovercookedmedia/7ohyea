@@ -45,7 +45,7 @@ If you subscribe to our newsletter, your email is used only to send research-rel
     },
     {
       title: '9. Contact',
-      body: `Questions about this policy? Email us through the contact page or write to: 7OHYEA, Nanaimo, British Columbia, Canada.`,
+      body: `Questions about this policy? Email us through the contact page or write to: 7OHYEA, British Columbia, Canada.`,
     },
   ];
 

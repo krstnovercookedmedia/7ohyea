@@ -554,7 +554,7 @@ export default function CartPage() {
                     </div>
                     <FormField label="Street address" required value={form.address} onChange={v => setF('address', v)} placeholder="123 Main Street" error={errors.address} />
                     <div className="grid-3col-cart">
-                      <FormField label="City" required value={form.city} onChange={v => setF('city', v)} placeholder="Nanaimo" error={errors.city} />
+                      <FormField label="City" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />
                       <div>
                         <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Province</label>
                         <select value={form.province} onChange={e => setF('province', e.target.value)} style={{
