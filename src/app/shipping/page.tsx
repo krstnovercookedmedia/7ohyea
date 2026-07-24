@@ -31,7 +31,7 @@ export default function ShippingPage() {
       </section>
 
       <section className="wrap" style={{ padding: '52px 32px 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
           {SHIPPING_OPTIONS.map((s, i) => (
             <div key={i} className="card" style={{ padding: 26 }}>
               <h3 style={{ fontSize: 18, marginBottom: 6 }}>{s.t}</h3>

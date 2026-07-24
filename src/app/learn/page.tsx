@@ -109,7 +109,7 @@ export default function LearnPage() {
               </h2>
             </div>
           </AnimateIn>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0 56px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0 56px' }}>
             {EDU.rules.map((r, i) => (
               <div key={i} style={{
                 padding: '28px 0',
@@ -217,7 +217,7 @@ export default function LearnPage() {
               </h2>
             </div>
           </AnimateIn>
-          <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 56, alignItems: 'start' }}>
+          <div className="learn-faq-grid" style={{ display: 'grid', alignItems: 'start' }}>
             <div>
               {FAQ.map((f, i) => (
                 <div key={i} style={{ borderBottom: '1px solid var(--line)' }}>

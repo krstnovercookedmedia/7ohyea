@@ -439,6 +439,8 @@ img { display: block; max-width: 100%; }
 .grid-3col          { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .grid-3col-related  { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .grid-3col-stats    { display: grid; grid-template-columns: repeat(3, 1fr); }
+/* learn page FAQ: accordion + sticky support sidebar; stacks on mobile */
+.learn-faq-grid     { grid-template-columns: 1.4fr 1fr; gap: 56px; }
 .grid-footer        { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 28px; }
 .grid-blog-featured { display: grid; grid-template-columns: 1.05fr .95fr; }
 .grid-blog-posts    { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
@@ -498,6 +500,11 @@ img { display: block; max-width: 100%; }
   .grid-3col           { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .grid-3col-related   { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .grid-3col-stats     { grid-template-columns: 1fr; }
+  .learn-faq-grid      { grid-template-columns: 1fr; gap: 28px; }
+  /* stat strip stacks on mobile — move the dividers from left to top so they
+     read correctly between stacked rows */
+  .grid-3col-stats > div         { border-left: none !important; border-top: 1px solid var(--line-2); }
+  .grid-3col-stats > div:first-child { border-top: none; }
   .grid-4col           { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .grid-4col-gap16     { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .grid-reassurance    { grid-template-columns: repeat(2, 1fr); }
@@ -565,7 +572,6 @@ img { display: block; max-width: 100%; }
   .grid-4col           { grid-template-columns: 1fr; }
   .grid-4col-gap16     { grid-template-columns: 1fr; }
   .grid-footer         { grid-template-columns: 1fr; gap: 24px; }
-  .grid-3col-stats     { grid-template-columns: repeat(3, 1fr); }
   .grid-reassurance    { grid-template-columns: 1fr; }
   .grid-form-2col      { grid-template-columns: 1fr; }
 }
