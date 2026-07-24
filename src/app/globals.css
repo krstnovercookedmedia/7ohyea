@@ -569,7 +569,7 @@ img { display: block; max-width: 100%; }
   .grid-3col           { grid-template-columns: 1fr; }
   .grid-3col-related   { grid-template-columns: 1fr; }
   .grid-3col-cart      { grid-template-columns: 1fr; }
-  .grid-4col           { grid-template-columns: 1fr; }
+  .grid-4col           { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .grid-4col-gap16     { grid-template-columns: 1fr; }
   .grid-footer         { grid-template-columns: 1fr; gap: 24px; }
   .grid-reassurance    { grid-template-columns: 1fr; }
