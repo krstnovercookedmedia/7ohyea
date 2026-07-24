@@ -90,7 +90,7 @@ export const PRODUCTS: Product[] = [
     mg: '15 mg 7OH', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 4,
     badge: 'Full spectrum',
-    blurb: 'A full-spectrum reference tablet combining 15 mg 7-hydroxymitragynine with 40 mg mitragynine, in a Mint profile. Lab-tested for consistent, reproducible alkaloid content batch to batch.',
+    blurb: 'A full-spectrum reference tablet in a Mint profile, combining 15 mg 7-hydroxymitragynine, 40 mg mitragynine, and 40 mg of minor alkaloids (7 mg paynantheine, 29 mg speciociliatine, 4 mg speciogynine) — roughly 95 mg total alkaloid content. Made from a blend of our 77% 7OH powder and full-spectrum mitragynine powder, and lab-tested for consistent, reproducible alkaloid content batch to batch.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
