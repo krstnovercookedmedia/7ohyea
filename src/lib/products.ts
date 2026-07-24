@@ -88,7 +88,7 @@ export const PRODUCTS: Product[] = [
     cat: 'tab7oh', strength: 's15', tone: 't5',
     price: 3.5, compareAt: 4, count: 'Single tablet · 15 mg 7OH + 40 mg MIT',
     mg: '15 mg 7OH', purity: 'Lab-tested', form: 'Pressed tablet',
-    rating: 4.9, reviews: 12,
+    rating: 4.8, reviews: 4,
     badge: 'Full spectrum',
     blurb: 'A full-spectrum reference tablet combining 15 mg 7-hydroxymitragynine with 40 mg mitragynine, in a Mint profile. Lab-tested for consistent, reproducible alkaloid content batch to batch.',
     use: 'Analytical & research use only',
