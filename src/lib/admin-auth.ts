@@ -4,7 +4,7 @@ function secret(): string {
   return process.env.ADMIN_PASSWORD ?? '';
 }
 
-export const ALL_SECTIONS = ['overview', 'orders', 'messages', 'customers', 'products', 'promotions', 'reviews', 'blog', 'content', 'reports', 'subscribers', 'users'];
+export const ALL_SECTIONS = ['overview', 'orders', 'messages', 'customers', 'products', 'promotions', 'reviews', 'blog', 'content', 'emails', 'campaigns', 'reports', 'subscribers', 'users'];
 export const GRANTABLE_SECTIONS = ALL_SECTIONS.filter(s => s !== 'users');
 
 export interface AdminSession { uid: string; email: string; name: string; perms: string[]; owner: boolean; }

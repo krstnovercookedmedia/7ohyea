@@ -1658,7 +1658,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'users';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'users';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -1819,7 +1819,135 @@ function ReviewsSection() {
 }
 
 
-const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['reports','Reports'],['subscribers','Subscribers']];
+interface EmailTpl { key: string; label: string; description: string; placeholders: { key: string; desc: string }[]; subject: string; body: string; customized: boolean; defaultSubject: string; defaultBody: string; }
+
+function EmailsSection() {
+  const eInput: React.CSSProperties = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
+  const eLabel: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', margin: '0 0 6px' };
+  const [tpls, setTpls] = useState<EmailTpl[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [drafts, setDrafts] = useState<Record<string, { subject: string; body: string }>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Record<string, string>>({});
+  const [testTo, setTestTo] = useState('');
+
+  const load = () => {
+    aFetch('/api/admin/email-templates').then(r => r.json()).then(d => {
+      const list: EmailTpl[] = d.templates || [];
+      setTpls(list);
+      const dr: Record<string, { subject: string; body: string }> = {};
+      list.forEach(t => { dr[t.key] = { subject: t.subject, body: t.body }; });
+      setDrafts(dr); setLoading(false);
+    });
+  };
+  useEffect(load, []);
+
+  const flash = (k: string, m: string) => { setNotice(n => ({ ...n, [k]: m })); setTimeout(() => setNotice(n => { const x = { ...n }; delete x[k]; return x; }), 2600); };
+  const setDraft = (k: string, f: 'subject' | 'body', v: string) => setDrafts(d => ({ ...d, [k]: { ...d[k], [f]: v } }));
+  const save = async (k: string) => { setBusy(k); const r = await aFetch('/api/admin/email-templates', { method: 'PUT', body: JSON.stringify({ key: k, ...drafts[k] }) }); const d = await r.json(); flash(k, d.ok ? 'Saved' : (d.error || 'Error')); setBusy(null); if (d.ok) load(); };
+  const reset = async (k: string) => { if (!confirm('Reset this email to its default wording?')) return; setBusy(k); await aFetch('/api/admin/email-templates?key=' + k, { method: 'DELETE' }); const t = tpls.find(x => x.key === k); if (t) setDrafts(d => ({ ...d, [k]: { subject: t.defaultSubject, body: t.defaultBody } })); flash(k, 'Reset to default'); setBusy(null); load(); };
+  const test = async (k: string) => { if (!testTo) { flash(k, 'Enter a test email up top'); return; } setBusy(k + '-t'); const r = await aFetch('/api/admin/email-templates', { method: 'POST', body: JSON.stringify({ key: k, ...drafts[k], to: testTo }) }); const d = await r.json(); flash(k, d.ok ? 'Test sent ✓' : (d.error || 'Error')); setBusy(null); };
+
+  if (loading) return <p style={{ color: 'var(--ink-3)' }}>Loading…</p>;
+  return (
+    <div>
+      <div style={{ marginBottom: 18 }}>
+        <h2 style={{ fontSize: 20, marginBottom: 6 }}>Emails</h2>
+        <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>Edit the emails sent to customers. The <span className="mono">{'{{tags}}'}</span> shown on each fill in automatically — leave them in place. Body is HTML.</p>
+      </div>
+      <div className="card" style={{ padding: '14px 16px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <input value={testTo} onChange={e => setTestTo(e.target.value)} placeholder="you@email.com" style={{ ...eInput, maxWidth: 260 }} />
+        <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>Send yourself a test of any email below (uses sample data).</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {tpls.map(t => (
+          <div key={t.key} className="card" style={{ padding: '20px 24px' }}>
+            <div style={{ fontSize: 15, fontWeight: 700 }}>{t.label}{t.customized && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--forest)', fontWeight: 600 }}>· customized</span>}</div>
+            <div style={{ fontSize: 13, color: 'var(--ink-3)', margin: '2px 0 12px' }}>{t.description}</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+              {t.placeholders.map(p => <span key={p.key} className="mono" title={p.desc} style={{ fontSize: 11.5, background: 'var(--paper-2)', border: '1px solid var(--line)', borderRadius: 6, padding: '3px 7px', color: 'var(--ink-2)' }}>{'{{' + p.key + '}}'}</span>)}
+            </div>
+            <label style={eLabel}>Subject</label>
+            <input value={drafts[t.key]?.subject || ''} onChange={e => setDraft(t.key, 'subject', e.target.value)} style={eInput} />
+            <label style={{ ...eLabel, marginTop: 12 }}>Body (HTML)</label>
+            <textarea value={drafts[t.key]?.body || ''} onChange={e => setDraft(t.key, 'body', e.target.value)} rows={9} style={{ ...eInput, fontFamily: 'var(--mono)', fontSize: 12.5, lineHeight: 1.5, resize: 'vertical' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+              <button className="btn btn-primary btn-sm" onClick={() => save(t.key)} disabled={busy === t.key}>{busy === t.key ? 'Saving…' : 'Save'}</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => test(t.key)} disabled={busy === t.key + '-t'}>{busy === t.key + '-t' ? 'Sending…' : 'Send test'}</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => reset(t.key)}>Reset to default</button>
+              {notice[t.key] && <span style={{ fontSize: 13, color: 'var(--forest)', fontWeight: 600 }}>{notice[t.key]}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface Campaign { id: string; subject: string; discount_code: string | null; recipient_count: number; sent_count: number; created_at: string; }
+
+function CampaignsSection() {
+  const eInput: React.CSSProperties = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
+  const eLabel: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', margin: '0 0 6px' };
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [code, setCode] = useState('');
+  const [subs, setSubs] = useState(0);
+  const [history, setHistory] = useState<Campaign[]>([]);
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState('');
+
+  const load = () => { aFetch('/api/admin/campaigns').then(r => r.json()).then(d => { setSubs(d.subscriberCount || 0); setHistory(d.campaigns || []); }); };
+  useEffect(load, []);
+
+  const send = async () => {
+    if (!subject.trim() || !body.trim()) { setResult('Add a subject and body first.'); return; }
+    if (!confirm(`Send this email to ${subs} subscriber${subs === 1 ? '' : 's'}? This can't be undone.`)) return;
+    setSending(true); setResult('');
+    const r = await aFetch('/api/admin/campaigns', { method: 'POST', body: JSON.stringify({ subject, body, discountCode: code.trim() || undefined }) });
+    const d = await r.json();
+    setSending(false);
+    if (d.ok) { setResult(`Sent to ${d.sent} of ${d.recipientCount} subscribers.`); setSubject(''); setBody(''); setCode(''); load(); }
+    else setResult(d.error || 'Could not send.');
+  };
+
+  return (
+    <div>
+      <div style={{ marginBottom: 18 }}>
+        <h2 style={{ fontSize: 20, marginBottom: 6 }}>Campaigns</h2>
+        <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>Send a promotional email to your subscriber list. You have <strong>{subs}</strong> subscriber{subs === 1 ? '' : 's'}. An unsubscribe link is added automatically.</p>
+      </div>
+      <div className="card" style={{ padding: '20px 24px', marginBottom: 22 }}>
+        <label style={eLabel}>Subject</label>
+        <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="New batch just dropped — 15% off this week" style={eInput} />
+        <label style={{ ...eLabel, marginTop: 12 }}>Body (HTML allowed)</label>
+        <textarea value={body} onChange={e => setBody(e.target.value)} rows={8} placeholder="<h1>New arrivals</h1><p>Hi there — we just restocked…</p>" style={{ ...eInput, fontFamily: 'var(--mono)', fontSize: 12.5, lineHeight: 1.5, resize: 'vertical' }} />
+        <label style={{ ...eLabel, marginTop: 12 }}>Discount code to feature (optional)</label>
+        <input value={code} onChange={e => setCode(e.target.value)} placeholder="SUMMER15" style={{ ...eInput, maxWidth: 240, textTransform: 'uppercase' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
+          <button className="btn btn-primary" onClick={send} disabled={sending}>{sending ? 'Sending…' : `Send to ${subs} subscriber${subs === 1 ? '' : 's'}`}</button>
+          {result && <span style={{ fontSize: 13.5, color: result.startsWith('Sent') ? 'var(--forest)' : 'var(--warn)', fontWeight: 600 }}>{result}</span>}
+        </div>
+      </div>
+      <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Recent campaigns</h3>
+      {history.length === 0 ? <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>No campaigns sent yet.</p> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {history.map(c => (
+            <div key={c.id} className="card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>{c.subject}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>{new Date(c.created_at).toLocaleString('en-CA')}{c.discount_code ? ` · code ${c.discount_code}` : ''}</div>
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{c.sent_count}/{c.recipient_count} sent</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers']];
 interface AdminUser { id: string; email: string; name?: string; perms: string[]; active: boolean; created_at: string; }
 
 function UsersSection() {
@@ -2175,6 +2303,8 @@ export default function AdminPage() {
     { id: 'reviews',    label: 'Reviews' },
     { id: 'blog',       label: 'Blog' },
     { id: 'content',    label: 'Page content' },
+    { id: 'emails',     label: 'Emails' },
+    { id: 'campaigns',  label: 'Campaigns' },
     { id: 'reports',    label: 'Reports' },
     { id: 'subscribers', label: 'Subscribers' },
     { id: 'users',      label: 'Users' },
@@ -2219,6 +2349,8 @@ export default function AdminPage() {
           {tab === 'reviews'    && <ReviewsSection />}
           {tab === 'blog'       && <BlogSection />}
           {tab === 'content'    && <ContentSection />}
+          {tab === 'emails'     && <EmailsSection />}
+          {tab === 'campaigns'  && <CampaignsSection />}
           {tab === 'reports'    && <ReportsSection />}
           {tab === 'subscribers' && <SubscribersSection />}
           {tab === 'users'      && <UsersSection />}

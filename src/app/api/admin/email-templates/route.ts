@@ -1,0 +1,96 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServiceClient } from '@/lib/supabase';
+import { requirePerm } from '@/lib/admin-auth';
+import { sendEmail } from '@/lib/email';
+import { DEFAULT_TEMPLATES, renderEmail, type TemplateKey } from '@/lib/emailTemplates';
+
+const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
+
+// Sample values so admins can preview / send a test without a real order.
+const SAMPLE: Record<string, string> = {
+  firstName: 'Alex', name: 'Alex Chen', orderNumber: 'ORD-DEMO123',
+  total: '42.00', min: '25', code: 'COMEBACK5',
+  addressLine: '123 Main St, Vancouver, BC, V6B 1A1',
+  etransferEmail: 'marketing7ohyea@gmail.com',
+  carrierText: ' via Canada Post',
+  shopUrl: (process.env.NEXT_PUBLIC_SITE_URL || '') + '/shop',
+  cartUrl: (process.env.NEXT_PUBLIC_SITE_URL || '') + '/cart',
+  itemsTable: '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">15 mg 7OH Tablet — Berry Cherry × 2</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> — $6.00</td></tr>',
+  trackingBlock: '<p style="margin:0 0 6px;color:#374151">Tracking number:</p><p style="margin:0;font-family:monospace;font-weight:700;color:#111">1Z-DEMO-123</p>',
+};
+
+export async function GET(req: NextRequest) {
+  if (!requirePerm(req, 'emails')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const sb = createServiceClient();
+  let saved: Record<string, { subject: string; body: string }> = {};
+  try {
+    const { data } = await sb.from('email_templates').select('key,subject,body');
+    for (const r of data || []) saved[r.key] = { subject: r.subject, body: r.body };
+  } catch { saved = {}; }
+
+  const templates = KEYS.map((key) => {
+    const def = DEFAULT_TEMPLATES[key];
+    const override = saved[key];
+    return {
+      key,
+      label: def.label,
+      description: def.description,
+      placeholders: def.placeholders,
+      subject: override?.subject ?? def.subject,
+      body: override?.body ?? def.body,
+      customized: !!override,
+      defaultSubject: def.subject,
+      defaultBody: def.body,
+    };
+  });
+  return NextResponse.json({ templates });
+}
+
+export async function PUT(req: NextRequest) {
+  if (!requirePerm(req, 'emails')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { key, subject, body } = await req.json().catch(() => ({}));
+  if (!key || !(KEYS as string[]).includes(key) || !subject || !body) {
+    return NextResponse.json({ error: 'Missing key, subject, or body' }, { status: 400 });
+  }
+  const sb = createServiceClient();
+  const { error } = await sb.from('email_templates').upsert(
+    { key, subject, body, updated_at: new Date().toISOString() },
+    { onConflict: 'key' },
+  );
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}
+
+// Reset one template back to its built-in default.
+export async function DELETE(req: NextRequest) {
+  if (!requirePerm(req, 'emails')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const key = new URL(req.url).searchParams.get('key');
+  if (!key || !(KEYS as string[]).includes(key)) return NextResponse.json({ error: 'Bad key' }, { status: 400 });
+  const sb = createServiceClient();
+  await sb.from('email_templates').delete().eq('key', key);
+  return NextResponse.json({ ok: true });
+}
+
+// Send a test of the CURRENT (unsaved-preview) subject/body to an address.
+export async function POST(req: NextRequest) {
+  if (!requirePerm(req, 'emails')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { key, subject, body, to } = await req.json().catch(() => ({}));
+  if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+    return NextResponse.json({ error: 'Enter a valid test email address' }, { status: 400 });
+  }
+  const { emailWrapper } = await import('@/lib/email');
+  const fill = (s: string) => s.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k) => SAMPLE[k] ?? '');
+  // Use the provided draft if given, else the saved/default render.
+  let outSubject: string, outHtml: string;
+  if (subject && body) {
+    outSubject = fill(subject);
+    outHtml = emailWrapper(fill(body));
+  } else if (key && (KEYS as string[]).includes(key)) {
+    const r = await renderEmail(key as TemplateKey, SAMPLE);
+    outSubject = r.subject; outHtml = r.html;
+  } else {
+    return NextResponse.json({ error: 'Nothing to send' }, { status: 400 });
+  }
+  await sendEmail(to, `[TEST] ${outSubject}`, outHtml);
+  return NextResponse.json({ ok: true });
+}
