@@ -135,7 +135,7 @@ export default function ShopPage() {
         {/* Grid */}
         <ErrorBoundary>
           {loading ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22 }}>
+            <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22 }}>
               {Array.from({ length: 6 }).map((_, i) => <SkeletonProductCard key={i} />)}
             </div>
           ) : error ? (
@@ -143,7 +143,7 @@ export default function ShopPage() {
               <p style={{ marginBottom: 14 }}>Could not load products. Showing defaults.</p>
             </div>
           ) : list.length ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22, gridAutoFlow: 'dense' }}>
+            <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22, gridAutoFlow: 'dense' }}>
               {list.map((p: Product, i: number) => (
                 <div key={p.id} className={i === 0 ? 'product-card-featured' : undefined}>
                   <ProductCard p={p} href={`/product/${p.id}`} />

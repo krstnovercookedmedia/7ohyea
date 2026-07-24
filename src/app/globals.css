@@ -722,8 +722,12 @@ body::after {
 .product-card-featured {
   grid-column: span 2;
 }
-@media (max-width: 640px) {
-  .product-card-featured { grid-column: span 1; }
+@media (max-width: 768px) {
+  /* Two-column product grid on phones (was single column because the min
+     track width of 260px only left room for one column). */
+  .shop-grid { grid-template-columns: 1fr 1fr !important; gap: 12px !important; }
+  /* keep the first card the same size as the rest in the 2-col grid */
+  .product-card-featured { grid-column: span 1 !important; }
 }
 
 /* Live chat widget */
