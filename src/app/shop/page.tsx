@@ -5,7 +5,7 @@ import ProductCard from '@/components/ProductCard';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonProductCard } from '@/components/Skeleton';
 import AnimateIn from '@/components/AnimateIn';
-import { PRODUCTS, CATEGORIES, isBestSeller } from '@/lib/products';
+import { PRODUCTS, CATEGORIES } from '@/lib/products';
 import type { Product } from '@/lib/products';
 
 const STRENGTH_FILTERS = [
@@ -35,7 +35,6 @@ export default function ShopPage() {
 
   const q = search.toLowerCase();
   let list = products.filter(p =>
-    isBestSeller(p.id) &&
     (cat === 'all' || p.cat === cat) &&
     (strength === 'all' || p.strength === strength) &&
     (!q || p.name.toLowerCase().includes(q) || p.blurb.toLowerCase().includes(q) || p.mg.toLowerCase().includes(q))

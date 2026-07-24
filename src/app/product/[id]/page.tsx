@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks, isInCatalog } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 
 const MAX_QTY = 20;
@@ -101,7 +101,7 @@ export default function ProductPage() {
     } catch {}
   };
 
-  const related = PRODUCTS.filter(x => x.id !== p.id && isInCatalog(x.id) && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
+  const related = PRODUCTS.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
 
   // Uniform premium dark backdrop + subtle platinum glow (no green/gold)
   const pc = { bg: '#16161b' };
