@@ -250,12 +250,12 @@ export default function CartPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: promoCode, subtotal, token: ps?.access_token }),
       });
-      if (!res.ok) { setPromoError('Something went wrong — try again.'); return; }
+      if (!res.ok) { setPromoError("That didn't go through — please try again."); return; }
       const data = await res.json();
       if (data.valid) { setPromoApplied(data); setPromoCode(''); }
-      else { setPromoError(data.error || 'Invalid code'); }
+      else { setPromoError(data.error || "That code doesn't look right."); }
     } catch {
-      setPromoError('Network error — check your connection.');
+      setPromoError("Couldn't reach us — please check your connection.");
     } finally {
       setPromoLoading(false);
     }
@@ -270,12 +270,12 @@ export default function CartPage() {
 
   const validate = () => {
     const e: Partial<Record<keyof OrderForm, string>> = {};
-    if (!form.name.trim()) e.name = 'Full name is required';
-    if (!form.email.trim()) e.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Enter a valid email';
-    if (!form.address.trim()) e.address = 'Street address is required';
-    if (!form.city.trim()) e.city = 'City is required';
-    if (!form.postal.trim()) e.postal = 'Postal code is required';
+    if (!form.name.trim()) e.name = 'Please enter your name';
+    if (!form.email.trim()) e.email = 'Please enter your email';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "That email doesn't look right";
+    if (!form.address.trim()) e.address = 'Please enter your street address';
+    if (!form.city.trim()) e.city = 'Please enter your city';
+    if (!form.postal.trim()) e.postal = 'Please enter your postal code';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -318,7 +318,7 @@ export default function CartPage() {
           } catch {}
           setEtransferOrder(order);
         } else {
-          setErrors({ name: data.error || 'Something went wrong — please try again.' });
+          setErrors({ name: data.error || 'Something went wrong. Please try again.' });
         }
       } else {
         const res = await fetch('/api/create-checkout', {
@@ -341,11 +341,11 @@ export default function CartPage() {
           clearCart();
           window.location.href = data.url;
         } else {
-          setErrors({ name: 'Could not create checkout session — please try again.' });
+          setErrors({ name: "We couldn't start your checkout — please try again." });
         }
       }
     } catch {
-      setErrors({ name: 'Network error — check your connection and try again.' });
+      setErrors({ name: "Couldn't reach us — please check your connection and try again." });
     } finally {
       if (!navigating) setSubmitting(false);
     }

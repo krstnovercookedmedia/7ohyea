@@ -23,12 +23,12 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
-    if (password !== confirm) { setError("Passwords don't match."); return; }
+    if (password.length < 6) { setError('Your password needs at least 6 characters.'); return; }
+    if (password !== confirm) { setError("Those two passwords don't match."); return; }
     setLoading(true);
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
-      setError(error.message);
+      setError("We couldn't update your password. Please request a new reset link and try again.");
       setLoading(false);
     } else {
       setDone(true);

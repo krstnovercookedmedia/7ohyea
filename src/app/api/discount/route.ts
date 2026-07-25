@@ -5,7 +5,7 @@ import { normalizeEmail } from '@/lib/coupons';
 export async function POST(req: NextRequest) {
   const { code, subtotal, token } = await req.json().catch(() => ({}));
   if (!code || typeof subtotal !== 'number') {
-    return NextResponse.json({ valid: false, error: 'Invalid request' });
+    return NextResponse.json({ valid: false, error: "Something's not right — please refresh and try again." });
   }
 
   const sb = createServiceClient();
@@ -15,16 +15,16 @@ export async function POST(req: NextRequest) {
     .eq('code', String(code).toUpperCase().trim())
     .single();
 
-  if (error || !data) return NextResponse.json({ valid: false, error: 'Invalid promo code' });
-  if (!data.active) return NextResponse.json({ valid: false, error: 'This code is no longer active' });
+  if (error || !data) return NextResponse.json({ valid: false, error: "That code doesn't look right." });
+  if (!data.active) return NextResponse.json({ valid: false, error: "That code isn't active anymore." });
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
-    return NextResponse.json({ valid: false, error: 'This code has expired' });
+    return NextResponse.json({ valid: false, error: "That code has expired." });
   }
   if (data.max_uses !== null && data.uses_count >= data.max_uses) {
-    return NextResponse.json({ valid: false, error: 'This code has reached its usage limit' });
+    return NextResponse.json({ valid: false, error: "That code has been used up." });
   }
   if (data.min_order && subtotal < Number(data.min_order)) {
-    return NextResponse.json({ valid: false, error: `This code needs a minimum order of $${Number(data.min_order).toFixed(2)}.` });
+    return NextResponse.json({ valid: false, error: `Add a little more — this code works on orders over $${Number(data.min_order).toFixed(2)}.` });
   }
 
   // Per-account enforcement — keyed to the signed-in account and a normalized
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     if (u?.user) { userId = u.user.id; userEmail = u.user.email || ''; }
   }
   if (loginRequired && !userId) {
-    return NextResponse.json({ valid: false, error: 'Please sign in to your account to use this code.' });
+    return NextResponse.json({ valid: false, error: "Please sign in to use this code." });
   }
   if (userId || userEmail) {
     const norm = normalizeEmail(userEmail);

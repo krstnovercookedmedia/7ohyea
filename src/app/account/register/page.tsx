@@ -15,7 +15,7 @@ export default function RegisterPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    if (password.length < 6) { setError('Your password needs at least 6 characters.'); return; }
     setLoading(true);
     setError('');
     const { data, error } = await supabase.auth.signUp({
@@ -24,7 +24,12 @@ export default function RegisterPage() {
       options: { data: { full_name: name } },
     });
     if (error) {
-      setError(error.message);
+      const m = error.message.toLowerCase();
+      setError(
+        m.includes('already') || m.includes('exists')
+          ? 'You already have an account with this email — try signing in instead.'
+          : "We couldn't create your account. Please try again."
+      );
       setLoading(false);
     } else {
       // Branded welcome email via Resend (best-effort — never blocks signup).
