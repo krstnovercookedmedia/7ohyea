@@ -42,7 +42,7 @@ export default function PartnerPage() {
   const setPK = (k: string, v: string) => setPf(p => ({ ...p, [k]: v }));
 
   const sendPartner = async () => {
-    if (!isValidEmail(pf.email)) { setEmailError('Please enter a valid email address.'); return; }
+    if (!isValidEmail(pf.email)) { setEmailError("That email doesn't look right."); return; }
     setEmailError('');
     setSubmitError(false);
     setSubmitting(true);

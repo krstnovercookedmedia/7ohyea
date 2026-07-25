@@ -37,7 +37,7 @@ export default function WholesalePage() {
   const setK = (k: string, v: string) => setF(p => ({ ...p, [k]: v }));
 
   const send = async () => {
-    if (!isValidEmail(f.email)) { setEmailError('Please enter a valid email address.'); return; }
+    if (!isValidEmail(f.email)) { setEmailError("That email doesn't look right."); return; }
     setEmailError('');
     setSubmitError(false);
     setSubmitting(true);

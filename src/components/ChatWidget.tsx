@@ -218,7 +218,7 @@ export default function ChatWidget() {
             {/* CHAT: real thread */}
             {view === 'chat' && (
               <>
-                {messages.length === 0 && <Bubble side="left">You&apos;re connected. Send your question and we&apos;ll get right back to you.</Bubble>}
+                {messages.length === 0 && <Bubble side="left">Hi! 👋 Ask us anything and we&apos;ll get right back to you.</Bubble>}
                 {messages.map(m => (
                   <div key={m.id} style={{ alignSelf: m.sender === 'visitor' ? 'flex-end' : 'flex-start', maxWidth: '84%' }}>
                     <div style={{ padding: '9px 13px', borderRadius: 14, fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: m.sender === 'visitor' ? 'var(--forest)' : '#fff', color: m.sender === 'visitor' ? '#fff' : 'var(--ink, #1a1a1a)', border: m.sender === 'visitor' ? 'none' : '1px solid var(--line, #e6e6e6)', borderBottomRightRadius: m.sender === 'visitor' ? 4 : 14, borderBottomLeftRadius: m.sender === 'visitor' ? 14 : 4 }}>{linkify(m.body)}</div>
