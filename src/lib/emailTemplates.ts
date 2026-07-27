@@ -59,6 +59,9 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       { key: 'name', desc: "Customer's name" },
       { key: 'orderNumber', desc: 'Order number' },
       { key: 'itemsTable', desc: 'The list of items (auto-generated)' },
+      { key: 'subtotal', desc: 'Items subtotal (before tax/shipping), e.g. 30.00' },
+      { key: 'shippingAmt', desc: 'Shipping charge, e.g. 12.00' },
+      { key: 'taxAmt', desc: 'Sales tax for their province, e.g. 5.04' },
       { key: 'total', desc: 'Order total, e.g. 42.00' },
       { key: 'addressLine', desc: 'Shipping address' },
       { key: 'etransferEmail', desc: 'e-Transfer recipient email' },
@@ -72,6 +75,9 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
 
       <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
         <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">{{orderNumber}}</td></tr>
+        <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Subtotal</td><td style="padding:4px 0;text-align:right">$\{{subtotal}}</td></tr>
+        <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Shipping</td><td style="padding:4px 0;text-align:right">$\{{shippingAmt}}</td></tr>
+        <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Tax</td><td style="padding:4px 0;text-align:right">$\{{taxAmt}}</td></tr>
         <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$\{{total}} CAD</td></tr>
         <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">{{addressLine}}</td></tr>
       </table>

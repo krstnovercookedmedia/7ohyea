@@ -7,6 +7,7 @@ import { normalizeEmail } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
 import { PRODUCTS } from '@/lib/products';
 import { SITE } from '@/config/site';
+import { calcTax } from '@/lib/tax';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 function trackingUrl(carrier?: string, tracking?: string): string {
@@ -39,18 +40,27 @@ export async function POST(req: NextRequest) {
     const sourceLine = [attr.source, attr.medium && attr.medium !== '(none)' ? `(${attr.medium})` : '', attr.campaign ? `· ${attr.campaign}` : '']
       .filter(Boolean).join(' ') || 'direct';
 
+    // Tax is recomputed server-side (never trust a client-supplied money
+    // amount) from the province the customer entered on the shipping form.
+    const subtotal = Number(body.subtotal) || 0;
+    const shipping = Number(body.shipping) || 0;
+    const discountAmount = Number(body.discount_amount) || 0;
+    const taxAmount = calcTax(Math.max(0, subtotal - discountAmount) + shipping, body.address?.province).amount;
+    const total = subtotal + shipping - discountAmount + taxAmount;
+
     const { data, error } = await supabase.from('orders').insert({
       order_number: orderNumber,
       email: body.email,
       name: body.name,
       address: body.address,
       items: body.items,
-      subtotal: body.subtotal,
-      shipping: body.shipping || 0,
-      total: body.total,
+      subtotal,
+      shipping,
+      tax: taxAmount,
+      total,
       payment_method: 'etransfer',
       payment_status: 'pending',
-      ...(body.discount_code ? { discount_code: body.discount_code, discount_amount: body.discount_amount ?? 0 } : {}),
+      ...(body.discount_code ? { discount_code: body.discount_code, discount_amount: discountAmount } : {}),
     }).select().single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -95,7 +105,10 @@ export async function POST(req: NextRequest) {
       name: body.name,
       orderNumber,
       itemsTable,
-      total: body.total.toFixed(2),
+      subtotal: subtotal.toFixed(2),
+      shippingAmt: shipping.toFixed(2),
+      taxAmt: taxAmount.toFixed(2),
+      total: total.toFixed(2),
       addressLine,
       etransferEmail: process.env.ADMIN_EMAIL || SITE.etransferEmail || 'marketing7ohyea@gmail.com',
     });
@@ -103,14 +116,17 @@ export async function POST(req: NextRequest) {
 
     await sendEmail(
       process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
-      `New e-transfer order: ${orderNumber} — $${body.total.toFixed(2)} CAD`,
+      `New e-transfer order: ${orderNumber} — $${total.toFixed(2)} CAD`,
       emailWrapper(`
         <h2 style="margin:0 0 16px;font-size:18px;color:#111">New e-Transfer order (pending payment)</h2>
         <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order</td><td style="padding:4px 0;font-weight:600;font-family:monospace;text-align:right">${orderNumber}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Customer</td><td style="padding:4px 0;text-align:right">${body.name}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Email</td><td style="padding:4px 0;text-align:right">${body.email}</td></tr>
-          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;font-weight:700;text-align:right">$${body.total.toFixed(2)} CAD</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Subtotal</td><td style="padding:4px 0;text-align:right">$${subtotal.toFixed(2)}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Shipping</td><td style="padding:4px 0;text-align:right">$${shipping.toFixed(2)}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Tax</td><td style="padding:4px 0;text-align:right">$${taxAmount.toFixed(2)}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;font-weight:700;text-align:right">$${total.toFixed(2)} CAD</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right">${addressLine}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Source</td><td style="padding:4px 0;text-align:right;font-weight:600">${sourceLine}</td></tr>
         </table>

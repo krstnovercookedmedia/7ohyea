@@ -16,6 +16,7 @@ interface Order {
   items: { id: string; qty: number }[];
   subtotal?: number;
   shipping?: number;
+  tax?: number;
   total: number;
   payment_method: string;
   payment_status: string;
@@ -94,6 +95,7 @@ export default function OrderDetailPage() {
 
   const subtotal = order.subtotal ?? order.total;
   const shipping = order.shipping ?? 0;
+  const tax = order.tax ?? 0;
   const isEtransferPending = order.payment_method === 'etransfer' && order.payment_status === 'pending';
 
   return (
@@ -217,6 +219,12 @@ export default function OrderDetailPage() {
             <span>Shipping</span>
             <span>{shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}</span>
           </div>
+          {tax > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: 'var(--ink-3)' }}>
+              <span>Tax</span>
+              <span>${tax.toFixed(2)}</span>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, color: 'var(--ink)', paddingTop: 6, borderTop: '1px solid var(--line-2)', marginTop: 2 }}>
             <span>Total</span>
             <span>${order.total.toFixed(2)} CAD</span>

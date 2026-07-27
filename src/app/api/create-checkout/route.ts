@@ -5,6 +5,7 @@ import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import { createServiceClient } from '@/lib/supabase';
 import { normalizeEmail } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
+import { calcTax } from '@/lib/tax';
 
 export async function POST(req: NextRequest) {
   try {
@@ -18,12 +19,15 @@ export async function POST(req: NextRequest) {
     }
     const attribution = { ...(bodyAttr || {}), ...cookieAttr };
 
+    let subtotal = 0;
     const lineItems = items.map(({ id, qty, pack = 1 }: { id: string; qty: number; pack?: number }) => {
       const p = PRODUCTS.find(x => x.id === id);
       if (!p) throw new Error(`Product not found: ${id}`);
       // Price is always recomputed server-side from the product + pack tier —
       // never trusted from the client.
       const isPack = pack > 1;
+      const unitPrice = packPrice(p.price, pack);
+      subtotal += unitPrice * qty;
       return {
         price_data: {
           currency: 'cad',
@@ -31,7 +35,7 @@ export async function POST(req: NextRequest) {
             name: isPack ? `${p.name} — ${packTierLabel(pack)}` : p.name,
             description: p.sub,
           },
-          unit_amount: Math.round(packPrice(p.price, pack) * 100),
+          unit_amount: Math.round(unitPrice * 100),
         },
         quantity: qty,
       };
@@ -61,6 +65,21 @@ export async function POST(req: NextRequest) {
       discounts = [{ coupon: coupon.id }];
     }
 
+    // Prices shown site-wide are tax-exclusive; tax is calculated here (at
+    // checkout) from the province on the shipping form and added as its own
+    // line item, so it's itemized on the Stripe checkout page.
+    const taxInfo = calcTax(Math.max(0, subtotal - (discount?.savings || 0)) + (shipping || 0), address?.province);
+    if (taxInfo.amount > 0) {
+      lineItems.push({
+        price_data: {
+          currency: 'cad',
+          product_data: { name: `Sales tax (${(address?.province || 'BC')} · ${taxInfo.label})` },
+          unit_amount: Math.round(taxInfo.amount * 100),
+        },
+        quantity: 1,
+      });
+    }
+
     const orderNumber = 'ORD-' + Date.now().toString(36).toUpperCase();
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
@@ -75,6 +94,8 @@ export async function POST(req: NextRequest) {
       metadata: {
         order_number: orderNumber,
         customer_name: name,
+        tax_amount: String(taxInfo.amount),
+        shipping_amount: String(shipping || 0),
         items: JSON.stringify(items),
         address: JSON.stringify(address),
         ...(discount ? { discount_code: discount.code, discount_id: discount.id, discount_amount: String(discount.savings) } : {}),

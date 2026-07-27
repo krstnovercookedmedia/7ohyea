@@ -28,6 +28,12 @@ export async function POST(req: NextRequest) {
     const rawItems: { id: string; qty: number; pack?: number }[] = JSON.parse(session.metadata?.items || '[]');
     const address = JSON.parse(session.metadata?.address || '{}');
     const total = (session.amount_total || 0) / 100;
+    const shippingAmt = session.metadata?.shipping_amount ? parseFloat(session.metadata.shipping_amount) : 0;
+    const taxAmt = session.metadata?.tax_amount ? parseFloat(session.metadata.tax_amount) : 0;
+    const discountAmt = session.metadata?.discount_amount ? parseFloat(session.metadata.discount_amount) : 0;
+    // Items subtotal, backed out from the total Stripe actually charged
+    // (total = subtotal + shipping + tax - discount).
+    const subtotal = Math.max(0, total - shippingAmt - taxAmt + discountAmt);
 
     const discountCode = session.metadata?.discount_code;
     const discountAmount = session.metadata?.discount_amount ? parseFloat(session.metadata.discount_amount) : undefined;
@@ -38,8 +44,9 @@ export async function POST(req: NextRequest) {
       name: customerName,
       address,
       items: rawItems,
-      subtotal: total,
-      shipping: 0,
+      subtotal,
+      shipping: shippingAmt,
+      tax: taxAmt,
       total,
       payment_method: session.payment_method_types?.[0] === 'card' ? 'card' : 'stripe',
       payment_status: 'paid',
@@ -87,6 +94,18 @@ export async function POST(req: NextRequest) {
           <tr>
             <td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td>
             <td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;color:#6b7280;font-size:14px">Subtotal</td>
+            <td style="padding:4px 0;text-align:right">$${subtotal.toFixed(2)}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;color:#6b7280;font-size:14px">Shipping</td>
+            <td style="padding:4px 0;text-align:right">$${shippingAmt.toFixed(2)}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;color:#6b7280;font-size:14px">Tax</td>
+            <td style="padding:4px 0;text-align:right">$${taxAmt.toFixed(2)}</td>
           </tr>
           <tr>
             <td style="padding:4px 0;color:#6b7280;font-size:14px">Total paid</td>

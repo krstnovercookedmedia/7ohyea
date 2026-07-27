@@ -9,6 +9,7 @@ const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
 // Sample values so admins can preview / send a test without a real order.
 const SAMPLE: Record<string, string> = {
   firstName: 'Alex', name: 'Alex Chen', orderNumber: 'ORD-DEMO123',
+  subtotal: '30.00', shippingAmt: '12.00', taxAmt: '5.04',
   total: '42.00', min: '25', code: 'COMEBACK5',
   addressLine: '123 Main St, Vancouver, BC, V6B 1A1',
   etransferEmail: 'marketing7ohyea@gmail.com',

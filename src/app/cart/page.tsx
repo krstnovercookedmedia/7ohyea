@@ -6,6 +6,7 @@ import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
 import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
+import { calcTax } from '@/lib/tax';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 
@@ -238,7 +239,11 @@ export default function CartPage() {
   const subtotal = cartTotal();
   const shipping = subtotal > 0 ? 12 : 0;
   const discount = promoApplied?.savings ?? 0;
-  const total = subtotal + shipping - discount;
+  // Prices shown site-wide are tax-exclusive; tax is only calculated and
+  // added once the customer is on the checkout step (province is known).
+  const taxInfo = calcTax(Math.max(0, subtotal - discount) + shipping, form.province);
+  const tax = step === 'checkout' ? taxInfo.amount : 0;
+  const total = subtotal + shipping - discount + tax;
 
   const applyPromo = async () => {
     if (!promoCode.trim()) return;
@@ -300,6 +305,7 @@ export default function CartPage() {
             items,
             subtotal,
             shipping,
+            tax,
             total,
             attribution,
             discount_code: promoApplied?.code,
@@ -528,7 +534,7 @@ export default function CartPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
                   </svg>
-                  <span>Flat <strong>$12 shipping</strong> to any Canadian address</span>
+                  <span>Flat <strong>$12 shipping</strong> to any Canadian address. Tax is calculated at checkout.</span>
                 </div>
                 <button className="btn btn-primary" onClick={() => setStep('checkout')}>
                   Continue to checkout →
@@ -699,6 +705,17 @@ export default function CartPage() {
               <span style={{ color: 'var(--ink-3)' }}>Shipping (Canada)</span>
               <span>${shipping.toFixed(2)}</span>
             </div>
+            {step === 'checkout' ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
+                <span style={{ color: 'var(--ink-3)' }}>Tax ({form.province} · {taxInfo.label})</span>
+                <span>${tax.toFixed(2)}</span>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
+                <span style={{ color: 'var(--ink-3)' }}>Tax</span>
+                <span style={{ color: 'var(--ink-4)' }}>Calculated at checkout</span>
+              </div>
+            )}
             {discount > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8, color: 'var(--forest)' }}>
                 <span>Discount ({promoApplied?.code})</span>
