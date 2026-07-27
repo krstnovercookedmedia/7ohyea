@@ -17,9 +17,9 @@ const HERO_BG = SITE.bannerImage
   : `radial-gradient(120% 75% at 12% 16%, rgba(143,19,32,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(120,16,28,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
 
 // Desktop hero rotates through these (mobile keeps its own dedicated portrait
-// crop — see banner-mobile.jpg / .hero-photo-mobile). Every slide is a wide
-// (2400x1200) photo with the subject on the right, dark space on the left for
-// the headline to sit over.
+// crop — see .hero-photo-mobile below). Every slide is a wide (2400x1200)
+// photo with the subject on the right, dark space on the left for the
+// headline to sit over.
 const HERO_SLIDES = [
   { src: '/banner.jpg', alt: '', objectPosition: '72% center' },
   { src: '/banner-2.jpg', alt: '', objectPosition: '75% 15%' },
@@ -262,7 +262,7 @@ export default function HomePage() {
               here it's shown as a clean, well-framed band instead. */}
           <div className="hero-photo-mobile">
             <div className="hero-photo-frame">
-              <Image src="/banner-mobile.jpg" alt="Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia" fill sizes="100vw" style={{ objectFit: 'cover', objectPosition: '50% 30%' }} priority />
+              <Image src="/banner-2.jpg" alt="Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia" fill sizes="100vw" style={{ objectFit: 'cover', objectPosition: '90% 35%' }} priority />
             </div>
           </div>
 
