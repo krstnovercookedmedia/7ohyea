@@ -7,6 +7,7 @@ import ProductCard from '@/components/ProductCard';
 import BuyItAgain from '@/components/BuyItAgain';
 import AnimateIn from '@/components/AnimateIn';
 import ShippingCountdown from '@/components/ShippingCountdown';
+import HeroCarousel from '@/components/HeroCarousel';
 import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
 import { SITE } from '@/config/site';
 import { CITIES } from '@/lib/cities';
@@ -14,6 +15,17 @@ import { CITIES } from '@/lib/cities';
 const HERO_BG = SITE.bannerImage
   ? `linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('${SITE.bannerImage}') 72% center / cover no-repeat`
   : `radial-gradient(120% 75% at 12% 16%, rgba(143,19,32,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(120,16,28,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
+
+// Desktop hero rotates through these (mobile keeps its own dedicated portrait
+// crop — see banner-mobile.jpg / .hero-photo-mobile). Every slide is a wide
+// (2400x1200) photo with the subject on the right, dark space on the left for
+// the headline to sit over.
+const HERO_SLIDES = [
+  { src: '/banner.jpg', alt: '', objectPosition: '72% center' },
+  { src: '/banner-2.jpg', alt: '', objectPosition: '75% 15%' },
+  { src: '/banner-3.jpg', alt: '', objectPosition: '78% 10%' },
+  { src: '/banner-4.png', alt: '', objectPosition: '78% 15%' },
+];
 
 const REASSURANCE = [
   { k: 'Third-party lab tested', v: 'Independently verified for purity and alkaloid content before it ships' },
@@ -179,8 +191,14 @@ export default function HomePage() {
 
       {/* HERO — full-screen banner, then scroll down to products */}
       <section className={SITE.bannerImage ? 'hero-bg' : undefined} style={{ position: 'relative', overflow: 'visible', ...(SITE.bannerImage ? {} : { background: HERO_BG }) }}>
+        {SITE.bannerImage && (
+          <>
+            <HeroCarousel slides={HERO_SLIDES} className="hero-carousel-layer" />
+            <div className="hero-carousel-scrim" aria-hidden />
+          </>
+        )}
         <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(143,19,32,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
-        <div className="wrap hero-banner" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
+        <div className="wrap hero-banner" style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
           <div className="grid-hero">
             <div>
               <AnimateIn>
@@ -257,7 +275,7 @@ export default function HomePage() {
         </div>
 
         {/* Reassurance strip */}
-        <div style={{ borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
+        <div style={{ position: 'relative', zIndex: 2, borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
           <div className="wrap grid-reassurance">
             {REASSURANCE.map((r, i) => (
               <div key={i} style={{ padding: '20px 22px 20px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
