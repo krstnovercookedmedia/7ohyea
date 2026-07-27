@@ -14,8 +14,10 @@ import { SITE } from '@/config/site';
 // REAL receiving addresses — a wrong/placeholder address would send customer
 // funds to the void. Add entries and the crypto option appears automatically.
 const CRYPTO_WALLETS: { label: string; symbol: string; network?: string; address: string }[] = [
-  // { label: 'Bitcoin', symbol: 'BTC', network: 'Bitcoin network', address: 'bc1...' },
-  // { label: 'USDT',    symbol: 'USDT', network: 'Tron (TRC-20)',   address: 'T...'   },
+  // ⚠ VERIFY THIS ADDRESS YOURSELF before relying on it — transcribed from a
+  // screenshot; a single wrong character sends customer funds somewhere
+  // unrecoverable. Cross-check every character against your own wallet.
+  { label: 'USDC', symbol: 'USDC', network: 'Ethereum (ERC-20)', address: '0x926725f6D1C5A6e46CDe432BF9f08D426C7B68fB' },
 ];
 
 // Sample wallets shown ONLY in the ?preview=pay demo (never on a real order),
@@ -380,8 +382,11 @@ export default function CartPage() {
               <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700 }}>Option 1 · Fastest</span>
             </div>
             <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by credit card</h2>
-            <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
-              Pay <strong>${etransferOrder.total.toFixed(2)} CAD</strong> securely by card. Use your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> as the reference.
+            <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 10 }}>
+              You&apos;ll be taken to a secure payment page — enter <strong>${etransferOrder.total.toFixed(2)} CAD</strong> as the amount and complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
+            </p>
+            <p style={{ fontSize: 12.5, color: 'var(--ink-4)', lineHeight: 1.5, marginBottom: 16 }}>
+              Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> — that&apos;s expected.
             </p>
             <a href="/pay" target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-block" style={{ textAlign: 'center' }}>
               Pay ${etransferOrder.total.toFixed(2)} by card →
@@ -406,6 +411,9 @@ export default function CartPage() {
             <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.65)', marginTop: 14, lineHeight: 1.6 }}>
               Your order is processed once we receive your e-Transfer. Typically fulfilled within 1–2 business days of payment.
             </p>
+            <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.65)', marginTop: 8, lineHeight: 1.6 }}>
+              No security question needed — this account is set to auto-deposit. Please include <strong>only your order number</strong> in the message, and avoid mentioning 7OH, mitragynine, or kratom by name.
+            </p>
           </div>
 
           {/* Option 3 — pay by crypto. Real wallets when set; demo wallets only in ?preview=pay. */}
@@ -428,8 +436,11 @@ export default function CartPage() {
               )}
               {cryptoWallets.length > 0 ? (
                 <>
+                  <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 8 }}>
+                    Convert your order total (<strong>${etransferOrder.total.toFixed(2)} CAD</strong>) to USD, then send that amount to the wallet below.
+                  </p>
                   <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
-                    Send the equivalent of <strong>${etransferOrder.total.toFixed(2)} CAD</strong>. Put your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> in the transaction memo where supported.
+                    Once sent, email your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> to <strong>{SITE.contactEmail}</strong> so we can confirm your payment.
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {cryptoWallets.map(w => <CryptoRow key={w.symbol} w={w} />)}
@@ -635,6 +646,34 @@ export default function CartPage() {
                         </label>
                       );
                     })}
+                  </div>
+
+                  {/* Checkout notices — general shipping disclaimer always shown;
+                      payment-specific notes adapt to the method selected above. */}
+                  <div style={{ marginTop: 16, padding: '12px 14px', background: 'var(--paper-2)', borderRadius: 'var(--r-sm)', fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.6 }}>
+                    <p style={{ margin: 0 }}>
+                      Shipping times are estimates, not guaranteed. Orders placed before <strong>2:00 PM PT</strong> on a business day ship the same day; times shown are business days and don&apos;t include weekends or holidays — there&apos;s no delivery on weekends, so weekend orders are processed and shipped the next business day.
+                    </p>
+                    {(form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') && (
+                      <p style={{ margin: '8px 0 0', fontWeight: 600, color: 'var(--warn)' }}>
+                        Please don&apos;t place an order unless you&apos;re able to send payment right away — your order won&apos;t be processed until we receive it.
+                      </p>
+                    )}
+                    {(form.paymentMethod === 'card' || form.paymentMethod === 'debit') && (
+                      <p style={{ margin: '8px 0 0' }}>
+                        Your card statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> as the vendor — that&apos;s expected.
+                      </p>
+                    )}
+                    {form.paymentMethod === 'etransfer' && (
+                      <p style={{ margin: '8px 0 0' }}>
+                        Your e-Transfer is set to auto-deposit — no security answer needed. Include <strong>only your order number</strong> in the message, and please don&apos;t mention 7OH, mitragynine, or kratom by name.
+                      </p>
+                    )}
+                    {form.paymentMethod === 'crypto' && (
+                      <p style={{ margin: '8px 0 0' }}>
+                        Convert your order total to USD before sending, and email us your order number once payment is sent.
+                      </p>
+                    )}
                   </div>
 
                   {errors.name && !errors.email && !errors.address && !errors.city && !errors.postal && (
