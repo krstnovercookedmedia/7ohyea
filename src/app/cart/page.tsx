@@ -133,6 +133,7 @@ function IconTransfer() {
 }
 
 interface PromoApplied { id: string; code: string; type: string; value: number; savings: number }
+interface LiveRate { provider: 'shippo' | 'clickship'; id: string; carrier: string; service: string; amount: number; currency: string; days: number | null }
 
 export default function CartPage() {
   const { items, removeItem, setQty, clearCart, cartTotal } = useCart();
@@ -147,6 +148,9 @@ export default function CartPage() {
   const [promoLoading, setPromoLoading] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState('');
+  const [liveRates, setLiveRates] = useState<LiveRate[]>([]);
+  const [selectedRateKey, setSelectedRateKey] = useState('');
+  const [ratesLoading, setRatesLoading] = useState(false);
 
   const [form, setForm] = useState<OrderForm>({
     name: '', email: '', address: '', city: '', province: 'BC', postal: '',
@@ -216,6 +220,38 @@ export default function CartPage() {
     return () => clearTimeout(t);
   }, [step, form.email, items, cartTotal]);
 
+  // Live shipping rates (Shippo / ClickShip): once there's enough of an
+  // address to quote, fetch real carrier rates (debounced). If nothing comes
+  // back — no API keys set yet, a provider error, or a slow response — this
+  // silently stays empty and the flat $12 rate below keeps being used, so
+  // checkout is never blocked on it.
+  useEffect(() => {
+    if (step !== 'checkout' || items.length === 0) { setLiveRates([]); setSelectedRateKey(''); return; }
+    const postal = form.postal.trim();
+    if (postal.length < 6 || !form.province) { setLiveRates([]); setSelectedRateKey(''); return; }
+    const t = setTimeout(async () => {
+      setRatesLoading(true);
+      try {
+        const res = await fetch('/api/shipping-rates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items,
+            address: { street: form.address, city: form.city, province: form.province, postal, country: 'CA' },
+          }),
+        });
+        const d = await res.json();
+        const rates: LiveRate[] = d.rates || [];
+        setLiveRates(rates);
+        setSelectedRateKey(rates[0] ? `${rates[0].provider}:${rates[0].id}` : '');
+      } catch {
+        setLiveRates([]); setSelectedRateKey('');
+      }
+      setRatesLoading(false);
+    }, 900);
+    return () => clearTimeout(t);
+  }, [step, items, form.postal, form.province, form.city, form.address]);
+
   const setF = (k: keyof OrderForm, v: string) => {
     setForm(p => ({ ...p, [k]: v }));
     if (errors[k]) setErrors(p => ({ ...p, [k]: undefined }));
@@ -239,7 +275,11 @@ export default function CartPage() {
   };
 
   const subtotal = cartTotal();
-  const shipping = subtotal > 0 ? 12 : 0;
+  const selectedRate = liveRates.find(r => `${r.provider}:${r.id}` === selectedRateKey);
+  // Live carrier rate when one's been quoted and picked; otherwise the flat
+  // fallback rate (unchanged behaviour whenever Shippo/ClickShip aren't
+  // configured, an address isn't entered yet, or the quote comes back empty).
+  const shipping = selectedRate ? selectedRate.amount : (subtotal > 0 ? 12 : 0);
   const discount = promoApplied?.savings ?? 0;
   // Prices shown site-wide are tax-exclusive; tax is only calculated and
   // added once the customer is on the checkout step (province is known).
@@ -338,6 +378,7 @@ export default function CartPage() {
             name: form.name,
             address: { street: form.address, city: form.city, province: form.province, postal: form.postal },
             shipping,
+            shippingLabel: selectedRate ? `Shipping (${selectedRate.carrier} · ${selectedRate.service})` : 'Shipping',
             attribution,
             discount: promoApplied ? { id: promoApplied.id, code: promoApplied.code, savings: promoApplied.savings } : null,
             token,
@@ -545,7 +586,7 @@ export default function CartPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
                   </svg>
-                  <span>Flat <strong>$12 shipping</strong> to any Canadian address. Tax is calculated at checkout.</span>
+                  <span>Ships to any Canadian address. <strong>Shipping options and tax</strong> are calculated at checkout.</span>
                 </div>
                 <button className="btn btn-primary" onClick={() => setStep('checkout')}>
                   Continue to checkout →
@@ -604,6 +645,44 @@ export default function CartPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Shipping method — live carrier rates once enough of the
+                    address is entered; silently absent otherwise (flat-rate
+                    fallback keeps working, see the `shipping` calc above). */}
+                {ratesLoading && liveRates.length === 0 && (
+                  <div className="card" style={{ padding: '16px 28px', fontSize: 13.5, color: 'var(--ink-3)' }}>
+                    Getting live shipping rates…
+                  </div>
+                )}
+                {liveRates.length > 0 && (
+                  <div className="card" style={{ padding: 28 }}>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Shipping method</h2>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      {liveRates.map(r => {
+                        const key = `${r.provider}:${r.id}`;
+                        const active = selectedRateKey === key;
+                        return (
+                          <label key={key} style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '12px 16px',
+                            border: `1.5px solid ${active ? 'var(--forest)' : 'var(--line)'}`,
+                            borderRadius: 'var(--r)',
+                            background: active ? 'var(--sage-tint)' : 'var(--card)',
+                            cursor: 'pointer',
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                              <input type="radio" name="shipRate" checked={active} onChange={() => setSelectedRateKey(key)} style={{ accentColor: 'var(--forest)', flexShrink: 0 }} />
+                              <div>
+                                <div style={{ fontSize: 14, fontWeight: 600 }}>{r.carrier} · {r.service}</div>
+                                {r.days != null && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>~{r.days} business day{r.days === 1 ? '' : 's'}</div>}
+                              </div>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: 14, flexShrink: 0 }}>${r.amount.toFixed(2)}</div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Payment card */}
                 <div className="card" style={{ padding: 28 }}>
@@ -741,7 +820,7 @@ export default function CartPage() {
               <span>${subtotal.toFixed(2)}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
-              <span style={{ color: 'var(--ink-3)' }}>Shipping (Canada)</span>
+              <span style={{ color: 'var(--ink-3)' }}>{selectedRate ? `Shipping (${selectedRate.carrier} · ${selectedRate.service})` : 'Shipping (Canada)'}</span>
               <span>${shipping.toFixed(2)}</span>
             </div>
             {step === 'checkout' ? (

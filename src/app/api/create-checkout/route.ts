@@ -9,7 +9,7 @@ import { calcTax } from '@/lib/tax';
 
 export async function POST(req: NextRequest) {
   try {
-    const { items, email, name, address, shipping, discount, token, attribution: bodyAttr } = await req.json();
+    const { items, email, name, address, shipping, shippingLabel, discount, token, attribution: bodyAttr } = await req.json();
 
     // Merge the HttpOnly first-touch cookie (authoritative) over the client payload.
     let cookieAttr: Record<string, string> = {};
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       lineItems.push({
         price_data: {
           currency: 'cad',
-          product_data: { name: 'Shipping' },
+          product_data: { name: typeof shippingLabel === 'string' && shippingLabel.trim() ? shippingLabel.slice(0, 120) : 'Shipping' },
           unit_amount: Math.round(shipping * 100),
         },
         quantity: 1,

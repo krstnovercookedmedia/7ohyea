@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getRates, shipFrom, defaultParcel, providersEnabled, type Shipment, type ShipRate } from '@/lib/shipping';
+
+// Never let a slow/hung carrier API stall checkout — race against a timeout
+// and fall back to an empty result (the cart page then uses the flat rate).
+function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
+
+// Public (no admin auth) — this only returns shipping quotes, never touches
+// pricing, orders, or anything sensitive. Safe for the checkout page to call
+// directly. Returns { rates: [] } whenever nothing can be quoted (no keys set,
+// incomplete address, or a provider error/timeout) so the cart page's flat
+// $12 fallback always keeps working.
+export async function POST(req: NextRequest) {
+  const on = providersEnabled();
+  if (!on.shippo && !on.clickship) {
+    return NextResponse.json({ rates: [] });
+  }
+
+  const body = await req.json().catch(() => ({}));
+  const addr = body.address || {};
+  const postal = String(addr.postal || '').trim();
+  const province = String(addr.province || '').trim();
+  if (!postal || !province) {
+    return NextResponse.json({ rates: [] }); // not enough address yet to quote
+  }
+
+  const itemCount = Array.isArray(body.items)
+    ? body.items.reduce((s: number, i: { qty?: number }) => s + (Number(i.qty) || 1), 0)
+    : 1;
+
+  const shipment: Shipment = {
+    from: shipFrom(),
+    to: {
+      name: 'Customer',
+      street1: String(addr.street || '').slice(0, 100),
+      city: String(addr.city || '').slice(0, 60),
+      province: province.slice(0, 10),
+      postal: postal.slice(0, 12),
+      country: 'CA',
+    },
+    parcel: defaultParcel(itemCount),
+  };
+
+  try {
+    const rates = await withTimeout(getRates(shipment), 7000, [] as ShipRate[]);
+    if (rates.length === 0) return NextResponse.json({ rates: [] });
+
+    // Cheapest rate per distinct carrier+service, top 3 so the picker stays short.
+    const cheapestPerService = new Map<string, ShipRate>();
+    for (const r of rates) {
+      const key = `${r.carrier}::${r.service}`;
+      const existing = cheapestPerService.get(key);
+      if (!existing || r.amount < existing.amount) cheapestPerService.set(key, r);
+    }
+    const top = [...cheapestPerService.values()].sort((a, b) => a.amount - b.amount).slice(0, 3);
+    return NextResponse.json({ rates: top });
+  } catch {
+    return NextResponse.json({ rates: [] });
+  }
+}
