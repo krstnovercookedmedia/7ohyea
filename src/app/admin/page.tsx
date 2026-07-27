@@ -762,6 +762,12 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [fulfillModal, setFulfillModal] = useState<string | null>(null);
   const [trackingNum, setTrackingNum] = useState('');
   const [carrier, setCarrier] = useState('Canada Post');
+  const [shipRates, setShipRates] = useState<{ provider: 'shippo' | 'clickship'; id: string; carrier: string; service: string; amount: number; currency: string; days: number | null }[]>([]);
+  const [ratesLoading, setRatesLoading] = useState(false);
+  const [ratesError, setRatesError] = useState('');
+  const [ratesLoaded, setRatesLoaded] = useState(false);
+  const [buyingRate, setBuyingRate] = useState<string | null>(null);
+  const [buyError, setBuyError] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled'>('all');
   const [osort, setOsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
@@ -787,7 +793,35 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     setUpdating(null);
   };
 
-  const openFulfill = (id: string) => { setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post'); };
+  const openFulfill = (id: string) => {
+    setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post');
+    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null);
+  };
+
+  const fetchRates = async () => {
+    if (!fulfillModal) return;
+    setRatesLoading(true); setRatesError(''); setBuyError('');
+    try {
+      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'rates', orderId: fulfillModal }) });
+      const d = await res.json();
+      if (!res.ok) { setRatesError(d.error || "Couldn't get rates."); }
+      else { setShipRates(d.rates || []); if (!d.rates?.length) setRatesError('No rates came back for this address yet.'); }
+    } catch { setRatesError("Couldn't reach the shipping service."); }
+    setRatesLoaded(true); setRatesLoading(false);
+  };
+
+  const buyRate = async (r: { provider: 'shippo' | 'clickship'; id: string }) => {
+    if (!fulfillModal) return;
+    setBuyingRate(r.id); setBuyError('');
+    try {
+      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'buy', orderId: fulfillModal, provider: r.provider, rateId: r.id }) });
+      const d = await res.json();
+      if (!res.ok) { setBuyError(d.error || "Couldn't buy that label."); setBuyingRate(null); return; }
+      await load();
+      setFulfillModal(null);
+    } catch { setBuyError("Couldn't reach the shipping service."); }
+    setBuyingRate(null);
+  };
 
   const q = query.trim().toLowerCase();
   const visible = orders.filter(o => {
@@ -908,9 +942,41 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 500, padding: 24 }}>
           <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 32, maxWidth: 420, width: '100%', boxShadow: 'var(--sh-3)' }}>
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>Ship order</h3>
-            <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 24 }}>
-              Enter tracking info (optional) then mark as shipped.
+            <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 18 }}>
+              Buy a shipping label, or enter tracking info by hand.
             </p>
+
+            <div style={{ marginBottom: 22, paddingBottom: 20, borderBottom: '1px solid var(--line)' }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-2)', marginBottom: 10 }}>Buy a shipping label</div>
+              {!ratesLoaded && !ratesLoading && (
+                <button className="btn btn-ghost btn-sm" onClick={fetchRates} style={{ width: '100%' }}>Get rates</button>
+              )}
+              {ratesLoading && <p style={{ fontSize: 13, color: 'var(--ink-3)' }}>Getting rates…</p>}
+              {ratesError && <p style={{ fontSize: 13, color: 'var(--warn)', marginBottom: 8 }}>{ratesError}</p>}
+              {ratesLoaded && !ratesLoading && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {shipRates.map(r => (
+                    <div key={r.provider + r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '9px 12px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)' }}>
+                      <div>
+                        <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.carrier} · {r.service}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>
+                          via {r.provider === 'shippo' ? 'Shippo' : 'ClickShip'}{r.days ? ` · ~${r.days} day${r.days === 1 ? '' : 's'}` : ''}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{ fontSize: 14, fontWeight: 700 }}>${r.amount.toFixed(2)}</span>
+                        <button className="btn btn-primary btn-sm" onClick={() => buyRate(r)} disabled={buyingRate === r.id}>
+                          {buyingRate === r.id ? 'Buying…' : 'Buy'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {buyError && <p style={{ fontSize: 13, color: 'var(--warn)' }}>{buyError}</p>}
+                  <button className="btn btn-ghost btn-sm" onClick={fetchRates}>Refresh rates</button>
+                </div>
+              )}
+            </div>
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <label>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Carrier</span>
