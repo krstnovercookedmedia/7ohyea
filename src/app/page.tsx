@@ -21,7 +21,6 @@ const HERO_BG = SITE.bannerImage
 // photo with the subject on the right, dark space on the left for the
 // headline to sit over.
 const HERO_SLIDES = [
-  { src: '/banner.jpg', alt: '', objectPosition: '72% center' },
   { src: '/banner-2.jpg', alt: '', objectPosition: '75% 15%' },
   { src: '/banner-3.jpg', alt: '', objectPosition: '78% 10%' },
   { src: '/banner-4.png', alt: '', objectPosition: '78% 15%' },
