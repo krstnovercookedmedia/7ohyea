@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -31,19 +31,20 @@ const ARTICLE_BODIES: Record<string, string> = {
   'storage': `<p>Alkaloids are not indestructible. The same compounds that make 7-hydroxymitragynine research-relevant are also susceptible to degradation from the environment around them. Proper storage isn't a minor consideration — it's the difference between a product that holds its character for 12+ months and one that loses measurable potency in weeks.</p><div class="callout"><strong>Research use only.</strong> 7OHYEA tablets are intended for laboratory and research purposes only and are not for human consumption. Store all materials in compliance with your laboratory's safety and handling protocols.</div><h2>The Three Enemies of Alkaloid Stability</h2><p><strong>1. UV Light</strong></p><p>Ultraviolet light is the fastest way to degrade botanical alkaloids. UV photons break molecular bonds directly, and the damage is cumulative and irreversible. A product left in indirect sunlight for several weeks can lose a meaningful percentage of its alkaloid content — quietly, with no visible indication that anything has changed.</p><p><strong>2. Heat and Temperature Fluctuation</strong></p><p>Heat accelerates chemical reactions, including the ones that degrade alkaloids. But consistent heat is actually less damaging than fluctuation. Products that cycle between warm and cool repeatedly — like anything stored in a car — experience expansion and contraction stress on both the compound and its container, which can introduce moisture and accelerate breakdown.</p><p><strong>3. Moisture and Humidity</strong></p><p>Water is a catalyst for hydrolysis — the chemical reaction that breaks alkaloids apart. A damp storage environment doesn't just affect texture or tablet integrity; it actively degrades the compounds you're trying to preserve. Bathrooms, kitchen counters near sinks, and any space with humidity fluctuation are poor choices.</p><h2>Ideal Storage Conditions</h2><ul><li><strong>Temperature:</strong> Cool and consistent — room temperature in a climate-controlled space is fine. Aim for below 25°C (77°F).</li><li><strong>Light:</strong> Dark. A cupboard, drawer, or opaque container.</li><li><strong>Humidity:</strong> Dry. Below 60% relative humidity is a reasonable target.</li></ul><h2>Best Container Options</h2><p><strong>Amber glass jars</strong> with airtight lids are the gold standard. They block UV, seal against moisture, and don't interact chemically with the contents. Food-grade airtight plastic containers are an acceptable second option. Silica gel desiccant packets inside the container add meaningful protection against moisture ingress.</p><p>Avoid: original packaging left half-open, zip bags (not airtight enough), clear glass, or any container that gets left out on a surface.</p><h2>Should You Refrigerate?</h2><p>Refrigeration sounds logical — cool and dark — but the moisture risk often outweighs the temperature benefit. Every time a cold container is opened in a warmer room, condensation can form inside. Over time, this introduces the humidity you were trying to avoid. If you do refrigerate, seal the container tightly and allow it to reach room temperature before opening.</p><h2>How Long Does Properly Stored 7OH Last?</h2><p>Well-stored tablets in a stable, dark, dry environment can maintain meaningful alkaloid integrity for 12–18 months. Poorly stored product — left in a car, a sunny windowsill, or a humid bathroom — can show degradation in as little as four to eight weeks.</p><blockquote>The container you choose and the spot you choose to store it are part of the research protocol. Treat them accordingly.</blockquote>`,
 };
 
-export default function ArticlePage({ params }: { params: { slug: string } }) {
+export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/blog/${params.slug}`)
+    fetch(`/api/blog/${slug}`)
       .then(r => r.json())
       .then(d => {
         setPost(d.post ?? null);
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [params.slug]);
+  }, [slug]);
 
   if (loading) return <div className="rise"><SkeletonArticle /></div>;
 

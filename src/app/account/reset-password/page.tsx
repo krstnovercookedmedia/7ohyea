@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 export default function ResetPasswordPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [invalid, setInvalid] = useState(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
@@ -14,10 +15,20 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
+    // Supabase appends #error=...&error_code=otp_expired to the redirect
+    // when the link is already expired/used — catch that immediately
+    // instead of waiting on an event that will never fire.
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    if (hash.get('error')) { setInvalid(true); return; }
+
+    let recovered = false;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setReady(true);
+      if (event === 'PASSWORD_RECOVERY') { recovered = true; setReady(true); }
     });
-    return () => subscription.unsubscribe();
+    // A malformed/missing token never fires PASSWORD_RECOVERY at all, so
+    // fall back to an explicit error instead of spinning forever.
+    const timeout = setTimeout(() => { if (!recovered) setInvalid(true); }, 6000);
+    return () => { subscription.unsubscribe(); clearTimeout(timeout); };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -47,6 +58,23 @@ export default function ResetPasswordPage() {
           </div>
           <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Password updated</h1>
           <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>Redirecting to your account…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (invalid) {
+    return (
+      <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 24px' }}>
+        <div style={{ width: '100%', maxWidth: 420, textAlign: 'center' }}>
+          <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--warn-bg)', display: 'grid', placeItems: 'center', margin: '0 auto 16px' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </div>
+          <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>Link expired or invalid</h1>
+          <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>Reset links expire after a while — request a new one and try again.</p>
+          <Link href="/account/forgot-password" className="btn btn-primary btn-sm">Request new link</Link>
         </div>
       </div>
     );
