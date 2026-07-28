@@ -82,3 +82,58 @@ export function createResetToken(email: string): string {
   const sig = createHmac('sha256', secret()).update(payload).digest('base64url');
   return Buffer.from(payload).toString('base64url') + '.' + sig;
 }
+
+// The signature half of any signed token — used as its unique "id" for
+// single-use tracking (see verify-token route) without needing to store the
+// token itself.
+export function tokenSignature(token: string): string | null {
+  const sig = token.split('.')[1];
+  return sig || null;
+}
+
+// x-forwarded-for's first entry is whatever the client itself claimed —
+// trivially spoofed. Vercel's edge appends the connection's real address as
+// the LAST hop in that header, so that's the one worth rate-limiting on.
+// x-real-ip, when present, is edge-set and even more direct.
+export function clientIp(req: { headers: { get(name: string): string | null } }): string {
+  const real = req.headers.get('x-real-ip');
+  if (real) return real.trim();
+  const fwd = req.headers.get('x-forwarded-for');
+  if (fwd) {
+    const parts = fwd.split(',').map(s => s.trim()).filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return 'unknown';
+}
+
+// Generic sliding-window limiter with a lockout once exceeded. Used keyed by
+// IP *and* by the identity being attacked (email/username) so that spoofing
+// the IP alone — which the header-based signal above only makes harder, not
+// impossible — still doesn't let someone brute-force one specific account.
+interface RateBucket { count: number; firstAt: number; lockedUntil?: number }
+const rateBuckets = new Map<string, RateBucket>();
+
+export function checkRateLimit(
+  key: string, maxAttempts: number, windowMs: number, lockoutMs: number,
+): { blocked: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+
+  if (bucket?.lockedUntil && now < bucket.lockedUntil) {
+    return { blocked: true, retryAfterSec: Math.ceil((bucket.lockedUntil - now) / 1000) };
+  }
+  if (!bucket || now - bucket.firstAt > windowMs) {
+    rateBuckets.set(key, { count: 1, firstAt: now });
+    return { blocked: false };
+  }
+  bucket.count += 1;
+  if (bucket.count > maxAttempts) {
+    bucket.lockedUntil = now + lockoutMs;
+    return { blocked: true, retryAfterSec: Math.ceil(lockoutMs / 1000) };
+  }
+  return { blocked: false };
+}
+
+export function clearRateLimit(key: string): void {
+  rateBuckets.delete(key);
+}
