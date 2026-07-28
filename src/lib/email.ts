@@ -5,21 +5,32 @@ export async function sendEmail(
   attachments?: { filename: string; content: string }[],
 ) {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return;
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
-      to,
-      subject,
-      html,
-      ...(attachments?.length ? { attachments } : {}),
-    }),
-  }).catch(() => {});
+  if (!apiKey) {
+    console.error(`[email] RESEND_API_KEY is not set — skipped sending "${subject}" to ${to}`);
+    return;
+  }
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
+        to,
+        subject,
+        html,
+        ...(attachments?.length ? { attachments } : {}),
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      console.error(`[email] Resend rejected "${subject}" to ${to}: ${res.status} ${body}`);
+    }
+  } catch (err) {
+    console.error(`[email] Failed to send "${subject}" to ${to}:`, err);
+  }
 }
 
 export function orderItemsHtml(items: { id: string; qty: number; name?: string; price?: number }[]) {
