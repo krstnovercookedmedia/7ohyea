@@ -26,6 +26,14 @@ const HERO_SLIDES = [
   { src: '/banner-4.png', alt: '', objectPosition: '78% 15%' },
 ];
 
+// Same 3 photos, cropped for the narrow 4:5 portrait frame mobile uses
+// instead of the wide desktop band (see .hero-photo-frame below).
+const HERO_SLIDES_MOBILE = [
+  { src: '/banner-2.jpg', alt: 'Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia', objectPosition: '90% 35%' },
+  { src: '/banner-3.jpg', alt: '', objectPosition: '95% 55%' },
+  { src: '/banner-4.png', alt: '', objectPosition: '80% 40%' },
+];
+
 const REASSURANCE = [
   { k: 'Third-party lab tested', v: 'Independently verified for purity and alkaloid content before it ships' },
   { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets — consistent, reproducible, and clearly labelled' },
@@ -261,7 +269,7 @@ export default function HomePage() {
               here it's shown as a clean, well-framed band instead. */}
           <div className="hero-photo-mobile">
             <div className="hero-photo-frame">
-              <Image src="/banner-2.jpg" alt="Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia" fill sizes="100vw" style={{ objectFit: 'cover', objectPosition: '90% 35%' }} priority />
+              <HeroCarousel slides={HERO_SLIDES_MOBILE} />
             </div>
           </div>
 
