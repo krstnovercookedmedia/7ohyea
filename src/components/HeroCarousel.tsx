@@ -51,6 +51,7 @@ export default function HeroCarousel({
           alt=""
           fill
           priority={i === 0}
+          quality={90}
           sizes="100vw"
           style={{
             objectFit: 'cover',

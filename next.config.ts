@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
+    // 75 is Next's implicit default; 90 lets hero photos opt into less
+    // compression without opening the optimizer up to arbitrary quality
+    // values (which it otherwise rejects outright).
+    qualities: [75, 90],
   },
   async headers() {
     return [
