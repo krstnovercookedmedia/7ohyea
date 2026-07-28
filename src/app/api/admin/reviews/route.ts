@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { hasPerm } from '@/lib/admin-auth';
+import { requirePerm } from '@/lib/admin-auth';
 
 export async function GET(req: NextRequest) {
-  const token = req.cookies.get('admin_token')?.value;
-  if (!token || !hasPerm(token, 'reviews')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (!requirePerm(req, 'reviews')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const supabase = createServiceClient();
@@ -24,10 +21,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const token = req.cookies.get('admin_token')?.value;
-  if (!token || !hasPerm(token, 'reviews')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (!requirePerm(req, 'reviews')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const { id, approved, featured, verified, owner_reply } = await req.json();
@@ -59,10 +53,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const token = req.cookies.get('admin_token')?.value;
-  if (!token || !hasPerm(token, 'reviews')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  if (!requirePerm(req, 'reviews')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const { id } = await req.json();

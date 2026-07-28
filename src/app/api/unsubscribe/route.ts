@@ -1,12 +1,17 @@
 import { NextRequest } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
+import { verifyUnsubscribeToken } from '@/lib/email';
 
 // One-click unsubscribe from campaign emails. Removes the address from the
-// subscriber list and shows a simple confirmation page.
+// subscriber list and shows a simple confirmation page. Requires the signed
+// token every campaign email carries — without it, anyone who knew or
+// guessed an address could unsubscribe it themselves.
 export async function GET(req: NextRequest) {
-  const email = new URL(req.url).searchParams.get('e') || '';
+  const url = new URL(req.url);
+  const email = url.searchParams.get('e') || '';
+  const token = url.searchParams.get('t') || '';
   let ok = false;
-  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && verifyUnsubscribeToken(email, token)) {
     try {
       const sb = createServiceClient();
       await sb.from('subscribers').delete().eq('email', email.trim().toLowerCase());

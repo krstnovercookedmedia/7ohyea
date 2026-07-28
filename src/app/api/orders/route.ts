@@ -3,11 +3,12 @@ import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
 import { requirePerm } from '@/lib/admin-auth';
-import { normalizeEmail } from '@/lib/coupons';
+import { normalizeEmail, validateDiscount } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
-import { PRODUCTS } from '@/lib/products';
+import { PRODUCTS, packPrice } from '@/lib/products';
 import { SITE } from '@/config/site';
 import { calcTax } from '@/lib/tax';
+import { validateShipping } from '@/lib/shipping';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 function trackingUrl(carrier?: string, tracking?: string): string {
@@ -40,11 +41,26 @@ export async function POST(req: NextRequest) {
     const sourceLine = [attr.source, attr.medium && attr.medium !== '(none)' ? `(${attr.medium})` : '', attr.campaign ? `· ${attr.campaign}` : '']
       .filter(Boolean).join(' ') || 'direct';
 
-    // Tax is recomputed server-side (never trust a client-supplied money
-    // amount) from the province the customer entered on the shipping form.
-    const subtotal = Number(body.subtotal) || 0;
-    const shipping = Number(body.shipping) || 0;
-    const discountAmount = Number(body.discount_amount) || 0;
+    // Nothing money-related is trusted from the client here — subtotal is
+    // rebuilt from the real catalog, shipping is re-quoted, the discount is
+    // re-validated against the DB, and tax is computed last from all of that.
+    const items = (body.items || []) as { id: string; qty: number; pack?: number }[];
+    let subtotal = 0;
+    for (const { id, qty, pack = 1 } of items) {
+      const p = PRODUCTS.find(x => x.id === id);
+      if (!p) return NextResponse.json({ error: `Product not found: ${id}` }, { status: 400 });
+      subtotal += packPrice(p.price, pack) * qty;
+    }
+
+    const itemCount = items.reduce((s, i) => s + (Number(i.qty) || 1), 0);
+    const { amount: shipping } = await validateShipping(Number(body.shipping) || 0, undefined, body.address, itemCount);
+
+    const discountResult = body.discount_code
+      ? await validateDiscount(supabase, body.discount_code, subtotal, body.token)
+      : null;
+    const discount = discountResult?.valid ? discountResult : null;
+    const discountAmount = discount?.savings || 0;
+
     const taxAmount = calcTax(Math.max(0, subtotal - discountAmount) + shipping, body.address?.province).amount;
     const total = subtotal + shipping - discountAmount + taxAmount;
 
@@ -60,7 +76,7 @@ export async function POST(req: NextRequest) {
       total,
       payment_method: 'etransfer',
       payment_status: 'pending',
-      ...(body.discount_code ? { discount_code: body.discount_code, discount_amount: discountAmount } : {}),
+      ...(discount ? { discount_code: discount.code, discount_amount: discountAmount } : {}),
     }).select().single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -80,8 +96,8 @@ export async function POST(req: NextRequest) {
       }).eq('id', data.id);
     }
 
-    if (body.discount_code) {
-      await supabase.rpc('increment_discount_uses', { code_val: body.discount_code });
+    if (discount) {
+      await supabase.rpc('increment_discount_uses', { code_val: discount.code });
       let uid: string | null = null;
       let uemail: string = body.email || '';
       if (body.token) {
@@ -89,7 +105,7 @@ export async function POST(req: NextRequest) {
         if (u?.user) { uid = u.user.id; uemail = u.user.email || uemail; }
       }
       await supabase.from('coupon_redemptions').insert({
-        code: String(body.discount_code).toUpperCase(),
+        code: discount.code!.toUpperCase(),
         user_id: uid, email: uemail, norm_email: normalizeEmail(uemail), order_number: orderNumber,
       });
     }

@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { isAdminKey } from '@/lib/admin-auth';
-
-const isAdmin = (req: NextRequest) => isAdminKey(req.headers.get('x-admin-key'));
+import { requirePerm } from '@/lib/admin-auth';
 
 export async function GET(req: NextRequest) {
-  if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!requirePerm(req, 'content')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const sb = createServiceClient();
   const { data, error } = await sb.from('site_content').select('key,value');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -15,7 +13,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!requirePerm(req, 'content')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { key, value } = await req.json();
   const sb = createServiceClient();
   const { error } = await sb

@@ -3,13 +3,14 @@ import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import { createServiceClient } from '@/lib/supabase';
-import { normalizeEmail } from '@/lib/coupons';
+import { normalizeEmail, validateDiscount } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
 import { calcTax } from '@/lib/tax';
+import { validateShipping } from '@/lib/shipping';
 
 export async function POST(req: NextRequest) {
   try {
-    const { items, email, name, address, shipping, shippingLabel, discount, token, attribution: bodyAttr } = await req.json();
+    const { items, email, name, address, shipping: claimedShipping, shippingLabel: claimedShippingLabel, discount: claimedDiscount, token, attribution: bodyAttr } = await req.json();
 
     // Merge the HttpOnly first-touch cookie (authoritative) over the client payload.
     let cookieAttr: Record<string, string> = {};
@@ -41,6 +42,20 @@ export async function POST(req: NextRequest) {
       };
     });
 
+    // Shipping and discount are re-derived server-side — the client only
+    // suggests what it thinks it picked; a tampered "shipping: 0.01" or
+    // "savings: 99999" in the request body can't make it any further than here.
+    const itemCount = items.reduce((s: number, i: { qty?: number }) => s + (Number(i.qty) || 1), 0);
+    const { amount: shipping, label: shippingLabel } = await validateShipping(
+      Number(claimedShipping) || 0, claimedShippingLabel, address, itemCount,
+    );
+
+    const sbForDiscount = createServiceClient();
+    const discountResult = claimedDiscount?.code
+      ? await validateDiscount(sbForDiscount, claimedDiscount.code, subtotal, token)
+      : null;
+    const discount = discountResult?.valid ? discountResult : null;
+
     if (shipping > 0) {
       lineItems.push({
         price_data: {
@@ -54,7 +69,7 @@ export async function POST(req: NextRequest) {
 
     // Create a one-time Stripe coupon if a discount is applied
     let discounts: Stripe.Checkout.SessionCreateParams.Discount[] | undefined;
-    if (discount?.savings > 0) {
+    if (discount && discount.savings > 0) {
       const coupon = await stripe.coupons.create({
         amount_off: Math.round(discount.savings * 100),
         currency: 'cad',
@@ -111,11 +126,10 @@ export async function POST(req: NextRequest) {
 
     if (discount?.code) {
       try {
-        const sb = createServiceClient();
         let uid: string | null = null;
         let uemail: string = email || '';
-        if (token) { const { data: u } = await sb.auth.getUser(token); if (u?.user) { uid = u.user.id; uemail = u.user.email || uemail; } }
-        await sb.from('coupon_redemptions').insert({ code: String(discount.code).toUpperCase(), user_id: uid, email: uemail, norm_email: normalizeEmail(uemail), order_number: orderNumber });
+        if (token) { const { data: u } = await sbForDiscount.auth.getUser(token); if (u?.user) { uid = u.user.id; uemail = u.user.email || uemail; } }
+        await sbForDiscount.from('coupon_redemptions').insert({ code: String(discount.code).toUpperCase(), user_id: uid, email: uemail, norm_email: normalizeEmail(uemail), order_number: orderNumber });
       } catch {}
     }
     // Reached Stripe checkout — stop any pending abandoned-cart reminder.

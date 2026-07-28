@@ -12,3 +12,60 @@ export function normalizeEmail(email: string): string {
   }
   return local + '@' + domain;
 }
+
+// Server-side discount validation shared by every place a code can be
+// applied (the cart's live-check endpoint, and both checkout paths). A
+// client can send whatever "savings" number it wants — this is what makes
+// sure the checkout never trusts that number, always the DB's own math.
+export async function validateDiscount(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sb: any,
+  code: string | undefined,
+  subtotal: number,
+  token?: string,
+): Promise<{ valid: boolean; error?: string; id?: string; code?: string; type?: string; value?: number; savings: number }> {
+  if (!code) return { valid: false, savings: 0 };
+
+  const { data, error } = await sb
+    .from('discount_codes')
+    .select('*')
+    .eq('code', String(code).toUpperCase().trim())
+    .single();
+
+  if (error || !data) return { valid: false, error: "That code doesn't look right.", savings: 0 };
+  if (!data.active) return { valid: false, error: "That code isn't active anymore.", savings: 0 };
+  if (data.expires_at && new Date(data.expires_at) < new Date()) {
+    return { valid: false, error: 'That code has expired.', savings: 0 };
+  }
+  if (data.max_uses !== null && data.uses_count >= data.max_uses) {
+    return { valid: false, error: 'That code has been used up.', savings: 0 };
+  }
+  if (data.min_order && subtotal < Number(data.min_order)) {
+    return { valid: false, error: `Add a little more — this code works on orders over $${Number(data.min_order).toFixed(2)}.`, savings: 0 };
+  }
+
+  const loginRequired = data.login_required !== false;
+  let userId: string | null = null;
+  let userEmail = '';
+  if (token) {
+    const { data: u } = await sb.auth.getUser(token);
+    if (u?.user) { userId = u.user.id; userEmail = u.user.email || ''; }
+  }
+  if (loginRequired && !userId) {
+    return { valid: false, error: 'Please sign in to use this code.', savings: 0 };
+  }
+  if (userId || userEmail) {
+    const norm = normalizeEmail(userEmail);
+    const { data: reds } = await sb.from('coupon_redemptions').select('user_id, norm_email').eq('code', data.code);
+    const used = (reds || []).filter((r: { user_id: string | null; norm_email: string | null }) =>
+      (userId && r.user_id === userId) || (norm && r.norm_email === norm)).length;
+    const limit = data.per_account_limit ?? 1;
+    if (used >= limit) return { valid: false, error: "You've already used this code.", savings: 0 };
+  }
+
+  const savings = data.type === 'percent'
+    ? Math.round(subtotal * (data.value / 100) * 100) / 100
+    : Math.min(Number(data.value), subtotal);
+
+  return { valid: true, id: data.id, code: data.code, type: data.type, value: data.value, savings };
+}

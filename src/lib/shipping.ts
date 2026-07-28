@@ -196,3 +196,52 @@ export async function buyLabel(provider: 'shippo' | 'clickship', rateId: string)
   if (provider === 'shippo') return shippoBuy(rateId);
   return clickshipBuy(rateId);
 }
+
+const FLAT_RATE_FALLBACK = 12;
+
+function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([p, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
+}
+
+// Shipping cost is chosen by the customer from real carrier quotes (or the
+// flat fallback), but the browser is the one telling the server what it
+// picked — never trust that number as-is. Re-quote server-side and only
+// accept the client's claimed amount if it matches an actual rate; anything
+// that doesn't match (tampered or stale) silently falls back to the flat
+// rate instead of failing the checkout outright.
+export async function validateShipping(
+  claimedAmount: number,
+  claimedLabel: string | undefined,
+  address: { street?: string; city?: string; province?: string; postal?: string },
+  itemCount: number,
+): Promise<{ amount: number; label?: string }> {
+  const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
+  if (!(claimedAmount > 0)) return fallback;
+  if (Math.abs(claimedAmount - FLAT_RATE_FALLBACK) < 0.01) return { amount: FLAT_RATE_FALLBACK, label: claimedLabel };
+
+  const on = providersEnabled();
+  if (!on.shippo && !on.clickship) return fallback;
+  const postal = String(address?.postal || '').trim();
+  const province = String(address?.province || '').trim();
+  if (!postal || !province) return fallback;
+
+  const shipment: Shipment = {
+    from: shipFrom(),
+    to: {
+      name: 'Customer',
+      street1: String(address.street || '').slice(0, 100),
+      city: String(address.city || '').slice(0, 60),
+      province: province.slice(0, 10),
+      postal: postal.slice(0, 12),
+      country: 'CA',
+    },
+    parcel: defaultParcel(itemCount),
+  };
+
+  try {
+    const rates = await withTimeout(getRates(shipment), 7000, [] as ShipRate[]);
+    const match = rates.find(r => Math.abs(r.amount - claimedAmount) < 0.01);
+    if (match) return { amount: match.amount, label: `${match.carrier} · ${match.service}` };
+  } catch {}
+  return fallback;
+}

@@ -22,6 +22,16 @@ export async function POST(req: NextRequest) {
     const session = event.data.object as Stripe.Checkout.Session;
     const supabase = createServiceClient();
 
+    // Stripe can and does redeliver the same event (retries on a slow/failed
+    // response) — without this, a redelivery would insert a second order row
+    // and re-send both confirmation emails.
+    const { data: existing } = await supabase
+      .from('orders')
+      .select('id')
+      .eq('stripe_session_id', session.id)
+      .maybeSingle();
+    if (existing) return NextResponse.json({ received: true, duplicate: true });
+
     const orderNumber = session.metadata?.order_number || ('ORD-' + Date.now().toString(36).toUpperCase());
     const customerName = session.metadata?.customer_name || '';
     const customerEmail = session.customer_email || '';

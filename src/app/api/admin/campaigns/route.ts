@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
-import { sendEmail, emailWrapper } from '@/lib/email';
+import { sendEmail, emailWrapper, signUnsubscribeToken } from '@/lib/email';
 
 const MAX_RECIPIENTS = 2000;
 
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
   let sent = 0;
   for (const to of emails) {
-    const unsub = `${siteUrl}/api/unsubscribe?e=${encodeURIComponent(to)}`;
+    const unsub = `${siteUrl}/api/unsubscribe?e=${encodeURIComponent(to)}&t=${signUnsubscribeToken(to)}`;
     const html = emailWrapper(`
       ${body}
       ${codeBlock}

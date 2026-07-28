@@ -33,6 +33,17 @@ export async function sendEmail(
   }
 }
 
+// Escape user-supplied text before it goes into an HTML email — without
+// this, a contact-form message like "<img src=x onerror=...>" renders as
+// live markup in whoever's inbox reads it.
+export function escapeHtml(s: string): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export function orderItemsHtml(items: { id: string; qty: number; name?: string; price?: number }[]) {
   return items.map(i => {
     const label = i.name ? `${i.name} × ${i.qty}` : `${i.id} × ${i.qty}`;
@@ -42,6 +53,28 @@ export function orderItemsHtml(items: { id: string; qty: number; name?: string; 
       <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111">${price}</td>
     </tr>`;
   }).join('');
+}
+
+// One-click unsubscribe links carry a signed token so the link can only
+// unsubscribe the exact address it was generated for — otherwise anyone who
+// knows/guesses an email could remove it from the list with a plain GET.
+// Keyed on the service-role key: it's already required for the app to run
+// and never reaches the browser, so this doesn't add a new secret to manage.
+import { createHmac, timingSafeEqual } from 'crypto';
+
+function unsubscribeSecret(): string {
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+}
+
+export function signUnsubscribeToken(email: string): string {
+  return createHmac('sha256', unsubscribeSecret()).update(email.trim().toLowerCase()).digest('base64url');
+}
+
+export function verifyUnsubscribeToken(email: string, token: string): boolean {
+  const expected = signUnsubscribeToken(email);
+  const a = Buffer.from(expected);
+  const b = Buffer.from(token || '');
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export function emailWrapper(content: string) {
