@@ -21,10 +21,9 @@ export const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
 };
 
 export default function ProductCard({ p, href }: ProductCardProps) {
-  // Uniform premium dark tile for every product (no green/colored backdrops) —
-  // gives the pale tablets consistent contrast on the white product section.
+  // White tile to match the product photos themselves (shot on white).
   const fg = (PRODUCT_COLORS[p.id] ?? { fg: 'var(--platinum)' }).fg;
-  const colors = { bg: 'linear-gradient(160deg, #17171b 0%, #0f0f12 100%)', fg };
+  const colors = { bg: '#ffffff', fg };
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
 
   return (
@@ -41,6 +40,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
           aspectRatio: '4 / 3',
           width: '100%',
           background: colors.bg,
+          borderBottom: '1px solid var(--line)',
           position: 'relative',
           overflow: 'hidden',
           display: 'flex',
@@ -48,17 +48,14 @@ export default function ProductCard({ p, href }: ProductCardProps) {
           justifyContent: 'center',
         }}>
           {p.img ? (
-            <>
-              <Image
-                src={p.img}
-                alt={p.name}
-                fill
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                className="product-float"
-                style={{ objectFit: 'contain', padding: '16px', animationDelay: `-${(p.id.length % 6) * 0.7}s` }}
-              />
-              <span className="product-shine" />
-            </>
+            <Image
+              src={p.img}
+              alt={p.name}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="product-float"
+              style={{ objectFit: 'contain', padding: '16px', animationDelay: `-${(p.id.length % 6) * 0.7}s` }}
+            />
           ) : (
             <div className="product-float" style={{
               width: 72, height: 72,

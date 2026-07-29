@@ -112,9 +112,8 @@ export default function ProductPage() {
 
   const related = products.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
 
-  // Uniform premium dark backdrop + subtle platinum glow (no green/gold)
-  const pc = { bg: '#16161b' };
-  const glow = 'rgba(200,205,214,.30)';
+  // White backdrop to match the product photos themselves (shot on white).
+  const pc = { bg: '#ffffff' };
 
   useEffect(() => {
     const key = '7oh_recently_viewed';
@@ -221,29 +220,22 @@ export default function ProductPage() {
           <div className="product-sticky" style={{ position: 'sticky', top: 92 }}>
             <div style={{
               aspectRatio: '1/1', borderRadius: 'var(--r-xl)', overflow: 'hidden', position: 'relative',
-              background: `radial-gradient(125% 110% at 50% 28%, ${pc.bg} 0%, #0a0d0b 100%)`,
+              background: pc.bg,
+              border: '1px solid var(--line)',
               display: 'grid', placeItems: 'center',
               boxShadow: 'var(--sh-2)',
             }}>
               {galleryImages[activeThumb] && !imgError ? (
-                <>
-                  {/* soft glow behind the product */}
-                  <div style={{
-                    position: 'absolute', width: '62%', aspectRatio: '1', borderRadius: '50%',
-                    background: `radial-gradient(circle, ${glow}, transparent 68%)`, filter: 'blur(16px)',
-                    pointerEvents: 'none',
-                  }} />
-                  <Image
-                    src={galleryImages[activeThumb]}
-                    alt={p.name}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    className="product-float"
-                    style={{ objectFit: 'contain', padding: '15%', filter: 'drop-shadow(0 26px 34px rgba(0,0,0,.55))' }}
-                    onError={() => setImgError(true)}
-                    priority
-                  />
-                </>
+                <Image
+                  src={galleryImages[activeThumb]}
+                  alt={p.name}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="product-float"
+                  style={{ objectFit: 'contain', padding: '15%', filter: 'drop-shadow(0 16px 20px rgba(0,0,0,.14))' }}
+                  onError={() => setImgError(true)}
+                  priority
+                />
               ) : (
                 <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
                   <div className="ph-mark"><span>7ohyea</span></div>
@@ -264,7 +256,7 @@ export default function ProductPage() {
                   transition: 'opacity .15s, border-color .15s',
                 }}>
                   {galleryImages[i] && !imgError ? (
-                    <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(120% 110% at 50% 28%, ${pc.bg}, #0a0d0b)` }}>
+                    <div style={{ position: 'absolute', inset: 0, background: pc.bg }}>
                       <Image src={galleryImages[i]} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain', padding: '14%' }} />
                     </div>
                   ) : (
