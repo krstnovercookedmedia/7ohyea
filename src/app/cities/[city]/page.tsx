@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 import ProductCard from '@/components/ProductCard';
 import AnimateIn from '@/components/AnimateIn';
 import CityFaqAccordion from '@/components/CityFaq';
-import { PRODUCTS, FEATURED_IDS } from '@/lib/products';
+import { FEATURED_IDS } from '@/lib/products';
+import { getProducts } from '@/lib/productsServer';
 import { CITIES, CITY_SLUGS, getCity } from '@/lib/cities';
 
 const SITE_URL = 'https://7ohyea.com'; // canonical domain (matches sitemap + metadataBase)
@@ -12,6 +13,11 @@ const SITE_URL = 'https://7ohyea.com'; // canonical domain (matches sitemap + me
 export function generateStaticParams() {
   return CITY_SLUGS.map(city => ({ city }));
 }
+
+// force-dynamic: featured products come from getProducts() (a direct Supabase
+// call, not a Next-instrumented fetch), so time-based revalidate isn't
+// reliable here — same issue confirmed live on /api/products.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ city: string }> }): Promise<Metadata> {
   const { city } = await params;
@@ -31,7 +37,8 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
   const c = getCity(city);
   if (!c) notFound();
 
-  const featured = PRODUCTS.filter(p => FEATURED_IDS.includes(p.id));
+  const allProducts = await getProducts();
+  const featured = allProducts.filter(p => FEATURED_IDS.includes(p.id));
   const others = CITIES.filter(x => x.slug !== c.slug).slice(0, 4);
   const url = `${SITE_URL}/cities/${c.slug}`;
 

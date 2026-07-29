@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
+import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 
 const MAX_QTY = 20;
@@ -64,7 +65,14 @@ interface ReviewsData {
 export default function ProductPage() {
   const params = useParams();
   const id = params.id as string;
-  const p = PRODUCTS.find(x => x.id === id) || PRODUCTS[0];
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setProducts(d.products); })
+      .catch(() => {});
+  }, []);
+  const p = products.find(x => x.id === id) || products[0];
   const galleryImages = [p.img, ...(p.gallery || [])].filter((s): s is string => !!s);
 
   const [qty, setQty] = useState(1);
@@ -102,7 +110,7 @@ export default function ProductPage() {
     } catch {}
   };
 
-  const related = PRODUCTS.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
+  const related = products.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
 
   // Uniform premium dark backdrop + subtle platinum glow (no green/gold)
   const pc = { bg: '#16161b' };
@@ -630,7 +638,7 @@ export default function ProductPage() {
         )}
 
         {recentlyViewed.length > 0 && (() => {
-          const rvProducts = recentlyViewed.map(rid => PRODUCTS.find(x => x.id === rid)).filter(Boolean);
+          const rvProducts = recentlyViewed.map(rid => products.find(x => x.id === rid)).filter(Boolean);
           if (!rvProducts.length) return null;
           return (
             <div style={{ marginTop: 60 }}>

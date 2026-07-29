@@ -7,6 +7,7 @@ import AgeGate from './AgeGate';
 import Header from './Header';
 import Footer from './Footer';
 import ChatWidget from './ChatWidget';
+import CatalogSync from './CatalogSync';
 import { captureAttribution } from '@/lib/attribution';
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
@@ -53,6 +54,7 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
 
   return (
     <div className="app-shell">
+      <CatalogSync />
       <Header />
       <main className="main-content">
         {children}

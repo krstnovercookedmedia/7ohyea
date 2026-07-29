@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
+import type { Product } from '@/lib/products';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
@@ -41,6 +42,7 @@ function OrdersSection({ user }: { user: User }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [reordering, setReordering] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   const addItem = useCart(s => s.addItem);
   const clearCart = useCart(s => s.clearCart);
 
@@ -49,11 +51,18 @@ function OrdersSection({ user }: { user: User }) {
       .then(({ data }) => { setOrders(data || []); setLoading(false); });
   }, [user.email]);
 
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      .catch(() => {});
+  }, []);
+
   const handleReorder = (order: Order) => {
     setReordering(order.id);
     clearCart();
     order.items.forEach(item => {
-      if (PRODUCTS.find(p => p.id === item.id)) addItem(item.id, item.qty);
+      if (catalog.find(p => p.id === item.id)) addItem(item.id, item.qty);
     });
     setTimeout(() => router.push('/cart?checkout=1'), 80);
   };
@@ -72,7 +81,7 @@ function OrdersSection({ user }: { user: User }) {
   );
 
   const last = orders[0];
-  const lastNames = last.items.map(i => PRODUCTS.find(p => p.id === i.id)?.name).filter(Boolean) as string[];
+  const lastNames = last.items.map(i => catalog.find(p => p.id === i.id)?.name).filter(Boolean) as string[];
   const lastSummary = lastNames.length
     ? lastNames.slice(0, 2).join(', ') + (lastNames.length > 2 ? ` +${lastNames.length - 2} more` : '')
     : '';
@@ -93,7 +102,7 @@ function OrdersSection({ user }: { user: User }) {
       )}
       {orders.map(order => {
         const orderProducts = order.items
-          .map(item => ({ ...item, product: PRODUCTS.find(p => p.id === item.id) }))
+          .map(item => ({ ...item, product: catalog.find(p => p.id === item.id) }))
           .filter(x => x.product);
 
         return (

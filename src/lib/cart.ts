@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { PRODUCTS, packPrice } from './products';
+import type { Product } from './products';
 
 export interface CartItem {
   id: string;
@@ -15,6 +16,8 @@ const sameLine = (i: CartItem, id: string, pack: number) => i.id === id && (i.pa
 
 interface CartStore {
   items: CartItem[];
+  catalog: Product[]; // live DB prices, kept fresh by <CatalogSync/> in the root layout
+  setCatalog: (products: Product[]) => void;
   addItem: (id: string, qty?: number, pack?: number) => void;
   removeItem: (id: string, pack?: number) => void;
   setQty: (id: string, qty: number, pack?: number) => void;
@@ -27,6 +30,8 @@ export const useCart = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
+      catalog: PRODUCTS,
+      setCatalog: (products) => set({ catalog: products }),
       addItem: (id, qty = 1, pack = 1) => set(state => {
         const ex = state.items.find(i => sameLine(i, id, pack));
         if (ex) return { items: state.items.map(i => i === ex ? { ...i, qty: i.qty + qty } : i) };
@@ -41,10 +46,10 @@ export const useCart = create<CartStore>()(
       clearCart: () => set({ items: [] }),
       cartCount: () => get().items.reduce((s, i) => s + i.qty, 0),
       cartTotal: () => get().items.reduce((s, i) => {
-        const p = PRODUCTS.find(x => x.id === i.id);
+        const p = get().catalog.find(x => x.id === i.id);
         return s + (p ? packPrice(p.price, i.pack ?? 1) * i.qty : 0);
       }, 0),
     }),
-    { name: '7oh-cart' }
+    { name: '7oh-cart', partialize: (state) => ({ items: state.items }) }
   )
 );

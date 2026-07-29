@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
+import type { Product } from '@/lib/products';
 import { trackingUrl } from '@/app/account/page';
 
 interface Order {
@@ -33,8 +34,16 @@ export default function OrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [reordering, setReordering] = useState(false);
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   const addItem = useCart(s => s.addItem);
   const clearCart = useCart(s => s.clearCart);
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -59,7 +68,7 @@ export default function OrderDetailPage() {
     setReordering(true);
     clearCart();
     order.items.forEach(item => {
-      if (PRODUCTS.find(p => p.id === item.id)) addItem(item.id, item.qty);
+      if (catalog.find(p => p.id === item.id)) addItem(item.id, item.qty);
     });
     setTimeout(() => router.push('/cart?checkout=1'), 80);
   };
@@ -85,7 +94,7 @@ export default function OrderDetailPage() {
   if (!order) return null;
 
   const orderProducts = order.items
-    .map(item => ({ ...item, product: PRODUCTS.find(p => p.id === item.id) }))
+    .map(item => ({ ...item, product: catalog.find(p => p.id === item.id) }))
     .filter(x => x.product);
 
   const addr = order.address;

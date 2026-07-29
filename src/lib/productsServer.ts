@@ -1,0 +1,58 @@
+// Server-only product data access — the admin panel's Products tab manages
+// the `products` table in Supabase, and this is what makes that the real
+// source of truth everywhere else (checkout, the shop, order emails, the
+// sitemap, all of it) instead of the static list below just sitting there
+// disconnected from what an admin actually edits.
+//
+// Falls back to the static PRODUCTS array only if the DB is unreachable or
+// genuinely empty, so a Supabase hiccup can't take the whole storefront down.
+import { createServiceClient } from './supabase';
+import { PRODUCTS as STATIC_PRODUCTS } from './products';
+import type { Product } from './products';
+
+function dbToProduct(r: Record<string, unknown>): Product {
+  return {
+    id:        r.id as string,
+    name:      r.name as string,
+    sub:       (r.sub as string) || '',
+    cat:       r.cat as Product['cat'],
+    strength:  r.strength as Product['strength'],
+    tone:      (r.tone as string) || 't1',
+    price:     Number(r.price),
+    compareAt: r.compare_at ? Number(r.compare_at) : undefined,
+    count:     (r.count as string) || '',
+    mg:        (r.mg as string) || '',
+    purity:    (r.purity as string) || 'Lab-tested',
+    form:      (r.form as string) || 'Pressed tablet',
+    rating:    Number(r.rating) || 4.8,
+    reviews:   Number(r.reviews) || 0,
+    badge:     r.badge as string | undefined,
+    blurb:     (r.blurb as string) || '',
+    use:       (r.use_note as string) || 'Analytical & research use only',
+    serving:   (r.serving as string) || 'Not for human consumption',
+    img:       r.img as string | undefined,
+    gallery:   (r.gallery as string[] | null) || undefined,
+    batch:     (r.batch as string) || '',
+    stock:     r.stock !== undefined && r.stock !== null ? Number(r.stock) : undefined,
+  };
+}
+
+export async function getProducts(): Promise<Product[]> {
+  try {
+    const sb = createServiceClient();
+    const { data, error } = await sb
+      .from('products')
+      .select('*')
+      .eq('active', true)
+      .order('sort_order');
+    if (error || !data?.length) return STATIC_PRODUCTS;
+    return data.map(dbToProduct);
+  } catch {
+    return STATIC_PRODUCTS;
+  }
+}
+
+export async function getProductById(id: string): Promise<Product | undefined> {
+  const products = await getProducts();
+  return products.find(p => p.id === id);
+}

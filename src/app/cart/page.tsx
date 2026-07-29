@@ -6,6 +6,7 @@ import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
 import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
+import type { Product } from '@/lib/products';
 import { calcTax } from '@/lib/tax';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
@@ -137,6 +138,13 @@ interface LiveRate { provider: 'shippo' | 'clickship'; id: string; carrier: stri
 
 export default function CartPage() {
   const { items, removeItem, setQty, clearCart, cartTotal } = useCart();
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      .catch(() => {});
+  }, []);
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
   const [submitting, setSubmitting] = useState(false);
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
@@ -309,11 +317,11 @@ export default function CartPage() {
   };
 
   const cartProducts = items.map(item => {
-    const p = PRODUCTS.find(x => x.id === item.id);
+    const p = catalog.find(x => x.id === item.id);
     return { ...item, product: p };
   }).filter(x => x.product);
 
-  const unavailableItems = items.filter(item => !PRODUCTS.find(x => x.id === item.id));
+  const unavailableItems = items.filter(item => !catalog.find(x => x.id === item.id));
 
   const validate = () => {
     const e: Partial<Record<keyof OrderForm, string>> = {};

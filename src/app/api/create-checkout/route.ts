@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
-import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
+import { packPrice, packTierLabel } from '@/lib/products';
+import { getProducts } from '@/lib/productsServer';
 import { createServiceClient } from '@/lib/supabase';
 import { normalizeEmail, validateDiscount } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
@@ -20,9 +21,10 @@ export async function POST(req: NextRequest) {
     }
     const attribution = { ...(bodyAttr || {}), ...cookieAttr };
 
+    const catalog = await getProducts();
     let subtotal = 0;
     const lineItems = items.map(({ id, qty, pack = 1 }: { id: string; qty: number; pack?: number }) => {
-      const p = PRODUCTS.find(x => x.id === id);
+      const p = catalog.find(x => x.id === id);
       if (!p) throw new Error(`Product not found: ${id}`);
       // Price is always recomputed server-side from the product + pack tier —
       // never trusted from the client.

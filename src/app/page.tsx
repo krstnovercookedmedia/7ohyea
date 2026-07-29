@@ -9,6 +9,7 @@ import AnimateIn from '@/components/AnimateIn';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import HeroCarousel from '@/components/HeroCarousel';
 import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
+import type { Product } from '@/lib/products';
 import { SITE } from '@/config/site';
 import { CITIES } from '@/lib/cities';
 
@@ -165,7 +166,14 @@ function HomeFaq() {
 }
 
 export default function HomePage() {
-  const featured = PRODUCTS.filter(p => FEATURED_IDS.includes(p.id));
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      .catch(() => {});
+  }, []);
+  const featured = catalog.filter(p => FEATURED_IDS.includes(p.id));
   const [eyebrow, setEyebrow] = useState('Research-grade · made & shipped in British Columbia');
   const [headline, setHeadline] = useState('7OH tablets for\nclinical research.');
   const [subtext, setSubtext] = useState('Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.');

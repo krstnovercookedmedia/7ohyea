@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
-import { PRODUCTS, packPrice } from '@/lib/products';
+import { packPrice } from '@/lib/products';
+import { getProducts } from '@/lib/productsServer';
 
 const RECOVERY_CODE = 'COMEBACK5';
 const RECOVERY_MIN = 25;
@@ -43,12 +44,13 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+  const catalog = await getProducts();
   let sent = 0;
 
   for (const cart of carts || []) {
     const items = (cart.items as CartItem[])
       .map((i) => {
-        const p = PRODUCTS.find((x) => x.id === i.id);
+        const p = catalog.find((x) => x.id === i.id);
         if (!p) return null;
         return { id: i.id, qty: i.qty, name: p.name, price: packPrice(p.price, i.pack ?? 1) };
       })

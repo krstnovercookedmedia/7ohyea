@@ -4,11 +4,12 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { PRODUCTS } from '@/lib/products';
+import type { Product } from '@/lib/products';
 
 /* Flagship demo built around the highest-strength tablet, using the existing photo.
    All motion is CSS + scroll/pointer math — no 3D asset required yet.
    Drop a 360° frame sequence or .glb into the showcase section later for the full effect. */
-const P = PRODUCTS.find(p => p.id === 'orange-50') ?? PRODUCTS[0];
+const FALLBACK_P = PRODUCTS.find(p => p.id === 'orange-50') ?? PRODUCTS[0];
 
 const SPECS = [
   {
@@ -65,6 +66,16 @@ function Counter({ to, suffix }: { to: number; suffix: string }) {
 }
 
 export default function ShowcasePage() {
+  const [P, setP] = useState<Product>(FALLBACK_P);
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => {
+        const match = (d.products as Product[] | undefined)?.find(p => p.id === 'orange-50');
+        if (match) setP(match);
+      })
+      .catch(() => {});
+  }, []);
   // Pointer-driven 3D tilt on the hero product
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const onMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {

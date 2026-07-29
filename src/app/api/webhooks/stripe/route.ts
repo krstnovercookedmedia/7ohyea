@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createServiceClient } from '@/lib/supabase';
-import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
+import { packPrice, packTierLabel } from '@/lib/products';
+import { getProducts } from '@/lib/productsServer';
 import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
 import Stripe from 'stripe';
 
@@ -76,8 +77,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Build enriched item list with product names and prices
+    const catalog = await getProducts();
     const enrichedItems = rawItems.map(item => {
-      const product = PRODUCTS.find(p => p.id === item.id);
+      const product = catalog.find(p => p.id === item.id);
       const pk = item.pack ?? 1;
       const name = product
         ? (pk > 1 ? `${product.name} — ${packTierLabel(pk)}` : product.name)

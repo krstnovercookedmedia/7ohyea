@@ -1,8 +1,9 @@
-import { PRODUCTS } from '@/lib/products';
+import { getProductById } from '@/lib/productsServer';
 import type { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const p = PRODUCTS.find(x => x.id === params.id);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const p = await getProductById(id);
   if (!p) return { title: 'Product — 7OHYEA' };
   return {
     title: `${p.name} — 7OHYEA`,

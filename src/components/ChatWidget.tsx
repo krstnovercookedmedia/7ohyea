@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
+import type { Product } from '@/lib/products';
 import { DEFAULT_FAQS, type ChatFaq } from '@/lib/chatDefaults';
 
 interface Msg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: string; created_at: string; }
@@ -34,6 +35,7 @@ export default function ChatWidget() {
   const [online, setOnline] = useState(false);
   const [expectation, setExpectation] = useState('We typically reply within a few hours.');
   const [faqs, setFaqs] = useState<ChatFaq[]>(DEFAULT_FAQS);
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [botLog, setBotLog] = useState<{ q: string; a: string }[]>([]);
@@ -50,6 +52,13 @@ export default function ChatWidget() {
   const lastTs = useRef<string | null>(null);
   const seenIds = useRef<Set<string>>(new Set());
   const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -111,7 +120,7 @@ export default function ChatWidget() {
   function cartSummary(): string {
     if (!cartItems.length) return '';
     return cartItems.map(i => {
-      const p = PRODUCTS.find(x => x.id === i.id);
+      const p = catalog.find(x => x.id === i.id);
       return `${i.qty}× ${p?.name || i.id}${i.pack && i.pack > 1 ? ` (${i.pack}-pack)` : ''}`;
     }).join(', ');
   }

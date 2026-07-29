@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
+import type { Product } from '@/lib/products';
 import AnimateIn from './AnimateIn';
 
 type OrderItem = { id: string; qty: number; pack?: number };
@@ -19,8 +20,16 @@ export default function BuyItAgain() {
   const [lastItems, setLastItems] = useState<OrderItem[]>([]);
   const [added, setAdded] = useState<Record<string, boolean>>({});
   const [reordering, setReordering] = useState(false);
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   const addItem = useCart(s => s.addItem);
   const clearCart = useCart(s => s.clearCart);
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -34,15 +43,15 @@ export default function BuyItAgain() {
       const seen: string[] = [];
       for (const o of data) {
         for (const it of (o.items || []) as { id: string }[]) {
-          if (it?.id && !seen.includes(it.id) && PRODUCTS.some(p => p.id === it.id)) seen.push(it.id);
+          if (it?.id && !seen.includes(it.id) && catalog.some(p => p.id === it.id)) seen.push(it.id);
         }
       }
       setIds(seen.slice(0, 6));
       const first = (data[0]?.items || []) as OrderItem[];
-      setLastItems(first.filter(it => PRODUCTS.some(p => p.id === it.id)));
+      setLastItems(first.filter(it => catalog.some(p => p.id === it.id)));
     });
     return () => { alive = false; };
-  }, []);
+  }, [catalog]);
 
   const reorderLast = () => {
     if (!lastItems.length) return;
@@ -53,7 +62,7 @@ export default function BuyItAgain() {
   };
 
   if (ids.length === 0) return null;
-  const products = ids.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean) as typeof PRODUCTS;
+  const products = ids.map(id => catalog.find(p => p.id === id)).filter(Boolean) as typeof catalog;
 
   const add = (id: string) => {
     addItem(id);

@@ -5,7 +5,8 @@ import { renderEmail } from '@/lib/emailTemplates';
 import { requirePerm } from '@/lib/admin-auth';
 import { normalizeEmail, validateDiscount } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
-import { PRODUCTS, packPrice } from '@/lib/products';
+import { packPrice } from '@/lib/products';
+import { getProducts } from '@/lib/productsServer';
 import { SITE } from '@/config/site';
 import { calcTax } from '@/lib/tax';
 import { validateShipping } from '@/lib/shipping';
@@ -45,9 +46,10 @@ export async function POST(req: NextRequest) {
     // rebuilt from the real catalog, shipping is re-quoted, the discount is
     // re-validated against the DB, and tax is computed last from all of that.
     const items = (body.items || []) as { id: string; qty: number; pack?: number }[];
+    const catalog = await getProducts();
     let subtotal = 0;
     for (const { id, qty, pack = 1 } of items) {
-      const p = PRODUCTS.find(x => x.id === id);
+      const p = catalog.find(x => x.id === id);
       if (!p) return NextResponse.json({ error: `Product not found: ${id}` }, { status: 400 });
       subtotal += packPrice(p.price, pack) * qty;
     }
@@ -111,7 +113,7 @@ export async function POST(req: NextRequest) {
     }
 
     const enrichedItems = (body.items as { id: string; qty: number }[]).map(item => {
-      const product = PRODUCTS.find(p => p.id === item.id);
+      const product = catalog.find(p => p.id === item.id);
       return { ...item, name: product?.name || item.id, price: product?.price };
     });
     const itemsTable = orderItemsHtml(enrichedItems);
