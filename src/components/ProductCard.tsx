@@ -12,18 +12,12 @@ interface ProductCardProps {
 // Real product colors matched to actual tablet/powder photos
 export const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
   'berry-cherry-15':    { bg: '#2a1e2e', fg: '#c9a8d8' },
-  'grape-15':           { bg: '#1e1e2a', fg: '#9e94c0' },
   'blue-razz-30':       { bg: '#0f2228', fg: '#6eb5c0' },
   'strawberry-lime-30': { bg: '#2a1520', fg: '#e8918a' },
   'lime-30':            { bg: '#142214', fg: '#7ac48a' },
   'orange-50':          { bg: '#231a0a', fg: '#d4a855' },
   'fruit-punch-50':     { bg: '#2a1518', fg: '#e88888' },
   'lemon-mit-100':      { bg: '#1e1e0a', fg: '#d4c85e' },
-  'mit-fullspectrum-43':{ bg: '#1e1608', fg: '#c4a87e' },
-  'mit-95':             { bg: '#161616', fg: '#b8b4a8' },
-  'powder-7oh-77':      { bg: '#1e1008', fg: '#c47840' },
-  'powder-7oh-83':      { bg: '#1e1600', fg: '#d4a830' },
-  'powder-7oh-93':      { bg: '#1a1800', fg: '#e0d4a0' },
 };
 
 export default function ProductCard({ p, href }: ProductCardProps) {

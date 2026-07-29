@@ -32,14 +32,13 @@ export const CATEGORIES = [
   { id: 'all',    label: 'All products' },
   { id: 'tab7oh', label: '7OH tablets' },
   { id: 'mit',    label: 'Mitragynine' },
-  { id: 'powder', label: '7OH powder' },
 ];
 
 export const STRENGTHS: Record<string, { label: string; mg: number; dot: string; note: string }> = {
   s15:  { label: '15 mg', mg: 15, dot: 'vein-green', note: 'lowest' },
   s30:  { label: '30 mg', mg: 30, dot: 'vein-gold',  note: 'mid' },
   s50:  { label: '50 mg', mg: 50, dot: 'vein-red',   note: 'highest' },
-  pure: { label: 'Powder', mg: 0, dot: 'vein-gold',  note: 'research grade' },
+  pure: { label: 'Mitragynine', mg: 0, dot: 'vein-gold',  note: 'research grade' },
 };
 
 export const PRODUCTS: Product[] = [
@@ -53,19 +52,6 @@ export const PRODUCTS: Product[] = [
     rating: 4.9, reviews: 34,
     badge: 'On sale',
     blurb: 'A calibrated 15 mg 7-hydroxymitragynine reference tablet in a Berry Cherry profile. Research-grade and lab-tested for consistent, reproducible alkaloid content batch to batch.',
-    use: 'Analytical & research use only',
-    serving: 'Not for human consumption',
-  },
-  {
-    id: 'grape-15', img: '/products/grape-15.webp', batch: '7OH-2501-GP',
-    name: '15 mg 7OH Tablet — Grape',
-    sub: 'Lowest strength · flavored',
-    cat: 'tab7oh', strength: 's15', tone: 't3',
-    price: 3, compareAt: 3.5, count: 'Single tablet · 15 mg 7OH',
-    mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
-    rating: 4.8, reviews: 28,
-    badge: 'On sale',
-    blurb: 'A calibrated 15 mg 7OH reference tablet in a Grape profile. Lab-tested for purity and consistent strength, made for controlled study workflows.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
@@ -199,70 +185,6 @@ export const PRODUCTS: Product[] = [
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
-  {
-    id: 'mit-fullspectrum-43', img: '/products/mit-fullspectrum-43.webp', batch: 'MIT-2502-FS',
-    name: '43% Mitragynine "Full Spectrum" Powder',
-    sub: 'Full-spectrum reference material',
-    cat: 'mit', strength: 'pure', tone: 't3',
-    price: 6.75, count: 'Sold per gram',
-    mg: '43% MIT', purity: 'Lab-tested', form: 'Loose powder',
-    rating: 4.8, reviews: 12,
-    badge: 'New',
-    blurb: 'A 43% mitragynine full-spectrum powder for method development and comparative analysis. Domestic, lab-verified reference material.',
-    use: 'Analytical & research use only',
-    serving: 'Not for human consumption',
-  },
-  {
-    id: 'mit-95', img: '/products/mit-95.webp', batch: 'MIT-2503-HP',
-    name: '95% Mitragynine Powder',
-    sub: 'High-purity reference material',
-    cat: 'mit', strength: 'pure', tone: 't2',
-    price: 13.5, count: 'Sold per gram',
-    mg: '95% MIT', purity: 'Lab-tested', form: 'Loose powder',
-    stock: 0,
-    rating: 4.9, reviews: 18,
-    blurb: 'A 95% pure mitragynine powder for analytical reference and method validation. Rigorously tested for purity and consistency.',
-    use: 'Analytical & research use only',
-    serving: 'Not for human consumption',
-  },
-  {
-    id: 'powder-7oh-77', img: '/products/powder-7oh-77.webp', batch: 'POW-2501-77',
-    name: '77% Pure 7OH Powder',
-    sub: '7OH reference material',
-    cat: 'powder', strength: 'pure', tone: 't1',
-    price: 50, count: 'Sold per gram',
-    mg: '77% 7OH', purity: 'Lab-tested', form: 'Loose powder',
-    rating: 4.8, reviews: 9,
-    blurb: 'A 77% pure 7-hydroxymitragynine powder for laboratory reference and analytical study. Verified purity, shipped domestically from BC.',
-    use: 'Analytical & research use only',
-    serving: 'Not for human consumption',
-  },
-  {
-    id: 'powder-7oh-83', img: '/products/powder-7oh-83.webp', batch: 'POW-2502-83',
-    name: '83% Pure 7OH Powder',
-    sub: '7OH reference material',
-    cat: 'powder', strength: 'pure', tone: 't5',
-    price: 55, count: 'Sold per gram',
-    mg: '83% 7OH', purity: 'Lab-tested', form: 'Loose powder',
-    rating: 4.8, reviews: 11,
-    blurb: 'An 83% pure 7OH powder for reproducible analytical reference work. Independently tested for purity and alkaloid content.',
-    use: 'Analytical & research use only',
-    serving: 'Not for human consumption',
-  },
-  {
-    id: 'powder-7oh-93', img: '/products/powder-7oh-93.webp', batch: 'POW-2503-93',
-    name: '93% Pure 7OH Powder',
-    sub: 'Highest-purity 7OH reference',
-    cat: 'powder', strength: 'pure', tone: 't6',
-    price: 65, count: 'Sold per gram',
-    mg: '93% 7OH', purity: 'Lab-tested', form: 'Loose powder',
-    stock: 0,
-    rating: 4.9, reviews: 23,
-    badge: 'Highest purity',
-    blurb: 'Our highest-purity 93% 7OH powder, for analytical reference requiring the most consistent and reproducible material. Lab-verified, made in Canada.',
-    use: 'Analytical & research use only',
-    serving: 'Not for human consumption',
-  },
 ];
 
 export const FAQ = [
@@ -280,7 +202,7 @@ export const FAQ = [
   },
   {
     q: 'What strengths and formats do you offer?',
-    a: 'Calibrated 15, 30, and 50 mg 7OH tablets in several flavors, a 100 mg Mitragynine tablet, full-spectrum and high-purity Mitragynine powders, and 77–93% pure 7OH reference powders.',
+    a: 'Calibrated 15, 30, and 50 mg 7OH tablets in several flavors, plus a 100 mg Mitragynine tablet and a full-spectrum 7OH/Mitragynine tablet.',
   },
   {
     q: 'Where do you ship from?',
@@ -308,40 +230,19 @@ export const EDU = {
     { t: 'Effects remain under study',  d: "7OH's full range of effects is still being investigated. Findings are relevant only in controlled research, not as evidence of safety for consumption." },
   ],
   alkaloids: [
-    { name: '7-hydroxymitragynine', pct: 'up to 93%', role: 'The primary research compound. Available as calibrated tablets and high-purity reference powders.' },
-    { name: 'Mitragynine',          pct: '43–95%',     role: 'Offered as full-spectrum and high-purity powders, plus a 100 mg reference tablet, for comparative work.' },
+    { name: '7-hydroxymitragynine', pct: 'up to 50 mg', role: 'The primary research compound. Available as calibrated 15, 30, and 50 mg reference tablets.' },
+    { name: 'Mitragynine',          pct: '100 mg',      role: 'Offered as a 100 mg reference tablet, plus a full-spectrum tablet alongside 7OH, for comparative work.' },
     { name: 'Verified before shipping', pct: '100%',   role: 'Every batch is lab-tested for purity so reference material stays consistent batch to batch.' },
   ],
   coa: [
     { batch: '50mg-OR', product: '50 mg 7OH Tablet — Orange',        mit: '50 mg', metals: 'Pass', micro: 'Pass' },
     { batch: '30mg-BR', product: '30 mg 7OH Tablet — Blue Raspberry', mit: '30 mg', metals: 'Pass', micro: 'Pass' },
-    { batch: 'P93',     product: '93% Pure 7OH Powder',               mit: '93%',   metals: 'Pass', micro: 'Pass' },
-    { batch: 'MIT95',   product: '95% Mitragynine Powder',             mit: '95%',   metals: 'Pass', micro: 'Pass' },
+    { batch: '15mg-BC', product: '15 mg 7OH Tablet — Berry Cherry',    mit: '15 mg', metals: 'Pass', micro: 'Pass' },
+    { batch: 'MIT100',  product: '100 mg Mitragynine Tablet — Lemon',  mit: '100 mg', metals: 'Pass', micro: 'Pass' },
   ],
 };
 
-export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'powder-7oh-77'];
-
-// Best sellers only — cap the storefront at 10 (top by review volume).
-// Data for the others is kept so existing links/pages don't break; they're
-// just not surfaced in the catalog grid.
-// Curated storefront catalog — the products shown in the shop (10 SKUs:
-// 6 tablets + 2 powders + Full-Spectrum Mint + Lemon 100mg). Everything else
-// stays in PRODUCTS so its /product page and existing links keep working, but
-// it's hidden from the grid. To show/hide a product, just edit this list —
-// no other changes needed.
-export const CATALOG_IDS = [
-  'berry-cherry-15', 'grape-15', 'fullspectrum-mint-15',
-  'blue-razz-30', 'strawberry-lime-30',
-  'orange-50', 'fruit-punch-50',
-  'lemon-mit-100',
-  'mit-fullspectrum-43', 'powder-7oh-77',
-];
-
-// Back-compat alias; isBestSeller now means "surfaced in the catalog".
-export const BESTSELLER_IDS = CATALOG_IDS;
-export const isBestSeller = (id: string) => CATALOG_IDS.includes(id);
-export const isInCatalog = (id: string) => CATALOG_IDS.includes(id);
+export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'lemon-mit-100'];
 
 // ── Multi-pack pricing ───────────────────────────────────────────────
 // Bulk-discount tiers applied to tablet products, shown as clickable blocks

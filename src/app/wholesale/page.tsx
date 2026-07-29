@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 const PERKS = [
-  { t: 'Tiered bulk pricing', d: 'Volume discounts on tablets and reference powders, scaled to your order size.' },
+  { t: 'Tiered bulk pricing', d: 'Volume discounts on tablets, scaled to your order size.' },
   { t: 'Batch documentation', d: 'COA and purity reports for every batch you receive — ready for your records and clients.' },
   { t: 'Priority restock', d: 'Standing orders and early access to new strengths and formats before they hit the catalog.' },
   { t: 'Domestic & discreet', d: 'Shipped from British Columbia within Canada — no border fees, no USD exchange, plain packaging.' },

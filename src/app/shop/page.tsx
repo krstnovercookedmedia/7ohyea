@@ -13,7 +13,7 @@ const STRENGTH_FILTERS = [
   { id: 's15', label: '15 mg', dot: 'vein-green' },
   { id: 's30', label: '30 mg', dot: 'vein-gold' },
   { id: 's50', label: '50 mg', dot: 'vein-red' },
-  { id: 'pure', label: 'Powder', dot: 'vein-gold' },
+  { id: 'pure', label: 'Mitragynine', dot: 'vein-gold' },
 ];
 
 export default function ShopPage() {
