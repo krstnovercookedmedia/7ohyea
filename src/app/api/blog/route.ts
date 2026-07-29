@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 
-export const revalidate = 60;
+// force-dynamic: Supabase's own client isn't tracked by Next's fetch cache,
+// so `revalidate` alone doesn't reliably invalidate this — same issue found
+// and confirmed live on /api/products.
+export const dynamic = 'force-dynamic';
 
 const STATIC_POSTS = [
   { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },

@@ -9,7 +9,12 @@ const STATIC_BLOG_SLUGS = [
   'what-is-7oh', 'start-low', 'read-coa', 'kratom-sleep', 'tolerance', 'storage',
 ];
 
-export const revalidate = 3600; // regenerate every hour
+// force-dynamic: the product/blog-post queries below go through Supabase's own
+// client, not a Next-instrumented fetch, so `revalidate` alone doesn't
+// reliably regenerate this — same issue found and confirmed live on
+// /api/products. Without this, a new product or post (and every lastModified
+// date here) would stay frozen at build time until the next deploy.
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
