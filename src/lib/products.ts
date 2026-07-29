@@ -69,7 +69,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'mojito-15', batch: '7OH-2505-MJ',
+    id: 'mojito-15', img: '/products/mojito-15.webp', batch: '7OH-2505-MJ',
     name: '15 mg 7OH Tablet — Mojito (Mint/Lime)',
     sub: 'Lowest strength · flavored',
     cat: 'tab7oh', strength: 's15', tone: 't3',
@@ -82,7 +82,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'fullspectrum-mint-15', batch: '7OH-2505-FM',
+    id: 'fullspectrum-mint-15', img: '/products/fullspectrum-mint-15.webp', batch: '7OH-2505-FM',
     name: '15 mg 7OH / 40 mg Mitragynine "Full Spectrum" Tablet — Mint',
     sub: 'Full spectrum · flavored',
     cat: 'tab7oh', strength: 's15', tone: 't5',
@@ -134,7 +134,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'ice-berry-30', batch: '7OH-2505-IB',
+    id: 'ice-berry-30', img: '/products/ice-berry-30.webp', batch: '7OH-2505-IB',
     name: '30 mg 7OH Tablet — Ice Berry',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't2',
