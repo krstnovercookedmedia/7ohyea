@@ -8,10 +8,11 @@ import { normalizeEmail, validateDiscount } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
 import { calcTax } from '@/lib/tax';
 import { validateShipping } from '@/lib/shipping';
+import { resolveUserId, quoteRedemption } from '@/lib/loyalty';
 
 export async function POST(req: NextRequest) {
   try {
-    const { items, email, name, address, shipping: claimedShipping, shippingLabel: claimedShippingLabel, discount: claimedDiscount, token, attribution: bodyAttr } = await req.json();
+    const { items, email, name, address, shipping: claimedShipping, shippingLabel: claimedShippingLabel, discount: claimedDiscount, token, points_redeem: pointsRedeem, attribution: bodyAttr } = await req.json();
 
     // Merge the HttpOnly first-touch cookie (authoritative) over the client payload.
     let cookieAttr: Record<string, string> = {};
@@ -57,6 +58,15 @@ export async function POST(req: NextRequest) {
       ? await validateDiscount(sbForDiscount, claimedDiscount.code, subtotal, token)
       : null;
     const discount = discountResult?.valid ? discountResult : null;
+    const promoSavings = discount && discount.savings > 0 ? discount.savings : 0;
+
+    // Loyalty: resolve the account and quote a points redemption, capped to the
+    // real balance and the product subtotal remaining after the promo discount.
+    const loyaltyUserId = await resolveUserId(sbForDiscount, token);
+    const loyaltyQuote = await quoteRedemption(
+      sbForDiscount, loyaltyUserId, Number(pointsRedeem) || 0, Math.max(0, subtotal - promoSavings),
+    );
+    const pointsDiscount = loyaltyQuote.discount;
 
     if (shipping > 0) {
       lineItems.push({
@@ -69,14 +79,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Create a one-time Stripe coupon if a discount is applied
+    // Stripe Checkout with direct line items only supports a single discount, so
+    // the promo and the points redemption are combined into one coupon.
     let discounts: Stripe.Checkout.SessionCreateParams.Discount[] | undefined;
-    if (discount && discount.savings > 0) {
+    const combinedDiscount = promoSavings + pointsDiscount;
+    if (combinedDiscount > 0) {
+      const nameParts: string[] = [];
+      if (promoSavings > 0) nameParts.push(`Promo ${discount!.code}`);
+      if (pointsDiscount > 0) nameParts.push(`${loyaltyQuote.points} points`);
       const coupon = await stripe.coupons.create({
-        amount_off: Math.round(discount.savings * 100),
+        amount_off: Math.round(combinedDiscount * 100),
         currency: 'cad',
         duration: 'once',
-        name: `Promo: ${discount.code}`,
+        name: (nameParts.join(' + ') || 'Discount').slice(0, 40),
         max_redemptions: 1,
       });
       discounts = [{ coupon: coupon.id }];
@@ -85,7 +100,7 @@ export async function POST(req: NextRequest) {
     // Prices shown site-wide are tax-exclusive; tax is calculated here (at
     // checkout) from the province on the shipping form and added as its own
     // line item, so it's itemized on the Stripe checkout page.
-    const taxInfo = calcTax(Math.max(0, subtotal - (discount?.savings || 0)) + (shipping || 0), address?.province);
+    const taxInfo = calcTax(Math.max(0, subtotal - promoSavings - pointsDiscount) + (shipping || 0), address?.province);
     if (taxInfo.amount > 0) {
       lineItems.push({
         price_data: {
@@ -116,6 +131,8 @@ export async function POST(req: NextRequest) {
         items: JSON.stringify(items),
         address: JSON.stringify(address),
         ...(discount ? { discount_code: discount.code, discount_id: discount.id, discount_amount: String(discount.savings) } : {}),
+        ...(loyaltyUserId ? { user_id: loyaltyUserId } : {}),
+        ...(loyaltyQuote.points > 0 ? { points_redeemed: String(loyaltyQuote.points), points_discount: String(pointsDiscount) } : {}),
         ...(attribution ? {
           attr_source: String(attribution.source || 'direct').slice(0, 60),
           attr_medium: String(attribution.medium || '').slice(0, 60),

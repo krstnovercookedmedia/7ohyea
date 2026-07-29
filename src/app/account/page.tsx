@@ -181,6 +181,44 @@ function OrdersSection({ user }: { user: User }) {
   );
 }
 
+function LoyaltyCard() {
+  const [data, setData] = useState<{ enabled: boolean; redeemRate: number; balance: number } | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) return;
+      try {
+        const res = await fetch('/api/loyalty', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: session.access_token }),
+        });
+        const d = await res.json();
+        if (d?.enabled && d?.signedIn) setData({ enabled: true, redeemRate: d.redeemRate || 0.05, balance: d.balance || 0 });
+      } catch {}
+    });
+  }, []);
+
+  if (!data?.enabled) return null;
+
+  const value = data.balance * data.redeemRate;
+  return (
+    <div className="card" style={{ padding: '20px 24px', marginBottom: 28, background: 'var(--forest)', color: '#fff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+      <div>
+        <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 4, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Loyalty points</div>
+        <div className="display" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1 }}>
+          {data.balance.toLocaleString('en-CA')} <span style={{ fontSize: 15, fontWeight: 500, opacity: .82 }}>points</span>
+        </div>
+      </div>
+      <div style={{ textAlign: 'right' }}>
+        <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 4 }}>Worth</div>
+        <div className="display" style={{ fontSize: 22, fontWeight: 700 }}>${value.toFixed(2)}</div>
+        <div style={{ fontSize: 11.5, opacity: .7, marginTop: 2 }}>Redeem at checkout</div>
+      </div>
+    </div>
+  );
+}
+
 function ProfileSection({ user, onUpdate }: { user: User; onUpdate: (u: User) => void }) {
   const [name, setName] = useState(user.user_metadata?.full_name || '');
   const [email, setEmail] = useState(user.email || '');
@@ -449,6 +487,9 @@ export default function AccountPage() {
           </div>
           <button onClick={handleSignOut} className="btn btn-ghost" style={{ fontSize: 14 }}>Sign out</button>
         </div>
+
+        {/* Loyalty balance */}
+        <LoyaltyCard />
 
         {/* Tabs */}
         <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--line-2)', marginBottom: 32, overflowX: 'auto' }}>

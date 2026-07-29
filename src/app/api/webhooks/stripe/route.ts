@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase';
 import { packPrice, packTierLabel } from '@/lib/products';
 import { getProducts } from '@/lib/productsServer';
 import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
+import { awardOrderPoints } from '@/lib/loyalty';
 import Stripe from 'stripe';
 
 export async function POST(req: NextRequest) {
@@ -42,14 +43,18 @@ export async function POST(req: NextRequest) {
     const shippingAmt = session.metadata?.shipping_amount ? parseFloat(session.metadata.shipping_amount) : 0;
     const taxAmt = session.metadata?.tax_amount ? parseFloat(session.metadata.tax_amount) : 0;
     const discountAmt = session.metadata?.discount_amount ? parseFloat(session.metadata.discount_amount) : 0;
+    // Loyalty fields carried through the checkout session metadata.
+    const pointsDiscount = session.metadata?.points_discount ? parseFloat(session.metadata.points_discount) : 0;
+    const pointsRedeemed = session.metadata?.points_redeemed ? parseInt(session.metadata.points_redeemed, 10) : 0;
+    const loyaltyUserId = session.metadata?.user_id || null;
     // Items subtotal, backed out from the total Stripe actually charged
-    // (total = subtotal + shipping + tax - discount).
-    const subtotal = Math.max(0, total - shippingAmt - taxAmt + discountAmt);
+    // (total = subtotal + shipping + tax - promo discount - points discount).
+    const subtotal = Math.max(0, total - shippingAmt - taxAmt + discountAmt + pointsDiscount);
 
     const discountCode = session.metadata?.discount_code;
     const discountAmount = session.metadata?.discount_amount ? parseFloat(session.metadata.discount_amount) : undefined;
 
-    const { error } = await supabase.from('orders').insert({
+    const { data: inserted, error } = await supabase.from('orders').insert({
       order_number: orderNumber,
       email: customerEmail,
       name: customerName,
@@ -65,11 +70,19 @@ export async function POST(req: NextRequest) {
       stripe_session_id: session.id,
       stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : null,
       ...(discountCode ? { discount_code: discountCode, discount_amount: discountAmount ?? 0 } : {}),
-    });
+      ...(loyaltyUserId ? { user_id: loyaltyUserId } : {}),
+      ...(pointsRedeemed > 0 ? { points_redeemed: pointsRedeemed, points_discount: pointsDiscount } : {}),
+    }).select().single();
 
     if (error) {
       console.error('Supabase insert error:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    // Stripe orders are paid the instant they exist — award points immediately
+    // (earn on net spend + commit any redemption). Idempotent and best-effort.
+    if (loyaltyUserId && inserted) {
+      try { await awardOrderPoints(supabase, inserted); } catch (e) { console.error('loyalty award error:', e); }
     }
 
     if (session.metadata?.discount_code) {

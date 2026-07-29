@@ -1355,6 +1355,8 @@ const CONTENT_LABELS: Record<string, string> = {
   about_body_1:  'About page — first paragraph',
   about_body_2:  'About page — second paragraph',
   about_body_3:  'About page — third paragraph',
+  loyalty_enabled:     'Loyalty points — turn on/off (1 = on, 0 = off)',
+  loyalty_redeem_rate: 'Loyalty points — dollar value per point (e.g. 0.05 = 5¢ each)',
 };
 
 function ContentSection() {
@@ -1576,7 +1578,7 @@ function PromotionsSection() {
 interface Customer {
   email: string; name: string; joinedAt: string; lastSignIn: string | null;
   orderCount: number; totalSpent: number; firstOrder: string | null; lastOrder: string | null;
-  hasAccount: boolean;
+  hasAccount: boolean; loyaltyPoints: number;
   orders: Array<{ id: string; order_number: string; total: number; payment_status: string; fulfillment_status: string; created_at: string }>;
 }
 
@@ -1653,14 +1655,14 @@ function CustomersSection() {
         <div className="card" style={{ overflow: 'auto' }}>
           <div style={{ minWidth: 760 }}>
             {/* Header */}
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-              <span>Customer</span><span>Joined</span><span>Last sign-in</span><span>Orders</span><span>Spent</span><span></span>
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Customer</span><span>Joined</span><span>Last sign-in</span><span>Orders</span><span>Spent</span><span>Points</span><span></span>
             </div>
             {[...filtered].sort((a, b) => cusort === 'spent' ? b.totalSpent - a.totalSpent : cusort === 'orders' ? b.orderCount - a.orderCount : cusort === 'name' ? a.name.localeCompare(b.name) : +new Date(b.joinedAt) - +new Date(a.joinedAt)).map((c, i) => (
               <div key={c.email}>
                 <div
                   onClick={() => setExpanded(expanded === c.email ? null : c.email)}
-                  style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 1fr', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent', cursor: 'pointer' }}
+                  style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent', cursor: 'pointer' }}
                 >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
@@ -1679,6 +1681,7 @@ function CustomersSection() {
                   </span>
                   <span style={{ fontFamily: 'var(--mono)', fontWeight: 600 }}>{c.orderCount || '—'}</span>
                   <span className="display" style={{ fontWeight: 700 }}>{c.totalSpent > 0 ? `$${c.totalSpent.toFixed(2)}` : '—'}</span>
+                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: c.loyaltyPoints > 0 ? 'var(--forest)' : 'var(--ink-4)' }}>{c.hasAccount ? (c.loyaltyPoints || 0) : '—'}</span>
                   <span style={{ color: 'var(--ink-3)', fontSize: 12, textAlign: 'right' }}>
                     {expanded === c.email ? '▲ Hide' : c.orderCount ? '▼ Orders' : '—'}
                   </span>

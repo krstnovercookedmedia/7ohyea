@@ -154,6 +154,9 @@ export default function CartPage() {
   const [promoApplied, setPromoApplied] = useState<PromoApplied | null>(null);
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
+  const [loyalty, setLoyalty] = useState<{ enabled: boolean; redeemRate: number; balance: number; signedIn: boolean }>({ enabled: false, redeemRate: 0.05, balance: 0, signedIn: false });
+  const [pointsInput, setPointsInput] = useState('');
+  const [pointsApplied, setPointsApplied] = useState(0);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState('');
   const [liveRates, setLiveRates] = useState<LiveRate[]>([]);
@@ -210,6 +213,25 @@ export default function CartPage() {
       setStep('checkout');
     }
   }, [autoCheckout, items.length, step]);
+
+  // Loyalty: once we know the shopper is signed in, pull their live balance +
+  // the admin-configured redeem rate. Guests get nothing back and see no points UI.
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) return;
+      try {
+        const res = await fetch('/api/loyalty', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: session.access_token }),
+        });
+        const d = await res.json();
+        if (d?.enabled && d?.signedIn) {
+          setLoyalty({ enabled: true, redeemRate: d.redeemRate || 0.05, balance: d.balance || 0, signedIn: true });
+        }
+      } catch {}
+    });
+  }, []);
 
   // Abandoned-checkout capture: once the customer is on the checkout step with a
   // valid email and items, save their cart (debounced) so the recovery cron can
@@ -289,11 +311,24 @@ export default function CartPage() {
   // configured, an address isn't entered yet, or the quote comes back empty).
   const shipping = selectedRate ? selectedRate.amount : (subtotal > 0 ? 12 : 0);
   const discount = promoApplied?.savings ?? 0;
+  // Loyalty redemption: cap the points the shopper asked to use to their real
+  // balance and to what's left of the subtotal after the promo discount. The
+  // server re-quotes this authoritatively — this is just for an accurate preview.
+  const maxRedeemablePoints = loyalty.enabled
+    ? Math.min(loyalty.balance, Math.floor(Math.max(0, subtotal - discount) / loyalty.redeemRate))
+    : 0;
+  const effectivePoints = Math.max(0, Math.min(pointsApplied, maxRedeemablePoints));
+  const pointsDiscount = loyalty.enabled ? Math.round(effectivePoints * loyalty.redeemRate * 100) / 100 : 0;
   // Prices shown site-wide are tax-exclusive; tax is only calculated and
   // added once the customer is on the checkout step (province is known).
-  const taxInfo = calcTax(Math.max(0, subtotal - discount) + shipping, form.province);
+  const taxInfo = calcTax(Math.max(0, subtotal - discount - pointsDiscount) + shipping, form.province);
   const tax = step === 'checkout' ? taxInfo.amount : 0;
-  const total = subtotal + shipping - discount + tax;
+  const total = subtotal + shipping - discount - pointsDiscount + tax;
+
+  const applyPoints = () => {
+    const n = Math.floor(Number(pointsInput) || 0);
+    setPointsApplied(n > 0 ? n : 0);
+  };
 
   const applyPromo = async () => {
     if (!promoCode.trim()) return;
@@ -360,6 +395,7 @@ export default function CartPage() {
             attribution,
             discount_code: promoApplied?.code,
             discount_amount: discount,
+            points_redeem: effectivePoints,
             token,
           }),
         });
@@ -389,6 +425,7 @@ export default function CartPage() {
             shippingLabel: selectedRate ? `Shipping (${selectedRate.carrier} · ${selectedRate.service})` : 'Shipping',
             attribution,
             discount: promoApplied ? { id: promoApplied.id, code: promoApplied.code, savings: promoApplied.savings } : null,
+            points_redeem: effectivePoints,
             token,
           }),
         });
@@ -823,6 +860,37 @@ export default function CartPage() {
               </div>
             )}
 
+            {/* Loyalty points — only for signed-in shoppers with a balance */}
+            {loyalty.enabled && loyalty.signedIn && loyalty.balance > 0 && (
+              effectivePoints > 0 ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', marginBottom: 12, border: '1px solid var(--line)' }}>
+                  <div>
+                    <span style={{ fontSize: 12, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--forest)' }}>{effectivePoints} points</span>
+                    <span style={{ fontSize: 12, color: 'var(--forest)', marginLeft: 8 }}>−${pointsDiscount.toFixed(2)}</span>
+                  </div>
+                  <button onClick={() => { setPointsApplied(0); setPointsInput(''); }} style={{ fontSize: 11, color: 'var(--ink-4)', background: 'none', border: 'none', cursor: 'pointer' }}>Remove</button>
+                </div>
+              ) : (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>
+                    Use points <span style={{ color: 'var(--ink-4)' }}>· {loyalty.balance} available (${(loyalty.balance * loyalty.redeemRate).toFixed(2)})</span>
+                  </label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      value={pointsInput}
+                      onChange={e => setPointsInput(e.target.value.replace(/[^0-9]/g, ''))}
+                      onKeyDown={e => e.key === 'Enter' && applyPoints()}
+                      placeholder="Points to use"
+                      inputMode="numeric"
+                      style={{ flex: 1, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none' }}
+                    />
+                    <button className="btn btn-ghost btn-sm" onClick={() => { setPointsInput(String(maxRedeemablePoints)); setPointsApplied(maxRedeemablePoints); }} disabled={maxRedeemablePoints <= 0} style={{ flexShrink: 0, fontSize: 13 }}>Max</button>
+                    <button className="btn btn-ghost btn-sm" onClick={applyPoints} disabled={!pointsInput.trim()} style={{ flexShrink: 0, fontSize: 13 }}>Apply</button>
+                  </div>
+                </div>
+              )
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
               <span style={{ color: 'var(--ink-3)' }}>Subtotal</span>
               <span>${subtotal.toFixed(2)}</span>
@@ -846,6 +914,12 @@ export default function CartPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8, color: 'var(--forest)' }}>
                 <span>Discount ({promoApplied?.code})</span>
                 <span>−${discount.toFixed(2)}</span>
+              </div>
+            )}
+            {pointsDiscount > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8, color: 'var(--forest)' }}>
+                <span>Points ({effectivePoints})</span>
+                <span>−${pointsDiscount.toFixed(2)}</span>
               </div>
             )}
             <hr className="rule" style={{ marginBottom: 14, marginTop: 6 }} />
