@@ -14,8 +14,13 @@
 -- Safe to run more than once.
 -- ============================================================
 
-create or replace function public.increment_discount_uses(code_val text)
-returns boolean language sql security definer as $$
+-- Changing an existing function's return type (void -> boolean) requires a
+-- drop first — CREATE OR REPLACE alone rejects that, so this is genuinely
+-- idempotent only with the drop included.
+drop function if exists public.increment_discount_uses(text);
+
+create function public.increment_discount_uses(code_val text)
+returns boolean language sql security definer set search_path = public as $$
   update public.discount_codes
      set uses_count = uses_count + 1
    where upper(code) = upper(code_val)
