@@ -23,6 +23,7 @@ export interface Product {
   use: string;
   serving: string;
   img?: string;
+  gallery?: string[]; // additional real photos shown alongside img in the product gallery
   batch: string;
   stock?: number; // undefined = unlimited, 0 = out of stock
 }
@@ -108,7 +109,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'strawberry-lime-30', img: '/products/strawberry-lime-30.webp', batch: '7OH-2502-SL',
+    id: 'strawberry-lime-30', img: '/products/strawberry-lime-30.webp', gallery: ['/products/strawberry-lime-30-pile.webp'], batch: '7OH-2502-SL',
     name: '30 mg 7OH Tablet — Strawberry Lime',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't1',
@@ -143,6 +144,19 @@ export const PRODUCTS: Product[] = [
     rating: 4.8, reviews: 7,
     badge: 'New',
     blurb: 'A 30 mg 7OH reference tablet in an Ice Berry profile. Standardized strength and verified alkaloid content for reproducible study results.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
+    id: 'cherry-30', img: '/products/cherry-30.webp', batch: '7OH-2505-CH',
+    name: '30 mg 7OH Tablet — Cherry',
+    sub: 'Mid strength · flavored',
+    cat: 'tab7oh', strength: 's30', tone: 't6',
+    price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
+    mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 4.8, reviews: 6,
+    badge: 'New',
+    blurb: 'A 30 mg 7OH reference tablet in a Cherry profile. Standardized strength and verified alkaloid content for reproducible study results.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },

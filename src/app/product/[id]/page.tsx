@@ -65,6 +65,7 @@ export default function ProductPage() {
   const params = useParams();
   const id = params.id as string;
   const p = PRODUCTS.find(x => x.id === id) || PRODUCTS[0];
+  const galleryImages = [p.img, ...(p.gallery || [])].filter((s): s is string => !!s);
 
   const [qty, setQty] = useState(1);
   const [pack, setPack] = useState(1);
@@ -216,7 +217,7 @@ export default function ProductPage() {
               display: 'grid', placeItems: 'center',
               boxShadow: 'var(--sh-2)',
             }}>
-              {p.img && !imgError ? (
+              {galleryImages[activeThumb] && !imgError ? (
                 <>
                   {/* soft glow behind the product */}
                   <div style={{
@@ -225,7 +226,7 @@ export default function ProductPage() {
                     pointerEvents: 'none',
                   }} />
                   <Image
-                    src={p.img}
+                    src={galleryImages[activeThumb]}
                     alt={p.name}
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
@@ -254,9 +255,9 @@ export default function ProductPage() {
                   border: activeThumb === i ? '2px solid var(--forest)' : '1px solid var(--line)',
                   transition: 'opacity .15s, border-color .15s',
                 }}>
-                  {i === 0 && p.img && !imgError ? (
+                  {galleryImages[i] && !imgError ? (
                     <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(120% 110% at 50% 28%, ${pc.bg}, #0a0d0b)` }}>
-                      <Image src={p.img} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain', padding: '14%' }} />
+                      <Image src={galleryImages[i]} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain', padding: '14%' }} />
                     </div>
                   ) : (
                     <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
