@@ -10,6 +10,7 @@ import { getProducts } from '@/lib/productsServer';
 import { SITE } from '@/config/site';
 import { calcTax } from '@/lib/tax';
 import { validateShipping } from '@/lib/shipping';
+import { resolveUserId, quoteRedemption, awardOrderPoints } from '@/lib/loyalty';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 function trackingUrl(carrier?: string, tracking?: string): string {
@@ -63,8 +64,18 @@ export async function POST(req: NextRequest) {
     const discount = discountResult?.valid ? discountResult : null;
     const discountAmount = discount?.savings || 0;
 
-    const taxAmount = calcTax(Math.max(0, subtotal - discountAmount) + shipping, body.address?.province).amount;
-    const total = subtotal + shipping - discountAmount + taxAmount;
+    // Loyalty: resolve the account (account holders only) and quote a points
+    // redemption, capped to the real balance and the remaining product subtotal.
+    // The points aren't deducted from the ledger yet — that happens only once the
+    // order is marked paid (see PATCH → awardOrderPoints).
+    const loyaltyUserId = await resolveUserId(supabase, body.token);
+    const loyaltyQuote = await quoteRedemption(
+      supabase, loyaltyUserId, Number(body.points_redeem) || 0, Math.max(0, subtotal - discountAmount),
+    );
+    const pointsDiscount = loyaltyQuote.discount;
+
+    const taxAmount = calcTax(Math.max(0, subtotal - discountAmount - pointsDiscount) + shipping, body.address?.province).amount;
+    const total = subtotal + shipping - discountAmount - pointsDiscount + taxAmount;
 
     const { data, error } = await supabase.from('orders').insert({
       order_number: orderNumber,
@@ -79,6 +90,8 @@ export async function POST(req: NextRequest) {
       payment_method: 'etransfer',
       payment_status: 'pending',
       ...(discount ? { discount_code: discount.code, discount_amount: discountAmount } : {}),
+      ...(loyaltyUserId ? { user_id: loyaltyUserId } : {}),
+      ...(loyaltyQuote.points > 0 ? { points_redeemed: loyaltyQuote.points, points_discount: pointsDiscount } : {}),
     }).select().single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -196,6 +209,12 @@ export async function PATCH(req: NextRequest) {
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Points are earned (and any redemption committed) the moment payment lands.
+    // Idempotent, so re-saving an already-paid order won't double-award.
+    if (payment_status === 'paid' && data) {
+      try { await awardOrderPoints(supabase, data); } catch (e) { console.error('loyalty award error:', e); }
+    }
 
     // Customer status emails (best-effort — never block the update)
     try {

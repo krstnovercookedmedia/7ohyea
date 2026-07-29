@@ -9,17 +9,25 @@ export async function GET(req: NextRequest) {
 
   const supabase = createServiceClient();
 
-  // Fetch auth users and orders in parallel
-  const [usersRes, ordersRes] = await Promise.all([
+  // Fetch auth users, orders and the loyalty ledger in parallel
+  const [usersRes, ordersRes, loyaltyRes] = await Promise.all([
     supabase.auth.admin.listUsers({ perPage: 1000 }),
     supabase.from('orders')
       .select('id, order_number, email, name, total, payment_status, fulfillment_status, created_at')
       .order('created_at', { ascending: false }),
+    supabase.from('loyalty_points').select('user_id, points'),
   ]);
 
   if (ordersRes.error) return NextResponse.json({ error: ordersRes.error.message }, { status: 500 });
 
   type OrderRow = NonNullable<typeof ordersRes.data>[number];
+
+  // Sum the ledger into a points balance per account. Best-effort: if the table
+  // isn't there yet (migration not applied), everyone just shows 0 points.
+  const pointsByUser = new Map<string, number>();
+  for (const row of loyaltyRes.data ?? []) {
+    pointsByUser.set(row.user_id, (pointsByUser.get(row.user_id) ?? 0) + (Number(row.points) || 0));
+  }
 
   // Build order map keyed by email
   const orderMap = new Map<string, { count: number; spent: number; last: string; first: string; rows: OrderRow[] }>();
@@ -59,6 +67,7 @@ export async function GET(req: NextRequest) {
       firstOrder: orders?.first ?? null,
       lastOrder: orders?.last ?? null,
       hasAccount: true,
+      loyaltyPoints: pointsByUser.get(u.id) ?? 0,
       orders: orders?.rows ?? [],
     };
   });
@@ -76,6 +85,7 @@ export async function GET(req: NextRequest) {
         firstOrder: orders.first,
         lastOrder: orders.last,
         hasAccount: false,
+        loyaltyPoints: 0,
         orders: orders.rows,
       });
     }
