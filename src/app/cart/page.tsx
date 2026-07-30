@@ -526,7 +526,7 @@ export default function CartPage() {
                     Convert your order total (<strong>${etransferOrder.total.toFixed(2)} CAD</strong>) to USD, then send that amount to the wallet below.
                   </p>
                   <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
-                    Once sent, email your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> to <strong>{SITE.contactEmail}</strong> so we can confirm your payment.
+                    Once sent, email your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> to <strong>{SITE.etransferEmail}</strong> so we can confirm your payment.
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {cryptoWallets.map(w => <CryptoRow key={w.symbol} w={w} />)}
