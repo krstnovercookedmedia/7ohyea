@@ -762,6 +762,9 @@ input, textarea, select {
   /* Drop the summary's sticky positioning on phones so it doesn't overlap the
      checkout button stacked beneath it. */
   .cart-summary-card { position: static !important; }
+  /* Tighten the stacked spacing so the order summary sits close under the cart
+     instead of floating far below it. */
+  .grid-cart-layout { gap: 16px !important; }
 }
 
 /* Hero stat trio: keep all three (100% / 15–50 mg / BC) on one row on phones
