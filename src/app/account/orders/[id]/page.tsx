@@ -150,7 +150,7 @@ export default function OrderDetailPage() {
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {[
-              ['Send to', 'marketing7ohyea@gmail.com'],
+              ['Send to', '7ohyea@gmail.com'],
               ['Amount', `$${order.total.toFixed(2)} CAD`],
               ['Message / reference', order.order_number],
             ].map(([label, value]) => (

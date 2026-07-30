@@ -24,7 +24,7 @@ export const SITE = {
    * Interac e-Transfer recipient shown to customers on the payment screen.
    * Server order/confirmation emails prefer process.env.ADMIN_EMAIL when set.
    */
-  etransferEmail: 'marketing7ohyea@gmail.com',
+  etransferEmail: '7ohyea@gmail.com',
 
   /**
    * Optional full-bleed hero banner background image (wide, ~2000px+).

@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
       taxAmt: taxAmount.toFixed(2),
       total: total.toFixed(2),
       addressLine,
-      etransferEmail: process.env.ADMIN_EMAIL || SITE.etransferEmail || 'marketing7ohyea@gmail.com',
+      etransferEmail: SITE.etransferEmail,
     });
     await sendEmail(body.email, confirm.subject, confirm.html);
 

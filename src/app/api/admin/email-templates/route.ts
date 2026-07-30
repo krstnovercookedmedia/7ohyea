@@ -12,7 +12,7 @@ const SAMPLE: Record<string, string> = {
   subtotal: '30.00', shippingAmt: '12.00', taxAmt: '5.04',
   total: '42.00', min: '25', code: 'COMEBACK5',
   addressLine: '123 Main St, Vancouver, BC, V6B 1A1',
-  etransferEmail: 'marketing7ohyea@gmail.com',
+  etransferEmail: '7ohyea@gmail.com',
   carrierText: ' via Canada Post',
   shopUrl: (process.env.NEXT_PUBLIC_SITE_URL || '') + '/shop',
   cartUrl: (process.env.NEXT_PUBLIC_SITE_URL || '') + '/cart',
