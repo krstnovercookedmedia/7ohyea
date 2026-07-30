@@ -759,6 +759,9 @@ input, textarea, select {
 @media (max-width: 768px) {
   .continue-cta-desktop { display: none !important; }
   .continue-cta-mobile { display: block !important; }
+  /* Drop the summary's sticky positioning on phones so it doesn't overlap the
+     checkout button stacked beneath it. */
+  .cart-summary-card { position: static !important; }
 }
 
 /* Hero stat trio: keep all three (100% / 15–50 mg / BC) on one row on phones
