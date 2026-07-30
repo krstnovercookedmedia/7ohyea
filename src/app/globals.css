@@ -751,6 +751,15 @@ input, textarea, select {
 /* On phones the announcement strip scrolls away with the page instead of
    staying pinned, so it can't clip the hero copy as it scrolls underneath. */
 @media (max-width: 768px) { .sc-marquee-bar { position: static !important; } }
+
+/* Hero stat trio: keep all three (100% / 15–50 mg / BC) on one row on phones
+   by giving them an even three-column grid and trimming the sizes to fit. */
+@media (max-width: 768px) {
+  .hero-stats { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 12px !important; align-items: start; }
+  .hero-stats > * { min-width: 0; }
+  .hero-stats .display { font-size: 18px !important; }
+  .hero-stat-label { max-width: none !important; font-size: 11.5px !important; line-height: 1.35; }
+}
 @media (prefers-reduced-motion: reduce) {
   .sc-marquee-track { animation: none; }
   .sc-float { animation: none !important; }

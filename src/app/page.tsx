@@ -252,7 +252,7 @@ export default function HomePage() {
                   <Link href="/learn" className="btn btn-ghost btn-lg" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.28)' }}>About our 7OH</Link>
                 </div>
               </AnimateIn>
-              <div style={{ display: 'flex', gap: 26, flexWrap: 'wrap' }}>
+              <div className="hero-stats" style={{ display: 'flex', gap: 26, flexWrap: 'wrap' }}>
                 {[
                   { n: '100%', l: 'batches lab-tested' },
                   { n: '15–50 mg', l: 'calibrated tablet strengths' },
@@ -261,7 +261,7 @@ export default function HomePage() {
                   <AnimateIn key={l} delay={(i + 4) as 4 | 5}>
                     <div>
                       <div className="display" style={{ fontSize: 25, fontWeight: 700, color: '#d6453d' }}>{n}</div>
-                      <div style={{ fontSize: 13, color: 'var(--platinum-2)', maxWidth: 130 }}>{l}</div>
+                      <div className="hero-stat-label" style={{ fontSize: 13, color: 'var(--platinum-2)', maxWidth: 130 }}>{l}</div>
                     </div>
                   </AnimateIn>
                 ))}
