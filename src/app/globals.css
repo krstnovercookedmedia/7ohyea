@@ -748,6 +748,9 @@ input, textarea, select {
 @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-16px); } }
 @keyframes glowPulse { 0%, 100% { opacity: .55; } 50% { opacity: .9; } }
 .sc-marquee-track { display: inline-flex; white-space: nowrap; animation: marquee 24s linear infinite; }
+/* On phones the announcement strip scrolls away with the page instead of
+   staying pinned, so it can't clip the hero copy as it scrolls underneath. */
+@media (max-width: 768px) { .sc-marquee-bar { position: static !important; } }
 @media (prefers-reduced-motion: reduce) {
   .sc-marquee-track { animation: none; }
   .sc-float { animation: none !important; }

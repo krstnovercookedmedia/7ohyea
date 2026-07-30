@@ -31,8 +31,8 @@ const HERO_SLIDES = [
 // instead of the wide desktop band (see .hero-photo-frame below).
 const HERO_SLIDES_MOBILE = [
   { src: '/banner-2.jpg', alt: 'Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia', objectPosition: '90% 35%' },
-  { src: '/banner-3.jpg', alt: '', objectPosition: '95% 55%' },
-  { src: '/banner-4.png', alt: '', objectPosition: '80% 40%' },
+  { src: '/banner-3.jpg', alt: '', objectPosition: '80% 50%' },
+  { src: '/banner-4.png', alt: '', objectPosition: '85% 50%' },
 ];
 
 const REASSURANCE = [
@@ -61,7 +61,7 @@ function MarqueeBanner() {
   // Duplicated content lets the -50% keyframe loop seamlessly.
   const items = [...MARQUEE, ...MARQUEE];
   return (
-    <div style={{ position: 'sticky', top: 68, zIndex: 99, background: 'var(--forest-deep)', borderBottom: '1px solid var(--line-2)', overflow: 'hidden' }} aria-hidden>
+    <div className="sc-marquee-bar" style={{ position: 'sticky', top: 68, zIndex: 99, background: 'var(--forest-deep)', borderBottom: '1px solid var(--line-2)', overflow: 'hidden' }} aria-hidden>
       <div className="sc-marquee-track" style={{ padding: '9px 0' }}>
         {items.map((t, i) => (
           <span key={i} style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--platinum)', fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.05em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
