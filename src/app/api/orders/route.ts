@@ -77,6 +77,13 @@ export async function POST(req: NextRequest) {
     const taxAmount = calcTax(Math.max(0, subtotal - discountAmount - pointsDiscount) + shipping, body.address?.province).amount;
     const total = subtotal + shipping - discountAmount - pointsDiscount + taxAmount;
 
+    // Payment method the customer chose. All three place the order first, then
+    // pay — card via the Square link, the others per their on-screen
+    // instructions. Default to e-Transfer if unspecified.
+    const paymentMethod: 'card' | 'etransfer' | 'crypto' =
+      ['card', 'etransfer', 'crypto'].includes(body.payment_method) ? body.payment_method : 'etransfer';
+    const methodLabel = paymentMethod === 'card' ? 'card' : paymentMethod === 'crypto' ? 'crypto' : 'e-Transfer';
+
     const { data, error } = await supabase.from('orders').insert({
       order_number: orderNumber,
       email: body.email,
@@ -87,7 +94,7 @@ export async function POST(req: NextRequest) {
       shipping,
       tax: taxAmount,
       total,
-      payment_method: 'etransfer',
+      payment_method: paymentMethod,
       payment_status: 'pending',
       ...(discount ? { discount_code: discount.code, discount_amount: discountAmount } : {}),
       ...(loyaltyUserId ? { user_id: loyaltyUserId } : {}),
@@ -132,24 +139,51 @@ export async function POST(req: NextRequest) {
     const itemsTable = orderItemsHtml(enrichedItems);
     const addressLine = [body.address?.street, body.address?.city, body.address?.province, body.address?.postal].filter(Boolean).join(', ');
 
-    const confirm = await renderEmail('order_confirmation', {
-      name: body.name,
-      orderNumber,
-      itemsTable,
-      subtotal: subtotal.toFixed(2),
-      shippingAmt: shipping.toFixed(2),
-      taxAmt: taxAmount.toFixed(2),
-      total: total.toFixed(2),
-      addressLine,
-      etransferEmail: SITE.etransferEmail,
-    });
-    await sendEmail(body.email, confirm.subject, confirm.html);
+    if (paymentMethod === 'etransfer') {
+      const confirm = await renderEmail('order_confirmation', {
+        name: body.name,
+        orderNumber,
+        itemsTable,
+        subtotal: subtotal.toFixed(2),
+        shippingAmt: shipping.toFixed(2),
+        taxAmt: taxAmount.toFixed(2),
+        total: total.toFixed(2),
+        addressLine,
+        etransferEmail: SITE.etransferEmail,
+      });
+      await sendEmail(body.email, confirm.subject, confirm.html);
+    } else {
+      // Card / crypto: an order-received email with the matching next step.
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.vercel.app';
+      const payBlock = paymentMethod === 'card'
+        ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
+             <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
+             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total.toFixed(2)} CAD</strong> on our secure card page — enter your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
+             <a href="${siteUrl}/pay" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total.toFixed(2)} by card →</a>
+           </div>`
+        : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
+             <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>
+             <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">Convert <strong>$${total.toFixed(2)} CAD</strong> to USD and send it to the wallet shown on your order screen, then email <strong>${SITE.etransferEmail}</strong> with your order number <strong>${orderNumber}</strong> so we can confirm it.</p>
+           </div>`;
+      await sendEmail(body.email, `Order received — ${orderNumber}`, emailWrapper(`
+        <h2 style="margin:0 0 6px;font-size:22px;color:#111">We received your order</h2>
+        <p style="margin:0 0 24px;color:#6b7280">Hi ${body.name}, your order is placed. Complete your payment to confirm it.</p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${itemsTable}</table>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total.toFixed(2)} CAD</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
+        </table>
+        ${payBlock}
+        <p style="margin:0;font-size:13px;color:#9ca3af">Order will be fulfilled within 1–2 business days of payment. Questions? Reply to this email.</p>
+      `));
+    }
 
     await sendEmail(
       process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
-      `New e-transfer order: ${orderNumber} — $${total.toFixed(2)} CAD`,
+      `New ${methodLabel} order: ${orderNumber} — $${total.toFixed(2)} CAD`,
       emailWrapper(`
-        <h2 style="margin:0 0 16px;font-size:18px;color:#111">New e-Transfer order (pending payment)</h2>
+        <h2 style="margin:0 0 16px;font-size:18px;color:#111">New ${methodLabel} order (pending payment)</h2>
         <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order</td><td style="padding:4px 0;font-weight:600;font-family:monospace;text-align:right">${orderNumber}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Customer</td><td style="padding:4px 0;text-align:right">${body.name}</td></tr>

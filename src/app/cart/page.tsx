@@ -375,73 +375,48 @@ export default function CartPage() {
     const attribution = getAttribution();
     funnel.beginCheckout(items.length, total, form.paymentMethod, attribution.source);
     setSubmitting(true);
-    let navigating = false;
     try {
       const { data: { session: coSession } } = await supabase.auth.getSession();
       const token = coSession?.access_token;
-      if (form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') {
-        const res = await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: form.name,
-            email: form.email,
-            address: { street: form.address, city: form.city, province: form.province, postal: form.postal },
-            items,
-            subtotal,
-            shipping,
-            tax,
-            total,
-            attribution,
-            discount_code: promoApplied?.code,
-            discount_amount: discount,
-            points_redeem: effectivePoints,
-            token,
-          }),
-        });
-        const data = await res.json();
-        if (data.order) {
-          clearCart();
-          const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod };
-          // Persist so the payment instructions survive leaving/returning.
-          try {
-            localStorage.setItem('7oh_last_order', JSON.stringify(order));
-            window.history.replaceState(null, '', `/cart?order=${encodeURIComponent(order.orderNumber)}`);
-          } catch {}
-          setEtransferOrder(order);
-        } else {
-          setErrors({ name: data.error || 'Something went wrong. Please try again.' });
-        }
+      // Every method places the order first, then pays — card via the Square
+      // link, e-Transfer / crypto per their on-screen instructions.
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          address: { street: form.address, city: form.city, province: form.province, postal: form.postal },
+          items,
+          subtotal,
+          shipping,
+          tax,
+          total,
+          attribution,
+          discount_code: promoApplied?.code,
+          discount_amount: discount,
+          points_redeem: effectivePoints,
+          payment_method: form.paymentMethod,
+          token,
+        }),
+      });
+      const data = await res.json();
+      if (data.order) {
+        clearCart();
+        const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod };
+        // Persist so the payment instructions survive leaving/returning.
+        try {
+          localStorage.setItem('7oh_last_order', JSON.stringify(order));
+          window.history.replaceState(null, '', `/cart?order=${encodeURIComponent(order.orderNumber)}`);
+        } catch {}
+        setEtransferOrder(order);
       } else {
-        const res = await fetch('/api/create-checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            items,
-            email: form.email,
-            name: form.name,
-            address: { street: form.address, city: form.city, province: form.province, postal: form.postal },
-            shipping,
-            shippingLabel: selectedRate ? `Shipping (${selectedRate.carrier} · ${selectedRate.service})` : 'Shipping',
-            attribution,
-            discount: promoApplied ? { id: promoApplied.id, code: promoApplied.code, savings: promoApplied.savings } : null,
-            points_redeem: effectivePoints,
-            token,
-          }),
-        });
-        const data = await res.json();
-        if (data.url) {
-          navigating = true;
-          clearCart();
-          window.location.href = data.url;
-        } else {
-          setErrors({ name: "We couldn't start your checkout — please try again." });
-        }
+        setErrors({ name: data.error || 'Something went wrong. Please try again.' });
       }
     } catch {
       setErrors({ name: "Couldn't reach us — please check your connection and try again." });
     } finally {
-      if (!navigating) setSubmitting(false);
+      setSubmitting(false);
     }
   };
 
@@ -737,8 +712,7 @@ export default function CartPage() {
                   </h2>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {([
-                      { id: 'card' as PaymentMethod, label: 'Credit card', sub: 'Visa, Mastercard, Amex — via Stripe', Icon: IconCard },
-                      { id: 'debit' as PaymentMethod, label: 'Debit card', sub: 'Interac debit — via Stripe', Icon: IconCard },
+                      { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex — pay securely after ordering', Icon: IconCard },
                       { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: `Send to ${SITE.etransferEmail} after ordering`, Icon: IconTransfer },
                       { id: 'crypto' as PaymentMethod, label: 'Crypto', sub: 'BTC / USDT — wallet details after ordering', Icon: IconTransfer },
                     ] as const).map(method => {
@@ -778,7 +752,7 @@ export default function CartPage() {
                     <p style={{ margin: 0 }}>
                       Shipping times are estimates, not guaranteed. Orders placed before <strong>2:00 PM PT</strong> on a business day ship the same day; times shown are business days and don&apos;t include weekends or holidays — there&apos;s no delivery on weekends, so weekend orders are processed and shipped the next business day.
                     </p>
-                    {(form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') && (
+                    {(form.paymentMethod === 'card' || form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') && (
                       <p style={{ margin: '8px 0 0', fontWeight: 600, color: 'var(--warn)' }}>
                         Please don&apos;t place an order unless you&apos;re able to send payment right away — your order won&apos;t be processed until we receive it.
                       </p>
@@ -812,7 +786,7 @@ export default function CartPage() {
                       onClick={handleCheckout}
                       disabled={submitting}
                     >
-                      {submitting ? 'Processing…' : (form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') ? 'Place order' : 'Pay with Stripe →'}
+                      {submitting ? 'Processing…' : 'Place order'}
                     </button>
                   </div>
                 </div>
