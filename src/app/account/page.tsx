@@ -22,7 +22,7 @@ interface Order {
   tracking_number?: string;
   carrier?: string;
   created_at: string;
-  items: { id: string; qty: number }[];
+  items: { id: string; qty: number; pack?: number }[];
 }
 
 interface SavedAddress {
@@ -62,7 +62,7 @@ function OrdersSection({ user }: { user: User }) {
     setReordering(order.id);
     clearCart();
     order.items.forEach(item => {
-      if (catalog.find(p => p.id === item.id)) addItem(item.id, item.qty);
+      if (catalog.find(p => p.id === item.id)) addItem(item.id, item.qty, item.pack);
     });
     setTimeout(() => router.push('/cart?checkout=1'), 80);
   };
