@@ -11,7 +11,9 @@ import { NextRequest, NextResponse } from 'next/server';
  */
 // Optional hardcoded fallback — paste the card payment link here if you'd
 // rather not set a Vercel env var. Env var takes precedence when present.
-const PAYMENT_LINK_FALLBACK = '';
+// Square hosted payment page (vendor shows as "Ember Peaks Inc."; customer
+// enters their order total). Swap this if the processor ever changes.
+const PAYMENT_LINK_FALLBACK = 'https://square.link/u/e5PKWoZq';
 
 export function GET(req: NextRequest) {
   const link =
