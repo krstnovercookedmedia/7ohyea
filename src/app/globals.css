@@ -752,6 +752,15 @@ input, textarea, select {
    staying pinned, so it can't clip the hero copy as it scrolls underneath. */
 @media (max-width: 768px) { .sc-marquee-bar { position: static !important; } }
 
+/* Checkout CTA placement: desktop shows it in the left column under the cart;
+   on phones (where the summary stacks below) that one is hidden and a full-width
+   copy is shown beneath the order summary instead. */
+.continue-cta-mobile { display: none; }
+@media (max-width: 768px) {
+  .continue-cta-desktop { display: none !important; }
+  .continue-cta-mobile { display: block !important; }
+}
+
 /* Hero stat trio: keep all three (100% / 15–50 mg / BC) on one row on phones
    by giving them an even three-column grid and trimming the sizes to fit. */
 @media (max-width: 768px) {

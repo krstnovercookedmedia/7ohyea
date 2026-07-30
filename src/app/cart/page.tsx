@@ -608,7 +608,7 @@ export default function CartPage() {
                   </svg>
                   <span>Ships to any Canadian address. <strong>Shipping options and tax</strong> are calculated at checkout.</span>
                 </div>
-                <button className="btn btn-primary" onClick={() => setStep('checkout')}>
+                <button className="btn btn-primary continue-cta-desktop" onClick={() => setStep('checkout')}>
                   Continue to checkout →
                 </button>
               </>
@@ -905,6 +905,15 @@ export default function CartPage() {
               By ordering you confirm these materials are for research use only and legal to possess where you are.
             </p>
           </div>
+
+          {/* Mobile-only: on phones the summary stacks below the cart, so the
+              checkout CTA is repeated here to sit beneath it (the one in the
+              left column is hidden on mobile). */}
+          {step === 'cart' && (
+            <button className="btn btn-primary continue-cta-mobile" onClick={() => setStep('checkout')} style={{ width: '100%' }}>
+              Continue to checkout →
+            </button>
+          )}
         </div>
       </div>
     </div>
