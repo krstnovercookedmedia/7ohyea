@@ -714,7 +714,7 @@ export default function CartPage() {
                     {([
                       { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex — pay securely after ordering', Icon: IconCard },
                       { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: `Send to ${SITE.etransferEmail} after ordering`, Icon: IconTransfer },
-                      { id: 'crypto' as PaymentMethod, label: 'Crypto', sub: 'BTC / USDT — wallet details after ordering', Icon: IconTransfer },
+                      { id: 'crypto' as PaymentMethod, label: 'Crypto', sub: 'USDC — wallet details after ordering', Icon: IconTransfer },
                     ] as const).map(method => {
                       const active = form.paymentMethod === method.id;
                       return (
