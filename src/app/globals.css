@@ -586,8 +586,15 @@ img { display: block; max-width: 100%; }
   .hide-mobile         { display: none !important; }
   .product-sticky      { position: static !important; }
 
-  /* reduce section padding on mobile */
-  .wrap[style*="padding: '80px"] { padding-top: 40px !important; padding-bottom: 40px !important; }
+  /* Reduce oversized section top-padding on phones. React serializes inline
+     styles with no space after the colon (style="padding:76px 32px"), so the
+     selectors must match that exact form — the old `padding: '80px` selector
+     never matched anything and left every big section full-height on mobile. */
+  .wrap[style*="padding:64px"], .wrap[style*="padding:70px"],
+  .wrap[style*="padding:72px"], .wrap[style*="padding:76px"],
+  .wrap[style*="padding:80px"], .wrap[style*="padding:100px"] {
+    padding-top: 40px !important;
+  }
 
   /* Inline-grid collapse overrides */
   .grid-contact           { grid-template-columns: 1fr; gap: 24px; }
