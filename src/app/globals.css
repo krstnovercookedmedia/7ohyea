@@ -765,6 +765,9 @@ input, textarea, select {
   /* Tighten the stacked spacing so the order summary sits close under the cart
      instead of floating far below it. */
   .grid-cart-layout { gap: 16px !important; }
+  /* On the checkout step, float the order summary above the shipping form so the
+     total is visible before the customer fills in details and places the order. */
+  .cart-summary-top { order: -1; }
 }
 
 /* Hero stat trio: keep all three (100% / 15–50 mg / BC) on one row on phones

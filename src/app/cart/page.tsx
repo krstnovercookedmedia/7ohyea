@@ -795,7 +795,7 @@ export default function CartPage() {
           </div>
 
           {/* Order summary */}
-          <div className="card cart-summary-card" style={{ padding: 24, position: 'sticky', top: 88, alignSelf: 'start' }}>
+          <div className={`card cart-summary-card${step === 'checkout' ? ' cart-summary-top' : ''}`} style={{ padding: 24, position: 'sticky', top: 88, alignSelf: 'start' }}>
             <h2 style={{ fontSize: 11, fontWeight: 700, marginBottom: 18, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em', fontFamily: 'var(--mono)' }}>Order summary</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 18 }}>
               {cartProducts.map(({ id, qty, pack, product }) => product && (
