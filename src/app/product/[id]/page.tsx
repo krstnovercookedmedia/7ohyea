@@ -248,7 +248,7 @@ export default function ProductPage() {
                   alt={p.name}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
-                  style={{ objectFit: 'contain', padding: '6%' }}
+                  style={{ objectFit: 'contain', padding: '4%' }}
                   onError={() => setImgError(true)}
                   priority
                 />
