@@ -27,17 +27,42 @@ function partsInTz(ms: number, tz: string) {
   return { y: +p.year, mo: +p.month, d: +p.day };
 }
 
-// Next shipping-cutoff instant + whether it's still today (in store tz).
+// Day-of-week (0 = Sun … 6 = Sat) for a calendar date — a date's weekday is
+// fixed regardless of timezone, so a UTC read of the same y/mo/d is correct.
+function dowOf(y: number, mo: number, d: number) {
+  return new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+}
+const isBusinessDay = (dow: number) => dow >= 1 && dow <= 5; // Mon–Fri
+
+// Next shipping dispatch: the cutoff instant of the next *business* day we can
+// actually hand a parcel to Canada Post. We don't ship weekends (post office
+// closed Sat/Sun), so after Friday's cutoff — and all through the weekend — the
+// next dispatch rolls to Monday.
 function computeCutoff() {
   const { cutoffHour, cutoffMinute, timeZone } = SITE.shipping;
   const now = Date.now();
   const t = partsInTz(now, timeZone);
   const todayCutoff = zonedWallToUtcMs(t.y, t.mo, t.d, cutoffHour, cutoffMinute, timeZone);
-  if (now < todayCutoff) return { target: todayCutoff, shipsToday: true };
-  // Roll to tomorrow (use noon +24h to sidestep any DST edge, then re-read date).
-  const tm = partsInTz(zonedWallToUtcMs(t.y, t.mo, t.d, 12, 0, timeZone) + 86_400_000, timeZone);
-  return { target: zonedWallToUtcMs(tm.y, tm.mo, tm.d, cutoffHour, cutoffMinute, timeZone), shipsToday: false };
+
+  // Ships today only on a weekday, before the cutoff.
+  if (isBusinessDay(dowOf(t.y, t.mo, t.d)) && now < todayCutoff) {
+    return { target: todayCutoff, shipsToday: true, daysAhead: 0, shipDow: dowOf(t.y, t.mo, t.d) };
+  }
+
+  // Otherwise advance to the next business day and target its cutoff. Anchor on
+  // noon so adding whole days can't land on a DST-shifted instant.
+  const noonToday = zonedWallToUtcMs(t.y, t.mo, t.d, 12, 0, timeZone);
+  for (let i = 1; i <= 7; i++) {
+    const p = partsInTz(noonToday + i * 86_400_000, timeZone);
+    const dow = dowOf(p.y, p.mo, p.d);
+    if (isBusinessDay(dow)) {
+      return { target: zonedWallToUtcMs(p.y, p.mo, p.d, cutoffHour, cutoffMinute, timeZone), shipsToday: false, daysAhead: i, shipDow: dow };
+    }
+  }
+  return { target: todayCutoff, shipsToday: true, daysAhead: 0, shipDow: dowOf(t.y, t.mo, t.d) };
 }
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function Unit({ value, label }: { value: string; label: string }) {
   return (
@@ -49,21 +74,25 @@ function Unit({ value, label }: { value: string; label: string }) {
 }
 
 export default function ShippingCountdown() {
-  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; localTime: string } | null>(null);
+  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; shipLabel: string; localTime: string } | null>(null);
 
   useEffect(() => {
     const tick = () => {
-      const { target, shipsToday } = computeCutoff();
+      const { target, shipsToday, daysAhead, shipDow } = computeCutoff();
       const rem = Math.max(0, target - Date.now());
       const total = Math.floor(rem / 1000);
       const pad = (n: number) => String(n).padStart(2, '0');
       // The cutoff instant expressed in THIS visitor's own local time.
       const localTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(target));
+      // When it dispatches: "today", "tomorrow", or the named weekday (so a
+      // Friday-night / weekend visitor sees "Monday", never Saturday).
+      const shipLabel = shipsToday ? 'today' : daysAhead === 1 ? 'tomorrow' : DAY_NAMES[shipDow];
       setState({
         h: pad(Math.floor(total / 3600)),
         m: pad(Math.floor((total % 3600) / 60)),
         s: pad(total % 60),
         shipsToday,
+        shipLabel,
         localTime,
       });
     };
@@ -87,7 +116,7 @@ export default function ShippingCountdown() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
         <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#d6453d', boxShadow: '0 0 0 4px rgba(224,82,106,.2)' }} />
         <span className="mono" style={{ fontSize: 11.5, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--platinum)', fontWeight: 600 }}>
-          {state.shipsToday ? 'Order within — ships today' : 'Next dispatch — order now for tomorrow'}
+          {state.shipsToday ? 'Order within — ships today' : `Next dispatch — order now, ships ${state.shipLabel}`}
         </span>
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
@@ -98,8 +127,13 @@ export default function ShippingCountdown() {
         <Unit value={state.s} label="sec" />
       </div>
       <div style={{ fontSize: 12.5, color: 'var(--sage-soft)', marginTop: 12 }}>
-        Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong>
-        {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) for {SITE.shipping.promise} · ships from {SITE.region.split(',')[0]}
+        {state.shipsToday ? (
+          <>Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong>
+          {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) for {SITE.shipping.promise} · ships from {SITE.region.split(',')[0]}</>
+        ) : (
+          <>Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong> {state.shipLabel}
+          {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) to ship <strong style={{ color: '#fff' }}>{state.shipLabel}</strong> · we don&apos;t ship weekends · from {SITE.region.split(',')[0]}</>
+        )}
       </div>
     </div>
   );
