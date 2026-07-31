@@ -1363,10 +1363,6 @@ const CONTENT_LABELS: Record<string, string> = {
   loyalty_referral_points: 'Loyalty points — reward to referrer on a referral’s first paid order (points)',
   loyalty_min_redeem:   'Loyalty points — fewest points redeemable per order (0 = no minimum)',
   loyalty_max_redeem_pct: 'Loyalty points — max % of an order points can cover (100 = no cap)',
-  loyalty_tier2_threshold: 'VIP tier 2 — lifetime spend to unlock, in dollars',
-  loyalty_tier2_mult:   'VIP tier 2 — earn multiplier (e.g. 1.25 = 25% more points)',
-  loyalty_tier3_threshold: 'VIP tier 3 — lifetime spend to unlock, in dollars',
-  loyalty_tier3_mult:   'VIP tier 3 — earn multiplier (e.g. 1.5 = 50% more points)',
 };
 
 function ContentSection() {

@@ -46,10 +46,11 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
     for (const row of data || []) map[row.key] = row.value;
 
     const rate = num(map.loyalty_redeem_rate, DEFAULT_RATE);
-    // Tiers, sorted highest-threshold-first so the first match wins.
+    // VIP tiers are off by default (threshold 0). Set a tierN_threshold > 0 to
+    // enable one. Sorted highest-threshold-first so the first match wins.
     const tiers: LoyaltyTier[] = [
-      { threshold: Math.max(0, num(map.loyalty_tier3_threshold, 1500)), mult: Math.max(1, num(map.loyalty_tier3_mult, 1.5)) },
-      { threshold: Math.max(0, num(map.loyalty_tier2_threshold, 500)),  mult: Math.max(1, num(map.loyalty_tier2_mult, 1.25)) },
+      { threshold: Math.max(0, num(map.loyalty_tier3_threshold, 0)), mult: Math.max(1, num(map.loyalty_tier3_mult, 1.5)) },
+      { threshold: Math.max(0, num(map.loyalty_tier2_threshold, 0)), mult: Math.max(1, num(map.loyalty_tier2_mult, 1.25)) },
     ].filter(t => t.threshold > 0).sort((a, b) => b.threshold - a.threshold);
 
     const earnRate = num(map.loyalty_earn_rate, 1);
@@ -214,8 +215,10 @@ export async function awardOrderPoints(sb: SupabaseClient, order: AwardableOrder
     Math.floor((Number(order.subtotal) || 0) - (Number(order.discount_amount) || 0) - (Number(order.points_discount) || 0)),
   );
   if (netSpend > 0) {
-    const priorSpend = Math.max(0, await getLifetimeSpend(sb, userId) - netSpend);
-    const mult = tierMultiplier(priorSpend, cfg);
+    // VIP multiplier only when tiers are configured (skips the spend query when off).
+    const mult = cfg.tiers.length
+      ? tierMultiplier(Math.max(0, await getLifetimeSpend(sb, userId) - netSpend), cfg)
+      : 1;
     const earned = Math.floor(netSpend * cfg.earnRate * mult);
     if (earned > 0) {
       await sb.from('loyalty_points').upsert(

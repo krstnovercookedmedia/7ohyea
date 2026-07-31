@@ -57,8 +57,8 @@ insert into public.site_content (key, value) values
   ('loyalty_referral_points', '200'),
   ('loyalty_min_redeem',      '0'),
   ('loyalty_max_redeem_pct',  '50'),
-  ('loyalty_tier2_threshold', '500'),
+  ('loyalty_tier2_threshold', '0'),
   ('loyalty_tier2_mult',      '1.25'),
-  ('loyalty_tier3_threshold', '1500'),
+  ('loyalty_tier3_threshold', '0'),
   ('loyalty_tier3_mult',      '1.5')
 on conflict (key) do nothing;

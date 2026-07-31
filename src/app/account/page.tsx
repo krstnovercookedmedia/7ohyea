@@ -231,16 +231,6 @@ function LoyaltyCard() {
           <div className="display" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1 }}>
             {data.balance.toLocaleString('en-CA')} <span style={{ fontSize: 15, fontWeight: 500, opacity: .82 }}>points</span>
           </div>
-          {(data.tierMult ?? 1) > 1 && (
-            <div style={{ fontSize: 12, opacity: .9, marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(255,255,255,.16)', padding: '3px 9px', borderRadius: 99 }}>
-              ★ VIP {data.tierMult}× points
-            </div>
-          )}
-          {data.nextTierAt != null && (
-            <div style={{ fontSize: 11.5, opacity: .72, marginTop: 6 }}>
-              ${Math.max(0, data.nextTierAt - (data.spend ?? 0)).toFixed(0)} more spend → {data.nextTierMult}× earning
-            </div>
-          )}
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 4 }}>Worth</div>
