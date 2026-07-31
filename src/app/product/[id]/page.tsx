@@ -260,30 +260,28 @@ export default function ProductPage() {
                 </div>
               )}
             </div>
-            <div className="grid-product-thumbs">
-              {['front', 'back · label', 'texture', 'COA scan'].map((l, i) => (
-                <div key={i} onClick={() => setActiveThumb(i)} style={{
-                  aspectRatio: '1/1',
-                  borderRadius: 'var(--r)',
-                  overflow: 'hidden',
-                  position: 'relative',
-                  cursor: 'pointer',
-                  opacity: activeThumb === i ? 1 : 0.6,
-                  border: activeThumb === i ? '2px solid var(--forest)' : '1px solid var(--line)',
-                  transition: 'opacity .15s, border-color .15s',
-                }}>
-                  {galleryImages[i] && !imgError ? (
+            {/* Thumbnails only when the product actually has more than one image
+                — a lone thumbnail (or empty placeholder tiles) just looks broken. */}
+            {galleryImages.length > 1 && (
+              <div className="grid-product-thumbs">
+                {galleryImages.map((src, i) => (
+                  <div key={i} onClick={() => setActiveThumb(i)} style={{
+                    aspectRatio: '1/1',
+                    borderRadius: 'var(--r)',
+                    overflow: 'hidden',
+                    position: 'relative',
+                    cursor: 'pointer',
+                    opacity: activeThumb === i ? 1 : 0.6,
+                    border: activeThumb === i ? '2px solid var(--forest)' : '1px solid var(--line)',
+                    transition: 'opacity .15s, border-color .15s',
+                  }}>
                     <div style={{ position: 'absolute', inset: 0, background: pc.bg }}>
-                      <Image src={galleryImages[i]} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain', padding: '14%' }} />
+                      <Image src={src} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain', padding: '14%' }} />
                     </div>
-                  ) : (
-                    <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
-                      <span className="ph-label" style={{ fontSize: 9 }}>{l}</span>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Info */}
