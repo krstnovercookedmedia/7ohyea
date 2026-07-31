@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 
   const now = Date.now();
   const accounts = await getAccountActivity(sb);
-  let sent = 0;
+  let sent = 0, failed = 0, skipped = 0;
 
   for (const [userId, { balance, lastActivity }] of accounts) {
     const value = balance * cfg.redeemRate;
@@ -43,21 +43,28 @@ export async function GET(req: NextRequest) {
     if (prior?.sent_at && now - new Date(prior.sent_at).getTime() < COOLDOWN_MS) continue;
 
     const email = await emailFor(sb, userId);
-    if (email) {
-      await sendEmail(email, `You have $${value.toFixed(2)} in 7OHYEA points waiting`, emailWrapper(`
-        <h2 style="margin:0 0 12px;font-size:20px;color:#111">Your points are waiting</h2>
-        <p style="margin:0 0 16px;color:#374151;line-height:1.6">You've got <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong> in your account — that's <strong>$${value.toFixed(2)}</strong> off your next order. Redeem them at checkout whenever you're ready.</p>
-        <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com'}/shop" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Shop &amp; redeem →</a></p>
-      `));
-      sent++;
-    }
+    if (!email) { skipped++; continue; }
+
+    const ok = await sendEmail(email, `You have $${value.toFixed(2)} in 7OHYEA points waiting`, emailWrapper(`
+      <h2 style="margin:0 0 12px;font-size:20px;color:#111">Your points are waiting</h2>
+      <p style="margin:0 0 16px;color:#374151;line-height:1.6">You've got <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong> in your account — that's <strong>$${value.toFixed(2)}</strong> off your next order. Redeem them at checkout whenever you're ready.</p>
+      <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com'}/shop" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Shop &amp; redeem →</a></p>
+    `));
+
+    // Only start the cooldown once the mail is actually away. Writing it
+    // regardless would burn the 45-day window on a send that never happened, so
+    // an address we couldn't resolve or a Resend blip meant the customer was
+    // never nudged at all. Unsent accounts are simply retried next week.
+    if (!ok) { failed++; continue; }
+
     await sb.from('loyalty_notices').upsert(
       { user_id: userId, kind: 'winback', marker: null, sent_at: new Date().toISOString() },
       { onConflict: 'user_id,kind' },
     );
+    sent++;
   }
 
-  return NextResponse.json({ ok: true, accounts: accounts.size, sent });
+  return NextResponse.json({ ok: true, accounts: accounts.size, sent, failed, skipped });
 }
 
 async function emailFor(sb: ReturnType<typeof createServiceClient>, userId: string): Promise<string | null> {

@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
 
   const now = Date.now();
   const accounts = await getAccountActivity(sb);
-  let expired = 0, warned = 0;
+  let expired = 0, warned = 0, warnFailed = 0;
 
   for (const [userId, { balance, lastActivity }] of accounts) {
     if (balance <= 0) continue;
@@ -48,13 +48,21 @@ export async function GET(req: NextRequest) {
       // Clear any warning marker so a future cycle can warn again.
       await sb.from('loyalty_notices').delete().eq('user_id', userId).eq('kind', 'expiry_warn');
 
+      // This mail only reports an expiry that already happened, so unlike the
+      // warning it must not gate the ledger write — the balance is correctly
+      // cleared either way. It also can't be retried (the ledger row is
+      // idempotent and the balance is now 0), so log a failure to make the
+      // at-most-once delivery visible rather than silent.
       const email = await emailFor(sb, userId);
       if (email) {
-        await sendEmail(email, 'Your 7OHYEA loyalty points have expired', emailWrapper(`
+        const ok = await sendEmail(email, 'Your 7OHYEA loyalty points have expired', emailWrapper(`
           <h2 style="margin:0 0 12px;font-size:20px;color:#111">Your points have expired</h2>
           <p style="margin:0 0 16px;color:#374151;line-height:1.6">Your account was inactive for 12 months, so your ${balance} loyalty point${balance === 1 ? '' : 's'} have now expired. No worries — you'll start earning again the moment you place your next order.</p>
           <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com'}/shop" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Start earning again →</a></p>
         `));
+        if (!ok) console.error(`[loyalty-expire] expiry notice not delivered to user ${userId} (${balance} points cleared)`);
+      } else {
+        console.error(`[loyalty-expire] no email on file for user ${userId} (${balance} points cleared)`);
       }
       expired++;
       continue;
@@ -68,14 +76,22 @@ export async function GET(req: NextRequest) {
       if (prior?.marker === marker) continue; // already warned for this cycle
 
       const email = await emailFor(sb, userId);
-      if (email) {
-        const value = (balance * cfg.redeemRate).toFixed(2);
-        await sendEmail(email, `Your ${balance} 7OHYEA points expire soon`, emailWrapper(`
-          <h2 style="margin:0 0 12px;font-size:20px;color:#111">Don't lose your points</h2>
-          <p style="margin:0 0 16px;color:#374151;line-height:1.6">You have <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong> — worth <strong>$${value}</strong> off — and they'll expire on <strong>${fmtDate(expiresAt)}</strong> unless you place an order before then. Any order keeps them (and the clock resets).</p>
-          <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com'}/shop" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Use my points →</a></p>
-        `));
-      }
+      if (!email) continue;
+
+      const value = (balance * cfg.redeemRate).toFixed(2);
+      const ok = await sendEmail(email, `Your ${balance} 7OHYEA points expire soon`, emailWrapper(`
+        <h2 style="margin:0 0 12px;font-size:20px;color:#111">Don't lose your points</h2>
+        <p style="margin:0 0 16px;color:#374151;line-height:1.6">You have <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong> — worth <strong>$${value}</strong> off — and they'll expire on <strong>${fmtDate(expiresAt)}</strong> unless you place an order before then. Any order keeps them (and the clock resets).</p>
+        <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com'}/shop" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Use my points →</a></p>
+      `));
+
+      // Record the warning only once it's actually sent. The marker is what
+      // suppresses re-warning for this expiry cycle, so writing it on a failed
+      // send would cost the customer their only heads-up before the balance is
+      // cleared. This cron runs daily, so a failure just retries tomorrow —
+      // while there's still time left before expiresAt.
+      if (!ok) { warnFailed++; continue; }
+
       await sb.from('loyalty_notices').upsert(
         { user_id: userId, kind: 'expiry_warn', marker, sent_at: new Date().toISOString() },
         { onConflict: 'user_id,kind' },
@@ -84,7 +100,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, accounts: accounts.size, expired, warned });
+  return NextResponse.json({ ok: true, accounts: accounts.size, expired, warned, warnFailed });
 }
 
 async function emailFor(sb: ReturnType<typeof createServiceClient>, userId: string): Promise<string | null> {

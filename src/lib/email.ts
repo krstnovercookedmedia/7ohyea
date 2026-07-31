@@ -1,13 +1,18 @@
+// Never throws, so a Resend outage can't turn a successful order into a 500.
+// Returns whether the send actually succeeded: callers that record "we notified
+// this customer" (the loyalty crons) must not persist that marker on a failure,
+// or the customer silently never gets the mail. Callers that treat email as
+// best-effort can keep ignoring the result.
 export async function sendEmail(
   to: string,
   subject: string,
   html: string,
   attachments?: { filename: string; content: string }[],
-) {
+): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error(`[email] RESEND_API_KEY is not set — skipped sending "${subject}" to ${to}`);
-    return;
+    return false;
   }
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -27,9 +32,12 @@ export async function sendEmail(
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       console.error(`[email] Resend rejected "${subject}" to ${to}: ${res.status} ${body}`);
+      return false;
     }
+    return true;
   } catch (err) {
     console.error(`[email] Failed to send "${subject}" to ${to}:`, err);
+    return false;
   }
 }
 
