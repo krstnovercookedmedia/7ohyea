@@ -10,7 +10,7 @@ import { getProducts } from '@/lib/productsServer';
 import { SITE } from '@/config/site';
 import { calcTax } from '@/lib/tax';
 import { validateShipping } from '@/lib/shipping';
-import { resolveUserId, quoteRedemption, awardOrderPoints } from '@/lib/loyalty';
+import { resolveUserId, quoteRedemption, awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 function trackingUrl(carrier?: string, tracking?: string): string {
@@ -74,6 +74,10 @@ export async function POST(req: NextRequest) {
     );
     const pointsDiscount = loyaltyQuote.discount;
 
+    // Referral code the shopper entered (validated when the order is paid, not
+    // here — a stored code that never resolves simply never pays out).
+    const referralCode = typeof body.referral_code === 'string' ? body.referral_code.trim().slice(0, 32) : '';
+
     const taxAmount = calcTax(Math.max(0, subtotal - discountAmount - pointsDiscount) + shipping, body.address?.province).amount;
     const total = subtotal + shipping - discountAmount - pointsDiscount + taxAmount;
 
@@ -99,6 +103,7 @@ export async function POST(req: NextRequest) {
       ...(discount ? { discount_code: discount.code, discount_amount: discountAmount } : {}),
       ...(loyaltyUserId ? { user_id: loyaltyUserId } : {}),
       ...(loyaltyQuote.points > 0 ? { points_redeemed: loyaltyQuote.points, points_discount: pointsDiscount } : {}),
+      ...(referralCode ? { referral_code: referralCode } : {}),
     }).select().single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -245,9 +250,33 @@ export async function PATCH(req: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     // Points are earned (and any redemption committed) the moment payment lands.
-    // Idempotent, so re-saving an already-paid order won't double-award.
+    // Idempotent, so re-saving an already-paid order won't double-award. If the
+    // order is later refunded or cancelled, reverse the ledger so the customer
+    // keeps neither the points they earned nor the ones they redeemed.
+    let pointsEmailBlock = '';
     if (payment_status === 'paid' && data) {
-      try { await awardOrderPoints(supabase, data); } catch (e) { console.error('loyalty award error:', e); }
+      try {
+        await awardOrderPoints(supabase, data);
+        const uid = (data as { user_id?: string | null }).user_id;
+        if (uid) {
+          const cfg = await getLoyaltyConfig(supabase);
+          if (cfg.enabled) {
+            const { data: earnRow } = await supabase
+              .from('loyalty_points').select('points').eq('order_id', id).eq('type', 'earn').maybeSingle();
+            const earned = Number(earnRow?.points) || 0;
+            const balance = await getPointsBalance(supabase, uid);
+            if (earned > 0 || balance > 0) {
+              pointsEmailBlock = `<div style="background:#f4f2f3;border-radius:8px;padding:14px 18px;margin:0 0 20px">
+                <p style="margin:0;font-size:14px;color:#8f1320;font-weight:700">${earned > 0 ? `You earned ${earned} loyalty point${earned === 1 ? '' : 's'}` : 'Loyalty points'}</p>
+                <p style="margin:4px 0 0;font-size:13px;color:#374151">Balance: <strong>${balance} point${balance === 1 ? '' : 's'}</strong> — worth <strong>$${(balance * cfg.redeemRate).toFixed(2)}</strong> off a future order.</p>
+              </div>`;
+            }
+          }
+        }
+      } catch (e) { console.error('loyalty award error:', e); }
+    }
+    if ((payment_status === 'refunded' || payment_status === 'cancelled') && data) {
+      try { await reverseOrderPoints(supabase, id); } catch (e) { console.error('loyalty reverse error:', e); }
     }
 
     // Customer status emails (best-effort — never block the update)
@@ -261,7 +290,11 @@ export async function PATCH(req: NextRequest) {
           orderNumber: o.order_number || '',
           total: Number(o.total || 0).toFixed(2),
         });
-        await sendEmail(o.email, paid.subject, paid.html);
+        // Slip the points summary in just before the email's closing tag.
+        const html = pointsEmailBlock && paid.html.includes('</body>')
+          ? paid.html.replace('</body>', `${pointsEmailBlock}</body>`)
+          : paid.html + pointsEmailBlock;
+        await sendEmail(o.email, paid.subject, html);
       }
 
       if (fulfillment_status === 'fulfilled' && o?.email) {

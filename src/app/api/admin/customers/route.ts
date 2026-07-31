@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
+import { getLoyaltyConfig } from '@/lib/loyalty';
 
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'customers')) {
@@ -28,6 +29,17 @@ export async function GET(req: NextRequest) {
   for (const row of loyaltyRes.data ?? []) {
     pointsByUser.set(row.user_id, (pointsByUser.get(row.user_id) ?? 0) + (Number(row.points) || 0));
   }
+
+  // Outstanding liability = every customer's unredeemed points × the redeem rate.
+  const cfg = await getLoyaltyConfig(supabase);
+  let outstandingPoints = 0;
+  for (const bal of pointsByUser.values()) outstandingPoints += Math.max(0, bal);
+  const loyaltySummary = {
+    enabled: cfg.enabled,
+    redeemRate: cfg.redeemRate,
+    outstandingPoints,
+    liability: Math.round(outstandingPoints * cfg.redeemRate * 100) / 100,
+  };
 
   // Build order map keyed by email
   const orderMap = new Map<string, { count: number; spent: number; last: string; first: string; rows: OrderRow[] }>();
@@ -98,5 +110,5 @@ export async function GET(req: NextRequest) {
     return bDate.localeCompare(aDate);
   });
 
-  return NextResponse.json({ customers });
+  return NextResponse.json({ customers, loyaltySummary });
 }

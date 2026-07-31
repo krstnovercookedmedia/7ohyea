@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
+import { awardSignupBonus, getLoyaltyConfig } from '@/lib/loyalty';
 
 // Sends a branded welcome email (via Resend) right after a customer registers.
 // Called from the register page with the user id returned by signUp. We verify
@@ -24,13 +25,29 @@ export async function POST(req: NextRequest) {
     const ageMs = Date.now() - new Date(user.created_at).getTime();
     if (ageMs > 10 * 60 * 1000) return NextResponse.json({ ok: true });
 
+    // One-time loyalty signup bonus (idempotent — safe if this fires twice).
+    let bonusBlock = '';
+    try {
+      const cfg = await getLoyaltyConfig(sb);
+      if (cfg.enabled && cfg.signupBonus > 0) {
+        await awardSignupBonus(sb, user.id);
+        bonusBlock = `<div style="background:#f4f2f3;border-radius:8px;padding:14px 18px;margin:0 0 20px">
+          <p style="margin:0;font-size:14px;color:#8f1320;font-weight:700">${cfg.signupBonus} loyalty points added to your account</p>
+          <p style="margin:4px 0 0;font-size:13px;color:#374151">Worth <strong>$${(cfg.signupBonus * cfg.redeemRate).toFixed(2)}</strong> off your first order — they're applied automatically at checkout.</p>
+        </div>`;
+      }
+    } catch (e) { console.error('signup bonus error:', e); }
+
     const firstName =
       (typeof name === 'string' && name.trim().split(/\s+/)[0]) ||
       (user.user_metadata?.full_name as string | undefined)?.split(/\s+/)[0] ||
       'there';
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com';
     const { subject, html } = await renderEmail('welcome', { firstName, shopUrl: `${siteUrl}/shop` });
-    await sendEmail(user.email, subject, html);
+    const finalHtml = bonusBlock && html.includes('</body>')
+      ? html.replace('</body>', `${bonusBlock}</body>`)
+      : html + bonusBlock;
+    await sendEmail(user.email, subject, finalHtml);
   } catch {
     // never block registration on a welcome email
   }

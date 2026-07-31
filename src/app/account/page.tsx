@@ -181,8 +181,22 @@ function OrdersSection({ user }: { user: User }) {
   );
 }
 
+interface LoyaltyHistory { type: string; points: number; created_at: string }
+interface LoyaltyData {
+  enabled: boolean; redeemRate: number; balance: number;
+  referralPoints?: number; spend?: number; tierMult?: number;
+  nextTierAt?: number | null; nextTierMult?: number | null;
+  referralCode?: string; history?: LoyaltyHistory[];
+}
+
+const LEDGER_LABEL: Record<string, string> = {
+  earn: 'Order earnings', redeem: 'Redeemed at checkout', reverse: 'Reversed (refund)',
+  signup: 'Welcome bonus', referral: 'Referral reward', review: 'Review reward', adjust: 'Adjustment',
+};
+
 function LoyaltyCard() {
-  const [data, setData] = useState<{ enabled: boolean; redeemRate: number; balance: number } | null>(null);
+  const [data, setData] = useState<LoyaltyData | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -191,10 +205,10 @@ function LoyaltyCard() {
         const res = await fetch('/api/loyalty', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: session.access_token }),
+          body: JSON.stringify({ token: session.access_token, detail: true }),
         });
         const d = await res.json();
-        if (d?.enabled && d?.signedIn) setData({ enabled: true, redeemRate: d.redeemRate || 0.05, balance: d.balance || 0 });
+        if (d?.enabled && d?.signedIn) setData(d);
       } catch {}
     });
   }, []);
@@ -202,19 +216,65 @@ function LoyaltyCard() {
   if (!data?.enabled) return null;
 
   const value = data.balance * data.redeemRate;
+  const shareUrl = typeof window !== 'undefined' && data.referralCode
+    ? `${window.location.origin}/shop?ref=${data.referralCode}` : '';
+  const copyShare = async () => {
+    try { await navigator.clipboard.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch {}
+  };
+
   return (
-    <div className="card" style={{ padding: '20px 24px', marginBottom: 28, background: 'var(--forest)', color: '#fff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-      <div>
-        <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 4, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Loyalty points</div>
-        <div className="display" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1 }}>
-          {data.balance.toLocaleString('en-CA')} <span style={{ fontSize: 15, fontWeight: 500, opacity: .82 }}>points</span>
+    <div style={{ marginBottom: 28 }}>
+      <div className="card" style={{ padding: '20px 24px', background: 'var(--forest)', color: '#fff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', borderRadius: data.referralCode || (data.history?.length ?? 0) > 0 ? 'var(--r-lg) var(--r-lg) 0 0' : undefined }}>
+        <div>
+          <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 4, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Loyalty points</div>
+          <div className="display" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1 }}>
+            {data.balance.toLocaleString('en-CA')} <span style={{ fontSize: 15, fontWeight: 500, opacity: .82 }}>points</span>
+          </div>
+          {(data.tierMult ?? 1) > 1 && (
+            <div style={{ fontSize: 12, opacity: .9, marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(255,255,255,.16)', padding: '3px 9px', borderRadius: 99 }}>
+              ★ VIP {data.tierMult}× points
+            </div>
+          )}
+          {data.nextTierAt != null && (
+            <div style={{ fontSize: 11.5, opacity: .72, marginTop: 6 }}>
+              ${Math.max(0, data.nextTierAt - (data.spend ?? 0)).toFixed(0)} more spend → {data.nextTierMult}× earning
+            </div>
+          )}
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 4 }}>Worth</div>
+          <div className="display" style={{ fontSize: 22, fontWeight: 700 }}>${value.toFixed(2)}</div>
+          <div style={{ fontSize: 11.5, opacity: .7, marginTop: 2 }}>Redeem at checkout</div>
         </div>
       </div>
-      <div style={{ textAlign: 'right' }}>
-        <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 4 }}>Worth</div>
-        <div className="display" style={{ fontSize: 22, fontWeight: 700 }}>${value.toFixed(2)}</div>
-        <div style={{ fontSize: 11.5, opacity: .7, marginTop: 2 }}>Redeem at checkout</div>
-      </div>
+
+      {/* Referral share */}
+      {data.referralCode && (
+        <div className="card" style={{ padding: '16px 24px', border: '1px solid var(--line)', borderTop: 'none', borderRadius: 0, boxShadow: 'none' }}>
+          <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 8 }}>
+            Refer a friend — they use your code at checkout, you earn <strong style={{ color: 'var(--forest)' }}>{data.referralPoints ?? 200} points</strong> on their first order.
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="mono" style={{ fontSize: 15, fontWeight: 700, color: 'var(--forest)', background: 'var(--sage-tint)', padding: '6px 12px', borderRadius: 'var(--r-sm)', letterSpacing: '.04em' }}>{data.referralCode}</span>
+            <button className="btn btn-ghost btn-sm" onClick={copyShare} style={{ fontSize: 13 }}>{copied ? 'Link copied ✓' : 'Copy share link'}</button>
+          </div>
+        </div>
+      )}
+
+      {/* Recent history */}
+      {(data.history?.length ?? 0) > 0 && (
+        <div className="card" style={{ padding: '8px 24px 12px', border: '1px solid var(--line)', borderTop: 'none', borderRadius: '0 0 var(--r-lg) var(--r-lg)', boxShadow: 'none' }}>
+          {data.history!.map((h, i) => (
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderTop: i ? '1px solid var(--line-2)' : 'none', fontSize: 13 }}>
+              <span style={{ color: 'var(--ink-2)' }}>{LEDGER_LABEL[h.type] || h.type}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>{new Date(h.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span>
+                <span className="mono" style={{ fontWeight: 700, minWidth: 48, textAlign: 'right', color: h.points >= 0 ? 'var(--forest)' : 'var(--ink-3)' }}>{h.points >= 0 ? '+' : ''}{h.points}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

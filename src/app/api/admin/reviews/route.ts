@@ -1,6 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
+import { awardReviewPoints } from '@/lib/loyalty';
+
+// Resolve an email to an account id (loyalty is account-holders-only), scanning
+// the auth user list. Returns null for guests / unknown emails.
+async function userIdForEmail(sb: ReturnType<typeof createServiceClient>, email?: string | null): Promise<string | null> {
+  const target = (email || '').trim().toLowerCase();
+  if (!target) return null;
+  try {
+    const { data } = await sb.auth.admin.listUsers({ perPage: 1000 });
+    const match = (data?.users ?? []).find(u => (u.email || '').toLowerCase() === target);
+    return match?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'reviews')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -45,6 +60,18 @@ export async function PATCH(req: NextRequest) {
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Reward the reviewer with loyalty points the first time their review is
+    // approved — only if the review's email belongs to an account. Idempotent,
+    // best-effort (never fails the approval).
+    if (approved === true && data) {
+      try {
+        const r = data as { id: string; email?: string | null };
+        const uid = await userIdForEmail(supabase, r.email);
+        if (uid) await awardReviewPoints(supabase, uid, r.id);
+      } catch (e) { console.error('review points error:', e); }
+    }
+
     return NextResponse.json({ review: data });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';

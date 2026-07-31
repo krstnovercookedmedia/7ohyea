@@ -154,9 +154,10 @@ export default function CartPage() {
   const [promoApplied, setPromoApplied] = useState<PromoApplied | null>(null);
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
-  const [loyalty, setLoyalty] = useState<{ enabled: boolean; redeemRate: number; balance: number; signedIn: boolean }>({ enabled: false, redeemRate: 0.05, balance: 0, signedIn: false });
+  const [loyalty, setLoyalty] = useState<{ enabled: boolean; redeemRate: number; balance: number; signedIn: boolean; minRedeem: number; maxRedeemPct: number }>({ enabled: false, redeemRate: 0.05, balance: 0, signedIn: false, minRedeem: 0, maxRedeemPct: 100 });
   const [pointsInput, setPointsInput] = useState('');
   const [pointsApplied, setPointsApplied] = useState(0);
+  const [referralCode, setReferralCode] = useState('');
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState('');
   const [liveRates, setLiveRates] = useState<LiveRate[]>([]);
@@ -227,10 +228,28 @@ export default function CartPage() {
         });
         const d = await res.json();
         if (d?.enabled && d?.signedIn) {
-          setLoyalty({ enabled: true, redeemRate: d.redeemRate || 0.05, balance: d.balance || 0, signedIn: true });
+          setLoyalty({ enabled: true, redeemRate: d.redeemRate || 0.05, balance: d.balance || 0, signedIn: true, minRedeem: d.minRedeem || 0, maxRedeemPct: d.maxRedeemPct ?? 100 });
         }
       } catch {}
     });
+  }, []);
+
+  // Referral capture: a ?ref=CODE link (or a code saved from an earlier visit)
+  // prefills the referral field so the referrer gets credited when this order is
+  // paid. The buyer can still clear or change it.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const param = new URLSearchParams(window.location.search).get('ref');
+      if (param) {
+        const code = param.trim().toUpperCase().slice(0, 32);
+        setReferralCode(code);
+        localStorage.setItem('7oh_ref', code);
+      } else {
+        const saved = localStorage.getItem('7oh_ref');
+        if (saved) setReferralCode(saved);
+      }
+    } catch {}
   }, []);
 
   // Abandoned-checkout capture: once the customer is on the checkout step with a
@@ -312,21 +331,34 @@ export default function CartPage() {
   const shipping = selectedRate ? selectedRate.amount : (subtotal > 0 ? 12 : 0);
   const discount = promoApplied?.savings ?? 0;
   // Loyalty redemption: cap the points the shopper asked to use to their real
-  // balance and to what's left of the subtotal after the promo discount. The
-  // server re-quotes this authoritatively — this is just for an accurate preview.
+  // balance and to the redeemable share of the subtotal (maxRedeemPct) after the
+  // promo discount. The server re-quotes this authoritatively — this is just for
+  // an accurate preview.
+  const redeemableSubtotal = Math.max(0, subtotal - discount) * (loyalty.maxRedeemPct / 100);
   const maxRedeemablePoints = loyalty.enabled
-    ? Math.min(loyalty.balance, Math.floor(Math.max(0, subtotal - discount) / loyalty.redeemRate))
+    ? Math.min(loyalty.balance, Math.floor(redeemableSubtotal / loyalty.redeemRate))
     : 0;
   const effectivePoints = Math.max(0, Math.min(pointsApplied, maxRedeemablePoints));
   const pointsDiscount = loyalty.enabled ? Math.round(effectivePoints * loyalty.redeemRate * 100) / 100 : 0;
+  // Points this order will earn once paid (1 pt/$1 net product spend, before any
+  // VIP multiplier — shown to signed-in shoppers as encouragement).
+  const pointsToEarn = loyalty.enabled && loyalty.signedIn
+    ? Math.max(0, Math.floor(subtotal - discount - pointsDiscount))
+    : 0;
   // Prices shown site-wide are tax-exclusive; tax is only calculated and
   // added once the customer is on the checkout step (province is known).
   const taxInfo = calcTax(Math.max(0, subtotal - discount - pointsDiscount) + shipping, form.province);
   const tax = step === 'checkout' ? taxInfo.amount : 0;
   const total = subtotal + shipping - discount - pointsDiscount + tax;
 
+  const [pointsError, setPointsError] = useState('');
   const applyPoints = () => {
     const n = Math.floor(Number(pointsInput) || 0);
+    if (n > 0 && loyalty.minRedeem > 0 && n < loyalty.minRedeem) {
+      setPointsError(`Redeem at least ${loyalty.minRedeem} points.`);
+      return;
+    }
+    setPointsError('');
     setPointsApplied(n > 0 ? n : 0);
   };
 
@@ -396,6 +428,7 @@ export default function CartPage() {
           discount_code: promoApplied?.code,
           discount_amount: discount,
           points_redeem: effectivePoints,
+          referral_code: referralCode.trim() || undefined,
           payment_method: form.paymentMethod,
           token,
         }),
@@ -403,6 +436,7 @@ export default function CartPage() {
       const data = await res.json();
       if (data.order) {
         clearCart();
+        try { localStorage.removeItem('7oh_ref'); } catch {}
         const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod };
         // Persist so the payment instructions survive leaving/returning.
         try {
@@ -858,12 +892,27 @@ export default function CartPage() {
                       inputMode="numeric"
                       style={{ flex: 1, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none' }}
                     />
-                    <button className="btn btn-ghost btn-sm" onClick={() => { setPointsInput(String(maxRedeemablePoints)); setPointsApplied(maxRedeemablePoints); }} disabled={maxRedeemablePoints <= 0} style={{ flexShrink: 0, fontSize: 13 }}>Max</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => { setPointsInput(String(maxRedeemablePoints)); setPointsApplied(maxRedeemablePoints); setPointsError(''); }} disabled={maxRedeemablePoints <= 0} style={{ flexShrink: 0, fontSize: 13 }}>Max</button>
                     <button className="btn btn-ghost btn-sm" onClick={applyPoints} disabled={!pointsInput.trim()} style={{ flexShrink: 0, fontSize: 13 }}>Apply</button>
                   </div>
+                  {pointsError
+                    ? <p style={{ fontSize: 12, color: 'var(--warn)', marginTop: 4 }}>{pointsError}</p>
+                    : loyalty.minRedeem > 0 && <p style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 4 }}>Minimum {loyalty.minRedeem} points per order.</p>}
                 </div>
               )
             )}
+
+            {/* Referral code — credits the friend who referred you once this
+                order is paid. Prefilled from a ?ref= link when present. */}
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Referral code <span style={{ color: 'var(--ink-4)' }}>· optional</span></label>
+              <input
+                value={referralCode}
+                onChange={e => setReferralCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                placeholder="Friend's code"
+                style={{ width: '100%', padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none', textTransform: 'uppercase' }}
+              />
+            </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
               <span style={{ color: 'var(--ink-3)' }}>Subtotal</span>
@@ -901,6 +950,12 @@ export default function CartPage() {
               <span>Total</span>
               <span className="display">${total.toFixed(2)} CAD</span>
             </div>
+            {pointsToEarn > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 12.5, color: 'var(--forest)', fontWeight: 600 }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span>You&apos;ll earn {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'} on this order</span>
+              </div>
+            )}
             <p style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 12, lineHeight: 1.55 }}>
               By ordering you confirm these materials are for research use only and legal to possess where you are.
             </p>

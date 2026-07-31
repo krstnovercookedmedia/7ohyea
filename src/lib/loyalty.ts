@@ -2,32 +2,70 @@ import { SupabaseClient } from '@supabase/supabase-js';
 
 // Loyalty points — earn 1 point per $1 of net product spend (only once an order
 // is actually paid), redeem at an admin-configurable dollar-per-point rate.
+// Round 2 adds: refund/cancel clawback, signup / review / referral bonuses,
+// redemption guardrails (minimum + max % of order), and VIP earn multipliers.
 // Account holders only. Every function here takes a *service-role* client so it
 // can read the ledger and site_content past RLS; nothing here trusts the client.
 
+export interface LoyaltyTier { threshold: number; mult: number }
+
 export interface LoyaltyConfig {
   enabled: boolean;
-  redeemRate: number; // dollars per point (e.g. 0.05 = 5¢ per point)
+  redeemRate: number;    // dollars per point (e.g. 0.05 = 5¢ per point)
+  signupBonus: number;   // points granted on account creation
+  reviewPoints: number;  // points granted when a review is approved
+  referralPoints: number;// points granted to a referrer on a referee's 1st paid order
+  minRedeem: number;     // fewest points redeemable at once (0 = no minimum)
+  maxRedeemPct: number;  // max % of an order points may cover (100 = uncapped)
+  tiers: LoyaltyTier[];  // VIP earn multipliers, highest threshold first
 }
 
 const DEFAULT_RATE = 0.05;
 
-// Read the admin-configurable settings from site_content. Falls back to the
-// defaults (enabled, 5¢/point) if the rows are missing or malformed, so the
-// feature degrades gracefully rather than breaking checkout.
+function num(v: string | undefined, fallback: number): number {
+  const n = parseFloat(String(v ?? ''));
+  return Number.isFinite(n) ? n : fallback;
+}
+
+// Read the admin-configurable settings from site_content. Falls back to sane
+// defaults if rows are missing or malformed, so the feature degrades gracefully
+// rather than breaking checkout.
 export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfig> {
   try {
     const { data } = await sb
       .from('site_content')
       .select('key,value')
-      .in('key', ['loyalty_enabled', 'loyalty_redeem_rate']);
+      .in('key', [
+        'loyalty_enabled', 'loyalty_redeem_rate', 'loyalty_signup_bonus',
+        'loyalty_review_points', 'loyalty_referral_points', 'loyalty_min_redeem',
+        'loyalty_max_redeem_pct', 'loyalty_tier2_threshold', 'loyalty_tier2_mult',
+        'loyalty_tier3_threshold', 'loyalty_tier3_mult',
+      ]);
     const map: Record<string, string> = {};
     for (const row of data || []) map[row.key] = row.value;
-    const enabled = (map.loyalty_enabled ?? '1').trim() === '1';
-    const rate = parseFloat(map.loyalty_redeem_rate ?? String(DEFAULT_RATE));
-    return { enabled, redeemRate: Number.isFinite(rate) && rate > 0 ? rate : DEFAULT_RATE };
+
+    const rate = num(map.loyalty_redeem_rate, DEFAULT_RATE);
+    // Tiers, sorted highest-threshold-first so the first match wins.
+    const tiers: LoyaltyTier[] = [
+      { threshold: Math.max(0, num(map.loyalty_tier3_threshold, 1500)), mult: Math.max(1, num(map.loyalty_tier3_mult, 1.5)) },
+      { threshold: Math.max(0, num(map.loyalty_tier2_threshold, 500)),  mult: Math.max(1, num(map.loyalty_tier2_mult, 1.25)) },
+    ].filter(t => t.threshold > 0).sort((a, b) => b.threshold - a.threshold);
+
+    return {
+      enabled: (map.loyalty_enabled ?? '1').trim() === '1',
+      redeemRate: rate > 0 ? rate : DEFAULT_RATE,
+      signupBonus: Math.max(0, Math.floor(num(map.loyalty_signup_bonus, 100))),
+      reviewPoints: Math.max(0, Math.floor(num(map.loyalty_review_points, 50))),
+      referralPoints: Math.max(0, Math.floor(num(map.loyalty_referral_points, 200))),
+      minRedeem: Math.max(0, Math.floor(num(map.loyalty_min_redeem, 0))),
+      maxRedeemPct: Math.min(100, Math.max(0, num(map.loyalty_max_redeem_pct, 100))),
+      tiers,
+    };
   } catch {
-    return { enabled: true, redeemRate: DEFAULT_RATE };
+    return {
+      enabled: true, redeemRate: DEFAULT_RATE, signupBonus: 100, reviewPoints: 50,
+      referralPoints: 200, minRedeem: 0, maxRedeemPct: 100, tiers: [],
+    };
   }
 }
 
@@ -49,15 +87,35 @@ export async function getPointsBalance(sb: SupabaseClient, userId: string): Prom
   return (data || []).reduce((sum, row) => sum + (Number(row.points) || 0), 0);
 }
 
+// Lifetime paid *product* spend for an account (excludes shipping/tax and any
+// points/promo discounts) — this is what drives the VIP tier.
+export async function getLifetimeSpend(sb: SupabaseClient, userId: string): Promise<number> {
+  const { data } = await sb
+    .from('orders')
+    .select('subtotal, discount_amount, points_discount, payment_status')
+    .eq('user_id', userId)
+    .eq('payment_status', 'paid');
+  return (data || []).reduce((sum, o) => {
+    const net = (Number(o.subtotal) || 0) - (Number(o.discount_amount) || 0) - (Number(o.points_discount) || 0);
+    return sum + Math.max(0, net);
+  }, 0);
+}
+
+// The earn multiplier for a given lifetime spend (1 if no tier reached).
+export function tierMultiplier(spend: number, cfg: LoyaltyConfig): number {
+  for (const t of cfg.tiers) if (spend >= t.threshold) return t.mult;
+  return 1;
+}
+
 export interface RedemptionQuote {
   points: number;   // whole points actually redeemable
   discount: number; // dollar value of those points
 }
 
 // Turn a *requested* number of points into a safe, applied redemption. The
-// requested amount is capped to (a) the account's real balance and (b) how many
-// points it would take to cover the remaining product subtotal — you can never
-// redeem more than you have, or discount more than the order is worth.
+// requested amount is capped to (a) the account's real balance, (b) the max % of
+// the order points may cover, and (c) how many points it would take to cover the
+// remaining product subtotal. A request below the configured minimum is refused.
 export async function quoteRedemption(
   sb: SupabaseClient,
   userId: string | null,
@@ -70,13 +128,15 @@ export async function quoteRedemption(
 
   const cfg = config ?? await getLoyaltyConfig(sb);
   if (!cfg.enabled || cfg.redeemRate <= 0) return { points: 0, discount: 0 };
+  if (cfg.minRedeem > 0 && req < cfg.minRedeem) return { points: 0, discount: 0 };
 
   const balance = await getPointsBalance(sb, userId);
   let points = Math.min(req, balance);
   if (points <= 0) return { points: 0, discount: 0 };
 
-  // Don't let the discount exceed the product subtotal.
-  const maxBySubtotal = Math.floor(Math.max(0, subtotal) / cfg.redeemRate);
+  // Cap the discount to the allowed share of the order, then to the subtotal.
+  const redeemableSubtotal = Math.max(0, subtotal) * (cfg.maxRedeemPct / 100);
+  const maxBySubtotal = Math.floor(redeemableSubtotal / cfg.redeemRate);
   points = Math.min(points, maxBySubtotal);
   if (points <= 0) return { points: 0, discount: 0 };
 
@@ -87,22 +147,28 @@ export async function quoteRedemption(
 export interface AwardableOrder {
   id: string;
   user_id?: string | null;
+  email?: string | null;
   subtotal?: number | null;
   discount_amount?: number | null;
   points_discount?: number | null;
   points_redeemed?: number | null;
+  referral_code?: string | null;
 }
 
 // Write the ledger entries for a *paid* order: one 'redeem' row for any points
-// spent, one 'earn' row for 1 point per $1 of net product spend (subtotal minus
-// both the promo and points discounts). Idempotent — the unique (order_id, type)
-// index means calling this twice for the same order is a no-op.
+// spent, one 'earn' row for (net product spend × the account's tier multiplier).
+// Idempotent — the unique (order_id, type) index means calling this twice for the
+// same order is a no-op. If the order was previously reversed (refunded then
+// re-paid), the reversal is cleared first so the original award stands again.
 export async function awardOrderPoints(sb: SupabaseClient, order: AwardableOrder): Promise<void> {
   const userId = order.user_id;
   if (!userId) return; // guests don't earn or redeem
 
   const cfg = await getLoyaltyConfig(sb);
   if (!cfg.enabled) return;
+
+  // Un-reverse: a refunded-then-re-paid order should keep its original points.
+  await sb.from('loyalty_points').delete().eq('order_id', order.id).eq('type', 'reverse');
 
   // Record the redemption (points the customer spent on this order).
   const redeemed = Math.max(0, Math.floor(Number(order.points_redeemed) || 0));
@@ -113,15 +179,150 @@ export async function awardOrderPoints(sb: SupabaseClient, order: AwardableOrder
     );
   }
 
-  // Earn on what was actually paid toward product (excludes shipping and tax).
+  // Earn on what was actually paid toward product (excludes shipping and tax),
+  // multiplied by the account's VIP tier (based on spend *before* this order).
   const netSpend = Math.max(
     0,
     Math.floor((Number(order.subtotal) || 0) - (Number(order.discount_amount) || 0) - (Number(order.points_discount) || 0)),
   );
   if (netSpend > 0) {
-    await sb.from('loyalty_points').upsert(
-      { user_id: userId, order_id: order.id, type: 'earn', points: netSpend },
-      { onConflict: 'order_id,type', ignoreDuplicates: true },
-    );
+    const priorSpend = Math.max(0, await getLifetimeSpend(sb, userId) - netSpend);
+    const mult = tierMultiplier(priorSpend, cfg);
+    const earned = Math.floor(netSpend * mult);
+    if (earned > 0) {
+      await sb.from('loyalty_points').upsert(
+        { user_id: userId, order_id: order.id, type: 'earn', points: earned },
+        { onConflict: 'order_id,type', ignoreDuplicates: true },
+      );
+    }
   }
+
+  // Credit the referrer, if this order used a valid referral code and it's the
+  // referee's first paid order. Best-effort — never block the award on it.
+  try { await awardReferral(sb, order, cfg); } catch (e) { console.error('referral award error:', e); }
+}
+
+// Reverse every earn/redeem the order produced when it's refunded or cancelled:
+// one 'reverse' row that exactly negates the net points the order applied, so the
+// customer keeps neither the points they earned nor the points they redeemed.
+// Idempotent via the unique (order_id, type) index.
+export async function reverseOrderPoints(sb: SupabaseClient, orderId: string): Promise<void> {
+  const { data } = await sb
+    .from('loyalty_points')
+    .select('user_id, points')
+    .eq('order_id', orderId)
+    .in('type', ['earn', 'redeem']);
+  const rows = data || [];
+  if (rows.length === 0) return;
+
+  const userId = rows[0].user_id as string;
+  const net = rows.reduce((s, r) => s + (Number(r.points) || 0), 0);
+  if (net === 0) return;
+
+  await sb.from('loyalty_points').upsert(
+    { user_id: userId, order_id: orderId, type: 'reverse', points: -net },
+    { onConflict: 'order_id,type', ignoreDuplicates: true },
+  );
+}
+
+// Grant the one-time signup bonus. Idempotent via ref='signup'.
+export async function awardSignupBonus(sb: SupabaseClient, userId: string): Promise<void> {
+  const cfg = await getLoyaltyConfig(sb);
+  if (!cfg.enabled || cfg.signupBonus <= 0) return;
+  await sb.from('loyalty_points').upsert(
+    { user_id: userId, type: 'signup', ref: 'signup', points: cfg.signupBonus },
+    { onConflict: 'user_id,ref', ignoreDuplicates: true },
+  );
+}
+
+// Grant review points for an approved review. Idempotent via ref='review:<id>'.
+export async function awardReviewPoints(sb: SupabaseClient, userId: string, reviewId: string): Promise<void> {
+  const cfg = await getLoyaltyConfig(sb);
+  if (!cfg.enabled || cfg.reviewPoints <= 0) return;
+  await sb.from('loyalty_points').upsert(
+    { user_id: userId, type: 'review', ref: `review:${reviewId}`, points: cfg.reviewPoints },
+    { onConflict: 'user_id,ref', ignoreDuplicates: true },
+  );
+}
+
+// Credit the referrer for a paid, referred order. Guards: the code must resolve
+// to a real account, that account can't be the buyer (no self-referral), and the
+// order must be the referee's first paid order (rewards acquisition, not repeat
+// buys). Idempotent via ref='referral:<orderId>'.
+export async function awardReferral(sb: SupabaseClient, order: AwardableOrder, config?: LoyaltyConfig): Promise<void> {
+  const code = (order.referral_code || '').trim().toUpperCase();
+  if (!code) return;
+
+  const cfg = config ?? await getLoyaltyConfig(sb);
+  if (!cfg.enabled || cfg.referralPoints <= 0) return;
+
+  const { data: ref } = await sb
+    .from('loyalty_referral_codes')
+    .select('user_id')
+    .eq('code', code)
+    .maybeSingle();
+  const referrerId = ref?.user_id as string | undefined;
+  if (!referrerId) return;
+
+  // No self-referral (by account or by email).
+  if (referrerId === order.user_id) return;
+  const email = (order.email || '').trim().toLowerCase();
+  if (email) {
+    const { data: refUser } = await sb.auth.admin.getUserById(referrerId);
+    if ((refUser?.user?.email || '').toLowerCase() === email) return;
+  }
+
+  // First paid order for this buyer only (by email — the referee needn't have an
+  // account). If there's an earlier paid order, this isn't an acquisition.
+  if (email) {
+    const { data: prior } = await sb
+      .from('orders')
+      .select('id, created_at')
+      .eq('payment_status', 'paid')
+      .ilike('email', email)
+      .neq('id', order.id)
+      .limit(1);
+    if (prior && prior.length > 0) return;
+  }
+
+  await sb.from('loyalty_points').upsert(
+    { user_id: referrerId, order_id: order.id, type: 'referral', ref: `referral:${order.id}`, points: cfg.referralPoints },
+    { onConflict: 'user_id,ref', ignoreDuplicates: true },
+  );
+}
+
+// Get-or-create a stable, shareable referral code for an account.
+export async function getOrCreateReferralCode(sb: SupabaseClient, userId: string): Promise<string> {
+  const { data: existing } = await sb
+    .from('loyalty_referral_codes')
+    .select('code')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (existing?.code) return existing.code as string;
+
+  // Derive a short, readable code and retry on the rare collision.
+  for (let i = 0; i < 5; i++) {
+    const code = referralCodeFor(userId, i);
+    const { error } = await sb
+      .from('loyalty_referral_codes')
+      .insert({ code, user_id: userId });
+    if (!error) return code;
+    // Someone else may have created this user's row concurrently — re-read.
+    const { data: again } = await sb
+      .from('loyalty_referral_codes')
+      .select('code')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (again?.code) return again.code as string;
+  }
+  // Last resort: a random code (still stored so it's stable thereafter).
+  const fallback = 'REF' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  await sb.from('loyalty_referral_codes').insert({ code: fallback, user_id: userId });
+  return fallback;
+}
+
+function referralCodeFor(userId: string, salt: number): string {
+  const base = userId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const chunk = base.slice(salt * 2, salt * 2 + 6) || base.slice(0, 6);
+  return ('7OH' + chunk).slice(0, 10);
 }

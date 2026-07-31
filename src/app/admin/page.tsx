@@ -1355,8 +1355,17 @@ const CONTENT_LABELS: Record<string, string> = {
   about_body_1:  'About page — first paragraph',
   about_body_2:  'About page — second paragraph',
   about_body_3:  'About page — third paragraph',
-  loyalty_enabled:     'Loyalty points — turn on/off (1 = on, 0 = off)',
-  loyalty_redeem_rate: 'Loyalty points — dollar value per point (e.g. 0.05 = 5¢ each)',
+  loyalty_enabled:      'Loyalty points — turn on/off (1 = on, 0 = off)',
+  loyalty_redeem_rate:  'Loyalty points — dollar value per point (e.g. 0.05 = 5¢ each)',
+  loyalty_signup_bonus: 'Loyalty points — bonus for creating an account (points)',
+  loyalty_review_points:'Loyalty points — reward for an approved review (points)',
+  loyalty_referral_points: 'Loyalty points — reward to referrer on a referral’s first paid order (points)',
+  loyalty_min_redeem:   'Loyalty points — fewest points redeemable per order (0 = no minimum)',
+  loyalty_max_redeem_pct: 'Loyalty points — max % of an order points can cover (100 = no cap)',
+  loyalty_tier2_threshold: 'VIP tier 2 — lifetime spend to unlock, in dollars',
+  loyalty_tier2_mult:   'VIP tier 2 — earn multiplier (e.g. 1.25 = 25% more points)',
+  loyalty_tier3_threshold: 'VIP tier 3 — lifetime spend to unlock, in dollars',
+  loyalty_tier3_mult:   'VIP tier 3 — earn multiplier (e.g. 1.5 = 50% more points)',
 };
 
 function ContentSection() {
@@ -1582,8 +1591,11 @@ interface Customer {
   orders: Array<{ id: string; order_number: string; total: number; payment_status: string; fulfillment_status: string; created_at: string }>;
 }
 
+interface LoyaltySummary { enabled: boolean; redeemRate: number; outstandingPoints: number; liability: number }
+
 function CustomersSection() {
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loyaltySummary, setLoyaltySummary] = useState<LoyaltySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -1597,6 +1609,7 @@ function CustomersSection() {
       const res = await aFetch('/api/admin/customers');
       const d = await res.json();
       if (d.customers) setCustomers(d.customers); else setError('Could not load customers.');
+      if (d.loyaltySummary) setLoyaltySummary(d.loyaltySummary);
     } catch { setError('Network error.'); }
     setLoading(false);
   }, []);
@@ -1626,6 +1639,10 @@ function CustomersSection() {
           { label: 'Total revenue',        value: `$${totalRevenue.toFixed(2)}` },
           { label: 'Avg order value',      value: (() => { const total = customers.reduce((s, c) => s + c.orderCount, 0); return total ? `$${(totalRevenue / total).toFixed(2)}` : '—'; })() },
           { label: 'Repeat buyers',        value: customers.filter(c => c.orderCount > 1).length },
+          ...(loyaltySummary?.enabled ? [{
+            label: 'Points liability',
+            value: `$${loyaltySummary.liability.toFixed(2)}`,
+          }] : []),
         ].map((s, i) => (
           <div key={i} className="card" style={{ padding: '18px 22px' }}>
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>{s.label}</div>
