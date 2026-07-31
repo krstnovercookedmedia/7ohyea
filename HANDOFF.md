@@ -17,7 +17,7 @@ logo, product data, images, and one config file.
 - **Data/auth:** Supabase (Postgres + auth)
 - **Payments:** every method places the order first, then pays — **card via a
   Square hosted link** (`/pay`), **Interac e-Transfer**, or **crypto** (USDC).
-  Stripe was dropped; its routes remain in the tree but are dormant/unused.
+  Stripe was removed entirely — no Stripe routes, packages, or env vars remain.
 - **Email:** Resend (order confirmations, admin notifications, loyalty emails)
 - **Hosting:** Vercel (production branch: `clean-main`)
 
@@ -44,8 +44,7 @@ src/
     api/               # server routes: orders, loyalty, reviews, welcome,
                        #   shipping-rates, content, discount, contact, admin/*,
                        #   cron/* (loyalty-expire, loyalty-winback, abandoned-cart,
-                       #   subscriber-digest). create-checkout + webhooks/stripe
-                       #   still exist but are dormant (Stripe dropped).
+                       #   subscriber-digest).
   components/          # Header, Footer, ProductCard, ShippingCountdown, AgeGate, ...
   lib/
     products.ts        # PRODUCT CATALOG + pack tiers + CATALOG_IDS (visibility)
@@ -86,7 +85,7 @@ every one of these** — never inherit the seller's keys.
 | `NEXT_PUBLIC_SITE_URL` | Absolute site URL (email links, redirects) | your domain |
 | `SHIPPO_API_KEY` | **Optional** — turns on live shipping rates + labels | Shippo → Settings → API (live token) |
 | `SHIP_FROM_*` | **Optional** — ship-from address for accurate rates (`SHIP_FROM_STREET/CITY/PROVINCE/POSTAL/PHONE/NAME`) | your warehouse address |
-| `STRIPE_*` | **Dormant** — only needed if Stripe is re-enabled | — |
+| `PAYMENT_LINK` | Square hosted payment link `/pay` redirects card customers to | Square → Payment links |
 
 > If a payment/email variable is unset, that feature degrades gracefully
 > (e.g. `/pay` redirects to `/contact` instead of erroring; no Shippo key → the
@@ -107,8 +106,9 @@ Do these in order on completion of a sale:
    Migrate data (products/orders/reviews) via CSV export/import if the sale
    includes it.
 4. **Square** — the buyer creates **their own** Square account and hosted
-   payment link, then sets `PAYMENT_LINK` to it. (If re-enabling Stripe instead,
-   connect a Stripe account and recreate the `/api/webhooks/stripe` endpoint.)
+   payment link, then sets `PAYMENT_LINK` to it. Nothing else to wire up: there's
+   no processor API key or webhook, and card orders are confirmed manually in
+   `/admin` the same way e-Transfers are.
 5. **Resend** — buyer verifies their own sending domain, sets `RESEND_*`.
 6. **Rotate ALL secrets** — new `ADMIN_PASSWORD`, new `CRON_SECRET`, new keys
    everywhere. Assume the seller still knows the old ones.
@@ -147,7 +147,6 @@ src/app/account/page.tsx
 src/app/account/orders/[id]/page.tsx
 src/app/api/orders/route.ts          (confirmation email HTML + ADMIN_EMAIL fallback)
 src/app/api/contact/route.ts         (ADMIN_EMAIL fallback)
-src/app/api/webhooks/stripe/route.ts (email HTML + ADMIN_EMAIL fallback)
 src/components/Footer.tsx            (social handles)
 ```
 

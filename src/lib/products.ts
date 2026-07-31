@@ -246,9 +246,9 @@ export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'le
 
 // ── Multi-pack pricing ───────────────────────────────────────────────
 // Bulk-discount tiers applied to tablet products, shown as clickable blocks
-// (no dropdowns). Server-authoritative: BOTH the cart total and the Stripe
-// checkout line items are computed from packPrice(), so customers can never
-// be charged a client-forged amount.
+// (no dropdowns). Server-authoritative: the order total is recomputed from
+// packPrice() when the order is created, so customers can never be charged a
+// client-forged amount.
 export interface PackTier { qty: number; label: string; off: number; }
 
 export const PACK_TIERS: PackTier[] = [

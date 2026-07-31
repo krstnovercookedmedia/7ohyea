@@ -2,9 +2,10 @@
 
 ## Services you need to create (all free tiers work)
 1. Supabase (database)
-2. Stripe (payments)
-3. Vercel (hosting)
-4. GitHub (code)
+2. Square (card payments)
+3. Resend (transactional email)
+4. Vercel (hosting)
+5. GitHub (code)
 
 ## Step 1: Supabase
 1. Go to supabase.com, create a free account
@@ -15,15 +16,17 @@
 6. Copy "service_role" key → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — never commit)
 7. Go to SQL Editor → click "+ New query" → paste the contents of `supabase/schema.sql` → Run
 
-## Step 2: Stripe
-1. Go to stripe.com, create a free account
-2. Go to Developers → API Keys
-3. Copy "Publishable key" → `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
-4. Copy "Secret key" → `STRIPE_SECRET_KEY`
-5. Webhooks: go to Developers → Webhooks → "Add endpoint"
-   - URL: `https://your-site.vercel.app/api/webhooks/stripe`
-   - Events to listen for: `checkout.session.completed`
-   - Copy "Signing secret" → `STRIPE_WEBHOOK_SECRET`
+## Step 2: Square (card payments)
+There is no API key or webhook to set up — card payment is a hosted link, and the
+order is already saved on our side before the customer is sent to pay.
+1. Go to squareup.com and create an account
+2. Create a **payment link** (Online → Payment links). Let the customer enter the
+   amount; they'll type the order total shown on their order screen
+3. Copy the link (looks like `https://square.link/u/...`) → `PAYMENT_LINK`
+4. Note the business name on the link — it's what shows on the customer's card
+   statement (currently "Ember Peaks Inc.")
+5. Optional: if you set a post-payment redirect in Square, point it at
+   `https://your-site.vercel.app/checkout/success`
 
 ## Step 3: Local development
 1. Copy `.env.local.example` to `.env.local`
@@ -51,10 +54,11 @@
 - Customer is shown: send $X to 7ohyea@gmail.com, use order number as reference
 - You mark the order as paid in `/admin` once transfer arrives
 
-### Credit / Debit card (via Stripe)
-- Customer is redirected to Stripe hosted checkout
-- On success, webhook fires → order saved with `payment_status: 'paid'`
-- Customer sees confirmation at `/checkout/success`
+### Credit / debit card (via Square)
+- Order is created in Supabase with `payment_status: 'pending'` first
+- Customer is sent to `/pay`, which redirects to the Square hosted link
+- There is no webhook: you mark the order paid in `/admin` once Square shows the
+  payment (same manual confirmation step as e-Transfer)
 
 ## Customizing
 - Products: edit `src/lib/products.ts`

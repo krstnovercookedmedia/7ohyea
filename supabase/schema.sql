@@ -14,9 +14,12 @@ CREATE TABLE IF NOT EXISTS public.orders (
   subtotal NUMERIC(10,2) NOT NULL,
   shipping NUMERIC(10,2) DEFAULT 0,
   total NUMERIC(10,2) NOT NULL,
-  payment_method TEXT NOT NULL CHECK (payment_method IN ('stripe', 'etransfer', 'debit')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('card', 'etransfer', 'crypto')),
   payment_status TEXT DEFAULT 'pending' CHECK (payment_status IN ('pending', 'paid', 'failed', 'refunded')),
   fulfillment_status TEXT DEFAULT 'unfulfilled' CHECK (fulfillment_status IN ('unfulfilled', 'fulfilled', 'cancelled')),
+  -- Vestigial Stripe columns. Stripe is gone, but 2026_07_checkout_integrity.sql
+  -- builds a unique index on stripe_session_id, so a fresh install still needs
+  -- these to exist for the migration chain to apply cleanly.
   stripe_session_id TEXT,
   stripe_payment_intent TEXT,
   notes TEXT,

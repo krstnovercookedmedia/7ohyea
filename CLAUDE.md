@@ -38,18 +38,26 @@ prod HTTP endpoints from here. Verify instead via:
 - **Vercel MCP** `web_fetch_vercel_url` — GET pages / static bundles (read-only).
 Real end-to-end HTTP + email delivery must be confirmed by the owner on a device.
 
-## Payments (Stripe was dropped for Square)
+## Payments (Square; Stripe fully removed)
 - **Card:** the order is placed first, then the customer pays via a **Square**
   hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)
   or the fallback Square link. Card statement shows **"Ember Peaks Inc."**
 - **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
-- `payment_method` stored on orders is one of `card | etransfer | crypto`. The
-  DB check constraint `orders_payment_method_check` must allow these (it was
-  fixed in migration `2026_07_orders_payment_method_crypto_fix.sql` — the old one
-  only allowed stripe/etransfer/debit and silently blocked card+crypto orders).
-- The Stripe checkout route + webhook still exist but are **dormant/unused**.
+- `payment_method` stored on orders is one of `card | etransfer | crypto`, and the
+  DB check constraint `orders_payment_method_check` now allows exactly those three
+  (`2026_07_orders_drop_stripe_payment_method.sql`). History worth knowing: the
+  original constraint only allowed stripe/etransfer/debit and silently blocked
+  every card+crypto order until `2026_07_orders_payment_method_crypto_fix.sql`.
+- **Stripe is gone.** The checkout route, webhook, verify endpoint, `src/lib/stripe.ts`,
+  and both npm packages were deleted; `STRIPE_*` env vars are no longer read
+  anywhere. `orders.stripe_session_id` / `stripe_payment_intent` columns remain
+  (empty, harmless) since dropping columns is irreversible.
+- `/checkout/success` is kept as a plain "payment received" landing page even
+  though our own flow never links to it — an external processor's post-payment
+  redirect may still point there, and a 404 for someone who just paid is worse
+  than a spare page. Our flow shows payment instructions on `/cart` instead.
 
 ## Loyalty points (fully built — see src/lib/loyalty.ts)
 Account-holders only. All amounts are admin-configurable in `site_content`.
@@ -103,8 +111,9 @@ Mechanics:
 - Owner TODO: enable Supabase **leaked-password protection** (Auth settings).
 - A real test order `ORD-MS8USZQ1` exists in the DB (card flow test) — owner may
   want it removed so it doesn't count toward numbers.
-- `HANDOFF.md` still describes the old Stripe payment flow — update it before any
-  resale.
+- Purchase analytics (`funnel.purchase` in `src/lib/track.ts`) currently fires
+  nowhere — it only ever fired on the Stripe success page. The cart flow tracks
+  `begin_checkout` but never `purchase`, so the funnel has no conversion step.
 
 ## Attribution
 End commit messages with the Co-Authored-By trailer. Don't put internal model

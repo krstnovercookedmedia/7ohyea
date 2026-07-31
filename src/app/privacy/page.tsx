@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   const sections = [
     {
       title: '1. Information we collect',
-      body: `When you place an order, we collect your name, email address, and shipping address. We also collect payment information — this is processed directly by Stripe or Interac and we do not store card numbers. If you contact us, we retain the contents of that inquiry.
+      body: `When you place an order, we collect your name, email address, and shipping address. Payment itself happens outside our site — card payments are processed by Square, e-Transfers by your bank through Interac — so we never receive or store your card numbers. If you contact us, we retain the contents of that inquiry.
 
 We collect standard web analytics (page views, referrers, browser type) through our hosting provider. We do not use third-party advertising trackers.`,
     },
@@ -33,7 +33,7 @@ If you subscribe to our newsletter, your email is used only to send research-rel
     },
     {
       title: '6. Third-party services',
-      body: `We use Stripe for payment processing (their privacy policy governs your card data), Supabase for database storage, and Vercel for hosting. Each operates under their own privacy policies.`,
+      body: `We use Square for card payment processing (their privacy policy governs your card data), Interac e-Transfer via your own bank, Supabase for database storage, Resend for transactional email, and Vercel for hosting. Each operates under their own privacy policies.`,
     },
     {
       title: '7. Your rights',

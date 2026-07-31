@@ -1,39 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
-import { funnel } from '@/lib/track';
-import { Suspense } from 'react';
 
-function SuccessContent() {
-  const searchParams = useSearchParams();
-  const sessionId = searchParams.get('session_id');
+// Generic post-payment landing page. It used to verify a Stripe checkout session
+// via ?session_id=, but Stripe is gone — the order is created before payment now,
+// so there is nothing to verify here and no session to read an order number from.
+// The page is kept (rather than deleted) because an external processor's
+// "redirect after payment" setting may still point at this URL, and a 404 is a
+// bad thing for a customer who just paid to land on. The order number and
+// payment instructions live on /cart, which is where our own flow sends people.
+export default function CheckoutSuccessPage() {
   const clearCart = useCart(s => s.clearCart);
-  const [verified, setVerified] = useState(false);
-  const [orderNumber, setOrderNumber] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!sessionId) return;
-    clearCart();
-    // Verify with API
-    fetch(`/api/verify-checkout?session_id=${sessionId}`)
-      .then(r => r.json())
-      .then(data => {
-        setVerified(true);
-        if (data.orderNumber) {
-          setOrderNumber(data.orderNumber);
-          // Fire purchase once per session, so a page refresh doesn't double-count
-          const key = `tracked_${sessionId}`;
-          if (!sessionStorage.getItem(key)) {
-            funnel.purchase(data.orderNumber, data.total ?? 0);
-            sessionStorage.setItem(key, '1');
-          }
-        }
-      })
-      .catch(() => setVerified(true));
-  }, [sessionId, clearCart]);
+  // Belt-and-braces: the cart is already emptied when the order is placed, so
+  // this only matters for someone arriving here by an outside redirect.
+  useEffect(() => { clearCart(); }, [clearCart]);
 
   return (
     <div className="rise">
@@ -50,12 +33,6 @@ function SuccessContent() {
         </div>
 
         <h1 className="display" style={{ fontSize: 40, marginBottom: 14 }}>Payment received!</h1>
-
-        {orderNumber && (
-          <p className="mono" style={{ fontSize: 14, color: 'var(--forest)', marginBottom: 8, letterSpacing: '0.06em' }}>
-            Order {orderNumber}
-          </p>
-        )}
 
         <p style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--ink-2)', marginBottom: 32, maxWidth: 420, margin: '0 auto 32px' }}>
           Your order has been confirmed and paid. We&apos;ll process and ship it within 1–2 business days from British Columbia. A confirmation has been sent to your email.
@@ -86,17 +63,5 @@ function SuccessContent() {
         </div>
       </div>
     </div>
-  );
-}
-
-export default function CheckoutSuccessPage() {
-  return (
-    <Suspense fallback={
-      <div className="wrap" style={{ padding: '80px 32px', textAlign: 'center' }}>
-        <p style={{ color: 'var(--ink-3)' }}>Verifying your order…</p>
-      </div>
-    }>
-      <SuccessContent />
-    </Suspense>
   );
 }

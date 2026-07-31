@@ -110,14 +110,6 @@ export function getAttribution(): Attribution {
   }
 }
 
-/** Flatten to short string keys for Stripe metadata (values <500 chars). */
-export function attributionToMetadata(a: Attribution): Record<string, string> {
-  return {
-    attr_source: a.source,
-    attr_medium: a.medium,
-    ...(a.campaign ? { attr_campaign: a.campaign } : {}),
-    ...(a.referrer ? { attr_referrer: a.referrer } : {}),
-    ...(a.landing ? { attr_landing: a.landing } : {}),
-    ...(a.clickId ? { attr_click_id: a.clickId } : {}),
-  };
-}
+// attributionToMetadata() lived here to flatten attribution into Stripe checkout
+// metadata. It went out with Stripe — orders now store attribution directly (see
+// the `attribution` column written by /api/orders), so nothing needed it.
