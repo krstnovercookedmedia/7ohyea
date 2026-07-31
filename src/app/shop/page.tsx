@@ -142,9 +142,9 @@ export default function ShopPage() {
               <p style={{ marginBottom: 14 }}>Could not load products. Showing defaults.</p>
             </div>
           ) : list.length ? (
-            <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22, gridAutoFlow: 'dense' }}>
-              {list.map((p: Product, i: number) => (
-                <div key={p.id} className={i === 0 ? 'product-card-featured' : undefined}>
+            <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22 }}>
+              {list.map((p: Product) => (
+                <div key={p.id}>
                   <ProductCard p={p} href={`/product/${p.id}`} />
                 </div>
               ))}
