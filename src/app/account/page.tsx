@@ -276,6 +276,10 @@ function LoyaltyCard() {
           ))}
         </div>
       )}
+
+      <p style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 8, textAlign: 'center' }}>
+        Points expire after 12 months of account inactivity — any order keeps them.
+      </p>
     </div>
   );
 }
