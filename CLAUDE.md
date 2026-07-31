@@ -1,0 +1,104 @@
+# 7OHYEA — context for Claude Code sessions
+
+Read this first. It's the working context for continuing development on this
+storefront (for sale-transfer/ownership steps see `HANDOFF.md`; first-time
+service setup is in `SETUP.md`).
+
+## Stack
+- Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4
+- Supabase (Postgres + auth, RLS) — project id `gqyvpfdxczvzevughqkx` (ca-central-1)
+- Resend (transactional email)
+- Vercel hosting — GitHub repo `krstnsclsn/7ohyea`, Vercel project **7ohyea**
+- Zustand cart store
+
+## Workflow (IMPORTANT)
+- **Production branch is `clean-main`. Push straight to it — do NOT open PRs.**
+  Vercel auto-deploys `clean-main` to production on every push.
+- **`npm run build` must pass before every push.** No CI gate — the build is the gate.
+- Site config values (loyalty, page copy) live in the `site_content` table and
+  are editable from `/admin` → Page content. Changing them is a DB update, not a
+  deploy — they take effect immediately.
+- DB schema changes go in `supabase/migrations/` **and** must be applied to the
+  live database (via the Supabase MCP `apply_migration`). A committed migration
+  that wasn't applied will silently do nothing in prod.
+
+## Integrations a session needs
+Connect these to the Claude account before working:
+- **GitHub** — repo `krstnsclsn/7ohyea` (read/write).
+- **Supabase MCP** — project `gqyvpfdxczvzevughqkx` (apply_migration, execute_sql).
+- **Vercel MCP** — team `team_nfUQ2WqjGpL7g7xhF5AIX062`, project **7ohyea**
+  (list_deployments, web_fetch_vercel_url for verifying prod).
+
+## Sandbox constraint (how to verify prod)
+The dev sandbox **cannot make outbound requests to the live site**
+(`7ohyea.vercel.app` is blocked by egress policy — `curl` gets 403 at the proxy;
+do not try to route around it). So you cannot place a real checkout order or hit
+prod HTTP endpoints from here. Verify instead via:
+- **Supabase MCP** `execute_sql` — inspect/simulate against the live DB.
+- **Vercel MCP** `web_fetch_vercel_url` — GET pages / static bundles (read-only).
+Real end-to-end HTTP + email delivery must be confirmed by the owner on a device.
+
+## Payments (Stripe was dropped for Square)
+- **Card:** the order is placed first, then the customer pays via a **Square**
+  hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)
+  or the fallback Square link. Card statement shows **"Ember Peaks Inc."**
+- **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
+- **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
+  `src/app/cart/page.tsx`).
+- `payment_method` stored on orders is one of `card | etransfer | crypto`. The
+  DB check constraint `orders_payment_method_check` must allow these (it was
+  fixed in migration `2026_07_orders_payment_method_crypto_fix.sql` — the old one
+  only allowed stripe/etransfer/debit and silently blocked card+crypto orders).
+- The Stripe checkout route + webhook still exist but are **dormant/unused**.
+
+## Loyalty points (fully built — see src/lib/loyalty.ts)
+Account-holders only. All amounts are admin-configurable in `site_content`.
+**Current live config:**
+- `loyalty_enabled` = 1
+- `loyalty_earn_rate` = 0.1  → earn 1 point per $10 net product spend (excl. shipping/tax), on paid orders
+- `loyalty_redeem_rate` = 0.5 → each point = $0.50 off
+- `loyalty_max_redeem_pct` = 50 → points cover ≤ 50% of an order
+- `loyalty_min_redeem` = 0
+- `loyalty_signup_bonus` = 10 ($5) · `loyalty_referral_points` = 20 ($10) · `loyalty_review_points` = 5 ($2.50)
+- VIP tiers **disabled** (`loyalty_tier2_threshold` / `loyalty_tier3_threshold` = 0)
+
+Mechanics:
+- Ledger table `loyalty_points` (append-only; balance = sum(points)). Idempotency
+  via unique `(order_id, type)` and `(user_id, ref)` indexes.
+- Earn/redeem awarded when an order flips to `paid` (orders PATCH → `awardOrderPoints`).
+- **Refund/cancel clawback:** order → `refunded`/`cancelled` writes a `reverse`
+  row negating earned+redeemed points. Re-paying un-reverses.
+- **Signup bonus** in `/api/welcome`; **review reward** when a review is approved
+  in admin; **referral** credited on the referee's *first paid order* (no self-referral).
+- **Expiration:** `/api/cron/loyalty-expire` (daily) clears a balance after 12
+  months of inactivity, with a warning email ~30 days prior. `/api/cron/loyalty-winback`
+  (weekly) nudges inactive customers with a balance. Both use the `loyalty_notices`
+  table for dedup and require `CRON_SECRET`.
+- Migrations: `2026_07_loyalty_points.sql`, `_v2.sql`, `_v3.sql`.
+
+## Shipping
+- Flat $12 fallback. Live rates via **Shippo** (`src/lib/shipping.ts`) are built
+  but **OFF until `SHIPPO_API_KEY` + `SHIP_FROM_*` env vars are set** (see SETUP/
+  the Shippo section). ClickShip is half-built (needs their API docs).
+- Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-aware**:
+  after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
+
+## Product images
+- In `public/products/*.webp`. They were **normalized** to uniform 900×900,
+  pill trimmed of its drop-shadow and centered at ~92% (script: max per-channel
+  colour-difference threshold to exclude the grey shadow; light/yellow pills
+  handled). Tiles are square (`ProductCard` 1:1, `object-fit: contain`).
+- If you re-process images, detect the **pill, not its shadow** (a plain
+  white-difference bbox pulls in the shadow and shrinks/offsets the pill).
+
+## Open items / notes
+- **Shippo not connected yet** — owner will add keys later.
+- Owner TODO: enable Supabase **leaked-password protection** (Auth settings).
+- A real test order `ORD-MS8USZQ1` exists in the DB (card flow test) — owner may
+  want it removed so it doesn't count toward numbers.
+- `HANDOFF.md` still describes the old Stripe payment flow — update it before any
+  resale.
+
+## Attribution
+End commit messages with the Co-Authored-By trailer. Don't put internal model
+identifiers in commits/PRs. Be frugal with GitHub comments.
