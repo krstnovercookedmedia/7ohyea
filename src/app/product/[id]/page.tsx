@@ -84,6 +84,7 @@ export default function ProductPage() {
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number }>({ on: false, earnRate: 1 });
   const addItem = useCart(s => s.addItem);
+  const clearCart = useCart(s => s.clearCart);
   const router = useRouter();
 
   const [reviewsData, setReviewsData] = useState<ReviewsData | null>(null);
@@ -151,10 +152,12 @@ export default function ProductPage() {
     setTimeout(() => setAdded(false), 1400);
   };
 
-  // Buy it now: add to cart and jump straight into checkout (?checkout=1 tells
-  // the cart to skip to the shipping/payment step).
+  // Buy it now: an express purchase of *just this product*. Clear whatever's in
+  // the cart, add only this item, then jump straight into checkout (?checkout=1
+  // tells the cart to skip to the shipping/payment step).
   const handleBuyNow = () => {
     if (!inStock) return;
+    clearCart();
     addItem(p.id, qty, hasPacks ? pack : 1);
     funnel.addToCart(p.id, p.name, unitTotal, qty);
     router.push('/cart?checkout=1');
