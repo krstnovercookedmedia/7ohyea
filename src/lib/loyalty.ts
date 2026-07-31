@@ -197,7 +197,8 @@ export async function awardOrderPoints(sb: SupabaseClient, order: AwardableOrder
   if (!cfg.enabled) return;
 
   // Un-reverse: a refunded-then-re-paid order should keep its original points.
-  await sb.from('loyalty_points').delete().eq('order_id', order.id).eq('type', 'reverse');
+  // Clears the referrer's reversal too, so a re-paid order re-credits them.
+  await sb.from('loyalty_points').delete().eq('order_id', order.id).in('type', ['reverse', 'reverse_referral']);
 
   // Record the redemption (points the customer spent on this order).
   const redeemed = Math.max(0, Math.floor(Number(order.points_redeemed) || 0));
@@ -233,27 +234,49 @@ export async function awardOrderPoints(sb: SupabaseClient, order: AwardableOrder
   try { await awardReferral(sb, order, cfg); } catch (e) { console.error('referral award error:', e); }
 }
 
-// Reverse every earn/redeem the order produced when it's refunded or cancelled:
-// one 'reverse' row that exactly negates the net points the order applied, so the
-// customer keeps neither the points they earned nor the points they redeemed.
-// Idempotent via the unique (order_id, type) index.
+// Reverse everything the order awarded when it's refunded or cancelled, so no
+// one keeps points for a sale that didn't complete. Two rows, because the points
+// can belong to two different accounts:
+//   • 'reverse'          — negates the buyer's net earn/redeem,
+//   • 'reverse_referral' — negates any bonus paid to the *referrer*.
+// Both are idempotent via the unique (order_id, type) index, and both are
+// deleted again by awardOrderPoints if the order is later re-paid.
 export async function reverseOrderPoints(sb: SupabaseClient, orderId: string): Promise<void> {
   const { data } = await sb
     .from('loyalty_points')
-    .select('user_id, points')
+    .select('user_id, points, type')
     .eq('order_id', orderId)
-    .in('type', ['earn', 'redeem']);
+    .in('type', ['earn', 'redeem', 'referral']);
   const rows = data || [];
   if (rows.length === 0) return;
 
-  const userId = rows[0].user_id as string;
-  const net = rows.reduce((s, r) => s + (Number(r.points) || 0), 0);
-  if (net === 0) return;
+  const net = (of: string[]) => rows
+    .filter(r => of.includes(r.type as string))
+    .reduce((s, r) => s + (Number(r.points) || 0), 0);
 
-  await sb.from('loyalty_points').upsert(
-    { user_id: userId, order_id: orderId, type: 'reverse', points: -net },
-    { onConflict: 'order_id,type', ignoreDuplicates: true },
-  );
+  // Buyer side: the account that earned and/or spent points on this order.
+  const buyerRows = rows.filter(r => r.type !== 'referral');
+  const buyerNet = net(['earn', 'redeem']);
+  if (buyerRows.length > 0 && buyerNet !== 0) {
+    await sb.from('loyalty_points').upsert(
+      { user_id: buyerRows[0].user_id as string, order_id: orderId, type: 'reverse', points: -buyerNet },
+      { onConflict: 'order_id,type', ignoreDuplicates: true },
+    );
+  }
+
+  // Referrer side: a separate account, hence its own reversal row. The error is
+  // surfaced because 'reverse_referral' needs migration
+  // 2026_07_loyalty_referral_clawback.sql applied to the live DB — without it the
+  // type check rejects the row and the referrer would quietly keep the bonus.
+  const referralRows = rows.filter(r => r.type === 'referral');
+  const referralNet = net(['referral']);
+  if (referralRows.length > 0 && referralNet !== 0) {
+    const { error } = await sb.from('loyalty_points').upsert(
+      { user_id: referralRows[0].user_id as string, order_id: orderId, type: 'reverse_referral', points: -referralNet },
+      { onConflict: 'order_id,type', ignoreDuplicates: true },
+    );
+    if (error) console.error(`loyalty referral clawback failed for order ${orderId}:`, error.message);
+  }
 }
 
 // Grant the one-time signup bonus. Idempotent via ref='signup'.
@@ -305,11 +328,15 @@ export async function awardReferral(sb: SupabaseClient, order: AwardableOrder, c
 
   // First paid order for this buyer only (by email — the referee needn't have an
   // account). If there's an earlier paid order, this isn't an acquisition.
+  // 'refunded' counts: such an order definitely reached paid, and leaving it out
+  // would let a refund reset the guard, so the same buyer could keep coming back
+  // as a fresh "acquisition" under a new code. ('cancelled' is deliberately not
+  // counted — an order cancelled before payment shouldn't burn a real referral.)
   if (email) {
     const { data: prior } = await sb
       .from('orders')
       .select('id, created_at')
-      .eq('payment_status', 'paid')
+      .in('payment_status', ['paid', 'refunded'])
       .ilike('email', email)
       .neq('id', order.id)
       .limit(1);

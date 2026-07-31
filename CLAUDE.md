@@ -67,9 +67,16 @@ Mechanics:
   via unique `(order_id, type)` and `(user_id, ref)` indexes.
 - Earn/redeem awarded when an order flips to `paid` (orders PATCH → `awardOrderPoints`).
 - **Refund/cancel clawback:** order → `refunded`/`cancelled` writes a `reverse`
-  row negating earned+redeemed points. Re-paying un-reverses.
+  row negating the buyer's earned+redeemed points, **plus a `reverse_referral` row
+  negating any bonus paid to the referrer** (a separate account, so it needs its
+  own row — the `(order_id, type)` index allows only one row per type per order).
+  Re-paying un-reverses both.
 - **Signup bonus** in `/api/welcome`; **review reward** when a review is approved
   in admin; **referral** credited on the referee's *first paid order* (no self-referral).
+  "First paid order" counts prior orders in `paid` **or `refunded`** state — a
+  refunded order still reached paid, so refunding must not reset the guard and let
+  the same buyer re-qualify as a fresh acquisition under a new code.
+  Migration: `2026_07_loyalty_referral_clawback.sql`.
 - **Expiration:** `/api/cron/loyalty-expire` (daily) clears a balance after 12
   months of inactivity, with a warning email ~30 days prior. `/api/cron/loyalty-winback`
   (weekly) nudges inactive customers with a balance. Both use the `loyalty_notices`
@@ -92,6 +99,12 @@ Mechanics:
   white-difference bbox pulls in the shadow and shrinks/offsets the pill).
 
 ## Open items / notes
+- **⚠️ UNAPPLIED MIGRATION: `2026_07_loyalty_referral_clawback.sql`** — adds the
+  `reverse_referral` ledger type. It was committed from a session with no Supabase
+  MCP connected, so it is **not yet on the live DB**. Until it's applied via
+  `apply_migration`, refund/cancel can't claw back referral bonuses (the insert is
+  rejected by `loyalty_points_type_check` and logged as
+  `loyalty referral clawback failed…`). Apply it, then delete this note.
 - **Shippo not connected yet** — owner will add keys later.
 - Owner TODO: enable Supabase **leaked-password protection** (Auth settings).
 - A real test order `ORD-MS8USZQ1` exists in the DB (card flow test) — owner may
