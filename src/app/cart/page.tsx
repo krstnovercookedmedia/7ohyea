@@ -491,9 +491,12 @@ export default function CartPage() {
             <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 10 }}>
               You&apos;ll be taken to a secure payment page — enter <strong>${etransferOrder.total.toFixed(2)} CAD</strong> as the amount and complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
             </p>
-            <p style={{ fontSize: 12.5, color: 'var(--ink-4)', lineHeight: 1.5, marginBottom: 16 }}>
-              Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> — that&apos;s expected.
-            </p>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 16, padding: '11px 13px', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 'var(--r-sm)' }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span>Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> — that&apos;s expected.</span>
+            </div>
             <a href="/pay" target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-block" style={{ textAlign: 'center' }}>
               Pay ${etransferOrder.total.toFixed(2)} by card →
             </a>
