@@ -454,8 +454,15 @@ export default function CartPage() {
     }
   };
 
-  // E-Transfer success
+  // Order-placed screen: show the payment instructions for the method the
+  // customer chose. All three appear only in the ?preview=pay demo, or for a
+  // legacy order that has no stored method.
   if (etransferOrder) {
+    const isPreview = etransferOrder.orderNumber === 'ORD-PREVIEW';
+    const showAll = isPreview || !etransferOrder.method;
+    const showCard = showAll || etransferOrder.method === 'card';
+    const showEtransfer = showAll || etransferOrder.method === 'etransfer';
+    const showCrypto = showAll || etransferOrder.method === 'crypto';
     return (
       <div className="rise">
         <div className="wrap" style={{ padding: '64px 32px', maxWidth: 640 }}>
@@ -465,16 +472,20 @@ export default function CartPage() {
                 <path d="M20 6L9 17l-5-5"/>
               </svg>
             </div>
-            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>Order confirmed — choose how to pay</h1>
+            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>{showAll ? 'Order confirmed — choose how to pay' : 'Order confirmed'}</h1>
             <p style={{ fontSize: 15, color: 'var(--ink-3)' }}>
               {etransferOrder.orderNumber} · Confirmation sent to {etransferOrder.email}
             </p>
+            {!showAll && (
+              <p style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 6 }}>Complete your payment below to finish.</p>
+            )}
           </div>
 
-          {/* Option 1 — pay by card (branded redirect hides the processor origin) */}
+          {/* Pay by card (branded redirect hides the processor origin) */}
+          {showCard && (
           <div className="card" style={{ padding: 24, marginBottom: 16, border: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700 }}>Option 1 · Fastest</span>
+              <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700 }}>{showAll ? 'Option 1 · Fastest' : 'Card payment'}</span>
             </div>
             <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by credit card</h2>
             <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 10 }}>
@@ -487,9 +498,11 @@ export default function CartPage() {
               Pay ${etransferOrder.total.toFixed(2)} by card →
             </a>
           </div>
+          )}
 
+          {showEtransfer && (
           <div className="card" style={{ padding: 28, background: 'var(--forest)', color: '#fff', border: 'none', marginBottom: 20 }}>
-            <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'rgba(255,255,255,.7)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>Option 2 · No fees</span>
+            <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'rgba(255,255,255,.7)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>{showAll ? 'Option 2 · No fees' : 'Interac e-Transfer'}</span>
             <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Pay by Interac e-Transfer</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {[
@@ -510,10 +523,10 @@ export default function CartPage() {
               No security question needed — this account is set to auto-deposit. Please include <strong>only your order number</strong> in the message, and avoid mentioning 7OH, mitragynine, or kratom by name.
             </p>
           </div>
+          )}
 
-          {/* Option 3 — pay by crypto. Real wallets when set; demo wallets only in ?preview=pay. */}
-          {(() => {
-            const isPreview = etransferOrder.orderNumber === 'ORD-PREVIEW';
+          {/* Pay by crypto. Real wallets when set; demo wallets only in ?preview=pay. */}
+          {showCrypto && (() => {
             const realWallets = CRYPTO_WALLETS.length > 0;
             const choseCrypto = etransferOrder.method === 'crypto';
             // Show crypto if it's live, in preview, or the customer picked it.
@@ -522,7 +535,7 @@ export default function CartPage() {
             const isDemo = !realWallets && isPreview;
             return (
             <div className="card" style={{ padding: 24, marginBottom: 20, border: choseCrypto ? '2px solid var(--forest)' : '1px solid var(--line)' }}>
-              <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>Option 3 · No fees</span>
+              <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>{showAll ? 'Option 3 · No fees' : 'Crypto payment'}</span>
               <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by crypto</h2>
               {isDemo && (
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', padding: '7px 10px', marginBottom: 12 }}>
