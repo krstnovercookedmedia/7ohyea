@@ -154,7 +154,7 @@ export default function CartPage() {
   const [promoApplied, setPromoApplied] = useState<PromoApplied | null>(null);
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
-  const [loyalty, setLoyalty] = useState<{ enabled: boolean; redeemRate: number; balance: number; signedIn: boolean; minRedeem: number; maxRedeemPct: number }>({ enabled: false, redeemRate: 0.05, balance: 0, signedIn: false, minRedeem: 0, maxRedeemPct: 100 });
+  const [loyalty, setLoyalty] = useState<{ enabled: boolean; redeemRate: number; earnRate: number; balance: number; signedIn: boolean; minRedeem: number; maxRedeemPct: number }>({ enabled: false, redeemRate: 0.05, earnRate: 1, balance: 0, signedIn: false, minRedeem: 0, maxRedeemPct: 100 });
   const [pointsInput, setPointsInput] = useState('');
   const [pointsApplied, setPointsApplied] = useState(0);
   const [referralCode, setReferralCode] = useState('');
@@ -228,7 +228,7 @@ export default function CartPage() {
         });
         const d = await res.json();
         if (d?.enabled && d?.signedIn) {
-          setLoyalty({ enabled: true, redeemRate: d.redeemRate || 0.05, balance: d.balance || 0, signedIn: true, minRedeem: d.minRedeem || 0, maxRedeemPct: d.maxRedeemPct ?? 100 });
+          setLoyalty({ enabled: true, redeemRate: d.redeemRate || 0.05, earnRate: d.earnRate || 1, balance: d.balance || 0, signedIn: true, minRedeem: d.minRedeem || 0, maxRedeemPct: d.maxRedeemPct ?? 100 });
         }
       } catch {}
     });
@@ -343,7 +343,7 @@ export default function CartPage() {
   // Points this order will earn once paid (1 pt/$1 net product spend, before any
   // VIP multiplier — shown to signed-in shoppers as encouragement).
   const pointsToEarn = loyalty.enabled && loyalty.signedIn
-    ? Math.max(0, Math.floor(subtotal - discount - pointsDiscount))
+    ? Math.max(0, Math.floor((subtotal - discount - pointsDiscount) * loyalty.earnRate))
     : 0;
   // Prices shown site-wide are tax-exclusive; tax is only calculated and
   // added once the customer is on the checkout step (province is known).

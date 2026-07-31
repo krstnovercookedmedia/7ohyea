@@ -82,7 +82,7 @@ export default function ProductPage() {
   const [imgError, setImgError] = useState(false);
   const [activeThumb, setActiveThumb] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
-  const [loyaltyOn, setLoyaltyOn] = useState(false);
+  const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number }>({ on: false, earnRate: 1 });
   const addItem = useCart(s => s.addItem);
 
   const [reviewsData, setReviewsData] = useState<ReviewsData | null>(null);
@@ -129,7 +129,7 @@ export default function ProductPage() {
   // Is the loyalty program on? (Controls whether we show the "earn points" note.)
   useEffect(() => {
     fetch('/api/loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(r => r.json()).then(d => setLoyaltyOn(!!d?.enabled)).catch(() => {});
+      .then(r => r.json()).then(d => setLoyalty({ on: !!d?.enabled, earnRate: d?.earnRate || 1 })).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -396,10 +396,10 @@ export default function ProductPage() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
                 Flat $12 shipping to any Canadian address
               </div>
-              {loyaltyOn && Math.floor(unitTotal * qty) > 0 && (
+              {loyalty.on && Math.floor(unitTotal * qty * loyalty.earnRate) > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12.5, color: 'var(--forest)', fontWeight: 600 }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                  Earn {Math.floor(unitTotal * qty)} loyalty points — sign in to collect &amp; redeem
+                  Earn {Math.floor(unitTotal * qty * loyalty.earnRate)} loyalty point{Math.floor(unitTotal * qty * loyalty.earnRate) === 1 ? '' : 's'} — sign in to collect &amp; redeem
                 </div>
               )}
             </div>

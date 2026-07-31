@@ -51,6 +51,7 @@ alter table public.orders add column if not exists referral_code text;
 --    may cover; tierN_threshold is lifetime paid $ to reach a tier and tierN_mult
 --    is that tier's earn multiplier.
 insert into public.site_content (key, value) values
+  ('loyalty_earn_rate',       '1'),
   ('loyalty_signup_bonus',    '100'),
   ('loyalty_review_points',   '50'),
   ('loyalty_referral_points', '200'),

@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
     const base = {
       enabled: cfg.enabled,
       redeemRate: cfg.redeemRate,
+      earnRate: cfg.earnRate,
       minRedeem: cfg.minRedeem,
       maxRedeemPct: cfg.maxRedeemPct,
       signedIn: !!userId,
@@ -56,6 +57,6 @@ export async function POST(req: NextRequest) {
       history: history ?? [],
     });
   } catch {
-    return NextResponse.json({ enabled: false, redeemRate: 0.05, minRedeem: 0, maxRedeemPct: 100, signedIn: false, balance: 0 });
+    return NextResponse.json({ enabled: false, redeemRate: 0.05, earnRate: 1, minRedeem: 0, maxRedeemPct: 100, signedIn: false, balance: 0 });
   }
 }

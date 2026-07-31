@@ -11,7 +11,8 @@ export interface LoyaltyTier { threshold: number; mult: number }
 
 export interface LoyaltyConfig {
   enabled: boolean;
-  redeemRate: number;    // dollars per point (e.g. 0.05 = 5¢ per point)
+  redeemRate: number;    // dollars per point when redeeming (e.g. 0.5 = 50¢ per point)
+  earnRate: number;      // points earned per $1 of net spend (e.g. 0.1 = 1 point per $10)
   signupBonus: number;   // points granted on account creation
   reviewPoints: number;  // points granted when a review is approved
   referralPoints: number;// points granted to a referrer on a referee's 1st paid order
@@ -36,7 +37,7 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
       .from('site_content')
       .select('key,value')
       .in('key', [
-        'loyalty_enabled', 'loyalty_redeem_rate', 'loyalty_signup_bonus',
+        'loyalty_enabled', 'loyalty_redeem_rate', 'loyalty_earn_rate', 'loyalty_signup_bonus',
         'loyalty_review_points', 'loyalty_referral_points', 'loyalty_min_redeem',
         'loyalty_max_redeem_pct', 'loyalty_tier2_threshold', 'loyalty_tier2_mult',
         'loyalty_tier3_threshold', 'loyalty_tier3_mult',
@@ -51,9 +52,11 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
       { threshold: Math.max(0, num(map.loyalty_tier2_threshold, 500)),  mult: Math.max(1, num(map.loyalty_tier2_mult, 1.25)) },
     ].filter(t => t.threshold > 0).sort((a, b) => b.threshold - a.threshold);
 
+    const earnRate = num(map.loyalty_earn_rate, 1);
     return {
       enabled: (map.loyalty_enabled ?? '1').trim() === '1',
       redeemRate: rate > 0 ? rate : DEFAULT_RATE,
+      earnRate: earnRate > 0 ? earnRate : 1,
       signupBonus: Math.max(0, Math.floor(num(map.loyalty_signup_bonus, 100))),
       reviewPoints: Math.max(0, Math.floor(num(map.loyalty_review_points, 50))),
       referralPoints: Math.max(0, Math.floor(num(map.loyalty_referral_points, 200))),
@@ -63,7 +66,7 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
     };
   } catch {
     return {
-      enabled: true, redeemRate: DEFAULT_RATE, signupBonus: 100, reviewPoints: 50,
+      enabled: true, redeemRate: DEFAULT_RATE, earnRate: 1, signupBonus: 100, reviewPoints: 50,
       referralPoints: 200, minRedeem: 0, maxRedeemPct: 100, tiers: [],
     };
   }
@@ -188,7 +191,7 @@ export async function awardOrderPoints(sb: SupabaseClient, order: AwardableOrder
   if (netSpend > 0) {
     const priorSpend = Math.max(0, await getLifetimeSpend(sb, userId) - netSpend);
     const mult = tierMultiplier(priorSpend, cfg);
-    const earned = Math.floor(netSpend * mult);
+    const earned = Math.floor(netSpend * cfg.earnRate * mult);
     if (earned > 0) {
       await sb.from('loyalty_points').upsert(
         { user_id: userId, order_id: order.id, type: 'earn', points: earned },
