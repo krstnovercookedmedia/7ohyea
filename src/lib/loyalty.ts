@@ -265,9 +265,10 @@ export async function reverseOrderPoints(sb: SupabaseClient, orderId: string): P
   }
 
   // Referrer side: a separate account, hence its own reversal row. The error is
-  // surfaced because 'reverse_referral' needs migration
-  // 2026_07_loyalty_referral_clawback.sql applied to the live DB — without it the
-  // type check rejects the row and the referrer would quietly keep the bonus.
+  // logged rather than ignored because a failure here is otherwise invisible —
+  // the client returns it instead of throwing, and the caller swallows it — which
+  // would leave the referrer quietly holding a bonus for a refunded sale. Needs
+  // 'reverse_referral' in loyalty_points_type_check (see the clawback migration).
   const referralRows = rows.filter(r => r.type === 'referral');
   const referralNet = net(['referral']);
   if (referralRows.length > 0 && referralNet !== 0) {

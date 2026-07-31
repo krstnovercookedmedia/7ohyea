@@ -99,12 +99,6 @@ Mechanics:
   white-difference bbox pulls in the shadow and shrinks/offsets the pill).
 
 ## Open items / notes
-- **⚠️ UNAPPLIED MIGRATION: `2026_07_loyalty_referral_clawback.sql`** — adds the
-  `reverse_referral` ledger type. It was committed from a session with no Supabase
-  MCP connected, so it is **not yet on the live DB**. Until it's applied via
-  `apply_migration`, refund/cancel can't claw back referral bonuses (the insert is
-  rejected by `loyalty_points_type_check` and logged as
-  `loyalty referral clawback failed…`). Apply it, then delete this note.
 - **Shippo not connected yet** — owner will add keys later.
 - Owner TODO: enable Supabase **leaked-password protection** (Auth settings).
 - A real test order `ORD-MS8USZQ1` exists in the DB (card flow test) — owner may
