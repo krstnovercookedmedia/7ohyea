@@ -192,6 +192,7 @@ interface LoyaltyData {
 const LEDGER_LABEL: Record<string, string> = {
   earn: 'Order earnings', redeem: 'Redeemed at checkout', reverse: 'Reversed (refund)',
   signup: 'Welcome bonus', referral: 'Referral reward', review: 'Review reward', adjust: 'Adjustment',
+  expire: 'Points expired',
 };
 
 function LoyaltyCard() {

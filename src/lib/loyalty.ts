@@ -110,6 +110,31 @@ export function tierMultiplier(spend: number, cfg: LoyaltyConfig): number {
   return 1;
 }
 
+// Per-account balance + last activity, for the expiry / win-back crons. Activity
+// is the most recent of any ledger entry or any order the account placed —
+// earning, redeeming, or ordering all keep an account "active". Accounts with no
+// points are omitted (nothing to expire or nudge).
+export async function getAccountActivity(sb: SupabaseClient): Promise<Map<string, { balance: number; lastActivity: number }>> {
+  const m = new Map<string, { balance: number; lastActivity: number }>();
+  const { data: ledger } = await sb.from('loyalty_points').select('user_id, points, created_at');
+  for (const r of ledger || []) {
+    const uid = r.user_id as string;
+    const cur = m.get(uid) || { balance: 0, lastActivity: 0 };
+    cur.balance += Number(r.points) || 0;
+    const t = new Date(r.created_at as string).getTime();
+    if (t > cur.lastActivity) cur.lastActivity = t;
+    m.set(uid, cur);
+  }
+  const { data: orders } = await sb.from('orders').select('user_id, created_at').not('user_id', 'is', null);
+  for (const o of orders || []) {
+    const cur = m.get(o.user_id as string);
+    if (!cur) continue; // no points → nothing to expire/nudge
+    const t = new Date(o.created_at as string).getTime();
+    if (t > cur.lastActivity) cur.lastActivity = t;
+  }
+  return m;
+}
+
 export interface RedemptionQuote {
   points: number;   // whole points actually redeemable
   discount: number; // dollar value of those points
