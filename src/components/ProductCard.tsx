@@ -53,8 +53,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               alt={p.name}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="product-float"
-              style={{ objectFit: 'contain', padding: '16px', animationDelay: `-${(p.id.length % 6) * 0.7}s` }}
+              style={{ objectFit: 'cover' }}
             />
           ) : (
             <div className="product-float" style={{
