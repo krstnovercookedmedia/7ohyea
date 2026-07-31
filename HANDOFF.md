@@ -1,8 +1,9 @@
 # 7OHYEA — Owner Handoff & Transfer Guide
 
 Everything a new owner (or a buyer's developer) needs to take over, operate, and
-rebrand this storefront. Pair this with `SETUP.md` (first-time service setup) and
-`README.md`.
+rebrand this storefront. Pair this with `SETUP.md` (first-time service setup),
+`README.md`, and `CLAUDE.md` (working context + deploy workflow for continued
+development).
 
 ---
 
@@ -14,14 +15,18 @@ logo, product data, images, and one config file.
 
 - **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4
 - **Data/auth:** Supabase (Postgres + auth)
-- **Payments:** Stripe (hosted checkout) + Interac e-Transfer + crypto + a
-  branded card-link redirect (`/pay`)
-- **Email:** Resend (order confirmations, admin notifications)
+- **Payments:** every method places the order first, then pays — **card via a
+  Square hosted link** (`/pay`), **Interac e-Transfer**, or **crypto** (USDC).
+  Stripe was dropped; its routes remain in the tree but are dormant/unused.
+- **Email:** Resend (order confirmations, admin notifications, loyalty emails)
 - **Hosting:** Vercel (production branch: `clean-main`)
 
 **Features:** catalog with curated visibility, multi-pack pricing, cart +
-checkout, post-order payment-instructions screen, product reviews (with
-Verified / helpful / owner replies), blog, admin panel, age gate, sales
+checkout, post-order payment-instructions screen (shows only the method chosen),
+product reviews (with Verified / helpful / owner replies), a **loyalty points
+program** (earn/redeem, signup/referral/review bonuses, expiry + win-back crons —
+see `CLAUDE.md`), live Shippo shipping rates (off until keys are set), a
+weekend-aware ship-cutoff countdown, blog, admin panel, age gate, sales
 attribution, discount codes.
 
 ---
@@ -34,25 +39,30 @@ src/
     page.tsx           # homepage
     shop/ product/     # catalog + product detail (pack selector, reviews)
     cart/              # cart + checkout + post-order payment instructions
-    pay/route.ts       # branded card-payment redirect (PAYMENT_LINK)
+    pay/route.ts       # branded card-payment redirect → Square link (PAYMENT_LINK)
     account/ admin/    # customer + admin areas
-    api/               # server routes: orders, reviews, create-checkout,
-                       #   webhooks/stripe, content, discount, contact, admin/*
-  components/          # Header, Footer, ProductCard, AgeGate, AnimateIn, ...
+    api/               # server routes: orders, loyalty, reviews, welcome,
+                       #   shipping-rates, content, discount, contact, admin/*,
+                       #   cron/* (loyalty-expire, loyalty-winback, abandoned-cart,
+                       #   subscriber-digest). create-checkout + webhooks/stripe
+                       #   still exist but are dormant (Stripe dropped).
+  components/          # Header, Footer, ProductCard, ShippingCountdown, AgeGate, ...
   lib/
     products.ts        # PRODUCT CATALOG + pack tiers + CATALOG_IDS (visibility)
     cart.ts            # cart store (zustand), pack-aware pricing
-    stripe.ts supabase.ts email.ts admin-auth.ts track.ts attribution.ts
+    loyalty.ts         # loyalty config, earn/redeem, clawback, bonuses, referrals
+    shipping.ts        # Shippo/ClickShip rate + label helpers (off until keys set)
+    supabase.ts email.ts admin-auth.ts track.ts attribution.ts
   config/
-    site.ts            # ← brand/owner values (name, contact, e-transfer email)
+    site.ts            # ← brand/owner values (name, contact, e-transfer email, shipping cutoff)
 supabase/
   schema.sql           # full DB schema (run once in Supabase SQL editor)
-  migrations/          # incremental migrations (run in order)
+  migrations/          # incremental migrations (run in order, and apply to the live DB)
 ```
 
-Pricing is **server-authoritative**: cart total and Stripe line items are both
-computed from `packPrice()` in `lib/products.ts`, so a client can never forge an
-amount.
+Pricing is **server-authoritative**: the order total is recomputed server-side
+from `packPrice()` in `lib/products.ts` (subtotal, re-validated discount, quoted
+shipping, tax, loyalty redemption), so a client can never forge an amount.
 
 ---
 
@@ -67,19 +77,20 @@ every one of these** — never inherit the seller's keys.
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Supabase → Settings → API |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public client key | Supabase → Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server key (secret) | Supabase → Settings → API |
-| `STRIPE_SECRET_KEY` | Card checkout | Stripe → Developers → API keys |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Client Stripe | Stripe → Developers → API keys |
-| `STRIPE_WEBHOOK_SECRET` | Verifies webhook → marks orders paid | Stripe → Webhooks → endpoint |
+| `PAYMENT_LINK` | **Square** hosted card link the `/pay` route redirects to | your Square account |
 | `RESEND_API_KEY` | Sends emails | resend.com → API keys |
 | `RESEND_FROM_EMAIL` | "From" address (verified domain) | Resend → Domains |
 | `ADMIN_EMAIL` | Where order/contact notifications go | your inbox |
 | `ADMIN_PASSWORD` | Admin panel login + token signing | choose a strong secret |
-| `PAYMENT_LINK` | Card-link the `/pay` route redirects to | your card processor |
+| `CRON_SECRET` | Authorizes the scheduled jobs (loyalty expiry/win-back, abandoned-cart, digest) | choose a strong secret |
 | `NEXT_PUBLIC_SITE_URL` | Absolute site URL (email links, redirects) | your domain |
+| `SHIPPO_API_KEY` | **Optional** — turns on live shipping rates + labels | Shippo → Settings → API (live token) |
+| `SHIP_FROM_*` | **Optional** — ship-from address for accurate rates (`SHIP_FROM_STREET/CITY/PROVINCE/POSTAL/PHONE/NAME`) | your warehouse address |
+| `STRIPE_*` | **Dormant** — only needed if Stripe is re-enabled | — |
 
 > If a payment/email variable is unset, that feature degrades gracefully
-> (e.g. `/pay` redirects to `/contact` instead of erroring) — but it won't
-> actually work until set.
+> (e.g. `/pay` redirects to `/contact` instead of erroring; no Shippo key → the
+> flat $12 rate is used) — but it won't actually work until set.
 
 ---
 
@@ -92,13 +103,15 @@ Do these in order on completion of a sale:
 2. **Vercel** — transfer the project to the buyer's Vercel team, or have the
    buyer import the repo fresh and set env vars. Reconnect the domain.
 3. **Supabase** — safest is the buyer creates a **new** project and runs
-   `supabase/schema.sql` + everything in `supabase/migrations/`. Migrate data
-   (products/orders/reviews) via CSV export/import if the sale includes it.
-4. **Stripe** — the buyer connects **their own** Stripe account and recreates
-   the webhook endpoint (`/api/webhooks/stripe`, event `checkout.session.completed`).
+   `supabase/schema.sql` + everything in `supabase/migrations/` (in order).
+   Migrate data (products/orders/reviews) via CSV export/import if the sale
+   includes it.
+4. **Square** — the buyer creates **their own** Square account and hosted
+   payment link, then sets `PAYMENT_LINK` to it. (If re-enabling Stripe instead,
+   connect a Stripe account and recreate the `/api/webhooks/stripe` endpoint.)
 5. **Resend** — buyer verifies their own sending domain, sets `RESEND_*`.
-6. **Rotate ALL secrets** — new `ADMIN_PASSWORD`, new keys everywhere. Assume
-   the seller still knows the old ones.
+6. **Rotate ALL secrets** — new `ADMIN_PASSWORD`, new `CRON_SECRET`, new keys
+   everywhere. Assume the seller still knows the old ones.
 7. **Domain/DNS** — transfer the domain registration and point DNS at Vercel.
 8. **Contact + payout details** — update `src/config/site.ts` and any
    remaining hardcoded contact addresses (see §5).
@@ -156,8 +169,8 @@ src/components/Footer.tsx            (social handles)
 This product category (7-hydroxymitragynine) is **regulated and
 payment-processor-sensitive**. A serious buyer will and should diligence:
 
-- **Payment processing risk.** Card payments run through a hosted link
-  (`PAYMENT_LINK`). General processors (e.g. Square/Stripe) often prohibit this
+- **Payment processing risk.** Card payments run through a **Square** hosted
+  link (`PAYMENT_LINK`). General processors (Square/Stripe) often prohibit this
   category and can freeze funds/accounts. The `/pay` route only keeps the raw
   URL off the page — it does **not** conceal the product from the processor, and
   attempting to do so would be the account-ending move. Sustainable options are
