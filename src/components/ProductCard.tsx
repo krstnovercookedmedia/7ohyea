@@ -37,7 +37,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
       }}>
         {/* Product image */}
         <div style={{
-          aspectRatio: '4 / 3',
+          aspectRatio: '1 / 1',
           width: '100%',
           background: colors.bg,
           borderBottom: '1px solid var(--line)',
@@ -53,7 +53,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               alt={p.name}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              style={{ objectFit: 'cover' }}
+              style={{ objectFit: 'contain', padding: '6%' }}
             />
           ) : (
             <div className="product-float" style={{
