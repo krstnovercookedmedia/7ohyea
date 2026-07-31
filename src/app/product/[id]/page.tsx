@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
@@ -84,6 +84,7 @@ export default function ProductPage() {
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number }>({ on: false, earnRate: 1 });
   const addItem = useCart(s => s.addItem);
+  const router = useRouter();
 
   const [reviewsData, setReviewsData] = useState<ReviewsData | null>(null);
   const [reviewForm, setReviewForm] = useState({ name: '', role: '', rating: 0, comment: '' });
@@ -148,6 +149,15 @@ export default function ProductPage() {
     funnel.addToCart(p.id, p.name, unitTotal, qty);
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
+  };
+
+  // Buy it now: add to cart and jump straight into checkout (?checkout=1 tells
+  // the cart to skip to the shipping/payment step).
+  const handleBuyNow = () => {
+    if (!inStock) return;
+    addItem(p.id, qty, hasPacks ? pack : 1);
+    funnel.addToCart(p.id, p.name, unitTotal, qty);
+    router.push('/cart?checkout=1');
   };
 
   const submitReview = async () => {
@@ -388,6 +398,11 @@ export default function ProductPage() {
                   {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add to cart · $${(unitTotal * qty).toFixed(2)}`}
                 </button>
               </div>
+              {inStock && (
+                <button className="btn btn-dark btn-block" style={{ marginTop: 10 }} onClick={handleBuyNow}>
+                  Buy it now — checkout →
+                </button>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 Discreet packaging · ships in 1 business day · age verified at delivery
