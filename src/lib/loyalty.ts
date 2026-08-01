@@ -21,19 +21,33 @@ export interface LoyaltyConfig {
   tiers: LoyaltyTier[];  // VIP earn multipliers, highest threshold first
 }
 
-const DEFAULT_RATE = 0.05;
+// Fallbacks for individual rows that are missing or malformed. These mirror the
+// values the migrations seed and the storefront actually runs on — a default
+// that disagrees with the live config would quietly price points differently
+// from what the site advertises.
+const DEFAULT_RATE = 0.5;   // $ per point when redeeming
+const DEFAULT_EARN = 0.1;   // points per $1 of net spend
+
+// Returned when site_content can't be read at all. Deliberately disabled rather
+// than "defaults": guessing rates would write ledger rows at the wrong value,
+// and those are idempotent — a wrong 'earn' row can't be corrected by a later
+// retry. Skipping instead leaves the order awardable once the DB is back.
+const CONFIG_UNAVAILABLE: LoyaltyConfig = {
+  enabled: false, redeemRate: DEFAULT_RATE, earnRate: DEFAULT_EARN, signupBonus: 0,
+  reviewPoints: 0, referralPoints: 0, minRedeem: 0, maxRedeemPct: 0, tiers: [],
+};
 
 function num(v: string | undefined, fallback: number): number {
   const n = parseFloat(String(v ?? ''));
   return Number.isFinite(n) ? n : fallback;
 }
 
-// Read the admin-configurable settings from site_content. Falls back to sane
-// defaults if rows are missing or malformed, so the feature degrades gracefully
-// rather than breaking checkout.
+// Read the admin-configurable settings from site_content. Individual missing
+// rows fall back to the defaults above; a failed read disables the feature for
+// that request rather than transacting points at guessed rates.
 export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfig> {
   try {
-    const { data } = await sb
+    const { data, error } = await sb
       .from('site_content')
       .select('key,value')
       .in('key', [
@@ -42,6 +56,13 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
         'loyalty_max_redeem_pct', 'loyalty_tier2_threshold', 'loyalty_tier2_mult',
         'loyalty_tier3_threshold', 'loyalty_tier3_mult',
       ]);
+    // A postgrest error arrives as a value, not a throw — without this the rows
+    // just look "missing" and every field silently falls back to a default.
+    if (error) {
+      console.error('loyalty config read failed, skipping points this request:', error.message);
+      return CONFIG_UNAVAILABLE;
+    }
+
     const map: Record<string, string> = {};
     for (const row of data || []) map[row.key] = row.value;
 
@@ -53,23 +74,21 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
       { threshold: Math.max(0, num(map.loyalty_tier2_threshold, 0)), mult: Math.max(1, num(map.loyalty_tier2_mult, 1.25)) },
     ].filter(t => t.threshold > 0).sort((a, b) => b.threshold - a.threshold);
 
-    const earnRate = num(map.loyalty_earn_rate, 1);
+    const earnRate = num(map.loyalty_earn_rate, DEFAULT_EARN);
     return {
       enabled: (map.loyalty_enabled ?? '1').trim() === '1',
       redeemRate: rate > 0 ? rate : DEFAULT_RATE,
-      earnRate: earnRate > 0 ? earnRate : 1,
-      signupBonus: Math.max(0, Math.floor(num(map.loyalty_signup_bonus, 100))),
-      reviewPoints: Math.max(0, Math.floor(num(map.loyalty_review_points, 50))),
-      referralPoints: Math.max(0, Math.floor(num(map.loyalty_referral_points, 200))),
+      earnRate: earnRate > 0 ? earnRate : DEFAULT_EARN,
+      signupBonus: Math.max(0, Math.floor(num(map.loyalty_signup_bonus, 10))),
+      reviewPoints: Math.max(0, Math.floor(num(map.loyalty_review_points, 5))),
+      referralPoints: Math.max(0, Math.floor(num(map.loyalty_referral_points, 20))),
       minRedeem: Math.max(0, Math.floor(num(map.loyalty_min_redeem, 0))),
-      maxRedeemPct: Math.min(100, Math.max(0, num(map.loyalty_max_redeem_pct, 100))),
+      maxRedeemPct: Math.min(100, Math.max(0, num(map.loyalty_max_redeem_pct, 50))),
       tiers,
     };
-  } catch {
-    return {
-      enabled: true, redeemRate: DEFAULT_RATE, earnRate: 1, signupBonus: 100, reviewPoints: 50,
-      referralPoints: 200, minRedeem: 0, maxRedeemPct: 100, tiers: [],
-    };
+  } catch (e) {
+    console.error('loyalty config read threw, skipping points this request:', e);
+    return CONFIG_UNAVAILABLE;
   }
 }
 

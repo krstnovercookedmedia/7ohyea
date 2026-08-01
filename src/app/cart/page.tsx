@@ -435,6 +435,11 @@ export default function CartPage() {
       });
       const data = await res.json();
       if (data.order) {
+        // Conversion event. Every method places the order here and pays after,
+        // so this — not a processor redirect — is the point the funnel converts.
+        // It previously fired only on the Stripe success page, so it stopped
+        // firing at all when Stripe went and the funnel lost its final step.
+        funnel.purchase(data.order.order_number, total);
         clearCart();
         try { localStorage.removeItem('7oh_ref'); } catch {}
         const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod };

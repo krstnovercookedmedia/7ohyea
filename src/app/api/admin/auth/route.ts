@@ -32,8 +32,11 @@ export async function POST(req: NextRequest) {
     // attacker focused on one account, and a botnet spread across many IPs
     // still trips the per-account limit.
     const identity = (email && String(email).trim().toLowerCase()) || 'owner';
-    const ipLimit = checkRateLimit(`ip:${ip}`, MAX_ATTEMPTS, WINDOW_MS, LOCKOUT_MS);
-    const idLimit = checkRateLimit(`id:${identity}`, MAX_ATTEMPTS, WINDOW_MS, LOCKOUT_MS);
+    const rl = createServiceClient();
+    const [ipLimit, idLimit] = await Promise.all([
+      checkRateLimit(rl, `ip:${ip}`, MAX_ATTEMPTS, WINDOW_MS, LOCKOUT_MS),
+      checkRateLimit(rl, `id:${identity}`, MAX_ATTEMPTS, WINDOW_MS, LOCKOUT_MS),
+    ]);
     const blocked = ipLimit.blocked || idLimit.blocked;
     const retryAfterSec = Math.max(ipLimit.retryAfterSec ?? 0, idLimit.retryAfterSec ?? 0);
 
@@ -60,8 +63,7 @@ export async function POST(req: NextRequest) {
         await new Promise(r => setTimeout(r, 500));
         return NextResponse.json({ error: 'Incorrect email or password' }, { status: 401 });
       }
-      clearRateLimit(`ip:${ip}`);
-      clearRateLimit(`id:${identity}`);
+      await Promise.all([clearRateLimit(rl, `ip:${ip}`), clearRateLimit(rl, `id:${identity}`)]);
       const perms = Array.isArray(user.perms) ? user.perms : [];
       const token = issueToken({ uid: user.id, email: user.email, name: user.name || user.email, perms, owner: false });
       return NextResponse.json({ ok: true, token, perms, name: user.name || user.email, owner: false });
@@ -71,8 +73,7 @@ export async function POST(req: NextRequest) {
       await new Promise(r => setTimeout(r, 500));
       return NextResponse.json({ error: 'Incorrect password' }, { status: 401 });
     }
-    clearRateLimit(`ip:${ip}`);
-    clearRateLimit(`id:${identity}`);
+    await Promise.all([clearRateLimit(rl, `ip:${ip}`), clearRateLimit(rl, `id:${identity}`)]);
     const token = issueToken({ uid: 'owner', email: 'owner', name: 'Owner', perms: ALL_SECTIONS, owner: true });
     return NextResponse.json({ ok: true, token, perms: ALL_SECTIONS, name: 'Owner', owner: true });
   } catch {

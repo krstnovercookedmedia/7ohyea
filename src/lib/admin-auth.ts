@@ -1,7 +1,13 @@
 import { createHmac, scryptSync, randomBytes, timingSafeEqual } from 'crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-function secret(): string {
-  return process.env.ADMIN_PASSWORD ?? '';
+// ADMIN_PASSWORD doubles as the HMAC signing key for admin session tokens. If
+// it isn't set this returns null rather than '', so signing and verification
+// fail closed. Signing with a known-empty key in an environment that forgot the
+// var (a preview deploy, say) would let anyone mint a valid admin token.
+function secret(): string | null {
+  const s = process.env.ADMIN_PASSWORD;
+  return s ? s : null;
 }
 
 export const ALL_SECTIONS = ['overview', 'orders', 'messages', 'customers', 'products', 'promotions', 'reviews', 'blog', 'content', 'emails', 'campaigns', 'reports', 'subscribers', 'users'];
@@ -10,16 +16,20 @@ export const GRANTABLE_SECTIONS = ALL_SECTIONS.filter(s => s !== 'users');
 export interface AdminSession { uid: string; email: string; name: string; perms: string[]; owner: boolean; }
 
 function sign(payloadObj: Record<string, unknown>): string {
+  const key = secret();
+  if (!key) throw new Error('ADMIN_PASSWORD is not set — refusing to sign an admin token');
   const payload = JSON.stringify(payloadObj);
-  const sig = createHmac('sha256', secret()).update(payload).digest('base64url');
+  const sig = createHmac('sha256', key).update(payload).digest('base64url');
   return Buffer.from(payload).toString('base64url') + '.' + sig;
 }
 function readSigned(token: string): Record<string, unknown> | null {
   try {
+    const key = secret();
+    if (!key) return null; // unconfigured environment verifies nothing
     const [b64, sig] = token.split('.');
     if (!b64 || !sig) return null;
     const payload = Buffer.from(b64, 'base64url').toString();
-    const expected = createHmac('sha256', secret()).update(payload).digest('base64url');
+    const expected = createHmac('sha256', key).update(payload).digest('base64url');
     if (sig !== expected) return null;
     const data = JSON.parse(payload);
     if (data.exp && Date.now() > data.exp) return null;
@@ -78,8 +88,10 @@ export function verifyPassword(pw: string, stored: string): boolean {
 }
 
 export function createResetToken(email: string): string {
+  const key = secret();
+  if (!key) throw new Error('ADMIN_PASSWORD is not set — refusing to sign a reset token');
   const payload = JSON.stringify({ email, exp: Date.now() + 3_600_000 });
-  const sig = createHmac('sha256', secret()).update(payload).digest('base64url');
+  const sig = createHmac('sha256', key).update(payload).digest('base64url');
   return Buffer.from(payload).toString('base64url') + '.' + sig;
 }
 
@@ -110,12 +122,20 @@ export function clientIp(req: { headers: { get(name: string): string | null } })
 // IP *and* by the identity being attacked (email/username) so that spoofing
 // the IP alone — which the header-based signal above only makes harder, not
 // impossible — still doesn't let someone brute-force one specific account.
+//
+// The buckets live in Postgres (see 2026_08_admin_rate_limit.sql): this runs on
+// serverless instances that don't share memory, so a per-process Map counted
+// each cold start as a fresh allowance. The in-memory version below is kept
+// purely as a fallback for when the DB call itself fails — degraded but still
+// some protection, and it never locks a legitimate admin out over an outage.
+export interface RateLimitResult { blocked: boolean; retryAfterSec?: number }
+
 interface RateBucket { count: number; firstAt: number; lockedUntil?: number }
 const rateBuckets = new Map<string, RateBucket>();
 
-export function checkRateLimit(
+function checkRateLimitInMemory(
   key: string, maxAttempts: number, windowMs: number, lockoutMs: number,
-): { blocked: boolean; retryAfterSec?: number } {
+): RateLimitResult {
   const now = Date.now();
   const bucket = rateBuckets.get(key);
 
@@ -134,6 +154,33 @@ export function checkRateLimit(
   return { blocked: false };
 }
 
-export function clearRateLimit(key: string): void {
+export async function checkRateLimit(
+  sb: SupabaseClient, key: string, maxAttempts: number, windowMs: number, lockoutMs: number,
+): Promise<RateLimitResult> {
+  try {
+    const { data, error } = await sb.rpc('check_rate_limit', {
+      p_key: key, p_max: maxAttempts, p_window_ms: windowMs, p_lockout_ms: lockoutMs,
+    });
+    if (error) throw new Error(error.message);
+    // The function returns a single row; postgrest hands it back as an array.
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new Error('check_rate_limit returned no row');
+    return {
+      blocked: !!row.blocked,
+      retryAfterSec: Number(row.retry_after_sec) || undefined,
+    };
+  } catch (e) {
+    console.error(`rate limit check failed for ${key}, falling back to in-memory:`, e);
+    return checkRateLimitInMemory(key, maxAttempts, windowMs, lockoutMs);
+  }
+}
+
+export async function clearRateLimit(sb: SupabaseClient, key: string): Promise<void> {
   rateBuckets.delete(key);
+  try {
+    const { error } = await sb.rpc('clear_rate_limit', { p_key: key });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error(`rate limit clear failed for ${key}:`, e);
+  }
 }

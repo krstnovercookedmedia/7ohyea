@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createResetToken, clientIp, checkRateLimit } from '@/lib/admin-auth';
+import { createServiceClient } from '@/lib/supabase';
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
   // Max 3 reset emails per hour, per IP.
-  if (checkRateLimit(`reset-ip:${ip}`, 3, 60 * 60 * 1000, 60 * 60 * 1000).blocked) {
+  const limit = await checkRateLimit(createServiceClient(), `reset-ip:${ip}`, 3, 60 * 60 * 1000, 60 * 60 * 1000);
+  if (limit.blocked) {
     return NextResponse.json({ ok: true }); // silent to avoid enumeration
   }
   const { email } = await req.json().catch(() => ({}));
