@@ -95,7 +95,7 @@ export default function BuyItAgain() {
               <Link href={`/product/${p.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                 <div className={`ph ${p.tone}`} style={{ borderRadius: 10, aspectRatio: '1 / 1', position: 'relative', overflow: 'hidden', marginBottom: 10 }}>
                   {p.img
-                    ? <Image src={p.img} alt={p.name} fill sizes="180px" style={{ objectFit: 'contain', padding: 12 }} />
+                    ? <Image src={p.img} alt={p.name} fill sizes="180px" style={{ objectFit: 'cover' }} />
                     : <div className="ph-mark"><span>7OH</span></div>}
                 </div>
                 <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, marginBottom: 4, minHeight: 36 }}>{p.name}</div>

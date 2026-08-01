@@ -99,12 +99,20 @@ Mechanics:
   after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
 
 ## Product images
-- In `public/products/*.webp`. They were **normalized** to uniform 900×900,
-  pill trimmed of its drop-shadow and centered at ~92% (script: max per-channel
-  colour-difference threshold to exclude the grey shadow; light/yellow pills
-  handled). Tiles are square (`ProductCard` 1:1, `object-fit: contain`).
-- If you re-process images, detect the **pill, not its shadow** (a plain
-  white-difference bbox pulls in the shadow and shrinks/offsets the pill).
+- In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
+  white border in the file. Sizes vary by photo (828×465 … 828×828); that's
+  intentional, `object-fit: cover` uses each one's aspect to fill the tile.
+  Tiles are square (`ProductCard` 1:1, `object-fit: cover`, no padding).
+- They were previously letterboxed onto a uniform 900×900 canvas at 92% width.
+  That's why cards looked padded, and why **switching `contain`→`cover` appeared
+  to do nothing**: a square image in a square tile fits exactly, so the two
+  render identically and the file's own white border stays visible either way.
+  Fix padding by trimming the FILE, not with CSS padding or a `transform: scale`.
+- If you re-process images, note there are two different bboxes. The **photo
+  rectangle** (crisp edge against pure #fff, threshold ~6) is what to crop to.
+  The **pill** is a different, much harder detection — a plain white-difference
+  bbox pulls in the grey drop-shadow, and a strict threshold clips light/yellow
+  pills. Cropping to the photo rect avoids that problem entirely.
 
 ## Open items / notes
 - **Shippo not connected yet** — owner will add keys later.

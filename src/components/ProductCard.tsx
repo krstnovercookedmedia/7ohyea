@@ -20,6 +20,18 @@ export const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
   'lemon-mit-100':      { bg: '#1e1e0a', fg: '#d4c85e' },
 };
 
+// Photos are stored cropped to their own edges (no white letterbox), so `cover`
+// fills the tile edge to edge and the browser works out the right zoom per
+// photo. Don't reintroduce padding here — and if photos are ever re-exported,
+// trim the white border out of the FILE rather than compensating in CSS: while
+// they were padded onto a square canvas, a square image in a square tile fit
+// exactly, which made `cover` and `contain` render identically and left the
+// white margin visible no matter which was set.
+const FILL_TILE: React.CSSProperties = { objectFit: 'cover' };
+
+// Square tiles keep the shop grid uniform regardless of each photo's crop.
+const TILE_ASPECT = '1 / 1';
+
 export default function ProductCard({ p, href }: ProductCardProps) {
   // White tile to match the product photos themselves (shot on white).
   const fg = (PRODUCT_COLORS[p.id] ?? { fg: 'var(--platinum)' }).fg;
@@ -37,7 +49,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
       }}>
         {/* Product image */}
         <div style={{
-          aspectRatio: '1 / 1',
+          aspectRatio: TILE_ASPECT,
           width: '100%',
           background: colors.bg,
           borderBottom: '1px solid var(--line)',
@@ -53,7 +65,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               alt={p.name}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              style={{ objectFit: 'contain', padding: '2%' }}
+              style={FILL_TILE}
             />
           ) : (
             <div className="product-float" style={{

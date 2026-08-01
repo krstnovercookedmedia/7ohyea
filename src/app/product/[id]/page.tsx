@@ -248,7 +248,7 @@ export default function ProductPage() {
                   alt={p.name}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
-                  style={{ objectFit: 'contain', padding: '4%' }}
+                  style={{ objectFit: 'cover' }}
                   onError={() => setImgError(true)}
                   priority
                 />
@@ -275,7 +275,7 @@ export default function ProductPage() {
                     transition: 'opacity .15s, border-color .15s',
                   }}>
                     <div style={{ position: 'absolute', inset: 0, background: pc.bg }}>
-                      <Image src={src} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain', padding: '8%' }} />
+                      <Image src={src} alt={p.name} fill sizes="80px" style={{ objectFit: 'cover' }} />
                     </div>
                   </div>
                 ))}
