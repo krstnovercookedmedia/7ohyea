@@ -115,6 +115,24 @@ Mechanics:
   pills. Cropping to the photo rect avoids that problem entirely.
 
 ## Open items / notes
+- **⚠️ Branch `claude/claude-md-review-dev-ix55w2` is NOT merged, and carries two
+  UNAPPLIED migrations.** Written in a session where the Supabase MCP kept
+  dropping out, so they were never applied. Both are safely re-runnable.
+  - `2026_08_admin_rate_limit.sql` — `rate_limits` table + `check_rate_limit` /
+    `clear_rate_limit` / `prune_rate_limits` RPCs. **Apply before merging:** the
+    admin limiter falls back to its old in-memory behaviour without these (safe,
+    logged, but the fix does nothing).
+  - `2026_08_rls_initplan_perf.sql` — wraps `auth.uid()`/`auth.jwt()` in two RLS
+    policies. Performance only, no rush.
+  Apply via Supabase MCP `apply_migration`, or paste into the dashboard SQL
+  Editor. Then merge the branch to `clean-main` and delete this note.
+- **Owner TODO: enable leaked-password protection** (Supabase → Authentication).
+  Still flagged WARN by the security advisor; there's no MCP tool for it, so it
+  must be toggled in the dashboard.
+- **Test orders to delete** once someone's at a DB console: `ORD-MS92IFPB`
+  (junk data — name "Test", address "dfd"/"qwrqwr"). `ORD-MS8USZQ1` is also a
+  card-flow test per the owner but has plausible-looking data, so **confirm with
+  the owner before deleting it**. Both are `pending`, so neither affects revenue.
 - **Shippo not connected yet** — owner will add keys later.
 - Owner TODO: enable Supabase **leaked-password protection** (Auth settings).
 - A real test order `ORD-MS8USZQ1` exists in the DB (card flow test) — owner may
