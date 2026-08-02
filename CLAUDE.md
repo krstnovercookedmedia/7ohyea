@@ -115,9 +115,14 @@ Mechanics:
   pills. Cropping to the photo rect avoids that problem entirely.
 
 ## Open items / notes
-- **Owner TODO: enable leaked-password protection** (Supabase → Authentication).
-  Still the one WARN from the security advisor. There's no MCP tool for it, so it
-  has to be toggled in the dashboard.
+- **Leaked-password protection: BLOCKED, not forgotten.** It's the one WARN from
+  the Supabase security advisor, and it will stay there — the setting
+  (Authentication → Attack Protection) is **Pro-plan only** and this project is on
+  the Free tier. Don't re-file it as a quick dashboard toggle. Two ways out:
+  upgrade the plan, or do the same check in our own code — passwords are set in
+  exactly three places (`account/register`, `account/reset-password`, and the
+  change-password form in `account/page.tsx`), so one shared helper hitting the
+  HaveIBeenPwned k-anonymity range API would cover all of them.
 - **Test orders still in the DB:** `ORD-MS92IFPB` (junk — name "Test", address
   "dfd"/"qwrqwr") and `ORD-MS8USZQ1` (card-flow test per the owner, but with
   plausible-looking data — **confirm before deleting**). Both `pending`, so
