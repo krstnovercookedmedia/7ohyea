@@ -115,31 +115,17 @@ Mechanics:
   pills. Cropping to the photo rect avoids that problem entirely.
 
 ## Open items / notes
-- **⚠️ Branch `claude/claude-md-review-dev-ix55w2` is NOT merged, and carries two
-  UNAPPLIED migrations.** Written in a session where the Supabase MCP kept
-  dropping out, so they were never applied. Both are safely re-runnable.
-  - `2026_08_admin_rate_limit.sql` — `rate_limits` table + `check_rate_limit` /
-    `clear_rate_limit` / `prune_rate_limits` RPCs. **Apply before merging:** the
-    admin limiter falls back to its old in-memory behaviour without these (safe,
-    logged, but the fix does nothing).
-  - `2026_08_rls_initplan_perf.sql` — wraps `auth.uid()`/`auth.jwt()` in two RLS
-    policies. Performance only, no rush.
-  Apply via Supabase MCP `apply_migration`, or paste into the dashboard SQL
-  Editor. Then merge the branch to `clean-main` and delete this note.
 - **Owner TODO: enable leaked-password protection** (Supabase → Authentication).
-  Still flagged WARN by the security advisor; there's no MCP tool for it, so it
-  must be toggled in the dashboard.
-- **Test orders to delete** once someone's at a DB console: `ORD-MS92IFPB`
-  (junk data — name "Test", address "dfd"/"qwrqwr"). `ORD-MS8USZQ1` is also a
-  card-flow test per the owner but has plausible-looking data, so **confirm with
-  the owner before deleting it**. Both are `pending`, so neither affects revenue.
+  Still the one WARN from the security advisor. There's no MCP tool for it, so it
+  has to be toggled in the dashboard.
+- **Test orders still in the DB:** `ORD-MS92IFPB` (junk — name "Test", address
+  "dfd"/"qwrqwr") and `ORD-MS8USZQ1` (card-flow test per the owner, but with
+  plausible-looking data — **confirm before deleting**). Both `pending`, so
+  neither counts toward revenue.
 - **Shippo not connected yet** — owner will add keys later.
-- Owner TODO: enable Supabase **leaked-password protection** (Auth settings).
-- A real test order `ORD-MS8USZQ1` exists in the DB (card flow test) — owner may
-  want it removed so it doesn't count toward numbers.
-- Purchase analytics (`funnel.purchase` in `src/lib/track.ts`) currently fires
-  nowhere — it only ever fired on the Stripe success page. The cart flow tracks
-  `begin_checkout` but never `purchase`, so the funnel has no conversion step.
+- Admin rate limiting is DB-backed (`rate_limits` + `check_rate_limit`). Nothing
+  prunes it on a schedule yet — `prune_rate_limits()` exists but isn't wired to a
+  cron. Harmless at this traffic; worth a cron if the table ever grows.
 
 ## Attribution
 End commit messages with the Co-Authored-By trailer. Don't put internal model
