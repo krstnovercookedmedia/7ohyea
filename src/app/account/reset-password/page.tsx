@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { leakedPasswordError } from '@/lib/password';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -38,6 +39,8 @@ export default function ResetPasswordPage() {
     if (password.length < 6) { setError('Your password needs at least 6 characters.'); return; }
     if (password !== confirm) { setError("Those two passwords don't match."); return; }
     setLoading(true);
+    const leaked = await leakedPasswordError(password);
+    if (leaked) { setError(leaked); setLoading(false); return; }
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
       setError("We couldn't update your password. Please request a new reset link and try again.");

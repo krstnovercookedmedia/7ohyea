@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { leakedPasswordError } from '@/lib/password';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
@@ -334,6 +335,8 @@ function SecuritySection() {
     if (newPw.length < 8) { setErr('Password must be at least 8 characters.'); return; }
     if (newPw !== confirm) { setErr("Passwords don't match."); return; }
     setSaving(true);
+    const leaked = await leakedPasswordError(newPw);
+    if (leaked) { setErr(leaked); setSaving(false); return; }
     const { error } = await supabase.auth.updateUser({ password: newPw });
     if (error) { setErr(error.message); }
     else { setMsg('Password updated successfully.'); setNewPw(''); setConfirm(''); }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { leakedPasswordError } from '@/lib/password';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -19,6 +20,8 @@ export default function RegisterPage() {
     if (password.length < 6) { setError('Your password needs at least 6 characters.'); return; }
     setLoading(true);
     setError('');
+    const leaked = await leakedPasswordError(password);
+    if (leaked) { setError(leaked); setLoading(false); return; }
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
