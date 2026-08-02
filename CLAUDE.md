@@ -115,14 +115,19 @@ Mechanics:
   pills. Cropping to the photo rect avoids that problem entirely.
 
 ## Open items / notes
-- **Leaked-password protection: BLOCKED, not forgotten.** It's the one WARN from
-  the Supabase security advisor, and it will stay there — the setting
-  (Authentication → Attack Protection) is **Pro-plan only** and this project is on
-  the Free tier. Don't re-file it as a quick dashboard toggle. Two ways out:
-  upgrade the plan, or do the same check in our own code — passwords are set in
-  exactly three places (`account/register`, `account/reset-password`, and the
-  change-password form in `account/page.tsx`), so one shared helper hitting the
-  HaveIBeenPwned k-anonymity range API would cover all of them.
+- **Leaked-password protection: done in our own code, so ignore the advisor WARN.**
+  Supabase's built-in setting (Authentication → Attack Protection) is **Pro-plan
+  only** and this project is on the Free tier, so that WARN can never be cleared
+  from the dashboard — don't re-file it as a quick toggle. The equivalent check
+  lives in `src/lib/password.ts` (HaveIBeenPwned k-anonymity range API: only the
+  first 5 chars of the SHA-1 are sent) and is called from all three places a
+  password is set — `account/register`, `account/reset-password`, and the
+  change-password form in `account/page.tsx`. It **fails open** on timeout or
+  error, deliberately: a third-party outage must not block signup. Client-side,
+  matching where `signUp`/`updateUser` already run.
+- Minimum password length is inconsistent — 6 on register and reset-password, 8
+  on the account change-password form. Harmless but arbitrary; pick one if you
+  touch these.
 - **Test orders still in the DB:** `ORD-MS92IFPB` (junk — name "Test", address
   "dfd"/"qwrqwr") and `ORD-MS8USZQ1` (card-flow test per the owner, but with
   plausible-looking data — **confirm before deleting**). Both `pending`, so
