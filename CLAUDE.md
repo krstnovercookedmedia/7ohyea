@@ -147,12 +147,12 @@ record plus an alert.
 - `prune_error_log()` drops rows unseen for 90 days; not on a cron yet.
 
 ## Open items / notes
-- **⚠️ UNAPPLIED MIGRATION: `2026_08_error_log.sql`** — creates `error_log`,
-  `record_error()` and `prune_error_log()`. Written in a session where the
-  Supabase MCP was down. Until it's applied, `reportError()` catches the missing
-  RPC and falls back to `console.error` only, so error monitoring silently does
-  nothing (the error boundaries and `/api/report` still work). Safely
-  re-runnable. Apply it, then delete this note.
+- Error monitoring is fully live: `2026_08_error_log.sql` was applied by the owner
+  in the Supabase dashboard (the MCP was down that session), so `error_log`,
+  `record_error()` and `prune_error_log()` all exist. Worth an occasional
+  `select * from error_log order by last_seen desc` — the fail-open paths were
+  never observable before this, so anything sitting in there is a real failure
+  that had been silent.
 - **Leaked-password protection: done in our own code, so ignore the advisor WARN.**
   Supabase's built-in setting (Authentication → Attack Protection) is **Pro-plan
   only** and this project is on the Free tier, so that WARN can never be cleared
