@@ -14,7 +14,16 @@ service setup is in `SETUP.md`).
 ## Workflow (IMPORTANT)
 - **Production branch is `clean-main`. Push straight to it — do NOT open PRs.**
   Vercel auto-deploys `clean-main` to production on every push.
-- **`npm run build` must pass before every push.** No CI gate — the build is the gate.
+- **`npm run build` must pass before every push.** Because pushes go straight to
+  production, the local build is still the real gate — CI reports *after* the
+  push, it can't block it.
+- CI (`.github/workflows/ci.yml`) runs `tsc --noEmit`, `eslint src` and the build
+  on every push. **`eslint src` is expected to exit 0** — keep it that way, since
+  a permanently-red pipeline is one nobody reads. `react-hooks/set-state-in-effect`
+  is deliberately set to `warn` in `eslint.config.mjs` (28 pre-existing hits on
+  idiomatic mount-flag / reset-on-param-change effects); every other rule is an
+  error, so a new class of failure fails the build instead of joining the noise.
+  Clearing those warnings is optional cleanup, not a blocker.
 - Site config values (loyalty, page copy) live in the `site_content` table and
   are editable from `/admin` → Page content. Changing them is a DB update, not a
   deploy — they take effect immediately.

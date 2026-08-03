@@ -25,7 +25,7 @@ export default function ForgotPasswordPage() {
         <div style={{ marginBottom: 32, textAlign: 'center' }}>
           <p className="eyebrow" style={{ justifyContent: 'center', marginBottom: 12 }}>Account</p>
           <h1 className="display" style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', fontWeight: 700, marginBottom: 10 }}>Forgot password</h1>
-          <p style={{ color: 'var(--ink-3)', fontSize: 15 }}>We'll send a reset link to your email.</p>
+          <p style={{ color: 'var(--ink-3)', fontSize: 15 }}>We&apos;ll send a reset link to your email.</p>
         </div>
 
         {sent ? (
@@ -38,7 +38,7 @@ export default function ForgotPasswordPage() {
             </div>
             <h2 style={{ fontSize: 19, fontWeight: 700, marginBottom: 8 }}>Check your inbox</h2>
             <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.6, marginBottom: 24 }}>
-              If <strong>{email}</strong> has an account, a password reset link is on its way. Check your spam folder if it doesn't arrive in a few minutes.
+              If <strong>{email}</strong> has an account, a password reset link is on its way. Check your spam folder if it doesn&apos;t arrive in a few minutes.
             </p>
             <Link href="/account/login" style={{ fontSize: 14, color: 'var(--forest)', fontWeight: 600 }}>← Back to sign in</Link>
           </div>

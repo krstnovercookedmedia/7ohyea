@@ -1,25 +1,41 @@
-# CODING AGENTS: READ THIS FIRST
+# 7OHYEA
 
-This is a **handoff bundle** from Claude Design (claude.ai/design).
+Production e-commerce storefront — Canadian research-supply shop for 7OH and
+mitragynine reference material. Live on Vercel, deployed from `clean-main`.
 
-A user mocked up designs in HTML/CSS/JS using an AI design tool, then exported this bundle so a coding agent can implement the designs for real.
+- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4
+- **Data / auth:** Supabase (Postgres + auth, RLS)
+- **Email:** Resend · **Payments:** Square hosted link, Interac e-Transfer, USDC
 
-## What you should do — IMPORTANT
+## Where to look
 
-**Read the chat transcripts first.** There are 3 chat transcript(s) in `chats/`. The transcripts show the full back-and-forth between the user and the design assistant — they tell you **what the user actually wants** and **where they landed** after iterating. Don't skip them. The final HTML files are the output, but the chat is where the intent lives.
+| Doc | For |
+| --- | --- |
+| `CLAUDE.md` | **Start here.** Working context: architecture, deploy workflow, payment and loyalty mechanics, and the gotchas worth knowing before changing anything. |
+| `SETUP.md` | First-time service setup (Supabase, Square, Resend, Vercel). |
+| `HANDOFF.md` | Ownership transfer: env vars, rotating secrets, rebranding. |
 
-**Read `project/7OHYEA Shop.html` in full.** The user had this file open when they triggered the handoff, so it's almost certainly the primary design they want built. Read it top to bottom — don't skim. Then **follow its imports**: open every file it pulls in (shared components, CSS, scripts) so you understand how the pieces fit together before you start implementing.
+## Develop
 
-**If anything is ambiguous, ask the user to confirm before you start implementing.** It's much cheaper to clarify scope up front than to build the wrong thing.
+```bash
+npm install
+cp .env.local.example .env.local   # fill in Supabase / Resend / admin values
+npm run dev
+```
 
-## About the design files
+`npm run build` must pass before every push — see `CLAUDE.md` for the deploy
+rules. CI runs typecheck, lint and build on push (`.github/workflows/ci.yml`).
 
-The design medium is **HTML/CSS/JS** — these are prototypes, not production code. Your job is to **recreate them pixel-perfectly** in whatever technology makes sense for the target codebase (React, Vue, native, whatever fits). Match the visual output; don't copy the prototype's internal structure unless it happens to fit.
+## Layout
 
-**Don't render these files in a browser or take screenshots unless the user asks you to.** Everything you need — dimensions, colors, layout rules — is spelled out in the source. Read the HTML and CSS directly; a screenshot won't tell you anything they don't.
+```
+src/app/          routes (App Router) — shop, product, cart, account, admin, api
+src/components/   shared UI
+src/lib/          products, cart, loyalty, shipping, email, auth, tax
+supabase/         schema.sql + migrations/ (apply migrations to the live DB too)
+public/products/  product photos, cropped to their own edges
+```
 
-## Bundle contents
-
-- `README.md` — this file
-- `chats/` — conversation transcripts (read these!)
-- `project/` — the `Build an Online shop` project files (HTML prototypes, assets, components)
+The original HTML design prototypes (`project/`, root-level `.jsx` files, chat
+transcripts) were removed once the Next.js app superseded them. They remain in
+git history if ever needed.

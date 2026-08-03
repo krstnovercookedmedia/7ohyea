@@ -12,6 +12,12 @@ import ProductCard from '@/components/ProductCard';
 
 const MAX_QTY = 20;
 
+// Schema.org priceValidUntil, 90 days out. Computed once at module load rather
+// than during render — Date.now() in a render body is impure and changes on
+// every pass, and this window doesn't need that precision.
+const PRICE_VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+  .toISOString().split('T')[0];
+
 function Stars({ value, interactive = false, onChange }: { value: number; interactive?: boolean; onChange?: (v: number) => void }) {
   const [hover, setHover] = useState(0);
   return (
@@ -216,7 +222,7 @@ export default function ProductPage() {
       availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       url: `https://7ohyea.com/product/${p.id}`,
       seller: { '@type': 'Organization', name: '7OHYEA' },
-      priceValidUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      priceValidUntil: PRICE_VALID_UNTIL,
     },
   };
 

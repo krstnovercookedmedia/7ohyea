@@ -1,0 +1,57 @@
+name: CI
+
+# Production deploys straight from clean-main with no PR step, so this runs on
+# push and reports after the fact rather than gating a merge. It still catches a
+# regression within a minute or two of it landing — and it gates anything that
+# does go through a PR or a feature branch.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # A newer push to the same ref supersedes an in-flight run.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # `npm ci` installs from the lockfile exactly, so CI catches a lockfile
+      # that drifted out of sync with package.json — something a local
+      # `npm install` silently fixes and hides.
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # Scoped to src: the linter is only meaningful if it's clean, and only
+      # application code is expected to be.
+      - name: Lint
+        run: npx eslint src
+
+      # The build is the project's real gate (see CLAUDE.md). It needs no live
+      # credentials — data access falls back to the static catalogue — so no
+      # secrets are exposed to CI.
+      - name: Build
+        run: npm run build
+
+      # A committed-but-unapplied migration silently does nothing in production,
+      # which has bitten this project before. This can't verify what's applied to
+      # the live database, so it just surfaces the filenames for eyeballing
+      # against the migration list in the Supabase dashboard.
+      - name: List migrations
+        if: always()
+        run: ls -1 supabase/migrations/
