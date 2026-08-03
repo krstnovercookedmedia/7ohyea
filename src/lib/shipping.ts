@@ -1,3 +1,4 @@
+import { reportError } from './report';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
 // One place that talks to the shipping services. Both are OFF until their API
 // keys are set as environment variables, so this never affects a live store
@@ -33,6 +34,7 @@ export interface ShipRate {
 }
 export interface LabelResult {
   provider: string; tracking: string; carrier: string; labelUrl?: string;
+  trackingUrl?: string;   // carrier's own tracking page, when the API returns one
 }
 export interface Shipment { from: ShipAddress; to: ShipAddress; parcel: Parcel; }
 
@@ -51,17 +53,41 @@ export function shipFrom(): ShipAddress {
   };
 }
 
-// A sensible default box for tablet/powder orders; scales weight a little by
-// item count. Tune later or make it per-product.
+// A sensible default box for tablet/powder orders; scales weight by item count.
+//
+// The estimate matters in one direction only: under-declaring weight gets you a
+// quote the carrier won't honour, and you eat the difference at the counter. The
+// old cap of 2 kg silently flattened every large order (100 tablets estimated to
+// 5.2 kg, quoted as 2 kg), so the ceiling is now the carrier's practical limit
+// rather than a number small enough to be wrong on a real order.
+// Override any of these per-store; set SHIP_PARCEL_MAX_KG if you use a courier
+// with a lower cap.
 export function defaultParcel(itemCount = 1): Parcel {
+  const perItem = Number(process.env.SHIP_PARCEL_PER_ITEM_KG || 0.05);
+  const base    = Number(process.env.SHIP_PARCEL_BASE_KG || 0.2);
+  const maxKg   = Number(process.env.SHIP_PARCEL_MAX_KG || 30);
   return {
     length: Number(process.env.SHIP_PARCEL_L || 20),
     width: Number(process.env.SHIP_PARCEL_W || 15),
     height: Number(process.env.SHIP_PARCEL_H || 8),
     distanceUnit: 'cm',
-    weight: Math.min(2, 0.2 + itemCount * 0.05),
+    weight: Math.min(maxKg, base + itemCount * perItem),
     massUnit: 'kg',
   };
+}
+
+// Everything on the storefront is priced and charged in CAD, so a rate quoted in
+// any other currency must not be used as-is — Shippo returns rates in the
+// currency of the carrier account, and a USD account would hand back a smaller
+// number that we'd then charge as dollars-Canadian and silently undercharge.
+const STORE_CURRENCY = (process.env.STORE_CURRENCY || 'CAD').toUpperCase();
+
+// Shippo can only quote with a complete origin. Without these the API rejects
+// every shipment and rates come back empty, which looks identical to "no keys
+// set" — i.e. the flat rate forever, with nothing to indicate it's misconfigured.
+function missingShipFrom(): string[] {
+  const a = shipFrom();
+  return (['street1', 'city', 'province', 'postal', 'country'] as const).filter(k => !String(a[k] || '').trim());
 }
 
 export function providersEnabled() {
@@ -81,6 +107,14 @@ function toShippoAddr(a: ShipAddress) {
   };
 }
 async function shippoRates(s: Shipment): Promise<ShipRate[]> {
+  // Report rather than silently flat-rate: a missing origin is the single most
+  // likely setup mistake, and it's indistinguishable from "Shippo is off".
+  const missing = missingShipFrom();
+  if (missing.length) {
+    void reportError('shipping.shippo.config', `SHIP_FROM_* incomplete: ${missing.join(', ')}`, { detail: { missing } });
+    return [];
+  }
+
   const res = await fetch(`${SHIPPO_BASE}/shipments/`, {
     method: 'POST', headers: shippoHeaders(),
     body: JSON.stringify({
@@ -94,18 +128,49 @@ async function shippoRates(s: Shipment): Promise<ShipRate[]> {
     }),
   });
   const d = await res.json().catch(() => ({}));
-  if (!res.ok || !Array.isArray(d.rates)) return [];
-  return d.rates.map((r: Record<string, unknown>) => ({
-    provider: 'shippo' as const,
-    id: String(r.object_id),
-    carrier: String(r.provider || ''),
-    service: String((r.servicelevel as { name?: string })?.name || ''),
-    amount: Number(r.amount),
-    currency: String(r.currency || 'CAD'),
-    days: (r.estimated_days as number) ?? null,
-  }));
+  if (!res.ok) {
+    // 401 = bad token, 400 = rejected address/parcel. Either way the customer
+    // just sees the flat rate, so this needs to surface somewhere.
+    void reportError('shipping.shippo.rates', `HTTP ${res.status}`, {
+      detail: { body: JSON.stringify(d).slice(0, 600), to: s.to.postal },
+    });
+    return [];
+  }
+  if (!Array.isArray(d.rates)) return [];
+
+  const rates: ShipRate[] = [];
+  const wrongCurrency = new Set<string>();
+  for (const r of d.rates as Record<string, unknown>[]) {
+    // Prefer the local pair when Shippo provides one in our currency.
+    const localCur = String(r.currency_local || '').toUpperCase();
+    const useLocal = localCur === STORE_CURRENCY && r.amount_local != null;
+    const currency = useLocal ? localCur : String(r.currency || '').toUpperCase();
+    const amount = Number(useLocal ? r.amount_local : r.amount);
+
+    if (currency !== STORE_CURRENCY) { wrongCurrency.add(currency || 'unknown'); continue; }
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+
+    rates.push({
+      provider: 'shippo',
+      id: String(r.object_id),
+      carrier: String(r.provider || ''),
+      service: String((r.servicelevel as { name?: string })?.name || ''),
+      amount,
+      currency,
+      days: (r.estimated_days as number) ?? null,
+    });
+  }
+
+  // Dropping every rate on currency grounds means the account is set up in the
+  // wrong currency — worth knowing, since the symptom is just "no live rates".
+  if (rates.length === 0 && wrongCurrency.size) {
+    void reportError('shipping.shippo.currency',
+      `no ${STORE_CURRENCY} rates; Shippo quoted ${[...wrongCurrency].join(', ')}`,
+      { detail: { quoted: [...wrongCurrency], expected: STORE_CURRENCY } });
+  }
+  return rates;
 }
-async function shippoBuy(rateId: string): Promise<LabelResult> {
+async function shippoBuy(rateId: string, carrier?: string): Promise<LabelResult> {
   const res = await fetch(`${SHIPPO_BASE}/transactions/`, {
     method: 'POST', headers: shippoHeaders(),
     body: JSON.stringify({ rate: rateId, label_file_type: 'PDF', async: false }),
@@ -114,7 +179,19 @@ async function shippoBuy(rateId: string): Promise<LabelResult> {
   if (!res.ok || d.status !== 'SUCCESS') {
     throw new Error((d.messages?.[0]?.text as string) || 'Shippo could not buy that label.');
   }
-  return { provider: 'shippo', tracking: String(d.tracking_number || ''), carrier: String(d.tracking_url_provider || ''), labelUrl: d.label_url };
+  // carrier must be the carrier NAME ("Canada Post"), because trackingUrl() in
+  // the account pages switches on it to build the tracking link — anything else
+  // silently degrades every customer's link to a web search. It comes from the
+  // rate the caller already chose; Shippo's transaction response carries the
+  // tracking *URL* (tracking_url_provider), which is a different thing and was
+  // previously being stored in this field.
+  return {
+    provider: 'shippo',
+    tracking: String(d.tracking_number || ''),
+    carrier: carrier || '',
+    labelUrl: d.label_url,
+    trackingUrl: d.tracking_url_provider ? String(d.tracking_url_provider) : undefined,
+  };
 }
 
 // ── ClickShip (Freightcom API) ───────────────────────────────────────────────
@@ -192,8 +269,13 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   return results.flat().sort((a, b) => a.amount - b.amount);
 }
 
-export async function buyLabel(provider: 'shippo' | 'clickship', rateId: string): Promise<LabelResult> {
-  if (provider === 'shippo') return shippoBuy(rateId);
+// `carrier` is the display name from the rate the caller picked. It's passed in
+// rather than derived, because the carrier name is on the rate, not on the
+// purchased transaction — and it has to be exact for tracking links to resolve.
+export async function buyLabel(
+  provider: 'shippo' | 'clickship', rateId: string, carrier?: string,
+): Promise<LabelResult> {
+  if (provider === 'shippo') return shippoBuy(rateId, carrier);
   return clickshipBuy(rateId);
 }
 

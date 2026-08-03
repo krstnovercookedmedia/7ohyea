@@ -47,10 +47,12 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'buy') {
-    const { provider, rateId } = body;
+    const { provider, rateId, carrier } = body;
     if (!provider || !rateId) return NextResponse.json({ error: 'Pick a rate to buy' }, { status: 400 });
     try {
-      const label = await buyLabel(provider, rateId);
+      // Pass the carrier name from the rate the admin selected — orders.carrier
+      // drives the customer's tracking link, so it has to be the name, not a URL.
+      const label = await buyLabel(provider, rateId, carrier ? String(carrier) : undefined);
       // Save the tracking + carrier to the order (this triggers the "shipped" email).
       await sb.from('orders').update({
         carrier: label.carrier || null,

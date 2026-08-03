@@ -114,6 +114,26 @@ Mechanics:
 - Flat $12 fallback. Live rates via **Shippo** (`src/lib/shipping.ts`) are built
   but **OFF until `SHIPPO_API_KEY` + `SHIP_FROM_*` env vars are set** (see SETUP/
   the Shippo section). ClickShip is half-built (needs their API docs).
+- **Turning Shippo on needs the origin address too, not just the key.** Shippo
+  rejects a shipment with an incomplete `address_from`, and an empty rate list is
+  indistinguishable from "Shippo is off" — so the store would just quietly serve
+  the flat $12 forever. `SHIP_FROM_STREET` / `_CITY` / `_PROVINCE` / `_POSTAL` /
+  `_COUNTRY` are all required; missing ones now report to `error_log` under
+  `shipping.shippo.config`, and API/auth failures under `shipping.shippo.rates`.
+- **Rates are filtered to `STORE_CURRENCY` (default CAD).** Shippo quotes in the
+  carrier account's currency, so a USD account returns a smaller number that we'd
+  charge as CAD and undercharge on every order. Non-matching rates are dropped
+  (preferring `amount_local` when it's in our currency); if that empties the list
+  it reports `shipping.shippo.currency` rather than looking like "no rates".
+- **Parcel weight is an estimate**, `SHIP_PARCEL_BASE_KG + items × SHIP_PARCEL_PER_ITEM_KG`,
+  capped at `SHIP_PARCEL_MAX_KG` (30). It used to cap at 2 kg, which silently
+  under-declared every large order (100 tablets → 5.2 kg quoted as 2 kg) — and
+  under-declaring means the carrier bills more than the customer was charged.
+- `buyLabel(provider, rateId, carrier)` takes the carrier **name** from the chosen
+  rate. It must be the name ("Canada Post"), because `trackingUrl()` switches on
+  it to build the customer's tracking link. Shippo's transaction response returns
+  `tracking_url_provider`, which is a URL — that used to be stored in
+  `orders.carrier`, breaking every tracking link. It's now `LabelResult.trackingUrl`.
 - Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-aware**:
   after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
 

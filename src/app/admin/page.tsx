@@ -810,11 +810,11 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     setRatesLoaded(true); setRatesLoading(false);
   };
 
-  const buyRate = async (r: { provider: 'shippo' | 'clickship'; id: string }) => {
+  const buyRate = async (r: { provider: 'shippo' | 'clickship'; id: string; carrier: string }) => {
     if (!fulfillModal) return;
     setBuyingRate(r.id); setBuyError('');
     try {
-      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'buy', orderId: fulfillModal, provider: r.provider, rateId: r.id }) });
+      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'buy', orderId: fulfillModal, provider: r.provider, rateId: r.id, carrier: r.carrier }) });
       const d = await res.json();
       if (!res.ok) { setBuyError(d.error || "Couldn't buy that label."); setBuyingRate(null); return; }
       await load();
