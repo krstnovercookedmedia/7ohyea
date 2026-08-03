@@ -11,7 +11,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.108.1",
     "@vercel/analytics": "^2.0.1",
-    "next": "16.2.9",
+    "next": "^16.2.12",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "zustand": "^5.0.14"
@@ -25,5 +25,8 @@
     "eslint-config-next": "16.2.9",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "postcss": "^8.5.25"
   }
 }
