@@ -51,6 +51,16 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
 - **Card:** the order is placed first, then the customer pays via a **Square**
   hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)
   or the fallback Square link. Card statement shows **"Ember Peaks Inc."**
+  - **Known gap, no fix available yet:** the hosted link takes a customer-entered
+    amount and carries **no order reference**, so underpayment isn't validated and
+    reconciliation is manual guesswork (two orders with the same total are
+    indistinguishable). e-Transfer and crypto both carry the order number; card
+    doesn't. The proper fix is a per-order link via Square's Payment Links API —
+    **blocked: there's no Square API access for this project.** Don't re-file it as
+    a code task until that exists. Zero-dependency partial mitigations: instruct
+    the customer to put the order number in Square's note field, and surface
+    pending card orders with their exact totals in `/admin` to make matching
+    easier.
 - **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
