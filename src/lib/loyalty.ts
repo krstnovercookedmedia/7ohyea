@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { reportError } from './report';
 
 // Loyalty points — earn 1 point per $1 of net product spend (only once an order
 // is actually paid), redeem at an admin-configurable dollar-per-point rate.
@@ -59,7 +60,7 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
     // A postgrest error arrives as a value, not a throw — without this the rows
     // just look "missing" and every field silently falls back to a default.
     if (error) {
-      console.error('loyalty config read failed, skipping points this request:', error.message);
+      void reportError('loyalty.config', error.message);
       return CONFIG_UNAVAILABLE;
     }
 
@@ -87,7 +88,7 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
       tiers,
     };
   } catch (e) {
-    console.error('loyalty config read threw, skipping points this request:', e);
+    void reportError('loyalty.config', e);
     return CONFIG_UNAVAILABLE;
   }
 }
@@ -250,7 +251,7 @@ export async function awardOrderPoints(sb: SupabaseClient, order: AwardableOrder
 
   // Credit the referrer, if this order used a valid referral code and it's the
   // referee's first paid order. Best-effort — never block the award on it.
-  try { await awardReferral(sb, order, cfg); } catch (e) { console.error('referral award error:', e); }
+  try { await awardReferral(sb, order, cfg); } catch (e) { void reportError('loyalty.referral', e, { detail: { orderId: order.id } }); }
 }
 
 // Reverse everything the order awarded when it's refunded or cancelled, so no
@@ -295,7 +296,7 @@ export async function reverseOrderPoints(sb: SupabaseClient, orderId: string): P
       { user_id: referralRows[0].user_id as string, order_id: orderId, type: 'reverse_referral', points: -referralNet },
       { onConflict: 'order_id,type', ignoreDuplicates: true },
     );
-    if (error) console.error(`loyalty referral clawback failed for order ${orderId}:`, error.message);
+    if (error) void reportError('loyalty.referralClawback', error.message, { detail: { orderId } });
   }
 }
 

@@ -11,6 +11,7 @@ import { SITE } from '@/config/site';
 import { calcTax } from '@/lib/tax';
 import { validateShipping } from '@/lib/shipping';
 import { resolveUserId, quoteRedemption, awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
+import { reportError } from '@/lib/report';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 function trackingUrl(carrier?: string, tracking?: string): string {
@@ -273,10 +274,10 @@ export async function PATCH(req: NextRequest) {
             }
           }
         }
-      } catch (e) { console.error('loyalty award error:', e); }
+      } catch (e) { await reportError('loyalty.award', e, { detail: { orderId: id } }); }
     }
     if ((payment_status === 'refunded' || payment_status === 'cancelled') && data) {
-      try { await reverseOrderPoints(supabase, id); } catch (e) { console.error('loyalty reverse error:', e); }
+      try { await reverseOrderPoints(supabase, id); } catch (e) { await reportError('loyalty.reverse', e, { detail: { orderId: id } }); }
     }
 
     // Customer status emails (best-effort — never block the update)

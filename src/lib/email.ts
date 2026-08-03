@@ -1,3 +1,4 @@
+import { reportError } from './report';
 // Never throws, so a Resend outage can't turn a successful order into a 500.
 // Returns whether the send actually succeeded: callers that record "we notified
 // this customer" (the loyalty crons) must not persist that marker on a failure,
@@ -31,12 +32,15 @@ export async function sendEmail(
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      console.error(`[email] Resend rejected "${subject}" to ${to}: ${res.status} ${body}`);
+      // alert:false — notifying by email that email is broken can't work.
+      void reportError('email.rejected', `${res.status} ${body}`.slice(0, 300), {
+        detail: { subject }, alert: false,
+      });
       return false;
     }
     return true;
   } catch (err) {
-    console.error(`[email] Failed to send "${subject}" to ${to}:`, err);
+    void reportError('email.failed', err, { detail: { subject }, alert: false });
     return false;
   }
 }

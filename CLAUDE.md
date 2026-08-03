@@ -123,7 +123,36 @@ Mechanics:
   bbox pulls in the grey drop-shadow, and a strict threshold clips light/yellow
   pills. Cropping to the photo rect avoids that problem entirely.
 
+## Error monitoring (src/lib/report.ts)
+Several paths here fail **open** on purpose so a third-party outage can't break
+checkout — email, loyalty award/reverse/referral, the loyalty config read. That's
+correct, but it used to mean the only trace was a `console.error` in an ephemeral
+Vercel log. `reportError(scope, err, { detail, alert })` gives them a durable
+record plus an alert.
+- Table `error_log`, deduplicated by **fingerprint** (`scope` + message with
+  digits collapsed to `#`), so 50 failures differing only by order id are one row
+  and **one** email, not 50.
+- `record_error` RPC decides whether to alert inside a row lock, so concurrent
+  failures can't each send their own. At most one email per fingerprint per hour.
+- `reportError` **never throws** — it's the last line of defence. On any failure
+  it falls back to `console.error` alone.
+- `alert: false` for email failures (`email.rejected` / `email.failed`): emailing
+  someone to say email is broken can't work. Those are table-only.
+- `report.ts` imports `./email` **lazily**, inside the alert branch. A static
+  import would cycle, since `email.ts` reports its own failures through here.
+- Client render errors: `error.tsx` / `global-error.tsx` POST to `/api/report`,
+  which is public so it's IP-rate-limited, length-capped, and forces the scope
+  into the `client.*` namespace.
+- Alerts go to `ADMIN_EMAIL`. No alerting happens if that's unset.
+- `prune_error_log()` drops rows unseen for 90 days; not on a cron yet.
+
 ## Open items / notes
+- **⚠️ UNAPPLIED MIGRATION: `2026_08_error_log.sql`** — creates `error_log`,
+  `record_error()` and `prune_error_log()`. Written in a session where the
+  Supabase MCP was down. Until it's applied, `reportError()` catches the missing
+  RPC and falls back to `console.error` only, so error monitoring silently does
+  nothing (the error boundaries and `/api/report` still work). Safely
+  re-runnable. Apply it, then delete this note.
 - **Leaked-password protection: done in our own code, so ignore the advisor WARN.**
   Supabase's built-in setting (Authentication → Attack Protection) is **Pro-plan
   only** and this project is on the Free tier, so that WARN can never be cleared
