@@ -268,9 +268,9 @@ are all called with the service key; none is meant to be reachable from a browse
   change-password form in `account/page.tsx`. It **fails open** on timeout or
   error, deliberately: a third-party outage must not block signup. Client-side,
   matching where `signUp`/`updateUser` already run.
-- Minimum password length is inconsistent — 6 on register and reset-password, 8
-  on the account change-password form. Harmless but arbitrary; pick one if you
-  touch these.
+- Minimum password length is now consistent: all three call sites (register,
+  reset-password, and the account change-password form) import `MIN_PASSWORD`
+  from `src/lib/password.ts`. Change it there, not per-page.
 - **Test orders still in the DB:** `ORD-MS92IFPB` (junk — name "Test", address
   "dfd"/"qwrqwr") and `ORD-MS8USZQ1` (card-flow test per the owner, but with
   plausible-looking data — **confirm before deleting**). Both `pending`, so
