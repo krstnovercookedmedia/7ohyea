@@ -1,3 +1,4 @@
+import { parseBody, subscribeSchema } from '@/lib/schemas';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
@@ -6,8 +7,9 @@ export async function POST(req: NextRequest) {
   const limited = await enforce(req, LIMITS.subscribe);
   if (limited) return limited;
 
-  const body = await req.json().catch(() => ({}));
-  const email = (body.email || '').trim().toLowerCase();
+  const parsed = await parseBody(req, subscribeSchema);
+  if (!parsed.ok) return parsed.response;
+  const email = parsed.data.email;   // schema already trims and lowercases
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: 'Valid email required' }, { status: 400 });
   }

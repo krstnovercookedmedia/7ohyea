@@ -1,3 +1,4 @@
+import { parseBody, reviewSchema } from '@/lib/schemas';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
@@ -77,7 +78,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   try {
-    const { product_id, name, role, email, rating, comment } = await req.json();
+    const parsed = await parseBody(req, reviewSchema);
+    if (!parsed.ok) return parsed.response;
+    const { product_id, name, role, email, rating, comment } = parsed.data;
 
     if (!product_id || !name?.trim() || !comment?.trim() || !rating) {
       return NextResponse.json({ error: 'product_id, name, rating, and comment are required' }, { status: 400 });

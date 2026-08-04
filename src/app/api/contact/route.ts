@@ -1,3 +1,4 @@
+import { parseBody, contactSchema } from '@/lib/schemas';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
@@ -8,7 +9,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   try {
-    const body = await req.json();
+    const parsed = await parseBody(req, contactSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const supabase = createServiceClient();
 
     const { error } = await supabase.from('inquiries').insert({

@@ -17,7 +17,7 @@ service setup is in `SETUP.md`).
 - **`npm run build` must pass before every push.** Because pushes go straight to
   production, the local build is still the real gate — CI reports *after* the
   push, it can't block it.
-- CI (`.github/workflows/ci.yml`) runs `tsc --noEmit`, `eslint src` and the build
+- CI (`.github/workflows/ci.yml`) runs `tsc --noEmit`, `eslint src`, `npm test` and the build
   on every push. **`eslint src` is expected to exit 0** — keep it that way, since
   a permanently-red pipeline is one nobody reads. `react-hooks/set-state-in-effect`
   is deliberately set to `warn` in `eslint.config.mjs` (28 pre-existing hits on
@@ -170,6 +170,25 @@ Mechanics:
 - `reserveStock()` **fails open**: if the RPC errors it reports `stock.reserve`
   and lets the order through. Blocking every sale over inventory bookkeeping is
   worse than a rare oversell.
+
+## Request validation + checkout pricing
+- **Every public POST validates through a zod schema** in `src/lib/schemas.ts`,
+  via `parseBody(req, schema)` which returns either typed data or a ready 400.
+  Covers orders, contact, subscribe, discount, reviews. Validation used to be
+  ad-hoc per route and several routes had none.
+- The 400 message is deliberately generic — field-level detail on a public
+  endpoint tells a prober how to shape the next attempt.
+- **`attribution` truncates rather than rejects.** It's non-critical metadata and
+  a long UTM-laden landing path must never turn a real sale into a 400.
+- Schemas use `.passthrough()` where the route still reads extra keys (the orders
+  route reads cookie attribution) — stripping unknowns would silently break it.
+- **Checkout pricing lives in `src/lib/checkout.ts` (`priceOrder`)**, not in the
+  route. The stage order is load-bearing: subtotal (from the catalogue, never the
+  client) → shipping (re-quoted) → discount (re-validated) → points (capped) →
+  **tax last**. Tax computed before the discounts would charge the customer tax on
+  money they didn't spend.
+- `priceOrder` takes the catalogue and a Supabase client as arguments, so the
+  whole computation is testable without a database — see `checkout.test.ts`.
 
 ## Error monitoring (src/lib/report.ts)
 Several paths here fail **open** on purpose so a third-party outage can't break

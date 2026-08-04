@@ -1,3 +1,5 @@
+import { parseBody, createOrderSchema } from '@/lib/schemas';
+import { priceOrder } from '@/lib/checkout';
 import { reserveStock, releaseStock } from '@/lib/stock';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
@@ -5,14 +7,11 @@ import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml, emailWrapper, adminEmail } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
 import { requirePerm } from '@/lib/admin-auth';
-import { normalizeEmail, validateDiscount } from '@/lib/coupons';
+import { normalizeEmail } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
-import { packPrice } from '@/lib/products';
 import { getProducts } from '@/lib/productsServer';
 import { SITE } from '@/config/site';
-import { calcTax } from '@/lib/tax';
-import { validateShipping } from '@/lib/shipping';
-import { resolveUserId, quoteRedemption, awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
+import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
 import { reportError } from '@/lib/report';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
@@ -34,7 +33,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   try {
-    const body = await req.json();
+    const parsed = await parseBody(req, createOrderSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const supabase = createServiceClient();
     const orderNumber = 'ORD-' + Date.now().toString(36).toUpperCase();
 
@@ -49,49 +50,20 @@ export async function POST(req: NextRequest) {
     const sourceLine = [attr.source, attr.medium && attr.medium !== '(none)' ? `(${attr.medium})` : '', attr.campaign ? `· ${attr.campaign}` : '']
       .filter(Boolean).join(' ') || 'direct';
 
-    // Nothing money-related is trusted from the client here — subtotal is
-    // rebuilt from the real catalog, shipping is re-quoted, the discount is
-    // re-validated against the DB, and tax is computed last from all of that.
+    // Nothing money-related is trusted from the client. The whole pipeline lives
+    // in priceOrder() — subtotal from the real catalogue, shipping re-quoted,
+    // discount re-validated against the DB, points capped to the real balance,
+    // tax computed last. See src/lib/checkout.ts.
     const items = (body.items || []) as { id: string; qty: number; pack?: number }[];
     const catalog = await getProducts();
-    let subtotal = 0;
-    for (const { id, qty, pack = 1 } of items) {
-      const p = catalog.find(x => x.id === id);
-      if (!p) return NextResponse.json({ error: `Product not found: ${id}` }, { status: 400 });
-      subtotal += packPrice(p.price, pack) * qty;
-    }
+    const priced = await priceOrder(supabase, body, catalog);
+    if (!priced.ok) return NextResponse.json({ error: priced.error }, { status: 400 });
+    const {
+      subtotal, shipping, discount, discountAmount,
+      pointsDiscount, taxAmount, total, paymentMethod, referralCode,
+      loyaltyUserId, pointsRedeemed,
+    } = priced.quote;
 
-    const itemCount = items.reduce((s, i) => s + (Number(i.qty) || 1), 0);
-    const { amount: shipping } = await validateShipping(Number(body.shipping) || 0, undefined, body.address, itemCount);
-
-    const discountResult = body.discount_code
-      ? await validateDiscount(supabase, body.discount_code, subtotal, body.token)
-      : null;
-    const discount = discountResult?.valid ? discountResult : null;
-    const discountAmount = discount?.savings || 0;
-
-    // Loyalty: resolve the account (account holders only) and quote a points
-    // redemption, capped to the real balance and the remaining product subtotal.
-    // The points aren't deducted from the ledger yet — that happens only once the
-    // order is marked paid (see PATCH → awardOrderPoints).
-    const loyaltyUserId = await resolveUserId(supabase, body.token);
-    const loyaltyQuote = await quoteRedemption(
-      supabase, loyaltyUserId, Number(body.points_redeem) || 0, Math.max(0, subtotal - discountAmount),
-    );
-    const pointsDiscount = loyaltyQuote.discount;
-
-    // Referral code the shopper entered (validated when the order is paid, not
-    // here — a stored code that never resolves simply never pays out).
-    const referralCode = typeof body.referral_code === 'string' ? body.referral_code.trim().slice(0, 32) : '';
-
-    const taxAmount = calcTax(Math.max(0, subtotal - discountAmount - pointsDiscount) + shipping, body.address?.province).amount;
-    const total = subtotal + shipping - discountAmount - pointsDiscount + taxAmount;
-
-    // Payment method the customer chose. All three place the order first, then
-    // pay — card via the Square link, the others per their on-screen
-    // instructions. Default to e-Transfer if unspecified.
-    const paymentMethod: 'card' | 'etransfer' | 'crypto' =
-      ['card', 'etransfer', 'crypto'].includes(body.payment_method) ? body.payment_method : 'etransfer';
     const methodLabel = paymentMethod === 'card' ? 'card' : paymentMethod === 'crypto' ? 'crypto' : 'e-Transfer';
 
     // Reserve stock before the order exists, so two people racing for the last
@@ -121,7 +93,7 @@ export async function POST(req: NextRequest) {
       payment_status: 'pending',
       ...(discount ? { discount_code: discount.code, discount_amount: discountAmount } : {}),
       ...(loyaltyUserId ? { user_id: loyaltyUserId } : {}),
-      ...(loyaltyQuote.points > 0 ? { points_redeemed: loyaltyQuote.points, points_discount: pointsDiscount } : {}),
+      ...(pointsRedeemed > 0 ? { points_redeemed: pointsRedeemed, points_discount: pointsDiscount } : {}),
       ...(referralCode ? { referral_code: referralCode } : {}),
     }).select().single();
 
@@ -170,7 +142,7 @@ export async function POST(req: NextRequest) {
 
     if (paymentMethod === 'etransfer') {
       const confirm = await renderEmail('order_confirmation', {
-        name: body.name,
+        name: body.name ?? '',
         orderNumber,
         itemsTable,
         subtotal: subtotal.toFixed(2),
