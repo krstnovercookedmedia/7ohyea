@@ -282,9 +282,21 @@ are all called with the service key; none is meant to be reachable from a browse
   plausible-looking data — **confirm before deleting**). Both `pending`, so
   neither counts toward revenue.
 - **Shippo not connected yet** — owner will add keys later.
-- Admin rate limiting is DB-backed (`rate_limits` + `check_rate_limit`). Nothing
-  prunes it on a schedule yet — `prune_rate_limits()` exists but isn't wired to a
-  cron. Harmless at this traffic; worth a cron if the table ever grows.
+- Admin rate limiting is DB-backed (`rate_limits` + `check_rate_limit`), and both
+  it and `error_log` are now pruned daily by **`/api/cron/prune`** (03:00 UTC,
+  `vercel.json`). One route calls both `prune_rate_limits()` and
+  `prune_error_log()` rather than two cron entries, because Vercel counts cron
+  *jobs* against the plan limit and there were already four. It reports row counts
+  before/after so a job that silently deletes nothing is distinguishable from one
+  with nothing to do, and each task is independent so one failing RPC doesn't skip
+  the other.
+- **`/api/cron/prune` fails CLOSED** if `CRON_SECRET` is unset (401 + an
+  `error_log` entry under `cron.prune.config`) because it issues DELETEs. The four
+  older cron routes fail **OPEN** — verified: with no `CRON_SECRET`,
+  `/api/cron/loyalty-winback` returns 200. So if `CRON_SECRET` isn't set in Vercel,
+  anyone can trigger `/api/cron/subscriber-digest` and send mass email. Worth
+  confirming it's set in Production. `cronAuthorized()` in `src/lib/cron.ts` takes
+  `requireSecret` so those routes can be migrated deliberately, not as a drive-by.
 
 ## Attribution
 End commit messages with the Co-Authored-By trailer. Don't put internal model
