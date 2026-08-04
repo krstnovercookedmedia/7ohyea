@@ -1,3 +1,4 @@
+import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 
@@ -72,6 +73,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = await enforce(req, LIMITS.review);
+  if (limited) return limited;
+
   try {
     const { product_id, name, role, email, rating, comment } = await req.json();
 

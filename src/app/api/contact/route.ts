@@ -1,8 +1,12 @@
+import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, escapeHtml } from '@/lib/email';
+import { sendEmail, escapeHtml, adminEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
+  const limited = await enforce(req, LIMITS.contact);
+  if (limited) return limited;
+
   try {
     const body = await req.json();
     const supabase = createServiceClient();
@@ -25,8 +29,9 @@ export async function POST(req: NextRequest) {
     const subject = escapeHtml(body.subject || '—');
     const message = escapeHtml(body.message || '');
 
-    await sendEmail(
-      process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
+    const adminTo = adminEmail();
+    if (adminTo) await sendEmail(
+      adminTo,
       `New ${type} inquiry from ${name}`,
       `<h2>New ${type} inquiry</h2><p><strong>From:</strong> ${name} (${email})</p><p><strong>Subject:</strong> ${subject}</p><p><strong>Message:</strong></p><p>${message}</p>`,
     );

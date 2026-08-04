@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { leakedPasswordError } from '@/lib/password';
+import { leakedPasswordError, MIN_PASSWORD } from '@/lib/password';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
@@ -332,7 +332,7 @@ function SecuritySection() {
 
   const changePassword = async () => {
     setErr(''); setMsg('');
-    if (newPw.length < 8) { setErr('Password must be at least 8 characters.'); return; }
+    if (newPw.length < MIN_PASSWORD) { setErr(`Password must be at least ${MIN_PASSWORD} characters.`); return; }
     if (newPw !== confirm) { setErr("Passwords don't match."); return; }
     setSaving(true);
     const leaked = await leakedPasswordError(newPw);
@@ -349,7 +349,7 @@ function SecuritySection() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <label>
           <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>New password</span>
-          <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder="At least 8 characters"
+          <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder={`At least ${MIN_PASSWORD} characters`}
             style={inputStyle} />
         </label>
         <label>

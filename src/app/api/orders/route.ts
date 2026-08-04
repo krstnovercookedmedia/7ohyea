@@ -1,6 +1,7 @@
+import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, orderItemsHtml, emailWrapper } from '@/lib/email';
+import { sendEmail, orderItemsHtml, emailWrapper, adminEmail } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
 import { requirePerm } from '@/lib/admin-auth';
 import { normalizeEmail, validateDiscount } from '@/lib/coupons';
@@ -28,6 +29,9 @@ function trackingUrl(carrier?: string, tracking?: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = await enforce(req, LIMITS.order);
+  if (limited) return limited;
+
   try {
     const body = await req.json();
     const supabase = createServiceClient();
@@ -185,8 +189,9 @@ export async function POST(req: NextRequest) {
       `));
     }
 
-    await sendEmail(
-      process.env.ADMIN_EMAIL || 'marketing7ohyea@gmail.com',
+    const adminTo = adminEmail();
+    if (adminTo) await sendEmail(
+      adminTo,
       `New ${methodLabel} order: ${orderNumber} — $${total.toFixed(2)} CAD`,
       emailWrapper(`
         <h2 style="margin:0 0 16px;font-size:18px;color:#111">New ${methodLabel} order (pending payment)</h2>

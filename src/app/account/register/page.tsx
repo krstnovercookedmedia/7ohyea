@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { leakedPasswordError } from '@/lib/password';
+import { leakedPasswordError, MIN_PASSWORD } from '@/lib/password';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
@@ -15,7 +15,7 @@ export default function RegisterPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) { setError('Your password needs at least 6 characters.'); return; }
+    if (password.length < MIN_PASSWORD) { setError(`Your password needs at least ${MIN_PASSWORD} characters.`); return; }
     setLoading(true);
     setError('');
     const leaked = await leakedPasswordError(password);
@@ -107,7 +107,7 @@ export default function RegisterPage() {
             <div style={{ position: 'relative' }}>
               <input
                 type={showPassword ? 'text' : 'password'} required value={password} onChange={e => setPassword(e.target.value)}
-                placeholder="Min. 6 characters"
+                placeholder={`Min. ${MIN_PASSWORD} characters`}
                 style={{
                   width: '100%', padding: '12px 44px 12px 14px', borderRadius: 'var(--r-sm)',
                   border: '1px solid var(--line)', background: 'var(--card)',

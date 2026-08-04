@@ -63,3 +63,10 @@ export async function leakedPasswordError(password: string): Promise<string | nu
     ? 'This password has turned up in a known data breach. Please choose a different one.'
     : `This password has turned up in ${count.toLocaleString()} known data breaches. Please choose a different one.`;
 }
+
+// One minimum for every form that sets a password. It was 6 on register and
+// reset but 8 on the account form — arbitrary rather than intentional, and the
+// looser value is the one that mattered since that's where new accounts start.
+// 8 is the floor NIST recommends; length beats composition rules, which is why
+// there are none.
+export const MIN_PASSWORD = 8;

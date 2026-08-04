@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { leakedPasswordError } from '@/lib/password';
+import { leakedPasswordError, MIN_PASSWORD } from '@/lib/password';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -36,7 +36,7 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (password.length < 6) { setError('Your password needs at least 6 characters.'); return; }
+    if (password.length < MIN_PASSWORD) { setError(`Your password needs at least ${MIN_PASSWORD} characters.`); return; }
     if (password !== confirm) { setError("Those two passwords don't match."); return; }
     setLoading(true);
     const leaked = await leakedPasswordError(password);

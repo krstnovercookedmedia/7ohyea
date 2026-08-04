@@ -52,6 +52,18 @@ export async function sendEmail(
   }
 }
 
+// Where admin-facing notifications go. Deliberately has no fallback address:
+// two call sites used to default to a personal Gmail, which meant an environment
+// with ADMIN_EMAIL unset would quietly mail the original developer instead of the
+// store owner — invisible, and it follows the codebase to any future owner.
+// Returning null and reporting makes that misconfiguration loud instead.
+export function adminEmail(): string | null {
+  const to = (process.env.ADMIN_EMAIL || '').trim();
+  if (to) return to;
+  void reportError('config.adminEmail', 'ADMIN_EMAIL is not set — admin notification not sent', { alert: false });
+  return null;
+}
+
 // Escape user-supplied text before it goes into an HTML email — without
 // this, a contact-form message like "<img src=x onerror=...>" renders as
 // live markup in whoever's inbox reads it.

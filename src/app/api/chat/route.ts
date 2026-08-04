@@ -1,3 +1,4 @@
+import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, emailWrapper } from '@/lib/email';
@@ -15,6 +16,9 @@ function escapeHtml(s: string): string {
 
 // POST — start a conversation and/or send a visitor message.
 export async function POST(req: NextRequest) {
+  const limited = await enforce(req, LIMITS.chat);
+  if (limited) return limited;
+
   try {
     const { conversationId, token, body, email, name, topic, page, context } = await req.json();
     const text = String(body || '').trim();
