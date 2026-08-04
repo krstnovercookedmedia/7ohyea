@@ -2357,8 +2357,56 @@ export default function AdminPage() {
   const [chatUnread, setChatUnread] = useState(0);
   const [perms, setPerms] = useState<string[]>([]);
   const [owner, setOwner] = useState(false);
+  // Mobile nav drawer. Under 820px the sidebar collapses to a bar with a
+  // hamburger; above it the drawer markup is just the normal sidebar column and
+  // this flag is inert.
+  const [navOpen, setNavOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
 
   const can = (section: string) => owner || perms.includes(section);
+
+  /** Close the drawer and hand focus back to the button that opened it. */
+  const closeNav = useCallback((refocus = true) => {
+    setNavOpen(false);
+    if (refocus) menuBtnRef.current?.focus();
+  }, []);
+
+  // Escape closes, and Tab cycles inside the open drawer rather than escaping
+  // into the page behind it.
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeNav(); return; }
+      if (e.key !== 'Tab') return;
+      const root = drawerRef.current;
+      if (!root) return;
+      const focusable = [...root.querySelectorAll<HTMLElement>('button, a[href]')]
+        .filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      // Include the trigger in the cycle so Shift+Tab off the top lands somewhere
+      // sensible instead of behind the drawer.
+      if (e.shiftKey && (active === first || active === menuBtnRef.current)) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault(); menuBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [navOpen, closeNav]);
+
+  // If the viewport grows past the breakpoint the drawer is meaningless — the
+  // sidebar is on screen again — so drop the flag rather than leave it stuck.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 821px)');
+    const sync = () => { if (mq.matches) setNavOpen(false); };
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     try {
@@ -2529,8 +2577,33 @@ export default function AdminPage() {
           <span className="display" style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>
             <span style={{ color: '#d6453d' }}>7OH</span>YEA
           </span>
-          <div style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>Admin</div>
+          <div className="admin-brand-sub" style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>Admin</div>
         </div>
+
+        {/* Hidden above 820px, where the sidebar is always visible. Icon-only, so
+            it carries an aria-label; aria-expanded/controls tie it to the drawer. */}
+        <button
+          ref={menuBtnRef}
+          type="button"
+          className="admin-menu-btn"
+          aria-label={navOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={navOpen}
+          aria-controls="admin-nav-drawer"
+          onClick={() => (navOpen ? closeNav(false) : setNavOpen(true))}
+        >
+          <span className="admin-menu-label">{navOpen ? 'Close' : 'Menu'}</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            {navOpen
+              ? <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>
+              : <><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></>}
+          </svg>
+        </button>
+
+        <div
+          id="admin-nav-drawer"
+          ref={drawerRef}
+          className={`admin-side-body${navOpen ? ' open' : ''}`}
+        >
         <nav className="admin-nav">
           {NAV.map(({ group, items }) => {
             // Permissions are per-tab, so a restricted admin can empty a whole
@@ -2542,7 +2615,12 @@ export default function AdminPage() {
               <div key={group} className="admin-nav-group">
                 <div className="admin-nav-group-label">{group}</div>
                 {visible.map(t => (
-                  <button key={t.id} onClick={() => setTab(t.id)} className={`admin-nav-btn${tab === t.id ? ' active' : ''}`}>
+                  <button
+                    key={t.id}
+                    aria-current={tab === t.id ? 'page' : undefined}
+                    onClick={() => { setTab(t.id); if (navOpen) closeNav(); }}
+                    className={`admin-nav-btn${tab === t.id ? ' active' : ''}`}
+                  >
                     <span>{t.label}</span>
                     {t.badge ? <span style={{ background: 'var(--forest)', color: '#fff', borderRadius: 99, fontSize: 10, padding: '2px 7px', fontWeight: 700 }}>{t.badge}</span> : null}
                   </button>
@@ -2558,6 +2636,14 @@ export default function AdminPage() {
             Sign out
           </button>
         </div>
+        </div>
+
+        {/* Tap-outside-to-close. Inside the aside so it sits under the drawer but
+            over the page; purely decorative, hence aria-hidden — Escape and the
+            Close button are the accessible ways out. */}
+        {navOpen && (
+          <div className="admin-nav-backdrop" aria-hidden="true" onClick={() => closeNav(false)} />
+        )}
       </aside>
 
       {/* Content */}

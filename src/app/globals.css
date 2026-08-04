@@ -856,6 +856,11 @@ body::after {
 .admin-shell { display: flex; min-height: 100vh; background: var(--paper-2); }
 .admin-side { width: 224px; flex-shrink: 0; background: var(--forest-darker); color: var(--paper); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 14px 14px; }
 .admin-brand { padding: 6px 10px 13px; }
+/* Wrapper around nav + footer. On desktop it's transparent to the layout — it
+   just re-creates the column the aside used to be. Under 820px it becomes the
+   drawer the hamburger toggles. */
+.admin-side-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.admin-menu-btn { display: none; }
 /* Metrics here are tight on purpose. Adding four group headings plus the spacing
    between groups costs ~125px of height, which pushed Reports and Users below the
    fold on a 900px viewport — a nav whose last items need scrolling is worse than
@@ -874,16 +879,62 @@ body::after {
 
 @media (max-width: 820px) {
   .admin-shell { flex-direction: column; }
-  .admin-side { width: auto; height: auto; position: static; flex-direction: row; align-items: center; gap: 8px; padding: 10px 12px; }
-  .admin-brand { display: none; }
-  .admin-nav { flex-direction: row; gap: 2px; overflow-x: auto; }
-  /* The sidebar becomes a horizontal scrolling strip here, so the group headings
-     would break the row. Drop them and keep the grouping legible with a divider
-     instead — the order still communicates it. */
-  .admin-nav-group { flex-direction: row; gap: 2px; flex-shrink: 0; }
-  .admin-nav-group-label { display: none; }
-  .admin-nav-group + .admin-nav-group { margin-top: 0; margin-left: 8px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.1); }
-  .admin-nav-btn { width: auto; white-space: nowrap; padding: 8px 13px; border-radius: 8px; }
-  .admin-foot { flex-direction: row; border-top: none; padding-top: 0; margin-top: 0; flex-shrink: 0; }
+  /* Sticky top bar: brand on the left, hamburger on the right. Stays put while
+     the content scrolls so the menu is always one tap away. */
+  .admin-side { width: auto; height: auto; position: sticky; top: 0; z-index: 40; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; }
+  .admin-brand { display: block; padding: 0; }
+  /* Every pixel of bar height is a pixel the drawer doesn't get, and "Admin" is
+     redundant once you're looking at the admin panel. */
+  .admin-brand-sub { display: none; }
+
+  /* z-index above the backdrop AND the drawer: the backdrop is a sibling inside
+     the same stacking context, so without this it covers the toggle and there's
+     no way to close the menu by tapping the button again. */
+  .admin-menu-btn { display: inline-flex; position: relative; z-index: 42; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 9px; background: rgba(255,255,255,.06); color: var(--paper); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .admin-menu-btn:hover { background: rgba(255,255,255,.12); }
+
+  /* The drawer. Replaces the old horizontal scrolling strip — fourteen items in a
+     side-scroller meant the later ones were effectively hidden. Vertical here, so
+     the group headings are useful again rather than being dropped. */
+  .admin-side-body {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 41;
+    /* Use the whole screen below the bar, so on a normal phone all fourteen items
+       and both footer buttons fit with no scrolling at all — the point of moving
+       off the side-scrolling strip. dvh so mobile browser chrome is accounted for;
+       it still scrolls if the viewport really is too short. */
+    max-height: calc(100dvh - 62px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 10px 12px 12px;
+    background: var(--forest-darker);
+    border-top: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 14px 28px rgba(0,0,0,.34);
+    display: none;
+  }
+  .admin-side-body.open { display: flex; }
+  /* The drawer is the ONLY scroll container. Leaving the base `flex:1;
+     overflow-y:auto` on the nav gives two nested scrollers, which clipped the
+     last rows even when the drawer itself had room. */
+  .admin-nav { flex: none; flex-direction: column; gap: 1px; overflow: visible; }
+  .admin-nav-group { flex-direction: column; }
+  .admin-nav-group-label { display: block; }
+  .admin-nav-group + .admin-nav-group { margin-top: 8px; margin-left: 0; padding-left: 0; border-left: none; }
+  /* Roomier rows than desktop — 43px, near the 44px touch-target guideline. Space
+     to fit everything was taken from the surrounding whitespace below rather than
+     from this padding: shrinking a touch target to avoid ~20px of scroll is the
+     wrong trade. */
+  .admin-nav-btn { width: 100%; white-space: nowrap; padding: 11px 12px; border-radius: 9px; }
+  .admin-nav-group-label { padding-bottom: 2px; }
+  .admin-foot { flex-direction: row; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; margin-top: 8px; flex-shrink: 0; }
+
+  .admin-nav-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(0,0,0,.4); border: none; }
+
   .admin-content { padding: 20px 16px 60px; }
+}
+
+/* Focus must stay visible on the dark sidebar — the default ring is nearly
+   invisible against --forest-darker. */
+.admin-menu-btn:focus-visible,
+.admin-nav-btn:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-nav-btn { transition: none; }
 }

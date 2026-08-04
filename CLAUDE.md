@@ -264,9 +264,26 @@ are all called with the service key; none is meant to be reachable from a browse
   fits with ~94px slack at 900px tall and is ~6px short at 800px (scrolls
   imperceptibly). **If you add a fifth group or more items, re-check the fit** —
   a nav whose last entries need scrolling is worse than the flat list it replaced.
-- Group headings are hidden under 820px, where the sidebar becomes a horizontal
-  strip; a left border separates groups instead. Verified 0px page overflow at
-  390×844.
+- **Under 820px the sidebar becomes a sticky bar with a hamburger** opening a
+  full-width drawer (`.admin-side-body.open`). It replaced a horizontal scrolling
+  strip, where the later of the fourteen items were effectively hidden. The drawer
+  is vertical, so the group headings are useful here rather than dropped, and at
+  390×844 all 14 items plus both footer buttons fit with no scrolling.
+  Three traps worth knowing, all of which bit during the build:
+  - The backdrop is a sibling **inside** `.admin-side`, which has its own
+    `z-index`, so it stacked over the toggle and left no way to close the menu but
+    Escape. `.admin-menu-btn` needs `position: relative; z-index: 42`.
+  - The base `.admin-nav` has `flex:1; overflow-y:auto`. Left as-is inside the
+    drawer that's **two nested scrollers**, and the last rows clip even when the
+    drawer has room. Mobile resets it to `flex:none; overflow:visible` so the
+    drawer is the only scroll container.
+  - Row padding stays at 11px (~43px rows, near the 44px touch guideline). Space
+    to fit everything came from surrounding whitespace, not from touch targets.
+- Accessibility on the drawer: `aria-expanded` / `aria-controls` on the toggle,
+  `aria-label` (it's icon+text but the icon carries `aria-hidden`), `aria-current`
+  on the active tab, Escape to close, focus returned to the toggle on close, Tab
+  cycled within the drawer, and a `:focus-visible` outline (the default ring is
+  invisible on `--forest-darker`).
 - Permissions are per-tab, so a restricted admin can empty a whole group — the
   heading is dropped with it rather than labelling nothing.
 - Overview cards carry a **sub-line**, because "Revenue today $0" beside "Orders
