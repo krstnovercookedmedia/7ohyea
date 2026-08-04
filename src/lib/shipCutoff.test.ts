@@ -7,7 +7,7 @@ import { SITE } from '../config/site';
 // promises a dispatch day the warehouse can't meet. Pinned to fixed instants so
 // these never depend on when the suite runs.
 
-const { cutoffHour, cutoffMinute, timeZone } = SITE.shipping;
+const { cutoffHour, timeZone } = SITE.shipping;
 
 /** A UTC instant for the given Pacific wall-clock time. PT is UTC-7 in August. */
 function pacific(day: number, hour: number, minute = 0) {
