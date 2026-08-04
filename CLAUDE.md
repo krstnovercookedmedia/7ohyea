@@ -213,12 +213,45 @@ record plus an alert.
 - Alerts go to `ADMIN_EMAIL`. No alerting happens if that's unset.
 - `prune_error_log()` drops rows unseen for 90 days; not on a cron yet.
 
+## RPC grants (IMPORTANT when adding any function)
+Every `security definer` function in `public` must be **service-role only**. They
+are all called with the service key; none is meant to be reachable from a browser.
+
+- **`revoke execute ... from public` alone does NOT lock a function down on
+  Supabase.** Supabase sets `alter default privileges ... grant all on functions
+  to anon, authenticated, service_role`, so a new function gets *explicit*
+  per-role grants at creation. Revoking PUBLIC clears the `=X/` ACL entry and
+  leaves `anon=X/` sitting there. Revoking only the named roles has the mirror
+  problem. **Both halves are required.**
+- This bit twice. `2026_07_lock_down_rpcs.sql` fixed
+  `increment_discount_uses` / `was_recently_created`, but every function added
+  afterwards copied only the `from public` half, so `check_rate_limit`,
+  `clear_rate_limit`, `record_error`, `reserve_stock`, `release_stock`,
+  `prune_error_log` and `prune_rate_limits` were all callable by anyone holding
+  the anon key that ships in the browser bundle — `clear_rate_limit` in
+  particular made admin-login brute-force protection a no-op, and
+  `release_stock` let anyone invent inventory.
+  Closed by **`2026_08_lock_down_rpcs_v2.sql`**, which loops over every
+  `prosecdef` function instead of listing them, flips the schema's *default*
+  privileges so new functions aren't born public, and **asserts** at the end
+  (raises if any `security definer` function is still anon-executable) so a
+  partial application can't look like success.
+- Verify at any time — this must return zero rows:
+  ```sql
+  select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.prosecdef
+    and has_function_privilege('anon', p.oid, 'execute');
+  ```
+- The advisor's 13 INFO `rls_enabled_no_policy` notices are the **desired** state
+  for server-only tables: RLS on with no policy denies anon/authenticated
+  outright, and `service_role` bypasses RLS. Don't "fix" them by adding policies.
+
 ## Open items / notes
-- **⚠️ UNAPPLIED MIGRATION: `2026_08_stock_reservation.sql`** — adds
-  `reserve_stock()` / `release_stock()`. Written while the Supabase MCP was down.
-  Until applied, `reserveStock()` catches the missing RPC and **fails open**, so
-  checkout works exactly as before but nothing is reserved. Safely re-runnable.
-  Apply it, then delete this note.
+- **All migrations are applied.** `2026_08_stock_reservation.sql` was applied by
+  the owner and verified live: over-order rejected with nothing decremented, two
+  lines of the same product aggregated (6+6 > 10 fails rather than passing as two
+  legal 6s), unknown id rejected, exact-remainder allowed, release restores, and
+  `stock IS NULL` products ignored rather than treated as zero.
 - Error monitoring is fully live: `2026_08_error_log.sql` was applied by the owner
   in the Supabase dashboard (the MCP was down that session), so `error_log`,
   `record_error()` and `prune_error_log()` all exist. Worth an occasional
