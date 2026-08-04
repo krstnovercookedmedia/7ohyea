@@ -297,6 +297,31 @@ are all called with the service key; none is meant to be reachable from a browse
   `bySource` / `byPlace` to `[]` once where the state is set, which is the pattern
   to copy — cheaper and harder to miss than guarding each read site.
 
+## Orders CSV export
+- `/admin` → Orders → **Export CSV**. Exports the rows **currently on screen** —
+  active search, filter and sort — not the whole table, because the filters are
+  how you pick a batch to work on ("needs fulfillment"). The button label carries
+  the count (`Export CSV (12)`) so that's unambiguous, and the filename records
+  the scope: `7ohyea-orders-pending-2026-08-04.csv`.
+- `visible` is sorted once into `sorted`, which both the table and the export use.
+  Sorting was previously inline in the table's `.map()`; duplicating it would let
+  "export what I'm looking at" quietly become false.
+- Generation lives in **`src/lib/csv.ts`**, not in the component, so the escaping
+  is testable (`csv.test.ts`, 20 tests, mutation-verified). Two rules matter and
+  both are load-bearing because every string here is customer-supplied:
+  - **Quoting** — a comma, quote or newline in a name must not shift every later
+    column. The test parses the CSV rather than counting commas; a comma inside a
+    quoted cell is legitimate, so counting gives a false failure.
+  - **Formula injection** — a cell starting with `= + - @` (or tab/CR) is executed
+    by spreadsheets on open, so a hostile order name could attack whoever exports.
+    Those get an apostrophe prefix *inside* the quotes.
+- Money columns are emitted as **bare numbers**, not `"12.50"` strings, so the
+  column still sums in a spreadsheet. `csvMoney` guards null/undefined *before*
+  `Number()` — `Number(null)` is `0`, which would export an unset tax as a
+  confident `0.00`.
+- Output starts with `CSV_BOM`. Without it Excel on Windows reads UTF-8 as the
+  local codepage and mangles `Montréal`.
+
 ## Open items / notes
 - **All migrations are applied.** `2026_08_stock_reservation.sql` was applied by
   the owner and verified live: over-order rejected with nothing decremented, two

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
+import { ordersToCsv, CSV_BOM } from '@/lib/csv';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -12,7 +13,13 @@ interface Order {
   fulfillment_status: 'unfulfilled' | 'fulfilled' | 'cancelled';
   tracking_number?: string; carrier?: string;
   source?: string; medium?: string; campaign?: string; referrer?: string; landing?: string;
-  items: Array<{ id: string; qty: number }>;
+  items: Array<{ id: string; qty: number; pack?: number }>;
+  // /api/orders selects '*', so these arrive too — they were simply undeclared
+  // until the CSV export needed them.
+  address?: { street?: string; city?: string; province?: string; postal?: string; country?: string } | null;
+  subtotal?: number; shipping?: number; tax?: number;
+  discount_code?: string | null; discount_amount?: number;
+  points_redeemed?: number | null; points_discount?: number | null;
 }
 
 interface DbProduct {
@@ -963,6 +970,33 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   });
   const FILTERS: [typeof filter, string][] = [['all', 'All'], ['pending', 'Pending payment'], ['paid', 'Paid'], ['unfulfilled', 'Needs fulfillment'], ['fulfilled', 'Fulfilled']];
 
+  // Sort once here rather than inline in the table, so the export and the table
+  // are guaranteed to agree on order — otherwise "export what I'm looking at"
+  // quietly stops being true the next time either is edited.
+  const sorted = [...visible].sort((a, b) =>
+    osort === 'high' ? b.total - a.total
+    : osort === 'low' ? a.total - b.total
+    : osort === 'old' ? +new Date(a.created_at) - +new Date(b.created_at)
+    : +new Date(b.created_at) - +new Date(a.created_at));
+
+  /**
+   * Export what's on screen — the active search, filter and sort — rather than
+   * everything. The filters are how you'd pick a batch to work on (say "needs
+   * fulfillment"), so exporting the unfiltered table would ignore the work the
+   * user just did. The button label carries the row count so it's unambiguous.
+   */
+  const exportCsv = () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const scope = filter === 'all' && !q ? 'all' : [filter !== 'all' ? filter : null, q ? 'search' : null].filter(Boolean).join('-');
+    const blob = new Blob([CSV_BOM + ordersToCsv(sorted)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `7ohyea-orders-${scope}-${stamp}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const submitFulfill = async () => {
     if (!fulfillModal) return;
     await patch(fulfillModal, {
@@ -976,7 +1010,13 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h2 style={{ fontSize: 20 }}>Orders</h2>
-        <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={sorted.length === 0}
+            title={sorted.length === 0 ? 'Nothing to export' : 'Download the orders shown below as CSV'}>
+            Export CSV{sorted.length ? ` (${sorted.length})` : ''}
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+        </div>
       </div>
       <div className="grid-4col-gap16" style={{ marginBottom: 28 }}>
         {[
@@ -1021,7 +1061,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
             <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
               <span>Order</span><span>Date</span><span>Customer</span><span>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
             </div>
-            {[...visible].sort((a, b) => osort === 'high' ? b.total - a.total : osort === 'low' ? a.total - b.total : osort === 'old' ? +new Date(a.created_at) - +new Date(b.created_at) : +new Date(b.created_at) - +new Date(a.created_at)).map((o, i) => {
+            {sorted.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
                 <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
