@@ -24,7 +24,7 @@ const HERO_BG = SITE.bannerImage
 const HERO_SLIDES = [
   { src: '/banner-2.jpg', alt: '', objectPosition: '75% 15%' },
   { src: '/banner-3.jpg', alt: '', objectPosition: '78% 10%' },
-  { src: '/banner-4.png', alt: '', objectPosition: '78% 15%' },
+  { src: '/banner-4.jpg', alt: '', objectPosition: '78% 15%' },
 ];
 
 // Same 3 photos, cropped for the narrow 4:5 portrait frame mobile uses
@@ -32,7 +32,7 @@ const HERO_SLIDES = [
 const HERO_SLIDES_MOBILE = [
   { src: '/banner-2.jpg', alt: 'Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia', objectPosition: '90% 35%' },
   { src: '/banner-3.jpg', alt: '', objectPosition: '80% 50%' },
-  { src: '/banner-4.png', alt: '', objectPosition: '85% 50%' },
+  { src: '/banner-4.jpg', alt: '', objectPosition: '85% 50%' },
 ];
 
 const REASSURANCE = [
