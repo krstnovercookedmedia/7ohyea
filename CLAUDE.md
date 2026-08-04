@@ -153,6 +153,24 @@ Mechanics:
   bbox pulls in the grey drop-shadow, and a strict threshold clips light/yellow
   pills. Cropping to the photo rect avoids that problem entirely.
 
+## Inventory
+- `products.stock`: `NULL` = untracked/unlimited, a number = tracked. Set per
+  product in `/admin` → Products ("Stock qty").
+- Reserved **atomically at order creation** via the `reserve_stock` RPC — the
+  check and the decrement happen in one transaction under a row lock, because
+  read-then-update in app code lets two simultaneous orders for the last unit
+  both succeed. Over-order returns HTTP 409 naming the product.
+- `qty` is packs and `pack` is units per pack, so units = `qty × pack`
+  (`unitsFor()` in `src/lib/stock.ts`). Lines are aggregated per product first —
+  the same product can appear twice at different pack sizes.
+- Released on `refunded`/`cancelled`, and on a failed order insert (otherwise the
+  reservation is stranded with nothing to ever free it). **A pending order holds
+  stock until it's paid or cancelled** — cancelling stale pending orders is how
+  you reclaim it.
+- `reserveStock()` **fails open**: if the RPC errors it reports `stock.reserve`
+  and lets the order through. Blocking every sale over inventory bookkeeping is
+  worse than a rare oversell.
+
 ## Error monitoring (src/lib/report.ts)
 Several paths here fail **open** on purpose so a third-party outage can't break
 checkout — email, loyalty award/reverse/referral, the loyalty config read. That's
@@ -177,6 +195,11 @@ record plus an alert.
 - `prune_error_log()` drops rows unseen for 90 days; not on a cron yet.
 
 ## Open items / notes
+- **⚠️ UNAPPLIED MIGRATION: `2026_08_stock_reservation.sql`** — adds
+  `reserve_stock()` / `release_stock()`. Written while the Supabase MCP was down.
+  Until applied, `reserveStock()` catches the missing RPC and **fails open**, so
+  checkout works exactly as before but nothing is reserved. Safely re-runnable.
+  Apply it, then delete this note.
 - Error monitoring is fully live: `2026_08_error_log.sql` was applied by the owner
   in the Supabase dashboard (the MCP was down that session), so `error_log`,
   `record_error()` and `prune_error_log()` all exist. Worth an occasional

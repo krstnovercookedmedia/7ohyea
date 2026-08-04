@@ -1,3 +1,4 @@
+import { reserveStock, releaseStock } from '@/lib/stock';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
@@ -93,6 +94,19 @@ export async function POST(req: NextRequest) {
       ['card', 'etransfer', 'crypto'].includes(body.payment_method) ? body.payment_method : 'etransfer';
     const methodLabel = paymentMethod === 'card' ? 'card' : paymentMethod === 'crypto' ? 'crypto' : 'e-Transfer';
 
+    // Reserve stock before the order exists, so two people racing for the last
+    // unit can't both succeed. Untracked products (stock NULL) are unaffected.
+    const reserved = await reserveStock(supabase, items);
+    if (!reserved.ok) {
+      const p = catalog.find(x => x.id === reserved.failedId);
+      const name = p?.name || reserved.failedId;
+      return NextResponse.json({
+        error: reserved.available
+          ? `Only ${reserved.available} left of ${name}. Please reduce the quantity and try again.`
+          : `${name} just sold out. Please remove it from your cart and try again.`,
+      }, { status: 409 });
+    }
+
     const { data, error } = await supabase.from('orders').insert({
       order_number: orderNumber,
       email: body.email,
@@ -111,7 +125,12 @@ export async function POST(req: NextRequest) {
       ...(referralCode ? { referral_code: referralCode } : {}),
     }).select().single();
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      // The reservation already happened, so it has to be undone or those units
+      // are stranded — invisibly, since nothing else would ever release them.
+      await releaseStock(supabase, items);
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
 
     // They completed checkout — stop any pending abandoned-cart reminder.
     await markCartConverted(body.email);
@@ -283,6 +302,10 @@ export async function PATCH(req: NextRequest) {
     }
     if ((payment_status === 'refunded' || payment_status === 'cancelled') && data) {
       try { await reverseOrderPoints(supabase, id); } catch (e) { await reportError('loyalty.reverse', e, { detail: { orderId: id } }); }
+      // Put the units back on the shelf. Also how the owner reclaims stock from
+      // a pending order that was never paid: cancel it.
+      const o = data as { items?: { id: string; qty: number; pack?: number }[] };
+      if (Array.isArray(o.items)) await releaseStock(supabase, o.items);
     }
 
     // Customer status emails (best-effort — never block the update)

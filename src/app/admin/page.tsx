@@ -248,6 +248,98 @@ function ReportsSection() {
           <BreakdownCard title="By location" caption="Province" rows={data.byPlace} money={money} />
         </div>
       )}
+
+      <ErrorLogCard />
+    </div>
+  );
+}
+
+interface ErrorRow {
+  fingerprint: string; scope: string; message: string;
+  count: number; first_seen: string; last_seen: string; notified_at?: string | null;
+}
+
+// Recent failures from error_log. Several paths in this codebase swallow errors
+// on purpose so an outage can't break checkout, which means email alerts are the
+// only signal — and email is a poor place to judge whether something is STILL
+// happening. This is the standing "is anything wrong" list.
+function ErrorLogCard() {
+  const [rows, setRows] = useState<ErrorRow[]>([]);
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
+  // Stamped alongside the fetch rather than read during render: Date.now() in a
+  // render body is impure and would differ on every pass.
+  const [loadedAt, setLoadedAt] = useState(0);
+
+  useEffect(() => {
+    aFetch('/api/admin/errors')
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) setErr(d.error);
+        setRows(Array.isArray(d.errors) ? d.errors : []);
+        setLoadedAt(Date.now());
+      })
+      .catch(() => setErr('Could not load the error log.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const ago = (iso: string) => {
+    const mins = Math.max(0, Math.round((loadedAt - new Date(iso).getTime()) / 60000));
+    if (mins < 60) return `${mins}m ago`;
+    if (mins < 1440) return `${Math.round(mins / 60)}h ago`;
+    return `${Math.round(mins / 1440)}d ago`;
+  };
+
+  return (
+    <div className="card" style={{ padding: '20px 24px', marginTop: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Recent errors</h3>
+        {rows.length > 0 && (
+          <span className="mono" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{rows.length} distinct</span>
+        )}
+      </div>
+      <p style={{ fontSize: 12.5, color: 'var(--ink-4)', margin: '0 0 14px' }}>
+        Failures the store recovered from silently. Grouped by cause, newest first.
+      </p>
+
+      {loading && <p style={{ fontSize: 13, color: 'var(--ink-4)', margin: 0 }}>Loading…</p>}
+
+      {!loading && err && (
+        <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>
+          Couldn&apos;t read the error log: {err}
+        </p>
+      )}
+
+      {!loading && !err && rows.length === 0 && (
+        <p style={{ fontSize: 13, color: 'var(--forest)', margin: 0 }}>
+          Nothing logged — no silent failures recorded.
+        </p>
+      )}
+
+      {!loading && rows.length > 0 && (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ textAlign: 'left', color: 'var(--ink-4)' }}>
+                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Scope</th>
+                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Message</th>
+                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600, textAlign: 'right' }}>Count</th>
+                <th style={{ padding: '6px 0', fontWeight: 600, whiteSpace: 'nowrap' }}>Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.fingerprint} style={{ borderTop: '1px solid var(--line-2)' }}>
+                  <td className="mono" style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap', color: 'var(--forest)' }}>{r.scope}</td>
+                  <td style={{ padding: '8px 10px 8px 0', color: 'var(--ink-2)', maxWidth: 420 }}>{r.message}</td>
+                  <td className="mono" style={{ padding: '8px 10px 8px 0', textAlign: 'right', fontWeight: r.count > 1 ? 700 : 400 }}>{r.count}</td>
+                  <td style={{ padding: '8px 0', color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>{ago(r.last_seen)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
