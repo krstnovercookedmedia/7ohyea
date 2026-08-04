@@ -290,13 +290,25 @@ are all called with the service key; none is meant to be reachable from a browse
   before/after so a job that silently deletes nothing is distinguishable from one
   with nothing to do, and each task is independent so one failing RPC doesn't skip
   the other.
-- **`/api/cron/prune` fails CLOSED** if `CRON_SECRET` is unset (401 + an
-  `error_log` entry under `cron.prune.config`) because it issues DELETEs. The four
-  older cron routes fail **OPEN** — verified: with no `CRON_SECRET`,
-  `/api/cron/loyalty-winback` returns 200. So if `CRON_SECRET` isn't set in Vercel,
-  anyone can trigger `/api/cron/subscriber-digest` and send mass email. Worth
-  confirming it's set in Production. `cronAuthorized()` in `src/lib/cron.ts` takes
-  `requireSecret` so those routes can be migrated deliberately, not as a drive-by.
+- **All five cron routes now fail CLOSED**, via `cronAuthorized()` in
+  `src/lib/cron.ts`. They each used to inline `if (!secret) return true`
+  (`subscriber-digest` used the equivalent `if (secret && ...)`), so with
+  `CRON_SECRET` unset — which it was in Production until 2026-08-04 — anyone with
+  the URL could trigger customer-facing email (`abandoned-cart`,
+  `loyalty-expire`) and loyalty balance expiry. Confirmed live at the time:
+  `/api/cron/loyalty-winback` returned `{"ok":true,...}` to an anonymous browser
+  request; after setting the secret it returns 401.
+  A missing secret is *reported* (`reportMissingCronSecret` →
+  `error_log` scope `cron.<name>.config`) rather than 401-ing silently, since a
+  job that never runs looks the same as one with nothing to do.
+- **`CRON_SECRET` is set in Vercel Production** (owner did it + redeployed).
+  Changing it requires a redeploy to take effect — env vars don't reach an
+  existing deployment.
+- Enforced by the route sweep in `src/lib/cron.test.ts`: every directory under
+  `src/app/api/cron/` must call `cronAuthorized` and must not contain
+  `if (!secret) return true`, `if (secret &&`, or a direct `process.env.CRON_SECRET`
+  read. It strips comments first, so prose describing the old bug isn't mistaken
+  for the bug. Duplication is what let all five routes share one flaw.
 
 ## Attribution
 End commit messages with the Co-Authored-By trailer. Don't put internal model

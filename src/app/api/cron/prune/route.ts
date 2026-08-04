@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { reportError } from '@/lib/report';
-import { cronAuthorized } from '@/lib/cron';
+import { cronAuthorized, reportMissingCronSecret } from '@/lib/cron';
 
 // Housekeeping for the two tables that grow without bound.
 //
@@ -50,9 +50,7 @@ export async function GET(req: NextRequest) {
   // clear an active block — but that safety rests on the SQL bodies staying that
   // way, which is a poor thing for an open endpoint to depend on.
   if (!cronAuthorized(req, { requireSecret: true })) {
-    if (!process.env.CRON_SECRET) {
-      await reportError('cron.prune.config', new Error('CRON_SECRET is not set; pruning cannot run'));
-    }
+    await reportMissingCronSecret('cron.prune');
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 

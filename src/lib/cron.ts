@@ -4,11 +4,15 @@
 // The `?key=` form is kept so a route can be triggered by hand during setup
 // without crafting a header.
 //
-// The four older cron routes each inline their own copy of this and pass
-// requireSecret: false semantics (missing secret → allowed). They're left alone
-// deliberately — changing how a live scheduled job authenticates is not
-// something to do as a drive-by. This exists so new routes have one place to
-// get it right, and so the fail-closed path is directly testable.
+// Every cron route now fails CLOSED: a missing CRON_SECRET denies rather than
+// allowing. Each route used to inline its own copy of this check with
+// `if (!secret) return true`, which meant that with the variable unset — as it
+// was in Production until it was noticed — anyone with the URL could trigger
+// customer-facing email (abandoned-cart, loyalty-expire) and balance expiry.
+//
+// requireSecret is kept as an option rather than hardcoded so the dev-convenience
+// behaviour is still expressible, but it must now be opted into explicitly at the
+// call site instead of being what you get by forgetting.
 
 export interface CronAuthOptions {
   /**
@@ -39,4 +43,19 @@ export function cronAuthorized(
   } catch {
     return false;
   }
+}
+
+/**
+ * The 401 body every cron route returns when unauthorized.
+ *
+ * A missing secret is reported so it can't fail closed *silently*: a scheduled
+ * job that never runs looks exactly like one with nothing to do, and the whole
+ * point of failing closed is that you find out. `./report` is imported lazily to
+ * keep this module free of the Supabase client at import time, so the
+ * authorization logic above stays testable on its own.
+ */
+export async function reportMissingCronSecret(scope: string): Promise<void> {
+  if (process.env.CRON_SECRET) return;
+  const { reportError } = await import('./report');
+  await reportError(`${scope}.config`, new Error('CRON_SECRET is not set; this cron cannot run'));
 }

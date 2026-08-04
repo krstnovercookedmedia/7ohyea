@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cronAuthorized, reportMissingCronSecret } from '@/lib/cron';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
@@ -12,18 +13,11 @@ const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;  // don't email carts older than 7 da
 
 interface CartItem { id: string; qty: number; pack?: number }
 
-function authorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // no secret configured → allow (dev)
-  const auth = req.headers.get('authorization');
-  const key = new URL(req.url).searchParams.get('key');
-  return auth === `Bearer ${secret}` || key === secret;
-}
-
 // Vercel Cron hits this daily (see vercel.json). Emails everyone who started
 // checkout 1h–7d ago, hasn't ordered, and hasn't already been reminded.
 export async function GET(req: NextRequest) {
-  if (!authorized(req)) {
+  if (!cronAuthorized(req, { requireSecret: true })) {
+    await reportMissingCronSecret('cron.abandoned-cart');
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 

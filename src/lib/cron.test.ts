@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { cronAuthorized } from './cron';
 
 // The prune route issues DELETEs, so its auth is the one piece here with real
@@ -61,5 +63,49 @@ describe('cronAuthorized', () => {
     process.env.CRON_SECRET = 'abc';
     expect(cronAuthorized(req({ auth: 'Bearer abcdef' }))).toBe(false);
     expect(cronAuthorized(req({ url: 'https://7ohyea.com/x?key=abcdef' }))).toBe(false);
+  });
+});
+
+// Every cron route once carried its own copy of this check, and all five got the
+// fail-open branch. Duplication is what made that possible, so this asserts the
+// duplication is gone rather than trusting the next author to remember.
+describe('every cron route', () => {
+  const CRON_DIR = join(process.cwd(), 'src', 'app', 'api', 'cron');
+  const routes = readdirSync(CRON_DIR, { withFileTypes: true })
+    .filter(d => d.isDirectory())
+    .map(d => d.name);
+
+  it('there are cron routes to check', () => {
+    // Guards against the sweep below silently passing over an empty list.
+    expect(routes.length).toBeGreaterThanOrEqual(5);
+  });
+
+  /**
+   * Strip TS comments before matching. Without this the sweep fails on routes
+   * whose comments *describe* the old broken pattern — prose explaining a bug is
+   * not the bug, and a check that can't tell them apart pushes you toward
+   * deleting the explanation.
+   */
+  function code(src: string): string {
+    return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  }
+
+  it('strips comments before matching, so prose about the bug is not the bug', () => {
+    expect(code('// if (secret && x) {\nreal();')).not.toMatch(/if\s*\(\s*secret\s*&&/);
+    expect(code('if (secret && x) {')).toMatch(/if\s*\(\s*secret\s*&&/);
+  });
+
+  it.each(routes)('%s uses the shared guard and never allows a missing secret', name => {
+    const src = code(readFileSync(join(CRON_DIR, name, 'route.ts'), 'utf8'));
+
+    expect(src, `${name} should call cronAuthorized`).toContain('cronAuthorized');
+
+    // The exact shapes that made these routes world-callable.
+    expect(src, `${name} must not treat a missing CRON_SECRET as authorized`)
+      .not.toMatch(/if\s*\(\s*!\s*secret\s*\)\s*return\s+true/);
+    expect(src, `${name} must not skip the check when the secret is unset`)
+      .not.toMatch(/if\s*\(\s*secret\s*&&/);
+    expect(src, `${name} should not re-read CRON_SECRET directly`)
+      .not.toContain('process.env.CRON_SECRET');
   });
 });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cronAuthorized, reportMissingCronSecret } from '@/lib/cron';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, emailWrapper } from '@/lib/email';
 import { getLoyaltyConfig, getAccountActivity } from '@/lib/loyalty';
@@ -13,16 +14,13 @@ const COOLDOWN_MS = 45 * 24 * 60 * 60 * 1000;  // don't re-nudge within 45 days
 const MIN_VALUE   = 5;                          // only if points are worth >= $5
 export const dynamic = 'force-dynamic';
 
-function authorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
-  const auth = req.headers.get('authorization');
-  const key = new URL(req.url).searchParams.get('key');
-  return auth === `Bearer ${secret}` || key === secret;
-}
-
 export async function GET(req: NextRequest) {
-  if (!authorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  // Fails CLOSED: a missing CRON_SECRET denies. This used to allow, which
+  // left the route open to anyone with the URL.
+  if (!cronAuthorized(req, { requireSecret: true })) {
+    await reportMissingCronSecret('cron.loyalty-winback');
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
 
   const sb = createServiceClient();
   const cfg = await getLoyaltyConfig(sb);

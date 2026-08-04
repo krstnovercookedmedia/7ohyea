@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cronAuthorized, reportMissingCronSecret } from '@/lib/cron';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, emailWrapper } from '@/lib/email';
 import { getLoyaltyConfig, getAccountActivity } from '@/lib/loyalty';
@@ -12,18 +13,15 @@ const EXPIRE_MS = 365 * 24 * 60 * 60 * 1000;   // 12 months of inactivity
 const WARN_MS   = 30 * 24 * 60 * 60 * 1000;    // warn 30 days before expiry
 export const dynamic = 'force-dynamic';
 
-function authorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // no secret configured → allow (dev)
-  const auth = req.headers.get('authorization');
-  const key = new URL(req.url).searchParams.get('key');
-  return auth === `Bearer ${secret}` || key === secret;
-}
-
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
 
 export async function GET(req: NextRequest) {
-  if (!authorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  // Fails CLOSED: a missing CRON_SECRET denies. This used to allow, which
+  // left the route open to anyone with the URL.
+  if (!cronAuthorized(req, { requireSecret: true })) {
+    await reportMissingCronSecret('cron.loyalty-expire');
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
 
   const sb = createServiceClient();
   const cfg = await getLoyaltyConfig(sb);
