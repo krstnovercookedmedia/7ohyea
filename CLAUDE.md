@@ -297,6 +297,27 @@ are all called with the service key; none is meant to be reachable from a browse
   `bySource` / `byPlace` to `[]` once where the state is set, which is the pattern
   to copy — cheaper and harder to miss than guarding each read site.
 
+## Admin table rows on mobile (a trap worth knowing)
+- Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:
+  the price painted on top of the subtitle, and Edit/Delete were cut off.
+  Two separate causes:
+  - Only the **name** had `overflow:hidden/ellipsis/nowrap`; the `sub` had none, so
+    it spilled out of its zero-width flex parent and over the price. **Both lines
+    need the truncation triple.**
+  - Every control after the text had `flex-shrink: 0`, so the row needed ~415px
+    inside a ~320px card. Below 640px `.admin-prod-actions` now wraps to its own
+    line (`flex: 1 0 100%`).
+- **A page-level horizontal-overflow check does NOT catch this**, which is why an
+  earlier sweep reported "0px overflow" on a visibly broken screen: the row is
+  inside `.card { overflow: hidden }`, so content is clipped rather than making the
+  document scroll. To catch it, compare each cell's `getBoundingClientRect()`
+  against the card's, and assert Edit/Delete sit within the viewport.
+- Painted text overflow is invisible to geometry too — a block still reports its
+  parent's width. Assert the computed `overflow`/`text-overflow`/`white-space`
+  instead. A geometry-only check passed happily while the bug was on screen.
+- Other admin tabs use the same flex-row-of-fixed-controls shape. If one looks
+  wrong on a phone, this is almost certainly why.
+
 ## Orders CSV export
 - `/admin` → Orders → **Export CSV**. Exports the rows **currently on screen** —
   active search, filter and sort — not the whole table, because the filters are

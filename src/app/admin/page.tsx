@@ -1338,24 +1338,28 @@ function ProductsSection() {
         <div className="card" style={{ overflow: 'hidden' }}>
           {vProducts.length === 0 && <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>No products match.</div>}
           {[...vProducts].sort((a, b) => psort === 'phigh' ? b.price - a.price : psort === 'plow' ? a.price - b.price : psort === 'name' ? a.name.localeCompare(b.name) : (a.sort_order - b.sort_order)).map((p, i) => (
-            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
-              <div style={{ width: 44, height: 44, borderRadius: 8, background: 'var(--sage-tint)', flexShrink: 0, overflow: 'hidden', position: 'relative' }}>
+            <div key={p.id} className="admin-prod-row" style={{ borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
+              <div className="admin-prod-thumb">
                 {p.img && <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-                <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{p.sub}</div>
+              <div className="admin-prod-main">
+                <div className="admin-prod-name">{p.name}</div>
+                {/* Truncated like the name above it. Without this it overflows the
+                    zero-width flex parent and paints over the price. */}
+                <div className="admin-prod-sub">{p.sub}</div>
               </div>
-              <span className="display" style={{ fontWeight: 700, fontSize: 16, flexShrink: 0 }}>${p.price.toFixed(2)}</span>
-              {p.badge && <span style={{ fontSize: 11, padding: '3px 8px', background: 'var(--warn-bg)', color: 'var(--warn)', borderRadius: 4, fontFamily: 'var(--mono)', flexShrink: 0 }}>{p.badge}</span>}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', flexShrink: 0 }}>
-                <input type="checkbox" checked={p.active} onChange={() => toggleActive(p)} style={{ width: 15, height: 15, accentColor: 'var(--forest)' }} />
-                <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>Visible</span>
-              </label>
-              <button className="btn btn-ghost btn-sm" onClick={() => startEdit(p)} style={{ flexShrink: 0 }}>Edit</button>
-              <button onClick={() => del(p.id)} style={{ padding: '6px', color: 'var(--ink-4)', flexShrink: 0 }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
-              </button>
+              <span className="display admin-prod-price">${p.price.toFixed(2)}</span>
+              <div className="admin-prod-actions">
+                {p.badge && <span style={{ fontSize: 11, padding: '3px 8px', background: 'var(--warn-bg)', color: 'var(--warn)', borderRadius: 4, fontFamily: 'var(--mono)', whiteSpace: 'nowrap' }}>{p.badge}</span>}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={p.active} onChange={() => toggleActive(p)} style={{ width: 15, height: 15, accentColor: 'var(--forest)' }} />
+                  <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>Visible</span>
+                </label>
+                <button className="btn btn-ghost btn-sm" onClick={() => startEdit(p)}>Edit</button>
+                <button onClick={() => del(p.id)} aria-label={`Delete ${p.name}`} style={{ padding: '6px', color: 'var(--ink-4)' }}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                </button>
+              </div>
             </div>
           ))}
         </div>
