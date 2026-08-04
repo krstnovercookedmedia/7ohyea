@@ -119,7 +119,17 @@ function ReportsSection() {
   useEffect(() => {
     setLoading(true);
     const range = from && to ? `&from=${from}&to=${to}` : '';
-    aFetch(`/api/admin/reports?period=${period}${range}`).then(r => r.json()).then(d => { if (!d.error) setData(d); }).catch(() => {}).finally(() => setLoading(false));
+    // Normalise the arrays once here rather than guarding `data.series` etc. at
+    // each of the ten places that read them. A 200 response missing a key used to
+    // throw inside render, which blanks the whole admin page rather than just
+    // this section.
+    aFetch(`/api/admin/reports?period=${period}${range}`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) return;
+        setData({ ...d, series: d.series ?? [], bySource: d.bySource ?? [], byPlace: d.byPlace ?? [] });
+      })
+      .catch(() => {}).finally(() => setLoading(false));
   }, [period, from, to]);
 
   const money = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
@@ -444,7 +454,10 @@ function OverviewSection({ onNavigate }: { onNavigate: (t: Tab) => void }) {
           </div>
           {loading && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>Loading…</div>}
           {!loading && (!data || data.recentOrders.length === 0) && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>No orders yet.</div>}
-          {data?.recentOrders.map(o => (
+          {/* `?.` on the array too, not just on `data`. A payload missing this key
+              threw inside render and blanked the whole admin page — a partial API
+              response shouldn't cost you the panel. */}
+          {data?.recentOrders?.map(o => (
             <div key={o.order_number} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto auto', gap: 12, alignItems: 'center', padding: '12px 20px', borderBottom: '1px solid var(--line-2)', fontSize: 13 }}>
               <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</span>
@@ -461,7 +474,7 @@ function OverviewSection({ onNavigate }: { onNavigate: (t: Tab) => void }) {
             <button className="btn btn-sm btn-ghost" onClick={() => onNavigate('messages')} style={{ fontSize: 12 }}>Open →</button>
           </div>
           {!loading && (!data || data.recentChats.length === 0) && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>No conversations yet.</div>}
-          {data?.recentChats.map(c => (
+          {data?.recentChats?.map(c => (
             <button key={c.id} onClick={() => onNavigate('messages')} style={{ display: 'flex', gap: 11, alignItems: 'flex-start', width: '100%', textAlign: 'left', padding: '13px 20px', borderBottom: '1px solid var(--line-2)', background: 'none', border: 'none', cursor: 'pointer' }}>
               <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', background: 'var(--paper-2)', color: 'var(--ink-2)', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>{initials(c.name)}</span>
               <span style={{ minWidth: 0, flex: 1 }}>

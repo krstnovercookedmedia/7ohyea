@@ -289,6 +289,13 @@ are all called with the service key; none is meant to be reachable from a browse
 - Overview cards carry a **sub-line**, because "Revenue today $0" beside "Orders
   today 2" read as a contradiction (revenue counts paid only, and nothing said so).
   The line is height-reserved even when empty so the four cards don't jitter.
+- **A 200 response missing a key used to blank the entire admin page.** The panel
+  is one big client component, so a throw inside any section's render takes the
+  whole thing down, not just that tab. Two cases found and fixed: Overview did
+  `data?.recentOrders.map` (the `?.` guarded `data`, not the array), and Reports
+  read `data.series.length` in ten places. Reports now normalises `series` /
+  `bySource` / `byPlace` to `[]` once where the state is set, which is the pattern
+  to copy — cheaper and harder to miss than guarding each read site.
 
 ## Open items / notes
 - **All migrations are applied.** `2026_08_stock_reservation.sql` was applied by
