@@ -236,7 +236,13 @@ are all called with the service key; none is meant to be reachable from a browse
   privileges so new functions aren't born public, and **asserts** at the end
   (raises if any `security definer` function is still anon-executable) so a
   partial application can't look like success.
-- Verify at any time — this must return zero rows:
+- **Enforced by `src/lib/rpcGrants.test.ts`**, part of `npm test`. It parses
+  `supabase/migrations/*.sql` and fails if any function revoked from PUBLIC isn't
+  also revoked from `anon` and `authenticated`, naming the offending signatures.
+  Static (no DB credentials), so it runs in CI like any other test. Fixing the
+  live DB is not enough — the migration folder is the source of truth, and
+  replaying it onto a fresh project must not recreate the hole.
+- Verify against the live DB at any time — this must return zero rows:
   ```sql
   select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef
