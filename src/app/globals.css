@@ -854,10 +854,18 @@ body::after {
 
 /* Admin sidebar layout */
 .admin-shell { display: flex; min-height: 100vh; background: var(--paper-2); }
-.admin-side { width: 224px; flex-shrink: 0; background: var(--forest-darker); color: var(--paper); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 18px 14px; }
-.admin-brand { padding: 6px 10px 18px; }
-.admin-nav { display: flex; flex-direction: column; gap: 3px; flex: 1; overflow-y: auto; }
-.admin-nav-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 10px 12px; border: none; border-radius: 10px; background: none; color: rgba(255,255,255,.6); font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s, color .15s; }
+.admin-side { width: 224px; flex-shrink: 0; background: var(--forest-darker); color: var(--paper); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 14px 14px; }
+.admin-brand { padding: 6px 10px 13px; }
+/* Metrics here are tight on purpose. Adding four group headings plus the spacing
+   between groups costs ~125px of height, which pushed Reports and Users below the
+   fold on a 900px viewport — a nav whose last items need scrolling is worse than
+   the flat list it replaced. Padding and gaps were trimmed to pay for the
+   headings; keep them in sync if you add another group. */
+.admin-nav { display: flex; flex-direction: column; gap: 1px; flex: 1; overflow-y: auto; }
+.admin-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.admin-nav-group + .admin-nav-group { margin-top: 10px; }
+.admin-nav-group-label { padding: 0 12px 3px; font-size: 10px; font-weight: 700; line-height: 1.4; letter-spacing: .09em; text-transform: uppercase; color: rgba(255,255,255,.3); }
+.admin-nav-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 7px 12px; border: none; border-radius: 9px; background: none; color: rgba(255,255,255,.6); font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s, color .15s; }
 .admin-nav-btn:hover { background: rgba(255,255,255,.06); color: #fff; }
 .admin-nav-btn.active { background: rgba(255,255,255,.11); color: #fff; }
 .admin-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.08); }
@@ -869,6 +877,12 @@ body::after {
   .admin-side { width: auto; height: auto; position: static; flex-direction: row; align-items: center; gap: 8px; padding: 10px 12px; }
   .admin-brand { display: none; }
   .admin-nav { flex-direction: row; gap: 2px; overflow-x: auto; }
+  /* The sidebar becomes a horizontal scrolling strip here, so the group headings
+     would break the row. Drop them and keep the grouping legible with a divider
+     instead — the order still communicates it. */
+  .admin-nav-group { flex-direction: row; gap: 2px; flex-shrink: 0; }
+  .admin-nav-group-label { display: none; }
+  .admin-nav-group + .admin-nav-group { margin-top: 0; margin-left: 8px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.1); }
   .admin-nav-btn { width: auto; white-space: nowrap; padding: 8px 13px; border-radius: 8px; }
   .admin-foot { flex-direction: row; border-top: none; padding-top: 0; margin-top: 0; flex-shrink: 0; }
   .admin-content { padding: 20px 16px 60px; }

@@ -373,7 +373,8 @@ function BreakdownCard({ title, caption, rows, money }: { title: string; caption
 const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
 
 interface OverviewData {
-  revenueToday: number; ordersToday: number; pending: number; activeChats: number;
+  revenueToday: number; paidToday: number; ordersToday: number;
+  pending: number; pendingValue: number; activeChats: number;
   recentOrders: Array<{ order_number: string; name?: string; source?: string; total: number; payment_status: string; created_at: string }>;
   recentChats: Array<{ id: string; name?: string; topic?: string; preview?: string; admin_unread: number; last_message_at: string }>;
 }
@@ -391,10 +392,30 @@ function OverviewSection({ onNavigate }: { onNavigate: (t: Tab) => void }) {
 
   const initials = (name?: string) => ((name || 'V').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'V');
 
-  const cards = [
-    { label: 'Revenue today', value: data ? `$${Math.round(data.revenueToday).toLocaleString('en-CA')}` : '—' },
-    { label: 'Orders today', value: data ? data.ordersToday : '—' },
-    { label: 'Pending payment', value: data ? data.pending : '—' },
+  const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  // The sub-lines exist because "Revenue today $0" beside "Orders today 2" reads
+  // as a contradiction at a glance. It isn't — revenue counts paid orders only —
+  // but nothing on the card said so. Pending carries its dollar value because
+  // that's the number used to match a Square deposit back to an order.
+  const cards: { label: string; value: string | number; sub?: string }[] = [
+    {
+      label: 'Revenue today',
+      value: data ? money(data.revenueToday) : '—',
+      sub: data ? `${data.paidToday} paid order${data.paidToday === 1 ? '' : 's'}` : undefined,
+    },
+    {
+      label: 'Orders today',
+      value: data ? data.ordersToday : '—',
+      sub: data && data.ordersToday > data.paidToday
+        ? `${data.ordersToday - data.paidToday} awaiting payment`
+        : undefined,
+    },
+    {
+      label: 'Pending payment',
+      value: data ? data.pending : '—',
+      sub: data && data.pending > 0 ? `${money(data.pendingValue)} to reconcile` : undefined,
+    },
     { label: 'Active chats', value: data ? data.activeChats : '—' },
   ];
 
@@ -407,6 +428,9 @@ function OverviewSection({ onNavigate }: { onNavigate: (t: Tab) => void }) {
           <div key={c.label} className="card" style={{ padding: '18px 20px' }}>
             <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{c.label}</div>
             <div className="display" style={{ fontSize: 30, fontWeight: 800, marginTop: 6 }}>{c.value}</div>
+            {/* Reserve the line even when empty so the four cards stay the same
+                height — otherwise the grid jitters as orders come and go. */}
+            <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, minHeight: 16 }}>{c.sub ?? ''}</div>
           </div>
         ))}
       </div>
@@ -2468,21 +2492,33 @@ export default function AdminPage() {
     );
   }
 
-  const TABS: { id: Tab; label: string; badge?: number }[] = [
-    { id: 'overview',   label: 'Overview' },
-    { id: 'orders',     label: 'Orders', badge: pendingCount || undefined },
-    { id: 'messages',   label: 'Messages', badge: chatUnread || undefined },
-    { id: 'customers',  label: 'Customers' },
-    { id: 'products',   label: 'Products' },
-    { id: 'promotions', label: 'Promotions' },
-    { id: 'reviews',    label: 'Reviews' },
-    { id: 'blog',       label: 'Blog' },
-    { id: 'content',    label: 'Page content' },
-    { id: 'emails',     label: 'Emails' },
-    { id: 'campaigns',  label: 'Campaigns' },
-    { id: 'reports',    label: 'Reports' },
-    { id: 'subscribers', label: 'Subscribers' },
-    { id: 'users',      label: 'Users' },
+  // Grouped rather than a flat list of fourteen. Every item is still here — the
+  // problem was never that the panel does too much, it's that a section you open
+  // once a month sat at the same visual weight as one you open hourly. "Today" is
+  // the actual daily loop: check what came in, confirm payment landed, reply.
+  const NAV: { group: string; items: { id: Tab; label: string; badge?: number }[] }[] = [
+    { group: 'Today', items: [
+      { id: 'overview',   label: 'Overview' },
+      { id: 'orders',     label: 'Orders', badge: pendingCount || undefined },
+      { id: 'messages',   label: 'Messages', badge: chatUnread || undefined },
+    ] },
+    { group: 'Shop', items: [
+      { id: 'products',   label: 'Products' },
+      { id: 'promotions', label: 'Promotions' },
+      { id: 'reviews',    label: 'Reviews' },
+      { id: 'customers',  label: 'Customers' },
+    ] },
+    { group: 'Marketing', items: [
+      { id: 'campaigns',  label: 'Campaigns' },
+      { id: 'subscribers', label: 'Subscribers' },
+      { id: 'emails',     label: 'Emails' },
+      { id: 'blog',       label: 'Blog' },
+    ] },
+    { group: 'Settings', items: [
+      { id: 'content',    label: 'Page content' },
+      { id: 'reports',    label: 'Reports' },
+      { id: 'users',      label: 'Users' },
+    ] },
   ];
 
   return (
@@ -2496,12 +2532,24 @@ export default function AdminPage() {
           <div style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>Admin</div>
         </div>
         <nav className="admin-nav">
-          {TABS.filter(t => can(t.id)).map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`admin-nav-btn${tab === t.id ? ' active' : ''}`}>
-              <span>{t.label}</span>
-              {t.badge ? <span style={{ background: 'var(--forest)', color: '#fff', borderRadius: 99, fontSize: 10, padding: '2px 7px', fontWeight: 700 }}>{t.badge}</span> : null}
-            </button>
-          ))}
+          {NAV.map(({ group, items }) => {
+            // Permissions are per-tab, so a restricted admin can empty a whole
+            // group. Drop the heading with it rather than leaving a label over
+            // nothing.
+            const visible = items.filter(t => can(t.id));
+            if (!visible.length) return null;
+            return (
+              <div key={group} className="admin-nav-group">
+                <div className="admin-nav-group-label">{group}</div>
+                {visible.map(t => (
+                  <button key={t.id} onClick={() => setTab(t.id)} className={`admin-nav-btn${tab === t.id ? ' active' : ''}`}>
+                    <span>{t.label}</span>
+                    {t.badge ? <span style={{ background: 'var(--forest)', color: '#fff', borderRadius: 99, fontSize: 10, padding: '2px 7px', fontWeight: 700 }}>{t.badge}</span> : null}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
         </nav>
         <div className="admin-foot">
           <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}>View site ↗</a>

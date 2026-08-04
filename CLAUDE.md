@@ -57,10 +57,11 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
     indistinguishable). e-Transfer and crypto both carry the order number; card
     doesn't. The proper fix is a per-order link via Square's Payment Links API —
     **blocked: there's no Square API access for this project.** Don't re-file it as
-    a code task until that exists. Zero-dependency partial mitigations: instruct
-    the customer to put the order number in Square's note field, and surface
-    pending card orders with their exact totals in `/admin` to make matching
-    easier.
+    a code task until that exists. Partial mitigation **done**: the `/admin`
+    Overview "Pending payment" card now shows the summed dollar value of pending
+    orders (`pendingValue` from `/api/admin/overview`), so a Square deposit can be
+    matched against a total. Still outstanding and zero-dependency: instruct the
+    customer to put the order number in Square's note field.
 - **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
@@ -252,6 +253,26 @@ are all called with the service key; none is meant to be reachable from a browse
   for server-only tables: RLS on with no policy denies anon/authenticated
   outright, and `service_role` bypasses RLS. Don't "fix" them by adding policies.
 
+## Admin panel layout
+- The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)
+  · `Shop` · `Marketing` · `Settings`, defined as `NAV` in `src/app/admin/page.tsx`.
+  Fourteen equally-weighted items meant a section opened monthly looked as
+  important as one opened hourly. No feature was removed — grouping was the fix.
+- **Nav vertical budget is tight.** The four headings plus inter-group spacing cost
+  ~125px, which initially pushed Reports and Users below the fold at 1280×900.
+  Row padding, gaps and the brand/shell padding were trimmed to pay for it. It now
+  fits with ~94px slack at 900px tall and is ~6px short at 800px (scrolls
+  imperceptibly). **If you add a fifth group or more items, re-check the fit** —
+  a nav whose last entries need scrolling is worse than the flat list it replaced.
+- Group headings are hidden under 820px, where the sidebar becomes a horizontal
+  strip; a left border separates groups instead. Verified 0px page overflow at
+  390×844.
+- Permissions are per-tab, so a restricted admin can empty a whole group — the
+  heading is dropped with it rather than labelling nothing.
+- Overview cards carry a **sub-line**, because "Revenue today $0" beside "Orders
+  today 2" read as a contradiction (revenue counts paid only, and nothing said so).
+  The line is height-reserved even when empty so the four cards don't jitter.
+
 ## Open items / notes
 - **All migrations are applied.** `2026_08_stock_reservation.sql` was applied by
   the owner and verified live: over-order rejected with nothing decremented, two
@@ -277,10 +298,15 @@ are all called with the service key; none is meant to be reachable from a browse
 - Minimum password length is now consistent: all three call sites (register,
   reset-password, and the account change-password form) import `MIN_PASSWORD`
   from `src/lib/password.ts`. Change it there, not per-page.
-- **Test orders still in the DB:** `ORD-MS92IFPB` (junk — name "Test", address
-  "dfd"/"qwrqwr") and `ORD-MS8USZQ1` (card-flow test per the owner, but with
-  plausible-looking data — **confirm before deleting**). Both `pending`, so
-  neither counts toward revenue.
+- **`orders` is empty and that's deliberate.** All 8 rows were test data and were
+  deleted 2026-08-04 with the owner's go-ahead. Five were `paid`, totalling
+  **$192.00 of phantom revenue** that was already feeding Reports and would have
+  skewed AOV from the first real sale. Safe to delete because: `loyalty_points`
+  was empty (all 8 were guest checkouts, and loyalty is account-holders only), no
+  `coupon_redemptions` or discount codes to unwind, and no product had `stock` set
+  so no reservation was stranded. Only `loyalty_points.order_id` refs orders
+  (`ON DELETE SET NULL`). The full rows were dumped to the session transcript
+  before deletion. First order placed from now on is real.
 - **Shippo not connected yet** — owner will add keys later.
 - Admin rate limiting is DB-backed (`rate_limits` + `check_rate_limit`), and both
   it and `error_log` are now pruned daily by **`/api/cron/prune`** (03:00 UTC,

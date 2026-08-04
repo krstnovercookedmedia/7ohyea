@@ -14,13 +14,21 @@ export async function GET(req: NextRequest) {
   const [recentOrdersRes, todayOrdersRes, pendingRes, recentChatsRes, activeChatsRes] = await Promise.all([
     sb.from('orders').select('order_number, name, source, total, payment_status, created_at').order('created_at', { ascending: false }).limit(6),
     sb.from('orders').select('total, payment_status').gte('created_at', iso),
-    sb.from('orders').select('id', { count: 'exact', head: true }).eq('payment_status', 'pending'),
+    // Selects `total` rather than a head-count so the same query yields both the
+    // number of pending orders and what they're worth. The dollar figure is the
+    // one that actually gets used: the Square hosted link carries no order
+    // reference, so reconciling a deposit means matching it against a total.
+    sb.from('orders').select('total').eq('payment_status', 'pending'),
     sb.from('chat_conversations').select('id, name, topic, last_message_at, admin_unread').order('last_message_at', { ascending: false }).limit(5),
     sb.from('chat_conversations').select('id', { count: 'exact', head: true }).eq('status', 'open'),
   ]);
 
   const todayOrders = todayOrdersRes.data || [];
-  const revenueToday = todayOrders.filter(o => o.payment_status === 'paid').reduce((s, o) => s + Number(o.total || 0), 0);
+  const paidToday = todayOrders.filter(o => o.payment_status === 'paid');
+  const revenueToday = paidToday.reduce((s, o) => s + Number(o.total || 0), 0);
+
+  const pendingRows = pendingRes.data || [];
+  const pendingValue = pendingRows.reduce((s, o) => s + Number(o.total || 0), 0);
 
   // Latest message preview per recent chat (single extra query).
   const chatIds = (recentChatsRes.data || []).map(c => c.id);
@@ -35,8 +43,10 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     revenueToday,
+    paidToday: paidToday.length,
     ordersToday: todayOrders.length,
-    pending: pendingRes.count || 0,
+    pending: pendingRows.length,
+    pendingValue,
     activeChats: activeChatsRes.count || 0,
     recentOrders: recentOrdersRes.data || [],
     recentChats,
