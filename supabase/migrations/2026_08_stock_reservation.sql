@@ -91,7 +91,12 @@ begin
   end loop;
 end $$;
 
--- security definer, so not callable by anon/authenticated; the service role
--- bypasses this. Matches 2026_07_lock_down_rpcs.sql.
-revoke execute on function public.reserve_stock(jsonb) from public;
-revoke execute on function public.release_stock(jsonb) from public;
+-- Lock these down. BOTH halves are required on Supabase: revoking PUBLIC clears
+-- the `=X/` ACL entry, but Supabase's default privileges also grant anon and
+-- authenticated EXPLICITLY at creation, and those grants survive a PUBLIC
+-- revoke. Naming only `public` here is what left these callable by anyone
+-- holding the browser's anon key — see 2026_08_lock_down_rpcs_v2.sql.
+revoke execute on function public.reserve_stock(jsonb) from public, anon, authenticated;
+revoke execute on function public.release_stock(jsonb) from public, anon, authenticated;
+grant execute on function public.reserve_stock(jsonb) to service_role;
+grant execute on function public.release_stock(jsonb) to service_role;

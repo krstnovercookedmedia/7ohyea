@@ -106,8 +106,14 @@ as $$
 $$;
 
 -- These are security definer, so they must not be callable by anon/authenticated
--- clients — revoking from PUBLIC covers both, matching 2026_07_lock_down_rpcs.sql.
--- The service role bypasses this.
-revoke execute on function public.check_rate_limit(text, int, bigint, bigint) from public;
-revoke execute on function public.clear_rate_limit(text) from public;
-revoke execute on function public.prune_rate_limits() from public;
+-- clients. Revoking from PUBLIC does NOT cover both, contrary to what this
+-- comment used to claim: Supabase's default privileges grant anon and
+-- authenticated explicitly at creation and those grants survive a PUBLIC revoke.
+-- Leaving clear_rate_limit exposed let anyone reset their own counter, which made
+-- admin-login brute-force protection a no-op. See 2026_08_lock_down_rpcs_v2.sql.
+revoke execute on function public.check_rate_limit(text, int, bigint, bigint) from public, anon, authenticated;
+revoke execute on function public.clear_rate_limit(text) from public, anon, authenticated;
+revoke execute on function public.prune_rate_limits() from public, anon, authenticated;
+grant execute on function public.check_rate_limit(text, int, bigint, bigint) to service_role;
+grant execute on function public.clear_rate_limit(text) to service_role;
+grant execute on function public.prune_rate_limits() to service_role;

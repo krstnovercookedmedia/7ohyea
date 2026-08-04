@@ -81,7 +81,12 @@ as $$
   delete from public.error_log where last_seen < now() - interval '90 days';
 $$;
 
--- security definer, so must not be callable by anon/authenticated. Revoking from
--- PUBLIC covers both; the service role bypasses this.
-revoke execute on function public.record_error(text, text, text, text, interval) from public;
-revoke execute on function public.prune_error_log() from public;
+-- security definer, so must not be callable by anon/authenticated.
+-- Revoking from PUBLIC does NOT cover both, contrary to what this comment used
+-- to claim: Supabase's default privileges grant anon and authenticated
+-- explicitly at creation, and those grants outlive a PUBLIC revoke. Name all
+-- three. See 2026_08_lock_down_rpcs_v2.sql for the incident this caused.
+revoke execute on function public.record_error(text, text, text, text, interval) from public, anon, authenticated;
+revoke execute on function public.prune_error_log() from public, anon, authenticated;
+grant execute on function public.record_error(text, text, text, text, interval) to service_role;
+grant execute on function public.prune_error_log() to service_role;
