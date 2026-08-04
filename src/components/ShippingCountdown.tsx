@@ -38,7 +38,9 @@ const isBusinessDay = (dow: number) => dow >= 1 && dow <= 5; // Mon–Fri
 // actually hand a parcel to Canada Post. We don't ship weekends (post office
 // closed Sat/Sun), so after Friday's cutoff — and all through the weekend — the
 // next dispatch rolls to Monday.
-function computeCutoff() {
+// Exported for tests: the weekend/cutoff rollover is fiddly date logic and the
+// easiest thing in this file to get subtly wrong.
+export function computeCutoff() {
   const { cutoffHour, cutoffMinute, timeZone } = SITE.shipping;
   const now = Date.now();
   const t = partsInTz(now, timeZone);

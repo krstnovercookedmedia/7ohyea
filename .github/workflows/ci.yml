@@ -42,6 +42,13 @@ jobs:
       - name: Lint
         run: npx eslint src
 
+      # Unit tests cover the arithmetic that decides what a customer is charged:
+      # pack pricing, tax, points redemption, the loyalty clawback, shipping
+      # weight, breach screening and the ship-cutoff rollover. No database or
+      # network needed — the Supabase builder and fetch are both stubbed.
+      - name: Test
+        run: npm test
+
       # The build is the project's real gate (see CLAUDE.md). It needs no live
       # credentials — data access falls back to the static catalogue — so no
       # secrets are exposed to CI.
