@@ -11,6 +11,7 @@ export async function sendEmail(
   attachments?: { filename: string; content: string }[],
 ): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
+  const replyTo = process.env.RESEND_REPLY_TO || process.env.ADMIN_EMAIL || '';
   if (!apiKey) {
     console.error(`[email] RESEND_API_KEY is not set — skipped sending "${subject}" to ${to}`);
     return false;
@@ -27,6 +28,12 @@ export async function sendEmail(
         to,
         subject,
         html,
+        // Replies go to a real inbox someone reads, not to the sending domain.
+        // The "from" address has to sit on a domain we can DKIM-sign (you can't
+        // send as @gmail.com — Google's DMARC policy makes receivers reject it),
+        // but Reply-To has no such constraint, so the owner's existing address
+        // keeps working for customers who just hit reply.
+        ...(replyTo ? { reply_to: replyTo } : {}),
         ...(attachments?.length ? { attachments } : {}),
       }),
     });
