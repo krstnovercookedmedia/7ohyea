@@ -207,6 +207,36 @@ describe('diagnoseShipping', () => {
     expect(d.test.error).toBeNull();
   });
 
+  it('treats Shippo\'s real 201 as success, not a failure', async () => {
+    // Shippo answers a shipment POST with 201 Created. Every test above stubbed
+    // 200, which is why an `httpStatus !== 200` check in the admin UI shipped
+    // showing a red "problem" on a working setup.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, {
+      rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '13.40', servicelevel: { name: 'Expedited' } }],
+    });
+    const d = await diagnoseShipping();
+    expect(d.test.httpStatus).toBe(201);
+    expect(d.test.rateCount).toBe(1);
+    expect(d.test.error).toBeNull();
+  });
+
+  it('keeps informational messages from suppressing real rates', async () => {
+    // UPS attaches RatedShipmentAlert to perfectly good rate sets. Treating any
+    // `messages` entry as a problem would report a working setup as broken.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, {
+      rates: [{ object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '18.10', servicelevel: { name: 'Standard' } }],
+      messages: [{ source: 'UPS', text: 'RatedShipmentAlert: Your invoice may vary from the displayed reference rates' }],
+    });
+    const d = await diagnoseShipping();
+    expect(d.test.rateCount).toBe(1);
+    expect(d.test.messages).toHaveLength(1);
+    expect(d.test.error).toBeNull();
+  });
+
   it('reports a network failure rather than throwing', async () => {
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
     goodOrigin();

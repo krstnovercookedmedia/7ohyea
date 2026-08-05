@@ -1644,6 +1644,9 @@ const CONTENT_LABELS: Record<string, string> = {
 // time. This runs the same rate request the storefront sends and reports what
 // came back.
 
+/** Shippo returns 201 for a shipment POST, so "success" is any 2xx, not just 200. */
+function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; }
+
 function ShipRow({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
     <div style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--line-2)', fontSize: 13.5 }}>
@@ -1775,7 +1778,10 @@ function ShippingSection() {
               </p>
             ) : (
               <>
-                <ShipRow label="HTTP status" value={String(d.test.httpStatus ?? '—')} bad={d.test.httpStatus !== 200} />
+                {/* Any 2xx is fine — Shippo answers a shipment POST with 201
+                    Created, which this flagged red as a failure. The rate path
+                    itself uses res.ok, so only this display was ever wrong. */}
+                <ShipRow label="HTTP status" value={String(d.test.httpStatus ?? '—')} bad={!okStatus(d.test.httpStatus)} />
                 <ShipRow label="Rates returned" value={String(d.test.rateCount)} bad={d.test.rateCount === 0} />
                 <ShipRow label="Carriers" value={d.test.carriers.length ? d.test.carriers.join(', ') : 'none'} bad={!d.test.carriers.length} />
                 <ShipRow label="Currencies" value={d.test.currencies.length ? d.test.currencies.join(', ') : 'none'} bad={d.test.currencies.length > 0 && !d.test.currencies.includes(d.storeCurrency)} />
@@ -1789,7 +1795,7 @@ function ShippingSection() {
                 )}
                 {/* Don't repeat the carrier-account guess when the card above already
                     answered it — that would send the owner to a screen that's fine. */}
-                {d.test.rateCount === 0 && !d.test.messages.length && d.test.httpStatus === 200 && d.carrierAccounts.active > 0 && (
+                {d.test.rateCount === 0 && !d.test.messages.length && okStatus(d.test.httpStatus) && d.carrierAccounts.active > 0 && (
                   <p style={{ fontSize: 12.5, color: 'var(--ink-2)', margin: '10px 0 0', lineHeight: 1.6 }}>
                     Shippo accepted everything and returned nothing, without saying why —
                     and {d.carrierAccounts.active === 1 ? 'a carrier is' : 'carriers are'} connected
