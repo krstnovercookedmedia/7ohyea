@@ -147,6 +147,20 @@ Mechanics:
   and **kind** (`live` vs `test` — a test key returns fake carriers that look
   entirely real), the missing `SHIP_FROM_*` fields, the full resolved origin, and
   the live call's HTTP status, rate count, carriers, currencies and messages.
+  - It also calls **`GET /carrier_accounts/`** and reports total / active / each by
+    name, so "no carriers connected" is a fact from Shippo rather than an inference
+    from an empty rate list. This separates three states that look identical:
+    **0 accounts** (add one), **accounts but none active** (enable one — a
+    different fix), and **active yet still no rates** (coverage or parcel limits,
+    and the UI must then stop blaming carrier accounts). The lookup needs only the
+    key, so it runs even when the origin is incomplete — otherwise a missing
+    `SHIP_FROM_POSTAL` masks a second problem and you fix one per round trip.
+  - The admin page gets `ShippingDiagnosis` via **`import type`** from
+    `@/lib/shipping` (erased at compile time — verified by grepping the built
+    client chunks for `ShippoToken`). It was a hand-copied interface and drifted
+    within a single change. The response's nested objects are normalised once
+    where the state is set, per the Admin panel note: one missing key would throw
+    in render and blank **every** tab, which is reachable mid-rollout.
   - The `diagnose` action is handled **before** the provider and `orderId` checks.
     Gating it behind "a provider is enabled" would make it useless in the exact
     case it exists for.
