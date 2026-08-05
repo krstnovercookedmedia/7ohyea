@@ -12,12 +12,6 @@ import ProductCard from '@/components/ProductCard';
 
 const MAX_QTY = 20;
 
-// Schema.org priceValidUntil, 90 days out. Computed once at module load rather
-// than during render — Date.now() in a render body is impure and changes on
-// every pass, and this window doesn't need that precision.
-const PRICE_VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
-  .toISOString().split('T')[0];
-
 function Stars({ value, interactive = false, onChange }: { value: number; interactive?: boolean; onChange?: (v: number) => void }) {
   const [hover, setHover] = useState(0);
   return (
@@ -199,39 +193,9 @@ export default function ProductPage() {
 
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
 
-  const structuredData = {
-    '@context': 'https://schema.org/',
-    '@type': 'Product',
-    name: p.name,
-    description: p.blurb,
-    image: p.img ? `https://7ohyea.com${p.img}` : undefined,
-    brand: { '@type': 'Brand', name: '7OHYEA' },
-    sku: p.id,
-    mpn: p.batch || p.id,
-    aggregateRating: reviewCount > 0 ? {
-      '@type': 'AggregateRating',
-      ratingValue: displayRating.toFixed(1),
-      reviewCount,
-      bestRating: 5,
-      worstRating: 1,
-    } : undefined,
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: 'CAD',
-      price: p.price.toFixed(2),
-      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      url: `https://7ohyea.com/product/${p.id}`,
-      seller: { '@type': 'Organization', name: '7OHYEA' },
-      priceValidUntil: PRICE_VALID_UNTIL,
-    },
-  };
 
   return (
     <div className="rise">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-      />
 
       <div className="wrap" style={{ paddingTop: 26, paddingBottom: 20 }}>
         <Link href="/shop" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, marginLeft: -8, padding: '8px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>

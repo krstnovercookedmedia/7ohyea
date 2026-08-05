@@ -1,22 +1,118 @@
 import { getProductById } from '@/lib/productsServer';
 import type { Metadata } from 'next';
+import { absoluteImageUrl, absoluteUrl } from '@/lib/seo';
+import { getReviewAggregate } from '@/lib/reviewsServer';
+
+// Module scope, not per render: react-hooks flags reading the clock inside a
+// render body even in a server component. Computed once when the module loads,
+// which is fine for a 90-day window — serverless instances are short-lived, and
+// the exact day this lands on doesn't matter.
+const PRICE_VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+  .toISOString().split('T')[0];
+
+// page.tsx is a client component, so per-product metadata lives here.
+//
+// Two things that were wrong and are easy to reintroduce:
+//
+//  1. The root layout sets `title.template = '%s — 7OHYEA'`. Returning
+//     `${p.name} — 7OHYEA` here therefore rendered
+//     "30 mg 7OH Tablet — Blue Raspberry — 7OHYEA — 7OHYEA". Return the bare
+//     name and let the template add the brand exactly once.
+//  2. og:image was built as `https://7ohyea.com${p.img}`. That's fine for the
+//     original catalogue paths but products.img can now also hold an absolute
+//     Supabase Storage URL (anything uploaded via /admin), which that turns into
+//     "https://7ohyea.com https://xyz.supabase.co/..." — a product with no image
+//     in search and no preview when the link is shared. absoluteImageUrl handles
+//     both shapes.
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const p = await getProductById(id);
-  if (!p) return { title: 'Product — 7OHYEA' };
+  if (!p) return { title: 'Product not found' };
+
+  const image = absoluteImageUrl(p.img);
+  const description = p.blurb || `${p.name} — lab-tested and shipped from British Columbia.`;
+  const url = absoluteUrl(`/product/${p.id}`);
+
   return {
-    title: `${p.name} — 7OHYEA`,
-    description: p.blurb,
+    title: p.name,
+    description,
+    // Products are reachable from /shop and the city pages; a canonical keeps
+    // those from competing with each other in search.
+    alternates: { canonical: `/product/${p.id}` },
     openGraph: {
       title: `${p.name} — 7OHYEA`,
-      description: p.blurb,
-      url: `https://7ohyea.com/product/${p.id}`,
-      images: p.img ? [{ url: `https://7ohyea.com${p.img}` }] : [],
+      description,
+      url,
+      type: 'website',
+      ...(image ? { images: [{ url: image, alt: p.name }] } : {}),
+    },
+    twitter: {
+      card: image ? 'summary_large_image' : 'summary',
+      title: `${p.name} — 7OHYEA`,
+      description,
+      ...(image ? { images: [image] } : {}),
     },
   };
 }
 
-export default function ProductLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+/**
+ * Product JSON-LD, rendered on the SERVER.
+ *
+ * It used to live in page.tsx, which is a client component — so it never appeared
+ * in the HTML at all (verified: zero `ld+json` in the response) and only existed
+ * after hydration. Googlebot renders JS and would usually still find it, but
+ * Bing and every link-unfurler would not.
+ *
+ * aggregateRating comes from getReviewAggregate — the reviews table — and is
+ * omitted when there are no approved reviews. It must NEVER come from
+ * products.rating / products.reviews: those are seeded marketing values, and
+ * publishing them as review markup is exactly what Google penalises.
+ */
+export default async function ProductLayout(
+  { children, params }: { children: React.ReactNode; params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  const p = await getProductById(id);
+  if (!p) return <>{children}</>;
+
+  const image = absoluteImageUrl(p.img);
+  const reviews = await getReviewAggregate(p.id);
+  const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
+
+  const jsonLd = {
+    '@context': 'https://schema.org/',
+    '@type': 'Product',
+    name: p.name,
+    description: p.blurb || undefined,
+    ...(image ? { image } : {}),
+    brand: { '@type': 'Brand', name: '7OHYEA' },
+    sku: p.id,
+    ...(reviews ? {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: reviews.average.toFixed(1),
+        reviewCount: reviews.count,
+        bestRating: 5,
+        worstRating: 1,
+      },
+    } : {}),
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'CAD',
+      price: p.price.toFixed(2),
+      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      // Google wants an expiry on an Offer or it may treat the price as stale.
+      priceValidUntil: PRICE_VALID_UNTIL,
+      url: absoluteUrl(`/product/${p.id}`),
+      seller: { '@type': 'Organization', name: '7OHYEA' },
+    },
+  };
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      {children}
+    </>
+  );
 }

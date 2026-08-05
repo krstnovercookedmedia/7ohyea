@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest';
+import { absoluteUrl, absoluteImageUrl, SITE_URL } from './seo';
+
+describe('absoluteUrl', () => {
+  it('makes a site-relative path absolute', () => {
+    expect(absoluteUrl('/shop')).toBe(`${SITE_URL}/shop`);
+    expect(absoluteUrl('shop')).toBe(`${SITE_URL}/shop`);
+    expect(absoluteUrl('//shop')).toBe(`${SITE_URL}/shop`);
+  });
+
+  it('leaves an absolute URL alone', () => {
+    expect(absoluteUrl('https://other.example/x.png')).toBe('https://other.example/x.png');
+  });
+});
+
+describe('absoluteImageUrl', () => {
+  it('absolutises the original catalogue paths', () => {
+    expect(absoluteImageUrl('/products/blue-razz-30.webp'))
+      .toBe(`${SITE_URL}/products/blue-razz-30.webp`);
+  });
+
+  it('passes an uploaded Supabase URL through unchanged', () => {
+    // The bug this exists to prevent: prefixing the site origin onto an already
+    // absolute URL, which yields "https://7ohyea.com https://xyz.supabase.co/..."
+    // and a product with no image in search results.
+    const url = 'https://xyz.supabase.co/storage/v1/object/public/product-images/a-1234567890.webp';
+    expect(absoluteImageUrl(url)).toBe(url);
+    expect(absoluteImageUrl(url)).not.toContain('7ohyea.com');
+  });
+
+  it('is undefined when there is no image, rather than a broken URL', () => {
+    for (const v of [null, undefined, '', '   ']) {
+      expect(absoluteImageUrl(v), String(v)).toBeUndefined();
+    }
+  });
+
+  it('refuses anything that must not reach a meta tag', () => {
+    for (const bad of ['//evil.example/a.png', 'javascript:alert(1)',
+                       'data:image/png;base64,AAA', 'http://insecure.example/a.png',
+                       'products/relative.webp']) {
+      expect(absoluteImageUrl(bad), bad).toBeUndefined();
+    }
+  });
+
+  it('never returns a value containing two schemes', () => {
+    const inputs = ['/products/a.webp', 'https://x.supabase.co/a.webp'];
+    for (const i of inputs) {
+      const out = absoluteImageUrl(i)!;
+      expect((out.match(/https?:\/\//g) || []).length, i).toBe(1);
+    }
+  });
+});
