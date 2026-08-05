@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRates, shipFrom, defaultParcel, providersEnabled, bestRateChoices, type Shipment, type ShipRate } from '@/lib/shipping';
+import { isCanadianPostal } from '@/lib/postal';
 
 // Never let a slow/hung carrier API stall checkout — race against a timeout
 // and fall back to an empty result (the cart page then uses the flat rate).
@@ -25,8 +26,12 @@ export async function POST(req: NextRequest) {
   const addr = body.address || {};
   const postal = String(addr.postal || '').trim();
   const province = String(addr.province || '').trim();
-  if (!postal || !province) {
-    return NextResponse.json({ rates: [] }); // not enough address yet to quote
+  // Not enough address yet to quote. The postal FORMAT is checked here too, not
+  // just in the browser: a half-typed code reaches the carriers, gets rejected by
+  // both, and records a `shipping.shippo.norates` row that reads like a
+  // misconfiguration. Cheaper and quieter to refuse it before the API call.
+  if (!province || !isCanadianPostal(postal)) {
+    return NextResponse.json({ rates: [] });
   }
 
   const itemCount = Array.isArray(body.items)

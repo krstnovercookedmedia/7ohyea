@@ -458,4 +458,16 @@ describe('validateShipping label', () => {
     expect(out.amount).toBe(12);
     expect(out.label).toBeUndefined();
   });
+
+  it('does not call the carrier at all for a malformed postal code', async () => {
+    // The half-typed-postal path. Calling out would get both carriers to reject
+    // it and record a norates row that reads as a misconfiguration.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    const fetchMock = stubShippo(201, { rates: [] });
+    const { validateShipping } = await import('./shipping');
+    const out = await validateShipping(18.85, undefined, { ...addr, postal: 'L2H 2M' }, 1);
+    expect(out.amount).toBe(12);
+    expect(rateCalls(fetchMock)).toHaveLength(0);
+  });
 });

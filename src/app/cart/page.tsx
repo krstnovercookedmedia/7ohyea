@@ -8,6 +8,7 @@ import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { calcTax } from '@/lib/tax';
+import { isCanadianPostal } from '@/lib/postal';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 
@@ -277,7 +278,11 @@ export default function CartPage() {
   useEffect(() => {
     if (step !== 'checkout' || items.length === 0) { setLiveRates([]); setSelectedRateKey(''); return; }
     const postal = form.postal.trim();
-    if (postal.length < 6 || !form.province) { setLiveRates([]); setSelectedRateKey(''); return; }
+    // Was `postal.length < 6`, which "L2H 2M" passes while still being half
+    // typed — so every keystroke past the sixth character fired a real Shippo
+    // request that both carriers rejected, and each one logged a
+    // `shipping.shippo.norates` row as though Shippo were misconfigured.
+    if (!isCanadianPostal(postal) || !form.province) { setLiveRates([]); setSelectedRateKey(''); return; }
     const t = setTimeout(async () => {
       setRatesLoading(true);
       try {

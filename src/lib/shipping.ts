@@ -1,4 +1,5 @@
 import { reportError } from './report';
+import { isCanadianPostal } from './postal';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
 // One place that talks to the shipping services. Both are OFF until their API
 // keys are set as environment variables, so this never affects a live store
@@ -428,7 +429,10 @@ export async function validateShipping(
   if (!on.shippo && !on.clickship) return fallback;
   const postal = String(address?.postal || '').trim();
   const province = String(address?.province || '').trim();
-  if (!postal || !province) return fallback;
+  // Format-checked, not just present: a malformed code is rejected by both
+  // carriers, and quoting it here would record a `shipping.shippo.norates` row
+  // that reads as a misconfiguration rather than a bad address.
+  if (!province || !isCanadianPostal(postal)) return fallback;
 
   const shipment: Shipment = {
     from: shipFrom(),
