@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
-import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, type ShipAddress, type Shipment } from '@/lib/shipping';
+import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, type ShipAddress, type Shipment } from '@/lib/shipping';
 
 interface OrderRow {
   id: string; name?: string; email?: string;
@@ -25,13 +25,20 @@ function toAddress(o: OrderRow): ShipAddress {
 export async function POST(req: NextRequest) {
   if (!requirePerm(req, 'orders')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  const body = await req.json().catch(() => ({}));
+  const { action, orderId } = body;
+
+  // Runs BEFORE the provider and order checks — the whole point is to explain why
+  // shipping isn't working, including "no key set" and "no orders to test with".
+  if (action === 'diagnose') {
+    return NextResponse.json({ diagnosis: await diagnoseShipping() });
+  }
+
   const on = providersEnabled();
   if (!on.shippo && !on.clickship) {
     return NextResponse.json({ error: 'No shipping service is connected yet. Add a SHIPPO_API_KEY and/or CLICKSHIP_API_KEY to turn this on.' }, { status: 400 });
   }
 
-  const body = await req.json().catch(() => ({}));
-  const { action, orderId } = body;
   if (!orderId) return NextResponse.json({ error: 'Missing order' }, { status: 400 });
 
   const sb = createServiceClient();

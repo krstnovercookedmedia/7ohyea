@@ -135,6 +135,31 @@ Mechanics:
   it to build the customer's tracking link. Shippo's transaction response returns
   `tracking_url_provider`, which is a URL — that used to be stored in
   `orders.carrier`, breaking every tracking link. It's now `LabelResult.trackingUrl`.
+- **A Shippo 200 carrying zero rates used to be the one silent outcome.**
+  `if (!Array.isArray(d.rates)) return []` logged nothing, so a valid key + an
+  accepted address + no rates looked exactly like "Shippo is off". It now reports
+  `shipping.shippo.norates`, quoting Shippo's own `messages` array when present.
+  The usual cause is that **a live key on its own connects no carriers** — carrier
+  accounts are enabled separately in the Shippo dashboard.
+- **`/admin` → Settings → Shipping → "Run check"** answers "is Shippo working?"
+  without a test order. `diagnoseShipping()` (bottom of `src/lib/shipping.ts`,
+  exposed by `action: 'diagnose'` on `/api/admin/shipping`) reports key presence
+  and **kind** (`live` vs `test` — a test key returns fake carriers that look
+  entirely real), the missing `SHIP_FROM_*` fields, the full resolved origin, and
+  the live call's HTTP status, rate count, carriers, currencies and messages.
+  - The `diagnose` action is handled **before** the provider and `orderId` checks.
+    Gating it behind "a provider is enabled" would make it useless in the exact
+    case it exists for.
+  - It sends `shippoShipmentBody()`, the **same** builder `shippoRates()` uses. A
+    diagnostic that assembles its own near-identical request can pass while
+    checkout fails, which is worse than having no diagnostic.
+  - `city`/`province`/`country` have fallbacks so they never show as "missing";
+    the UI prints the whole origin string instead, which is how you spot a
+    defaulted `Vancouver` sitting next to a Nanaimo postal code.
+  - `shipping.test.ts` covers each failure mode separately (no key, test key,
+    incomplete origin, 401, messages, silent-no-rates, currency mismatch, success,
+    network error) by stubbing `fetch` — they're otherwise only reachable by
+    misconfiguring a real Shippo account.
 - Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-aware**:
   after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
 
@@ -337,19 +362,24 @@ are all called with the service key; none is meant to be reachable from a browse
 ## Admin panel layout
 - The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)
   · `Shop` · `Marketing` · `Settings`, defined as `NAV` in `src/app/admin/page.tsx`.
-  Fourteen equally-weighted items meant a section opened monthly looked as
+  Fifteen equally-weighted items meant a section opened monthly looked as
   important as one opened hourly. No feature was removed — grouping was the fix.
-- **Nav vertical budget is tight.** The four headings plus inter-group spacing cost
-  ~125px, which initially pushed Reports and Users below the fold at 1280×900.
-  Row padding, gaps and the brand/shell padding were trimmed to pay for it. It now
-  fits with ~94px slack at 900px tall and is ~6px short at 800px (scrolls
-  imperceptibly). **If you add a fifth group or more items, re-check the fit** —
-  a nav whose last entries need scrolling is worse than the flat list it replaced.
+- **Nav vertical budget is exhausted — measure before adding an item.** The four
+  headings plus inter-group spacing cost ~125px, which initially pushed Reports and
+  Users below the fold at 1280×900. Row padding, gaps and the brand/shell padding
+  were trimmed to pay for it. Adding the 15th item (Shipping) spent the rest: at
+  1280×900 there's ~100px slack, but **1440×800 now fits with 0px to spare**. The
+  trims that bought it were `.admin-brand` padding-bottom 13→11,
+  `.admin-nav-group + .admin-nav-group` margin-top 10→8, `.admin-nav-group-label`
+  padding-bottom 3→2, `.admin-nav-btn` padding 7→6 — all whitespace, no touch
+  target was shrunk. **A 16th item will scroll at 800px**, so it needs a real
+  decision (a fifth group, a collapsible section) rather than another 1px trim.
+  A nav whose last entries need scrolling is worse than the flat list it replaced.
 - **Under 820px the sidebar becomes a sticky bar with a hamburger** opening a
   full-width drawer (`.admin-side-body.open`). It replaced a horizontal scrolling
-  strip, where the later of the fourteen items were effectively hidden. The drawer
+  strip, where the later items were effectively hidden. The drawer
   is vertical, so the group headings are useful here rather than dropped, and at
-  390×844 all 14 items plus both footer buttons fit with no scrolling.
+  390×844 every item plus both footer buttons fits with no scrolling.
   Three traps worth knowing, all of which bit during the build:
   - The backdrop is a sibling **inside** `.admin-side`, which has its own
     `z-index`, so it stacked over the toggle and left no way to close the menu but
@@ -458,7 +488,12 @@ are all called with the service key; none is meant to be reachable from a browse
   so no reservation was stranded. Only `loyalty_points.order_id` refs orders
   (`ON DELETE SET NULL`). The full rows were dumped to the session transcript
   before deletion. First order placed from now on is real.
-- **Shippo not connected yet** — owner will add keys later.
+- **Shippo: live key + origin address are set, but rates still aren't coming
+  through.** Diagnosed blind over several rounds before building
+  `/admin` → Settings → Shipping → **Run check** (see the Shipping section) to get
+  Shippo's actual response instead of guessing. Run that first; the most likely
+  answer is that no carrier accounts are enabled in the Shippo dashboard, which a
+  live key alone does not do. `SHIP_FROM_PHONE` is still a placeholder.
 - Admin rate limiting is DB-backed (`rate_limits` + `check_rate_limit`), and both
   it and `error_log` are now pruned daily by **`/api/cron/prune`** (03:00 UTC,
   `vercel.json`). One route calls both `prune_rate_limits()` and

@@ -1632,6 +1632,147 @@ const CONTENT_LABELS: Record<string, string> = {
   loyalty_max_redeem_pct: 'Loyalty points — max % of an order points can cover (100 = no cap)',
 };
 
+// ── Shipping Section ───────────────────────────────────────────────────────
+//
+// Turning Shippo on has several independent failure points that all look the same
+// to a customer — flat $12 shipping — so working out which one is wrong by trial
+// and error means editing env vars, redeploying and filling out a checkout each
+// time. This runs the same rate request the storefront sends and reports what
+// came back.
+
+interface ShippingDiagnosis {
+  keyPresent: boolean;
+  keyKind: 'live' | 'test' | 'none';
+  storeCurrency: string;
+  missingFrom: string[];
+  from: { name: string; street1: string; city: string; province: string; postal: string; country: string; phone: string };
+  test: {
+    attempted: boolean; httpStatus: number | null; rateCount: number;
+    carriers: string[]; currencies: string[]; messages: string[]; error: string | null;
+  };
+}
+
+function ShipRow({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
+  return (
+    <div style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--line-2)', fontSize: 13.5 }}>
+      <span style={{ width: 150, flexShrink: 0, color: 'var(--ink-3)' }}>{label}</span>
+      <span style={{ fontWeight: bad ? 700 : 500, color: bad ? 'var(--warn)' : 'var(--ink)' }}>{value}</span>
+    </div>
+  );
+}
+
+function ShippingSection() {
+  const [d, setD] = useState<ShippingDiagnosis | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const run = async () => {
+    setBusy(true); setErr(''); setD(null);
+    try {
+      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'diagnose' }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.diagnosis) { setErr(body.error || 'Could not run the check.'); return; }
+      setD(body.diagnosis as ShippingDiagnosis);
+    } catch {
+      setErr('Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const live = !!d && !d.test.error && d.test.rateCount > 0;
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <h2 style={{ fontSize: 20 }}>Shipping</h2>
+        <button className="btn btn-primary btn-sm" onClick={run} disabled={busy}>
+          {busy ? 'Checking…' : 'Run check'}
+        </button>
+      </div>
+      <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 20, maxWidth: 640, lineHeight: 1.6 }}>
+        Asks Shippo for real rates using the same request the checkout sends. Until this
+        reports live rates, customers are charged the flat $12 fallback.
+      </p>
+
+      {err && <p style={{ color: 'var(--warn)', fontSize: 13.5, marginBottom: 16 }}>{err}</p>}
+
+      {d && (
+        <>
+          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live ? 'var(--forest)' : 'var(--warn)'}` }}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
+              {live ? 'Live rates are working' : 'Live rates are NOT working'}
+            </div>
+            <div style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.6 }}>
+              {live
+                ? `Shippo returned ${d.test.rateCount} rate${d.test.rateCount === 1 ? '' : 's'} in ${d.storeCurrency} from ${d.test.carriers.join(', ')}.`
+                : (d.test.error || (!d.keyPresent
+                    ? 'No SHIPPO_API_KEY is set, so the flat rate is used.'
+                    : `Origin address incomplete — missing: ${d.missingFrom.join(', ')}.`))}
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: '10px 22px 18px', marginBottom: 16 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Configuration</h3>
+            <ShipRow label="API key" value={d.keyPresent ? `present (${d.keyKind})` : 'not set'} bad={!d.keyPresent || d.keyKind === 'test'} />
+            {d.keyKind === 'test' && (
+              <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>
+                This is a Shippo <strong>test</strong> key. It returns fake carriers that look real — swap it for a live key before taking orders.
+              </p>
+            )}
+            <ShipRow label="Store currency" value={d.storeCurrency} />
+            <ShipRow label="Ships from" value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`} bad={d.missingFrom.length > 0} />
+            <ShipRow label="Origin phone" value={d.from.phone || 'not set — some carriers require one to buy a label'} bad={!d.from.phone} />
+            {d.missingFrom.length > 0 && (
+              <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>
+                Missing: {d.missingFrom.join(', ')}. Set SHIP_FROM_STREET / _CITY / _POSTAL in the hosting environment, then redeploy.
+              </p>
+            )}
+          </div>
+
+          <div className="card" style={{ padding: '10px 22px 18px' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Test rate request</h3>
+            {!d.test.attempted ? (
+              <p style={{ fontSize: 13.5, color: 'var(--ink-3)', margin: '6px 0' }}>
+                Not attempted — fix the configuration above first.
+              </p>
+            ) : (
+              <>
+                <ShipRow label="HTTP status" value={String(d.test.httpStatus ?? '—')} bad={d.test.httpStatus !== 200} />
+                <ShipRow label="Rates returned" value={String(d.test.rateCount)} bad={d.test.rateCount === 0} />
+                <ShipRow label="Carriers" value={d.test.carriers.length ? d.test.carriers.join(', ') : 'none'} bad={!d.test.carriers.length} />
+                <ShipRow label="Currencies" value={d.test.currencies.length ? d.test.currencies.join(', ') : 'none'} bad={d.test.currencies.length > 0 && !d.test.currencies.includes(d.storeCurrency)} />
+                {d.test.messages.length > 0 && (
+                  <div style={{ marginTop: 12 }}>
+                    <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>Shippo said:</div>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
+                      {d.test.messages.map((m, i) => <li key={i}>{m}</li>)}
+                    </ul>
+                  </div>
+                )}
+                {d.test.rateCount === 0 && !d.test.messages.length && d.test.httpStatus === 200 && (
+                  <p style={{ fontSize: 12.5, color: 'var(--ink-2)', margin: '10px 0 0', lineHeight: 1.6 }}>
+                    Shippo accepted everything and returned nothing, without saying why. That
+                    almost always means <strong>no carrier accounts are enabled</strong> in the
+                    Shippo dashboard — a live key on its own doesn&apos;t connect any carriers.
+                    Add one under Shippo → Carriers.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {!d && !busy && !err && (
+        <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)', fontSize: 13.5 }}>
+          Press <strong>Run check</strong> to test the shipping setup.
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ContentSection() {
   const [content, setContent] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -2008,7 +2149,7 @@ function CustomersSection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'users';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'users' | 'shipping';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -2715,6 +2856,7 @@ export default function AdminPage() {
     ] },
     { group: 'Settings', items: [
       { id: 'content',    label: 'Page content' },
+      { id: 'shipping',   label: 'Shipping' },
       { id: 'reports',    label: 'Reports' },
       { id: 'users',      label: 'Users' },
     ] },
@@ -2809,6 +2951,7 @@ export default function AdminPage() {
           {tab === 'reviews'    && <ReviewsSection />}
           {tab === 'blog'       && <BlogSection />}
           {tab === 'content'    && <ContentSection />}
+          {tab === 'shipping'   && <ShippingSection />}
           {tab === 'emails'     && <EmailsSection />}
           {tab === 'campaigns'  && <CampaignsSection />}
           {tab === 'reports'    && <ReportsSection />}

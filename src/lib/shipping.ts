@@ -106,6 +106,25 @@ function toShippoAddr(a: ShipAddress) {
     phone: a.phone || '', email: a.email || '',
   };
 }
+/**
+ * The exact request body used for a rate quote.
+ *
+ * Shared with diagnoseShipping() on purpose: a diagnostic that builds its own
+ * slightly different request can pass while the real path fails, which is worse
+ * than no diagnostic.
+ */
+function shippoShipmentBody(s: Shipment) {
+  return {
+    address_from: toShippoAddr(s.from),
+    address_to: toShippoAddr(s.to),
+    parcels: [{
+      length: String(s.parcel.length), width: String(s.parcel.width), height: String(s.parcel.height),
+      distance_unit: s.parcel.distanceUnit, weight: String(s.parcel.weight), mass_unit: s.parcel.massUnit,
+    }],
+    async: false,
+  };
+}
+
 async function shippoRates(s: Shipment): Promise<ShipRate[]> {
   // Report rather than silently flat-rate: a missing origin is the single most
   // likely setup mistake, and it's indistinguishable from "Shippo is off".
@@ -117,15 +136,7 @@ async function shippoRates(s: Shipment): Promise<ShipRate[]> {
 
   const res = await fetch(`${SHIPPO_BASE}/shipments/`, {
     method: 'POST', headers: shippoHeaders(),
-    body: JSON.stringify({
-      address_from: toShippoAddr(s.from),
-      address_to: toShippoAddr(s.to),
-      parcels: [{
-        length: String(s.parcel.length), width: String(s.parcel.width), height: String(s.parcel.height),
-        distance_unit: s.parcel.distanceUnit, weight: String(s.parcel.weight), mass_unit: s.parcel.massUnit,
-      }],
-      async: false,
-    }),
+    body: JSON.stringify(shippoShipmentBody(s)),
   });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -136,7 +147,22 @@ async function shippoRates(s: Shipment): Promise<ShipRate[]> {
     });
     return [];
   }
-  if (!Array.isArray(d.rates)) return [];
+  // A 200 with no rates at all used to return silently, which is the single most
+  // confusing outcome: the key is valid, the address is accepted, and the customer
+  // still just sees the flat rate. The usual cause is a Shippo account with no
+  // carrier accounts enabled yet. Shippo puts the reason in `messages`.
+  if (!Array.isArray(d.rates) || d.rates.length === 0) {
+    const messages = Array.isArray(d.messages)
+      ? (d.messages as { text?: string; source?: string }[])
+          .map(m => [m.source, m.text].filter(Boolean).join(': ')).filter(Boolean)
+      : [];
+    void reportError('shipping.shippo.norates',
+      messages.length
+        ? `Shippo returned no rates: ${messages.join(' | ')}`
+        : 'Shippo returned no rates and gave no reason — check that carrier accounts are enabled in Shippo',
+      { detail: { messages, to: s.to.postal, from: s.from.postal } });
+    return [];
+  }
 
   const rates: ShipRate[] = [];
   const wrongCurrency = new Set<string>();
@@ -326,4 +352,105 @@ export async function validateShipping(
     if (match) return { amount: match.amount, label: `${match.carrier} · ${match.service}` };
   } catch {}
   return fallback;
+}
+
+// ── Diagnostics ────────────────────────────────────────────────────────────
+//
+// Turning Shippo on has several independent failure points that all present
+// identically to the customer — flat $12 shipping — so working out which one is
+// wrong by trial and error is slow. This answers it in one call.
+
+export interface ShippingDiagnosis {
+  keyPresent: boolean;
+  /** 'live' | 'test' | 'none'. A test key returns fake carriers that look real. */
+  keyKind: 'live' | 'test' | 'none';
+  storeCurrency: string;
+  /** SHIP_FROM_* fields that are empty; Shippo rejects the shipment if any are. */
+  missingFrom: string[];
+  /** The origin actually being sent, so a wrong city/postal pairing is visible. */
+  from: { name: string; street1: string; city: string; province: string; postal: string; country: string; phone: string };
+  test: {
+    attempted: boolean;
+    httpStatus: number | null;
+    rateCount: number;
+    /** Carriers Shippo offered, e.g. ["Canada Post", "UPS"]. */
+    carriers: string[];
+    /** Currencies quoted — anything other than storeCurrency gets dropped. */
+    currencies: string[];
+    /** Shippo's own explanation when it returns no rates. */
+    messages: string[];
+    error: string | null;
+  };
+}
+
+/**
+ * Check the Shippo setup and make one real rate request.
+ *
+ * Uses shippoShipmentBody(), the same request the storefront sends, so this can't
+ * report success while checkout fails.
+ */
+export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
+  const key = process.env.SHIPPO_API_KEY || '';
+  const a = shipFrom();
+
+  const diagnosis: ShippingDiagnosis = {
+    keyPresent: !!key,
+    keyKind: !key ? 'none' : /^shippo_test/i.test(key) ? 'test' : 'live',
+    storeCurrency: STORE_CURRENCY,
+    missingFrom: missingShipFrom(),
+    from: {
+      name: a.name, street1: a.street1, city: a.city, province: a.province,
+      postal: a.postal, country: a.country, phone: a.phone || '',
+    },
+    test: { attempted: false, httpStatus: null, rateCount: 0, carriers: [], currencies: [], messages: [], error: null },
+  };
+
+  // No point calling Shippo if it would certainly be rejected.
+  if (!key || diagnosis.missingFrom.length) return diagnosis;
+
+  // A real BC destination, one item — representative of an ordinary order.
+  const shipment: Shipment = {
+    from: a,
+    to: { name: 'Test Recipient', street1: '1055 W Georgia St', city: 'Vancouver', province: 'BC', postal: 'V6E 3P3', country: 'CA' },
+    parcel: defaultParcel(1),
+  };
+
+  try {
+    diagnosis.test.attempted = true;
+    const res = await fetch(`${SHIPPO_BASE}/shipments/`, {
+      method: 'POST', headers: shippoHeaders(),
+      body: JSON.stringify(shippoShipmentBody(shipment)),
+    });
+    diagnosis.test.httpStatus = res.status;
+    const d = await res.json().catch(() => ({} as Record<string, unknown>));
+
+    if (Array.isArray(d.messages)) {
+      diagnosis.test.messages = (d.messages as { text?: string; source?: string }[])
+        .map(m => [m.source, m.text].filter(Boolean).join(': ')).filter(Boolean);
+    }
+
+    if (!res.ok) {
+      diagnosis.test.error = res.status === 401
+        ? 'Shippo rejected the API key (401). Check SHIPPO_API_KEY.'
+        : `Shippo returned HTTP ${res.status}. ${JSON.stringify(d).slice(0, 300)}`;
+      return diagnosis;
+    }
+
+    const rates = Array.isArray(d.rates) ? d.rates as Record<string, unknown>[] : [];
+    diagnosis.test.rateCount = rates.length;
+    diagnosis.test.carriers = [...new Set(rates.map(r => String(r.provider || '')).filter(Boolean))];
+    diagnosis.test.currencies = [...new Set(rates.map(r => String(r.currency || '').toUpperCase()).filter(Boolean))];
+
+    if (!rates.length) {
+      diagnosis.test.error = diagnosis.test.messages.length
+        ? 'Shippo accepted the request but returned no rates. See the messages below.'
+        : 'Shippo accepted the request but returned no rates, with no explanation. The usual cause is that no carrier accounts are enabled in the Shippo dashboard.';
+    } else if (!diagnosis.test.currencies.includes(STORE_CURRENCY)) {
+      diagnosis.test.error = `Shippo quoted in ${diagnosis.test.currencies.join(', ')} but the store charges ${STORE_CURRENCY}, so every rate is discarded. The Shippo account needs to be set up in ${STORE_CURRENCY}.`;
+    }
+  } catch (e) {
+    diagnosis.test.error = `Could not reach Shippo: ${e instanceof Error ? e.message : 'unknown error'}`;
+  }
+
+  return diagnosis;
 }
