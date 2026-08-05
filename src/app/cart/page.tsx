@@ -493,8 +493,28 @@ export default function CartPage() {
               <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700 }}>{showAll ? 'Option 1 · Fastest' : 'Card payment'}</span>
             </div>
             <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by credit card</h2>
-            <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 10 }}>
-              You&apos;ll be taken to a secure payment page — enter <strong>${etransferOrder.total.toFixed(2)} CAD</strong> as the amount and complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
+            <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 12 }}>
+              You&apos;ll be taken to a secure payment page. Enter the amount and your order number as shown below, then complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
+            </p>
+            {/* The hosted card link carries no order reference of its own, so the
+                note field is the only thing tying a payment back to an order.
+                Two orders with the same total are otherwise indistinguishable. */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+              {[
+                { label: 'Amount', value: `$${etransferOrder.total.toFixed(2)} CAD` },
+                { label: 'Note / memo', value: etransferOrder.orderNumber },
+              ].map(row => (
+                <div key={row.label} style={{ padding: '11px 14px', background: 'var(--paper-2)', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 3, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>{row.label}</div>
+                  <div className="display" style={{ fontSize: 17, fontWeight: 700 }}>{row.value}</div>
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.6, marginBottom: 12 }}>
+              {/* Explicit {' '} — a plain space here is dropped when the same text
+                  node also contains an HTML entity (&apos;), which silently ran
+                  "number" into "in". Don't replace it with a literal space. */}
+              Please put <strong>only your order number</strong>{' '}in the note field — nothing else. It&apos;s how we match your payment to your order.
             </p>
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 16, padding: '11px 13px', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 'var(--r-sm)' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
@@ -819,7 +839,7 @@ export default function CartPage() {
                     )}
                     {form.paymentMethod === 'etransfer' && (
                       <p style={{ margin: '8px 0 0' }}>
-                        Your e-Transfer is set to auto-deposit — no security answer needed. Include <strong>only your order number</strong> in the message, and please don&apos;t mention 7OH, mitragynine, or kratom by name.
+                        Your e-Transfer is set to auto-deposit — no security answer needed. Include <strong>only your order number</strong>{' '}in the message, and please don&apos;t mention 7OH, mitragynine, or kratom by name.
                       </p>
                     )}
                     {form.paymentMethod === 'crypto' && (
