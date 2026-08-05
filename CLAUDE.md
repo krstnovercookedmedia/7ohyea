@@ -154,6 +154,42 @@ Mechanics:
   bbox pulls in the grey drop-shadow, and a strict threshold clips light/yellow
   pills. Cropping to the photo rect avoids that problem entirely.
 
+## Product image uploads
+- `/admin` → Products → Edit → **Product image**. Uploads go to **Supabase Storage**
+  (bucket `product-images`, public) via `POST /api/admin/upload`, guarded by the
+  same `products` permission as editing a product. Before this, `products.img` had
+  to be a path to a file already committed to `public/products/`, so the owner
+  could not add a product photo without a developer and a deploy.
+- **The text input stays on purpose.** The existing 17 products reference
+  `/products/*.webp` and those files still ship in `public/`; `img` is just a
+  string, so local paths and uploaded URLs coexist. Don't "clean this up" by
+  forcing everything through storage.
+- Uploads are **re-encoded with sharp**: `.rotate()` (applies EXIF orientation)
+  → resize longest edge to 1200 → WebP q82. sharp drops metadata by default, which
+  **strips GPS coordinates** — phone photos carry the location they were taken at
+  and these become public files. Verified: 334 B of EXIF in, none out.
+- `file.type` comes from the browser and is treated as a hint only. The real check
+  is that sharp can decode the bytes — a text file labelled `image/png` gets a 400.
+- Storage key is `<slug>-<sha256[0:10]>.webp` over the **final** bytes, so
+  identical re-uploads collapse to one object and a changed image gets a new URL
+  (no stale CDN copy). `slugify` can't emit `/` or `..`.
+- The bucket is created **lazily by the route**, not by a migration — Storage
+  buckets aren't part of the SQL schema, and a hand-applied migration is one more
+  thing that can silently not happen.
+- `next.config.ts` needs the host in `images.remotePatterns` or `next/image`
+  refuses it. Scoped to `*.supabase.co` + `/storage/v1/object/public/**` so it
+  can't act as a general image proxy.
+- The admin thumbnail is a plain `<img>`, not `next/image`, with an eslint-disable:
+  the field accepts pasted values and `next/image` **throws** for a host missing
+  from `remotePatterns`, which would take the whole editor down over a typo.
+- `ImageField` must not be wrapped in a `<label>` (the other fields are). It holds
+  three controls, and a label names exactly one — wrapping them made the buttons'
+  accessible names come out as `"Product image Remove https://…"`. The text input
+  is associated by `htmlFor`/`id` via `useId()` instead.
+- ⚠️ **The storage write itself is unverified against live Supabase** — the sandbox
+  has no egress to it. Validation, auth and the sharp pipeline are all verified;
+  the first real upload is the proof that bucket creation and the write work.
+
 ## Inventory
 - `products.stock`: `NULL` = untracked/unlimited, a number = tracked. Set per
   product in `/admin` → Products ("Stock qty").

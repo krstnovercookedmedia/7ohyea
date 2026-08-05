@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
 
@@ -57,6 +57,92 @@ function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
     <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 600, background: c.bg, color: c.color, fontFamily: 'var(--mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
       {s}
     </span>
+  );
+}
+
+/**
+ * Product image: upload a file, or paste a path.
+ *
+ * The text input stays because the existing catalogue references files in
+ * public/products/ and those must keep working — and because pasting a known URL
+ * is sometimes faster than a file picker. Uploading just fills the same field in.
+ */
+function ImageField({ value, productId, onChange }: { value: string; productId?: string; onChange: (v: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  // The other fields wrap their single input in a <label>. This one holds three
+  // controls, so it must NOT — a label names exactly one control, and wrapping
+  // several made the buttons' accessible names come out as the whole block's text
+  // ("Product image Remove https://…"). Label the text input by id instead.
+  const pathId = useId();
+  const helpId = useId();
+
+  const upload = async (file: File) => {
+    setBusy(true); setErr('');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      if (productId) body.append('productId', productId);
+      // Not aFetch: it forces Content-Type: application/json, which would stop the
+      // browser setting the multipart boundary and the body would be unparseable.
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST', headers: { 'x-admin-key': _adminKey }, body,
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(d.error || 'Upload failed.'); return; }
+      onChange(d.url);
+    } catch {
+      setErr('Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <label htmlFor={pathId} style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Product image</label>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+        <div style={{ width: 56, height: 56, flexShrink: 0, borderRadius: 'var(--r-sm)', background: 'var(--sage-tint)', overflow: 'hidden', border: '1px solid var(--line)' }}>
+          {/* Plain <img>, not next/image, on purpose: this field accepts a pasted
+              value, and next/image throws at runtime for any host missing from
+              remotePatterns — which would take the whole editor down over a typo.
+              It's a 56px admin-only preview, so there's nothing to optimise. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {value ? <img src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : null}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+              onClick={() => inputRef.current?.click()}>
+              {busy ? 'Uploading…' : value ? 'Replace image' : 'Upload image'}
+            </button>
+            {value && !busy && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onChange(''); setErr(''); }}>Remove</button>
+            )}
+          </div>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            style={{ display: 'none' }}
+            onChange={e => {
+              const f = e.target.files?.[0];
+              // Reset so picking the same file twice still fires a change.
+              e.target.value = '';
+              if (f) upload(f);
+            }}
+          />
+          <input id={pathId} aria-describedby={helpId} value={value} onChange={e => onChange(e.target.value)} placeholder="/products/blue-razz-30.webp"
+            style={{ width: '100%', padding: '8px 12px', fontFamily: 'var(--mono)', fontSize: 12, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+          {/* aria-live so an upload failure is announced, not just recoloured —
+              the error and the hint share one slot and colour alone isn't a signal. */}
+          <div id={helpId} role={err ? 'alert' : undefined} style={{ fontSize: 11.5, color: err ? 'var(--warn)' : 'var(--ink-3)', marginTop: 4, lineHeight: 1.4 }}>
+            {err || 'JPEG, PNG, WebP or AVIF · up to 5 MB. Converted to WebP and resized automatically.'}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1265,7 +1351,7 @@ function ProductsSection() {
           </div>
           <div className="grid-2col-cart">
             <Field label="Badge text (leave blank to hide)" value={editing.badge || ''} onChange={v => set('badge', v || undefined)} placeholder="On sale" />
-            <Field label="Image path" value={editing.img || ''} onChange={v => set('img', v)} placeholder="/products/blue-razz-30.webp" />
+            <ImageField value={editing.img || ''} productId={editing.id} onChange={v => set('img', v)} />
           </div>
           <div className="grid-2col-cart">
             <label style={{ display: 'block' }}>
