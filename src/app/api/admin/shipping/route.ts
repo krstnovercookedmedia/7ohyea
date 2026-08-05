@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
+import { reportError } from '@/lib/report';
 import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, type ShipAddress, type Shipment } from '@/lib/shipping';
 
 interface OrderRow {
@@ -61,11 +62,30 @@ export async function POST(req: NextRequest) {
       // drives the customer's tracking link, so it has to be the name, not a URL.
       const label = await buyLabel(provider, rateId, carrier ? String(carrier) : undefined);
       // Save the tracking + carrier to the order (this triggers the "shipped" email).
+      // The postage is already paid at this point, so the order MUST get its
+      // tracking info even if the second write fails. Done as two statements
+      // because Postgres rejects the whole update over one unknown column, and
+      // label_txn only exists once 2026_08_order_cancel.sql is applied —
+      // combining them would mean a bought label with an order left unfulfilled.
       await sb.from('orders').update({
         carrier: label.carrier || null,
         tracking_number: label.tracking || null,
         fulfillment_status: 'fulfilled',
       }).eq('id', orderId);
+
+      // Keep the transaction id: it's the only handle a refund accepts, so
+      // without it a cancelled order's postage can never be reclaimed.
+      if (label.txn) {
+        const { error: txnErr } = await sb.from('orders')
+          .update({ label_txn: label.txn, label_refund: null }).eq('id', orderId);
+        if (txnErr) {
+          // Not fatal to the shipment, but it does mean this label can never be
+          // refunded automatically — worth a durable record rather than a shrug.
+          void reportError('shipping.label.txn_unsaved', txnErr.message, {
+            detail: { orderId, txn: label.txn, hint: 'Apply 2026_08_order_cancel.sql' },
+          });
+        }
+      }
       return NextResponse.json({ ok: true, ...label });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not buy the label.' }, { status: 500 });

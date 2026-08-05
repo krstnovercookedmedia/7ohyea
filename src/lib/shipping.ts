@@ -35,6 +35,12 @@ export interface ShipRate {
 export interface LabelResult {
   provider: string; tracking: string; carrier: string; labelUrl?: string;
   trackingUrl?: string;   // carrier's own tracking page, when the API returns one
+  /**
+   * The provider's transaction id. Persisted on the order because it's the only
+   * handle a refund accepts — without it a bought label can never be refunded,
+   * and unused postage is money already spent.
+   */
+  txn?: string;
 }
 export interface Shipment { from: ShipAddress; to: ShipAddress; parcel: Parcel; }
 
@@ -217,7 +223,53 @@ async function shippoBuy(rateId: string, carrier?: string): Promise<LabelResult>
     carrier: carrier || '',
     labelUrl: d.label_url,
     trackingUrl: d.tracking_url_provider ? String(d.tracking_url_provider) : undefined,
+    txn: d.object_id ? String(d.object_id) : undefined,
   };
+}
+
+export type RefundState = 'queued' | 'success' | 'error';
+export interface RefundResult { state: RefundState; message?: string }
+
+/**
+ * Ask the carrier to refund an unused label.
+ *
+ * Shippo refunds are **asynchronous**: a successful request usually comes back
+ * QUEUED or PENDING, and the money appears later. So `queued` is a success, not a
+ * failure — treating it as one would have the admin chasing a refund that's
+ * already on its way. The state is stored on the order so an ERROR is findable
+ * afterwards instead of vanishing into a response nobody kept.
+ *
+ * Only ever refunds a label that was never used. A scanned label can't be
+ * refunded by anyone, which is why cancelling asks before it ships.
+ */
+export async function refundLabel(provider: string, txn: string): Promise<RefundResult> {
+  if (provider !== 'shippo') {
+    // ClickShip's refund endpoint is unconfirmed (see the CLICKSHIP notes), and
+    // guessing at it would report success while the postage stays paid.
+    return { state: 'error', message: `Refunds aren't wired up for ${provider} — refund the label in their dashboard.` };
+  }
+  if (!process.env.SHIPPO_API_KEY) return { state: 'error', message: 'No SHIPPO_API_KEY set.' };
+
+  const res = await fetch(`${SHIPPO_BASE}/refunds/`, {
+    method: 'POST', headers: shippoHeaders(),
+    body: JSON.stringify({ transaction: txn, async: false }),
+  });
+  const d = await res.json().catch(() => ({} as Record<string, unknown>));
+
+  if (!res.ok) {
+    const detail = typeof d.detail === 'string' ? d.detail : JSON.stringify(d).slice(0, 200);
+    return { state: 'error', message: `Shippo refused the refund (HTTP ${res.status}): ${detail}` };
+  }
+  const status = String(d.status || '').toUpperCase();
+  if (status === 'SUCCESS') return { state: 'success' };
+  if (status === 'ERROR') {
+    const msgs = Array.isArray(d.messages)
+      ? (d.messages as { text?: string }[]).map(m => m.text).filter(Boolean).join('; ')
+      : '';
+    return { state: 'error', message: msgs || 'Shippo rejected the refund.' };
+  }
+  // QUEUED / PENDING / anything else Shippo accepted: in progress, not failed.
+  return { state: 'queued', message: status ? `Shippo status: ${status}` : undefined };
 }
 
 // ── ClickShip (Freightcom API) ───────────────────────────────────────────────

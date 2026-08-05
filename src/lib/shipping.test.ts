@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { diagnoseShipping, bestRateChoices, type ShipRate } from './shipping';
+import { diagnoseShipping, bestRateChoices, refundLabel, type ShipRate } from './shipping';
 
 // The point of the diagnostic is to distinguish failure modes that all look
 // identical to a customer (flat $12 shipping). These cover each one, because in
@@ -342,5 +342,73 @@ describe('bestRateChoices', () => {
 
   it('handles an empty list without throwing', () => {
     expect(bestRateChoices([])).toEqual([]);
+  });
+});
+
+// ── refundLabel ─────────────────────────────────────────────────────────────
+// A cancelled order's unused label is postage already paid for. The states here
+// are easy to get backwards: Shippo refunds asynchronously, so a QUEUED response
+// is success-in-progress, and calling that a failure sends the owner chasing a
+// refund that's already on its way.
+
+describe('refundLabel', () => {
+  it('treats QUEUED as in-progress, not failure', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(201, { status: 'QUEUED' })));
+    const r = await refundLabel('shippo', 'txn_1');
+    expect(r.state).toBe('queued');
+  });
+
+  it('reports SUCCESS', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(201, { status: 'SUCCESS' })));
+    expect((await refundLabel('shippo', 'txn_1')).state).toBe('success');
+  });
+
+  it('surfaces why an ERROR refund was rejected', async () => {
+    // Usually "label already used" — the owner has to know, because that postage
+    // is simply gone and no retry will bring it back.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(201, {
+      status: 'ERROR', messages: [{ text: 'Label has already been used' }],
+    })));
+    const r = await refundLabel('shippo', 'txn_1');
+    expect(r.state).toBe('error');
+    expect(r.message).toMatch(/already been used/);
+  });
+
+  it('reports an HTTP failure as an error rather than throwing', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(422, { detail: 'Unknown transaction' })));
+    const r = await refundLabel('shippo', 'bad');
+    expect(r.state).toBe('error');
+    expect(r.message).toMatch(/Unknown transaction/);
+  });
+
+  it('sends the transaction id Shippo expects', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    const fetchMock = vi.fn().mockResolvedValue(reply(201, { status: 'QUEUED' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await refundLabel('shippo', 'txn_abc');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/refunds\/$/);
+    expect(JSON.parse(init.body).transaction).toBe('txn_abc');
+  });
+
+  it('refuses rather than pretending for a provider with no refund wired up', async () => {
+    // Reporting success while the postage stays paid is the worst outcome here.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const r = await refundLabel('clickship', 'txn_1');
+    expect(r.state).toBe('error');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not call out with no API key', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await refundLabel('shippo', 'txn_1')).state).toBe('error');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

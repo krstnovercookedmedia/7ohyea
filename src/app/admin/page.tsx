@@ -1022,9 +1022,39 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
 
   const patch = async (id: string, body: object) => {
     setUpdating(id);
-    await aFetch('/api/orders', { method: 'PATCH', body: JSON.stringify({ id, ...body }) });
+    const res = await aFetch('/api/orders', { method: 'PATCH', body: JSON.stringify({ id, ...body }) });
+    const out = await res.json().catch(() => ({}));
     await load();
     setUpdating(null);
+    return out as { labelRefund?: { state: string; message?: string } | null };
+  };
+
+  // Cancelling is irreversible in the ways that matter — points are clawed back
+  // and a label refund can't be un-requested — so it confirms, and the wording
+  // names the specific consequences for THIS order rather than a generic warning.
+  const cancelOrder = async (o: Order) => {
+    const effects = ['Stock goes back on the shelf'];
+    if (o.payment_status === 'paid') effects.push('Loyalty points earned on it are reversed');
+    if (o.fulfillment_status === 'fulfilled') effects.push('A refund is requested for the shipping label');
+    const money = o.payment_status === 'paid'
+      ? `\n\nThis order is marked PAID. Cancelling does NOT move any money — if the customer actually paid, refund them separately in Square or by e-Transfer.`
+      : '';
+    if (!confirm(`Cancel order ${o.order_number}?\n\n· ${effects.join('\n· ')}${money}`)) return;
+
+    const out = await patch(o.id, { fulfillment_status: 'cancelled' });
+    const r = out?.labelRefund;
+    if (r?.state === 'error') {
+      alert(`Order cancelled, but the shipping label refund failed:\n\n${r.message || 'unknown error'}\n\nRefund it by hand in the Shippo dashboard — the postage is already paid.`);
+    } else if (r?.state === 'queued') {
+      alert('Order cancelled. The label refund is queued with Shippo — it can take a few days to appear.');
+    }
+  };
+
+  // The counterpart to "Mark paid", which had no undo: one misclick left an
+  // order permanently paid, feeding phantom revenue into Reports.
+  const unmarkPaid = async (o: Order) => {
+    if (!confirm(`Set order ${o.order_number} back to pending?\n\nUse this if it was marked paid by mistake. Loyalty points awarded for it are reversed. It does not move any money.`)) return;
+    await patch(o.id, { payment_status: 'pending' });
   };
 
   const openFulfill = (id: string) => {
@@ -1195,6 +1225,19 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       <span style={{ fontSize: 11, color: 'var(--ink-3)', fontFamily: 'var(--mono)', padding: '6px 0' }} title={`${o.carrier}: ${o.tracking_number}`}>
                         📦 {o.tracking_number.slice(0, 10)}{o.tracking_number.length > 10 ? '…' : ''}
                       </span>
+                    )}
+                    {/* The undo for a misclicked "Mark paid" — there wasn't one,
+                        so one slip left an order paid forever, and Reports counts
+                        paid orders as revenue. */}
+                    {o.payment_status === 'paid' && o.fulfillment_status !== 'cancelled' && (
+                      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '6px 10px' }} onClick={() => unmarkPaid(o)} disabled={updating === o.id} title="Mark this order unpaid again">
+                        {updating === o.id ? '…' : 'Not paid'}
+                      </button>
+                    )}
+                    {o.fulfillment_status !== 'cancelled' && (
+                      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '6px 10px', color: 'var(--warn)' }} onClick={() => cancelOrder(o)} disabled={updating === o.id} title="Cancel this order, release its stock and refund any shipping label">
+                        {updating === o.id ? '…' : 'Cancel'}
+                      </button>
                     )}
                   </div>
                 </div>

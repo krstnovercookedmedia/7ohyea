@@ -13,6 +13,7 @@ import { getProducts } from '@/lib/productsServer';
 import { SITE } from '@/config/site';
 import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
 import { reportError } from '@/lib/report';
+import { statusEffects } from '@/lib/orderStatus';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 function trackingUrl(carrier?: string, tracking?: string): string {
@@ -231,11 +232,48 @@ export async function PATCH(req: NextRequest) {
     const { id, payment_status, fulfillment_status, tracking_number, carrier } = await req.json();
     const supabase = createServiceClient();
 
+    // Read the state BEFORE updating. Stock and loyalty must move only on a real
+    // transition, and release_stock() has no idempotency guard of its own — so
+    // PATCHing an already-cancelled order twice would hand back the same units
+    // twice and invent inventory. Only the previous row can tell us that.
+    const { data: prev } = await supabase
+      .from('orders')
+      .select('payment_status,fulfillment_status,items')
+      .eq('id', id)
+      .single();
+
+    // The label columns are asked for separately, and their absence is tolerated,
+    // so this route keeps working on a deployment where 2026_08_order_cancel.sql
+    // hasn't been applied yet. Postgres errors the WHOLE select on one unknown
+    // column, so folding these into the query above would break cancelling
+    // entirely rather than just skipping the label refund.
+    let labelTxn: string | null = null;
+    let labelRefundState: string | null = null;
+    {
+      const { data: lbl, error: lblErr } = await supabase
+        .from('orders').select('label_txn,label_refund').eq('id', id).single();
+      if (lblErr) {
+        void reportError('orders.label_columns_missing', lblErr.message, {
+          detail: { hint: 'Apply supabase/migrations/2026_08_order_cancel.sql — label refunds are skipped until then.' },
+          alert: false,
+        });
+      } else {
+        labelTxn = (lbl as { label_txn?: string | null })?.label_txn ?? null;
+        labelRefundState = (lbl as { label_refund?: string | null })?.label_refund ?? null;
+      }
+    }
+
     const updates: Record<string, string> = {};
     if (payment_status) updates.payment_status = payment_status;
     if (fulfillment_status) updates.fulfillment_status = fulfillment_status;
     if (tracking_number !== undefined) updates.tracking_number = tracking_number;
     if (carrier !== undefined) updates.carrier = carrier;
+
+    // Which side effects this change implies. Lives in orderStatus.ts because
+    // every one of these transitions fails silently when it's wrong — see the
+    // tests there for the cases (double release, undo-paid, re-cancel).
+    const effects = statusEffects(prev || {}, { payment_status, fulfillment_status });
+    const { releaseStock: releasing, reversePoints: reversingPoints } = effects;
 
     const { data, error } = await supabase
       .from('orders')
@@ -245,6 +283,25 @@ export async function PATCH(req: NextRequest) {
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // An unused label is postage already paid for, so a cancel has to try to get
+    // it back. Best-effort: a failed refund must not leave the order stuck
+    // un-cancelled, but it does get recorded so it's findable afterwards.
+    let labelRefund: { state: string; message?: string } | null = null;
+    if (releasing && labelTxn && labelRefundState !== 'success') {
+      try {
+        const { refundLabel } = await import('@/lib/shipping');
+        labelRefund = await refundLabel('shippo', labelTxn);
+      } catch (e) {
+        labelRefund = { state: 'error', message: e instanceof Error ? e.message : 'Refund call failed' };
+      }
+      await supabase.from('orders').update({ label_refund: labelRefund.state }).eq('id', id);
+      if (labelRefund.state === 'error') {
+        await reportError('shipping.label.refund', labelRefund.message || 'refund failed', {
+          detail: { orderId: id, txn: labelTxn },
+        });
+      }
+    }
 
     // Points are earned (and any redemption committed) the moment payment lands.
     // Idempotent, so re-saving an already-paid order won't double-award. If the
@@ -272,8 +329,15 @@ export async function PATCH(req: NextRequest) {
         }
       } catch (e) { await reportError('loyalty.award', e, { detail: { orderId: id } }); }
     }
-    if ((payment_status === 'refunded' || payment_status === 'cancelled') && data) {
+    // Cancelling used to do neither of these. The trigger was
+    // `payment_status === 'cancelled'`, but the admin panel cancels an order by
+    // setting *fulfillment_status*, so the condition was never true: a cancelled
+    // order kept holding its stock and the buyer kept points for a sale that
+    // didn't happen. `releasing` covers both columns, and only on a transition.
+    if (reversingPoints && data) {
       try { await reverseOrderPoints(supabase, id); } catch (e) { await reportError('loyalty.reverse', e, { detail: { orderId: id } }); }
+    }
+    if (releasing && data) {
       // Put the units back on the shelf. Also how the owner reclaims stock from
       // a pending order that was never paid: cancel it.
       const o = data as { items?: { id: string; qty: number; pack?: number }[] };
@@ -314,7 +378,9 @@ export async function PATCH(req: NextRequest) {
       }
     } catch {}
 
-    return NextResponse.json({ order: data });
+    // labelRefund rides along so the admin can be told the postage is being
+    // reclaimed — or that it isn't, which needs a human in the Shippo dashboard.
+    return NextResponse.json({ order: data, labelRefund });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });
