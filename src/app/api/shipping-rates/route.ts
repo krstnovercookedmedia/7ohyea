@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRates, shipFrom, defaultParcel, providersEnabled, type Shipment, type ShipRate } from '@/lib/shipping';
+import { getRates, shipFrom, defaultParcel, providersEnabled, bestRateChoices, type Shipment, type ShipRate } from '@/lib/shipping';
 
 // Never let a slow/hung carrier API stall checkout — race against a timeout
 // and fall back to an empty result (the cart page then uses the flat rate).
@@ -50,15 +50,9 @@ export async function POST(req: NextRequest) {
     const rates = await withTimeout(getRates(shipment), 7000, [] as ShipRate[]);
     if (rates.length === 0) return NextResponse.json({ rates: [] });
 
-    // Cheapest rate per distinct carrier+service, top 3 so the picker stays short.
-    const cheapestPerService = new Map<string, ShipRate>();
-    for (const r of rates) {
-      const key = `${r.carrier}::${r.service}`;
-      const existing = cheapestPerService.get(key);
-      if (!existing || r.amount < existing.amount) cheapestPerService.set(key, r);
-    }
-    const top = [...cheapestPerService.values()].sort((a, b) => a.amount - b.amount).slice(0, 3);
-    return NextResponse.json({ rates: top });
+    // Cheapest per carrier+service, minus any option beaten on both price and
+    // speed, top 3 so the picker stays short. See bestRateChoices().
+    return NextResponse.json({ rates: bestRateChoices(rates, 3) });
   } catch {
     return NextResponse.json({ rates: [] });
   }

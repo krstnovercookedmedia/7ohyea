@@ -295,6 +295,51 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   return results.flat().sort((a, b) => a.amount - b.amount);
 }
 
+/**
+ * Pick the options to actually show a customer.
+ *
+ * Carriers return near-duplicates: Canada Post quoted Expedited (~7 days) and
+ * Regular (~8 days) at exactly the same $18.85, so Regular was pure noise —
+ * identical money, strictly slower — while occupying one of only three slots and
+ * pushing out a genuinely different choice.
+ *
+ * So: cheapest per carrier+service, then drop any option beaten on BOTH price and
+ * speed **by another service from the same carrier**.
+ *
+ * Comparing across carriers is wrong even though it looks tidier: UPS was cheaper
+ * AND faster than every Canada Post option in the quote above, so a global filter
+ * removed Canada Post entirely and left one carrier. Carrier identity is worth
+ * something independent of price and speed — Canada Post delivers to PO boxes and
+ * rural routes and carries no brokerage surprises — so that's a choice to keep,
+ * not noise to collapse.
+ *
+ * A rate with no transit estimate is never dropped: unknown isn't the same as
+ * slow, and silently hiding a cheap option is worse than showing an extra one.
+ * Exact ties on both axes are both kept, there being no basis to prefer either.
+ *
+ * Lives here rather than in the API route so it's testable without a carrier
+ * account; the route is a thin caller.
+ */
+export function bestRateChoices(rates: ShipRate[], limit = 3): ShipRate[] {
+  const cheapestPerService = new Map<string, ShipRate>();
+  for (const r of rates) {
+    const key = `${r.carrier}::${r.service}`;
+    const existing = cheapestPerService.get(key);
+    if (!existing || r.amount < existing.amount) cheapestPerService.set(key, r);
+  }
+  const all = [...cheapestPerService.values()];
+
+  const kept = all.filter(r => !all.some(o => {
+    if (o === r || o.carrier !== r.carrier) return false;
+    if (r.days == null || o.days == null) return false;
+    const cheaper = o.amount <= r.amount, faster = o.days <= r.days;
+    const strictly = o.amount < r.amount || o.days < r.days;
+    return cheaper && faster && strictly;
+  }));
+
+  return kept.sort((a, b) => a.amount - b.amount).slice(0, limit);
+}
+
 // `carrier` is the display name from the rate the caller picked. It's passed in
 // rather than derived, because the carrier name is on the rate, not on the
 // purchased transaction — and it has to be exact for tracking links to resolve.

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { diagnoseShipping } from './shipping';
+import { diagnoseShipping, bestRateChoices, type ShipRate } from './shipping';
 
 // The point of the diagnostic is to distinguish failure modes that all look
 // identical to a customer (flat $12 shipping). These cover each one, because in
@@ -258,5 +258,89 @@ describe('diagnoseShipping', () => {
     expect(body.address_from).toHaveProperty('state');
     expect(body.address_from).toHaveProperty('zip');
     expect(body.parcels).toHaveLength(1);
+  });
+});
+
+// ── bestRateChoices ─────────────────────────────────────────────────────────
+// What the customer is offered. Getting this wrong either hides the cheap option
+// or fills the picker with duplicates, and both cost real orders.
+
+function rate(p: Partial<ShipRate> & { carrier: string; service: string; amount: number }): ShipRate {
+  return { provider: 'shippo', id: `${p.carrier}-${p.service}`, currency: 'CAD', days: null, ...p };
+}
+
+describe('bestRateChoices', () => {
+  it('drops an option beaten on both price and speed', () => {
+    // The real quote from a Nanaimo -> Niagara Falls order: Canada Post offered
+    // Expedited (~7 days) and Regular (~8 days) at exactly the same price, so
+    // Regular was identical money for a slower delivery.
+    const out = bestRateChoices([
+      rate({ carrier: 'UPS', service: 'Standard', amount: 15.35, days: 4 }),
+      rate({ carrier: 'Canada Post', service: 'Expedited Parcel', amount: 18.85, days: 7 }),
+      rate({ carrier: 'Canada Post', service: 'Regular Parcel', amount: 18.85, days: 8 }),
+    ]);
+    expect(out.map(r => r.service)).toEqual(['Standard', 'Expedited Parcel']);
+  });
+
+  it('keeps a slower option when it is genuinely cheaper', () => {
+    // Slower-but-cheaper is a real choice, not noise — dropping it would remove
+    // the only affordable option.
+    const out = bestRateChoices([
+      rate({ carrier: 'UPS', service: 'Express', amount: 30, days: 2 }),
+      rate({ carrier: 'Canada Post', service: 'Regular', amount: 12, days: 9 }),
+    ]);
+    expect(out.map(r => r.amount)).toEqual([12, 30]);
+  });
+
+  it('never drops a rate with no transit estimate', () => {
+    // days == null means unknown, which is not the same as slow. Treating it as
+    // slow would silently hide the cheapest option in the list. Same carrier, so
+    // this exercises the domination rule rather than passing by carrier identity.
+    const out = bestRateChoices([
+      rate({ carrier: 'UPS', service: 'Standard', amount: 15, days: 3 }),
+      rate({ carrier: 'UPS', service: 'Ground', amount: 15, days: null }),
+    ]);
+    expect(out).toHaveLength(2);
+  });
+
+  it('never collapses two carriers into one, even when one wins outright', () => {
+    // UPS was cheaper AND faster than every Canada Post service in the real
+    // quote. Filtering across carriers on that basis leaves a single carrier,
+    // which loses PO-box delivery and brokerage-free shipping as options.
+    const out = bestRateChoices([
+      rate({ carrier: 'UPS', service: 'Standard', amount: 15.35, days: 4 }),
+      rate({ carrier: 'Canada Post', service: 'Expedited Parcel', amount: 18.85, days: 7 }),
+    ]);
+    expect(out.map(r => r.carrier)).toEqual(['UPS', 'Canada Post']);
+  });
+
+  it('keeps exact ties, having no basis to prefer either', () => {
+    const out = bestRateChoices([
+      rate({ carrier: 'UPS', service: 'A', amount: 20, days: 5 }),
+      rate({ carrier: 'Purolator', service: 'B', amount: 20, days: 5 }),
+    ]);
+    expect(out).toHaveLength(2);
+  });
+
+  it('keeps only the cheapest quote for one carrier+service', () => {
+    const out = bestRateChoices([
+      rate({ carrier: 'UPS', service: 'Standard', amount: 22, days: 4 }),
+      rate({ carrier: 'UPS', service: 'Standard', amount: 15, days: 4 }),
+    ]);
+    expect(out).toEqual([expect.objectContaining({ amount: 15 })]);
+  });
+
+  it('returns the cheapest first and honours the limit', () => {
+    const out = bestRateChoices([
+      rate({ carrier: 'C', service: 'c', amount: 30, days: 1 }),
+      rate({ carrier: 'B', service: 'b', amount: 20, days: 5 }),
+      rate({ carrier: 'A', service: 'a', amount: 10, days: 9 }),
+      rate({ carrier: 'D', service: 'd', amount: 25, days: 3 }),
+    ], 3);
+    expect(out.map(r => r.amount)).toEqual([10, 20, 25]);
+  });
+
+  it('handles an empty list without throwing', () => {
+    expect(bestRateChoices([])).toEqual([]);
   });
 });
