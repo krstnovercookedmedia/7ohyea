@@ -174,6 +174,26 @@ Mechanics:
     incomplete origin, 401, messages, silent-no-rates, currency mismatch, success,
     network error) by stubbing `fetch` — they're otherwise only reachable by
     misconfiguring a real Shippo account.
+- **Which options the customer sees: `bestRateChoices()` in `src/lib/shipping.ts`**,
+  called by `/api/shipping-rates`. Cheapest per carrier+service, minus any option
+  beaten on both price and speed by another service **from the same carrier**, top 3.
+  Canada Post quoted Expedited (~7d) and Regular (~8d) at the same $18.85, so
+  Regular was identical money for slower delivery while eating one of three slots.
+  - **Do not compare across carriers.** UPS was cheaper *and* faster than every
+    Canada Post service in that quote, so a global filter deleted Canada Post and
+    left one carrier. Carrier identity has value price/speed don't capture — PO
+    boxes, rural routes, no brokerage surprises. The first draft did this; the test
+    written from the real quote caught it, and a case now pins the two-carrier result.
+  - Rates with `days == null` are never dropped (unknown ≠ slow, and hiding a cheap
+    option is the worse failure); exact ties on both axes are both kept.
+  - Filtering the *display* can't break checkout: `validateShipping()` matches the
+    customer's pick against the full unfiltered quote.
+- **Live rates are more expensive than the flat $12 for small orders** — a $3.50
+  single tablet quoted $18.85 (real Canada Post pricing; the parcel default is
+  already only 20×15×8 cm at 0.25 kg, so it isn't over-declaration). Per-parcel
+  cost is near-fixed regardless of how many tablets are inside. **A pricing
+  decision the owner has deferred** — free-shipping threshold, flat subsidised
+  rate, order minimum, or live rates as-is. Not a bug; don't "fix" it in code.
 - Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-aware**:
   after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
 
@@ -502,12 +522,25 @@ are all called with the service key; none is meant to be reachable from a browse
   so no reservation was stranded. Only `loyalty_points.order_id` refs orders
   (`ON DELETE SET NULL`). The full rows were dumped to the session transcript
   before deletion. First order placed from now on is real.
-- **Shippo: live key + origin address are set, but rates still aren't coming
-  through.** Diagnosed blind over several rounds before building
-  `/admin` → Settings → Shipping → **Run check** (see the Shipping section) to get
-  Shippo's actual response instead of guessing. Run that first; the most likely
-  answer is that no carrier accounts are enabled in the Shippo dashboard, which a
-  live key alone does not do. `SHIP_FROM_PHONE` is still a placeholder.
+- **Shippo is live and working** — verified 2026-08-05 end-to-end: Run check
+  returned 9 CAD rates from UPS + Canada Post (20 carrier accounts, 2 active), and
+  a real checkout to Niagara Falls priced UPS Standard $15.35 / Canada Post
+  Expedited $18.85 with correct ON HST on product + shipping.
+  - It had appeared broken for several rounds. The cause was almost certainly a
+    **random/unresolvable destination postal code** while testing — Shippo returns
+    zero rates for an address it can't resolve, which is indistinguishable from
+    "Shippo is off". Use a real address when testing rates.
+  - Two of my own diagnostic bugs found this way, both worth not repeating:
+    the UI flagged **HTTP 201** red (Shippo answers a shipment POST with 201, not
+    200 — `shippoRates()` gates on `res.ok` so checkout was never affected), and
+    every test stubbed `200`, a status Shippo never returns there.
+  - **`SHIP_FROM_PHONE` is still unset.** Rates don't need it; UPS/Purolator can
+    refuse to sell a *label* without it, so it fails at fulfillment, not checkout.
+    It prints on the label, so it's visible to every customer.
+  - UPS attaches `RatedShipmentAlert: your invoice may vary from the displayed
+    reference rates` — these are UPS **list** rates, not negotiated ones, so UPS
+    may bill more than the customer was charged. Watch the first real UPS
+    shipments; the fixes are connecting an own UPS account or Canada Post only.
 - Admin rate limiting is DB-backed (`rate_limits` + `check_rate_limit`), and both
   it and `error_log` are now pruned daily by **`/api/cron/prune`** (03:00 UTC,
   `vercel.json`). One route calls both `prune_rate_limits()` and
