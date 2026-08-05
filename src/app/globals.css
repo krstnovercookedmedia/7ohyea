@@ -960,3 +960,9 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .admin-nav-btn { transition: none; }
 }
+
+/* Age gate is now an OVERLAY on server-rendered content, so it ships in the HTML
+   for everyone. This hides it before first paint for a visitor who already
+   passed, using the attribute set by the inline script in layout.tsx — without
+   it, every page load would flash the gate. React unmounts it on hydration. */
+html[data-age-ok="1"] .age-gate { display: none !important; }

@@ -46,6 +46,21 @@ export default function RootLayout({
         {/* Tracking / analytics (LeadJourney, Meta Pixel, GA…) — set in config/site.ts */}
         {SITE.tracking.src ? <script src={SITE.tracking.src} async /> : null}
         {SITE.tracking.inline ? <script dangerouslySetInnerHTML={{ __html: SITE.tracking.inline }} /> : null}
+        {/*
+          Page content is now server-rendered with the age gate OVERLAID on top,
+          rather than the gate replacing it — otherwise nothing reaches the HTML
+          and crawlers see an empty page.
+
+          That means the gate is in the server markup for everyone, including
+          people who already passed it. This runs before first paint and marks the
+          document so CSS can hide the gate immediately, so a returning visitor
+          never sees it flash. React removes it properly a moment later on hydration.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem('7oh_age')==='1')document.documentElement.setAttribute('data-age-ok','1')}catch(e){}`,
+          }}
+        />
       </head>
       <body>
         <ClientWrapper>

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import Image from 'next/image';
 import AgeGate from './AgeGate';
 import Header from './Header';
 import Footer from './Footer';
@@ -13,44 +12,26 @@ import { captureAttribution } from '@/lib/attribution';
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdmin = pathname?.startsWith('/admin');
-  const [ageVerified, setAgeVerified] = useState<boolean | null>(null);
+  // Starts false, NOT null. The old null-then-splash pattern meant that during
+  // server rendering the wrapper always returned a splash screen and never
+  // rendered children — so no storefront content reached the HTML at all and the
+  // whole site was client-rendered for crawlers. Children now always render and
+  // the gate overlays them; the inline script in layout.tsx hides the gate before
+  // paint for anyone who already passed it.
+  const [ageVerified, setAgeVerified] = useState(false);
 
   useEffect(() => {
     captureAttribution(); // record sales source on first landing
     try {
-      const verified = localStorage.getItem('7oh_age') === '1';
-      setAgeVerified(verified);
+      if (localStorage.getItem('7oh_age') === '1') setAgeVerified(true);
     } catch {
-      setAgeVerified(false);
+      // Storage blocked (private mode, embedded webview): leave the gate up
+      // rather than assuming consent.
     }
   }, []);
 
   // Admin runs standalone — no storefront header/footer/age-gate/chat widget.
   if (isAdmin) return <>{children}</>;
-
-  // Don't render until we've checked localStorage (avoid flash)
-  if (ageVerified === null) {
-    return (
-      <div style={{
-        position: 'fixed', inset: 0,
-        background: 'var(--forest-darker)',
-        display: 'grid', placeItems: 'center',
-      }}>
-        <Image
-          src="/logo.png"
-          alt="7OHYEA"
-          width={64}
-          height={64}
-          style={{ objectFit: 'contain', filter: 'invert(1)', opacity: 0.9 }}
-          priority
-        />
-      </div>
-    );
-  }
-
-  if (!ageVerified) {
-    return <AgeGate onPass={() => setAgeVerified(true)} />;
-  }
 
   return (
     <div className="app-shell">
@@ -61,6 +42,14 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
       </main>
       <Footer />
       <ChatWidget />
+      {/* Overlay, not a replacement. Also stamps the document so the pre-paint
+          script in layout.tsx agrees with React on later navigations. */}
+      {!ageVerified && (
+        <AgeGate onPass={() => {
+          document.documentElement.setAttribute('data-age-ok', '1');
+          setAgeVerified(true);
+        }} />
+      )}
     </div>
   );
 }

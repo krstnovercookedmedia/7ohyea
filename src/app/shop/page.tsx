@@ -131,15 +131,25 @@ export default function ShopPage() {
           </div>
         </div>
 
+        {/*
+          A failed /api/products used to replace the whole grid with the words
+          "Could not load products. Showing defaults." — which showed no products
+          at all, so the message was false and the shop was empty. `products`
+          state is seeded from the built-in catalogue and is never cleared, so the
+          defaults are always there to render: this is now a notice ABOVE the
+          grid, not instead of it. An empty shop is the worst failure a store has.
+        */}
+        {error && (
+          <div role="status" style={{ marginBottom: 18, padding: '10px 14px', fontSize: 13, color: 'var(--ink-2)', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 'var(--r-sm)' }}>
+            Live prices couldn&apos;t be loaded just now — showing our standard catalogue.
+          </div>
+        )}
+
         {/* Grid */}
         <ErrorBoundary>
           {loading ? (
             <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22 }}>
               {Array.from({ length: 6 }).map((_, i) => <SkeletonProductCard key={i} />)}
-            </div>
-          ) : error ? (
-            <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
-              <p style={{ marginBottom: 14 }}>Could not load products. Showing defaults.</p>
             </div>
           ) : list.length ? (
             <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22 }}>

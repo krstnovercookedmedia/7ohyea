@@ -138,6 +138,39 @@ Mechanics:
 - Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-aware**:
   after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
 
+## SEO / server rendering (IMPORTANT)
+- **The storefront used to render nothing on the server.** `ClientWrapper` held
+  `ageVerified` in state initialised to `null` and returned a splash screen while
+  it was null — always the case during SSR — so `children` never rendered. A
+  product page was 17 KB of HTML containing only the `<title>`.
+- Fixed by **overlaying** the age gate instead of replacing content:
+  `ageVerified` starts `false`, children always render, `<AgeGate>` is a
+  `position: fixed` overlay on top. Product page HTML went 17 KB → 53 KB, `/` →
+  79 KB, and the JSON-LD is finally a real element in the markup.
+- **The gate is therefore in the HTML for everyone**, including people who already
+  passed. An inline script in `layout.tsx` sets `data-age-ok="1"` on `<html>`
+  before first paint and `globals.css` hides `.age-gate` on that attribute, so a
+  returning visitor never sees it flash. Verified: `display: none` already at
+  DOMContentLoaded. `ClientWrapper` sets the same attribute when the gate is
+  passed, so CSS and React agree.
+- Scroll lock lives in `AgeGate`'s own effect, **not** global CSS — a stylesheet
+  rule keyed on the attribute would also lock `/admin`, which has no gate.
+- `title` — the root layout sets `template: '%s — 7OHYEA'`, so a page must return
+  the **bare** title. Returning `'X — 7OHYEA'` renders `X — 7OHYEA — 7OHYEA`,
+  which is what all 17 product pages did.
+- `/shop` and `/product/[id]` are client components and cannot export metadata;
+  it lives in a `layout.tsx` beside each.
+- **Image URLs must go through `absoluteImageUrl()`** (`src/lib/seo.ts`).
+  `products.img` is either a local path or an absolute Supabase Storage URL, and
+  the old `` `https://7ohyea.com${p.img}` `` produced
+  `https://7ohyea.com https://xyz.supabase.co/...` for uploads.
+- **`aggregateRating` must come only from `getReviewAggregate()`** — the `reviews`
+  table, approved rows. It must NEVER fall back to `products.rating` /
+  `products.reviews`: those are seeded marketing values (e.g. 4.8 from 47 reviews)
+  and publishing them as review markup is review-snippet spam, which costs a whole
+  site's rich results. The product page's on-page rating now also shows only real
+  reviews, or "Be the first to review".
+
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
   white border in the file. Sizes vary by photo (828×465 … 828×828); that's

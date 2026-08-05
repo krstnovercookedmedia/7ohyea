@@ -1,11 +1,21 @@
 'use client';
 import Image from 'next/image';
+import { useEffect } from 'react';
 
 interface AgeGateProps {
   onPass: () => void;
 }
 
 export default function AgeGate({ onPass }: AgeGateProps) {
+  // The page now renders behind this overlay, so stop it scrolling underneath
+  // while the gate is up. Scoped to the gate's own lifetime rather than done in
+  // global CSS — a stylesheet rule would also lock /admin, which has no gate.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, []);
+
   const handleEnter = () => {
     try {
       localStorage.setItem('7oh_age', '1');
@@ -14,7 +24,7 @@ export default function AgeGate({ onPass }: AgeGateProps) {
   };
 
   return (
-    <div style={{
+    <div className="age-gate" style={{
       position: 'fixed', inset: 0, zIndex: 9999,
       background: 'var(--forest-darker)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',

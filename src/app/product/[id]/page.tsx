@@ -181,8 +181,12 @@ export default function ProductPage() {
     }
   };
 
-  const reviewCount = reviewsData?.count ?? p.reviews;
-  const displayRating = reviewsData?.avg ?? p.rating;
+  // Real reviews only. These used to fall back to p.reviews / p.rating, which are
+  // seeded marketing values in the catalogue (e.g. 4.8 from 47 reviews) — so a
+  // product with no reviews at all displayed a rating and a count to customers.
+  // A product with no reviews now says so.
+  const reviewCount = reviewsData?.count ?? 0;
+  const displayRating = reviewCount > 0 ? (reviewsData?.avg ?? 0) : 0;
 
   const tabs = [
     { id: 'about', label: 'About' },
@@ -278,9 +282,15 @@ export default function ProductPage() {
                 onClick={() => setTab('reviews')}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
               >
-                <Stars value={displayRating} />
-                <span style={{ fontSize: 13.5, color: 'var(--ink-2)' }}>{displayRating}</span>
-                {reviewCount > 0 && <span style={{ fontSize: 13, color: 'var(--ink-4)' }}>({reviewCount})</span>}
+                {reviewCount > 0 ? (
+                  <>
+                    <Stars value={displayRating} />
+                    <span style={{ fontSize: 13.5, color: 'var(--ink-2)' }}>{displayRating}</span>
+                    <span style={{ fontSize: 13, color: 'var(--ink-4)' }}>({reviewCount})</span>
+                  </>
+                ) : (
+                  <span style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>Be the first to review</span>
+                )}
               </button>
               <span style={{ color: 'var(--line)' }}>|</span>
               {STRENGTHS[p.strength] && (
