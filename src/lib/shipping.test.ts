@@ -412,3 +412,50 @@ describe('refundLabel', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// ── validateShipping label ──────────────────────────────────────────────────
+// The label is what the admin panel shows as "what the customer paid for", so
+// recording the wrong service misroutes a real parcel.
+
+describe('validateShipping label', () => {
+  const addr = { street: '7777 Ethel St', city: 'Niagara Falls', province: 'ON', postal: 'L2H 2M9' };
+  const cpRates = {
+    rates: [
+      { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited Parcel' }, estimated_days: 7 },
+      { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Regular Parcel' }, estimated_days: 8 },
+    ],
+  };
+
+  it('uses the claimed service to break a tie between equally-priced rates', async () => {
+    // Both cost $18.85, so matching on price alone would record whichever came
+    // back first — and tell the customer the wrong delivery estimate.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, cpRates);
+    const { validateShipping } = await import('./shipping');
+    const out = await validateShipping(18.85, 'Canada Post · Regular Parcel', addr, 1);
+    expect(out.label).toBe('Canada Post · Regular Parcel');
+    expect(out.amount).toBe(18.85);
+  });
+
+  it('falls back to the first price match when the claimed service is absent', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, cpRates);
+    const { validateShipping } = await import('./shipping');
+    const out = await validateShipping(18.85, 'UPS · Nonsense', addr, 1);
+    expect(out.label).toBe('Canada Post · Expedited Parcel');
+  });
+
+  it('ignores the claimed label when the amount does not match any rate', async () => {
+    // The label must never be able to buy a price. A claim of $1 shipping falls
+    // back to the flat rate no matter what service is named alongside it.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, cpRates);
+    const { validateShipping } = await import('./shipping');
+    const out = await validateShipping(1, 'Canada Post · Regular Parcel', addr, 1);
+    expect(out.amount).toBe(12);
+    expect(out.label).toBeUndefined();
+  });
+});

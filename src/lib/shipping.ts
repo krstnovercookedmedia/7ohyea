@@ -445,7 +445,14 @@ export async function validateShipping(
 
   try {
     const rates = await withTimeout(getRates(shipment), 7000, [] as ShipRate[]);
-    const match = rates.find(r => Math.abs(r.amount - claimedAmount) < 0.01);
+    const priced = rates.filter(r => Math.abs(r.amount - claimedAmount) < 0.01);
+    // Amount alone can't identify a service: Canada Post quoted Expedited and
+    // Regular at exactly the same price, so taking the first match would record
+    // the wrong one on the order and tell the customer the wrong delivery
+    // estimate. The claimed label breaks the tie — it can only ever select
+    // between rates that already matched on price, so it can't affect what's
+    // charged.
+    const match = priced.find(r => `${r.carrier} · ${r.service}` === claimedLabel) || priced[0];
     if (match) return { amount: match.amount, label: `${match.carrier} · ${match.service}` };
   } catch {}
   return fallback;

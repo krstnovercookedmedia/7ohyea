@@ -28,6 +28,9 @@ export interface CheckoutRequest {
   address?: { province?: string; street?: string; city?: string; postal?: string };
   /** Shipping amount the browser claims; only honoured if it matches a real rate. */
   shipping?: unknown;
+  /** Carrier + service the shopper picked, e.g. "Canada Post · Expedited Parcel". A
+   *  hint for disambiguating equally-priced rates — never trusted for the price. */
+  shipping_method?: unknown;
   discount_code?: string;
   /** Supabase access token, if the shopper is signed in. */
   token?: string;
@@ -45,6 +48,8 @@ export interface DiscountRow {
 export interface Quote {
   subtotal: number;
   shipping: number;
+  /** The matched rate's "Carrier · Service", so the admin knows what was sold. */
+  shippingMethod?: string;
   discount: DiscountRow | null;
   discountAmount: number;
   pointsRedeemed: number;
@@ -88,8 +93,16 @@ export async function priceOrder(
   }
 
   const itemCount = items.reduce((s, i) => s + (Number(i.qty) || 1), 0);
-  const { amount: shipping } = await validateShipping(
-    Number(input.shipping) || 0, undefined, input.address ?? {}, itemCount,
+  // The label was being computed and thrown away, so nothing recorded WHICH
+  // service the customer picked and paid for — the admin had to guess at ship
+  // time. The client's choice is passed in only to disambiguate equally-priced
+  // services; the amount is still re-quoted server-side and the returned label
+  // comes from the matched rate, never from the client.
+  const { amount: shipping, label: shippingMethod } = await validateShipping(
+    Number(input.shipping) || 0,
+    typeof input.shipping_method === 'string' ? input.shipping_method : undefined,
+    input.address ?? {},
+    itemCount,
   );
 
   const discountResult = input.discount_code
@@ -129,6 +142,7 @@ export async function priceOrder(
     quote: {
       subtotal,
       shipping,
+      shippingMethod,
       discount,
       discountAmount,
       pointsRedeemed: loyaltyQuote.points,

@@ -422,6 +422,10 @@ export default function CartPage() {
           items,
           subtotal,
           shipping,
+          // Which service they picked, so the admin panel knows what was sold
+          // instead of guessing at ship time. The server re-quotes the price
+          // regardless — this only tells two equally-priced services apart.
+          shipping_method: selectedRate ? `${selectedRate.carrier} · ${selectedRate.service}` : undefined,
           tax,
           total,
           attribution,

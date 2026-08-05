@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     const priced = await priceOrder(supabase, body, catalog);
     if (!priced.ok) return NextResponse.json({ error: priced.error }, { status: 400 });
     const {
-      subtotal, shipping, discount, discountAmount,
+      subtotal, shipping, shippingMethod, discount, discountAmount,
       pointsDiscount, taxAmount, total, paymentMethod, referralCode,
       loyaltyUserId, pointsRedeemed,
     } = priced.quote;
@@ -118,6 +118,21 @@ export async function POST(req: NextRequest) {
         referrer: attr.referrer || null,
         landing: attr.landing || null,
       }).eq('id', data.id);
+    }
+
+    // Which service the customer chose, in its own statement for the same reason:
+    // one unknown column would otherwise reject the whole insert and take
+    // checkout down until 2026_08_order_shipping_method.sql is applied. Losing
+    // the label is a worse admin experience, not a lost sale.
+    if (data?.id && shippingMethod) {
+      const { error: smErr } = await supabase.from('orders')
+        .update({ shipping_method: shippingMethod }).eq('id', data.id);
+      if (smErr) {
+        void reportError('orders.shipping_method_unsaved', smErr.message, {
+          detail: { orderId: data.id, hint: 'Apply 2026_08_order_shipping_method.sql' },
+          alert: false,
+        });
+      }
     }
 
     if (discount) {

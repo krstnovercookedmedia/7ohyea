@@ -42,6 +42,10 @@ export const createOrderSchema = z.object({
   address: address.optional(),
   // A claim only; validateShipping re-quotes and ignores anything unmatched.
   shipping: z.coerce.number().min(0).max(10_000).optional(),
+  // Which service the shopper picked. Only used to tell two equally-priced rates
+  // apart, so it can't influence the price — hence a plain length cap rather than
+  // an enum of carrier names, which would reject any carrier we haven't hardcoded.
+  shipping_method: shortText(120).optional(),
   discount_code: shortText(40).optional(),
   referral_code: shortText(40).optional(),
   points_redeem: z.coerce.number().int().min(0).max(1_000_000).optional(),

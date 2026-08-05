@@ -17,6 +17,9 @@ interface Order {
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   fulfillment_status: 'unfulfilled' | 'fulfilled' | 'cancelled';
   tracking_number?: string; carrier?: string;
+  /** What the customer chose at checkout. `carrier` is what actually shipped —
+   *  the gap between the two is how a substitution becomes visible. */
+  shipping_method?: string | null;
   source?: string; medium?: string; campaign?: string; referrer?: string; landing?: string;
   items: Array<{ id: string; qty: number; pack?: number }>;
   // /api/orders selects '*', so these arrive too — they were simply undeclared
@@ -1256,6 +1259,25 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
               Buy a shipping label, or enter tracking info by hand.
             </p>
 
+            {/* What the customer actually chose and paid for. Without this the
+                modal asked from scratch and nothing stopped a cheaper carrier
+                being bought against a pricier sale — with the shipped email then
+                naming a carrier the customer never picked. Rates still have to be
+                re-quoted here, because a carrier's rate token goes stale, so the
+                choice is shown rather than reused. */}
+            {(() => {
+              const o = orders.find(x => x.id === fulfillModal);
+              if (!o?.shipping_method) return null;
+              return (
+                <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', padding: '10px 14px', marginBottom: 18, fontSize: 13 }}>
+                  <div style={{ color: 'var(--ink-3)', fontSize: 11.5, marginBottom: 2 }}>Customer chose and paid for</div>
+                  <div style={{ fontWeight: 700 }}>
+                    {o.shipping_method}{o.shipping != null ? ` · $${Number(o.shipping).toFixed(2)}` : ''}
+                  </div>
+                </div>
+              );
+            })()}
+
             <div style={{ marginBottom: 22, paddingBottom: 20, borderBottom: '1px solid var(--line)' }}>
               <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-2)', marginBottom: 10 }}>Buy a shipping label</div>
               {!ratesLoaded && !ratesLoading && (
@@ -1265,10 +1287,19 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
               {ratesError && <p style={{ fontSize: 13, color: 'var(--warn)', marginBottom: 8 }}>{ratesError}</p>}
               {ratesLoaded && !ratesLoading && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {shipRates.map(r => (
-                    <div key={r.provider + r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '9px 12px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)' }}>
+                  {shipRates.map(r => {
+                    // Mark the one the customer actually bought, so the default
+                    // action is "ship what they paid for" rather than "whichever
+                    // row your eye lands on first".
+                    const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
+                    const isChoice = !!chose && `${r.carrier} · ${r.service}` === chose;
+                    return (
+                    <div key={r.provider + r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '9px 12px', border: `1px solid ${isChoice ? 'var(--forest)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)', background: isChoice ? 'var(--sage-tint)' : undefined }}>
                       <div>
-                        <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.carrier} · {r.service}</div>
+                        <div style={{ fontSize: 13.5, fontWeight: 600 }}>
+                          {r.carrier} · {r.service}
+                          {isChoice && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--forest)' }}>CUSTOMER&apos;S CHOICE</span>}
+                        </div>
                         <div style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>
                           via {r.provider === 'shippo' ? 'Shippo' : 'ClickShip'}{r.days ? ` · ~${r.days} day${r.days === 1 ? '' : 's'}` : ''}
                         </div>
@@ -1280,7 +1311,8 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                   {buyError && <p style={{ fontSize: 13, color: 'var(--warn)' }}>{buyError}</p>}
                   <button className="btn btn-ghost btn-sm" onClick={fetchRates}>Refresh rates</button>
                 </div>
