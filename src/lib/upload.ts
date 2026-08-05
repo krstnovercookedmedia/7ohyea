@@ -1,6 +1,8 @@
-import { createHash } from 'node:crypto';
-
 // Product image uploads.
+//
+// Shared by the API route AND the admin page (a client component), so this module
+// must stay free of node: imports. The one piece that needs crypto — storageKey —
+// lives in ./uploadKey instead.
 //
 // Before this, `products.img` had to be a path to a file already sitting in
 // public/products/, which meant the owner could not add a product image at all
@@ -59,19 +61,6 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
   return s || 'product';
-}
-
-/**
- * Storage key for a processed image.
- *
- * Includes a short hash of the FINAL bytes, which does three things: identical
- * re-uploads collapse onto one object, a changed image gets a new URL so no CDN
- * or browser serves the stale one, and two products with similar names can't
- * collide.
- */
-export function storageKey(productId: string | undefined, bytes: Uint8Array | Buffer): string {
-  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 10);
-  return `${slugify(productId || 'product')}-${hash}.webp`;
 }
 
 /** Public URL for an object in the products bucket. */

@@ -4,8 +4,9 @@ import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
 import {
-  BUCKET, MAX_IMAGE_EDGE, MAX_UPLOAD_BYTES, publicUrl, storageKey, validateUpload,
+  BUCKET, MAX_IMAGE_EDGE, MAX_UPLOAD_BYTES, publicUrl, validateUpload,
 } from '@/lib/upload';
+import { storageKey } from '@/lib/uploadKey';
 
 // Product image upload. Admin-only; guarded by the same 'products' permission as
 // editing a product, since being able to change a product photo is the same

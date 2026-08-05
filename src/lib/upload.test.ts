@@ -1,8 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import {
-  validateUpload, slugify, storageKey, publicUrl, isUsableImageRef,
+  validateUpload, slugify, publicUrl, isUsableImageRef,
   MAX_UPLOAD_BYTES, BUCKET,
 } from './upload';
+import { storageKey } from './uploadKey';
+
+// upload.ts is imported by the admin page (a client component), so it must not
+// pull in node: modules. This asserts that stays true — a stray `node:crypto`
+// import there would either fail the build or ship a polyfill to every visitor.
+import { readFileSync } from 'node:fs';
+describe('upload.ts stays browser-safe', () => {
+  it('imports no node: modules', () => {
+    const src = readFileSync(new URL('./upload.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/from\s+'node:/);
+    expect(src).not.toMatch(/require\(\s*'node:/);
+  });
+});
 
 describe('validateUpload', () => {
   it('accepts the formats a phone or a designer will actually produce', () => {

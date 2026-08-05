@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
+import { validateUpload } from '@/lib/upload';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -79,6 +80,13 @@ function ImageField({ value, productId, onChange }: { value: string; productId?:
   const helpId = useId();
 
   const upload = async (file: File) => {
+    // Check before sending. `accept` on a file input is only a filter hint — the
+    // OS dialog still offers "All Files", and drag-and-drop ignores it entirely —
+    // so without this a 5 MB PDF gets uploaded just to be rejected on arrival.
+    // Same validator the route runs, so the two can't drift apart.
+    const pre = validateUpload({ type: file.type, size: file.size });
+    if (!pre.ok) { setErr(pre.error); return; }
+
     setBusy(true); setErr('');
     try {
       const body = new FormData();

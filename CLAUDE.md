@@ -168,8 +168,20 @@ Mechanics:
   → resize longest edge to 1200 → WebP q82. sharp drops metadata by default, which
   **strips GPS coordinates** — phone photos carry the location they were taken at
   and these become public files. Verified: 334 B of EXIF in, none out.
-- `file.type` comes from the browser and is treated as a hint only. The real check
-  is that sharp can decode the bytes — a text file labelled `image/png` gets a 400.
+- **Three layers of "images only", and all three are needed:**
+  1. `accept="image/jpeg,image/png,image/webp,image/avif"` on the input — a *hint*
+     only. The OS dialog still offers "All Files" and drag-and-drop ignores it.
+  2. `validateUpload()` in the browser before sending, so a 5 MB PDF never leaves
+     the machine. Same function the route calls, so they can't drift.
+  3. sharp decoding the bytes server-side — the only check that can't be forged.
+     `file.type` comes from the browser; a text file labelled `image/png` gets a 400.
+  SVG is excluded deliberately: it's XML, can carry script, and isn't something to
+  rasterise from an upload.
+- `src/lib/upload.ts` is imported by the admin page (a **client** component), so it
+  must stay free of `node:` imports — `storageKey` lives in `uploadKey.ts` for that
+  reason. Enforced by a test in `upload.test.ts` that greps the source, because a
+  stray `node:crypto` there either fails the build or ships a polyfill to every
+  visitor.
 - Storage key is `<slug>-<sha256[0:10]>.webp` over the **final** bytes, so
   identical re-uploads collapse to one object and a changed image gets a new URL
   (no stale CDN copy). `slugify` can't emit `/` or `..`.
