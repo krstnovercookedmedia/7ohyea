@@ -4,6 +4,10 @@ import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
 import { validateUpload } from '@/lib/upload';
+// Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
+// reaches the client bundle — but the shape can't drift from what the API returns,
+// which a hand-copied interface here did allow.
+import type { ShippingDiagnosis } from '@/lib/shipping';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -1640,18 +1644,6 @@ const CONTENT_LABELS: Record<string, string> = {
 // time. This runs the same rate request the storefront sends and reports what
 // came back.
 
-interface ShippingDiagnosis {
-  keyPresent: boolean;
-  keyKind: 'live' | 'test' | 'none';
-  storeCurrency: string;
-  missingFrom: string[];
-  from: { name: string; street1: string; city: string; province: string; postal: string; country: string; phone: string };
-  test: {
-    attempted: boolean; httpStatus: number | null; rateCount: number;
-    carriers: string[]; currencies: string[]; messages: string[]; error: string | null;
-  };
-}
-
 function ShipRow({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
     <div style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--line-2)', fontSize: 13.5 }}>
@@ -1672,7 +1664,21 @@ function ShippingSection() {
       const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'diagnose' }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.diagnosis) { setErr(body.error || 'Could not run the check.'); return; }
-      setD(body.diagnosis as ShippingDiagnosis);
+      // Normalise the nested objects once, here, rather than guarding every read
+      // site below. The admin panel is a single client component, so one missing
+      // key in this payload would throw during render and blank every tab — not
+      // just this one. Reachable in practice while a deploy is mid-rollout and an
+      // older server still answers without the newer fields.
+      const raw = body.diagnosis as Partial<ShippingDiagnosis>;
+      setD({
+        ...raw,
+        missingFrom: raw.missingFrom ?? [],
+        carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null, ...raw.carrierAccounts },
+        test: {
+          attempted: false, httpStatus: null, rateCount: 0,
+          carriers: [], currencies: [], messages: [], error: null, ...raw.test,
+        },
+      } as ShippingDiagnosis);
     } catch {
       setErr('Could not reach the server.');
     } finally {
@@ -1730,6 +1736,37 @@ function ShippingSection() {
             )}
           </div>
 
+          {/* Asked directly, so "no carriers" is a fact rather than an inference
+              from an empty rate list — and an inactive account is distinguishable
+              from a missing one, which needs a different fix. */}
+          <div className="card" style={{ padding: '10px 22px 18px', marginBottom: 16 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Carriers connected to Shippo</h3>
+            {d.carrierAccounts.error ? (
+              <p style={{ fontSize: 13.5, color: 'var(--warn)', margin: '6px 0' }}>{d.carrierAccounts.error}</p>
+            ) : !d.carrierAccounts.checked ? (
+              <p style={{ fontSize: 13.5, color: 'var(--ink-3)', margin: '6px 0' }}>Not checked — no API key set.</p>
+            ) : (
+              <>
+                <ShipRow label="Accounts" value={`${d.carrierAccounts.total} total, ${d.carrierAccounts.active} active`} bad={d.carrierAccounts.active === 0} />
+                <ShipRow label="Carriers" value={d.carrierAccounts.list.length ? d.carrierAccounts.list.join(', ') : 'none'} bad={!d.carrierAccounts.list.length} />
+                {d.carrierAccounts.total === 0 && (
+                  <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '10px 0 0', lineHeight: 1.6 }}>
+                    <strong>This is the problem.</strong> The Shippo account has no carriers
+                    connected, so there is nothing to quote — a live API key on its own
+                    connects none. Add one in Shippo → Carriers (their own Canada Post
+                    account is quickest; no separate contract needed).
+                  </p>
+                )}
+                {d.carrierAccounts.total > 0 && d.carrierAccounts.active === 0 && (
+                  <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '10px 0 0', lineHeight: 1.6 }}>
+                    <strong>This is the problem.</strong> The carrier account(s) exist but none
+                    is active, so none of them quotes. Enable one in Shippo → Carriers.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+
           <div className="card" style={{ padding: '10px 22px 18px' }}>
             <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Test rate request</h3>
             {!d.test.attempted ? (
@@ -1750,12 +1787,15 @@ function ShippingSection() {
                     </ul>
                   </div>
                 )}
-                {d.test.rateCount === 0 && !d.test.messages.length && d.test.httpStatus === 200 && (
+                {/* Don't repeat the carrier-account guess when the card above already
+                    answered it — that would send the owner to a screen that's fine. */}
+                {d.test.rateCount === 0 && !d.test.messages.length && d.test.httpStatus === 200 && d.carrierAccounts.active > 0 && (
                   <p style={{ fontSize: 12.5, color: 'var(--ink-2)', margin: '10px 0 0', lineHeight: 1.6 }}>
-                    Shippo accepted everything and returned nothing, without saying why. That
-                    almost always means <strong>no carrier accounts are enabled</strong> in the
-                    Shippo dashboard — a live key on its own doesn&apos;t connect any carriers.
-                    Add one under Shippo → Carriers.
+                    Shippo accepted everything and returned nothing, without saying why —
+                    and {d.carrierAccounts.active === 1 ? 'a carrier is' : 'carriers are'} connected
+                    and active, so that isn&apos;t the cause. The remaining candidates are that the
+                    carrier doesn&apos;t serve this origin, the origin postal code isn&apos;t in
+                    its coverage, or the parcel exceeds its size/weight limits.
                   </p>
                 )}
               </>

@@ -369,6 +369,19 @@ export interface ShippingDiagnosis {
   missingFrom: string[];
   /** The origin actually being sent, so a wrong city/postal pairing is visible. */
   from: { name: string; street1: string; city: string; province: string; postal: string; country: string; phone: string };
+  /**
+   * What Shippo says is connected, asked directly rather than inferred from an
+   * empty rate list. An account that exists but is `active: false` quotes
+   * nothing, and looks identical to having no account at all.
+   */
+  carrierAccounts: {
+    checked: boolean;
+    total: number;
+    active: number;
+    /** e.g. ["Canada Post (active)", "UPS (inactive)"] */
+    list: string[];
+    error: string | null;
+  };
   test: {
     attempted: boolean;
     httpStatus: number | null;
@@ -402,8 +415,34 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
       name: a.name, street1: a.street1, city: a.city, province: a.province,
       postal: a.postal, country: a.country, phone: a.phone || '',
     },
+    carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null },
     test: { attempted: false, httpStatus: null, rateCount: 0, carriers: [], currencies: [], messages: [], error: null },
   };
+
+  // Ask Shippo what's connected before quoting anything. A live key on its own
+  // connects no carriers, which is the most common reason for an empty rate list
+  // — and the rate call alone can't distinguish that from a rejected address.
+  // This needs only the key, so it runs even when the origin is incomplete.
+  if (key) {
+    try {
+      const res = await fetch(`${SHIPPO_BASE}/carrier_accounts/?results=100`, { headers: shippoHeaders() });
+      const d = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) {
+        diagnosis.carrierAccounts.error = res.status === 401
+          ? 'Shippo rejected the API key (401).'
+          : `Shippo returned HTTP ${res.status} for carrier accounts.`;
+      } else {
+        const rows = Array.isArray(d.results) ? d.results as Record<string, unknown>[] : [];
+        diagnosis.carrierAccounts.checked = true;
+        diagnosis.carrierAccounts.total = rows.length;
+        diagnosis.carrierAccounts.active = rows.filter(r => r.active === true).length;
+        diagnosis.carrierAccounts.list = rows.map(r =>
+          `${String(r.carrier || 'unknown')} (${r.active === true ? 'active' : 'inactive'})`);
+      }
+    } catch (e) {
+      diagnosis.carrierAccounts.error = `Could not reach Shippo: ${e instanceof Error ? e.message : 'unknown error'}`;
+    }
+  }
 
   // No point calling Shippo if it would certainly be rejected.
   if (!key || diagnosis.missingFrom.length) return diagnosis;
@@ -442,9 +481,17 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
     diagnosis.test.currencies = [...new Set(rates.map(r => String(r.currency || '').toUpperCase()).filter(Boolean))];
 
     if (!rates.length) {
-      diagnosis.test.error = diagnosis.test.messages.length
-        ? 'Shippo accepted the request but returned no rates. See the messages below.'
-        : 'Shippo accepted the request but returned no rates, with no explanation. The usual cause is that no carrier accounts are enabled in the Shippo dashboard.';
+      // Prefer the carrier-account fact over the generic guess: if Shippo told us
+      // there are none (or none active), that IS the answer, not a hypothesis.
+      const ca = diagnosis.carrierAccounts;
+      diagnosis.test.error =
+        ca.checked && ca.total === 0
+          ? 'No rates, because this Shippo account has no carriers connected at all. Add one in Shippo → Carriers; a live API key on its own connects nothing.'
+        : ca.checked && ca.active === 0
+          ? `No rates, because none of the ${ca.total} connected carrier account(s) is active: ${ca.list.join(', ')}. Enable one in Shippo → Carriers.`
+        : diagnosis.test.messages.length
+          ? 'Shippo accepted the request but returned no rates. See the messages below.'
+          : 'Shippo accepted the request but returned no rates, and gave no reason. Carriers are connected, so the likely cause is that none of them serves this origin/destination pair, or the parcel exceeds their limits.';
     } else if (!diagnosis.test.currencies.includes(STORE_CURRENCY)) {
       diagnosis.test.error = `Shippo quoted in ${diagnosis.test.currencies.join(', ')} but the store charges ${STORE_CURRENCY}, so every rate is discarded. The Shippo account needs to be set up in ${STORE_CURRENCY}.`;
     }
