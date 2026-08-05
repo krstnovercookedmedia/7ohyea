@@ -41,7 +41,7 @@ export async function validateDiscount(
     return { valid: false, error: 'That code has been used up.', savings: 0 };
   }
   if (data.min_order && subtotal < Number(data.min_order)) {
-    return { valid: false, error: `Add a little more — this code works on orders over $${Number(data.min_order).toFixed(2)}.`, savings: 0 };
+    return { valid: false, error: `Add a little more. This code works on orders over $${Number(data.min_order).toFixed(2)}.`, savings: 0 };
   }
 
   const loginRequired = data.login_required !== false;

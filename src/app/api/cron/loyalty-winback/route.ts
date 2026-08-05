@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
 
     const ok = await sendEmail(email, `You have $${value.toFixed(2)} in 7OHYEA points waiting`, emailWrapper(`
       <h2 style="margin:0 0 12px;font-size:20px;color:#111">Your points are waiting</h2>
-      <p style="margin:0 0 16px;color:#374151;line-height:1.6">You've got <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong> in your account — that's <strong>$${value.toFixed(2)}</strong> off your next order. Redeem them at checkout whenever you're ready.</p>
+      <p style="margin:0 0 16px;color:#374151;line-height:1.6">You've got <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong> in your account, that's <strong>$${value.toFixed(2)}</strong> off your next order. Redeem them at checkout whenever you're ready.</p>
       <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com'}/shop" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Shop &amp; redeem →</a></p>
     `));
 

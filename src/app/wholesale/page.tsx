@@ -5,9 +5,9 @@ import Link from 'next/link';
 
 const PERKS = [
   { t: 'Tiered bulk pricing', d: 'Volume discounts on tablets, scaled to your order size.' },
-  { t: 'Batch documentation', d: 'COA and purity reports for every batch you receive — ready for your records and clients.' },
+  { t: 'Batch documentation', d: 'COA and purity reports for every batch you receive, ready for your records and clients.' },
   { t: 'Priority restock', d: 'Standing orders and early access to new strengths and formats before they hit the catalog.' },
-  { t: 'Domestic & discreet', d: 'Shipped from British Columbia within Canada — no border fees, no USD exchange, plain packaging.' },
+  { t: 'Domestic & discreet', d: 'Shipped from British Columbia within Canada, with no border fees, no USD exchange, and plain packaging.' },
 ];
 
 function FormField({ label, value, onChange, placeholder, type = 'text', error }: {
@@ -111,7 +111,7 @@ export default function WholesalePage() {
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
               </div>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 8 }}>Inquiry received</h3>
-              <p style={{ color: 'var(--ink-3)', fontSize: 14.5 }}>Thanks — we&apos;ll reply with wholesale pricing shortly.</p>
+              <p style={{ color: 'var(--ink-3)', fontSize: 14.5 }}>Thanks. We&apos;ll reply with wholesale pricing shortly.</p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -143,7 +143,7 @@ export default function WholesalePage() {
       <section className="wrap" style={{ padding: '64px 32px 0' }}>
         <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
           <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Questions before you start?</h2>
-          <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Read the handling guide, or reach out — we&apos;d rather you ask than guess.</p>
+          <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Read the handling guide, or reach out. We&apos;d rather you ask than guess.</p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link href="/learn" className="btn btn-primary">Handling guide</Link>
             <Link href="/contact" className="btn btn-ghost">Contact us</Link>

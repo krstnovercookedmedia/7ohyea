@@ -94,7 +94,7 @@ function OrdersSection({ user }: { user: User }) {
         <div className="card" style={{ padding: '18px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', background: 'var(--forest)', color: '#fff', border: 'none' }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12.5, opacity: .82, marginBottom: 2 }}>Order again in one tap</div>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>Reorder your last order — {lastSummary}</div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Reorder your last order: {lastSummary}</div>
           </div>
           <button className="btn btn-sm" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700, flexShrink: 0 }} onClick={() => handleReorder(last)} disabled={reordering === last.id}>
             {reordering === last.id ? 'Adding…' : '↻ Reorder last order'}
@@ -157,7 +157,7 @@ function OrdersSection({ user }: { user: User }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
                 <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
-                  Send e-Transfer to <strong>7ohyea@gmail.com</strong> — ref <strong>{order.order_number}</strong>
+                  Send e-Transfer to <strong>7ohyea@gmail.com</strong>, ref <strong>{order.order_number}</strong>
                 </p>
               )}
               {!(order.payment_status === 'pending' && order.payment_method === 'etransfer') && <div style={{ flex: 1 }} />}
@@ -244,7 +244,7 @@ function LoyaltyCard() {
       {data.referralCode && (
         <div className="card" style={{ padding: '16px 24px', border: '1px solid var(--line)', borderTop: 'none', borderRadius: 0, boxShadow: 'none' }}>
           <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 8 }}>
-            Refer a friend — they use your code at checkout, you earn <strong style={{ color: 'var(--forest)' }}>{data.referralPoints ?? 200} points</strong> on their first order.
+            Refer a friend. They use your code at checkout, you earn <strong style={{ color: 'var(--forest)' }}>{data.referralPoints ?? 200} points</strong> on their first order.
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="mono" style={{ fontSize: 15, fontWeight: 700, color: 'var(--forest)', background: 'var(--sage-tint)', padding: '6px 12px', borderRadius: 'var(--r-sm)', letterSpacing: '.04em' }}>{data.referralCode}</span>
@@ -269,7 +269,7 @@ function LoyaltyCard() {
       )}
 
       <p style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 8, textAlign: 'center' }}>
-        Points expire after 12 months of account inactivity — any order keeps them.
+        Points expire after 12 months of account inactivity. Any order keeps them.
       </p>
     </div>
   );

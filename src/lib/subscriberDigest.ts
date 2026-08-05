@@ -26,12 +26,12 @@ export async function sendSubscriberDigest(period: 'week' | 'month'): Promise<{ 
   if (to) {
     await sendEmail(
       to,
-      `New newsletter signups — ${label} (${rows.length})`,
+      `New newsletter signups: ${label} (${rows.length})`,
       emailWrapper(`
         <h2 style="margin:0 0 6px;font-size:20px;color:#111">${rows.length} new ${label} signup${rows.length === 1 ? '' : 's'}</h2>
         <p style="margin:0 0 18px;color:#6b7280">7OHYEA newsletter · total list size: ${total ?? '—'}</p>
         ${list}
-        <p style="margin:18px 0 0;color:#9ca3af;font-size:13px">${rows.length ? 'CSV attached — import straight into your mailing list.' : ''}</p>
+        <p style="margin:18px 0 0;color:#9ca3af;font-size:13px">${rows.length ? 'CSV attached. Import straight into your mailing list.' : ''}</p>
       `),
       rows.length ? [{ filename: `subscribers-${label}-${now.toISOString().slice(0, 10)}.csv`, content: Buffer.from(csv).toString('base64') }] : undefined,
     );

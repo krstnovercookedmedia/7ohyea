@@ -8,7 +8,7 @@ export default function NotFound() {
           <div className="mono" style={{ fontSize: 80, fontWeight: 700, color: 'var(--line)', lineHeight: 1, marginBottom: 24 }}>404</div>
           <h1 className="display" style={{ fontSize: 'clamp(28px,4vw,40px)', marginBottom: 14 }}>Page not found</h1>
           <p style={{ fontSize: 16, color: 'var(--ink-3)', lineHeight: 1.65, marginBottom: 36 }}>
-            This page doesn&apos;t exist or may have moved. Head back to the catalog — everything you need is there.
+            This page doesn&apos;t exist or may have moved. Head back to the catalog. Everything you need is there.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link href="/shop" className="btn btn-primary btn-lg">Browse the catalog</Link>

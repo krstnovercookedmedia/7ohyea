@@ -30,16 +30,16 @@ const HERO_SLIDES = [
 // Same 3 photos, cropped for the narrow 4:5 portrait frame mobile uses
 // instead of the wide desktop band (see .hero-photo-frame below).
 const HERO_SLIDES_MOBILE = [
-  { src: '/banner-2.jpg', alt: 'Woman holding a 7OHYEA product — lab-tested 7OH, shipped from British Columbia', objectPosition: '90% 35%' },
+  { src: '/banner-2.jpg', alt: 'Woman holding a 7OHYEA product: lab-tested 7OH, shipped from British Columbia', objectPosition: '90% 35%' },
   { src: '/banner-3.jpg', alt: '', objectPosition: '80% 50%' },
   { src: '/banner-4.jpg', alt: '', objectPosition: '85% 50%' },
 ];
 
 const REASSURANCE = [
   { k: 'Third-party lab tested', v: 'Independently verified for purity and alkaloid content before it ships' },
-  { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets — consistent, reproducible, and clearly labelled' },
+  { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets, consistent and clearly labelled' },
   { k: 'No waitlist. No prescription.', v: 'Order privately online, shipped discreetly from BC\'s West Coast. Arrives fast, anywhere in Canada' },
-  { k: 'Research use only', v: 'Supplied for analytical and laboratory work — not intended for human consumption' },
+  { k: 'Research use only', v: 'Supplied for analytical and laboratory work. Not intended for human consumption' },
 ];
 
 // Slim moving trust banner — small, subtle motion that signals an established brand.
@@ -103,7 +103,7 @@ function NewsletterSignup() {
               <span style={{ width: 30, height: 30, borderRadius: 99, background: 'rgba(255,255,255,.18)', display: 'grid', placeItems: 'center' }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
               </span>
-              You&apos;re subscribed — watch your inbox.
+              You&apos;re subscribed. Watch your inbox.
             </div>
           ) : (
             <form onSubmit={submit} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', maxWidth: 460 }}>

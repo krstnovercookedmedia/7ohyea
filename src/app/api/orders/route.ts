@@ -175,14 +175,14 @@ export async function POST(req: NextRequest) {
       const payBlock = paymentMethod === 'card'
         ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
-             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total.toFixed(2)} CAD</strong> on our secure card page — enter your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
+             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total.toFixed(2)} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
              <a href="${siteUrl}/pay" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total.toFixed(2)} by card →</a>
            </div>`
         : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>
              <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">Convert <strong>$${total.toFixed(2)} CAD</strong> to USD and send it to the wallet shown on your order screen, then email <strong>${SITE.etransferEmail}</strong> with your order number <strong>${orderNumber}</strong> so we can confirm it.</p>
            </div>`;
-      await sendEmail(body.email, `Order received — ${orderNumber}`, emailWrapper(`
+      await sendEmail(body.email, `Order received: ${orderNumber}`, emailWrapper(`
         <h2 style="margin:0 0 6px;font-size:22px;color:#111">We received your order</h2>
         <p style="margin:0 0 24px;color:#6b7280">Hi ${body.name}, your order is placed. Complete your payment to confirm it.</p>
         <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${itemsTable}</table>
@@ -199,7 +199,7 @@ export async function POST(req: NextRequest) {
     const adminTo = adminEmail();
     if (adminTo) await sendEmail(
       adminTo,
-      `New ${methodLabel} order: ${orderNumber} — $${total.toFixed(2)} CAD`,
+      `New ${methodLabel} order: ${orderNumber} · $${total.toFixed(2)} CAD`,
       emailWrapper(`
         <h2 style="margin:0 0 16px;font-size:18px;color:#111">New ${methodLabel} order (pending payment)</h2>
         <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
@@ -337,7 +337,7 @@ export async function PATCH(req: NextRequest) {
             if (earned > 0 || balance > 0) {
               pointsEmailBlock = `<div style="background:#f4f2f3;border-radius:8px;padding:14px 18px;margin:0 0 20px">
                 <p style="margin:0;font-size:14px;color:#8f1320;font-weight:700">${earned > 0 ? `You earned ${earned} loyalty point${earned === 1 ? '' : 's'}` : 'Loyalty points'}</p>
-                <p style="margin:4px 0 0;font-size:13px;color:#374151">Balance: <strong>${balance} point${balance === 1 ? '' : 's'}</strong> — worth <strong>$${(balance * cfg.redeemRate).toFixed(2)}</strong> off a future order.</p>
+                <p style="margin:4px 0 0;font-size:13px;color:#374151">Balance: <strong>${balance} point${balance === 1 ? '' : 's'}</strong>, worth <strong>$${(balance * cfg.redeemRate).toFixed(2)}</strong> off a future order.</p>
               </div>`;
             }
           }

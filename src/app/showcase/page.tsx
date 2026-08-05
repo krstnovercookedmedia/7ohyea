@@ -20,7 +20,7 @@ const SPECS = [
   {
     k: 'Lab-tested',
     l: 'Third-party verified purity',
-    d: 'An independent certificate of analysis on every batch — alkaloid %, heavy-metal limits, microbial screen.',
+    d: 'An independent certificate of analysis on every batch: alkaloid %, heavy-metal limits, microbial screen.',
   },
   {
     k: 'Traceable',
@@ -176,7 +176,7 @@ export default function ShowcasePage() {
 
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link href={`/product/${P.id}`} className="btn btn-lg" style={{ background: '#e8813a', color: '#0a0f0b', fontWeight: 800 }}>
-              Shop {P.mg} — ${P.price}
+              Shop {P.mg} · ${P.price}
             </Link>
             <Link href="/learn" className="btn btn-lg" style={{ background: 'transparent', color: '#f4f7f3', border: '1px solid rgba(255,255,255,.22)' }}>
               View lab data
@@ -281,7 +281,7 @@ export default function ShowcasePage() {
             The reference standard,<br />domestically shipped.
           </h2>
           <p style={{ fontSize: 17, lineHeight: 1.6, maxWidth: 480, margin: '0 auto 34px', opacity: .8 }}>
-            Calibrated, lab-tested, traceable. Supplied for analytical and laboratory work — not for human consumption.
+            Calibrated, lab-tested, traceable. Supplied for analytical and laboratory work, not for human consumption.
           </p>
           <Link href="/shop" className="btn btn-primary btn-lg" style={{ fontWeight: 800 }}>
             Shop the catalog →
@@ -291,7 +291,7 @@ export default function ShowcasePage() {
 
       {/* demo banner */}
       <div style={{ padding: '14px 24px', textAlign: 'center', background: '#0a0f0b', color: 'rgba(255,255,255,.4)', fontSize: 12.5 }} className="mono">
-        DEMO CONCEPT · /showcase — not linked from the live site
+        DEMO CONCEPT · /showcase · not linked from the live site
       </div>
 
       <style>{`

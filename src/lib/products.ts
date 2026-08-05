@@ -190,7 +190,7 @@ export const PRODUCTS: Product[] = [
 export const FAQ = [
   {
     q: 'Is 7OH legal in Canada?',
-    a: "7-hydroxymitragynine is not listed as a controlled substance under Canada's Controlled Drugs and Substances Act (CDSA), so it is not illegal to purchase or possess for research purposes. It is not approved for human consumption. Provincial laws vary and can change — confirm the rules where you are.",
+    a: "7-hydroxymitragynine is not listed as a controlled substance under Canada's Controlled Drugs and Substances Act (CDSA), so it is not illegal to purchase or possess for research purposes. It is not approved for human consumption. Provincial laws vary and can change, so confirm the rules where you are.",
   },
   {
     q: 'What are these products for?',
@@ -198,7 +198,7 @@ export const FAQ = [
   },
   {
     q: "What does 'lab tested' mean here?",
-    a: 'Each batch is tested for purity before it ships, so the alkaloid content is verified and consistent — essential for accurate, reproducible research results.',
+    a: 'Each batch is tested for purity before it ships, so the alkaloid content is verified and consistent, which is essential for accurate, reproducible research results.',
   },
   {
     q: 'What strengths and formats do you offer?',
@@ -219,7 +219,7 @@ export const EDU = {
     { range: 'PPE',   label: 'Always',      note: "Handle with gloves and eye protection in a ventilated space, following your lab's standard operating procedures." },
     { range: 'Store', label: 'Cool & dark',  note: 'Keep sealed and away from light and moisture. Label with batch number and date for traceability.' },
     { range: 'Measure', label: 'By mass',    note: 'Use a calibrated analytical balance. Never estimate research-grade material by eye.' },
-    { range: 'Not for', label: 'Consumption', note: 'All materials are for analytical and laboratory use only — never for human or animal use.' },
+    { range: 'Not for', label: 'Consumption', note: 'All materials are for analytical and laboratory use only, never for human or animal use.' },
   ],
   rules: [
     { t: 'Research use only',           d: 'Our 7OH is supplied for controlled laboratory environments and analytical study. It is not a supplement, food, or drug, and is not for human consumption.' },

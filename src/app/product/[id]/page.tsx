@@ -175,7 +175,7 @@ export default function ProductPage() {
       if (res.ok && data.id) { setReviewDone(true); }
       else { setReviewError(data.error || 'Something went wrong. Try again.'); }
     } catch {
-      setReviewError('Network error — check your connection and try again.');
+      setReviewError('Network error. Check your connection and try again.');
     } finally {
       setReviewSubmitting(false);
     }
@@ -377,7 +377,7 @@ export default function ProductPage() {
               </div>
               {inStock && (
                 <button className="btn btn-dark btn-block" style={{ marginTop: 10 }} onClick={handleBuyNow}>
-                  Buy it now — checkout →
+                  Buy it now, checkout →
                 </button>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>
@@ -391,7 +391,7 @@ export default function ProductPage() {
               {loyalty.on && Math.floor(unitTotal * qty * loyalty.earnRate) > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12.5, color: 'var(--forest)', fontWeight: 600 }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                  Earn {Math.floor(unitTotal * qty * loyalty.earnRate)} loyalty point{Math.floor(unitTotal * qty * loyalty.earnRate) === 1 ? '' : 's'} — sign in to collect &amp; redeem
+                  Earn {Math.floor(unitTotal * qty * loyalty.earnRate)} loyalty point{Math.floor(unitTotal * qty * loyalty.earnRate) === 1 ? '' : 's'} . Sign in to collect &amp; redeem
                 </div>
               )}
             </div>
@@ -448,7 +448,7 @@ export default function ProductPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {/* Compact, always-visible essential notice */}
                   <div style={{ padding: 14, background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)', lineHeight: 1.5 }}>
-                    Not for human or animal consumption. For research and analytical use only — <strong>{p.serving}</strong>.
+                    Not for human or animal consumption. For research and analytical use only. <strong>{p.serving}</strong>.
                   </div>
                   {/* Long handling detail tucked into a click-to-expand */}
                   <details style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '0 15px' }}>
@@ -579,7 +579,7 @@ export default function ProductPage() {
                     </>
                     );
                   })() : (
-                    <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>No reviews yet — be the first.</p>
+                    <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>No reviews yet. Be the first.</p>
                   )}
 
                   <div style={{ borderTop: '1px solid var(--line)', paddingTop: 22 }}>

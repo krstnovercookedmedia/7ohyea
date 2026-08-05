@@ -7,10 +7,10 @@ import { createServiceClient } from '@/lib/supabase';
 export const dynamic = 'force-dynamic';
 
 const STATIC_POSTS = [
-  { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
+  { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA: what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
   { id: 'start-low', title: "Start low, go slow: a beginner's first week", cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
-  { id: 'read-coa', title: 'How to actually read a certificate of analysis', cat: 'Transparency', read: '4 min', date: 'Apr 2026', tone: 't3', excerpt: 'Alkaloid percentages, heavy-metal limits, microbial screens — decoded line by line.' },
-  { id: 'kratom-sleep', title: '7OH, rest, and recovery: what people report', cat: 'Wellness', read: '5 min', date: 'Apr 2026', tone: 't5', excerpt: 'Why some reach for a low evening dose — and the honest limits of what we can claim.' },
+  { id: 'read-coa', title: 'How to actually read a certificate of analysis', cat: 'Transparency', read: '4 min', date: 'Apr 2026', tone: 't3', excerpt: 'Alkaloid percentages, heavy-metal limits, microbial screens, decoded line by line.' },
+  { id: 'kratom-sleep', title: '7OH, rest, and recovery: what people report', cat: 'Wellness', read: '5 min', date: 'Apr 2026', tone: 't5', excerpt: 'Why some reach for a low evening dose, and the honest limits of what we can claim.' },
   { id: 'tolerance', title: 'Tolerance and rest days, explained', cat: 'Responsible use', read: '4 min', date: 'Mar 2026', tone: 't6', excerpt: 'How tolerance builds, why daily use backfires, and how rotation keeps your baseline honest.' },
   { id: 'storage', title: 'Storing botanicals so they actually last', cat: 'Practical', read: '3 min', date: 'Mar 2026', tone: 't2', excerpt: "Light, heat, and humidity are the enemies of alkaloid content. Here's the simple fix." },
 ];

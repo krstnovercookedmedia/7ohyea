@@ -55,7 +55,7 @@ export const LIMITS = {
   contact:  { key: 'contact',  max: 5,  windowMs: 15 * 60_000, message: 'Too many messages just now. Please try again shortly.' },
   subscribe:{ key: 'subscribe',max: 5,  windowMs: 60 * 60_000, message: 'Too many signups from this connection. Please try again later.' },
   review:   { key: 'review',   max: 5,  windowMs: 60 * 60_000, message: 'Too many reviews submitted. Please try again later.' },
-  chat:     { key: 'chat',     max: 30, windowMs: 10 * 60_000, message: 'You are sending messages very quickly — please slow down.' },
+  chat:     { key: 'chat',     max: 30, windowMs: 10 * 60_000, message: 'You are sending messages very quickly. Please slow down.' },
   discount: { key: 'discount', max: 15, windowMs: 10 * 60_000, message: 'Too many code attempts. Please wait a few minutes.' },
   order:    { key: 'order',    max: 10, windowMs: 15 * 60_000, message: 'Too many orders from this connection. Please contact us if this is a mistake.' },
 } as const satisfies Record<string, PublicLimit>;

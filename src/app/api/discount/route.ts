@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return parsed.response;
   const { code, subtotal, token } = parsed.data;
   if (!code || typeof subtotal !== 'number') {
-    return NextResponse.json({ valid: false, error: "Something's not right — please refresh and try again." });
+    return NextResponse.json({ valid: false, error: "Something's not right. Please refresh and try again." });
   }
   const sb = createServiceClient();
   const result = await validateDiscount(sb, code, subtotal, token);

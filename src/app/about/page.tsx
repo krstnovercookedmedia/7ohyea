@@ -11,16 +11,16 @@ export const metadata: Metadata = {
 };
 
 const VALUES = [
-  { t: 'Calibrated & consistent', d: 'Produced in Canada with strict quality controls for consistency — calibrated 15 mg, 30 mg, and 50 mg strengths.' },
+  { t: 'Calibrated & consistent', d: 'Produced in Canada with strict quality controls for consistency, in calibrated 15 mg, 30 mg, and 50 mg strengths.' },
   { t: 'Verified before it ships', d: 'Each batch is rigorously tested for purity so your reference material is dependable, batch after batch.' },
-  { t: 'Fast Canadian shipping', d: 'Every order ships from beautiful BC. No border fees, no US exchange rates — just fast domestic delivery.' },
+  { t: 'Fast Canadian shipping', d: 'Every order ships from beautiful BC. No border fees, no US exchange rates, just fast domestic delivery.' },
   { t: 'Transparent & compliant', d: 'Clear handling guidance and a research-only sale model that stays within Canadian regulations.' },
 ];
 
 const STATS = [
   { n: 'Beautiful BC', l: 'Where every order ships from' },
   { n: '100%', l: 'Batches lab-tested for purity' },
-  { n: 'Research', l: 'Use only — not for consumption' },
+  { n: 'Research', l: 'Use only, not for consumption' },
 ];
 
 async function getContent() {
@@ -41,7 +41,7 @@ export default async function AboutPage() {
   const headline = content.about_headline || '7OH tablets for laboratory use, shipped fast from beautiful BC.';
   const body1 = content.about_body_1 || 'Located in beautiful BC, we\'re dedicated to providing Canadians with research-grade 7-hydroxymitragynine (7OH) tablets for laboratory use and testing purposes. These 7OH tablets are produced in Canada with strict quality controls for consistency.';
   const body2 = content.about_body_2 || '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most-studied compounds. It is widely researched for its properties, but remains under study and is not approved for human consumption or medical use.';
-  const body3 = content.about_body_3 || 'Every order ships fast from within Canada — no border fees or US exchange rates. We offer calibrated 15 mg, 30 mg, and 50 mg tablets so labs have consistent reference material for comparative studies, method development, and reproducible alkaloid measurements.';
+  const body3 = content.about_body_3 || 'Every order ships fast from within Canada, with no border fees or US exchange rates. We offer calibrated 15 mg, 30 mg, and 50 mg tablets so labs have consistent reference material for comparative studies, method development, and reproducible alkaloid measurements.';
 
   return (
     <div className="rise">
@@ -71,7 +71,7 @@ export default async function AboutPage() {
           <AnimateIn delay={2}>
             <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-2)' }}>
               <div className="ph-mark"><span>7ohyea</span></div>
-              <span className="ph-label">facility — beautiful BC</span>
+              <span className="ph-label">facility, beautiful BC</span>
             </div>
           </AnimateIn>
         </div>
@@ -120,7 +120,7 @@ export default async function AboutPage() {
         <AnimateIn>
           <div className="card" style={{ padding: '44px', textAlign: 'center', background: 'var(--sage-tint)', border: 'none' }}>
             <h2 className="display" style={{ fontSize: 28, marginBottom: 10 }}>Questions before you start?</h2>
-            <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Read the handling guide, or reach out — we&apos;d rather you ask than guess.</p>
+            <p style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 22, maxWidth: 440, margin: '0 auto 22px' }}>Read the handling guide, or reach out. We&apos;d rather you ask than guess.</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link href="/learn" className="btn btn-primary">Handling guide</Link>
               <Link href="/contact" className="btn btn-ghost">Contact us</Link>

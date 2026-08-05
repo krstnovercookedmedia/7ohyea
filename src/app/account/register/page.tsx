@@ -29,7 +29,7 @@ export default function RegisterPage() {
       const m = error.message.toLowerCase();
       setError(
         m.includes('already') || m.includes('exists')
-          ? 'You already have an account with this email — try signing in instead.'
+          ? 'You already have an account with this email. Try signing in instead.'
           : "We couldn't create your account. Please try again."
       );
       setLoading(false);

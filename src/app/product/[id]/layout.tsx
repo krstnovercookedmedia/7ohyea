@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!p) return { title: 'Product not found' };
 
   const image = absoluteImageUrl(p.img);
-  const description = p.blurb || `${p.name} — lab-tested and shipped from British Columbia.`;
+  const description = p.blurb || `${p.name}. Lab-tested and shipped from British Columbia.`;
   const url = absoluteUrl(`/product/${p.id}`);
 
   return {

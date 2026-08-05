@@ -77,7 +77,7 @@ export default function ResetPasswordPage() {
             </svg>
           </div>
           <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>Link expired or invalid</h1>
-          <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>Reset links expire after a while — request a new one and try again.</p>
+          <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>Reset links expire after a while. Request a new one and try again.</p>
           <Link href="/account/forgot-password" className="btn btn-primary btn-sm">Request new link</Link>
         </div>
       </div>

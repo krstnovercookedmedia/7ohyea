@@ -21,7 +21,7 @@ export default function LoginPage() {
       const m = error.message.toLowerCase();
       setError(
         m.includes('invalid') ? "That email or password doesn't match. Please try again."
-        : m.includes('confirm') ? "Please confirm your email first — check your inbox for the link."
+        : m.includes('confirm') ? "Please confirm your email first. Check your inbox for the link."
         : "We couldn't sign you in. Please try again."
       );
       setLoading(false);

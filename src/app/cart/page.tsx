@@ -384,12 +384,12 @@ export default function CartPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: promoCode, subtotal, token: ps?.access_token }),
       });
-      if (!res.ok) { setPromoError("That didn't go through — please try again."); return; }
+      if (!res.ok) { setPromoError("That didn't go through. Please try again."); return; }
       const data = await res.json();
       if (data.valid) { setPromoApplied(data); setPromoCode(''); }
       else { setPromoError(data.error || "That code doesn't look right."); }
     } catch {
-      setPromoError("Couldn't reach us — please check your connection.");
+      setPromoError("Couldn't reach us. Please check your connection.");
     } finally {
       setPromoLoading(false);
     }
@@ -469,7 +469,7 @@ export default function CartPage() {
         setErrors({ name: data.error || 'Something went wrong. Please try again.' });
       }
     } catch {
-      setErrors({ name: "Couldn't reach us — please check your connection and try again." });
+      setErrors({ name: "Couldn't reach us. Please check your connection and try again." });
     } finally {
       setSubmitting(false);
     }
@@ -493,7 +493,7 @@ export default function CartPage() {
                 <path d="M20 6L9 17l-5-5"/>
               </svg>
             </div>
-            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>{showAll ? 'Order confirmed — choose how to pay' : 'Order confirmed'}</h1>
+            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>{showAll ? 'Order confirmed. Choose how to pay' : 'Order confirmed'}</h1>
             <p style={{ fontSize: 15, color: 'var(--ink-3)' }}>
               {etransferOrder.orderNumber} · Confirmation sent to {etransferOrder.email}
             </p>
@@ -530,13 +530,13 @@ export default function CartPage() {
               {/* Explicit {' '} — a plain space here is dropped when the same text
                   node also contains an HTML entity (&apos;), which silently ran
                   "number" into "in". Don't replace it with a literal space. */}
-              Please put <strong>only your order number</strong>{' '}in the note field — nothing else. It&apos;s how we match your payment to your order.
+              Please put <strong>only your order number</strong>{' '}in the note field, nothing else. It&apos;s how we match your payment to your order.
             </p>
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 16, padding: '11px 13px', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 'var(--r-sm)' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
               </svg>
-              <span>Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> — that&apos;s expected.</span>
+              <span>Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong>, which is expected.</span>
             </div>
             <a href="/pay" target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-block" style={{ textAlign: 'center' }}>
               Pay ${etransferOrder.total.toFixed(2)} by card →
@@ -564,7 +564,7 @@ export default function CartPage() {
               Your order is processed once we receive your e-Transfer. Typically fulfilled within 1–2 business days of payment.
             </p>
             <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.65)', marginTop: 8, lineHeight: 1.6 }}>
-              No security question needed — this account is set to auto-deposit. Please include <strong>only your order number</strong> in the message, and avoid mentioning 7OH, mitragynine, or kratom by name.
+              No security question needed, as this account is set to auto-deposit. Please include <strong>only your order number</strong> in the message, and avoid mentioning 7OH, mitragynine, or kratom by name.
             </p>
           </div>
           )}
@@ -583,7 +583,7 @@ export default function CartPage() {
               <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by crypto</h2>
               {isDemo && (
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', padding: '7px 10px', marginBottom: 12 }}>
-                  ⚠ Preview only — sample addresses. Not shown to real customers until live wallets are set.
+                  ⚠ Preview only, sample addresses. Not shown to real customers until live wallets are set.
                 </div>
               )}
               {cryptoWallets.length > 0 ? (
@@ -600,7 +600,7 @@ export default function CartPage() {
                 </>
               ) : (
                 <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55 }}>
-                  Thanks! We&apos;ll email the wallet address for your <strong>${etransferOrder.total.toFixed(2)} CAD</strong> crypto payment to <strong>{etransferOrder.email}</strong> shortly — reference order <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span>.
+                  Thanks! We&apos;ll email the wallet address for your <strong>${etransferOrder.total.toFixed(2)} CAD</strong> crypto payment to <strong>{etransferOrder.email}</strong> shortly, referencing order <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span>.
                 </p>
               )}
             </div>
@@ -803,9 +803,9 @@ export default function CartPage() {
                   </h2>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {([
-                      { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex — pay securely after ordering', Icon: IconCard },
+                      { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex. Pay securely after ordering', Icon: IconCard },
                       { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: `Send to ${SITE.etransferEmail} after ordering`, Icon: IconTransfer },
-                      { id: 'crypto' as PaymentMethod, label: 'Crypto', sub: 'USDC — wallet details after ordering', Icon: IconTransfer },
+                      { id: 'crypto' as PaymentMethod, label: 'Crypto', sub: 'USDC. Wallet details after ordering', Icon: IconTransfer },
                     ] as const).map(method => {
                       const active = form.paymentMethod === method.id;
                       return (
@@ -841,21 +841,21 @@ export default function CartPage() {
                       payment-specific notes adapt to the method selected above. */}
                   <div style={{ marginTop: 16, padding: '12px 14px', background: 'var(--paper-2)', borderRadius: 'var(--r-sm)', fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <p style={{ margin: 0 }}>
-                      Shipping times are estimates, not guaranteed. Orders placed before <strong>2:00 PM PT</strong> on a business day ship the same day; times shown are business days and don&apos;t include weekends or holidays — there&apos;s no delivery on weekends, so weekend orders are processed and shipped the next business day.
+                      Shipping times are estimates, not guaranteed. Orders placed before <strong>2:00 PM PT</strong> on a business day ship the same day; times shown are business days and don&apos;t include weekends or holidays. There&apos;s no delivery on weekends, so weekend orders are processed and shipped the next business day.
                     </p>
                     {(form.paymentMethod === 'card' || form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') && (
                       <p style={{ margin: '8px 0 0', fontWeight: 600, color: 'var(--warn)' }}>
-                        Please don&apos;t place an order unless you&apos;re able to send payment right away — your order won&apos;t be processed until we receive it.
+                        Please don&apos;t place an order unless you&apos;re able to send payment right away. Your order won&apos;t be processed until we receive it.
                       </p>
                     )}
                     {(form.paymentMethod === 'card' || form.paymentMethod === 'debit') && (
                       <p style={{ margin: '8px 0 0' }}>
-                        Your card statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> as the vendor — that&apos;s expected.
+                        Your card statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> as the vendor, which is expected.
                       </p>
                     )}
                     {form.paymentMethod === 'etransfer' && (
                       <p style={{ margin: '8px 0 0' }}>
-                        Your e-Transfer is set to auto-deposit — no security answer needed. Include <strong>only your order number</strong>{' '}in the message, and please don&apos;t mention 7OH, mitragynine, or kratom by name.
+                        Your e-Transfer is set to auto-deposit, so no security answer is needed. Include <strong>only your order number</strong>{' '}in the message, and please don&apos;t mention 7OH, mitragynine, or kratom by name.
                       </p>
                     )}
                     {form.paymentMethod === 'crypto' && (

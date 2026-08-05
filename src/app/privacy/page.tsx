@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   const sections = [
     {
       title: '1. Information we collect',
-      body: `When you place an order, we collect your name, email address, and shipping address. Payment itself happens outside our site — card payments are processed by Square, e-Transfers by your bank through Interac — so we never receive or store your card numbers. If you contact us, we retain the contents of that inquiry.
+      body: `When you place an order, we collect your name, email address, and shipping address. Payment itself happens outside our site. Card payments are processed by Square, e-Transfers by your bank through Interac, so we never receive or store your card numbers. If you contact us, we retain the contents of that inquiry.
 
 We collect standard web analytics (page views, referrers, browser type) through our hosting provider. We do not use third-party advertising trackers.`,
     },

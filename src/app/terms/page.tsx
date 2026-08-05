@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 const SECTIONS = [
   { h: '1. Eligibility & age', b: 'You must be of legal age in your province of residence to purchase. By placing an order you confirm you meet this requirement and that the products are legal to possess where you live. We may decline or cancel orders that cannot be lawfully fulfilled.' },
-  { h: '2. Intended use — research only', b: 'Products are sold strictly for laboratory, research, and analytical use. They are not food, drugs, or dietary supplements, are not approved by Health Canada or the FDA, are not intended for human or animal consumption, and are not intended to diagnose, treat, cure, or prevent any disease. You are responsible for handling and using products lawfully and safely.' },
+  { h: '2. Intended use: research only', b: 'Products are sold strictly for laboratory, research, and analytical use. They are not food, drugs, or dietary supplements, are not approved by Health Canada or the FDA, are not intended for human or animal consumption, and are not intended to diagnose, treat, cure, or prevent any disease. You are responsible for handling and using products lawfully and safely.' },
   { h: '3. No medical claims', b: 'Nothing on this site constitutes medical advice or a representation that the products are safe for consumption. Educational and handling content is provided as a general reference for research use only.' },
   { h: '4. Orders & pricing', b: 'All prices are in Canadian dollars and may change without notice. We reserve the right to limit quantities, correct pricing errors, and refuse service. Title and risk of loss pass to you on delivery to the carrier.' },
   { h: '5. Shipping', b: 'We ship within Canada only. Delivery estimates are not guarantees. Carriers may require proof of age on delivery.' },
@@ -35,7 +35,7 @@ export default function TermsPage() {
             <path d="M12 9v5M12 17h.01" strokeLinecap="round"/>
           </svg>
           <p style={{ fontSize: 13, color: 'var(--warn)', lineHeight: 1.55 }}>
-            This is a draft template for demonstration only — it is <strong>not legal advice</strong>. Have a qualified lawyer review and adapt these terms for your jurisdiction before going live.
+            This is a draft template for demonstration only. It is <strong>not legal advice</strong>. Have a qualified lawyer review and adapt these terms for your jurisdiction before going live.
           </p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>

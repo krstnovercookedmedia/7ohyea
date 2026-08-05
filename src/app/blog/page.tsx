@@ -9,10 +9,10 @@ import { SkeletonBlogCard } from '@/components/Skeleton';
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean };
 
 const STATIC_POSTS: Post[] = [
-  { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA — what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
+  { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA: what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
   { id: 'start-low', title: "Start low, go slow: a beginner's first week", cat: 'Responsible use', read: '5 min', date: 'May 2026', tone: 't4', excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
-  { id: 'read-coa', title: 'How to actually read a certificate of analysis', cat: 'Transparency', read: '4 min', date: 'Apr 2026', tone: 't3', excerpt: 'Alkaloid percentages, heavy-metal limits, microbial screens — decoded line by line.' },
-  { id: 'kratom-sleep', title: '7OH, rest, and recovery: what people report', cat: 'Wellness', read: '5 min', date: 'Apr 2026', tone: 't5', excerpt: 'Why some reach for a low evening dose — and the honest limits of what we can claim.' },
+  { id: 'read-coa', title: 'How to actually read a certificate of analysis', cat: 'Transparency', read: '4 min', date: 'Apr 2026', tone: 't3', excerpt: 'Alkaloid percentages, heavy-metal limits, microbial screens, decoded line by line.' },
+  { id: 'kratom-sleep', title: '7OH, rest, and recovery: what people report', cat: 'Wellness', read: '5 min', date: 'Apr 2026', tone: 't5', excerpt: 'Why some reach for a low evening dose, and the honest limits of what we can claim.' },
   { id: 'tolerance', title: 'Tolerance and rest days, explained', cat: 'Responsible use', read: '4 min', date: 'Mar 2026', tone: 't6', excerpt: 'How tolerance builds, why daily use backfires, and how rotation keeps your baseline honest.' },
   { id: 'storage', title: 'Storing botanicals so they actually last', cat: 'Practical', read: '3 min', date: 'Mar 2026', tone: 't2', excerpt: "Light, heat, and humidity are the enemies of alkaloid content. Here's the simple fix." },
 ];
@@ -59,7 +59,7 @@ export default function BlogPage() {
           </AnimateIn>
           <AnimateIn delay={1}>
             <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
-              Notes on the leaf — and using it well.
+              Notes on the leaf, and using it well.
             </h1>
           </AnimateIn>
           <AnimateIn delay={2}>
@@ -148,7 +148,7 @@ export default function BlogPage() {
             <p style={{ fontSize: 14.5, color: '#c7ccd4', lineHeight: 1.55 }}>New drops and the occasional well-researched note. No spam.</p>
           </div>
           {nlDone ? (
-            <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-soft)' }}>You&apos;re subscribed — thanks!</p>
+            <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-soft)' }}>You&apos;re subscribed. Thanks!</p>
           ) : (
             <form onSubmit={subscribeNewsletter} className="blog-newsletter-form" style={{ display: 'flex', gap: 10, flex: 1, minWidth: 280, maxWidth: 420 }}>
               <input type="email" required value={nlEmail} onChange={e => setNlEmail(e.target.value)} placeholder="you@email.com" style={{ flex: 1, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.12)', color: 'var(--paper)', outline: 'none' }} />

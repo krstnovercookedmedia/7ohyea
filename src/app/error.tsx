@@ -29,7 +29,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
           This page didn&apos;t load
         </h1>
         <p style={{ color: 'var(--ink-3)', fontSize: 15, lineHeight: 1.6, marginBottom: 28 }}>
-          The problem is on our side, and we&apos;ve been told about it. Your cart is safe —
+          The problem is on our side, and we&apos;ve been told about it. Your cart is safe.
           nothing you added has been lost.
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>

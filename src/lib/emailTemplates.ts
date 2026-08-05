@@ -36,7 +36,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#a4122b;font-weight:700">Welcome aboard</p>
       <h1 style="margin:0 0 12px;font-size:23px;color:#111">Welcome, {{firstName}}</h1>
       <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#374151">
-        Your 7OHYEA account is ready. Thanks for joining — here's what you can do from your account:
+        Your 7OHYEA account is ready. Thanks for joining. Here's what you can do from your account:
       </p>
       <table style="width:100%;border-collapse:collapse;margin:0 0 22px">
         <tr><td style="padding:7px 0;font-size:14.5px;color:#374151">📦 &nbsp;Track your orders and shipping</td></tr>
@@ -48,7 +48,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
         <a href="{{shopUrl}}" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Browse the catalog →</a>
       </div>
       <p style="margin:22px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
-        Research-grade, lab-tested 7-hydroxymitragynine, shipped from beautiful BC. Products are for laboratory and research use only — not for human consumption. Questions? Just reply to this email.
+        Research-grade, lab-tested 7-hydroxymitragynine, shipped from beautiful BC. Products are for laboratory and research use only, not for human consumption. Questions? Just reply to this email.
       </p>`,
   },
 
@@ -66,7 +66,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       { key: 'addressLine', desc: 'Shipping address' },
       { key: 'etransferEmail', desc: 'e-Transfer recipient email' },
     ],
-    subject: 'Order received — {{orderNumber}}',
+    subject: 'Order received: {{orderNumber}}',
     body: `
       <h2 style="margin:0 0 6px;font-size:22px;color:#111">We received your order</h2>
       <p style="margin:0 0 24px;color:#6b7280">Hi {{name}}, your order is placed. Complete your e-Transfer to confirm it.</p>
@@ -83,7 +83,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       </table>
 
       <div style="background:#fef3c7;border-radius:8px;padding:16px 18px;margin-bottom:24px">
-        <p style="margin:0;font-size:14px;color:#b45309;font-weight:600">Action required — send your e-Transfer</p>
+        <p style="margin:0;font-size:14px;color:#b45309;font-weight:600">Action required: send your e-Transfer</p>
         <table style="width:100%;border-collapse:collapse;margin-top:10px">
           <tr><td style="padding:3px 0;font-size:13px;color:#374151;width:90px">Send to</td><td style="padding:3px 0;font-size:13px;font-weight:600">{{etransferEmail}}</td></tr>
           <tr><td style="padding:3px 0;font-size:13px;color:#374151">Amount</td><td style="padding:3px 0;font-size:13px;font-weight:600">$\{{total}} CAD</td></tr>
@@ -101,10 +101,10 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       { key: 'orderNumber', desc: 'Order number' },
       { key: 'total', desc: 'Order total, e.g. 42.00' },
     ],
-    subject: 'Payment received — order {{orderNumber}}',
+    subject: 'Payment received: order {{orderNumber}}',
     body: `
       <h1 style="margin:0 0 12px;font-size:22px;color:#111">Payment received ✓</h1>
-      <p style="margin:0 0 10px;color:#374151;line-height:1.6">We've received payment for order <strong>{{orderNumber}}</strong>. It's now being prepared for shipment — you'll get another email with tracking once it ships.</p>
+      <p style="margin:0 0 10px;color:#374151;line-height:1.6">We've received payment for order <strong>{{orderNumber}}</strong>. It's now being prepared for shipment. You'll get another email with tracking once it ships.</p>
       <p style="margin:0;color:#374151">Total: <strong>$\{{total}} CAD</strong></p>`,
   },
 
@@ -116,7 +116,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       { key: 'carrierText', desc: '" via Canada Post" (auto, may be blank)' },
       { key: 'trackingBlock', desc: 'Tracking number + track button (auto-generated)' },
     ],
-    subject: 'Your order has shipped — {{orderNumber}}',
+    subject: 'Your order has shipped: {{orderNumber}}',
     body: `
       <h1 style="margin:0 0 12px;font-size:22px;color:#111">Your order is on its way 📦</h1>
       <p style="margin:0 0 14px;color:#374151;line-height:1.6">Order <strong>{{orderNumber}}</strong> has shipped{{carrierText}}.</p>
@@ -132,7 +132,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       { key: 'min', desc: 'Minimum order for the code, e.g. 25' },
       { key: 'cartUrl', desc: 'Link back to the cart' },
     ],
-    subject: "You left something in your cart — here's $5 off",
+    subject: "You left something in your cart. Here's $5 off",
     body: `
       <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#a4122b;font-weight:700">Still thinking it over?</p>
       <h1 style="margin:0 0 12px;font-size:23px;color:#111">You left something in your cart</h1>

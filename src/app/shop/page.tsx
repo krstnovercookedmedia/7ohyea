@@ -54,7 +54,7 @@ export default function ShopPage() {
           <AnimateIn delay={1}>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
               <h1 className="display shop-hero-title" style={{ fontSize: 40, maxWidth: 520 }}>
-                Lab-tested, research-grade 7OH — calibrated for your studies.
+                Lab-tested, research-grade 7OH, calibrated for your studies.
               </h1>
               <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
                 Every item links to its certificate of analysis. Filter by strength or format to match your protocol.
@@ -141,7 +141,7 @@ export default function ShopPage() {
         */}
         {error && (
           <div role="status" style={{ marginBottom: 18, padding: '10px 14px', fontSize: 13, color: 'var(--ink-2)', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 'var(--r-sm)' }}>
-            Live prices couldn&apos;t be loaded just now — showing our standard catalogue.
+            Live prices couldn&apos;t be loaded just now. Showing our standard catalogue.
           </div>
         )}
 
@@ -194,14 +194,14 @@ export default function ShopPage() {
             <div>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Buy 7OH Research Grade Tablets in Canada</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                Research teams across Canada rely on 7OH Canada tablets for various analytical and structured study environments. To support these needs, 7OHyea offers tablets in calibrated strengths — 15 mg, 30 mg, and 50 mg options — that meet the specific requirements of laboratories. These sizes ensure consistent availability of 7-OH reference material for use in comparative studies, controlled workflows, and research requiring stable and reproducible alkaloid measurements. Whether referencing &ldquo;buy 7-OH Canada&rdquo; specifications or integrating 7OH structures into method development, 7OHyea offers reliable, domestic access to high-quality formulations. All orders are processed and shipped from British Columbia, Canada, ensuring fast and dependable delivery. All materials are intended strictly for research and laboratory purposes.
+                Research teams across Canada rely on 7OH Canada tablets for various analytical and structured study environments. To support these needs, 7OHyea offers tablets in calibrated strengths of 15 mg, 30 mg, and 50 mg that meet the specific requirements of laboratories. These sizes ensure consistent availability of 7-OH reference material for use in comparative studies, controlled workflows, and research requiring stable and reproducible alkaloid measurements. Whether referencing &ldquo;buy 7-OH Canada&rdquo; specifications or integrating 7OH structures into method development, 7OHyea offers reliable, domestic access to high-quality formulations. All orders are processed and shipped from British Columbia, Canada, ensuring fast and dependable delivery. All materials are intended strictly for research and laboratory purposes.
               </p>
             </div>
 
             <div>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Research-Grade 7OH for Laboratory Use Only</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                When sourcing 7OH for research, it helps to work with a supplier that documents every batch. Our 7OH for sale in Canada is research-grade and intended for laboratory testing only. Each batch is independently tested for purity before it ships — and this product is not for human consumption.
+                When sourcing 7OH for research, it helps to work with a supplier that documents every batch. Our 7OH for sale in Canada is research-grade and intended for laboratory testing only. Each batch is independently tested for purity before it ships. This product is not for human consumption.
               </p>
             </div>
 
@@ -215,7 +215,7 @@ export default function ShopPage() {
             <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-lg)', padding: '28px 32px', border: '1px solid var(--line)' }}>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14, color: 'var(--forest-deep)' }}>Is 7OH Legal in Canada?</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                In Canada, 7-hydroxymitragynine is not listed as a controlled substance under the Controlled Drugs and Substances Act (CDSA). This means it is not illegal to purchase or possess 7OH for research purposes. However, 7OH is not approved for human consumption and should only be used in laboratory settings by qualified professionals. Legality may vary by province and laws surrounding research chemicals can change over time — always stay updated with local regulations.
+                In Canada, 7-hydroxymitragynine is not listed as a controlled substance under the Controlled Drugs and Substances Act (CDSA). This means it is not illegal to purchase or possess 7OH for research purposes. However, 7OH is not approved for human consumption and should only be used in laboratory settings by qualified professionals. Legality may vary by province and laws surrounding research chemicals can change over time, so always stay updated with local regulations.
               </p>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginTop: 14 }}>
                 Because we sell our 7OH exclusively for research purposes, it remains fully compliant with Canadian laws. Our commitment to adhering to legal guidelines ensures that our customers can confidently buy 7OH in Canada knowing they are purchasing from a legitimate and responsible source.
@@ -225,7 +225,7 @@ export default function ShopPage() {
             <div>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Buying Research-Grade 7OH in Canada</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                When buying 7OH in Canada, it helps to choose a supplier that documents purity batch by batch. We provide research-grade 7OH with verified purity levels, and every batch is independently tested before it reaches you — so your work stays consistent and reproducible.
+                When buying 7OH in Canada, it helps to choose a supplier that documents purity batch by batch. We provide research-grade 7OH with verified purity levels, and every batch is independently tested before it reaches you, so your work stays consistent and reproducible.
               </p>
             </div>
 
@@ -235,9 +235,9 @@ export default function ShopPage() {
                 While our 7OH product is not for human consumption, the appropriate dosage for laboratory use depends on the type of experiments being conducted and the specific protocol. Always ensure that you follow standard safety protocols when handling research chemicals, including use of protective equipment, proper ventilation, and adherence to your institution&apos;s health and safety guidelines. Key factors to consider:
               </p>
               <ul style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <li><strong style={{ color: 'var(--ink)' }}>Purity of the compound</strong> — Higher purity 7OH leads to more predictable and consistent results in experiments.</li>
-                <li><strong style={{ color: 'var(--ink)' }}>Type of research</strong> — Different study designs may require different quantities of the chemical.</li>
-                <li><strong style={{ color: 'var(--ink)' }}>Safety guidelines</strong> — Always follow your institution&apos;s handling procedures.</li>
+                <li><strong style={{ color: 'var(--ink)' }}>Purity of the compound</strong>: higher purity 7OH leads to more predictable and consistent results in experiments.</li>
+                <li><strong style={{ color: 'var(--ink)' }}>Type of research</strong>: different study designs may require different quantities of the chemical.</li>
+                <li><strong style={{ color: 'var(--ink)' }}>Safety guidelines</strong>: always follow your institution&apos;s handling procedures.</li>
               </ul>
             </div>
 

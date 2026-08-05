@@ -248,7 +248,7 @@ export default function ChatWidget() {
           {/* FORM: pre-chat capture */}
           {view === 'form' && (
             <div style={{ padding: 16, borderTop: '1px solid var(--line, #e6e6e6)', background: 'var(--card, #fff)' }}>
-              <div style={{ fontSize: 13, color: 'var(--ink-3, #777)', marginBottom: 10 }}>Tell us who you are so we can follow up — even if you leave.</div>
+              <div style={{ fontSize: 13, color: 'var(--ink-3, #777)', marginBottom: 10 }}>Tell us who you are so we can follow up, even if you leave.</div>
               <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name"
                 style={inp} />
               <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="Email"

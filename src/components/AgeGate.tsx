@@ -104,7 +104,7 @@ export default function AgeGate({ onPass }: AgeGateProps) {
           onClick={handleEnter}
           style={{ marginBottom: 14 }}
         >
-          I&apos;m 19 or older — enter
+          I&apos;m 19 or older, enter
         </button>
 
         <div>

@@ -78,7 +78,7 @@ export function escapeHtml(s: string): string {
 export function orderItemsHtml(items: { id: string; qty: number; name?: string; price?: number }[]) {
   return items.map(i => {
     const label = i.name ? `${i.name} × ${i.qty}` : `${i.id} × ${i.qty}`;
-    const price = i.price != null ? ` — $${(i.price * i.qty).toFixed(2)}` : '';
+    const price = i.price != null ? ` · $${(i.price * i.qty).toFixed(2)}` : '';
     return `<tr>
       <td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">${label}</td>
       <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111">${price}</td>

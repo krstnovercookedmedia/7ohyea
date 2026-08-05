@@ -8,7 +8,7 @@ const NOTIFY_THROTTLE_MS = 5 * 60 * 1000;
 
 // Shown automatically as the first reply unless the admin edits/disables it.
 const DEFAULT_AUTOREPLY =
-  "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
+  "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible, usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       if (to) {
         const who = (conv.name as string) || 'A visitor';
         const em = conv.email ? ` (${conv.email})` : (email ? ` (${email})` : '');
-        await sendEmail(to, `New chat message — ${who}`, emailWrapper(`
+        await sendEmail(to, `New chat message: ${who}`, emailWrapper(`
           <h2 style="margin:0 0 8px;font-size:20px;color:#111">New live-chat message</h2>
           <p style="margin:0 0 10px;color:#374151">${escapeHtml(who)}${escapeHtml(em)} wrote:</p>
           <blockquote style="margin:0 0 16px;padding:12px 16px;background:#f5f5f5;border-radius:8px;color:#111;line-height:1.5">${escapeHtml(text)}</blockquote>

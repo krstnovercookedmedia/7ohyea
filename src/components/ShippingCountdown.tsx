@@ -118,7 +118,7 @@ export default function ShippingCountdown() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
         <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#d6453d', boxShadow: '0 0 0 4px rgba(224,82,106,.2)' }} />
         <span className="mono" style={{ fontSize: 11.5, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--platinum)', fontWeight: 600 }}>
-          {state.shipsToday ? 'Order within — ships today' : `Next dispatch — order now, ships ${state.shipLabel}`}
+          {state.shipsToday ? 'Order within: ships today' : `Next dispatch: order now, ships ${state.shipLabel}`}
         </span>
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>

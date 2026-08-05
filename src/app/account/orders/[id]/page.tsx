@@ -146,7 +146,7 @@ export default function OrderDetailPage() {
           marginBottom: 24, border: '1px solid rgba(180,100,9,0.18)',
         }}>
           <p style={{ fontWeight: 700, color: 'var(--warn)', fontSize: 14, marginBottom: 10 }}>
-            Action required — send your e-Transfer
+            Action required: send your e-Transfer
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {[
