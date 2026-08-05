@@ -349,7 +349,14 @@ export default function CartPage() {
   // added once the customer is on the checkout step (province is known).
   const taxInfo = calcTax(Math.max(0, subtotal - discount - pointsDiscount) + shipping, form.province);
   const tax = step === 'checkout' ? taxInfo.amount : 0;
-  const total = subtotal + shipping - discount - pointsDiscount + tax;
+  // Shipping isn't known until there's an address to quote against, so the cart
+  // step must not fold the flat-rate guess into the total. It used to: the cart
+  // showed "Shipping (Canada) $12.00" and a total built on it, then checkout
+  // re-quoted the real carrier rate and the total jumped ($15.50 → $25.26 on a
+  // one-tablet order). Quoting a total you then increase is the version of this
+  // that costs trust, which is why tax was already withheld here.
+  const shippingCharged = step === 'checkout' ? shipping : 0;
+  const total = subtotal + shippingCharged - discount - pointsDiscount + tax;
 
   const [pointsError, setPointsError] = useState('');
   const applyPoints = () => {
@@ -963,10 +970,18 @@ export default function CartPage() {
               <span style={{ color: 'var(--ink-3)' }}>Subtotal</span>
               <span>${subtotal.toFixed(2)}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
-              <span style={{ color: 'var(--ink-3)' }}>{selectedRate ? `Shipping (${selectedRate.carrier} · ${selectedRate.service})` : 'Shipping (Canada)'}</span>
-              <span>${shipping.toFixed(2)}</span>
-            </div>
+            {step === 'checkout' ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
+                <span style={{ color: 'var(--ink-3)' }}>{selectedRate ? `Shipping (${selectedRate.carrier} · ${selectedRate.service})` : 'Shipping (Canada)'}</span>
+                <span>${shipping.toFixed(2)}</span>
+              </div>
+            ) : (
+              /* Same treatment as tax: no number until we can quote a real one. */
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
+                <span style={{ color: 'var(--ink-3)' }}>Shipping</span>
+                <span style={{ color: 'var(--ink-4)' }}>Calculated at checkout</span>
+              </div>
+            )}
             {step === 'checkout' ? (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
                 <span style={{ color: 'var(--ink-3)' }}>Tax ({form.province} · {taxInfo.label})</span>
@@ -992,7 +1007,9 @@ export default function CartPage() {
             )}
             <hr className="rule" style={{ marginBottom: 14, marginTop: 6 }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 18 }}>
-              <span>Total</span>
+              {/* Naming it plain "Total" in the cart would be a promise, since
+                  shipping and tax are both still to come. */}
+              <span>{step === 'checkout' ? 'Total' : 'Total before shipping & tax'}</span>
               <span className="display">${total.toFixed(2)} CAD</span>
             </div>
             {pointsToEarn > 0 && (
