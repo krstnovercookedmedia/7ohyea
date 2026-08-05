@@ -174,6 +174,29 @@ Mechanics:
     incomplete origin, 401, messages, silent-no-rates, currency mismatch, success,
     network error) by stubbing `fetch` — they're otherwise only reachable by
     misconfiguring a real Shippo account.
+- **The customer's chosen service is stored on the order** as `shipping_method`
+  ("Canada Post · Expedited Parcel") and shown in the admin Ship modal, with the
+  matching rate outlined and tagged CUSTOMER'S CHOICE. `validateShipping()` had
+  always derived the label and `priceOrder()` threw it away, so nothing recorded
+  what was sold: the modal asked from scratch and nothing stopped a $15 UPS label
+  being bought against an $18.85 Canada Post sale, with the shipped email then
+  naming a carrier the customer never picked.
+  - **Rates are re-quoted at ship time, not replayed** — a carrier's rate token
+    goes stale, so the customer's original quote can't be purchased later. The
+    choice is *displayed*, which is why the modal still asks.
+  - Kept separate from `orders.carrier` (what actually shipped). The gap between
+    the two is how a substitution stays visible.
+  - The client sends its choice **only as a tie-break**: price alone can't tell
+    Canada Post Expedited from Regular when both quote $18.85, so the first match
+    won and could record the wrong service and delivery estimate. It can only
+    select among rates that already matched the re-quoted price, so it can't
+    influence what's charged — pinned by a test that a $1 claim still falls back
+    to the flat rate whatever service is named with it.
+- **Label refunds:** `refundLabel()` + `orders.label_txn`. `buyLabel()` used to
+  discard Shippo's transaction id, which is the only handle `/refunds/` accepts,
+  so unused postage on a cancelled order was simply lost. Shippo refunds
+  **asynchronously**, so `queued` is reported as in-progress, not failure. A
+  scanned label can't be refunded by anyone — cancel before it ships.
 - **Which options the customer sees: `bestRateChoices()` in `src/lib/shipping.ts`**,
   called by `/api/shipping-rates`. Cheapest per carrier+service, minus any option
   beaten on both price and speed by another service **from the same carrier**, top 3.
@@ -229,6 +252,30 @@ Mechanics:
   and publishing them as review markup is review-snippet spam, which costs a whole
   site's rich results. The product page's on-page rating now also shows only real
   reviews, or "Be the first to review".
+
+## Product cards (`src/components/ProductCard.tsx`)
+- Cards carry **Add to cart** (adds 1 unit) with **View details** as a quieter link
+  beneath. Used by `/shop`, `/`, `/cities/[city]`, and the related / recently-viewed
+  rails, so a change here hits five surfaces.
+- **The card is deliberately NOT one big `<a>` any more.** It used to be, with the
+  button a `<span>` carrying `pointer-events: none` — a real `<button>` inside an
+  anchor is invalid HTML and breaks keyboard and screen-reader navigation. The
+  image and the title are now separate links and the button is their sibling.
+  Don't "simplify" it by wrapping the card in a link again.
+- Adds **one unit, never a pack**. The 10/30/60 tiers stay on the product page
+  where their prices are visible; adding a 30-pack from a card showing the
+  single-unit price is a bait and switch.
+- The button's `aria-label` names the product — "Add to cart" repeated down a grid
+  of 11 near-identical tablets says nothing about which one. The image link is
+  `aria-hidden` + `tabIndex={-1}` because the title link beside it goes to the same
+  place, and two adjacent links per product makes a screen reader announce
+  everything twice.
+- Only the local "Added ✓" flag is component state; nothing from the persisted cart
+  is read during render, so the statically prerendered pages can't hydrate
+  mismatched. **This project has no browser or DOM test setup** (vitest is
+  `environment: 'node'`, `*.test.ts` only) — the check available is that `/` and the
+  city pages prerender, and grepping `.next/server/app/index.html` for the rendered
+  button.
 
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
@@ -308,6 +355,21 @@ Mechanics:
   reservation is stranded with nothing to ever free it). **A pending order holds
   stock until it's paid or cancelled** — cancelling stale pending orders is how
   you reclaim it.
+- **Which side effects a status change implies lives in `src/lib/orderStatus.ts`
+  (`statusEffects`)**, not inline in the PATCH route, with 14 tests — every one of
+  these fails silently. Three rules, each of which was once wrong:
+  - **Cancel is a `fulfillment_status` change.** The release and the loyalty
+    reversal were originally keyed on `payment_status === 'cancelled'`, but the
+    admin panel cancels by setting *fulfillment_status* — so **cancelling released
+    nothing and reversed nothing**, and a cancelled order held its stock forever
+    with nothing that would ever free it. (Refunding worked; only cancel was dead.)
+    Both columns are honoured now, since the DB permits either.
+  - **Only on a transition.** `release_stock()` has deliberately no idempotency
+    guard, so the transition check is the *only* thing stopping a re-cancel from
+    handing back the same units twice and inventing inventory.
+  - **Stock and points move on different conditions.** Undoing a mistaken "paid"
+    (the **Not paid** button) reverses points but must NOT release stock — the
+    order is pending again and legitimately still holds its reservation.
 - `reserveStock()` **fails open**: if the RPC errors it reports `stock.reserve`
   and lets the order through. Blocking every sale over inventory bookkeeping is
   worse than a rare oversell.
@@ -489,7 +551,10 @@ are all called with the service key; none is meant to be reachable from a browse
   local codepage and mangles `Montréal`.
 
 ## Open items / notes
-- **All migrations are applied.** `2026_08_stock_reservation.sql` was applied by
+- **All migrations are applied**, including `2026_08_order_cancel.sql` and
+  `2026_08_order_shipping_method.sql` (owner ran both 2026-08-05; verified live —
+  `label_txn`, `label_refund` and `shipping_method` all present on `orders`).
+- `2026_08_stock_reservation.sql` was applied by
   the owner and verified live: over-order rejected with nothing decremented, two
   lines of the same product aggregated (6+6 > 10 fails rather than passing as two
   legal 6s), unknown id rejected, exact-remainder allowed, release restores, and
