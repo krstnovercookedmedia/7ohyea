@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { useState } from 'react';
+import { useCart } from '@/lib/cart';
 import type { Product } from '@/lib/products';
 
 interface ProductCardProps {
@@ -38,17 +40,33 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   const colors = { bg: '#ffffff', fg };
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
 
+  const addItem = useCart(s => s.addItem);
+  const [added, setAdded] = useState(false);
+
+  // Adds a single unit. Pack tiers (10/30/60) stay on the product page, where
+  // the price per tier is actually visible — silently adding a 30-pack from a
+  // card showing the single-unit price would be a bait and switch.
+  const add = () => {
+    addItem(p.id, 1, 1);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1600);
+  };
+
+  // The card is no longer one big <a>. A <button> nested inside an anchor is
+  // invalid HTML and breaks keyboard and screen-reader navigation, so the image
+  // and title are their own links and the button is a sibling.
   return (
-    <Link href={href} style={{ textDecoration: 'none', display: 'block', height: '100%' }}>
       <div className="card product-card-hover" style={{
         overflow: 'hidden',
-        cursor: 'pointer',
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
       }}>
-        {/* Product image */}
-        <div style={{
+        {/* Product image — its own link, since the card as a whole no longer is.
+            aria-hidden + tabIndex -1: the title link right below points to the
+            same place, and two adjacent links to one product make a screen reader
+            announce every product twice. */}
+        <Link href={href} aria-hidden tabIndex={-1} style={{
           aspectRatio: TILE_ASPECT,
           width: '100%',
           background: colors.bg,
@@ -97,19 +115,20 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               {p.badge}
             </span>
           )}
-        </div>
+        </Link>
 
-        {/* Info — matches liked layout: name, sale price, red "View Details" */}
+        {/* Info — name, sale price, then Add to cart with View details beneath */}
         <div style={{ padding: '18px 18px 20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
           <h3 style={{
             fontSize: 15.5,
             fontWeight: 700,
             lineHeight: 1.25,
             marginBottom: 6,
-            color: 'var(--ink)',
             fontFamily: 'var(--display)',
           }}>
-            {p.name}
+            <Link href={href} style={{ color: 'var(--ink)', textDecoration: 'none' }}>
+              {p.name}
+            </Link>
           </h3>
           <p style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.4, marginBottom: 12 }}>
             {p.sub}
@@ -135,15 +154,32 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               </span>
             </div>
 
-            <span
+            <button
+              type="button"
               className="btn btn-primary btn-block"
-              style={{ fontSize: 14, pointerEvents: 'none' }}
+              style={{ fontSize: 14 }}
+              onClick={add}
+              disabled={!inStock}
+              /* Names the product, because "Add to cart" repeated down a grid of
+                 11 tells a screen-reader user nothing about which one. */
+              aria-label={inStock ? `Add ${p.name} to cart` : `${p.name} is out of stock`}
             >
-              {inStock ? 'View Details' : 'Out of stock'}
-            </span>
+              {!inStock ? 'Out of stock' : added ? 'Added ✓' : 'Add to cart'}
+            </button>
+
+            {inStock && (
+              <Link
+                href={href}
+                style={{
+                  display: 'block', textAlign: 'center', marginTop: 8,
+                  fontSize: 12.5, color: 'var(--ink-3)', textDecoration: 'none',
+                }}
+              >
+                View details
+              </Link>
+            )}
           </div>
         </div>
       </div>
-    </Link>
   );
 }
