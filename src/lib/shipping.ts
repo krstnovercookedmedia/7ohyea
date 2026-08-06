@@ -202,6 +202,30 @@ async function shippoRates(s: Shipment): Promise<ShipRate[]> {
     });
   }
 
+  // A carrier that quoted nothing while others succeeded used to vanish without
+  // trace: the messages block below only ran when the WHOLE response was empty.
+  // So "Canada Post stopped appearing but UPS still works" had no recorded
+  // reason anywhere, which is exactly the case someone has to debug.
+  //
+  // Only messages from carriers that returned no rates are reported. UPS attaches
+  // RatedShipmentAlert to perfectly good quotes, and logging those would bury the
+  // real failures. `alert: false` — one carrier dropping out while others answer
+  // is a gap in coverage, not an outage worth an email.
+  if (rates.length > 0 && Array.isArray(d.messages) && d.messages.length) {
+    const key = (v: unknown) => String(v || '').toLowerCase().replace(/[^a-z]/g, '');
+    const quoted = new Set(rates.map(r => key(r.carrier)));
+    const failed = (d.messages as { text?: string; source?: string }[])
+      .filter(m => m.source && !quoted.has(key(m.source)))
+      .map(m => [m.source, m.text].filter(Boolean).join(': '))
+      .filter(Boolean);
+    if (failed.length) {
+      void reportError('shipping.shippo.carrier', `carrier quoted nothing: ${failed.join(' | ')}`, {
+        detail: { failed, quoted: [...quoted], to: s.to.postal },
+        alert: false,
+      });
+    }
+  }
+
   // Dropping every rate on currency grounds means the account is set up in the
   // wrong currency — worth knowing, since the symptom is just "no live rates".
   if (rates.length === 0 && wrongCurrency.size) {
