@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
-import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, type ExportScopeId } from '@/lib/orderExport';
+import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { validateUpload } from '@/lib/upload';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
 // reaches the client bundle — but the shape can't drift from what the API returns,
@@ -998,6 +998,8 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState<string | null>(null);
   const [fulfillModal, setFulfillModal] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
   const [exportScope, setExportScope] = useState<ExportScopeId>('screen');
   const [exportFrom, setExportFrom] = useState('');
@@ -1111,6 +1113,8 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     if (filter === 'unfulfilled' && !(o.payment_status === 'paid' && o.fulfillment_status === 'unfulfilled')) return false;
     if (filter === 'fulfilled' && o.fulfillment_status !== 'fulfilled') return false;
     if (q && ![o.order_number, o.name, o.email].filter(Boolean).some(v => v!.toLowerCase().includes(q))) return false;
+    // Same predicate the export uses, so "export what's on screen" stays honest.
+    if (!inDateRange(o.created_at, dateFrom, dateTo)) return false;
     return true;
   });
   const FILTERS: [typeof filter, string][] = [['all', 'All'], ['pending', 'Pending payment'], ['paid', 'Paid'], ['unfulfilled', 'Needs fulfillment'], ['fulfilled', 'Fulfilled']];
@@ -1197,6 +1201,24 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search order #, name, email…"
             style={{ flex: '1 1 220px', maxWidth: 320, padding: '9px 12px', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
           <select value={osort} onChange={e => setOsort(e.target.value as typeof osort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="old">Oldest</option><option value="high">Highest total</option><option value="low">Lowest total</option></select>
+          {/* Date range. Uses the viewer's local day, matching the table's own
+              date column — comparing against UTC would move an evening order
+              into the next day. */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--ink-3)' }}>
+            <input type="date" aria-label="Orders from date" value={dateFrom} max={dateTo || undefined}
+              onChange={e => setDateFrom(e.target.value)}
+              style={{ padding: '7px 9px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)' }} />
+            <span aria-hidden>to</span>
+            <input type="date" aria-label="Orders to date" value={dateTo} min={dateFrom || undefined}
+              onChange={e => setDateTo(e.target.value)}
+              style={{ padding: '7px 9px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)' }} />
+            {(dateFrom || dateTo) && (
+              <button onClick={() => { setDateFrom(''); setDateTo(''); }} title="Clear the date range"
+                style={{ fontSize: 12, color: 'var(--ink-3)', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 10px', cursor: 'pointer', background: 'var(--paper)' }}>
+                Clear dates
+              </button>
+            )}
+          </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {FILTERS.map(([id, lbl]) => (
               <button key={id} onClick={() => setFilter(id)} style={{
@@ -1214,7 +1236,9 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
         <div className="card" style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No orders yet.</div>
       )}
       {orders.length > 0 && visible.length === 0 && (
-        <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-3)' }}>No orders match this filter.</div>
+        <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-3)' }}>
+          No orders match{dateFrom || dateTo ? ' this filter and date range.' : ' this filter.'}
+        </div>
       )}
       {visible.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>

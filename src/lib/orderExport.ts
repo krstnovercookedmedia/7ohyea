@@ -51,6 +51,25 @@ export function localDay(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * Is this order's local day inside an inclusive [from, to] range?
+ *
+ * Shared by the Orders table filter and the export chooser so the two can never
+ * disagree about what "1-31 August" means. If they did, "export what's on
+ * screen" would quietly stop being true.
+ *
+ * An empty bound means unbounded. An unparseable date is excluded whenever a
+ * range is active, since it cannot be shown to fall inside one.
+ */
+export function inDateRange(createdAt: string, from?: string, to?: string): boolean {
+  if (!from && !to) return true;
+  const day = localDay(createdAt);
+  if (!day) return false;
+  if (from && day < from) return false;
+  if (to && day > to) return false;
+  return true;
+}
+
 export interface ExportSelection {
   scope: ExportScopeId;
   /** YYYY-MM-DD, inclusive. Empty means unbounded. */
@@ -77,17 +96,7 @@ export function selectOrdersForExport<T extends ExportableOrder>(
     ? onScreen
     : all.filter(o => scope.match!(o));
 
-  const from = sel.from || '';
-  const to = sel.to || '';
-  if (!from && !to) return base;
-
-  return base.filter(o => {
-    const day = localDay(o.created_at);
-    if (!day) return false;              // unparseable date can't be in a range
-    if (from && day < from) return false;
-    if (to && day > to) return false;    // inclusive: the 'to' day itself counts
-    return true;
-  });
+  return base.filter(o => inDateRange(o.created_at, sel.from, sel.to));
 }
 
 /** `7ohyea-orders-paid-2026-08-01_2026-08-31-2026-08-06.csv` */

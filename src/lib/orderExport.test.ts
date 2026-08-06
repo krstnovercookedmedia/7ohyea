@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { selectOrdersForExport, exportFilename, localDay, EXPORT_SCOPES } from './orderExport';
+import { selectOrdersForExport, exportFilename, localDay, inDateRange, EXPORT_SCOPES } from './orderExport';
 
 // An export that quietly includes or omits the wrong rows is worse than no
 // export: it looks authoritative and gets handed to an accountant.
@@ -109,5 +109,27 @@ describe('exportFilename', () => {
   it('uses the caller label for the on-screen scope', () => {
     expect(exportFilename({ scope: 'screen' }, '2026-08-06', 'pending-search'))
       .toBe('7ohyea-orders-pending-search-2026-08-06.csv');
+  });
+});
+
+describe('inDateRange', () => {
+  const iso = '2026-08-05T12:00:00Z';
+
+  it('is unbounded when neither end is set', () => {
+    expect(inDateRange(iso)).toBe(true);
+    expect(inDateRange('nonsense')).toBe(true);   // no range to fall outside of
+  });
+
+  it('includes both boundary days', () => {
+    expect(inDateRange(iso, '2026-08-05', '2026-08-05')).toBe(true);
+  });
+
+  it('excludes days outside the range', () => {
+    expect(inDateRange(iso, '2026-08-06')).toBe(false);
+    expect(inDateRange(iso, undefined, '2026-08-04')).toBe(false);
+  });
+
+  it('excludes an unparseable date once a range is active', () => {
+    expect(inDateRange('nonsense', '2026-01-01')).toBe(false);
   });
 });
