@@ -78,7 +78,15 @@ export function defaultParcel(itemCount = 1): Parcel {
     width: Number(process.env.SHIP_PARCEL_W || 15),
     height: Number(process.env.SHIP_PARCEL_H || 8),
     distanceUnit: 'cm',
-    weight: Math.min(maxKg, base + itemCount * perItem),
+    // Rounded to whole grams. Unrounded this is binary floating point: with the
+    // default 0.2 base and 0.05 per item, two items give 0.30000000000000004 and
+    // three give 0.35000000000000003. shippoShipmentBody() does String(weight),
+    // so all 17 digits went to the carriers, and both Canada Post and UPS reject
+    // a weight like that — the shipment came back with zero rates and the
+    // customer silently got the flat $12. One item (0.25) and four (0.4) happen
+    // to land on exact binaries, which is why it looked like an intermittent
+    // fault rather than an arithmetic one.
+    weight: Math.round(Math.min(maxKg, base + itemCount * perItem) * 1000) / 1000,
     massUnit: 'kg',
   };
 }

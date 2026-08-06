@@ -471,3 +471,33 @@ describe('validateShipping label', () => {
     expect(rateCalls(fetchMock)).toHaveLength(0);
   });
 });
+
+// ── defaultParcel weight ────────────────────────────────────────────────────
+
+describe('defaultParcel', () => {
+  it('never emits a float artefact in the weight', async () => {
+    // The bug this guards: 0.2 + 2 * 0.05 is 0.30000000000000004, String()ed
+    // straight into the carrier request, which Canada Post and UPS both reject —
+    // producing zero rates and a silent fall back to the flat $12. One and four
+    // items land on exact binaries, so it presented as intermittent.
+    const { defaultParcel } = await import('./shipping');
+    for (let n = 1; n <= 60; n++) {
+      const w = String(defaultParcel(n).weight);
+      const decimals = w.includes('.') ? w.split('.')[1].length : 0;
+      expect(decimals, `items=${n} weight=${w}`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('rounds to the gram rather than changing the estimate', async () => {
+    const { defaultParcel } = await import('./shipping');
+    expect(defaultParcel(1).weight).toBe(0.25);
+    expect(defaultParcel(2).weight).toBe(0.3);
+    expect(defaultParcel(3).weight).toBe(0.35);
+    expect(defaultParcel(10).weight).toBe(0.7);
+  });
+
+  it('still caps at the maximum parcel weight', async () => {
+    const { defaultParcel } = await import('./shipping');
+    expect(defaultParcel(100000).weight).toBe(30);
+  });
+});
