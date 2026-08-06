@@ -1278,14 +1278,14 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       )}
       {visible.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 980 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.85fr 1.4fr 0.7fr 0.6fr 0.75fr 0.9fr 0.85fr 0.95fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-              <span>Order</span><span>Date</span><span>Customer</span><span style={{ textAlign: 'right' }}>Total</span><span style={{ textAlign: 'right' }}>Shipping</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
+          <div style={{ minWidth: 1240 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 1.35fr 0.85fr 0.8fr 0.55fr 0.75fr 0.7fr 0.85fr 0.8fr 0.9fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Order</span><span>Date</span><span>Customer</span><span style={{ textAlign: 'right' }}>Order amount</span><span style={{ textAlign: 'right' }}>Shipping</span><span style={{ textAlign: 'right' }}>Tax</span><span style={{ textAlign: 'right' }}>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
             </div>
             {sorted.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
-                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.85fr 1.4fr 0.7fr 0.6fr 0.75fr 0.9fr 0.85fr 0.95fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 1.35fr 0.85fr 0.8fr 0.55fr 0.75fr 0.7fr 0.85fr 0.8fr 0.9fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
                   <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
                   <div style={{ minWidth: 0 }}>
@@ -1297,18 +1297,20 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       and paints over the Method column instead of truncating — the
                       exact overflow trap CLAUDE.md records for these admin rows, and
                       invisible to a page-level overflow check because the card clips it. */}
-                  {/* Total and Shipping are separate columns rather than one cell
-                      with a sub-line. Stacked, "$21.30 / ship $15.35" never said
-                      whether the shipping was already counted or still to be added;
-                      a column header answers that without any wording at all.
-                      Shipping is INSIDE the total — the tooltip spells the sum out. */}
+                  {/* The money reads left to right as a sum: order amount + shipping
+                      + tax = total. Tax gets its own column even though it wasn't
+                      asked for, because without it the three columns visibly fail to
+                      add up ($3.50 + $15.35 next to $21.30 looks like a bug), which
+                      is the confusion this layout exists to remove. */}
+                  <MoneyCell v={o.subtotal} />
+                  <MoneyCell v={o.shipping} />
+                  <MoneyCell v={o.tax} />
                   <span className="display" style={{ fontWeight: 700, textAlign: 'right', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                    title={`Products $${Number(o.subtotal ?? 0).toFixed(2)} + shipping $${Number(o.shipping ?? 0).toFixed(2)} + tax $${Number(o.tax ?? 0).toFixed(2)} = $${Number(o.total).toFixed(2)}`}>
+                    title={orderSumLabel(o)}>
                     ${o.total.toFixed(2)}
-                  </span>
-                  <span style={{ textAlign: 'right', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12.5, color: Number(o.shipping) > 0 ? 'var(--ink-2)' : 'var(--ink-4)' }}
-                    title={Number(o.shipping) > 0 ? 'Shipping charged, already included in the total' : 'No shipping charged'}>
-                    {Number(o.shipping) > 0 ? `$${Number(o.shipping).toFixed(2)}` : '—'}
+                    {/* A discount breaks the visible sum, so it is flagged rather than
+                        left looking like an arithmetic error. */}
+                    {reduced(o) > 0 && <span style={{ color: 'var(--forest)', fontWeight: 700 }}>*</span>}
                   </span>
                   <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{o.payment_method}</span>
                   <span
@@ -1897,6 +1899,35 @@ const CONTENT_LABELS: Record<string, string> = {
 
 /** Shippo returns 201 for a shipment POST, so "success" is any 2xx, not just 200. */
 function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; }
+
+/** One right-aligned money cell, contained so it can't bleed into its neighbour. */
+function MoneyCell({ v }: { v?: number | null }) {
+  const n = Number(v);
+  const has = Number.isFinite(n) && n !== 0;
+  return (
+    <span style={{
+      textAlign: 'right', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap', fontSize: 12.5, color: has ? 'var(--ink-2)' : 'var(--ink-4)',
+    }}>
+      {has ? `$${n.toFixed(2)}` : '—'}
+    </span>
+  );
+}
+
+/** Coupon + loyalty taken off this order, as a positive number. */
+function reduced(o: { discount_amount?: number; points_discount?: number | null }) {
+  return (Number(o.discount_amount) || 0) + (Number(o.points_discount) || 0);
+}
+
+/** The row's arithmetic in words, for the Total tooltip. */
+function orderSumLabel(o: {
+  subtotal?: number; shipping?: number; tax?: number; total: number;
+  discount_amount?: number; points_discount?: number | null;
+}) {
+  const m = (v?: number | null) => `$${(Number(v) || 0).toFixed(2)}`;
+  const less = reduced(o) > 0 ? ` − discounts ${m(reduced(o))}` : '';
+  return `Order amount ${m(o.subtotal)} + shipping ${m(o.shipping)} + tax ${m(o.tax)}${less} = ${m(o.total)}`;
+}
 
 function ShipRow({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
   return (
