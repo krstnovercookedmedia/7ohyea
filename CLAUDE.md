@@ -559,6 +559,29 @@ are all called with the service key; none is meant to be reachable from a browse
 - Output starts with `CSV_BOM`. Without it Excel on Windows reads UTF-8 as the
   local codepage and mangles `Montréal`.
 
+## Page ↔ audience doubt mapping
+Every public page should resolve one of six doubts drawn from the five personas
+(chronic pain, daily users, harm reduction, enthusiasts, first-timers). Owner
+pages: **1 label accuracy** → `/shop` + `/product`; **2 safety / overdoing it** →
+`/learn`; **3 where to start** → `/learn` + blog; **4 legality** → `/legality`;
+**5 delivery & discretion** → `/shipping`, `/contact`, checkout; **6 can I rely on
+this supply** → `/about`.
+- `/legality` exists purely to own doubt 4 — it was previously answered only
+  inside a city-page FAQ and shop body copy. **Every legal statement on it is
+  wording reused from elsewhere on the site.** Don't add new legal claims there,
+  and don't restore "fully compliant with Canadian laws" to `/shop` — that was
+  removed as a firmer assurance than the site can give.
+- `/learn` §03 Tolerance covers the daily/chronic-pain doubt that the six
+  responsible-use principles never touch. Deliberately written as mechanism and
+  what's reported, **not as a dosing protocol** — the page is framed for
+  laboratory use, and the blog is where frank consumption guidance lives.
+- ⚠ **`/about` is the one unowned doubt (6) and is deliberately still thin.**
+  Writing it needs facts nobody has confirmed: how long 7OHYEA has operated, who
+  is behind it, what the Nanaimo facility actually is, and where the material is
+  sourced. The owner is verifying these with the client. **Do not invent them** —
+  a supply-reliability page built on guesses is the worst possible place to be
+  caught out.
+
 ## Open items / notes
 - **All migrations are applied**, including `2026_08_order_cancel.sql` and
   `2026_08_order_shipping_method.sql` (owner ran both 2026-08-05; verified live —
