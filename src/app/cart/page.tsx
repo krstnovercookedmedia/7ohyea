@@ -9,6 +9,7 @@ import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { calcTax } from '@/lib/tax';
 import { isCanadianPostal } from '@/lib/postal';
+import DiscreetPackaging from '@/components/DiscreetPackaging';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 
@@ -761,6 +762,12 @@ export default function CartPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Sits after the address and before payment: the point where
+                    "will anyone be able to tell what this is" actually occurs to
+                    someone, and answerable at a glance rather than by reading the
+                    shipping FAQ. */}
+                <DiscreetPackaging />
 
                 {/* Shipping method — live carrier rates once enough of the
                     address is entered; silently absent otherwise (flat-rate
