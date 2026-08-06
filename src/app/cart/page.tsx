@@ -164,6 +164,10 @@ export default function CartPage() {
   const [liveRates, setLiveRates] = useState<LiveRate[]>([]);
   const [selectedRateKey, setSelectedRateKey] = useState('');
   const [ratesLoading, setRatesLoading] = useState(false);
+  // Distinguishes "not asked yet" from "asked and got nothing". Without it an
+  // empty rate list silently becomes the flat $12 — which is below the real
+  // carrier cost, so every such order quietly loses margin with no signal.
+  const [ratesUnavailable, setRatesUnavailable] = useState(false);
 
   const [form, setForm] = useState<OrderForm>({
     name: '', email: '', address: '', city: '', province: 'BC', postal: '',
@@ -276,13 +280,13 @@ export default function CartPage() {
   // silently stays empty and the flat $12 rate below keeps being used, so
   // checkout is never blocked on it.
   useEffect(() => {
-    if (step !== 'checkout' || items.length === 0) { setLiveRates([]); setSelectedRateKey(''); return; }
+    if (step !== 'checkout' || items.length === 0) { setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); return; }
     const postal = form.postal.trim();
     // Was `postal.length < 6`, which "L2H 2M" passes while still being half
     // typed — so every keystroke past the sixth character fired a real Shippo
     // request that both carriers rejected, and each one logged a
     // `shipping.shippo.norates` row as though Shippo were misconfigured.
-    if (!isCanadianPostal(postal) || !form.province) { setLiveRates([]); setSelectedRateKey(''); return; }
+    if (!isCanadianPostal(postal) || !form.province) { setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); return; }
     const t = setTimeout(async () => {
       setRatesLoading(true);
       try {
@@ -298,8 +302,9 @@ export default function CartPage() {
         const rates: LiveRate[] = d.rates || [];
         setLiveRates(rates);
         setSelectedRateKey(rates[0] ? `${rates[0].provider}:${rates[0].id}` : '');
+        setRatesUnavailable(rates.length === 0);
       } catch {
-        setLiveRates([]); setSelectedRateKey('');
+        setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(true);
       }
       setRatesLoading(false);
     }, 900);
@@ -763,6 +768,13 @@ export default function CartPage() {
                 {ratesLoading && liveRates.length === 0 && (
                   <div className="card" style={{ padding: '16px 28px', fontSize: 13.5, color: 'var(--ink-3)' }}>
                     Getting live shipping rates…
+                  </div>
+                )}
+                {ratesUnavailable && !ratesLoading && (
+                  <div className="card" style={{ padding: '14px 28px', fontSize: 13, color: 'var(--ink-2)', borderLeft: '3px solid var(--warn)' }}>
+                    We couldn&apos;t get live carrier rates for this address just now, so a
+                    flat $12 shipping rate applies. Double-check the postal code and province
+                    if that looks wrong.
                   </div>
                 )}
                 {liveRates.length > 0 && (
