@@ -22,6 +22,22 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ reviews: data ?? [] });
     }
 
+    // Every approved review across all products, for /reviews. Same approved-only
+    // gate as the per-product list; owner replies come along so the page can show
+    // the store's answers, which are half the reason a reviews page is worth
+    // reading at all.
+    if (req.nextUrl.searchParams.get('all') === 'true') {
+      const ALL = 'id, product_id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at';
+      const r = await supabase
+        .from('reviews')
+        .select(ALL)
+        .eq('approved', true)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (r.error) return NextResponse.json({ reviews: [] });
+      return NextResponse.json({ reviews: r.data ?? [] });
+    }
+
     if (!productId) return NextResponse.json({ error: 'product_id required' }, { status: 400 });
 
     // Try the full field set (Verified / helpful / owner reply). If those

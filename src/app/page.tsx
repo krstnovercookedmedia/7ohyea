@@ -52,11 +52,12 @@ const MARQUEE = [
   'Adults 19+ only',
 ];
 
-const FALLBACK_TESTIMONIALS = [
-  { q: "Batch numbers match the COA every time. That's all I ask for.", name: 'T.M.', role: 'Verified customer, BC' },
-  { q: "The 30 mg tablets give consistent results every time. Domestic shipping is a bonus.", name: 'J.K.', role: 'Verified customer, Ontario' },
-  { q: "Finally a Canadian source that publishes real lab data. Straightforward and no hype.", name: 'A.R.', role: 'Verified customer, Alberta' },
-];
+// No fabricated testimonials. Three invented quotes used to sit here, shown
+// under "Verified customer, BC" whenever fewer than two featured reviews
+// existed — which was always, since there are barely any real ones yet. That is
+// the same integrity problem as the seeded aggregateRating removed earlier, and
+// worse for being words put in a customer's mouth. The section now renders only
+// when real approved reviews exist, and shows nothing when they don't.
 
 function MarqueeBanner() {
   // Duplicated content lets the -50% keyframe loop seamlessly.
@@ -178,7 +179,7 @@ export default function HomePage() {
   const [eyebrow, setEyebrow] = useState('Research-grade · made & shipped in British Columbia');
   const [headline, setHeadline] = useState('7OH tablets for\nclinical research.');
   const [subtext, setSubtext] = useState('Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.');
-  const [testimonials, setTestimonials] = useState(FALLBACK_TESTIMONIALS);
+  const [testimonials, setTestimonials] = useState<{ q: string; name: string; role: string }[]>([]);
 
   useEffect(() => {
     fetch('/api/content').then(r => r.json()).then(d => {
@@ -192,7 +193,7 @@ export default function HomePage() {
     fetch('/api/reviews?featured=true&limit=3')
       .then(r => r.json())
       .then(d => {
-        if (d.reviews?.length >= 2) {
+        if (d.reviews?.length) {
           setTestimonials(d.reviews.map((r: { comment: string; name: string; role?: string }) => ({ q: r.comment, name: r.name, role: r.role || '' })));
         }
       })
@@ -371,7 +372,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* TESTIMONIALS — reviews shown alongside the products */}
+      {/* TESTIMONIALS — real approved reviews only; the whole section disappears
+          when there are none, rather than falling back to invented quotes. An
+          empty space is honest; a fabricated one is not. */}
+      {testimonials.length > 0 && (
       <section className="wrap" style={{ padding: '46px 32px 0' }}>
         <AnimateIn>
           <span className="eyebrow" style={{ marginBottom: 12 }}>What customers say</span>
@@ -396,6 +400,7 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* FAQs live at the very bottom per IA brief */}
       <HomeFaq />

@@ -140,6 +140,7 @@ export default function Footer() {
               {[
                 { href: '/learn', label: 'Handling & purity' },
                 { href: '/legality', label: 'Is 7OH legal?' },
+                { href: '/reviews', label: 'Customer reviews' },
                 { href: '/learn#sec-faq', label: 'Legal status' },
                 { href: '/blog', label: 'Blog' },
                 { href: '/about', label: 'About us' },
