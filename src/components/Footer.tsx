@@ -139,6 +139,7 @@ export default function Footer() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
                 { href: '/learn', label: 'Handling & purity' },
+                { href: '/legality', label: 'Is 7OH legal?' },
                 { href: '/learn#sec-faq', label: 'Legal status' },
                 { href: '/blog', label: 'Blog' },
                 { href: '/about', label: 'About us' },

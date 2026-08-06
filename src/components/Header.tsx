@@ -15,6 +15,7 @@ const NAV_LINKS = [
 ];
 
 const MORE_LINKS = [
+  { href: '/legality', label: 'Is 7OH legal?' },
   { href: '/wholesale', label: 'Wholesale' },
   { href: '/shipping', label: 'Shipping & returns' },
   { href: '/partner', label: 'Partner program' },
