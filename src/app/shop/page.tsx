@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonProductCard } from '@/components/Skeleton';
@@ -199,9 +200,14 @@ export default function ShopPage() {
             </div>
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Research-Grade 7OH for Laboratory Use Only</h3>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>How you know it is what the label says</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                When sourcing 7OH for research, it helps to work with a supplier that documents every batch. Our 7OH for sale in Canada is research-grade and intended for laboratory testing only. Each batch is independently tested for purity before it ships. This product is not for human consumption.
+                Every batch is tested by an independent ISO 17025-accredited lab before it ships, and the
+                certificate of analysis is linked from each product page. The batch number on the
+                certificate matches the batch number on what arrives, so the document you read is the
+                material you receive rather than a sample from some earlier run. The report states the
+                measured alkaloid content per tablet, heavy-metal limits, and a microbial screen. This
+                product is not for human consumption.
               </p>
             </div>
 
@@ -215,17 +221,15 @@ export default function ShopPage() {
             <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-lg)', padding: '28px 32px', border: '1px solid var(--line)' }}>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14, color: 'var(--forest-deep)' }}>Is 7OH Legal in Canada?</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                In Canada, 7-hydroxymitragynine is not listed as a controlled substance under the Controlled Drugs and Substances Act (CDSA). This means it is not illegal to purchase or possess 7OH for research purposes. However, 7OH is not approved for human consumption and should only be used in laboratory settings by qualified professionals. Legality may vary by province and laws surrounding research chemicals can change over time, so always stay updated with local regulations.
+                In Canada, 7-hydroxymitragynine is not listed as a controlled substance under the
+                Controlled Drugs and Substances Act (CDSA), so it is not illegal to purchase or possess
+                for research purposes. It is not approved for human consumption. Provincial laws vary
+                and can change, so confirm the rules where you are.
               </p>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginTop: 14 }}>
-                Because we sell our 7OH exclusively for research purposes, it remains fully compliant with Canadian laws. Our commitment to adhering to legal guidelines ensures that our customers can confidently buy 7OH in Canada knowing they are purchasing from a legitimate and responsible source.
-              </p>
-            </div>
-
-            <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Buying Research-Grade 7OH in Canada</h3>
-              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                When buying 7OH in Canada, it helps to choose a supplier that documents purity batch by batch. We provide research-grade 7OH with verified purity levels, and every batch is independently tested before it reaches you, so your work stays consistent and reproducible.
+                <Link href="/legality" style={{ color: 'var(--forest-deep)', fontWeight: 600 }}>
+                  Read the full answer, including what research-use-only means for your order →
+                </Link>
               </p>
             </div>
 

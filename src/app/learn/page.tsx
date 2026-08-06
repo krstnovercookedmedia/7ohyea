@@ -8,6 +8,7 @@ import { EDU, FAQ } from '@/lib/products';
 const SECTIONS = [
   { id: 'dosing', label: 'Handling' },
   { id: 'rules', label: 'Responsible use' },
+  { id: 'tolerance', label: 'Tolerance' },
   { id: 'alkaloids', label: "What's inside" },
   { id: 'labs', label: 'Lab results' },
   { id: 'faq', label: 'FAQ' },
@@ -131,11 +132,71 @@ export default function LearnPage() {
           </div>
         </section>
 
+        {/* TOLERANCE — the doubt daily and long-term users actually have, and the
+            one the six principles above never touch. It was covered only in a
+            blog article, which is the wrong place for the people most affected:
+            they are not browsing posts, they are deciding whether this is
+            sustainable. Stated in the same register the article uses — mechanism
+            and what is reported — rather than as a dosing protocol, which this
+            page has no business issuing. */}
+        <section id="sec-tolerance" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
+          <AnimateIn>
+            <div style={{ marginBottom: 36 }}>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>03 · Tolerance</span>
+              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                It builds, and it is predictable.
+              </h2>
+            </div>
+          </AnimateIn>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0 56px' }}>
+            {[
+              {
+                t: 'Why it happens',
+                d: '7-hydroxymitragynine acts primarily at mu-opioid receptors. Repeated activation makes those receptors less responsive, so the same amount produces less effect over time. That is ordinary receptor adaptation, not a fault in the material or a failure of willpower.',
+              },
+              {
+                t: 'Daily use accelerates it',
+                d: 'The pattern reported most often is escalation: what worked a fortnight ago stops working, so the amount goes up, and the baseline shifts again. Frequency drives this more than quantity does.',
+              },
+              {
+                t: 'Rest days are the reset',
+                d: 'A day without the compound lets receptor sensitivity recover. People who keep gaps in their schedule report needing less overall than people who do not.',
+              },
+              {
+                t: 'Needing more is the signal',
+                d: 'A rising requirement for the same result is tolerance showing itself. It is a reason to add rest days rather than to increase the amount.',
+              },
+            ].map((r, i) => (
+              <div key={i} style={{
+                padding: '28px 0',
+                borderTop: '1px solid var(--line)',
+                display: 'grid', gridTemplateColumns: '40px 1fr', gap: 20, alignItems: 'start',
+              }}>
+                <span className="display" style={{ fontSize: 40, fontWeight: 800, lineHeight: 0.9, color: 'var(--line)', letterSpacing: '-0.04em' }}>
+                  {String(i + 1)}
+                </span>
+                <div>
+                  <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 6px' }}>{r.t}</h3>
+                  <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.6, margin: 0 }}>{r.d}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p style={{ fontSize: 14.5, color: 'var(--ink-2)', lineHeight: 1.7, marginTop: 28 }}>
+            Longer read:{' '}
+            <Link href="/blog/tolerance" style={{ color: 'var(--forest)', fontWeight: 600 }}>
+              how tolerance builds, and what rest days actually do
+            </Link>
+            . If discomfort on days off is the reason a gap feels impossible, that is worth
+            raising with a doctor rather than managing by adjusting the amount.
+          </p>
+        </section>
+
         {/* ALKALOIDS */}
         <section id="sec-alkaloids" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>03 · What&apos;s inside</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · What&apos;s inside</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 What&apos;s in our catalog.
               </h2>
@@ -167,7 +228,7 @@ export default function LearnPage() {
         <section id="sec-labs" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · Lab results</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>05 · Lab results</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 Every batch, on the record.
               </h2>
@@ -229,7 +290,7 @@ export default function LearnPage() {
         <section id="sec-faq" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>05 · FAQ</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>06 · FAQ</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 Honest answers.
               </h2>
