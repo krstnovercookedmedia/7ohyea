@@ -1022,6 +1022,10 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [ratesLoaded, setRatesLoaded] = useState(false);
   const [buyingRate, setBuyingRate] = useState<string | null>(null);
   const [buyError, setBuyError] = useState('');
+  // The customer already picked and paid for a service, so the alternatives
+  // start collapsed — a menu of four Buy buttons invites shipping something
+  // other than what was sold.
+  const [showAllRates, setShowAllRates] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled'>('all');
   const [osort, setOsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
@@ -1079,7 +1083,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
 
   const openFulfill = (id: string) => {
     setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post');
-    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null);
+    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null); setShowAllRates(false);
   };
 
   const fetchRates = async () => {
@@ -1465,10 +1469,35 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
               {ratesError && <p style={{ fontSize: 13, color: 'var(--warn)', marginBottom: 8 }}>{ratesError}</p>}
               {ratesLoaded && !ratesLoading && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {shipRates.map(r => {
-                    // Mark the one the customer actually bought, so the default
-                    // action is "ship what they paid for" rather than "whichever
-                    // row your eye lands on first".
+                  {(() => {
+                    // The customer already chose and paid for a service. Showing four
+                    // equal Buy buttons turns a settled decision back into a choice,
+                    // and the wrong click ships something other than what was sold —
+                    // at a different price and a different delivery estimate.
+                    // So: their service alone, with the rest behind a disclosure.
+                    const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
+                    const match = chose ? shipRates.find(r => `${r.carrier} · ${r.service}` === chose) : undefined;
+                    if (!chose || showAllRates) return null;
+                    if (!match) {
+                      return (
+                        <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: 0 }}>
+                          <strong>{chose}</strong> isn&apos;t being quoted right now, so it can&apos;t be
+                          bought. Pick the closest alternative below, or mark it shipped by hand.
+                        </p>
+                      );
+                    }
+                    return null;
+                  })()}
+                  {shipRates
+                    .filter(r => {
+                      const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
+                      const match = chose ? shipRates.some(x => `${x.carrier} · ${x.service}` === chose) : false;
+                      // Only collapse when there IS a match to collapse down to,
+                      // otherwise the admin is left with no way to ship at all.
+                      if (!chose || !match || showAllRates) return true;
+                      return `${r.carrier} · ${r.service}` === chose;
+                    })
+                    .map(r => {
                     const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
                     const isChoice = !!chose && `${r.carrier} · ${r.service}` === chose;
                     return (
@@ -1491,6 +1520,23 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     </div>
                     );
                   })}
+                  {(() => {
+                    const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
+                    const match = chose ? shipRates.some(r => `${r.carrier} · ${r.service}` === chose) : false;
+                    const others = shipRates.length - 1;
+                    if (!chose || !match || others < 1) return null;
+                    return (
+                      <button className="btn btn-ghost btn-sm" onClick={() => setShowAllRates(v => !v)} style={{ fontSize: 12 }}>
+                        {showAllRates ? 'Show only what the customer paid for' : `Ship a different service (${others} other${others === 1 ? '' : 's'})`}
+                      </button>
+                    );
+                  })()}
+                  {showAllRates && (
+                    <p style={{ fontSize: 11.5, color: 'var(--ink-3)', margin: 0 }}>
+                      Buying a different service still charges the customer what they already
+                      paid; any difference is yours.
+                    </p>
+                  )}
                   {buyError && <p style={{ fontSize: 13, color: 'var(--warn)' }}>{buyError}</p>}
                   <button className="btn btn-ghost btn-sm" onClick={fetchRates}>Refresh rates</button>
                 </div>
