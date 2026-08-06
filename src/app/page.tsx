@@ -38,7 +38,7 @@ const HERO_SLIDES_MOBILE = [
 const REASSURANCE = [
   { k: 'Third-party lab tested', v: 'Independently verified for purity and alkaloid content before it ships' },
   { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets, consistent and clearly labelled' },
-  { k: 'No waitlist. No prescription.', v: 'Order privately online, shipped discreetly from BC\'s West Coast. Arrives fast, anywhere in Canada' },
+  { k: 'Discreet, start to finish', v: 'Plain unmarked packaging, and card statements read “Ember Peaks Inc.” — never 7OHYEA' },
   { k: 'Research use only', v: 'Supplied for analytical and laboratory work. Not intended for human consumption' },
 ];
 
@@ -48,6 +48,7 @@ const MARQUEE = [
   'Certificate of analysis available',
   'Calibrated 15 / 30 / 50 mg',
   'Shipped discreetly from BC',
+  'Card statement reads “Ember Peaks Inc.”',
   'Adults 19+ only',
 ];
 
@@ -300,6 +301,51 @@ export default function HomePage() {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* HOW IT'S MADE — leads the page, straight after the hero.
+          Deliberately conservative wording. Everything here is a claim the site
+          already makes elsewhere (BC production, fixed calibrated strengths,
+          independent per-batch testing, batch numbers matching the certificate).
+          What it must NOT say, and does not: "GMP", "pharmaceutical grade",
+          "Health Canada approved", or anything therapeutic. Those are either
+          certifications nobody has produced or claims that turn a research-use
+          product into a regulated medical one. */}
+      <section className="wrap" style={{ padding: '64px 32px 8px' }}>
+        <AnimateIn>
+          <div style={{ marginBottom: 30 }}>
+            <span className="eyebrow" style={{ marginBottom: 12 }}>How it&apos;s made</span>
+            <h2 className="display" style={{ fontSize: 32, marginBottom: 12 }}>
+              Formulated and pressed in British Columbia.
+            </h2>
+            <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--ink-2)', maxWidth: 640 }}>
+              Every tablet is made to a fixed formulation at our facility in BC, then checked against
+              it by an independent lab before any of it ships. Nothing is repackaged from an unknown
+              source, and nothing goes out untested.
+            </p>
+          </div>
+        </AnimateIn>
+        <div className="grid-reassurance" style={{ borderTop: '1px solid var(--line)' }}>
+          {[
+            { k: 'One formulation per strength',
+              v: 'The 15, 30 and 50 mg tablets are pressed to set recipes rather than mixed to order, so a repeat purchase matches the last one.' },
+            { k: 'Made here, not imported',
+              v: 'Production and dispatch both happen in British Columbia. No border crossing, no third-party repackaging in between.' },
+            { k: 'Every batch tested before it ships',
+              v: 'An independent ISO 17025-accredited lab measures alkaloid content, heavy metals and microbials on each batch.' },
+            { k: 'The paperwork matches the tablet',
+              v: 'The batch number on the certificate of analysis is the batch number on what arrives, so the report describes your material.' },
+          ].map((r, i) => (
+            <div key={i} style={{ padding: '20px 22px 20px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{r.k}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.45 }}>{r.v}</div>
+            </div>
+          ))}
+        </div>
+        <p style={{ fontSize: 12.5, color: 'var(--ink-4)', marginTop: 16, lineHeight: 1.6 }}>
+          Supplied for analytical and laboratory work. Not approved for human consumption, and not a
+          drug, supplement or medical device.
+        </p>
       </section>
 
       {/* BUY IT AGAIN — only renders for signed-in customers with past orders */}
