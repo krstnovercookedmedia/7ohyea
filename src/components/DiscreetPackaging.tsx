@@ -3,6 +3,10 @@
 /**
  * A small illustration of the mailer an order arrives in.
  *
+ * Rendered at the top of the order summary, so it is visible on both layouts
+ * without a second placement: the summary is a sticky sidebar on desktop and
+ * stacks above the form on mobile.
+ *
  * The site already tells people orders ship "in plain, unmarked packaging with
  * no product information visible on the exterior", but that is a sentence in a
  * FAQ most buyers never open. At checkout — the moment the worry actually
@@ -16,15 +20,17 @@
  */
 export default function DiscreetPackaging() {
   return (
+    // No `card` class: this sits INSIDE the order-summary card, and a bordered
+    // box within a bordered box reads as a mistake. A tinted panel instead.
     <div
-      className="card"
       style={{
-        display: 'flex', alignItems: 'center', gap: 16,
-        padding: '14px 20px', marginBottom: 16,
+        display: 'flex', alignItems: 'center', gap: 14,
+        padding: '12px 14px', marginBottom: 18,
+        background: 'var(--paper-2)', borderRadius: 'var(--r-sm)',
       }}
     >
       <svg
-        width="64" height="52" viewBox="0 0 64 52" fill="none"
+        width="52" height="42" viewBox="0 0 64 52" fill="none"
         role="img"
         aria-label="A plain black mailing box with no labels or branding on the outside"
         style={{ flexShrink: 0 }}

@@ -763,12 +763,6 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                {/* Sits after the address and before payment: the point where
-                    "will anyone be able to tell what this is" actually occurs to
-                    someone, and answerable at a glance rather than by reading the
-                    shipping FAQ. */}
-                <DiscreetPackaging />
-
                 {/* Shipping method — live carrier rates once enough of the
                     address is entered; silently absent otherwise (flat-rate
                     fallback keeps working, see the `shipping` calc above). */}
@@ -906,6 +900,11 @@ export default function CartPage() {
 
           {/* Order summary */}
           <div className={`card cart-summary-card${step === 'checkout' ? ' cart-summary-top' : ''}`} style={{ padding: 24, position: 'sticky', top: 88, alignSelf: 'start' }}>
+            {/* Above the summary heading, so it's the first thing read in the
+                panel that holds the money — and it lands in the same place on
+                both layouts, the summary being a sticky sidebar on desktop and
+                stacked above the form on mobile. */}
+            <DiscreetPackaging />
             <h2 style={{ fontSize: 11, fontWeight: 700, marginBottom: 18, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em', fontFamily: 'var(--mono)' }}>Order summary</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 18 }}>
               {cartProducts.map(({ id, qty, pack, product }) => product && (
