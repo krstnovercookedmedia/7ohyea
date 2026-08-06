@@ -126,6 +126,15 @@ Mechanics:
   charge as CAD and undercharge on every order. Non-matching rates are dropped
   (preferring `amount_local` when it's in our currency); if that empties the list
   it reports `shipping.shippo.currency` rather than looking like "no rates".
+- **The parcel weight MUST stay rounded** (`Math.round(kg * 1000) / 1000` in
+  `defaultParcel`). It is `base + items × perItem`, and in binary floating point
+  `0.2 + 2 × 0.05` is `0.30000000000000004`; `shippoShipmentBody` does
+  `String(weight)`, so all 17 digits went to the carriers. Canada Post and UPS
+  both reject a weight like that, the shipment returned **zero rates**, and the
+  customer silently got the flat $12 — under cost on every one of those orders.
+  1 item (0.25) and 4 (0.4) land on exact binaries and worked, so it presented as
+  intermittent and got blamed on being signed in. 2 and 3 items were the broken
+  ones. Guarded by a test walking counts 1–60 asserting ≤3 decimals.
 - **Parcel weight is an estimate**, `SHIP_PARCEL_BASE_KG + items × SHIP_PARCEL_PER_ITEM_KG`,
   capped at `SHIP_PARCEL_MAX_KG` (30). It used to cap at 2 kg, which silently
   under-declared every large order (100 tablets → 5.2 kg quoted as 2 kg) — and
