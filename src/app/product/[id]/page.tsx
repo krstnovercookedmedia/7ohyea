@@ -320,7 +320,7 @@ export default function ProductPage() {
               {hasPacks && (
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Choose your pack</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(74px, 1fr))', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(62px, 1fr))', gap: 6 }}>
                     {PACK_TIERS.map(t => {
                       const total = packPrice(p.price, t.qty);
                       const per = total / t.qty;
@@ -329,17 +329,17 @@ export default function ProductPage() {
                       return (
                         <button key={t.qty} onClick={() => setPack(t.qty)} type="button"
                           style={{
-                            position: 'relative', textAlign: 'center', padding: '13px 6px 10px',
+                            position: 'relative', textAlign: 'center', padding: '11px 4px 8px', minWidth: 0,
                             borderRadius: 'var(--r)', cursor: 'pointer', background: active ? 'var(--sage-tint)' : 'var(--card)',
                             border: active ? '2px solid var(--forest)' : '1px solid var(--line)',
                             transition: 'border-color .15s, background .15s',
                           }}>
                           {save > 0 && (
-                            <span style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', background: 'var(--forest)', color: '#fff', fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 99, whiteSpace: 'nowrap' }}>save {save}%</span>
+                            <span style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', background: 'var(--forest)', color: '#fff', fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 99, whiteSpace: 'nowrap' }}>save {save}%</span>
                           )}
-                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{t.qty === 1 ? 'Single' : `${t.qty}-pack`}</div>
-                          <div className="display" style={{ fontSize: 16, fontWeight: 700, color: active ? 'var(--forest)' : 'var(--ink)', marginTop: 3 }}>${total.toFixed(2)}</div>
-                          <div style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 1 }}>${per.toFixed(2)}/ea</div>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{t.qty === 1 ? 'Single' : `${t.qty}-pack`}</div>
+                          <div className="display" style={{ fontSize: 14.5, fontWeight: 700, color: active ? 'var(--forest)' : 'var(--ink)', marginTop: 2, whiteSpace: 'nowrap' }}>${total.toFixed(2)}</div>
+                          <div style={{ fontSize: 9.5, color: 'var(--ink-4)', marginTop: 1, whiteSpace: 'nowrap' }}>${per.toFixed(2)}/ea</div>
                         </button>
                       );
                     })}
@@ -386,7 +386,9 @@ export default function ProductPage() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12.5, color: 'var(--ink-3)' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-                Flat $12 shipping to any Canadian address
+                {/* Was "Flat $12", which stopped being true when live carrier rates
+                    went on: a Niagara Falls order quotes $15.35. */}
+                Shipping calculated at checkout · anywhere in Canada
               </div>
               {loyalty.on && Math.floor(unitTotal * qty * loyalty.earnRate) > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12.5, color: 'var(--forest)', fontWeight: 600 }}>
