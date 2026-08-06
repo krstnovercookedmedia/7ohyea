@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SITE } from '@/config/site';
 
 const SHIPPING_OPTIONS = [
   { t: 'Standard', d: 'Canada-wide · 2–4 business days', p: 'Calculated at checkout' },
@@ -8,15 +9,33 @@ const SHIPPING_OPTIONS = [
 
 const SHIPPING_FAQS = [
   { q: 'Where do you ship from and to?', a: 'All orders are processed and shipped domestically from British Columbia, within Canada. Domestic fulfillment keeps delivery fast and avoids border fees and USD exchange.' },
-  { q: 'How is my order packaged?', a: 'Materials are packaged discreetly and labelled with batch information for your records. An itemized receipt is included.' },
-  { q: 'When does it ship?', a: 'Orders placed on a business day are typically processed the same or next business day from British Columbia. Tracking is emailed once your order ships.' },
+  { q: 'What does the package look like?', a: 'A plain black mailer with nothing on the outside but the shipping label — no branding, no product names, and nothing indicating what is inside. The batch label and an itemized receipt are inside the package, not on it.' },
+  { q: 'Will anyone be able to tell what it is?', a: 'Not from the outside. The exterior carries only the delivery address and the carrier\u2019s own barcode. Nobody handling it in transit sees a product name.' },
+  { q: 'What will show up on my bank statement?', a: 'Card payments appear as \u201cEmber Peaks Inc.\u201d — never 7OHYEA or any product name. Interac e-Transfer shows the recipient address instead, and crypto payments appear only in your own wallet history.' },
+  { q: 'When does it ship, and how long does it take?', a: `Orders placed before ${SITE.shipping.cutoffLabel} on a business day are dispatched the same day; after that they go out the next business day. There is no dispatch on Saturday or Sunday, so weekend orders leave on Monday. Transit time depends on the service you pick at checkout — the estimate for each is shown beside it — and tracking is emailed as soon as the label is created.` },
   { q: 'What is your return policy?', a: "Because these are research materials, opened items can't be returned. Unopened items in original packaging may be returned within 30 days, less shipping. Damaged or incorrect orders are replaced. Contact us within 7 days." },
   { q: 'Who can order?', a: 'Products are sold for laboratory and research use only. By ordering you confirm the material is for research purposes, will be handled appropriately, and is legal to possess where you are.' },
 ];
 
 export default function ShippingPage() {
+  // These are real questions rendered on this page, so they're eligible for FAQ
+  // rich results. Same shape the city pages already use. Only mark up what is
+  // actually visible here — schema describing content a visitor can't see is
+  // what gets a site's rich results pulled.
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: SHIPPING_FAQS.map(f => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
+
   return (
     <div className="rise">
+      <script type="application/ld+json" suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
       {/* Hero */}
       <section style={{ borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
