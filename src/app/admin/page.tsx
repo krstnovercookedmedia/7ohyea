@@ -1427,7 +1427,7 @@ function ProductsSection() {
         <div className="card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="grid-2col-cart">
             <Field label="Product ID (slug, no spaces)" value={editing.id || ''} onChange={v => set('id', v)} placeholder="e.g. blue-razz-30" />
-            <Field label="Name" value={editing.name || ''} onChange={v => set('name', v)} placeholder="30 mg 7OH Tablet — Blue Raspberry" />
+            <Field label="Name" value={editing.name || ''} onChange={v => set('name', v)} placeholder="30 mg 7OH Tablet - Blue Raspberry" />
           </div>
           <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength · flavored" />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>

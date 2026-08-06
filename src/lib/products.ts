@@ -44,7 +44,7 @@ export const STRENGTHS: Record<string, { label: string; mg: number; dot: string;
 export const PRODUCTS: Product[] = [
   {
     id: 'berry-cherry-15', img: '/products/berry-cherry-15.webp', batch: '7OH-2501-BC',
-    name: '15 mg 7OH Tablet — Berry Cherry',
+    name: '15 mg 7OH Tablet - Berry Cherry',
     sub: 'Lowest strength · flavored',
     cat: 'tab7oh', strength: 's15', tone: 't6',
     price: 3, compareAt: 3.5, count: 'Single tablet · 15 mg 7OH',
@@ -57,7 +57,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'mojito-15', img: '/products/mojito-15.webp', batch: '7OH-2505-MJ',
-    name: '15 mg 7OH Tablet — Mojito (Mint/Lime)',
+    name: '15 mg 7OH Tablet - Mojito (Mint/Lime)',
     sub: 'Lowest strength · flavored',
     cat: 'tab7oh', strength: 's15', tone: 't3',
     price: 3, compareAt: 3.5, count: 'Single tablet · 15 mg 7OH',
@@ -70,7 +70,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'fullspectrum-mint-15', img: '/products/fullspectrum-mint-15.webp', batch: '7OH-2505-FM',
-    name: '15 mg 7OH / 40 mg Mitragynine "Full Spectrum" Tablet — Mint',
+    name: '15 mg 7OH / 40 mg Mitragynine "Full Spectrum" Tablet - Mint',
     sub: 'Full spectrum · flavored',
     cat: 'tab7oh', strength: 's15', tone: 't5',
     price: 3.5, compareAt: 4, count: 'Single tablet · 15 mg 7OH + 40 mg MIT',
@@ -83,7 +83,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'blue-razz-30', img: '/products/blue-razz-30.webp', batch: '7OH-2502-BR',
-    name: '30 mg 7OH Tablet — Blue Raspberry',
+    name: '30 mg 7OH Tablet - Blue Raspberry',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't2',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
@@ -96,7 +96,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'strawberry-lime-30', img: '/products/strawberry-lime-30.webp', gallery: ['/products/strawberry-lime-30-pile.webp'], batch: '7OH-2502-SL',
-    name: '30 mg 7OH Tablet — Strawberry Lime',
+    name: '30 mg 7OH Tablet - Strawberry Lime',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't1',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
@@ -109,7 +109,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'lime-30', img: '/products/lime-30.webp', batch: '7OH-2503-LM',
-    name: '30 mg 7OH Tablet — Lime',
+    name: '30 mg 7OH Tablet - Lime',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't4',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
@@ -122,7 +122,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'ice-berry-30', img: '/products/ice-berry-30.webp', batch: '7OH-2505-IB',
-    name: '30 mg 7OH Tablet — Ice Berry',
+    name: '30 mg 7OH Tablet - Ice Berry',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't2',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
@@ -135,7 +135,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'cherry-30', img: '/products/cherry-30.webp', batch: '7OH-2505-CH',
-    name: '30 mg 7OH Tablet — Cherry',
+    name: '30 mg 7OH Tablet - Cherry',
     sub: 'Mid strength · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't6',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
@@ -148,7 +148,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'orange-50', img: '/products/orange-50.webp', batch: '7OH-2504-OR',
-    name: '50 mg 7OH Tablet — Orange',
+    name: '50 mg 7OH Tablet - Orange',
     sub: 'Highest strength · flavored',
     cat: 'tab7oh', strength: 's50', tone: 't5',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
@@ -161,7 +161,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'fruit-punch-50', img: '/products/fruit-punch-50.webp', batch: '7OH-2504-FP',
-    name: '50 mg 7OH Tablet — Fruit Punch',
+    name: '50 mg 7OH Tablet - Fruit Punch',
     sub: 'Highest strength · flavored',
     cat: 'tab7oh', strength: 's50', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
@@ -174,7 +174,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'lemon-mit-100', img: '/products/lemon-mit-100.webp', batch: 'MIT-2501-LM',
-    name: '100 mg Mitragynine Tablet — Lemon',
+    name: '100 mg Mitragynine Tablet - Lemon',
     sub: 'Mitragynine reference · flavored',
     cat: 'mit', strength: 'pure', tone: 't4',
     price: 2.4, compareAt: 3.5, count: 'Single tablet · 100 mg mitragynine',
@@ -235,10 +235,10 @@ export const EDU = {
     { name: 'Verified before shipping', pct: '100%',   role: 'Every batch is lab-tested for purity so reference material stays consistent batch to batch.' },
   ],
   coa: [
-    { batch: '50mg-OR', product: '50 mg 7OH Tablet — Orange',        mit: '50 mg', metals: 'Pass', micro: 'Pass' },
-    { batch: '30mg-BR', product: '30 mg 7OH Tablet — Blue Raspberry', mit: '30 mg', metals: 'Pass', micro: 'Pass' },
-    { batch: '15mg-BC', product: '15 mg 7OH Tablet — Berry Cherry',    mit: '15 mg', metals: 'Pass', micro: 'Pass' },
-    { batch: 'MIT100',  product: '100 mg Mitragynine Tablet — Lemon',  mit: '100 mg', metals: 'Pass', micro: 'Pass' },
+    { batch: '50mg-OR', product: '50 mg 7OH Tablet - Orange',        mit: '50 mg', metals: 'Pass', micro: 'Pass' },
+    { batch: '30mg-BR', product: '30 mg 7OH Tablet - Blue Raspberry', mit: '30 mg', metals: 'Pass', micro: 'Pass' },
+    { batch: '15mg-BC', product: '15 mg 7OH Tablet - Berry Cherry',    mit: '15 mg', metals: 'Pass', micro: 'Pass' },
+    { batch: 'MIT100',  product: '100 mg Mitragynine Tablet - Lemon',  mit: '100 mg', metals: 'Pass', micro: 'Pass' },
   ],
 };
 

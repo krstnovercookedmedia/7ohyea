@@ -16,7 +16,7 @@ const SAMPLE: Record<string, string> = {
   carrierText: ' via Canada Post',
   shopUrl: (process.env.NEXT_PUBLIC_SITE_URL || '') + '/shop',
   cartUrl: (process.env.NEXT_PUBLIC_SITE_URL || '') + '/cart',
-  itemsTable: '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">15 mg 7OH Tablet — Berry Cherry × 2</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> — $6.00</td></tr>',
+  itemsTable: '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">15 mg 7OH Tablet - Berry Cherry × 2</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> — $6.00</td></tr>',
   trackingBlock: '<p style="margin:0 0 6px;color:#374151">Tracking number:</p><p style="margin:0;font-family:monospace;font-weight:700;color:#111">1Z-DEMO-123</p>',
 };
 
