@@ -1278,14 +1278,14 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       )}
       {visible.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 1240 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 1.35fr 0.85fr 0.8fr 0.55fr 0.75fr 0.7fr 0.85fr 0.8fr 0.9fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-              <span>Order</span><span>Date</span><span>Customer</span><span style={{ textAlign: 'right' }}>Order amount</span><span style={{ textAlign: 'right' }}>Shipping</span><span style={{ textAlign: 'right' }}>Tax</span><span style={{ textAlign: 'right' }}>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
+          <div style={{ minWidth: 1280 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span style={ORDER_TH}>Order</span><span style={ORDER_TH}>Date</span><span style={ORDER_TH}>Customer</span><span style={ORDER_TH_NUM}>Amount</span><span style={ORDER_TH_NUM}>Shipping</span><span style={ORDER_TH_NUM}>Tax</span><span style={ORDER_TH_NUM}>Total</span><span style={ORDER_TH}>Method</span><span style={ORDER_TH}>Source</span><span style={ORDER_TH}>Payment</span><span style={ORDER_TH}>Fulfilment</span><span style={ORDER_TH}>Actions</span>
             </div>
             {sorted.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
-                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 1.35fr 0.85fr 0.8fr 0.55fr 0.75fr 0.7fr 0.85fr 0.8fr 0.9fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
                   <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
                   <div style={{ minWidth: 0 }}>
@@ -1312,7 +1312,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                         left looking like an arithmetic error. */}
                     {reduced(o) > 0 && <span style={{ color: 'var(--forest)', fontWeight: 700 }}>*</span>}
                   </span>
-                  <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{o.payment_method}</span>
+                  <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.payment_method}</span>
                   <span
                     title={[o.source, o.medium, o.campaign && `campaign: ${o.campaign}`, o.referrer && `ref: ${o.referrer}`, o.landing && `landed: ${o.landing}`].filter(Boolean).join(' · ') || 'direct'}
                     style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
@@ -1899,6 +1899,20 @@ const CONTENT_LABELS: Record<string, string> = {
 
 /** Shippo returns 201 for a shipment POST, so "success" is any 2xx, not just 200. */
 function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; }
+
+// Header and body MUST share this. Two copies of a grid template is how a table
+// silently ends up with its headings over the wrong columns.
+// The money columns use minmax() so an fr split can never squeeze them below
+// their own content; the text ones are free to flex.
+const ORDER_COLS =
+  '1.05fr 0.85fr 1.5fr minmax(92px, 0.7fr) minmax(92px, 0.7fr) minmax(70px, 0.5fr) minmax(96px, 0.7fr) minmax(88px, 0.7fr) 0.95fr 0.95fr 1.05fr auto';
+
+// Headings were the one part of the row with no overflow handling, so a long one
+// ("ORDER AMOUNT") spilled out of its column and read as misalignment.
+const ORDER_TH: React.CSSProperties = {
+  minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+};
+const ORDER_TH_NUM: React.CSSProperties = { ...ORDER_TH, textAlign: 'right' };
 
 /** One right-aligned money cell, contained so it can't bleed into its neighbour. */
 function MoneyCell({ v }: { v?: number | null }) {
