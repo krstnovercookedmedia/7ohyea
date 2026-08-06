@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
+import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
 // reaches the client bundle — but the shape can't drift from what the API returns,
@@ -1133,6 +1134,12 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
    * render so the dialog can show a live count: an export whose size you only
    * discover after opening the file is how you send the wrong batch.
    */
+  // Totals for exactly the rows on screen, so the figures answer "what does this
+   // filter and date range add up to" rather than "what does the table hold".
+  const totals = orderTotals(sorted);
+  // Revenue only counts money actually received; a pending order is a quote.
+  const paidTotals = orderTotals(sorted.filter(o => o.payment_status === 'paid'));
+
   const exportSelection = { scope: exportScope, from: exportFrom, to: exportTo };
   const exportRows = selectOrdersForExport(sorted, orders, exportSelection);
   const scopeCount = (id: ExportScopeId) =>
@@ -1230,6 +1237,35 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           </div>
         </div>
       )}
+      {sorted.length > 0 && (
+        <div className="card" style={{ padding: '14px 20px', marginBottom: 14, display: 'flex', flexWrap: 'wrap', gap: 22, alignItems: 'baseline' }}>
+          <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+            Showing <strong style={{ color: 'var(--ink)' }}>{totals.count}</strong> order{totals.count === 1 ? '' : 's'}
+          </span>
+          {[
+            ['Products', totals.products],
+            ['Shipping', totals.shipping],
+            ['Tax', totals.tax],
+            ...(totals.discounts > 0 ? [['Discounts', -totals.discounts] as [string, number]] : []),
+            ['Total', totals.total],
+          ].map(([label, val]) => (
+            <span key={label as string} style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+              {label}{' '}
+              <strong className="mono" style={{ fontSize: 13, color: label === 'Total' ? 'var(--forest)' : 'var(--ink)' }}>
+                ${Number(val).toFixed(2)}
+              </strong>
+            </span>
+          ))}
+          {/* Pending orders are quotes, not income, so the received figure is
+              called out separately rather than folded into the total above. */}
+          <span style={{ fontSize: 12, color: 'var(--ink-3)', marginLeft: 'auto' }}>
+            Received{' '}
+            <strong className="mono" style={{ fontSize: 13, color: 'var(--forest)' }}>${paidTotals.total.toFixed(2)}</strong>
+            <span style={{ color: 'var(--ink-4)' }}> · {paidTotals.count} paid</span>
+          </span>
+        </div>
+      )}
+
       {loading && <p style={{ color: 'var(--ink-3)' }}>Loading…</p>}
       {error   && <p style={{ color: 'var(--warn)' }}>{error}</p>}
       {!loading && !error && orders.length === 0 && (
@@ -1256,7 +1292,16 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.email}</div>
                   </div>
-                  <span className="display" style={{ fontWeight: 700 }}>${o.total.toFixed(2)}</span>
+                  <span className="display" style={{ fontWeight: 700, textAlign: 'right' }}
+                    title={`Products $${Number(o.subtotal ?? 0).toFixed(2)} · Shipping $${Number(o.shipping ?? 0).toFixed(2)} · Tax $${Number(o.tax ?? 0).toFixed(2)}`}>
+                    ${o.total.toFixed(2)}
+                    {/* Shipping broken out, because a $25 order that is $19 postage
+                        reads very differently from a $25 order of goods. nowrap so
+                        it can't wrap into the controls beside it on a phone. */}
+                    <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
+                      {Number(o.shipping) > 0 ? `+ $${Number(o.shipping).toFixed(2)} ship` : 'no shipping'}
+                    </span>
+                  </span>
                   <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{o.payment_method}</span>
                   <span
                     title={[o.source, o.medium, o.campaign && `campaign: ${o.campaign}`, o.referrer && `ref: ${o.referrer}`, o.landing && `landed: ${o.landing}`].filter(Boolean).join(' · ') || 'direct'}
