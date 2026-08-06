@@ -1904,8 +1904,21 @@ function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; 
 // silently ends up with its headings over the wrong columns.
 // The money columns use minmax() so an fr split can never squeeze them below
 // their own content; the text ones are free to flex.
+// EVERY track needs an explicit minimum, and none may be `auto`.
+//
+// A bare `1fr` resolves its minimum to `auto`, which is min-content — pure
+// content width. The header and each body row are SEPARATE grid containers, so
+// with content-dependent tracks each sizes its own columns and they land on
+// different widths. That produced a drift growing along the row: ~25px by
+// Amount, ~45px by Fulfilment. `auto` on Actions was the worst of it, measuring
+// two buttons in the body against one word in the header.
+//
+// With minmax() throughout, track sizes depend only on this template and the
+// container width, so the two grids cannot disagree.
 const ORDER_COLS =
-  '1.05fr 0.85fr 1.5fr minmax(92px, 0.7fr) minmax(92px, 0.7fr) minmax(70px, 0.5fr) minmax(96px, 0.7fr) minmax(88px, 0.7fr) 0.95fr 0.95fr 1.05fr auto';
+  'minmax(0, 1.05fr) minmax(0, 0.85fr) minmax(0, 1.6fr)'
+  + ' minmax(88px, 0.7fr) minmax(88px, 0.7fr) minmax(64px, 0.5fr) minmax(92px, 0.7fr)'
+  + ' minmax(84px, 0.7fr) minmax(0, 0.95fr) minmax(92px, 0.9fr) minmax(104px, 1fr) 148px';
 
 // Headings were the one part of the row with no overflow handling, so a long one
 // ("ORDER AMOUNT") spilled out of its column and read as misalignment.
