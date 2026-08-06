@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
+import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, type ExportScopeId } from '@/lib/orderExport';
 import { validateUpload } from '@/lib/upload';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
 // reaches the client bundle — but the shape can't drift from what the API returns,
@@ -997,6 +998,19 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState<string | null>(null);
   const [fulfillModal, setFulfillModal] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportScope, setExportScope] = useState<ExportScopeId>('screen');
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
+
+  // Escape has to be a document listener: focus stays on the Export button that
+  // opened the dialog, so a keydown handler on the overlay div would never fire.
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setExportOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [exportOpen]);
   const [trackingNum, setTrackingNum] = useState('');
   const [carrier, setCarrier] = useState('Canada Post');
   const [shipRates, setShipRates] = useState<{ provider: 'shippo' | 'clickship'; id: string; carrier: string; service: string; amount: number; currency: string; days: number | null }[]>([]);
@@ -1111,21 +1125,37 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     : +new Date(b.created_at) - +new Date(a.created_at));
 
   /**
-   * Export what's on screen — the active search, filter and sort — rather than
-   * everything. The filters are how you'd pick a batch to work on (say "needs
-   * fulfillment"), so exporting the unfiltered table would ignore the work the
-   * user just did. The button label carries the row count so it's unambiguous.
+   * What the chosen scope + date range would actually export. Recomputed every
+   * render so the dialog can show a live count: an export whose size you only
+   * discover after opening the file is how you send the wrong batch.
+   */
+  const exportSelection = { scope: exportScope, from: exportFrom, to: exportTo };
+  const exportRows = selectOrdersForExport(sorted, orders, exportSelection);
+  const scopeCount = (id: ExportScopeId) =>
+    selectOrdersForExport(sorted, orders, { scope: id, from: exportFrom, to: exportTo }).length;
+
+  /**
+   * Default stays "what's on screen" — the filters are how you pick a batch to
+   * work on, so that's the common case. The dialog exists because it was
+   * previously the ONLY case: exporting anything else meant rearranging the
+   * table first, and "all of it, for the accountant" was oddly hard to ask for.
    */
   const exportCsv = () => {
+    if (exportRows.length === 0) return;
     const stamp = new Date().toISOString().slice(0, 10);
-    const scope = filter === 'all' && !q ? 'all' : [filter !== 'all' ? filter : null, q ? 'search' : null].filter(Boolean).join('-');
-    const blob = new Blob([CSV_BOM + ordersToCsv(sorted)], { type: 'text/csv;charset=utf-8' });
+    // For the on-screen scope the filename records what the screen was showing,
+    // so two exports taken minutes apart aren't indistinguishable on disk.
+    const screenLabel = filter === 'all' && !q
+      ? 'view'
+      : [filter !== 'all' ? filter : null, q ? 'search' : null].filter(Boolean).join('-');
+    const blob = new Blob([CSV_BOM + ordersToCsv(exportRows)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `7ohyea-orders-${scope}-${stamp}.csv`;
+    a.download = exportFilename(exportSelection, stamp, screenLabel);
     a.click();
     URL.revokeObjectURL(url);
+    setExportOpen(false);
   };
 
   const submitFulfill = async () => {
@@ -1142,8 +1172,8 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h2 style={{ fontSize: 20 }}>Orders</h2>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={sorted.length === 0}
-            title={sorted.length === 0 ? 'Nothing to export' : 'Download the orders shown below as CSV'}>
+          <button className="btn btn-ghost btn-sm" onClick={() => setExportOpen(true)} disabled={orders.length === 0}
+            title={orders.length === 0 ? 'Nothing to export' : 'Choose which orders to download as CSV'}>
             Export CSV{sorted.length ? ` (${sorted.length})` : ''}
           </button>
           <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
@@ -1246,6 +1276,75 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Export chooser */}
+      {exportOpen && (
+        <div
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 500, padding: 24 }}
+          onClick={e => { if (e.target === e.currentTarget) setExportOpen(false); }}
+          role="dialog" aria-modal="true" aria-label="Export orders"
+        >
+          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 28, maxWidth: 440, width: '100%', maxHeight: '86vh', overflowY: 'auto', boxShadow: 'var(--sh-3)' }}>
+            <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Export orders</h3>
+            <p style={{ fontSize: 13, color: 'var(--ink-3)', marginBottom: 18 }}>
+              Pick which orders to include. Counts update as you choose.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 20 }}>
+              {EXPORT_SCOPES.map(sc => {
+                const n = scopeCount(sc.id);
+                const on = exportScope === sc.id;
+                return (
+                  <label key={sc.id} style={{
+                    display: 'flex', alignItems: 'center', gap: 11, padding: '10px 13px', cursor: 'pointer',
+                    border: `1.5px solid ${on ? 'var(--forest)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)',
+                    background: on ? 'var(--sage-tint)' : 'var(--card)',
+                  }}>
+                    <input type="radio" name="exportScope" checked={on} onChange={() => setExportScope(sc.id)}
+                      style={{ accentColor: 'var(--forest)', flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600 }}>{sc.label}</span>
+                      <span style={{ display: 'block', fontSize: 11.5, color: 'var(--ink-3)' }}>{sc.hint}</span>
+                    </span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: n ? 'var(--ink)' : 'var(--ink-4)', flexShrink: 0 }}>{n}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>
+                Date range <span style={{ fontWeight: 400, color: 'var(--ink-3)' }}>· optional</span>
+              </div>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <label style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+                  From{' '}
+                  <input type="date" value={exportFrom} max={exportTo || undefined} onChange={e => setExportFrom(e.target.value)}
+                    style={{ padding: '7px 9px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)' }} />
+                </label>
+                <label style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+                  To{' '}
+                  <input type="date" value={exportTo} min={exportFrom || undefined} onChange={e => setExportTo(e.target.value)}
+                    style={{ padding: '7px 9px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--paper)', color: 'var(--ink)' }} />
+                </label>
+                {(exportFrom || exportTo) && (
+                  <button className="btn btn-ghost btn-sm" style={{ fontSize: 12 }} onClick={() => { setExportFrom(''); setExportTo(''); }}>Clear</button>
+                )}
+              </div>
+              <p style={{ fontSize: 11.5, color: 'var(--ink-4)', margin: '8px 0 0' }}>
+                Both days are included. Leave either blank for no limit.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-primary" style={{ flex: 1 }} onClick={exportCsv} disabled={exportRows.length === 0}>
+                {exportRows.length === 0 ? 'Nothing to export' : `Download ${exportRows.length} order${exportRows.length === 1 ? '' : 's'}`}
+              </button>
+              <button className="btn btn-ghost" onClick={() => setExportOpen(false)}>Cancel</button>
+            </div>
           </div>
         </div>
       )}
