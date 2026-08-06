@@ -1279,27 +1279,33 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       {visible.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
           <div style={{ minWidth: 980 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-              <span>Order</span><span>Date</span><span>Customer</span><span>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.95fr 0.75fr 1fr 1fr 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Order</span><span>Date</span><span>Customer</span><span style={{ textAlign: 'right' }}>Total</span><span>Method</span><span>Source</span><span>Payment</span><span>Fulfillment</span><span>Actions</span>
             </div>
             {sorted.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
               return (
-                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.75fr 0.85fr 1fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.4fr 0.95fr 0.75fr 1fr 1fr 1fr auto', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
                   <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.email}</div>
                   </div>
-                  <span className="display" style={{ fontWeight: 700, textAlign: 'right' }}
-                    title={`Products $${Number(o.subtotal ?? 0).toFixed(2)} · Shipping $${Number(o.shipping ?? 0).toFixed(2)} · Tax $${Number(o.tax ?? 0).toFixed(2)}`}>
-                    ${o.total.toFixed(2)}
-                    {/* Shipping broken out, because a $25 order that is $19 postage
-                        reads very differently from a $25 order of goods. nowrap so
-                        it can't wrap into the controls beside it on a phone. */}
-                    <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
-                      {Number(o.shipping) > 0 ? `+ $${Number(o.shipping).toFixed(2)} ship` : 'no shipping'}
+                  {/* minWidth:0 is load-bearing. A grid item's default min-width is
+                      min-content, so without it the nowrap sub-line refuses to shrink
+                      and paints over the Method column instead of truncating — the
+                      exact overflow trap CLAUDE.md records for these admin rows, and
+                      invisible to a page-level overflow check because the card clips it. */}
+                  <span className="display" style={{ fontWeight: 700, textAlign: 'right', minWidth: 0, overflow: 'hidden' }}
+                    title={`Products $${Number(o.subtotal ?? 0).toFixed(2)} · Shipping $${Number(o.shipping ?? 0).toFixed(2)} · Tax $${Number(o.tax ?? 0).toFixed(2)} · Total $${Number(o.total).toFixed(2)}`}>
+                    <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      ${o.total.toFixed(2)}
+                    </span>
+                    {/* Shipping split out: $21.30 that is $15.35 postage reads very
+                        differently from $21.30 of product. */}
+                    <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {Number(o.shipping) > 0 ? `ship $${Number(o.shipping).toFixed(2)}` : '—'}
                     </span>
                   </span>
                   <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{o.payment_method}</span>
