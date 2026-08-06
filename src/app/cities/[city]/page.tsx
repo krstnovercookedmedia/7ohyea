@@ -146,7 +146,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
         <div className="card" style={{ padding: '40px 36px', background: 'var(--forest)', color: '#fff', border: 'none', textAlign: 'center' }}>
           <h2 className="display" style={{ fontSize: 26, marginBottom: 8, color: '#fff' }}>We ship 7OH tablets across Canada</h2>
           <p style={{ fontSize: 15, opacity: .85, maxWidth: 520, margin: '0 auto 22px' }}>
-            Fast, tracked delivery from our Canadian facility. Free shipping on orders over $300 CAD. Also serving:
+            Fast, tracked delivery from our Canadian facility. Shipping calculated at checkout. Also serving:
           </p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 22 }}>
             {others.map(o => (

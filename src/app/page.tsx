@@ -425,7 +425,7 @@ export default function HomePage() {
           ))}
         </div>
         <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--ink-4)', maxWidth: 640, margin: '0 auto' }}>
-          Free shipping on orders over $300 CAD to every province and territory. Same-day processing on orders placed before 2 PM EST.
+          Live carrier rates to every province and territory, calculated at checkout. Orders placed before 2:00 PM PT on a business day are dispatched the same day; there is no dispatch at weekends, so weekend orders leave on Monday.
         </p>
       </section>
 
