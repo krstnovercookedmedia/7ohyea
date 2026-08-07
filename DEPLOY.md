@@ -66,8 +66,10 @@ push to it still goes live — the promote workflow will run and move the
 
 Do it in this order, or there is a window with no production deployment:
 
-1. Run the promote workflow once so `production` exists and points at the
-   current live commit.
+1. ~~Run the promote workflow once so `production` exists and points at the
+   current live commit.~~ **Done** — `production` was created at `bc9cfa5`,
+   which is the same commit `clean-main` is on, so flipping the setting changes
+   nothing about what is deployed.
 2. Change the Vercel setting.
 3. Confirm in Vercel → Deployments that the newest Production deployment is the
    one built from `production`.

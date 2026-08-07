@@ -19,10 +19,14 @@ service setup is in `SETUP.md`).
   it is the manual **Promote to production** workflow
   (`.github/workflows/promote.yml`), which refuses anything that isn't on
   `clean-main`, isn't CI-green, or isn't a fast-forward.
-  ⚠️ **Owner action still outstanding:** Vercel → project 7ohyea → Settings →
+  The `production` branch exists (created at `bc9cfa5` by the first promotion,
+  which is verified working end to end).
+  ⚠️ **One owner action outstanding:** Vercel → project 7ohyea → Settings →
   Git → Production Branch must be changed to `production`. Until that happens
-  `clean-main` is *still* the live branch and every push to it still deploys.
-  `DEPLOY.md` has the safe ordering.
+  `clean-main` is *still* the live branch and every push to it still deploys,
+  and a promotion moves the branch but changes nothing Vercel serves.
+  Because `production` and `clean-main` are on the same commit, flipping the
+  setting now is a no-op deploy — see `DEPLOY.md`.
 - **`npm run build` must pass before every push** regardless. CI reports after
   the push, so the local build is the fastest gate; once the Vercel setting is
   flipped, a bad push costs a staging deploy instead of a live one.
