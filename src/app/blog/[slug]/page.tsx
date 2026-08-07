@@ -36,6 +36,7 @@ const ARTICLE_BODIES: Record<string, string> = {
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const [post, setPost] = useState<Post | null>(null);
+  const [allPosts, setAllPosts] = useState<Post[]>(STATIC_POSTS);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -48,12 +49,25 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
       .catch(() => setLoading(false));
   }, [slug]);
 
+  // "Keep reading" used to be hardcoded to STATIC_POSTS, so an article written
+  // in /admin never appeared there and every article — including the new ones —
+  // linked only back to the six that ship in the codebase. Deliberately does
+  // NOT gate the page's loading state: the article is what the reader came for,
+  // and the placeholder list below is a reasonable thing to show while the real
+  // one arrives.
+  useEffect(() => {
+    fetch('/api/blog')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.posts?.length) setAllPosts(d.posts); })
+      .catch(() => {});
+  }, []);
+
   if (loading) return <div className="rise"><SkeletonArticle /></div>;
 
   if (!post) return notFound();
 
   const body = post.body || ARTICLE_BODIES[post.id] || '<p>This article is coming soon. Check back for the full piece, or subscribe to our newsletter to be notified when new articles go live.</p><div class="callout"><strong>Research use only.</strong> Content on this site is for informational purposes and does not constitute medical advice.</div>';
-  const more = STATIC_POSTS.filter(p => p.id !== post.id).slice(0, 3);
+  const more = allPosts.filter(p => p.id !== post.id).slice(0, 3);
 
   return (
     <ErrorBoundary>

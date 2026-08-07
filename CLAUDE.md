@@ -364,6 +364,32 @@ Mechanics:
   is unverified from this sandbox — if a repaired photo still looks wrong in
   production, this is the first thing to check, not the file.
 
+## Blog: the admin-authored path
+- Posts come from `blog_posts` via `/api/blog` (list) and `/api/blog/[slug]`
+  (article), each falling back to a `STATIC_POSTS` copy of the six posts that
+  ship in the codebase when the table is empty or unreachable. That fallback is
+  also what makes the sandbox and the Playwright run deterministic.
+- **Two things used to be hardcoded and quietly excluded admin-written posts.**
+  Both are fixed; the shape of the mistake is worth remembering, because the
+  page renders fine either way and nothing goes red:
+  - The category chips were a fixed array that didn't include `General` — which
+    is exactly what the new-article form defaults `cat` to. A post created with
+    the defaults appeared under All, vanished the moment any chip was clicked,
+    and had no chip of its own to get it back. Now derived by
+    `blogCategories()` (`src/lib/blogCats.ts`): shipped categories keep their
+    familiar order, invented ones append after, unused ones drop off. The
+    selected chip falls back to All if it stops existing when the real posts
+    land.
+  - "Keep reading" on an article was `STATIC_POSTS.slice(0, 3)`, so an
+    admin-written post never appeared there and every article linked only back
+    to the six built-ins. It now reads `/api/blog`, without gating the article's
+    own loading state on it.
+- Verified in a browser with the `/api/blog` response intercepted to inject an
+  admin-shaped post — chip appears and filters, uploaded image renders, and the
+  post shows up in Keep reading. Worth repeating that trick for anything on this
+  path: with no database in the sandbox the static fallback hides exactly the
+  bugs that only affect DB-backed posts.
+
 ## Blog article images
 - `/admin` → Blog → Edit → **Article image**, same uploader as products.
   Before this, the picture at the top of an article came only from `BLOG_IMAGES`

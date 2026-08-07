@@ -7,6 +7,7 @@ import AnimateIn from '@/components/AnimateIn';
 import { SkeletonBlogCard } from '@/components/Skeleton';
 import Image from 'next/image';
 import { blogImage } from '@/lib/blogImages';
+import { blogCategories, ALL_CATS } from '@/lib/blogCats';
 
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; img?: string };
 
@@ -19,10 +20,9 @@ const STATIC_POSTS: Post[] = [
   { id: 'storage', title: 'Storing botanicals so they actually last', cat: 'Practical', read: '3 min', date: 'Mar 2026', tone: 't2', excerpt: "Light, heat, and humidity are the enemies of alkaloid content. Here's the simple fix." },
 ];
 
-const CATS = ['All', 'Science', 'Responsible use', 'Transparency', 'Wellness', 'Practical'];
 
 export default function BlogPage() {
-  const [cat, setCat] = useState('All');
+  const [cat, setCat] = useState(ALL_CATS);
   const [posts, setPosts] = useState<Post[]>(STATIC_POSTS);
   const [loading, setLoading] = useState(true);
   const [nlEmail, setNlEmail] = useState('');
@@ -49,7 +49,14 @@ export default function BlogPage() {
   };
 
   const feat = posts.find(p => p.featured) ?? posts[0];
-  const rest = posts.filter(p => !p.featured && (cat === 'All' || p.cat === cat));
+  // Derived from the posts, not hardcoded — see src/lib/blogCats.ts. A category
+  // the admin invents gets a chip; one nobody uses doesn't.
+  const cats = blogCategories(posts);
+  // The chips are re-derived when the real posts land, so a selection made
+  // against the placeholder list can stop existing. Falling back to All beats
+  // showing an empty grid with no lit chip to explain it.
+  const active = cats.includes(cat) ? cat : ALL_CATS;
+  const rest = posts.filter(p => !p.featured && (active === ALL_CATS || p.cat === active));
 
   return (
     <div className="rise">
@@ -109,8 +116,8 @@ export default function BlogPage() {
       {/* Filters + grid */}
       <section className="wrap" style={{ padding: '36px 32px 0' }}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 26 }}>
-          {CATS.map(c => (
-            <button key={c} className={'chip' + (cat === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
+          {cats.map(c => (
+            <button key={c} className={'chip' + (active === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
           ))}
         </div>
         <ErrorBoundary>
