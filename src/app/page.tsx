@@ -124,10 +124,15 @@ function NewsletterSignup() {
             on the live site. Brand photography already in the repo; nothing stock.
             Decorative, so an empty alt keeps a screen reader from announcing a
             picture that adds nothing to the copy beside it. Below the fold, so it
-            stays lazy and doesn't compete with the hero for largest paint. */}
+            stays lazy and doesn't compete with the hero for largest paint.
+
+            /photos/*, not /banner-*.jpg. This panel is roughly square, and a 2:1
+            hero plate cropped that narrow keeps its black headline bed and cuts
+            the subject off at the edge — which is what it did here: grass, a
+            blanket, and a hand in the top corner. See src/lib/blogImages.ts. */}
         <div className="hide-mobile" style={{ position: 'relative', background: 'var(--forest-deep)', overflow: 'hidden' }}>
-          <Image src="/banner-4.jpg" alt="" fill sizes="(max-width: 900px) 0px, 42vw"
-            style={{ objectFit: 'cover', objectPosition: '60% 40%' }} />
+          <Image src="/photos/grass-blue-raspberry.webp" alt="" fill sizes="(max-width: 900px) 0px, 42vw"
+            style={{ objectFit: 'cover', objectPosition: 'center' }} />
           {/* Ties the photo to the red panel so the join reads as one card. */}
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
             background: 'linear-gradient(90deg, var(--forest) 0%, rgba(143,19,32,.35) 26%, rgba(143,19,32,0) 62%)' }} />

@@ -76,8 +76,10 @@ export default async function AboutPage() {
                 and the photo stands as what it is. Restore the caption when there
                 is an actual photograph of the facility to put here. */}
             <div style={{ position: 'relative', aspectRatio: '4/5', borderRadius: 'var(--r-xl)', overflow: 'hidden', boxShadow: 'var(--sh-2)' }}>
-              <Image src="/banner-2.jpg" alt="" fill sizes="(max-width: 900px) 100vw, 40vw"
-                style={{ objectFit: 'cover', objectPosition: '70% 35%' }} />
+              {/* 4:5 portrait, so it needs the subject crop rather than the 2:1
+                  hero plate — see src/lib/blogImages.ts for why. */}
+              <Image src="/photos/car-red-pouch.webp" alt="" fill sizes="(max-width: 900px) 100vw, 40vw"
+                style={{ objectFit: 'cover', objectPosition: 'center' }} />
             </div>
           </AnimateIn>
         </div>

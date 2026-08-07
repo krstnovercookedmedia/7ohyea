@@ -312,6 +312,23 @@ Mechanics:
   city pages prerender, and grepping `.next/server/app/index.html` for the rendered
   button.
 
+## Photography: `/banner-*.jpg` vs `/photos/*`  (IMPORTANT)
+- The four `public/banner*.jpg` files are **2400×1200 hero plates**: a black
+  gradient panel fills the left 40–70% as a bed for the headline, and the subject
+  is pushed hard right. They are correct for the hero and **wrong for anything
+  narrower**, which is not obvious until you see it — a centre crop keeps the
+  text bed, so blog cards, the newsletter panel and the `/about` portrait all
+  rendered as near-black rectangles with a shoulder at one edge.
+- `object-position` cannot fix it. A 3:2 window on a 2:1 source keeps 75% of the
+  width, so even pinned hard right the crop still reaches into the gradient.
+- **`public/photos/*.webp` are subject-tight 3:2 crops of those same
+  photographs.** Use them anywhere that isn't the hero; a plain centre crop then
+  works at any aspect. Generated from the banners with `sharp().extract()` —
+  the rectangles are recorded in the commit that added them.
+- The hero itself (`HERO_SLIDES` / `HERO_SLIDES_MOBILE` in `src/app/page.tsx`,
+  `SITE.bannerImage`) keeps the raw banners. Don't "unify" those onto `/photos`:
+  the black panel is what the headline is legible against.
+
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
   white border in the file. Sizes vary by photo (828×465 … 828×828); that's
@@ -327,6 +344,25 @@ Mechanics:
   The **pill** is a different, much harder detection — a plain white-difference
   bbox pulls in the grey drop-shadow, and a strict threshold clips light/yellow
   pills. Cropping to the photo rect avoids that problem entirely.
+- **Six of them shipped with their cut-out background flattened onto black**
+  (`grape-15`, `mit-95`, `mit-fullspectrum-43`, `powder-7oh-77/83/93`). They were
+  masked to transparency and then written as 3-channel WebP, so the transparent
+  region became pure black — black wedges around the tablet or the pile on the
+  shop grid, the product page, and the storage blog card. They also carried
+  neon-yellow, green, cyan and flat-black rectangles along their right and bottom
+  edges: encoder debris from whatever did the original cutout.
+  Repaired by **`scripts/fix-cutout-backgrounds.mjs`** (three passes: border
+  flood over near-black, largest-blob plus colour tests for the debris, then a
+  bounded halo/fringe erosion). It is idempotent and skips a clean file, so it's
+  safe to re-run over the whole folder. Read the comments before changing a
+  threshold — several are set where they are because a looser value visibly
+  chewed holes in the pale powders.
+- ⚠️ **Overwriting a product image in place does not visibly update until the
+  Next image optimiser cache is cleared.** `/_next/image` keys on the source
+  path, which didn't change, so the old derivative keeps being served. Locally:
+  `rm -rf .next/cache/images`. A fresh deploy is expected to rebuild it, but that
+  is unverified from this sandbox — if a repaired photo still looks wrong in
+  production, this is the first thing to check, not the file.
 
 ## Product image uploads
 - `/admin` → Products → Edit → **Product image**. Uploads go to **Supabase Storage**
