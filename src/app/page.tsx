@@ -119,10 +119,17 @@ function NewsletterSignup() {
           )}
           <p style={{ fontSize: 12, opacity: .6, marginTop: 16 }}>No spam. Unsubscribe anytime.</p>
         </div>
-        <div className="hide-mobile" style={{ position: 'relative', background: 'var(--forest-deep)', display: 'grid', placeItems: 'center' }}>
-          <div className="ph t2" style={{ position: 'absolute', inset: 0, borderRadius: 0, width: '100%', height: '100%' }}>
-            <div className="ph-mark"><span>7ohyea</span></div>
-          </div>
+        {/* Was a striped grey placeholder with a watermark — visibly unfinished
+            on the live site. Brand photography already in the repo; nothing stock.
+            Decorative, so an empty alt keeps a screen reader from announcing a
+            picture that adds nothing to the copy beside it. Below the fold, so it
+            stays lazy and doesn't compete with the hero for largest paint. */}
+        <div className="hide-mobile" style={{ position: 'relative', background: 'var(--forest-deep)', overflow: 'hidden' }}>
+          <Image src="/banner-4.jpg" alt="" fill sizes="(max-width: 900px) 0px, 42vw"
+            style={{ objectFit: 'cover', objectPosition: '60% 40%' }} />
+          {/* Ties the photo to the red panel so the join reads as one card. */}
+          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
+            background: 'linear-gradient(90deg, var(--forest) 0%, rgba(143,19,32,.35) 26%, rgba(143,19,32,0) 62%)' }} />
         </div>
       </div>
     </section>

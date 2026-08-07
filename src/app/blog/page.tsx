@@ -5,6 +5,8 @@ import Link from 'next/link';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import AnimateIn from '@/components/AnimateIn';
 import { SkeletonBlogCard } from '@/components/Skeleton';
+import Image from 'next/image';
+import { blogImage } from '@/lib/blogImages';
 
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean };
 
@@ -87,8 +89,8 @@ export default function BlogPage() {
             (e.currentTarget as HTMLElement).style.transform = 'none';
           }}
           >
-            <div className={`ph ${feat.tone}`} style={{ minHeight: 320, borderRadius: 0 }}>
-              <div className="ph-mark"><span>7ohyea</span></div>
+            <div style={{ position: 'relative', minHeight: 320, overflow: 'hidden' }}>
+              <Image src={blogImage(feat.id)} alt="" fill sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
             </div>
             <div style={{ padding: '40px 38px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16 }}>
@@ -120,8 +122,8 @@ export default function BlogPage() {
                 transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1)', height: '100%',
               }}
               >
-                <div className={`ph ${p.tone}`} style={{ aspectRatio: '3/2', borderRadius: 0 }}>
-                  <div className="ph-mark"><span>7ohyea</span></div>
+                <div style={{ position: 'relative', aspectRatio: '3/2', overflow: 'hidden' }}>
+                  <Image src={blogImage(p.id)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '20px 20px 22px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>

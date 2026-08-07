@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonArticle } from '@/components/Skeleton';
+import Image from 'next/image';
+import { blogImage } from '@/lib/blogImages';
 
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; body?: string };
 
@@ -69,9 +71,10 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
       </article>
 
       <div className="wrap" style={{ maxWidth: 760, padding: '0 32px' }}>
-        <div className={`ph ${post.tone}`} style={{ aspectRatio: '16/9', borderRadius: 'var(--r-lg)', marginBottom: 36 }}>
-          <div className="ph-mark"><span>7ohyea</span></div>
-          <span className="ph-label">article hero</span>
+        {/* Decorative — the headline and excerpt above carry the meaning. priority
+            because it is the largest element above the fold on an article. */}
+        <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 'var(--r-lg)', overflow: 'hidden', marginBottom: 36 }}>
+          <Image src={blogImage(post.id)} alt="" fill priority sizes="(max-width: 800px) 100vw, 760px" style={{ objectFit: 'cover' }} />
         </div>
       </div>
 
@@ -91,8 +94,8 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                 onMouseEnter={e => ((e.currentTarget as HTMLElement).style.boxShadow = 'var(--sh-2)')}
                 onMouseLeave={e => ((e.currentTarget as HTMLElement).style.boxShadow = 'none')}
               >
-                <div className={`ph ${p.tone}`} style={{ aspectRatio: '3/2', borderRadius: 0 }}>
-                  <div className="ph-mark"><span>7ohyea</span></div>
+                <div style={{ position: 'relative', aspectRatio: '3/2', overflow: 'hidden' }}>
+                  <Image src={blogImage(p.id)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '18px 18px 20px' }}>
                   <span className="tag tag-lab" style={{ marginBottom: 10, display: 'inline-flex' }}>{p.cat}</span>

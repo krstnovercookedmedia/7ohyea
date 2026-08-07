@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { Metadata } from 'next';
 import { createServiceClient } from '@/lib/supabase';
 import AnimateIn from '@/components/AnimateIn';
@@ -69,9 +70,14 @@ export default async function AboutPage() {
             ))}
           </div>
           <AnimateIn delay={2}>
-            <div className="ph t2" style={{ aspectRatio: '4/5', borderRadius: 'var(--r-xl)', boxShadow: 'var(--sh-2)' }}>
-              <div className="ph-mark"><span>7ohyea</span></div>
-              <span className="ph-label">facility, beautiful BC</span>
+            {/* The caption read "facility, beautiful BC" over a grey placeholder.
+                Captioning brand photography as the facility would claim the picture
+                shows premises nobody has confirmed it shows, so the label is gone
+                and the photo stands as what it is. Restore the caption when there
+                is an actual photograph of the facility to put here. */}
+            <div style={{ position: 'relative', aspectRatio: '4/5', borderRadius: 'var(--r-xl)', overflow: 'hidden', boxShadow: 'var(--sh-2)' }}>
+              <Image src="/banner-2.jpg" alt="" fill sizes="(max-width: 900px) 100vw, 40vw"
+                style={{ objectFit: 'cover', objectPosition: '70% 35%' }} />
             </div>
           </AnimateIn>
         </div>
