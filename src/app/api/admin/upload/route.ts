@@ -8,9 +8,15 @@ import {
 } from '@/lib/upload';
 import { storageKey } from '@/lib/uploadKey';
 
-// Product image upload. Admin-only; guarded by the same 'products' permission as
-// editing a product, since being able to change a product photo is the same
-// authority as being able to change its name.
+// Image upload for the admin panel. Admin-only, and guarded by the permission
+// for the thing being edited: uploading a product photo is the same authority as
+// renaming the product, and uploading an article image is the same authority as
+// writing the article.
+//
+// `scope` picks which permission is required. It is validated against a fixed
+// list rather than passed through — an unrecognised value must not fall back to
+// "allow", and hasPerm() on a section nobody has would fail closed anyway, but
+// an explicit allowlist says so in one place.
 
 export const dynamic = 'force-dynamic';
 // Uploading + re-encoding a 5 MB photo takes longer than the default budget.
@@ -38,21 +44,38 @@ async function ensureBucket(sb: ReturnType<typeof createServiceClient>): Promise
   return null;
 }
 
+/** Sections allowed to upload, each requiring its own admin permission. */
+const SCOPES = ['products', 'blog'] as const;
+type Scope = (typeof SCOPES)[number];
+
 export async function POST(req: NextRequest) {
-  if (!requirePerm(req, 'products')) {
+  // Cheap gate first: the exact permission depends on `scope`, which is in the
+  // body, but someone holding none of them should be turned away before we
+  // parse up to 5 MB of multipart for them.
+  if (!SCOPES.some(s => requirePerm(req, s))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   let file: File | null = null;
   let productId: string | undefined;
+  let scope: Scope = 'products';
   try {
     const form = await req.formData();
     const f = form.get('file');
     file = f instanceof File ? f : null;
     const pid = form.get('productId');
     productId = typeof pid === 'string' && pid.trim() ? pid.trim() : undefined;
+    const s = form.get('scope');
+    if (typeof s === 'string' && (SCOPES as readonly string[]).includes(s)) scope = s as Scope;
   } catch {
     return NextResponse.json({ error: 'Could not read the upload.' }, { status: 400 });
+  }
+
+  // After parsing, because the permission depends on the scope in the body. The
+  // form is read before anything is decoded or stored, so an unauthorised caller
+  // still gets no further than a discarded multipart parse.
+  if (!requirePerm(req, scope)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const check = validateUpload(file);

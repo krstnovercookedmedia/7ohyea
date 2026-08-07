@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS public.blog_posts (
   tone        text DEFAULT 't1',
   excerpt     text,
   body        text,
+  img         text,
   featured    boolean DEFAULT false,
   published   boolean DEFAULT false,
   sort_order  int DEFAULT 0,

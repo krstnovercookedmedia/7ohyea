@@ -25,6 +25,10 @@ function dbToPost(r: Record<string, unknown>) {
     tone:     r.tone as string,
     excerpt:  r.excerpt as string,
     featured: r.featured as boolean,
+    // May be null/absent. blogImage() treats that as "not chosen" and falls
+    // back to the id-keyed map, so the six built-in posts keep their pictures
+    // whether or not the column has been backfilled.
+    img:      (r.img as string | null) ?? undefined,
   };
 }
 
@@ -33,7 +37,7 @@ export async function GET() {
     const sb = createServiceClient();
     const { data, error } = await sb
       .from('blog_posts')
-      .select('id,title,cat,read_time,date_label,tone,excerpt,featured')
+      .select('id,title,cat,read_time,date_label,tone,excerpt,featured,img')
       .eq('published', true)
       .order('sort_order');
     if (error || !data?.length) {

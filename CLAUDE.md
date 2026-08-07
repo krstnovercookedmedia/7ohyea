@@ -364,6 +364,32 @@ Mechanics:
   is unverified from this sandbox — if a repaired photo still looks wrong in
   production, this is the first thing to check, not the file.
 
+## Blog article images
+- `/admin` → Blog → Edit → **Article image**, same uploader as products.
+  Before this, the picture at the top of an article came only from `BLOG_IMAGES`
+  in `src/lib/blogImages.ts` — a hardcoded map keyed by post id — so a post
+  written in `/admin` had no entry, silently used the default photo, and could
+  not be changed without a developer and a deploy.
+- Stored in `blog_posts.img` (`2026_08_blog_post_image.sql`). **Nullable on
+  purpose**: NULL means "not chosen" and falls back to the id-keyed map, so the
+  six posts that ship in the codebase keep their pictures on a fresh database
+  without a backfill.
+- Resolution order is `blogImage(id, img)` → chosen · map · default. A **blank
+  string counts as unset** — the field's Remove button writes `''`, and `??`
+  alone would return it and render a broken image. Covered by
+  `blogImages.test.ts`, which also asserts every entry in the map points at a
+  file the repo actually ships.
+- `blogImages.ts` is now imported by the **admin page (a client component)** for
+  the list thumbnail, so like `upload.ts` it must stay free of `node:` imports.
+  Enforced by the shared grep test in `upload.test.ts`.
+- **`/api/admin/upload` takes a `scope`** (`products` | `blog`) and requires that
+  section's permission, so a blog-only admin can upload and a products-only one
+  can't. It checks that the caller holds *at least one* upload scope before
+  parsing the multipart body — the exact permission is in the body, and nobody
+  should get 5 MB of parsing for free. One bucket for both: same kind of object,
+  and a second one would need creating, making public, and adding to
+  `remotePatterns`.
+
 ## Product image uploads
 - `/admin` → Products → Edit → **Product image**. Uploads go to **Supabase Storage**
   (bucket `product-images`, public) via `POST /api/admin/upload`, guarded by the
@@ -645,7 +671,13 @@ this supply** → `/about`.
   caught out.
 
 ## Open items / notes
-- **All migrations are applied**, including `2026_08_order_cancel.sql` and
+- ⚠️ **`2026_08_blog_post_image.sql` is NOT applied yet** — it adds
+  `blog_posts.img`, and until it runs, saving an article image in `/admin` will
+  fail with a column-not-found error from Supabase. One statement, safe to
+  re-run: `alter table public.blog_posts add column if not exists img text;`
+  There was no Supabase MCP in the session that wrote it, and the sandbox has no
+  egress to the database.
+- **Every other migration is applied**, including `2026_08_order_cancel.sql` and
   `2026_08_order_shipping_method.sql` (owner ran both 2026-08-05; verified live —
   `label_txn`, `label_refund` and `shipping_method` all present on `orders`).
 - `2026_08_stock_reservation.sql` was applied by

@@ -8,7 +8,7 @@ import { SkeletonArticle } from '@/components/Skeleton';
 import Image from 'next/image';
 import { blogImage } from '@/lib/blogImages';
 
-type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; body?: string };
+type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; body?: string; img?: string };
 
 const STATIC_POSTS: Post[] = [
   { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA: what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
@@ -74,7 +74,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         {/* Decorative — the headline and excerpt above carry the meaning. priority
             because it is the largest element above the fold on an article. */}
         <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 'var(--r-lg)', overflow: 'hidden', marginBottom: 36 }}>
-          <Image src={blogImage(post.id)} alt="" fill priority sizes="(max-width: 800px) 100vw, 760px" style={{ objectFit: 'cover' }} />
+          <Image src={blogImage(post.id, post.img)} alt="" fill priority sizes="(max-width: 800px) 100vw, 760px" style={{ objectFit: 'cover' }} />
         </div>
       </div>
 
@@ -95,7 +95,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                 onMouseLeave={e => ((e.currentTarget as HTMLElement).style.boxShadow = 'none')}
               >
                 <div style={{ position: 'relative', aspectRatio: '3/2', overflow: 'hidden' }}>
-                  <Image src={blogImage(p.id)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
+                  <Image src={blogImage(p.id, p.img)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '18px 18px 20px' }}>
                   <span className="tag tag-lab" style={{ marginBottom: 10, display: 'inline-flex' }}>{p.cat}</span>

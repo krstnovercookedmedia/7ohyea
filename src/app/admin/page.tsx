@@ -6,6 +6,7 @@ import { ordersToCsv, CSV_BOM } from '@/lib/csv';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
+import { blogImage } from '@/lib/blogImages';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
 // reaches the client bundle — but the shape can't drift from what the API returns,
 // which a hand-copied interface here did allow.
@@ -41,7 +42,7 @@ interface DbProduct {
 
 interface DbPost {
   id: string; title: string; cat: string; read_time: string; date_label: string; tone: string;
-  excerpt: string; body: string; featured: boolean; published: boolean; sort_order: number;
+  excerpt: string; body: string; img?: string; featured: boolean; published: boolean; sort_order: number;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -77,7 +78,19 @@ function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
  * public/products/ and those must keep working — and because pasting a known URL
  * is sometimes faster than a file picker. Uploading just fills the same field in.
  */
-function ImageField({ value, productId, onChange }: { value: string; productId?: string; onChange: (v: string) => void }) {
+function ImageField({
+  value, productId, onChange,
+  label = 'Product image',
+  // Which admin permission the upload is checked against, and nothing more —
+  // products and articles share one bucket because they are the same kind of
+  // object (a public image the owner picked) and splitting them would mean a
+  // second bucket to create, make public and keep in remotePatterns.
+  scope = 'products',
+  placeholder = '/products/blue-razz-30.webp',
+}: {
+  value: string; productId?: string; onChange: (v: string) => void;
+  label?: string; scope?: 'products' | 'blog'; placeholder?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -101,6 +114,7 @@ function ImageField({ value, productId, onChange }: { value: string; productId?:
       const body = new FormData();
       body.append('file', file);
       if (productId) body.append('productId', productId);
+      body.append('scope', scope);
       // Not aFetch: it forces Content-Type: application/json, which would stop the
       // browser setting the multipart boundary and the body would be unparseable.
       const res = await fetch('/api/admin/upload', {
@@ -118,7 +132,7 @@ function ImageField({ value, productId, onChange }: { value: string; productId?:
 
   return (
     <div>
-      <label htmlFor={pathId} style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Product image</label>
+      <label htmlFor={pathId} style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>{label}</label>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <div style={{ width: 56, height: 56, flexShrink: 0, borderRadius: 'var(--r-sm)', background: 'var(--sage-tint)', overflow: 'hidden', border: '1px solid var(--line)' }}>
           {/* Plain <img>, not next/image, on purpose: this field accepts a pasted
@@ -150,7 +164,7 @@ function ImageField({ value, productId, onChange }: { value: string; productId?:
               if (f) upload(f);
             }}
           />
-          <input id={pathId} aria-describedby={helpId} value={value} onChange={e => onChange(e.target.value)} placeholder="/products/blue-razz-30.webp"
+          <input id={pathId} aria-describedby={helpId} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
             style={{ width: '100%', padding: '8px 12px', fontFamily: 'var(--mono)', fontSize: 12, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
           {/* aria-live so an upload failure is announced, not just recoloured —
               the error and the hint share one slot and colour alone isn't a signal. */}
@@ -1769,7 +1783,7 @@ function ProductsSection() {
 
 const EMPTY_POST: Partial<DbPost> = {
   id: '', title: '', cat: 'General', read_time: '5 min', date_label: '',
-  tone: 't1', excerpt: '', body: '', featured: false, published: false, sort_order: 0,
+  tone: 't1', excerpt: '', body: '', img: '', featured: false, published: false, sort_order: 0,
 };
 
 function BlogSection() {
@@ -1835,6 +1849,19 @@ function BlogSection() {
           {isNew && <Field label="URL slug (no spaces, e.g. my-article-title)" value={editing.id || ''} onChange={v => set('id', v)} placeholder="my-article-title" />}
           <Field label="Title" value={editing.title || ''} onChange={v => set('title', v)} placeholder="Article title" />
           <Field label="Excerpt (short summary, shown on blog list)" value={editing.excerpt || ''} onChange={v => set('excerpt', v)} textarea />
+          {/* Article image. Same uploader as products, scoped to the `blog`
+              permission so a blog-only admin can use it and a products-only one
+              can't. Left empty, the post falls back to the id-keyed map in
+              src/lib/blogImages.ts and then to a default photo, so an article
+              is never a grey box. */}
+          <ImageField
+            label="Article image (shown on the blog list and at the top of the article)"
+            scope="blog"
+            placeholder="/photos/car-red-pouch.webp"
+            value={editing.img || ''}
+            productId={editing.id}
+            onChange={v => set('img', v)}
+          />
           <Field label="Article body (HTML — use &lt;p&gt;, &lt;h2&gt;, &lt;ul&gt;, &lt;blockquote&gt; tags)" value={editing.body || ''} onChange={v => set('body', v)} textarea placeholder="<p>Write your article here…</p>" />
           <div className="grid-3col-cart">
             <Field label="Category" value={editing.cat || ''} onChange={v => set('cat', v)} placeholder="Science" />
@@ -1892,6 +1919,15 @@ function BlogSection() {
           {vPosts.length === 0 && <div style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-3)' }}>No posts match.</div>}
           {[...vPosts].sort((a, b) => bsort === 'title' ? a.title.localeCompare(b.title) : (a.sort_order - b.sort_order)).map((p, i) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
+              {/* The picture the post will actually publish with, resolved the
+                  same way the site resolves it — so a row never shows a blank
+                  square for one of the six posts whose image comes from the
+                  id-keyed map rather than the database.
+                  Plain <img> for the same reason as ImageField's preview: the
+                  path can be pasted, and next/image throws for a host missing
+                  from remotePatterns, which would blank the whole panel. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={blogImage(p.id, p.img)} alt="" style={{ width: 48, height: 32, flexShrink: 0, objectFit: 'cover', borderRadius: 'var(--r-sm)', background: 'var(--sage-tint)' }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
                 <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{p.cat} · {p.date_label}</div>

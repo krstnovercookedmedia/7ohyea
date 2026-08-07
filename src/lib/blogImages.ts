@@ -31,7 +31,25 @@ export const BLOG_IMAGES: Record<string, string> = {
   'storage':      '/products/powder-7oh-93.webp',
 };
 
-/** Falls back to a real photo so a new post is never a grey box. */
-export function blogImage(id: string): string {
-  return BLOG_IMAGES[id] ?? '/photos/grass-blue-raspberry.webp';
+/** Last resort, so a post is never a grey box. */
+export const DEFAULT_BLOG_IMAGE = '/photos/grass-blue-raspberry.webp';
+
+/**
+ * The image for a post, in priority order: what the admin chose, then the map
+ * above, then the default.
+ *
+ * `img` comes from `blog_posts.img` and is what /admin → Blog now writes. The
+ * map stays as the fallback rather than being backfilled into the database,
+ * because those six posts ship in the codebase — a post whose picture lives in
+ * the repo alongside its body is one fewer row that has to exist for the site
+ * to look right on a fresh database.
+ *
+ * A blank string counts as unset. That matters: the admin field's Remove button
+ * writes '' rather than deleting the key, and `??` alone would happily return
+ * the empty string and render a broken image.
+ */
+export function blogImage(id: string, img?: string | null): string {
+  const chosen = img?.trim();
+  if (chosen) return chosen;
+  return BLOG_IMAGES[id] ?? DEFAULT_BLOG_IMAGE;
 }

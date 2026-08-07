@@ -8,7 +8,7 @@ import { SkeletonBlogCard } from '@/components/Skeleton';
 import Image from 'next/image';
 import { blogImage } from '@/lib/blogImages';
 
-type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean };
+type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; img?: string };
 
 const STATIC_POSTS: Post[] = [
   { id: 'what-is-7oh', title: 'What is 7-hydroxymitragynine, really?', cat: 'Science', read: '6 min', date: 'May 2026', tone: 't1', excerpt: 'The alkaloid behind the name 7OHYEA: what it is, how it differs from raw leaf, and why potency demands more care, not less.', featured: true },
@@ -90,7 +90,7 @@ export default function BlogPage() {
           }}
           >
             <div style={{ position: 'relative', minHeight: 320, overflow: 'hidden' }}>
-              <Image src={blogImage(feat.id)} alt="" fill sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
+              <Image src={blogImage(feat.id, feat.img)} alt="" fill sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
             </div>
             <div style={{ padding: '40px 38px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16 }}>
@@ -123,7 +123,7 @@ export default function BlogPage() {
               }}
               >
                 <div style={{ position: 'relative', aspectRatio: '3/2', overflow: 'hidden' }}>
-                  <Image src={blogImage(p.id)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
+                  <Image src={blogImage(p.id, p.img)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '20px 20px 22px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>

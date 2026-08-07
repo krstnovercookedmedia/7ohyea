@@ -9,12 +9,17 @@ import { storageKey } from './uploadKey';
 // pull in node: modules. This asserts that stays true — a stray `node:crypto`
 // import there would either fail the build or ship a polyfill to every visitor.
 import { readFileSync } from 'node:fs';
-describe('upload.ts stays browser-safe', () => {
-  it('imports no node: modules', () => {
-    const src = readFileSync(new URL('./upload.ts', import.meta.url), 'utf8');
-    expect(src).not.toMatch(/from\s+'node:/);
-    expect(src).not.toMatch(/require\(\s*'node:/);
-  });
+describe('modules the admin client component imports stay browser-safe', () => {
+  // blogImages.ts joined this list when the admin blog list started rendering a
+  // thumbnail through blogImage(). It's pure data today, which is exactly when
+  // a `node:path` "just to join a path" is most tempting to add.
+  for (const file of ['./upload.ts', './blogImages.ts']) {
+    it(`${file} imports no node: modules`, () => {
+      const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(src).not.toMatch(/from\s+'node:/);
+      expect(src).not.toMatch(/require\(\s*'node:/);
+    });
+  }
 });
 
 describe('validateUpload', () => {

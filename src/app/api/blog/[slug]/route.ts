@@ -40,6 +40,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
           id: data.id, title: data.title, cat: data.cat,
           read: data.read_time, date: data.date_label, tone: data.tone,
           excerpt: data.excerpt, featured: data.featured,
+          // Null when the admin hasn't chosen one; blogImage() then falls back
+          // to the id-keyed map.
+          img: data.img ?? undefined,
           body: data.body || '',
         },
         source: 'db',
