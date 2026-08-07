@@ -55,6 +55,28 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Only Chromium, and only the browser: the smoke suite runs one engine at
+      # two viewports, and `--with-deps` on a full install is most of the minute
+      # this step costs.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      # The end-to-end smoke suite drives a real browser against the build above.
+      # Everything the unit tests cover is a pure function; this is the only
+      # check that can tell you a customer can actually put something in a
+      # basket and reach a payment screen. It stops before submitting, so it
+      # writes nothing and needs no credentials.
+      - name: Smoke test the checkout journey
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
       # A committed-but-unapplied migration silently does nothing in production,
       # which has bitten this project before. This can't verify what's applied to
       # the live database, so it just surfaces the filenames for eyeballing

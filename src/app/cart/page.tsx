@@ -12,6 +12,7 @@ import { isCanadianPostal } from '@/lib/postal';
 import DiscreetPackaging from '@/components/DiscreetPackaging';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 // Crypto wallets shown on the payment screen. LEAVE EMPTY until you paste your
 // REAL receiving addresses — a wrong/placeholder address would send customer
@@ -142,7 +143,7 @@ export default function CartPage() {
   const { items, removeItem, setQty, clearCart, cartTotal } = useCart();
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setCatalog(d.products); })
       .catch(() => {});

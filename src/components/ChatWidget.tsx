@@ -6,6 +6,7 @@ import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { DEFAULT_FAQS, type ChatFaq } from '@/lib/chatDefaults';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 interface Msg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: string; created_at: string; }
 interface Stored { conversationId: string; token: string; name?: string; email?: string; }
@@ -54,7 +55,7 @@ export default function ChatWidget() {
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setCatalog(d.products); })
       .catch(() => {});

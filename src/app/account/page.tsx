@@ -10,6 +10,7 @@ import type { Product } from '@/lib/products';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 type AccountTab = 'orders' | 'profile' | 'security' | 'addresses';
 
@@ -53,7 +54,7 @@ function OrdersSection({ user }: { user: User }) {
   }, [user.email]);
 
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setCatalog(d.products); })
       .catch(() => {});

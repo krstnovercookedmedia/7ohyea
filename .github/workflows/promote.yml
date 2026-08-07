@@ -1,0 +1,144 @@
+name: Promote to production
+
+# The staging gate.
+#
+# `clean-main` is the integration branch: every push builds a Vercel Preview
+# deployment (staging) and runs CI. Production deploys from the `production`
+# branch, and the only thing that moves `production` is this workflow.
+#
+# It is deliberately manual. Auto-promoting on green CI would be exactly what
+# the project did before — push straight to production — with more YAML in the
+# way. The point of a staging step is that a person looks at the staging URL
+# first; the automation's job is to make sure that when they do promote, they
+# promote a commit that passed CI, that came from `clean-main`, and that moves
+# production forward rather than sideways.
+#
+# See DEPLOY.md for the release procedure and the one Vercel setting this
+# depends on.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit to promote (blank = current head of clean-main)'
+        required: false
+        default: ''
+      confirm:
+        description: 'Type "promote" to confirm this goes live'
+        required: true
+        default: ''
+
+concurrency:
+  # Two promotions racing would leave production at whichever push landed last,
+  # which is not necessarily the newer commit.
+  group: promote-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check the confirmation
+        if: inputs.confirm != 'promote'
+        run: |
+          echo "::error::Confirmation not given. Re-run and type 'promote' in the confirm field."
+          exit 1
+
+      # Full history: the ancestry and fast-forward checks below both need it.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: clean-main
+
+      # checkout at depth 0 already fetches every branch, but the checks below
+      # all read origin/production and origin/clean-main directly, so make the
+      # dependency explicit rather than relying on that.
+      - name: Fetch all refs
+        run: git fetch origin --prune '+refs/heads/*:refs/remotes/origin/*'
+
+      - name: Resolve the target commit
+        id: target
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.sha }}" ]; then
+            sha=$(git rev-parse "${{ inputs.sha }}^{commit}")
+          else
+            sha=$(git rev-parse origin/clean-main)
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Promoting $sha"
+          git --no-pager log -1 --format='%h %an %s' "$sha"
+
+      # A hand-typed sha could be anything — a commit from an abandoned branch,
+      # or one that was reverted on clean-main. Only history that is actually on
+      # the integration branch is promotable.
+      - name: Require the commit to be on clean-main
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "${{ steps.target.outputs.sha }}" origin/clean-main; then
+            echo "::error::${{ steps.target.outputs.sha }} is not an ancestor of clean-main."
+            exit 1
+          fi
+
+      # The whole point of the gate. CI runs on every push to clean-main, so a
+      # promotable commit has a completed, successful run against it.
+      - name: Require CI to have passed for that commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="${{ steps.target.outputs.sha }}"
+          conclusion=$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "none"')
+          echo "CI conclusion for $sha: $conclusion"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI for $sha is '$conclusion', not 'success'. Nothing is promoted."
+            exit 1
+          fi
+
+      # Fast-forward only. A non-fast-forward promotion would silently roll
+      # production back to an older commit, and a deploy that quietly undoes the
+      # last release is the worst failure mode this workflow could have.
+      - name: Require a fast-forward
+        run: |
+          set -euo pipefail
+          sha="${{ steps.target.outputs.sha }}"
+          if git rev-parse --verify --quiet origin/production >/dev/null; then
+            current=$(git rev-parse origin/production)
+            if [ "$current" = "$sha" ]; then
+              echo "production is already at $sha. Nothing to do."
+              echo "NOOP=1" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            if ! git merge-base --is-ancestor "$current" "$sha"; then
+              echo "::error::$sha does not descend from production ($current). Refusing to move production backwards."
+              exit 1
+            fi
+            echo "Fast-forwarding production $current -> $sha"
+            git --no-pager log --oneline "$current..$sha"
+          else
+            echo "production does not exist yet; creating it at $sha."
+          fi
+
+      - name: Push production
+        if: env.NOOP != '1'
+        run: git push origin "${{ steps.target.outputs.sha }}:refs/heads/production"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Promote to production"
+            echo
+            echo "- Commit: \`${{ steps.target.outputs.sha }}\`"
+            echo "- Result: ${{ job.status }}"
+            echo
+            echo "Vercel deploys \`production\` on push. Watch the deployment in the Vercel dashboard."
+          } >> "$GITHUB_STEP_SUMMARY"

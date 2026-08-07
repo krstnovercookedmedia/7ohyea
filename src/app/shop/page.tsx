@@ -8,6 +8,7 @@ import { SkeletonProductCard } from '@/components/Skeleton';
 import AnimateIn from '@/components/AnimateIn';
 import { PRODUCTS, CATEGORIES } from '@/lib/products';
 import type { Product } from '@/lib/products';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 const STRENGTH_FILTERS = [
   { id: 'all', label: 'All strengths', dot: null },
@@ -27,7 +28,7 @@ export default function ShopPage() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setProducts(d.products); })
       .catch(() => setError(true))

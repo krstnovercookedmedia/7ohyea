@@ -12,6 +12,7 @@ import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { SITE } from '@/config/site';
 import { CITIES } from '@/lib/cities';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 const HERO_BG = SITE.bannerImage
   ? `linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('${SITE.bannerImage}') 72% center / cover no-repeat`
@@ -177,7 +178,7 @@ function HomeFaq() {
 export default function HomePage() {
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setCatalog(d.products); })
       .catch(() => {});

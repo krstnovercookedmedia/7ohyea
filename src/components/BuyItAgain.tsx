@@ -9,6 +9,7 @@ import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import AnimateIn from './AnimateIn';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 type OrderItem = { id: string; qty: number; pack?: number };
 
@@ -25,7 +26,7 @@ export default function BuyItAgain() {
   const clearCart = useCart(s => s.clearCart);
 
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setCatalog(d.products); })
       .catch(() => {});

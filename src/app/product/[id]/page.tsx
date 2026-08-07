@@ -9,6 +9,7 @@ import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 const MAX_QTY = 20;
 
@@ -67,7 +68,7 @@ export default function ProductPage() {
   const id = params.id as string;
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setProducts(d.products); })
       .catch(() => {});

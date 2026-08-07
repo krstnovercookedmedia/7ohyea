@@ -20,3 +20,8 @@ next-env.d.ts
 
 # Test coverage (vitest)
 coverage/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

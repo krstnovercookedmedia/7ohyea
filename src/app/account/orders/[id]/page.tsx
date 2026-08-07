@@ -7,6 +7,7 @@ import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { trackingUrl } from '@/app/account/page';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 interface Order {
   id: string;
@@ -39,7 +40,7 @@ export default function OrderDetailPage() {
   const clearCart = useCart(s => s.clearCart);
 
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setCatalog(d.products); })
       .catch(() => {});

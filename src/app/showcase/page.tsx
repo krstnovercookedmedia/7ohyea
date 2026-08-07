@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
+import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 /* Flagship demo built around the highest-strength tablet, using the existing photo.
    All motion is CSS + scroll/pointer math — no 3D asset required yet.
@@ -68,7 +69,7 @@ function Counter({ to, suffix }: { to: number; suffix: string }) {
 export default function ShowcasePage() {
   const [P, setP] = useState<Product>(FALLBACK_P);
   useEffect(() => {
-    fetch('/api/products')
+    fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => {
         const match = (d.products as Product[] | undefined)?.find(p => p.id === 'orange-50');

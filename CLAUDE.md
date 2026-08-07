@@ -12,18 +12,40 @@ service setup is in `SETUP.md`).
 - Zustand cart store
 
 ## Workflow (IMPORTANT)
-- **Production branch is `clean-main`. Push straight to it — do NOT open PRs.**
-  Vercel auto-deploys `clean-main` to production on every push.
-- **`npm run build` must pass before every push.** Because pushes go straight to
-  production, the local build is still the real gate — CI reports *after* the
-  push, it can't block it.
-- CI (`.github/workflows/ci.yml`) runs `tsc --noEmit`, `eslint src`, `npm test` and the build
-  on every push. **`eslint src` is expected to exit 0** — keep it that way, since
+- **Push straight to `clean-main`. Do NOT open PRs.** That part is unchanged.
+- **There is now a staging step in front of production — see `DEPLOY.md`.**
+  `clean-main` is the integration branch (Vercel Preview = staging); a separate
+  `production` branch is what Vercel deploys live, and the only thing that moves
+  it is the manual **Promote to production** workflow
+  (`.github/workflows/promote.yml`), which refuses anything that isn't on
+  `clean-main`, isn't CI-green, or isn't a fast-forward.
+  ⚠️ **Owner action still outstanding:** Vercel → project 7ohyea → Settings →
+  Git → Production Branch must be changed to `production`. Until that happens
+  `clean-main` is *still* the live branch and every push to it still deploys.
+  `DEPLOY.md` has the safe ordering.
+- **`npm run build` must pass before every push** regardless. CI reports after
+  the push, so the local build is the fastest gate; once the Vercel setting is
+  flipped, a bad push costs a staging deploy instead of a live one.
+- CI (`.github/workflows/ci.yml`) runs `tsc --noEmit`, `eslint src`, `npm test`,
+  the build, and the **Playwright checkout smoke suite** (`npm run test:e2e`,
+  `e2e/checkout.spec.ts` — real Chromium at desktop and phone width, driving the
+  journey from age gate to payment options and stopping before submit). Every
+  unit test checks a pure function; that suite is the only thing that can tell
+  you a customer can actually add to cart and reach a payment screen.
+  **`eslint src` is expected to exit 0** — keep it that way, since
   a permanently-red pipeline is one nobody reads. `react-hooks/set-state-in-effect`
   is deliberately set to `warn` in `eslint.config.mjs` (28 pre-existing hits on
   idiomatic mount-flag / reset-on-param-change effects); every other rule is an
   error, so a new class of failure fails the build instead of joining the noise.
   Clearing those warnings is optional cleanup, not a blocker.
+- Running the e2e suite in the sandbox: `npm run build` first (Playwright starts
+  `next start`, not `next dev` — dev mode hides bundling/SSR problems and the
+  admin panel doesn't even hydrate under it here), then
+  `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npm run test:e2e`.
+  The image's Chromium build (1194) doesn't match what npm Playwright wants
+  (1234), and `playwright install` is not available. No Supabase credentials
+  needed — the catalogue falls back to the bundled `PRODUCTS` constant, which is
+  also what makes the run deterministic.
 - Site config values (loyalty, page copy) live in the `site_content` table and
   are editable from `/admin` → Page content. Changing them is a DB update, not a
   deploy — they take effect immediately.
