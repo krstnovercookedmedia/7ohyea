@@ -1,43 +1,70 @@
 # Releasing 7OHYEA
 
-Two branches, one manual step between them.
+Two branches and a switch between them.
 
-| Branch       | What Vercel does with it        | What it means            |
-| ------------ | ------------------------------- | ------------------------ |
-| `clean-main` | Preview deployment on every push | **Staging.** Where work lands. |
-| `production` | Production deployment            | **Live.** Only the promote workflow moves it. |
+| Branch       | What it is                                      |
+| ------------ | ----------------------------------------------- |
+| `clean-main` | Where work lands. Every push runs CI.           |
+| `production` | What Vercel is *meant* to deploy — see below.   |
 
-## Why this exists
+## Which mode you are in
 
-Before this, `clean-main` *was* production: every push went live the moment it
-built. The local `npm run build` was the only gate, and CI reported after the
-fact — by design, because there was nothing left to gate. That is fine for a
-one-person project right up until the push that breaks checkout, and then the
-first person to find out is a customer.
+**Right now: one branch, ships immediately.** `AUTO_PROMOTE: 'true'` in
+`.github/workflows/promote.yml`, so every green push to `clean-main` is copied
+onto `production` automatically. Vercel's Production Branch setting still points
+at `clean-main`, so pushes go live exactly as they always have. Nothing is
+gated, and that is deliberate — a gate nobody is behind is just friction.
 
-Nothing about how work gets done changes. Push to `clean-main` exactly as
-before. The difference is that the push now lands on a staging URL you can open
-and click through, and going live is a separate, deliberate action.
+**At client handoff: a real staging gate.** Two changes, in this order:
 
-## Day to day
+1. Set `AUTO_PROMOTE: 'false'` in `.github/workflows/promote.yml`.
+2. Point Vercel's Production Branch at `production` — see the section at the
+   end, and read the warning there first.
 
-1. Work, run `npm run build`, push to `clean-main`. Same as always.
-2. Vercel builds a Preview. CI runs typecheck, lint, unit tests, the build, and
-   the Playwright checkout smoke suite.
-3. Open the Preview URL and check the thing you changed. This is the step the
-   whole arrangement exists for — the automation can tell you the build works,
+After that, a push lands on a Preview URL, somebody looks at it, and going live
+becomes a deliberate act.
+
+## Why keep `production` in sync now, when nothing reads it?
+
+Because a branch nobody watches goes stale, and the day you *do* switch Vercel
+over, it would serve whatever old commit `production` was parked on — rolling
+the live site backwards. Keeping the two in lockstep means the cutover is safe
+at any moment rather than only just after someone remembered to promote.
+
+## Day to day (now)
+
+1. Work, run `npm run build`, push to `clean-main`.
+2. CI runs typecheck, lint, unit tests, the build, and the Playwright checkout
+   smoke suite. Vercel deploys it live.
+3. If CI is green, `production` is fast-forwarded to match, automatically. If CI
+   is red, nothing is promoted and `production` holds at the last good commit.
+
+Nothing to remember, nothing to click.
+
+## Day to day (after handoff)
+
+1. Work, push to `clean-main`. CI runs; Vercel builds a Preview.
+2. **Open the Preview URL and check the thing you changed.** This is the step
+   the whole arrangement exists for — automation can tell you the build works,
    not that the page looks right.
-4. Promote: **Actions → Promote to production → Run workflow**, type `promote`
+3. Promote: **Actions → Promote to production → Run workflow**, type `promote`
    in the confirm field, leave the commit blank to ship the head of
    `clean-main`.
-5. Vercel deploys `production`. Watch it in the Vercel dashboard.
+4. Vercel deploys `production`. Watch it in the Vercel dashboard.
 
 Leave `clean-main` ahead of `production` for as long as you like. Several
 commits promote together; the workflow fast-forwards past all of them.
 
 ## What the promote workflow refuses to do
 
-- Run without `promote` typed into the confirm box.
+These hold on both paths, automatic and manual.
+
+- Run a *manual* promotion without `promote` typed into the confirm box. (An
+  automatic run has nobody to type it; its equivalent is the CI-conclusion
+  check.)
+- Promote the head of `clean-main` when CI passed on an *older* commit. An
+  automatic run promotes the exact commit CI tested, not whatever has landed
+  since.
 - Promote a commit that isn't on `clean-main`.
 - Promote a commit whose CI run isn't `success` (not `failure`, not still
   running, not missing).
@@ -82,8 +109,10 @@ misleading.
 
 So, in this order:
 
-1. **Run the promote workflow.** Not "if it looks stale" — always, as the first
-   step. It is free and it is the only thing that makes step 2 safe.
+1. **Check that `production` is not stale.** With `AUTO_PROMOTE: 'true'` it
+   should already match, but check rather than assume — CI may have been red on
+   the last push, in which case `production` is deliberately behind.
+   Run the promote workflow by hand if it is.
 2. Confirm `production` and `clean-main` are on the same commit:
    `git fetch origin && git rev-list --count origin/production..origin/clean-main`
    must print `0`.

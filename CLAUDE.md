@@ -31,15 +31,22 @@ service setup is in `SETUP.md`).
   If the Vercel MCP is ever connected *and authorised*, a session can flip it
   directly; as of 2026-08-08 the connector was listed but unauthenticated, and
   OAuth can't be completed from a non-interactive session.
-  🔴 **Never state that flipping the setting is safe or a no-op without checking
-  first.** It is only true when `production` and `clean-main` are on the same
-  commit, and because promoting is invisible while Vercel still watches
-  `clean-main`, nobody promotes and the branch silently falls behind with every
-  push. Flip it in that state and the live site rolls *backwards* to whatever
-  `production` is parked on. This file used to assert the no-op as a standing
-  fact; six commits later it was still there and had become false. Check with
-  `git rev-list --count origin/production..origin/clean-main` (must be `0`), and
-  if it isn't, run the promote workflow first. Full ordering in `DEPLOY.md`.
+  **Promotion is AUTOMATIC for now** — `AUTO_PROMOTE: 'true'` in
+  `promote.yml` fast-forwards `production` after every green CI run on
+  `clean-main`. That is one line, and flipping it to `'false'` is what turns the
+  gate back on at client handoff (the owner's plan: use the split once the site
+  is handed over, ship straight through until then).
+  The reason to keep syncing a branch nobody watches: it goes stale otherwise,
+  and the day the Vercel setting *is* flipped it would serve whatever old commit
+  `production` was parked on, rolling the live site backwards. This nearly
+  happened — `production` sat at `bc9cfa5` while six commits landed, with this
+  file still asserting "same commit, so flipping changes nothing". Auto-promote
+  removes the trap rather than relying on anyone remembering.
+  🔴 **Still never state that flipping the setting is safe without checking.**
+  Auto-promote makes it *usually* true, not always — a red CI run leaves
+  `production` deliberately behind. Check with
+  `git rev-list --count origin/production..origin/clean-main` (must be `0`).
+  Full ordering in `DEPLOY.md`.
 - **`npm run build` must pass before every push** regardless. CI reports after
   the push, so the local build is the fastest gate; once the Vercel setting is
   flipped, a bad push costs a staging deploy instead of a live one.
