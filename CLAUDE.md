@@ -20,14 +20,11 @@ service setup is in `SETUP.md`).
   is dormant (manual `workflow_dispatch` only, no automatic trigger).
   `DEPLOY.md` has the two steps to turn it on. Don't treat the unused workflow
   as a loose end to tidy.
-  ⚠️ **The `production` branch still exists and should be deleted** — one owner
-  action, on GitHub → Branches, or `git push origin --delete production` from a
-  machine that can. The sandbox's git proxy refuses delete pushes and the GitHub
-  MCP has no branch-delete tool, so this could not be done from here.
-  It is at `c567c1c` and already behind `clean-main`; it drifts further with
-  every push. Harmless while Vercel points at `clean-main`, dangerous the moment
-  anyone points Vercel at it.
-  🔴 **Deleting it is the point, not tidiness.** A `production` branch
+  **`production` is deleted** (owner did it 2026-08-08; confirmed absent via both
+  the GitHub API and `git ls-remote`). Note for future sessions: the sandbox's
+  git proxy refuses delete pushes and the GitHub MCP has no branch-delete tool,
+  so branch deletion is always an owner action from here.
+  🔴 **Its absence is the point, not an oversight.** A `production` branch
   that exists but sits behind `clean-main` will roll the live site *backwards*
   the moment Vercel is pointed at it, and the fast-forward guard can't catch it
   because nothing is being promoted — the cutover itself is the regression.

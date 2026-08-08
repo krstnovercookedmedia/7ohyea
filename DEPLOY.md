@@ -8,11 +8,9 @@ A second `production` branch is an *option* for after the client handoff, but it
 is not in use right now — the promote workflow is dormant and nothing deploys
 from that branch. Read on only when you're ready to turn it on.
 
-⚠️ **One tidy-up outstanding: delete the `production` branch.** GitHub →
-Branches → delete `production`, or `git push origin --delete production`. It is
-stale and gets staler, and a stale `production` is the one thing that can turn
-the cutover below into a rollback. Nothing is lost by deleting it — every commit
-on it is also on `clean-main`, and step 1 below recreates it current.
+There is deliberately **no `production` branch right now**. That is not an
+oversight — a stale one is the single thing that can turn the cutover below into
+a rollback, and step 1 recreates it current when you want it.
 
 ## Day to day
 
