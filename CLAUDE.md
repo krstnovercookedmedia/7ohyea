@@ -16,11 +16,18 @@ service setup is in `SETUP.md`).
 - **There is ONE branch: `clean-main`.** Vercel deploys it on every push, same
   as it always has. Nothing is gated.
 - **The staging split is built but switched off**, on purpose — the owner wants
-  it for after the client handoff, not before. `production` has been **deleted**
-  and `.github/workflows/promote.yml` is dormant (manual `workflow_dispatch`
-  only, no automatic trigger). `DEPLOY.md` has the two steps to turn it on.
-  Don't treat the absent branch or the unused workflow as a loose end to tidy.
-  🔴 **Deleting the branch was the point, not laziness.** A `production` branch
+  it for after the client handoff, not before. `.github/workflows/promote.yml`
+  is dormant (manual `workflow_dispatch` only, no automatic trigger).
+  `DEPLOY.md` has the two steps to turn it on. Don't treat the unused workflow
+  as a loose end to tidy.
+  ⚠️ **The `production` branch still exists and should be deleted** — one owner
+  action, on GitHub → Branches, or `git push origin --delete production` from a
+  machine that can. The sandbox's git proxy refuses delete pushes and the GitHub
+  MCP has no branch-delete tool, so this could not be done from here.
+  It is at `c567c1c` and already behind `clean-main`; it drifts further with
+  every push. Harmless while Vercel points at `clean-main`, dangerous the moment
+  anyone points Vercel at it.
+  🔴 **Deleting it is the point, not tidiness.** A `production` branch
   that exists but sits behind `clean-main` will roll the live site *backwards*
   the moment Vercel is pointed at it, and the fast-forward guard can't catch it
   because nothing is being promoted — the cutover itself is the regression.
