@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ['/admin', '/api/', '/account', '/cart', '/checkout'],
       },
     ],
-    sitemap: 'https://7ohyea.com/sitemap.xml',
+    sitemap: 'https://7ohyea.ca/sitemap.xml',
   };
 }

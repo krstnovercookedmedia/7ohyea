@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
 
   const token = createResetToken(email);
-  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com';
+  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca';
   const link = `${base}/admin/reset?token=${encodeURIComponent(token)}`;
 
   const apiKey = process.env.RESEND_API_KEY;

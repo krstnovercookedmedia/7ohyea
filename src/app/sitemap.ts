@@ -3,7 +3,7 @@ import { createServiceClient } from '@/lib/supabase';
 import { PRODUCTS } from '@/lib/products';
 import { CITY_SLUGS } from '@/lib/cities';
 
-const BASE = 'https://7ohyea.com';
+const BASE = 'https://7ohyea.ca';
 
 const STATIC_BLOG_SLUGS = [
   'what-is-7oh', 'start-low', 'read-coa', 'kratom-sleep', 'tolerance', 'storage',

@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     openGraph: {
       title: `${post.title} — 7OHYEA Blog`,
       description: post.excerpt,
-      url: `https://7ohyea.com/blog/${params.slug}`,
+      url: `https://7ohyea.ca/blog/${params.slug}`,
     },
   };
 }

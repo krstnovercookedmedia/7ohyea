@@ -16,7 +16,7 @@ afterEach(() => {
 function req(opts: { auth?: string; url?: string } = {}) {
   return {
     headers: { get: (n: string) => (n.toLowerCase() === 'authorization' ? opts.auth ?? null : null) },
-    url: opts.url ?? 'https://7ohyea.com/api/cron/prune',
+    url: opts.url ?? 'https://7ohyea.ca/api/cron/prune',
   };
 }
 
@@ -28,7 +28,7 @@ describe('cronAuthorized', () => {
 
   it('accepts the ?key= form for manual triggering', () => {
     process.env.CRON_SECRET = 's3cret';
-    expect(cronAuthorized(req({ url: 'https://7ohyea.com/api/cron/prune?key=s3cret' }))).toBe(true);
+    expect(cronAuthorized(req({ url: 'https://7ohyea.ca/api/cron/prune?key=s3cret' }))).toBe(true);
   });
 
   it('rejects a wrong, empty or absent credential', () => {
@@ -36,8 +36,8 @@ describe('cronAuthorized', () => {
     expect(cronAuthorized(req())).toBe(false);
     expect(cronAuthorized(req({ auth: 'Bearer nope' }))).toBe(false);
     expect(cronAuthorized(req({ auth: 's3cret' }))).toBe(false);          // missing "Bearer "
-    expect(cronAuthorized(req({ url: 'https://7ohyea.com/x?key=' }))).toBe(false);
-    expect(cronAuthorized(req({ url: 'https://7ohyea.com/x?key=nope' }))).toBe(false);
+    expect(cronAuthorized(req({ url: 'https://7ohyea.ca/x?key=' }))).toBe(false);
+    expect(cronAuthorized(req({ url: 'https://7ohyea.ca/x?key=nope' }))).toBe(false);
   });
 
   it('DENIES when CRON_SECRET is unset and the secret is required', () => {
@@ -62,7 +62,7 @@ describe('cronAuthorized', () => {
   it('is not satisfied by a secret that merely contains the right prefix', () => {
     process.env.CRON_SECRET = 'abc';
     expect(cronAuthorized(req({ auth: 'Bearer abcdef' }))).toBe(false);
-    expect(cronAuthorized(req({ url: 'https://7ohyea.com/x?key=abcdef' }))).toBe(false);
+    expect(cronAuthorized(req({ url: 'https://7ohyea.ca/x?key=abcdef' }))).toBe(false);
   });
 });
 

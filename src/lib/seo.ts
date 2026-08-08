@@ -7,7 +7,7 @@
 // Browser-safe (no node: imports): imported by both server metadata and client
 // components that emit JSON-LD.
 
-export const SITE_URL = 'https://7ohyea.com';
+export const SITE_URL = 'https://7ohyea.ca';
 
 /** Absolute URL for a site-relative path. Passes an absolute URL through. */
 export function absoluteUrl(path: string): string {
@@ -23,7 +23,7 @@ export function absoluteUrl(path: string): string {
  * catalogue) or an absolute Supabase Storage URL (anything uploaded through
  * /admin). Blindly prefixing the site origin — which is what the product page
  * used to do — turns an uploaded image into
- * `https://7ohyea.com https://xyz.supabase.co/...` and breaks it.
+ * `https://7ohyea.ca https://xyz.supabase.co/...` and breaks it.
  */
 export function absoluteImageUrl(img: string | null | undefined): string | undefined {
   const v = (img || '').trim();

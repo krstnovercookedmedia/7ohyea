@@ -289,8 +289,8 @@ Mechanics:
   it lives in a `layout.tsx` beside each.
 - **Image URLs must go through `absoluteImageUrl()`** (`src/lib/seo.ts`).
   `products.img` is either a local path or an absolute Supabase Storage URL, and
-  the old `` `https://7ohyea.com${p.img}` `` produced
-  `https://7ohyea.com https://xyz.supabase.co/...` for uploads.
+  the old `` `https://7ohyea.ca${p.img}` `` produced
+  `https://7ohyea.ca https://xyz.supabase.co/...` for uploads.
 - **`aggregateRating` must come only from `getReviewAggregate()`** — the `reviews`
   table, approved rows. It must NEVER fall back to `products.rating` /
   `products.reviews`: those are seeded marketing values (e.g. 4.8 from 47 reviews)
@@ -716,7 +716,7 @@ this supply** → `/about`.
   The domain is at **Namesilo** and held by Kyle, not the owner. Full
   step-by-step, including the Namesilo hostname trap that silently breaks
   verification, is **SETUP.md → Step 2c**. Don't re-derive it.
-  ⚠️ Confirm the domain before doing anything: the code hardcodes `7ohyea.com`
+  ⚠️ Confirm the domain before doing anything: the code hardcodes `7ohyea.ca`
   in `robots.ts`, `cities/[city]/page.tsx` and `blog/[slug]/layout.tsx`, and
   uses it as the `NEXT_PUBLIC_SITE_URL` fallback. If the registered domain
   differs, those change in the same pass or the sitemap and canonicals point at

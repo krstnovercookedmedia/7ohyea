@@ -18,10 +18,10 @@ const PRICE_VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
 //     `${p.name} — 7OHYEA` here therefore rendered
 //     "30 mg 7OH Tablet — Blue Raspberry — 7OHYEA — 7OHYEA". Return the bare
 //     name and let the template add the brand exactly once.
-//  2. og:image was built as `https://7ohyea.com${p.img}`. That's fine for the
+//  2. og:image was built as `https://7ohyea.ca${p.img}`. That's fine for the
 //     original catalogue paths but products.img can now also hold an absolute
 //     Supabase Storage URL (anything uploaded via /admin), which that turns into
-//     "https://7ohyea.com https://xyz.supabase.co/..." — a product with no image
+//     "https://7ohyea.ca https://xyz.supabase.co/..." — a product with no image
 //     in search and no preview when the link is shared. absoluteImageUrl handles
 //     both shapes.
 

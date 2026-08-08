@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       (typeof name === 'string' && name.trim().split(/\s+/)[0]) ||
       (user.user_metadata?.full_name as string | undefined)?.split(/\s+/)[0] ||
       'there';
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.com';
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca';
     const { subject, html } = await renderEmail('welcome', { firstName, shopUrl: `${siteUrl}/shop` });
     const finalHtml = bonusBlock && html.includes('</body>')
       ? html.replace('</body>', `${bonusBlock}</body>`)

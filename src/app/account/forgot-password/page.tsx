@@ -11,7 +11,7 @@ export default function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const base = typeof window !== 'undefined' ? window.location.origin : 'https://7ohyea.com';
+    const base = typeof window !== 'undefined' ? window.location.origin : 'https://7ohyea.ca';
     await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
       redirectTo: `${base}/account/reset-password`,
     });

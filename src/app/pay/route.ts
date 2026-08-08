@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Branded payment redirect: sends the customer from 7ohyea.com/pay to the
+ * Branded payment redirect: sends the customer from 7ohyea.ca/pay to the
  * external credit-card payment link, so the raw processor URL isn't exposed
  * inline on the page. Set PAYMENT_LINK (server-only) in the environment.
  *

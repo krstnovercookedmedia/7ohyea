@@ -75,7 +75,7 @@ is the difference between customers getting receipts and not.
 
 ### a. Confirm the domain first
 
-The codebase assumes **`7ohyea.com`** — it's hardcoded in `src/app/robots.ts`,
+The codebase assumes **`7ohyea.ca`** — it's hardcoded in `src/app/robots.ts`,
 `src/app/cities/[city]/page.tsx` and `src/app/blog/[slug]/layout.tsx`, and it's
 the fallback for `NEXT_PUBLIC_SITE_URL`. If the registered domain is anything
 else, change those three files in the same pass or the sitemap and canonical
@@ -107,8 +107,8 @@ Records")**.
 
 ⚠️ **The one mistake everyone makes at Namesilo: the HOSTNAME field takes the
 subdomain only, without the domain.** Namesilo appends the domain for you. For
-`resend._domainkey.7ohyea.com` you type **`resend._domainkey`**. Typing the full
-name creates `resend._domainkey.7ohyea.com.7ohyea.com`, which resolves to
+`resend._domainkey.7ohyea.ca` you type **`resend._domainkey`**. Typing the full
+name creates `resend._domainkey.7ohyea.ca.7ohyea.ca`, which resolves to
 nothing and verifies as failed with no explanation.
 
 | Resend shows | Namesilo type | Hostname field | Value field |
@@ -135,12 +135,12 @@ Notes that save a round trip:
    give it up to an hour before assuming something is wrong.
 2. **API Keys → Create** → copy it → `RESEND_API_KEY`
 3. Set the rest in Vercel → Settings → Environment Variables:
-   - `RESEND_FROM_EMAIL` — e.g. `orders@7ohyea.com`. **Must be on the verified
+   - `RESEND_FROM_EMAIL` — e.g. `orders@7ohyea.ca`. **Must be on the verified
      domain.** This mailbox does not need to exist; it's a sending identity.
    - `RESEND_REPLY_TO` — a real inbox someone reads (`7ohyea@gmail.com`).
      Replies have no DKIM constraint, so the owner's existing address is fine
      here even though it can't be used as the `from`.
-   - `NEXT_PUBLIC_SITE_URL` — `https://7ohyea.com`, so links in emails point at
+   - `NEXT_PUBLIC_SITE_URL` — `https://7ohyea.ca`, so links in emails point at
      the real site rather than the vercel.app fallback.
 4. **Redeploy.** Environment variables don't reach an already-built deployment.
 

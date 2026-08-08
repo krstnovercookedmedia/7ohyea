@@ -8,7 +8,7 @@ import { FEATURED_IDS } from '@/lib/products';
 import { getProducts } from '@/lib/productsServer';
 import { CITIES, CITY_SLUGS, getCity } from '@/lib/cities';
 
-const SITE_URL = 'https://7ohyea.com'; // canonical domain (matches sitemap + metadataBase)
+const SITE_URL = 'https://7ohyea.ca'; // canonical domain (matches sitemap + metadataBase)
 
 export function generateStaticParams() {
   return CITY_SLUGS.map(city => ({ city }));

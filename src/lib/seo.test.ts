@@ -21,11 +21,15 @@ describe('absoluteImageUrl', () => {
 
   it('passes an uploaded Supabase URL through unchanged', () => {
     // The bug this exists to prevent: prefixing the site origin onto an already
-    // absolute URL, which yields "https://7ohyea.com https://xyz.supabase.co/..."
+    // absolute URL, which yields "https://7ohyea.ca https://xyz.supabase.co/..."
     // and a product with no image in search results.
     const url = 'https://xyz.supabase.co/storage/v1/object/public/product-images/a-1234567890.webp';
     expect(absoluteImageUrl(url)).toBe(url);
-    expect(absoluteImageUrl(url)).not.toContain('7ohyea.com');
+    // Against SITE_URL, not a literal domain. This line used to name the domain
+    // outright, which meant that changing the domain would have turned it into
+    // an assertion that a string doesn't contain a domain nobody uses — passing
+    // for the wrong reason, forever.
+    expect(absoluteImageUrl(url)).not.toContain(SITE_URL);
   });
 
   it('is undefined when there is no image, rather than a broken URL', () => {

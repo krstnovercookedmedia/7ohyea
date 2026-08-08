@@ -15,11 +15,11 @@ export const metadata: Metadata = {
   keywords: ['7-hydroxymitragynine', '7OH', 'research grade', 'lab tested', 'kratom alkaloid', 'British Columbia', 'Canada'],
   authors: [{ name: '7OHYEA' }],
   creator: '7OHYEA',
-  metadataBase: new URL('https://7ohyea.com'),
+  metadataBase: new URL('https://7ohyea.ca'),
   openGraph: {
     type: 'website',
     locale: 'en_CA',
-    url: 'https://7ohyea.com',
+    url: 'https://7ohyea.ca',
     siteName: '7OHYEA',
     title: '7OHYEA — Research-Grade 7OH Tablets',
     description: 'Lab-tested 7-hydroxymitragynine in calibrated strengths. Independent COA with every batch. Ships from British Columbia.',
