@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { ALL_REDIRECTS } from "./src/lib/redirects";
 
 const nextConfig: NextConfig = {
   images: {
@@ -17,6 +18,13 @@ const nextConfig: NextConfig = {
     // compression without opening the optimizer up to arbitrary quality
     // values (which it otherwise rejects outright).
     qualities: [75, 90],
+  },
+  // 301s from the old Wix site's URLs. The map and the reasoning live in
+  // src/lib/redirects.ts, and redirects.test.ts checks it for the mistakes that
+  // are invisible from the browser — chains, duplicates, destinations that 404,
+  // and patterns that would shadow a real route.
+  async redirects() {
+    return ALL_REDIRECTS;
   },
   async headers() {
     return [

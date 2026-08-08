@@ -144,6 +144,48 @@ tracking, set "Stock qty" per product in `/admin` → Products before launch.
 
 ---
 
+## Phase 3b — Redirects (Andrew's point, and he's right)
+
+**Do this before the cutover, not after.** Every old URL that Google has indexed
+and that 404s on the new site loses whatever it had accumulated. A 301 passes it
+to the replacement instead.
+
+**One thing that lowers the risk:** this is a platform migration on the *same
+domain*. `7ohyea.ca` stays `7ohyea.ca` and keeps its authority — only the
+software behind it changes. So the exposure is limited to individual URLs whose
+paths differ, not to the domain as a whole.
+
+**The mechanism is built and live**: `src/lib/redirects.ts`, wired into
+`next.config.ts`, checked by `redirects.test.ts` for the failures that are
+invisible from a browser — chains, duplicates, destinations that 404, and
+patterns that shadow a real route. Wix's standard URL shapes
+(`/product-page/…`, `/post/…`, `/category/…`, `/store`) already redirect to the
+nearest section and are verified firing 308s.
+
+**What is still needed is the actual mapping**, and it needs data nobody has
+pulled yet:
+
+1. **Search Console → Pages** on the existing property, sorted by impressions.
+   This is the only source that says which URLs Google indexed *and* which ones
+   earn traffic. A URL with no impressions does not need a redirect.
+2. `https://www.7ohyea.ca/sitemap.xml` — Wix generates it. Complete but
+   undifferentiated.
+
+Then add each one to `EXACT_REDIRECTS` as `{ source, destination, permanent: true }`.
+It is deliberately empty rather than pre-filled with guesses: a redirect to the
+wrong page is worse than none, because it looks handled.
+
+⚠️ **Also settle `www` vs apex.** The old site is `www.7ohyea.ca`. If the new
+site only answers on the apex, every indexed URL breaks at the host level before
+any path redirect can run. Add **both** in Vercel and let it redirect one to the
+other — see Phase 3 step 2.
+
+**Verify after cutover:** for each of the top ten old URLs,
+`curl -sI https://7ohyea.ca/<old-path>` should return `308` and a `location`
+that is a real page, not `/` and not another redirect.
+
+---
+
 ## Phase 4 — Cutover
 
 The actual launch. **About five minutes.**
