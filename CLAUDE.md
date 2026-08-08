@@ -710,6 +710,26 @@ this supply** → `/about`.
   caught out.
 
 ## Open items / notes
+- 🔴 **The chat widget still promises free shipping over $300, and nothing
+  implements it.** Two `site_content` rows, found 2026-08-08:
+  - `chat_faqs` → "Shipping cost?" contains *", and it's free on orders over
+    $300 CAD"*
+  - `chat_canned` → an entry **labelled "Free shipping"** whose text contains
+    *" and it's free on orders over $300 CAD"*
+  This is the same false promise that was removed from 16 places in the code.
+  These two survived because they're admin-editable content in the database, so
+  a code sweep can't see them — worth remembering as a category: **grep the
+  `site_content` values too whenever a claim is being retired from the site.**
+  Checkout charges live carrier rates regardless of basket size, so a customer
+  who asks the chat, spends $300+, and gets charged shipping has been told
+  something untrue.
+  Owner asked for it to be fixed (2026-08-08); not done yet because the Supabase
+  MCP kept dropping. The agreed fix is to **drop the claim, not build it** —
+  free shipping over $X is a margin decision and belongs in the planned
+  promo/announcement banner, not as a standing claim. Delete both phrases and
+  rename the button label to "Shipping cost". Easiest in `/admin` → Page
+  content, which also reaches the label; both values are JSON, so verify they
+  still parse after any SQL `replace()`.
 - **All migrations are applied, including `2026_08_blog_post_image.sql`.**
   `blog_posts.img` is present live — verified 2026-08-08 by reading
   `information_schema.columns`, not inferred from the migration folder. The note
