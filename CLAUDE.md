@@ -707,6 +707,20 @@ this supply** → `/about`.
   caught out.
 
 ## Open items / notes
+- **Email does not send at all yet, and that is the biggest open item.** No
+  verified sending domain, so `RESEND_FROM_EMAIL` has nowhere valid to point.
+  A customer can complete an order and never receive a confirmation. It fails
+  *silently* by design (`sendEmail` logs and returns false when
+  `RESEND_API_KEY` is missing) so a Resend outage can't 500 a checkout — which
+  also means nobody notices.
+  The domain is at **Namesilo** and held by Kyle, not the owner. Full
+  step-by-step, including the Namesilo hostname trap that silently breaks
+  verification, is **SETUP.md → Step 2c**. Don't re-derive it.
+  ⚠️ Confirm the domain before doing anything: the code hardcodes `7ohyea.com`
+  in `robots.ts`, `cities/[city]/page.tsx` and `blog/[slug]/layout.tsx`, and
+  uses it as the `NEXT_PUBLIC_SITE_URL` fallback. If the registered domain
+  differs, those change in the same pass or the sitemap and canonicals point at
+  a domain nobody owns.
 - **Free shipping is NOT implemented, and no copy claims it is** (checked
   2026-08-08). Checkout charges live carrier rates whatever the basket is worth.
   If a threshold is ever wanted it goes in `priceOrder`, and the plan is to run

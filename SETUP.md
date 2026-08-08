@@ -59,6 +59,97 @@ misconfiguration lands under `shipping.shippo.config`, a rejected key or address
 under `shipping.shippo.rates`, and a currency mismatch under
 `shipping.shippo.currency`.
 
+## Step 2c: Resend + DNS (order confirmation email)
+
+**Nothing sends until this is done.** Without `RESEND_API_KEY` the code logs and
+skips (`src/lib/email.ts`), so a customer places an order and never hears back —
+no confirmation, no tracking mail, no password resets. It fails quietly on
+purpose, because a Resend outage must not turn a completed order into a 500, but
+that also means "no email" looks like nothing at all going wrong.
+
+You cannot skip the DNS half. Resend will not send from a domain it hasn't
+verified, and `onboarding@resend.dev` — the fallback in the code — is Resend's
+shared test address, which only reaches your own account's email. Gmail and
+Outlook reject or spam-file mail from a domain with no DKIM signature, so this
+is the difference between customers getting receipts and not.
+
+### a. Confirm the domain first
+
+The codebase assumes **`7ohyea.com`** — it's hardcoded in `src/app/robots.ts`,
+`src/app/cities/[city]/page.tsx` and `src/app/blog/[slug]/layout.tsx`, and it's
+the fallback for `NEXT_PUBLIC_SITE_URL`. If the registered domain is anything
+else, change those three files in the same pass or the sitemap and canonical
+URLs will point at a domain nobody owns.
+
+### b. Add the domain in Resend
+
+1. Create an account at resend.com
+2. **Domains → Add Domain** → enter the domain → pick the region closest to you
+3. Resend shows a table of DNS records. **These values are generated for your
+   account — copy them exactly, don't reuse any from a guide.** You get three or
+   four rows, typically:
+   - a **TXT** at `resend._domainkey` (DKIM — a long `p=MIGf…` public key)
+   - an **MX** at `send` pointing at an `feedback-smtp.*.amazonses.com` host
+   - a **TXT** at `send` (`v=spf1 include:amazonses.com ~all`)
+   - optionally a **TXT** at `_dmarc`
+4. Leave that page open — you'll come back to press Verify.
+
+### c. Add the records at Namesilo
+
+**First check Namesilo is actually the DNS host.** Domain Manager → click the
+domain → look at NameServers. If they say anything other than Namesilo's own
+(`ns1.dnsowl.com` etc.), the domain's DNS lives elsewhere (Cloudflare, a host's
+panel) and the records must be added *there* instead — adding them at Namesilo
+will do nothing at all.
+
+Then: **Domain Manager → click the domain → the blue globe icon ("DNS
+Records")**.
+
+⚠️ **The one mistake everyone makes at Namesilo: the HOSTNAME field takes the
+subdomain only, without the domain.** Namesilo appends the domain for you. For
+`resend._domainkey.7ohyea.com` you type **`resend._domainkey`**. Typing the full
+name creates `resend._domainkey.7ohyea.com.7ohyea.com`, which resolves to
+nothing and verifies as failed with no explanation.
+
+| Resend shows | Namesilo type | Hostname field | Value field |
+| --- | --- | --- | --- |
+| TXT `resend._domainkey.<domain>` | TXT | `resend._domainkey` | the whole `p=MIGf…` string |
+| MX `send.<domain>` | MX | `send` | the `feedback-smtp…` host, Distance `10` |
+| TXT `send.<domain>` | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
+| TXT `_dmarc.<domain>` | TXT | `_dmarc` | `v=DMARC1; p=none;` |
+
+Notes that save a round trip:
+- **Distance** is Namesilo's word for MX priority.
+- TTL defaults to 7207. Drop it to 3600 while setting up so mistakes are quick to
+  correct, then leave it.
+- Don't wrap TXT values in quotes. Namesilo adds them, and the long DKIM key does
+  not need splitting by hand.
+- Resend's SPF sits on the **`send`** subdomain, so it does **not** collide with
+  an existing apex SPF record if the domain already has Google Workspace or
+  similar. Only one SPF record may exist per hostname, but these are different
+  hostnames.
+
+### d. Verify and wire it up
+
+1. Back in Resend, press **Verify**. Namesilo usually propagates in minutes;
+   give it up to an hour before assuming something is wrong.
+2. **API Keys → Create** → copy it → `RESEND_API_KEY`
+3. Set the rest in Vercel → Settings → Environment Variables:
+   - `RESEND_FROM_EMAIL` — e.g. `orders@7ohyea.com`. **Must be on the verified
+     domain.** This mailbox does not need to exist; it's a sending identity.
+   - `RESEND_REPLY_TO` — a real inbox someone reads (`7ohyea@gmail.com`).
+     Replies have no DKIM constraint, so the owner's existing address is fine
+     here even though it can't be used as the `from`.
+   - `NEXT_PUBLIC_SITE_URL` — `https://7ohyea.com`, so links in emails point at
+     the real site rather than the vercel.app fallback.
+4. **Redeploy.** Environment variables don't reach an already-built deployment.
+
+**Checking it worked:** place a test order and watch for the confirmation. If it
+doesn't arrive, look at `error_log` in Supabase — a rejected send lands under
+`email.rejected` with Resend's own status and message, which usually names the
+problem (unverified domain, bad from address). Those rows are written with
+`alert: false`, because emailing someone to tell them email is broken can't work.
+
 ## Step 3: Local development
 1. Copy `.env.local.example` to `.env.local`
 2. Fill in all the keys from Steps 1 and 2
