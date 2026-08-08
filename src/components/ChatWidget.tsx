@@ -202,8 +202,15 @@ export default function ChatWidget() {
 
           {/* Body */}
           <div ref={scroller} style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--paper, #faf9f7)' }}>
-            {/* HOME: greeting + FAQ deflection */}
-            {view === 'home' && (
+            {/* HOME: greeting + FAQ deflection.
+                Also rendered behind the pre-chat FORM. It used to be `view ===
+                'home'` alone, which meant tapping "Message our team" wiped the
+                greeting, the question you had just asked and the answer you had
+                just been given — the conversation you are writing in about. On
+                desktop the panel is short enough that this reads as a form; at
+                full-screen mobile it left roughly two thirds of the display
+                empty above the fields. */}
+            {(view === 'home' || view === 'form') && (
               <>
                 <Bubble side="left">👋 Hi! Questions about products, shipping, or your order? Pick one below or send us a message.</Bubble>
                 {botLog.map((b, i) => (
@@ -212,16 +219,23 @@ export default function ChatWidget() {
                     <Bubble side="left">{b.a}</Bubble>
                   </div>
                 ))}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 4 }}>
-                  {faqs.filter(f => !botLog.some(b => b.q === f.q)).map(f => (
-                    <button key={f.q} onClick={() => setBotLog(l => [...l, f])}
-                      style={{ background: '#fff', border: '1px solid var(--forest)', color: 'var(--forest)', padding: '7px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>{f.q}</button>
-                  ))}
-                </div>
-                {botLog.length > 0 && <Bubble side="left">Still need help?</Bubble>}
-                <button onClick={startHuman} style={{ marginTop: 6, background: 'var(--forest)', color: '#fff', border: 'none', padding: '11px 14px', borderRadius: 12, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-                  💬 Message our team
-                </button>
+                {/* The chips and the call to action are the one part that does
+                    NOT survive into the form: they are how you get here, and
+                    offering them again under a half-filled form is just noise. */}
+                {view === 'home' && (
+                  <>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 4 }}>
+                      {faqs.filter(f => !botLog.some(b => b.q === f.q)).map(f => (
+                        <button key={f.q} onClick={() => setBotLog(l => [...l, f])}
+                          style={{ background: '#fff', border: '1px solid var(--forest)', color: 'var(--forest)', padding: '7px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>{f.q}</button>
+                      ))}
+                    </div>
+                    {botLog.length > 0 && <Bubble side="left">Still need help?</Bubble>}
+                    <button onClick={startHuman} style={{ marginTop: 6, background: 'var(--forest)', color: '#fff', border: 'none', padding: '11px 14px', borderRadius: 12, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                      💬 Message our team
+                    </button>
+                  </>
+                )}
               </>
             )}
 
