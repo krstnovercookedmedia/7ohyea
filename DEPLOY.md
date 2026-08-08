@@ -64,15 +64,32 @@ Until that is changed, `clean-main` is still the production branch and every
 push to it still goes live — the promote workflow will run and move the
 `production` branch, but Vercel will ignore it.
 
-Do it in this order, or there is a window with no production deployment:
+⚠️ **Promote immediately before you flip the setting, every time.** This is the
+one genuinely dangerous moment in the whole arrangement, and it is easy to get
+wrong because it looks safe.
 
-1. ~~Run the promote workflow once so `production` exists and points at the
-   current live commit.~~ **Done** — `production` was created at `bc9cfa5`,
-   which is the same commit `clean-main` is on, so flipping the setting changes
-   nothing about what is deployed.
-2. Change the Vercel setting.
-3. Confirm in Vercel → Deployments that the newest Production deployment is the
-   one built from `production`.
+While Vercel still deploys `clean-main`, promoting changes nothing anyone can
+see — so there is no reason to do it, and `production` quietly falls behind with
+every push. Flip the setting in that state and Vercel starts serving whatever
+old commit `production` is parked on: the live site rolls backwards, losing
+every change made since. The fast-forward guard cannot help here, because
+nothing is being promoted — the *cutover itself* is the regression.
 
-The workflow tolerates being run before the setting is changed; step 1 is safe
-at any time.
+This has already nearly happened once. `production` was created at `bc9cfa5`,
+this file recorded "same commit, so flipping changes nothing", and six commits
+later that sentence was still sitting here, no longer true and now actively
+misleading.
+
+So, in this order:
+
+1. **Run the promote workflow.** Not "if it looks stale" — always, as the first
+   step. It is free and it is the only thing that makes step 2 safe.
+2. Confirm `production` and `clean-main` are on the same commit:
+   `git fetch origin && git rev-list --count origin/production..origin/clean-main`
+   must print `0`.
+3. Change the Vercel setting.
+4. Confirm in Vercel → Deployments that the newest Production deployment is the
+   one built from `production`, and that the site still looks right.
+
+The workflow is safe to run at any time, including before the setting is
+changed — it moves a branch Vercel isn't watching yet.

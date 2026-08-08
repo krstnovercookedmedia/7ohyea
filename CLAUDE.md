@@ -19,20 +19,27 @@ service setup is in `SETUP.md`).
   it is the manual **Promote to production** workflow
   (`.github/workflows/promote.yml`), which refuses anything that isn't on
   `clean-main`, isn't CI-green, or isn't a fast-forward.
-  The `production` branch exists (created at `bc9cfa5` by the first promotion,
-  which is verified working end to end).
+  The `production` branch exists and the workflow is verified working end to end
+  (run twice, 2026-08-07 and 2026-08-08).
   ⚠️ **One owner action outstanding:** Vercel → project 7ohyea → Settings →
   Git → Production Branch must be changed to `production`. Until that happens
   `clean-main` is *still* the live branch and every push to it still deploys,
   and a promotion moves the branch but changes nothing Vercel serves.
-  Because `production` and `clean-main` are on the same commit, flipping the
-  setting now is a no-op deploy — see `DEPLOY.md`.
   **The owner knows and is doing it later (told 2026-08-08).** It is a deliberate
   deferral, not an oversight — mention it once if it's still undone and it's
   relevant to what you're doing, then drop it. Don't re-raise it every session.
   If the Vercel MCP is ever connected *and authorised*, a session can flip it
   directly; as of 2026-08-08 the connector was listed but unauthenticated, and
   OAuth can't be completed from a non-interactive session.
+  🔴 **Never state that flipping the setting is safe or a no-op without checking
+  first.** It is only true when `production` and `clean-main` are on the same
+  commit, and because promoting is invisible while Vercel still watches
+  `clean-main`, nobody promotes and the branch silently falls behind with every
+  push. Flip it in that state and the live site rolls *backwards* to whatever
+  `production` is parked on. This file used to assert the no-op as a standing
+  fact; six commits later it was still there and had become false. Check with
+  `git rev-list --count origin/production..origin/clean-main` (must be `0`), and
+  if it isn't, run the promote workflow first. Full ordering in `DEPLOY.md`.
 - **`npm run build` must pass before every push** regardless. CI reports after
   the push, so the local build is the fastest gate; once the Vercel setting is
   flipped, a bad push costs a staging deploy instead of a live one.
