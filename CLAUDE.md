@@ -13,40 +13,26 @@ service setup is in `SETUP.md`).
 
 ## Workflow (IMPORTANT)
 - **Push straight to `clean-main`. Do NOT open PRs.** That part is unchanged.
-- **There is now a staging step in front of production — see `DEPLOY.md`.**
-  `clean-main` is the integration branch (Vercel Preview = staging); a separate
-  `production` branch is what Vercel deploys live, and the only thing that moves
-  it is the manual **Promote to production** workflow
-  (`.github/workflows/promote.yml`), which refuses anything that isn't on
-  `clean-main`, isn't CI-green, or isn't a fast-forward.
-  The `production` branch exists and the workflow is verified working end to end
-  (run twice, 2026-08-07 and 2026-08-08).
-  ⚠️ **One owner action outstanding:** Vercel → project 7ohyea → Settings →
-  Git → Production Branch must be changed to `production`. Until that happens
-  `clean-main` is *still* the live branch and every push to it still deploys,
-  and a promotion moves the branch but changes nothing Vercel serves.
-  **The owner knows and is doing it later (told 2026-08-08).** It is a deliberate
-  deferral, not an oversight — mention it once if it's still undone and it's
-  relevant to what you're doing, then drop it. Don't re-raise it every session.
-  If the Vercel MCP is ever connected *and authorised*, a session can flip it
-  directly; as of 2026-08-08 the connector was listed but unauthenticated, and
-  OAuth can't be completed from a non-interactive session.
-  **Promotion is AUTOMATIC for now** — `AUTO_PROMOTE: 'true'` in
-  `promote.yml` fast-forwards `production` after every green CI run on
-  `clean-main`. That is one line, and flipping it to `'false'` is what turns the
-  gate back on at client handoff (the owner's plan: use the split once the site
-  is handed over, ship straight through until then).
-  The reason to keep syncing a branch nobody watches: it goes stale otherwise,
-  and the day the Vercel setting *is* flipped it would serve whatever old commit
-  `production` was parked on, rolling the live site backwards. This nearly
-  happened — `production` sat at `bc9cfa5` while six commits landed, with this
-  file still asserting "same commit, so flipping changes nothing". Auto-promote
-  removes the trap rather than relying on anyone remembering.
-  🔴 **Still never state that flipping the setting is safe without checking.**
-  Auto-promote makes it *usually* true, not always — a red CI run leaves
-  `production` deliberately behind. Check with
-  `git rev-list --count origin/production..origin/clean-main` (must be `0`).
-  Full ordering in `DEPLOY.md`.
+- **There is ONE branch: `clean-main`.** Vercel deploys it on every push, same
+  as it always has. Nothing is gated.
+- **The staging split is built but switched off**, on purpose — the owner wants
+  it for after the client handoff, not before. `production` has been **deleted**
+  and `.github/workflows/promote.yml` is dormant (manual `workflow_dispatch`
+  only, no automatic trigger). `DEPLOY.md` has the two steps to turn it on.
+  Don't treat the absent branch or the unused workflow as a loose end to tidy.
+  🔴 **Deleting the branch was the point, not laziness.** A `production` branch
+  that exists but sits behind `clean-main` will roll the live site *backwards*
+  the moment Vercel is pointed at it, and the fast-forward guard can't catch it
+  because nothing is being promoted — the cutover itself is the regression.
+  That nearly happened: `production` sat at `bc9cfa5` while six commits landed,
+  with the docs still asserting "same commit, so flipping changes nothing".
+  A branch that doesn't exist can't be stale, and the first promotion always
+  creates it current. If one ever exists again, check
+  `git rev-list --count origin/production..origin/clean-main` (must be `0`)
+  before believing a cutover is safe.
+  History, if it's ever wanted back: auto-promote-on-green-CI lived in
+  `promote.yml` at `c567c1c` and worked (verified firing on its own push);
+  it was removed at the owner's request.
 - **`npm run build` must pass before every push** regardless. CI reports after
   the push, so the local build is the fastest gate; once the Vercel setting is
   flipped, a bad push costs a staging deploy instead of a live one.

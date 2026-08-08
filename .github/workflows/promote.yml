@@ -1,38 +1,38 @@
 name: Promote to production
 
-# Moves the `production` branch. Two ways in: automatically once CI goes green
-# on `clean-main`, or by hand from the Actions tab.
+# DORMANT. Nothing triggers this on its own — it only runs when someone presses
+# "Run workflow" in the Actions tab, and there is no `production` branch right
+# now for it to move.
 #
-# AUTO_PROMOTE below is the switch between "one branch, ships immediately" and
-# "a real staging gate", and it is the only line that needs to change.
+# That is deliberate, not an oversight. The two-branch split is for after the
+# client handoff; until then `clean-main` is the only branch and Vercel deploys
+# it on every push, which is how the project has always worked.
 #
-#   AUTO_PROMOTE: 'true'   <- now. Every green push to clean-main is promoted,
-#                             so production tracks it. Nothing is gated.
-#   AUTO_PROMOTE: 'false'  <- at client handoff. Promotion becomes a deliberate
-#                             human act: look at the Preview URL first, then run
-#                             this workflow from the Actions tab.
+# ## Turning the split on, when the time comes
 #
-# Why automatic is right FOR NOW: Vercel still deploys `clean-main`, so a
-# promotion changes nothing anyone can see — which means nobody does it, and
-# `production` silently falls behind. Flipping Vercel's Production Branch in
-# that state would roll the live site BACKWARDS to whatever stale commit
-# `production` was parked on. Keeping the branches in lockstep removes that
-# trap: the cutover is safe at any moment, not only just after someone
-# remembered to promote.
+# 1. Run this workflow once. It creates `production` at whatever commit you
+#    promote, so it starts life current rather than stale.
+# 2. Point Vercel → project 7ohyea → Settings → Git → Production Branch at
+#    `production`.
+# 3. Optionally re-add the automatic trigger, which lived here until it was
+#    removed and is in the git history if you want it back:
 #
-# The guards run either way. Nothing is promoted that isn't on `clean-main`,
-# hasn't passed CI, or would move production backwards.
+#        on:
+#          workflow_run:
+#            workflows: ['CI']
+#            types: [completed]
+#            branches: [clean-main]
 #
-# See DEPLOY.md for the release procedure and the one Vercel setting this
-# depends on.
+#    Only worth it if the branch is going to sit unwatched again. While a human
+#    is promoting deliberately, automatic promotion defeats the point.
+#
+# The ordering in step 1–2 matters and there is a whole section on it in
+# DEPLOY.md. Short version: a `production` branch that exists but is behind
+# `clean-main` will roll the live site BACKWARDS the moment Vercel starts
+# watching it. Having no branch at all is safer than having a stale one, which
+# is why it was deleted rather than left lying around.
 
 on:
-  # Automatic path. Fires when CI finishes on clean-main — including when it
-  # fails, so the conclusion is checked before anything moves.
-  workflow_run:
-    workflows: ['CI']
-    types: [completed]
-    branches: [clean-main]
   workflow_dispatch:
     inputs:
       sha:
@@ -55,52 +55,13 @@ permissions:
   actions: read
 
 jobs:
-  # A separate job purely because a workflow-level `env` is not readable from a
-  # job-level `if`. Keeping the flag in exactly one place is worth the extra job.
-  gate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      AUTO_PROMOTE: 'true'
-    outputs:
-      go: ${{ steps.decide.outputs.go }}
-    steps:
-      - id: decide
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            # Manual runs always proceed, so the gate can still be worked by
-            # hand once AUTO_PROMOTE is 'false'. The typed confirmation is
-            # checked in the promote job.
-            echo "manual run — proceeding"
-            echo "go=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$AUTO_PROMOTE" != "true" ]; then
-            echo "AUTO_PROMOTE is '$AUTO_PROMOTE' — promotion is manual. Nothing to do."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          conclusion='${{ github.event.workflow_run.conclusion }}'
-          if [ "$conclusion" != "success" ]; then
-            echo "CI concluded '$conclusion' — not promoting."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "CI green and auto-promote on — proceeding"
-          echo "go=true" >> "$GITHUB_OUTPUT"
-
   promote:
-    needs: gate
-    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      # Manual runs only: there is nobody to type a confirmation on an automatic
-      # run, and the CI-conclusion check in `gate` is its equivalent.
       - name: Check the confirmation
-        if: github.event_name == 'workflow_dispatch' && inputs.confirm != 'promote'
+        if: inputs.confirm != 'promote'
         run: |
           echo "::error::Confirmation not given. Re-run and type 'promote' in the confirm field."
           exit 1
@@ -123,11 +84,6 @@ jobs:
           set -euo pipefail
           if [ -n "${{ inputs.sha }}" ]; then
             sha=$(git rev-parse "${{ inputs.sha }}^{commit}")
-          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
-            # The exact commit CI passed on, NOT the current head of clean-main.
-            # Another push can land while CI is running, and promoting that one
-            # would ship a commit nothing has tested.
-            sha=$(git rev-parse '${{ github.event.workflow_run.head_sha }}^{commit}')
           else
             sha=$(git rev-parse origin/clean-main)
           fi
@@ -146,9 +102,8 @@ jobs:
             exit 1
           fi
 
-      # Re-checked even on the automatic path. The trigger only says that a CI
-      # run finished; this confirms the run was for THIS commit and succeeded,
-      # which is what actually matters.
+      # The whole point of the gate. CI runs on every push to clean-main, so a
+      # promotable commit has a completed, successful run against it.
       - name: Require CI to have passed for that commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -167,13 +122,6 @@ jobs:
       # Fast-forward only. A non-fast-forward promotion would silently roll
       # production back to an older commit, and a deploy that quietly undoes the
       # last release is the worst failure mode this workflow could have.
-      #
-      # This also covers the automatic path's one real race: two pushes landing
-      # close together can have their CI runs finish out of order, so the older
-      # one may try to promote after the newer already has. That is a backwards
-      # move. It is skipped rather than failed — the newer commit is already on
-      # production, so there is nothing wrong, and a red X on a healthy repo
-      # trains people to ignore red Xs.
       - name: Require a fast-forward
         run: |
           set -euo pipefail
@@ -186,9 +134,8 @@ jobs:
               exit 0
             fi
             if ! git merge-base --is-ancestor "$current" "$sha"; then
-              echo "::warning::$sha does not descend from production ($current) — a newer commit is already promoted. Leaving production alone."
-              echo "NOOP=1" >> "$GITHUB_ENV"
-              exit 0
+              echo "::error::$sha does not descend from production ($current). Refusing to move production backwards."
+              exit 1
             fi
             echo "Fast-forwarding production $current -> $sha"
             git --no-pager log --oneline "$current..$sha"
@@ -207,7 +154,6 @@ jobs:
             echo "### Promote to production"
             echo
             echo "- Commit: \`${{ steps.target.outputs.sha }}\`"
-            echo "- Trigger: ${{ github.event_name }}"
             echo "- Result: ${{ job.status }}"
             echo
             echo "Vercel deploys \`production\` on push once its Production Branch setting points there."
