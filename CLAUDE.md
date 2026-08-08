@@ -27,6 +27,12 @@ service setup is in `SETUP.md`).
   and a promotion moves the branch but changes nothing Vercel serves.
   Because `production` and `clean-main` are on the same commit, flipping the
   setting now is a no-op deploy — see `DEPLOY.md`.
+  **The owner knows and is doing it later (told 2026-08-08).** It is a deliberate
+  deferral, not an oversight — mention it once if it's still undone and it's
+  relevant to what you're doing, then drop it. Don't re-raise it every session.
+  If the Vercel MCP is ever connected *and authorised*, a session can flip it
+  directly; as of 2026-08-08 the connector was listed but unauthenticated, and
+  OAuth can't be completed from a non-interactive session.
 - **`npm run build` must pass before every push** regardless. CI reports after
   the push, so the local build is the fastest gate; once the Vercel setting is
   flipped, a bad push costs a staging deploy instead of a live one.
