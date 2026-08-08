@@ -124,21 +124,12 @@ will show the records it wants and will complain that they don't match yet —
 that is expected and harmless. It cannot issue the SSL certificate until DNS
 actually points at it, which happens in Phase 4.
 
-**3. Clear the test orders.**
+**3. ~~Clear the test orders.~~ ✅ Done 2026-08-08.**
 
-There are **3 orders, all yours, all marked `paid`** — $21.30, $23.73, $28.08.
-That is **$73.11 of phantom revenue** which will feed Reports and skew average
-order value from the first real sale. Safe to delete: `loyalty_points` is empty,
-no product has `stock` set so no reservation is stranded, and there is 1
-`coupon_redemptions` row to clear with them.
-
-```sql
--- Check first.
-select order_number, email, total, payment_status from orders order by created_at;
--- Then, once you are sure they are all test rows:
-delete from coupon_redemptions where order_id in (select id from orders);
-delete from orders;
-```
+`orders` is empty. Three test orders totalling $73.11, all marked `paid`, were
+deleted along with the `coupon_redemptions` row they created and the
+`uses_count` they had added to the `TEST PROMOTION` code. Full rows were dumped
+before deleting. Reports now starts from zero.
 
 **4. Decide about inventory.**
 

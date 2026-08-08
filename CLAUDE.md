@@ -785,13 +785,16 @@ this supply** → `/about`.
 - Minimum password length is now consistent: all three call sites (register,
   reset-password, and the account change-password form) import `MIN_PASSWORD`
   from `src/lib/password.ts`. Change it there, not per-page.
-- ⚠️ **`orders` is NOT empty any more — 3 test orders, all marked `paid`**
-  ($21.30 + $23.73 + $28.08 = **$73.11 of phantom revenue**), placed by the
-  owner 2026-08-05/06 and all since cancelled. They will skew Reports and AOV
-  from the first real sale. Deletion is safe and the SQL is in `LAUNCH.md`
-  Phase 3: `loyalty_points` is empty, no product has `stock` set so nothing is
-  reserved, and there is 1 `coupon_redemptions` row to clear with them.
-  History below is why this matters:
+- **`orders` is empty, and that's deliberate.** Cleared 2026-08-08 (three test
+  orders the owner placed, $73.11 all marked `paid`, which would have skewed
+  Reports and AOV from the first real sale). Full rows were dumped to the
+  session transcript first.
+  Worth copying if it's ever done again — **`coupon_redemptions` references
+  orders by `order_number`, not a foreign key**, so deleting orders leaves
+  orphaned redemptions that still count against per-account discount limits.
+  And `increment_discount_uses` bumps `discount_codes.uses_count` at order time
+  with nothing to decrement it, so the code keeps a use that has no order behind
+  it. Both were cleaned up alongside; `loyalty_points` was already empty.
 - **`orders` was emptied once before, deliberately.** All 8 rows were test data and were
   deleted 2026-08-04 with the owner's go-ahead. Five were `paid`, totalling
   **$192.00 of phantom revenue** that was already feeding Reports and would have
