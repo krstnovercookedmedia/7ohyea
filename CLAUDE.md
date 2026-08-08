@@ -721,12 +721,21 @@ this supply** → `/about`.
   who asks the chat, spends $300+, and gets charged shipping has been told
   something untrue.
   Owner asked for it to be fixed (2026-08-08); not done yet because the Supabase
-  MCP kept dropping. The agreed fix is to **drop the claim, not build it** —
-  free shipping over $X is a margin decision and belongs in the planned
-  promo/announcement banner, not as a standing claim. Delete both phrases and
-  rename the button label to "Shipping cost". Easiest in `/admin` → Page
-  content, which also reaches the label; both values are JSON, so verify they
-  still parse after any SQL `replace()`.
+  MCP kept dropping in and out. The agreed fix is to **drop the claim, not build
+  it** — free shipping over $X is a margin decision and belongs in the planned
+  promo/announcement banner, not as a standing claim.
+  Exact edits, so this is copy-paste rather than judgement:
+  - `chat_faqs` → the "Shipping cost?" answer
+    - from: `Shipping is calculated at checkout, and it's free on orders over $300 CAD. Everything ships tracked from within Canada.`
+    - to:   `Shipping is calculated at checkout. Everything ships tracked from within Canada.`
+  - `chat_canned` → the entry currently labelled **"Free shipping"**
+    - label from `Free shipping` to `Shipping cost`
+    - text from: `Shipping is calculated at checkout and it's free on orders over $300 CAD.`
+    - text to:   `Shipping is calculated at checkout, and everything ships tracked from within Canada.`
+  Do it in `/admin` → Page content. SQL can strip the sentences but not rename
+  the label, which would leave a button saying "Free shipping" attached to text
+  about paying for shipping. Both values are JSON — if SQL is used anyway,
+  confirm they still parse afterwards or the chat widget breaks.
 - **All migrations are applied, including `2026_08_blog_post_image.sql`.**
   `blog_posts.img` is present live — verified 2026-08-08 by reading
   `information_schema.columns`, not inferred from the migration folder. The note
