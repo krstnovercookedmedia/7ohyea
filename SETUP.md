@@ -94,6 +94,44 @@ URLs will point at a domain nobody owns.
    - optionally a **TXT** at `_dmarc`
 4. Leave that page open — you'll come back to press Verify.
 
+### b2. ⛔ The DNS is at Wix, and it has to move first
+
+**Discovered 2026-08-08, and it blocks everything below.** `7ohyea.ca` currently
+serves Kyle's old **Wix** site, and its nameservers point at Wix. Resend detects
+this and refuses outright:
+
+> Wix doesn't support subdomains for MX records. This means you can't verify
+> your domain for Resend if your DNS is managed by Wix.
+
+Resend needs an `MX` at `send.7ohyea.ca` for bounce handling, and Wix cannot
+create MX records on a subdomain at all. There is no workaround inside Wix, and
+no amount of work in the Namesilo panel helps while the nameservers point
+elsewhere — records added at a registrar that isn't the DNS host simply do
+nothing.
+
+This is also why a Namesilo sub-account looked empty of anything useful.
+
+**Move the nameservers to Namesilo first.** Two ways, and the choice is the
+owner's, not a technical one:
+
+- **A — move DNS now, keep the Wix site up.** Point the nameservers at Namesilo,
+  then recreate the records that keep the old site serving (Wix publishes an A
+  record and a `www` CNAME for its "connect via pointing" setup) and add
+  Resend's records alongside. Email gets unblocked without touching the launch
+  date; repoint the A record at Vercel when ready. **Prefer this** — it keeps
+  "make email work" and "launch the new site" as separate decisions.
+- **B — one cutover.** Move DNS to Namesilo pointed straight at Vercel. Simpler,
+  but the Wix site goes dark immediately, so it only works if that *is* the
+  launch.
+
+**Check before moving anything:**
+- Is the domain registered at Namesilo, or somewhere else with DNS merely
+  delegated to Wix? The nameserver change happens at the registrar.
+- Is there existing email on `@7ohyea.ca`? Its apex `MX` records must be copied
+  across or that mail stops. Resend's MX lives at `send`, so the two don't
+  collide — but only if the existing one is carried over.
+- Is the Wix subscription still being paid for, and should the old site stay up?
+
 ### c. Add the records at Namesilo
 
 **First check Namesilo is actually the DNS host.** Domain Manager → click the

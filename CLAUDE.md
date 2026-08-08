@@ -713,6 +713,13 @@ this supply** → `/about`.
   *silently* by design (`sendEmail` logs and returns false when
   `RESEND_API_KEY` is missing) so a Resend outage can't 500 a checkout — which
   also means nobody notices.
+  ⛔ **Blocked on a DNS move, not on writing code.** `7ohyea.ca` serves Kyle's
+  old **Wix** site and its nameservers point at Wix. Resend refuses to verify:
+  Wix cannot create `MX` records on a subdomain, and Resend needs one at
+  `send.7ohyea.ca`. Nameservers must move to Namesilo (or anywhere that isn't
+  Wix) before any of this can proceed — records added at a registrar that isn't
+  the DNS host do nothing at all. Don't spend time debugging Resend or the
+  Namesilo panel; this is the whole problem.
   The domain is at **Namesilo** and held by Kyle, not the owner. Full
   step-by-step, including the Namesilo hostname trap that silently breaks
   verification, is **SETUP.md → Step 2c**. Don't re-derive it.
