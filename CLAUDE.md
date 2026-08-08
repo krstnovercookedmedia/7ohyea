@@ -1,8 +1,9 @@
 # 7OHYEA — context for Claude Code sessions
 
 Read this first. It's the working context for continuing development on this
-storefront (for sale-transfer/ownership steps see `HANDOFF.md`; first-time
-service setup is in `SETUP.md`).
+storefront (for the go-live plan see `LAUNCH.md`; for sale-transfer/ownership
+steps see `HANDOFF.md`; first-time service setup is in `SETUP.md`; branch and
+deploy mechanics are in `DEPLOY.md`).
 
 ## Stack
 - Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4
@@ -784,7 +785,14 @@ this supply** → `/about`.
 - Minimum password length is now consistent: all three call sites (register,
   reset-password, and the account change-password form) import `MIN_PASSWORD`
   from `src/lib/password.ts`. Change it there, not per-page.
-- **`orders` is empty and that's deliberate.** All 8 rows were test data and were
+- ⚠️ **`orders` is NOT empty any more — 3 test orders, all marked `paid`**
+  ($21.30 + $23.73 + $28.08 = **$73.11 of phantom revenue**), placed by the
+  owner 2026-08-05/06 and all since cancelled. They will skew Reports and AOV
+  from the first real sale. Deletion is safe and the SQL is in `LAUNCH.md`
+  Phase 3: `loyalty_points` is empty, no product has `stock` set so nothing is
+  reserved, and there is 1 `coupon_redemptions` row to clear with them.
+  History below is why this matters:
+- **`orders` was emptied once before, deliberately.** All 8 rows were test data and were
   deleted 2026-08-04 with the owner's go-ahead. Five were `paid`, totalling
   **$192.00 of phantom revenue** that was already feeding Reports and would have
   skewed AOV from the first real sale. Safe to delete because: `loyalty_points`
