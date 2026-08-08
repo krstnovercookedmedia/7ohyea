@@ -697,13 +697,18 @@ this supply** → `/about`.
   caught out.
 
 ## Open items / notes
-- ⚠️ **`2026_08_blog_post_image.sql` is NOT applied yet** — it adds
-  `blog_posts.img`, and until it runs, saving an article image in `/admin` will
-  fail with a column-not-found error from Supabase. One statement, safe to
-  re-run: `alter table public.blog_posts add column if not exists img text;`
-  There was no Supabase MCP in the session that wrote it, and the sandbox has no
-  egress to the database.
-- **Every other migration is applied**, including `2026_08_order_cancel.sql` and
+- **All migrations are applied, including `2026_08_blog_post_image.sql`.**
+  `blog_posts.img` is present live — verified 2026-08-08 by reading
+  `information_schema.columns`, not inferred from the migration folder. The note
+  that used to sit here said it was outstanding; it was already done by the time
+  anyone looked.
+- Also verified live the same day, both already clean, so **don't re-file these
+  as data fixes**: no `products.name` contains an em or en dash (the hyphen
+  change is fully in effect), and `site_content` has 25 rows of which 5 still
+  contain an em dash. Those 5 are page copy, editable from `/admin` → Page
+  content, and were **not** changed — a blanket `replace()` over prose is a
+  judgment call for the owner, not a migration.
+- Includes `2026_08_order_cancel.sql` and
   `2026_08_order_shipping_method.sql` (owner ran both 2026-08-05; verified live —
   `label_txn`, `label_refund` and `shipping_method` all present on `orders`).
 - `2026_08_stock_reservation.sql` was applied by
