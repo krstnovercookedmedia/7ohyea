@@ -79,16 +79,25 @@ export default function WholesalePage() {
       {/* Email callout */}
       <section className="wrap" style={{ padding: '40px 32px 0' }}>
         <div className="card" style={{ padding: '26px 30px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap', background: 'var(--sage-tint)', border: 'none' }}>
-          <div>
+          {/* minWidth: 0 so this flex item can shrink, and a fluid size on the
+              address itself. At a fixed 26px the email is ~334px wide and an
+              email has no break opportunity, so at 360px it was clipped
+              mid-word ("…@gmail.co"). It also stretched this div wide enough
+              that the label above stopped wrapping and was cut off too — one
+              cause, two visible symptoms. */}
+          <div style={{ minWidth: 0, flex: '1 1 auto' }}>
             <div className="mono" style={{ fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--forest-deep)', marginBottom: 6 }}>For bulk purchasing options, contact</div>
-            <a href="mailto:marketing7ohyea@gmail.com" className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--forest-deep)', textDecoration: 'none' }}>marketing7ohyea@gmail.com</a>
+            <a href="mailto:marketing7ohyea@gmail.com" className="display" style={{ fontSize: 'clamp(17px,5.2vw,26px)', fontWeight: 700, color: 'var(--forest-deep)', textDecoration: 'none', display: 'block', overflowWrap: 'anywhere' }}>marketing7ohyea@gmail.com</a>
           </div>
           <a className="btn btn-primary" href="mailto:marketing7ohyea@gmail.com?subject=Wholesale%20inquiry">Email us</a>
         </div>
       </section>
 
       <section className="wrap" style={{ padding: '40px 32px 0' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 16 }}>
+        {/* grid-2col-pos rather than an inline repeat(2,1fr): it collapses to a
+            single column at ≤768px. Two hardcoded columns put "Tiered bulk
+            pricing" on three lines at 360px. */}
+        <div className="grid-2col-pos">
           {PERKS.map((p, i) => (
             <div key={i} className="card" style={{ padding: 26, borderTop: '3px solid var(--forest)' }}>
               <h3 style={{ fontSize: 18, marginBottom: 8 }}>{p.t}</h3>

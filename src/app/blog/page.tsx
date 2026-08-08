@@ -160,7 +160,13 @@ export default function BlogPage() {
             <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-soft)' }}>You&apos;re subscribed. Thanks!</p>
           ) : (
             <form onSubmit={subscribeNewsletter} className="blog-newsletter-form" style={{ display: 'flex', gap: 10, flex: 1, minWidth: 280, maxWidth: 420 }}>
-              <input type="email" required value={nlEmail} onChange={e => setNlEmail(e.target.value)} placeholder="you@email.com" style={{ flex: 1, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.12)', color: 'var(--paper)', outline: 'none' }} />
+              {/* minWidth: 0 is load-bearing. `flex: 1` implies `min-width: auto`,
+                  so the input refuses to shrink below its intrinsic width (~20
+                  characters) and pushes the Subscribe button past the card's
+                  edge — at 360px the button rendered as "Subscrib". The card
+                  already has a mobile rule dropping its padding; that wasn't
+                  enough on its own. */}
+              <input type="email" required value={nlEmail} onChange={e => setNlEmail(e.target.value)} placeholder="you@email.com" style={{ flex: 1, minWidth: 0, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.12)', color: 'var(--paper)', outline: 'none' }} />
               <button type="submit" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }} disabled={nlLoading}>{nlLoading ? '…' : 'Subscribe'}</button>
             </form>
           )}

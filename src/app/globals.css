@@ -604,7 +604,11 @@ img { display: block; max-width: 100%; }
   .grid-4col-gap16     { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .grid-reassurance    { grid-template-columns: repeat(2, 1fr); }
   .grid-footer         { grid-template-columns: 1fr 1fr; gap: 24px 16px; }
-  .grid-blog-featured  { grid-template-columns: 1fr; }
+  /* minmax(0, 1fr), not a bare 1fr. A bare `fr` resolves its minimum to `auto`
+     (min-content), so the column can end up WIDER than the grid — here 343px
+     inside a 328px card, whose `overflow: hidden` then clipped the excerpt with
+     no way to scroll to it. Same failure the admin tables had; see CLAUDE.md. */
+  .grid-blog-featured  { grid-template-columns: minmax(0, 1fr); }
   .grid-blog-posts     { grid-template-columns: repeat(2, 1fr); gap: 16px; }
 
   /* hide elements that don't make sense on mobile */
