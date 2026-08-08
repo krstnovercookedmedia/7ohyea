@@ -707,35 +707,24 @@ this supply** → `/about`.
   caught out.
 
 ## Open items / notes
-- 🔴 **The chat widget still promises free shipping over $300, and nothing
-  implements it.** Two `site_content` rows, found 2026-08-08:
-  - `chat_faqs` → "Shipping cost?" contains *", and it's free on orders over
-    $300 CAD"*
-  - `chat_canned` → an entry **labelled "Free shipping"** whose text contains
-    *" and it's free on orders over $300 CAD"*
-  This is the same false promise that was removed from 16 places in the code.
-  These two survived because they're admin-editable content in the database, so
-  a code sweep can't see them — worth remembering as a category: **grep the
-  `site_content` values too whenever a claim is being retired from the site.**
-  Checkout charges live carrier rates regardless of basket size, so a customer
-  who asks the chat, spends $300+, and gets charged shipping has been told
-  something untrue.
-  Owner asked for it to be fixed (2026-08-08); not done yet because the Supabase
-  MCP kept dropping in and out. The agreed fix is to **drop the claim, not build
-  it** — free shipping over $X is a margin decision and belongs in the planned
-  promo/announcement banner, not as a standing claim.
-  Exact edits, so this is copy-paste rather than judgement:
-  - `chat_faqs` → the "Shipping cost?" answer
-    - from: `Shipping is calculated at checkout, and it's free on orders over $300 CAD. Everything ships tracked from within Canada.`
-    - to:   `Shipping is calculated at checkout. Everything ships tracked from within Canada.`
-  - `chat_canned` → the entry currently labelled **"Free shipping"**
-    - label from `Free shipping` to `Shipping cost`
-    - text from: `Shipping is calculated at checkout and it's free on orders over $300 CAD.`
-    - text to:   `Shipping is calculated at checkout, and everything ships tracked from within Canada.`
-  Do it in `/admin` → Page content. SQL can strip the sentences but not rename
-  the label, which would leave a button saying "Free shipping" attached to text
-  about paying for shipping. Both values are JSON — if SQL is used anyway,
-  confirm they still parse afterwards or the chat widget breaks.
+- **Free shipping is NOT implemented, and no copy claims it is** (checked
+  2026-08-08). Checkout charges live carrier rates whatever the basket is worth.
+  If a threshold is ever wanted it goes in `priceOrder`, and the plan is to run
+  it as a switchable promo in the announcement banner rather than as standing
+  copy — it's a margin decision, not a design detail.
+  History: the claim was once made in 16 places in the code, all removed, plus
+  two `site_content` rows (`chat_faqs` "Shipping cost?" and a `chat_canned`
+  button literally labelled "Free shipping") that survived the code sweep and
+  were only found later. Those were fixed 2026-08-08 and verified live.
+  🔑 **The reusable lesson: when retiring a claim from the site, grep the
+  `site_content` values too, not just `src`.** Page copy, chat FAQs and canned
+  replies all live in the database where no code search will ever see them.
+  Editing them is also the one case where writing `site_content` by SQL beats a
+  `replace()`: the values are JSON, and the fix here included renaming a button
+  label, which no find-and-replace could reach. Parse, edit by key, assert the
+  entry count and shape are unchanged, and confirm it still parses before
+  writing — a malformed value breaks the chat widget rather than just looking
+  stale.
 - **All migrations are applied, including `2026_08_blog_post_image.sql`.**
   `blog_posts.img` is present live — verified 2026-08-08 by reading
   `information_schema.columns`, not inferred from the migration folder. The note
