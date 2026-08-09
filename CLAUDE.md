@@ -149,6 +149,21 @@ Mechanics:
 - Migrations: `2026_07_loyalty_points.sql`, `_v2.sql`, `_v3.sql`.
 
 ## Shipping
+- **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
+  case/spacing-insensitive; unset = all). It exists because **quoting and buying
+  are separate permissions in Shippo**: UPS quoted $15.35, a customer paid it,
+  and the label purchase failed with "The UPS account is not yet registered".
+  Nothing in the rate response predicted that, which is why this is a deliberate
+  switch rather than something inferred from Shippo's `active` flag — an
+  inference would have let that exact order through. Set it to carriers you have
+  actually bought a label with. Excluding every quoted carrier reports
+  `shipping.carriers` and falls back to the flat rate.
+- ⚠️ **Both carriers were broken in Shippo as of 2026-08-09** and this is account
+  config, not code: UPS is not activated (Settings → Carriers → Activate
+  Account), and Canada Post fails with a test-vs-production key/endpoint mismatch
+  (`shipping.shippo.carrier`, 13 hits). With Canada Post quoting nothing, UPS was
+  the only carrier offered — and its labels can't be bought, so orders were
+  taking money for shipping that couldn't be fulfilled.
 - Flat $12 fallback. Live rates via **Shippo** (`src/lib/shipping.ts`) are built
   but **OFF until `SHIPPO_API_KEY` + `SHIP_FROM_*` env vars are set** (see SETUP/
   the Shippo section). ClickShip is half-built (needs their API docs).

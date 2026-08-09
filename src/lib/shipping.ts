@@ -109,6 +109,39 @@ export function providersEnabled() {
   return { shippo: !!process.env.SHIPPO_API_KEY, clickship: !!process.env.CLICKSHIP_API_KEY };
 }
 
+/**
+ * Carriers the store is allowed to quote, from `SHIP_CARRIERS`.
+ *
+ * Unset or empty means **allow everything**, which is the previous behaviour —
+ * a config that silently hid carriers when nobody had set it would be worse
+ * than the problem it solves.
+ *
+ * ## Why an allowlist rather than reading Shippo's `active` flag
+ *
+ * Because `active` does not mean "you can buy a label". UPS quoted $15.35
+ * happily, a customer paid it, and the purchase then failed with "The UPS
+ * account is not yet registered". Quoting and purchasing are separate
+ * permissions in Shippo and only the second one was missing, so any
+ * auto-detection based on the rate response or the account flag would have let
+ * that order through exactly as it did.
+ *
+ * The only thing that reliably knows whether a label can actually be bought is
+ * the person who tried. So this is a deliberate switch, not an inference.
+ */
+export function allowedCarriers(): string[] {
+  return (process.env.SHIP_CARRIERS || '')
+    .split(',')
+    .map(c => c.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Case- and spacing-insensitive, so "canada post" matches "Canada Post". */
+function carrierAllowed(carrier: string, allow: string[]): boolean {
+  if (!allow.length) return true;
+  const norm = carrier.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return allow.some(a => a.replace(/[\s_-]+/g, '') === norm);
+}
+
 // ── Shippo ───────────────────────────────────────────────────────────────────
 const SHIPPO_BASE = 'https://api.goshippo.com';
 function shippoHeaders() {
@@ -377,7 +410,29 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   if (on.shippo) jobs.push(shippoRates(s).catch(() => []));
   if (on.clickship) jobs.push(clickshipRates(s).catch(() => []));
   const results = await Promise.all(jobs);
-  return results.flat().sort((a, b) => a.amount - b.amount);
+  const all = results.flat();
+
+  // Never offer a carrier we can't actually ship with. A quote the customer
+  // pays for and we then can't buy a label against is worse than one fewer
+  // option: the money is taken, the order can't move, and the only ways out are
+  // eating the difference on another carrier or refunding.
+  const allow = allowedCarriers();
+  const rates = all.filter(r => carrierAllowed(r.carrier, allow));
+
+  // Filtering everything away leaves the flat rate, which looks identical to
+  // Shippo being switched off. Same reasoning as the currency filter above.
+  if (all.length > 0 && rates.length === 0) {
+    void reportError(
+      'shipping.carriers',
+      // Echoes the raw env value, not the normalised one. Someone reading this
+      // is looking for their own typo, and showing them a lowercased version of
+      // what they typed makes it harder to spot, not easier.
+      `SHIP_CARRIERS excluded every quoted carrier: got ${[...new Set(all.map(r => r.carrier))].join(', ')}, allow-list is "${process.env.SHIP_CARRIERS || ''}"`,
+      { detail: { quoted: [...new Set(all.map(r => r.carrier))], allow }, alert: false },
+    );
+  }
+
+  return rates.sort((a, b) => a.amount - b.amount);
 }
 
 /**

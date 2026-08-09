@@ -49,7 +49,21 @@ the flat rate. Set all of these together:
 5. Make sure the carrier account bills in **CAD**. Rates in any other currency are
    discarded on purpose — Shippo quotes in the account's currency, and charging a
    USD number as CAD would undercharge every order.
-6. Optional parcel tuning (defaults suit small tablet orders):
+6. **`SHIP_CARRIERS` — offer only carriers you can actually buy labels for.**
+   Comma-separated, matched case- and spacing-insensitively against the carrier
+   name on the rate (`SHIP_CARRIERS=Canada Post`). Unset means offer everything.
+
+   This is not the same question as which carriers are *connected*. Shippo
+   quotes and label purchases are separate permissions: UPS quoted $15.35, a
+   customer paid it, and the purchase then failed with "The UPS account is not
+   yet registered". Nothing in the rate response predicted that, so it cannot be
+   detected automatically — set this to the carriers you have actually bought a
+   label with, and add one only after you have.
+
+   If the list excludes every carrier that quoted, the store falls back to the
+   flat rate and reports `shipping.carriers` to `error_log`, because otherwise
+   that is indistinguishable from Shippo being switched off.
+7. Optional parcel tuning (defaults suit small tablet orders):
    `SHIP_PARCEL_L/W/H` (cm), `SHIP_PARCEL_BASE_KG`, `SHIP_PARCEL_PER_ITEM_KG`,
    `SHIP_PARCEL_MAX_KG`
 

@@ -558,3 +558,83 @@ describe('getRates partial carrier failure', () => {
     expect(reports.find(r => r.scope === 'shipping.shippo.carrier')).toBeUndefined();
   });
 });
+
+describe('SHIP_CARRIERS allowlist', () => {
+  async function quote(allow: string | undefined, rates: unknown[]) {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
+    process.env.SHIP_FROM_CITY = 'Nanaimo';
+    process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
+    if (allow === undefined) delete process.env.SHIP_CARRIERS;
+    else process.env.SHIP_CARRIERS = allow;
+    const reports: { scope: string; msg: string }[] = [];
+    vi.doMock('./report', () => ({
+      reportError: (scope: string, msg: unknown) => { reports.push({ scope, msg: String(msg) }); },
+    }));
+    vi.resetModules();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, status: 201, json: async () => ({ rates, messages: [] }),
+    }));
+    const { getRates, shipFrom, defaultParcel } = await import('./shipping');
+    const out = await getRates({
+      from: shipFrom(),
+      to: { name: 'C', street1: '1 A St', city: 'Niagara Falls', province: 'ON', postal: 'L2H 2M9', country: 'CA' },
+      parcel: defaultParcel(2),
+    });
+    vi.doUnmock('./report');
+    delete process.env.SHIP_CARRIERS;
+    return { out, reports };
+  }
+
+  const BOTH = [
+    { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
+    { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } },
+  ];
+
+  it('offers everything when unset, so the switch cannot hide carriers by accident', async () => {
+    const { out } = await quote(undefined, BOTH);
+    expect(out.map(r => r.carrier).sort()).toEqual(['Canada Post', 'UPS']);
+  });
+
+  it('offers everything when set to an empty string', async () => {
+    const { out } = await quote('   ', BOTH);
+    expect(out).toHaveLength(2);
+  });
+
+  it('drops a carrier that is not on the list', async () => {
+    // The case this exists for: UPS quotes fine and cannot be bought, so the
+    // customer must never be offered it.
+    const { out } = await quote('Canada Post', BOTH);
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post']);
+  });
+
+  it('matches regardless of case, spacing or punctuation', async () => {
+    for (const spelling of ['canada post', 'CANADAPOST', 'canada_post', ' Canada-Post ']) {
+      const { out } = await quote(spelling, BOTH);
+      expect(out.map(r => r.carrier), spelling).toEqual(['Canada Post']);
+    }
+  });
+
+  it('accepts several carriers', async () => {
+    const { out } = await quote('canadapost, ups', BOTH);
+    expect(out).toHaveLength(2);
+  });
+
+  it('reports when the list excludes every quoted carrier', async () => {
+    // Otherwise the store silently falls back to the flat rate, which looks
+    // exactly like Shippo being switched off.
+    const { out, reports } = await quote('Purolator', BOTH);
+    expect(out).toEqual([]);
+    const hit = reports.find(r => r.scope === 'shipping.carriers');
+    expect(hit?.msg).toMatch(/excluded every quoted carrier/);
+    expect(hit?.msg).toMatch(/UPS/);
+    expect(hit?.msg).toMatch(/Purolator/);
+  });
+
+  it('does not report when the carriers simply quoted nothing', async () => {
+    // No rates at all is a different failure with its own reporting; this one
+    // must not add noise on top of it.
+    const { reports } = await quote('Canada Post', []);
+    expect(reports.find(r => r.scope === 'shipping.carriers')).toBeUndefined();
+  });
+});
