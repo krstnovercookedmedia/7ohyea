@@ -6,7 +6,7 @@ steps see `HANDOFF.md`; first-time service setup is in `SETUP.md`; branch and
 deploy mechanics are in `DEPLOY.md`).
 
 ## Stack
-- Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4
+- Next.js 16 (App Router) · React 19 · TypeScript · plain CSS (no framework)
 - Supabase (Postgres + auth, RLS) — project id `gqyvpfdxczvzevughqkx` (ca-central-1)
 - Resend (transactional email)
 - Vercel hosting — GitHub repo `krstnsclsn/7ohyea`, Vercel project **7ohyea**
@@ -53,6 +53,9 @@ deploy mechanics are in `DEPLOY.md`).
   idiomatic mount-flag / reset-on-param-change effects); every other rule is an
   error, so a new class of failure fails the build instead of joining the noise.
   Clearing those warnings is optional cleanup, not a blocker.
+  CI also runs **`npm audit --omit=dev --audit-level=high`**. Production deps
+  only: a dev-only advisory is not something a customer can reach, and failing
+  the pipeline on one trains people to ignore it. Currently 0 vulnerabilities.
 - Running the e2e suite in the sandbox: `npm run build` first (Playwright starts
   `next start`, not `next dev` — dev mode hides bundling/SSR problems and the
   admin panel doesn't even hydrate under it here), then
@@ -289,6 +292,37 @@ Mechanics:
   rate, order minimum, or live rates as-is. Not a bug; don't "fix" it in code.
 - Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-aware**:
   after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
+
+## CSS: no framework, and the reset is layered (IMPORTANT)
+- **Tailwind was removed.** It was in `package.json` but the site never used a
+  single utility class — every style is a hand-written class in
+  `globals.css` or one of ~1,900 inline `style={{}}` objects. What
+  `@import "tailwindcss"` actually contributed was the preflight reset plus
+  ~2.8 KB of utilities matching nothing: Tailwind v4 scans source files for
+  candidate strings, and a CSS *value* in an inline style object looks exactly
+  like a class name, so `'absolute'`, `'flex'`, `'italic'` all generated rules.
+  `.order-1`…`.order-5` came from the mock order ids in `loyalty.test.ts`.
+- The reset it was really there for is now vendored verbatim in
+  **`src/app/reset.css`**, imported on line 1 of `globals.css`.
+- ⚠️ **It must stay wrapped in `@layer base`.** Everything in `globals.css` is
+  unlayered, and unlayered CSS beats *any* layer regardless of specificity —
+  which is exactly how the reset was losing to the site's own rules before.
+  Un-layering it would silently flip the cascade site-wide with no error.
+  Pinned by `src/lib/css.test.ts`, which also asserts Tailwind stays out of
+  `package.json` and that no stylesheet uses `@apply` / `@tailwind`.
+- Verified by rendering: 12 pages × desktop+mobile, **all 24 pixel-identical**
+  before and after. Emitted CSS went 47.3 KB → 40.1 KB. The only behavioural
+  change is that Lightning CSS no longer emits `@supports` fallbacks for
+  `color-mix()`; both call sites are under `[data-theme="restraint"]`, which
+  nothing sets.
+- **Comparing two builds by screenshot needs care** — the `next start` trap in
+  `playwright.config.ts` bites here too, and worse, because it fails *silently*.
+  A server left running while you `rm -rf .next && npm run build` keeps serving
+  HTML that references a CSS chunk the rebuild deleted: the stylesheet 500s and
+  every page renders unstyled, which reads as "removing the framework broke the
+  entire site". Kill every `next-server`, use a fresh port per build, and
+  **assert the served `/_next/static/chunks/*.css` returns 200** before trusting
+  a single screenshot.
 
 ## SEO / server rendering (IMPORTANT)
 - **The storefront used to render nothing on the server.** `ClientWrapper` held
@@ -535,8 +569,16 @@ Mechanics:
 ## Request validation + checkout pricing
 - **Every public POST validates through a zod schema** in `src/lib/schemas.ts`,
   via `parseBody(req, schema)` which returns either typed data or a ready 400.
-  Covers orders, contact, subscribe, discount, reviews. Validation used to be
-  ad-hoc per route and several routes had none.
+  Covers orders, contact, subscribe, discount, reviews, chat, shipping-rates,
+  client error reports, review-helpful votes, welcome, abandoned-cart and
+  loyalty. Validation used to be ad-hoc per route and several routes had none.
+- **`chatSchema` described a field that did not exist** — it required `message`
+  while the route reads `body`. Worth knowing because a schema can be wrong in
+  the direction of *rejecting valid traffic*, and nothing type-checks a zod
+  shape against the handler that consumes it.
+- **`/api/shipping-rates` returns `{rates: []}` on a bad body, never a 400.** It
+  fires on address keystrokes; a 400 there would surface as a broken checkout
+  rather than a fallback to the flat rate.
 - The 400 message is deliberately generic — field-level detail on a public
   endpoint tells a prober how to shape the next attempt.
 - **`attribution` truncates rather than rejects.** It's non-critical metadata and
@@ -661,6 +703,12 @@ are all called with the service key; none is meant to be reachable from a browse
   read `data.series.length` in ten places. Reports now normalises `series` /
   `bySource` / `byPlace` to `[]` once where the state is set, which is the pattern
   to copy — cheaper and harder to miss than guarding each read site.
+- **Every section is now wrapped in an `ErrorBoundary`** keyed on `tab`, with a
+  `SectionError` fallback. Normalising the two known cases fixed those two; the
+  boundary is what stops the *next* one taking the whole panel down, so a bad
+  Reports payload costs you Reports and not Orders. The `key={tab}` matters —
+  without it the boundary stays latched in its error state after you navigate
+  away, and every subsequent tab renders the fallback.
 
 ## Admin table rows on mobile (a trap worth knowing)
 - Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:

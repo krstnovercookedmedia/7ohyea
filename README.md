@@ -3,7 +3,7 @@
 Production e-commerce storefront — Canadian research-supply shop for 7OH and
 mitragynine reference material. Live on Vercel, deployed from `clean-main`.
 
-- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4
+- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · plain CSS (no framework)
 - **Data / auth:** Supabase (Postgres + auth, RLS)
 - **Email:** Resend · **Payments:** Square hosted link, Interac e-Transfer, USDC
 

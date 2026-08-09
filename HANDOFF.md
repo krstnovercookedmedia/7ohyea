@@ -13,7 +13,7 @@ A production e-commerce storefront built as a **reusable, config-driven
 framework** — it can be re-skinned for a different product line by swapping the
 logo, product data, images, and one config file.
 
-- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4
+- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · plain CSS (no framework)
 - **Data/auth:** Supabase (Postgres + auth)
 - **Payments:** every method places the order first, then pays — **card via a
   Square hosted link** (`/pay`), **Interac e-Transfer**, or **crypto** (USDC).
