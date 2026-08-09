@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { parseBody, abandonedCartSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase';
 import { normalizeEmail } from '@/lib/coupons';
 
@@ -8,7 +9,9 @@ import { normalizeEmail } from '@/lib/coupons';
 // normalized email); new activity clears any prior "reminded"/"converted" flag
 // so a returning shopper is eligible again.
 export async function POST(req: NextRequest) {
-  const { email, items, subtotal } = await req.json().catch(() => ({}));
+  const parsed = await parseBody(req, abandonedCartSchema);
+  if (!parsed.ok) return parsed.response;
+  const { email, items, subtotal } = parsed.data;
 
   if (!email || typeof email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return NextResponse.json({ ok: false, error: 'invalid email' }, { status: 400 });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRates, shipFrom, defaultParcel, providersEnabled, bestRateChoices, type Shipment, type ShipRate } from '@/lib/shipping';
 import { isCanadianPostal } from '@/lib/postal';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
+import { shippingRatesSchema } from '@/lib/schemas';
 
 // Never let a slow/hung carrier API stall checkout — race against a timeout
 // and fall back to an empty result (the cart page then uses the flat rate).
@@ -30,7 +31,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ rates: [] });
   }
 
-  const body = await req.json().catch(() => ({}));
+  // safeParse rather than parseBody: this endpoint must never 400. The cart
+  // reads an empty rate list as "fall back to the flat rate", so a malformed
+  // body degrades to the same safe outcome as an unquotable address. Returning
+  // a 400 would surface an error to a shopper mid-checkout about a field they
+  // cannot see.
+  const parsed = shippingRatesSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return NextResponse.json({ rates: [] });
+  const body = parsed.data;
   const addr = body.address || {};
   const postal = String(addr.postal || '').trim();
   const province = String(addr.province || '').trim();

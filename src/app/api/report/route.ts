@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { clientIp, checkRateLimit } from '@/lib/admin-auth';
+import { clientReportSchema } from '@/lib/schemas';
 import { reportError } from '@/lib/report';
 
 // Receives client-side render errors from error.tsx / global-error.tsx.
@@ -27,15 +28,22 @@ export async function POST(req: NextRequest) {
     const limit = await checkRateLimit(sb, `report-ip:${clientIp(req)}`, MAX_REPORTS, WINDOW_MS, LOCKOUT_MS);
     if (limit.blocked) return noContent;
 
-    const body = await req.json().catch(() => ({}));
-    const kind = ALLOWED_SCOPES.has(String(body?.kind)) ? String(body.kind) : 'render';
-    const message = String(body?.message ?? '').trim().slice(0, 500) || 'unknown client error';
+    // safeParse, and a failure is still recorded rather than rejected. The
+    // caller is a page that has already crashed, which makes it the most likely
+    // source of a malformed body and the least useful thing to turn away — the
+    // report is the signal. The schema caps every field; anything unparseable
+    // falls back to empty and is logged as such.
+    const parsed = clientReportSchema.safeParse(await req.json().catch(() => ({})));
+    const body = parsed.success ? parsed.data : {};
+    const kind = ALLOWED_SCOPES.has(String(body.kind)) ? String(body.kind) : 'render';
+    const message = String(body.message ?? '').trim().slice(0, 500) || 'unknown client error';
 
     await reportError(`client.${kind}`, message, {
       detail: {
-        path:   String(body?.path ?? '').slice(0, 300),
-        digest: String(body?.digest ?? '').slice(0, 100),
+        path:   String(body.path ?? '').slice(0, 300),
+        digest: String(body.digest ?? '').slice(0, 100),
         agent:  (req.headers.get('user-agent') ?? '').slice(0, 200),
+        malformed: parsed.success ? undefined : true,
       },
     });
   } catch {

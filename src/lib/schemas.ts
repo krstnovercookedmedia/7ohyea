@@ -83,12 +83,59 @@ export const reviewSchema = z.object({
   comment: shortText(4000).min(10),
 });
 
+// The chat route reads `body` (the message text), not `message`. The schema
+// said `message` and was never wired up, so it described an endpoint that does
+// not exist — worse than no schema, because it reads as coverage.
 export const chatSchema = z.object({
-  message: shortText(2000).min(1).optional(),
-  conversation: shortText(80).optional(),
+  body: shortText(2000),
+  token: z.string().min(1).max(4000),
+  conversationId: shortText(80).optional(),
+  email: email.optional(),
+  name: shortText(120).optional(),
+  topic: shortText(80).optional(),
   page: shortText(200).optional(),
   context: shortText(500).optional(),
-  email: email.optional(),
+}).passthrough();
+
+/** Client-side crash reports. Public, so everything is capped hard. */
+export const clientReportSchema = z.object({
+  kind: shortText(40).optional(),
+  message: shortText(500).optional(),
+  stack: shortText(2000).optional(),
+  path: shortText(300).optional(),
+  digest: shortText(100).optional(),
+}).passthrough();
+
+export const reviewHelpfulSchema = z.object({ id: shortText(80).min(1) });
+
+/** Address is a claim used only to fetch quotes; nothing here reaches pricing. */
+export const shippingRatesSchema = z.object({
+  address: z.object({
+    postal: shortText(12).optional(),
+    province: shortText(10).optional(),
+    city: shortText(80).optional(),
+    street: shortText(160).optional(),
+    country: shortText(4).optional(),
+  }).passthrough().optional(),
+  items: z.array(orderLine).max(50).optional(),
+}).passthrough();
+
+/** Called right after Supabase sign-up; userId is verified against auth after. */
+export const welcomeSchema = z.object({
+  userId: z.string().min(1).max(80),
+  name: shortText(120).optional(),
+});
+
+export const abandonedCartSchema = z.object({
+  email,
+  items: z.array(orderLine).max(50).optional(),
+  subtotal: z.coerce.number().min(0).max(1_000_000).optional(),
+}).passthrough();
+
+/** `token` is a Supabase access token, resolved to a user server-side. */
+export const loyaltySchema = z.object({
+  token: z.string().min(1).max(4000),
+  detail: z.coerce.boolean().optional(),
 }).passthrough();
 
 export const loyaltyQuerySchema = z.object({

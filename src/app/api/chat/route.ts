@@ -1,4 +1,5 @@
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
+import { parseBody, chatSchema } from '@/lib/schemas';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, emailWrapper } from '@/lib/email';
@@ -20,7 +21,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   try {
-    const { conversationId, token, body, email, name, topic, page, context } = await req.json();
+    const parsed = await parseBody(req, chatSchema);
+    if (!parsed.ok) return parsed.response;
+    const { conversationId, token, body, email, name, topic, page, context } = parsed.data;
     const text = String(body || '').trim();
     if (!text) return NextResponse.json({ error: 'Empty message' }, { status: 400 });
     if (text.length > 2000) return NextResponse.json({ error: 'Message too long' }, { status: 400 });

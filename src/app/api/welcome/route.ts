@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { parseBody, welcomeSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
@@ -10,7 +11,9 @@ import { awardSignupBonus, getLoyaltyConfig } from '@/lib/loyalty';
 // in the last few minutes — so this endpoint can't be used to send mail to
 // arbitrary addresses (the id is an unguessable UUID).
 export async function POST(req: NextRequest) {
-  const { userId, name } = await req.json().catch(() => ({}));
+  const parsed = await parseBody(req, welcomeSchema);
+  if (!parsed.ok) return parsed.response;
+  const { userId, name } = parsed.data;
   if (!userId || typeof userId !== 'string') {
     return NextResponse.json({ ok: false }, { status: 400 });
   }

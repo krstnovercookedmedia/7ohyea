@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { parseBody, loyaltySchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase';
 import {
   getLoyaltyConfig, resolveUserId, getPointsBalance, getLifetimeSpend,
@@ -12,7 +13,9 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
-    const { token, detail } = await req.json().catch(() => ({}));
+    const parsed = await parseBody(req, loyaltySchema);
+    if (!parsed.ok) return parsed.response;
+    const { token, detail } = parsed.data;
     const sb = createServiceClient();
     const cfg = await getLoyaltyConfig(sb);
     const userId = await resolveUserId(sb, token);

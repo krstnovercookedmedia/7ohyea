@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { parseBody, reviewHelpfulSchema } from '@/lib/schemas';
 import { createServiceClient } from '@/lib/supabase';
 
 const COOKIE = '7oh_helpful_votes';
@@ -12,7 +13,9 @@ const COOKIE = '7oh_helpful_votes';
 // looping this endpoint to inflate a count with no friction at all.
 export async function POST(req: NextRequest) {
   try {
-    const { id } = await req.json();
+    const parsed = await parseBody(req, reviewHelpfulSchema);
+    if (!parsed.ok) return parsed.response;
+    const { id } = parsed.data;
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
     const voted = new Set((req.cookies.get(COOKIE)?.value || '').split(',').filter(Boolean));
