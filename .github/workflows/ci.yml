@@ -34,6 +34,17 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Advisories against the PRODUCTION tree only. Dev-tree findings are real
+      # but not reachable by a visitor, and failing the build on a DoS in a lint
+      # plugin trains people to ignore this step.
+      #
+      # This exists because a sharp patch was silently reverted by a bad sync and
+      # nothing noticed: package.json read the old version, the build passed and
+      # all 291 tests were green. Nothing except an audit can see that class of
+      # regression, and sharp decodes user-uploaded bytes.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Typecheck
         run: npx tsc --noEmit
 
