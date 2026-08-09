@@ -177,41 +177,35 @@ wrong page is worse than none, because it looks handled.
 
 ### `7ohyea.com` → `7ohyea.ca`
 
-Both domains are owned. **`7ohyea.ca` is canonical** — it holds the live site and
-whatever search history exists. `7ohyea.com` redirects to it.
+Two domains, one live site.
 
-This is a **different mechanism** from the Wix path rules above. Those rewrite
-paths within one site; this hands one hostname off to another, before the app
-runs.
+| Hostname | Behaviour |
+| --- | --- |
+| `7ohyea.ca` | **Serves the site. Canonical.** |
+| `7ohyea.com` | 308 → `7ohyea.ca` |
 
 **Do it in Vercel, not in code.** Project → Settings → Domains → add
 `7ohyea.com` → choose **Redirect to** `7ohyea.ca`, status **308**. Vercel
-preserves the path, so `7ohyea.com/shop` lands on `7ohyea.ca/shop` rather than
-dumping every visitor on the homepage. Add `www.7ohyea.com` the same way.
+preserves the path, so `7ohyea.com/shop` reaches `7ohyea.ca/shop` rather than
+dumping every visitor on the homepage — a blanket redirect to `/` is treated as
+a soft 404 and passes nothing.
 
 Doing it in `next.config.ts` would need host matching, would only work once the
-domain already routed to this project, and would run after the request reached
-the app. The Vercel setting is one field and runs at the edge.
+domain already routed here, and would run after the request reached the app. The
+Vercel setting is one field at the edge.
 
-`7ohyea.com` still needs its **own DNS pointed at Vercel** for this to work —
-adding it in Vercel does not move it. Same A/CNAME step as the main domain, at
-whichever registrar holds it.
+`7ohyea.com` still needs its **own DNS pointed at Vercel** — adding it in Vercel
+does not move it.
 
-**Only `7ohyea.ca` should ever serve content.** Two live copies of the same site
-compete in search and split whatever authority exists between them. A 308 keeps
-them as one site.
+**Only `7ohyea.ca` serves content.** Two live copies of a site compete in search
+and split whatever authority exists between them.
 
-Worth knowing: `7ohyea.com` was hardcoded throughout the codebase until
-2026-08-08 — `metadataBase`, `sitemap.ts`, `robots.ts`, `seo.ts`, and the
-`NEXT_PUBLIC_SITE_URL` fallback. It is a real domain, so that was a defensible
-guess rather than a typo; it was simply the wrong one to treat as canonical
-given `.ca` carries the live site. All ~16 references are now `.ca`. If the
-canonical domain is ever reconsidered, that is a code change, not just DNS.
-
-⚠️ **Also settle `www` vs apex.** The old site is `www.7ohyea.ca`. If the new
-site only answers on the apex, every indexed URL breaks at the host level before
-any path redirect can run. Add **both** in Vercel and let it redirect one to the
-other — see Phase 3 step 2.
+**On `www`:** the owner confirmed the apex is the current site, so `www` is not
+being configured. Worth one check after cutover — if `www.7ohyea.ca` turns out
+to be what Google has indexed, it will fail to resolve rather than redirect,
+which is worse than a 404 because no path rule can run on a host that isn't
+answering. The fix is one extra row in Vercel Domains, 30 seconds, so this is
+cheap to leave and cheap to correct.
 
 **Verify after cutover:** for each of the top ten old URLs,
 `curl -sI https://7ohyea.ca/<old-path>` should return `308` and a `location`
