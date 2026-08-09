@@ -7,6 +7,7 @@ import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
 import { blogImage } from '@/lib/blogImages';
+import ErrorBoundary from '@/components/ErrorBoundary';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
 // reaches the client bundle — but the shape can't drift from what the API returns,
 // which a hand-copied interface here did allow.
@@ -1951,6 +1952,26 @@ function BlogSection() {
   );
 }
 
+/**
+ * Shown in place of a section that threw, instead of the blank page the whole
+ * panel used to become. Names the tab because the person reading it is usually
+ * the owner rather than a developer, and "Reports isn't loading" is a far more
+ * useful thing to be able to report than "the admin is broken".
+ */
+function SectionError({ tab }: { tab: string }) {
+  return (
+    <div className="card" style={{ padding: 40, textAlign: 'center', border: '1px solid var(--line)' }}>
+      <h2 style={{ fontSize: 18, marginBottom: 8 }}>This section couldn&apos;t load</h2>
+      <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, maxWidth: 420, margin: '0 auto 18px' }}>
+        Something went wrong rendering <strong>{tab}</strong>. The rest of the admin
+        panel still works — pick another tab in the sidebar. If it keeps happening,
+        check <code>error_log</code> in Supabase and mention the tab name.
+      </p>
+      <button className="btn btn-ghost btn-sm" onClick={() => location.reload()}>Reload</button>
+    </div>
+  );
+}
+
 // ── Content Section ────────────────────────────────────────────────────────
 
 const CONTENT_LABELS: Record<string, string> = {
@@ -3378,22 +3399,38 @@ export default function AdminPage() {
 
       {/* Content */}
       <main className="admin-main">
+        {/* One boundary per section, keyed by tab.
+            The whole panel is a single client component, so before this a throw
+            anywhere inside any section unmounted the entire tree — nav included
+            — and left a blank page with no way back. It has happened twice, both
+            times from a 200 response missing a key (`data?.recentOrders.map`
+            guarded `data` but not the array; Reports read `data.series.length`
+            in ten places). Both were one-line fixes found only by reading the
+            code, because the screen showed nothing at all.
+            Now a broken section shows an error where the section was, and the
+            sidebar still works — so you can reach the other fifteen tabs and,
+            more importantly, see which one is broken.
+            `key={tab}` matters: without it the boundary keeps its error state
+            when you switch tabs, and one bad section would make every
+            subsequently visited tab look broken too. */}
         <div className="admin-content">
-          {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
-          {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
-          {tab === 'messages'   && <MessagesSection onUnread={setChatUnread} />}
-          {tab === 'customers'  && <CustomersSection />}
-          {tab === 'products'   && <ProductsSection />}
-          {tab === 'promotions' && <PromotionsSection />}
-          {tab === 'reviews'    && <ReviewsSection />}
-          {tab === 'blog'       && <BlogSection />}
-          {tab === 'content'    && <ContentSection />}
-          {tab === 'shipping'   && <ShippingSection />}
-          {tab === 'emails'     && <EmailsSection />}
-          {tab === 'campaigns'  && <CampaignsSection />}
-          {tab === 'reports'    && <ReportsSection />}
-          {tab === 'subscribers' && <SubscribersSection />}
-          {tab === 'users'      && <UsersSection />}
+          <ErrorBoundary key={tab} fallback={<SectionError tab={tab} />}>
+            {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
+            {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
+            {tab === 'messages'   && <MessagesSection onUnread={setChatUnread} />}
+            {tab === 'customers'  && <CustomersSection />}
+            {tab === 'products'   && <ProductsSection />}
+            {tab === 'promotions' && <PromotionsSection />}
+            {tab === 'reviews'    && <ReviewsSection />}
+            {tab === 'blog'       && <BlogSection />}
+            {tab === 'content'    && <ContentSection />}
+            {tab === 'shipping'   && <ShippingSection />}
+            {tab === 'emails'     && <EmailsSection />}
+            {tab === 'campaigns'  && <CampaignsSection />}
+            {tab === 'reports'    && <ReportsSection />}
+            {tab === 'subscribers' && <SubscribersSection />}
+            {tab === 'users'      && <UsersSection />}
+          </ErrorBoundary>
         </div>
       </main>
     </div>
