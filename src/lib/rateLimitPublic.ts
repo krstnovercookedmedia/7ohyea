@@ -58,4 +58,11 @@ export const LIMITS = {
   chat:     { key: 'chat',     max: 30, windowMs: 10 * 60_000, message: 'You are sending messages very quickly. Please slow down.' },
   discount: { key: 'discount', max: 15, windowMs: 10 * 60_000, message: 'Too many code attempts. Please wait a few minutes.' },
   order:    { key: 'order',    max: 10, windowMs: 15 * 60_000, message: 'Too many orders from this connection. Please contact us if this is a mistake.' },
+  // Generous, because it fires on every address keystroke that completes a
+  // postal code and a real shopper legitimately re-quotes while editing. The
+  // point isn't to stop a customer, it's to stop a loop: this is the only public
+  // endpoint that spends money per call (a Shippo quote against a live carrier
+  // account), so an unthrottled script here burns quota and can trip the
+  // carrier's own limits, taking live rates down for everyone.
+  shipping: { key: 'shipping', max: 60, windowMs: 10 * 60_000, message: 'Too many shipping quotes just now. Please try again in a moment.' },
 } as const satisfies Record<string, PublicLimit>;

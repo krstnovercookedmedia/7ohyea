@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRates, shipFrom, defaultParcel, providersEnabled, bestRateChoices, type Shipment, type ShipRate } from '@/lib/shipping';
 import { isCanadianPostal } from '@/lib/postal';
+import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 
 // Never let a slow/hung carrier API stall checkout — race against a timeout
 // and fall back to an empty result (the cart page then uses the flat rate).
@@ -17,6 +18,13 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 // incomplete address, or a provider error/timeout) so the cart page's flat
 // $12 fallback always keeps working.
 export async function POST(req: NextRequest) {
+  // Throttled before anything else. This is the only public endpoint that costs
+  // money per call — each quote hits a live carrier account through Shippo — so
+  // it is the one worth spending a rate-limit check on even when the request
+  // turns out to be a no-op.
+  const limited = await enforce(req, LIMITS.shipping);
+  if (limited) return limited;
+
   const on = providersEnabled();
   if (!on.shippo && !on.clickship) {
     return NextResponse.json({ rates: [] });
