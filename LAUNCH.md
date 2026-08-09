@@ -175,37 +175,38 @@ Then add each one to `EXACT_REDIRECTS` as `{ source, destination, permanent: tru
 It is deliberately empty rather than pre-filled with guesses: a redirect to the
 wrong page is worse than none, because it looks handled.
 
-### Other domains pointing here
+### `7ohyea.com` → `7ohyea.ca`
 
-`7ohyeah.com` → `7ohyea.ca` (Andrew's request) is a **different kind of
-redirect** from everything above. Those are path rewrites inside one site; this
-is one hostname handing off to another, and it happens before the app runs.
+Both domains are owned. **`7ohyea.ca` is canonical** — it holds the live site and
+whatever search history exists. `7ohyea.com` redirects to it.
+
+This is a **different mechanism** from the Wix path rules above. Those rewrite
+paths within one site; this hands one hostname off to another, before the app
+runs.
 
 **Do it in Vercel, not in code.** Project → Settings → Domains → add
-`7ohyeah.com` → choose **Redirect to** `7ohyea.ca`, status **308**. Vercel
-preserves the path, so `7ohyeah.com/shop` lands on `7ohyea.ca/shop` rather than
-dumping everyone on the homepage. Add `www.7ohyeah.com` the same way.
+`7ohyea.com` → choose **Redirect to** `7ohyea.ca`, status **308**. Vercel
+preserves the path, so `7ohyea.com/shop` lands on `7ohyea.ca/shop` rather than
+dumping every visitor on the homepage. Add `www.7ohyea.com` the same way.
 
-Doing it in `next.config.ts` instead would need host matching, would only work
-once the domain already routed to this project, and would run after the request
-had reached the app. The Vercel setting is one field and runs at the edge.
+Doing it in `next.config.ts` would need host matching, would only work once the
+domain already routed to this project, and would run after the request reached
+the app. The Vercel setting is one field and runs at the edge.
 
-`7ohyeah.com` still needs its **own DNS pointed at Vercel** for this to work —
+`7ohyea.com` still needs its **own DNS pointed at Vercel** for this to work —
 adding it in Vercel does not move it. Same A/CNAME step as the main domain, at
 whichever registrar holds it.
 
-⚠️ **Confirm the exact spellings before buying or configuring anything.** Three
-similar names have come up and they are not interchangeable:
-- `7ohyea.ca` — confirmed, live, Kyle's Wix site. **This is the canonical one.**
-- `7ohyeah.com` — with an `h`. Andrew's request. Ownership unconfirmed here.
-- `7ohyea.com` — no `h`. Was hardcoded throughout the codebase until 2026-08-08
-  and is very likely to have been a wrong assumption by whoever wrote it rather
-  than a domain anyone owns. Worth checking whether it exists and who has it,
-  because it is the closest possible typo of the real domain.
+**Only `7ohyea.ca` should ever serve content.** Two live copies of the same site
+compete in search and split whatever authority exists between them. A 308 keeps
+them as one site.
 
-If more than one is owned, point them all at `7ohyea.ca` the same way. Only one
-should ever serve content; the rest redirect. Two live copies of a site compete
-with each other in search.
+Worth knowing: `7ohyea.com` was hardcoded throughout the codebase until
+2026-08-08 — `metadataBase`, `sitemap.ts`, `robots.ts`, `seo.ts`, and the
+`NEXT_PUBLIC_SITE_URL` fallback. It is a real domain, so that was a defensible
+guess rather than a typo; it was simply the wrong one to treat as canonical
+given `.ca` carries the live site. All ~16 references are now `.ca`. If the
+canonical domain is ever reconsidered, that is a code change, not just DNS.
 
 ⚠️ **Also settle `www` vs apex.** The old site is `www.7ohyea.ca`. If the new
 site only answers on the apex, every indexed URL breaks at the host level before
