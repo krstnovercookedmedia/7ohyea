@@ -158,12 +158,21 @@ Mechanics:
   inference would have let that exact order through. Set it to carriers you have
   actually bought a label with. Excluding every quoted carrier reports
   `shipping.carriers` and falls back to the flat rate.
-- ⚠️ **Both carriers were broken in Shippo as of 2026-08-09** and this is account
-  config, not code: UPS is not activated (Settings → Carriers → Activate
-  Account), and Canada Post fails with a test-vs-production key/endpoint mismatch
-  (`shipping.shippo.carrier`, 13 hits). With Canada Post quoting nothing, UPS was
-  the only carrier offered — and its labels can't be bought, so orders were
-  taking money for shipping that couldn't be fulfilled.
+- **The client ships Canada Post only** (confirmed 2026-08-09). So
+  `SHIP_CARRIERS=Canada Post` in Vercel, and **UPS is not a task** — don't
+  re-file "activate UPS in Shippo" as work. It quoting rates was the problem,
+  not the solution.
+- 🔴 **Canada Post is broken in Shippo, and it is now the only carrier, so this
+  is a launch blocker.** `shipping.shippo.carrier`, 13 hits, last seen
+  2026-08-09: *"There is a mismatch between the endpoints and the authorization.
+  Please ensure production keys are used with production endpoints and
+  development keys are used with development endpoints."* Test credentials
+  against the live endpoint, or the reverse — an account setting in Shippo, not
+  code. Until it's fixed every order falls back to the flat $12, which is safe
+  (fulfil at cost) but is not a real quote.
+  History worth keeping: before the allow-list, Canada Post quoting nothing left
+  UPS as the only carrier offered — and UPS labels can't be bought, so orders
+  took money for shipping that couldn't be fulfilled.
 - Flat $12 fallback. Live rates via **Shippo** (`src/lib/shipping.ts`) are built
   but **OFF until `SHIPPO_API_KEY` + `SHIP_FROM_*` env vars are set** (see SETUP/
   the Shippo section). ClickShip is half-built (needs their API docs).

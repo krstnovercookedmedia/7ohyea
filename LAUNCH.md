@@ -264,8 +264,15 @@ None of these block launch. They are things to know rather than fix first.
   API access. Mitigation: tell customers to put the order number in Square's
   note field.
 - **No inventory tracking** unless you set stock quantities.
-- **UPS is not activated in Shippo**, so labels can only be bought for the
-  carriers that are.
+- **Canada Post is the only carrier the client uses**, so set
+  `SHIP_CARRIERS=Canada Post` in Vercel. UPS needs no attention — it is not
+  being offered.
+- 🔴 **Canada Post itself is currently failing in Shippo** with a
+  test-vs-production key/endpoint mismatch (13 hits in `error_log`, last seen
+  2026-08-09). With no other carrier, every order falls back to the flat $12
+  until it is fixed. That is safe rather than wrong — you can fulfil at whatever
+  it actually costs — but it is not a live quote, so it belongs on the
+  pre-launch list rather than the known-gaps one.
 - **`error_log` is worth watching for the first week.** Several paths fail open
   by design — email, loyalty, shipping — so a problem there is silent by
   construction. That table is the only place it shows up.
