@@ -19,7 +19,7 @@ Related docs: `HANDOFF.md` (full ownership transfer, incl. after a sale) ·
 
 | Step | Who |
 |---|---|
-| 0 · Start the nameserver move | **Kyle** (he owns the domain) |
+| 0 · Start the nameserver move | **You** (you have Wix + Namesilo access) |
 | 1 · GitHub access | You |
 | 2 · Inventory the old database | You |
 | 3 · Apply schema + migrations | Either (Kyle's dashboard) |
@@ -27,12 +27,12 @@ Related docs: `HANDOFF.md` (full ownership transfer, incl. after a sale) ·
 | 5 · Storage bucket | You |
 | 6 · Vercel project + env vars | Either |
 | 7 · Verify before switching | You |
-| 8 · Resend domain | Kyle, after step 0 completes |
+| 8 · Resend domain | You, after step 0 completes |
 | 9 · Rotate + clean up | You |
 
 ---
 
-## Step 0 — Start the nameserver move FIRST
+## Step 0 — Move DNS off Wix FIRST
 
 This is the long-lead item and everything about email waits on it. Start it
 before anything else in this document, then do steps 1–7 while it propagates.
@@ -45,16 +45,62 @@ record on a subdomain**, and Resend needs one at `send.7ohyea.ca`.
 domain verification for exactly the same reason yours did. Whose account it is
 was never the problem.
 
-**What Kyle needs to do:** point `7ohyea.ca`'s nameservers at Namesilo (where
-the domain is registered), so Namesilo becomes the DNS host.
+**The fix:** point `7ohyea.ca`'s nameservers at Namesilo (where the domain is
+registered), so Namesilo becomes the DNS host instead of Wix.
 
 ⚠️ Adding records at a registrar that isn't the DNS host does nothing at all.
 This is the single most common way this step appears to work and doesn't.
 
+### The Wix site does NOT have to go down
+
+Moving DNS control does not unpublish the Wix site or delete it — the site stays
+hosted on Wix. All that changes is *who answers* "where is `7ohyea.ca`?". It only
+goes dark if Namesilo has no records pointing at Wix when the nameservers flip.
+
+Two routes, and **A is almost always right**:
+
+- **A — move DNS now, keep the Wix site up.** Recreate the records that keep Wix
+  serving (its "connect via pointing" setup publishes an A record and a `www`
+  CNAME), add Resend's records alongside. Email gets unblocked without touching
+  the launch date; repoint the A record at Vercel when you're ready. This keeps
+  "make email work" and "launch the new site" as two separate decisions.
+- **B — one cutover.** Point straight at Vercel. The Wix site goes dark
+  immediately, so this only works if that *is* the launch — which it isn't while
+  email is still the thing being fixed.
+
+### Check three things before moving anything
+
+1. **Is the domain actually registered at Namesilo**, or registered elsewhere
+   with DNS merely delegated to Wix? The nameserver change happens at the
+   registrar. Namesilo → Domain Manager → is the domain listed?
+2. **Is there existing email on `@7ohyea.ca`?** If so its apex `MX` records must
+   be copied across or that mail stops — worse than the site blinking, and
+   harder to notice. Resend's MX lives at `send`, so the two don't collide, but
+   only if the existing one is carried over.
+3. **Should the old Wix site stay up?** If it's a brochure site with no traffic,
+   letting it go dark removes all of the choreography below.
+
+### Order within the step
+
+Steps 1–2 **before** step 3 is the whole ballgame.
+
+1. In **Wix**: get the "connect via pointing" records (A record + `www` CNAME).
+2. In **Namesilo** DNS: add those, plus any existing apex `MX` from check 2.
+3. In **Namesilo**: change the nameservers to Namesilo's own (`ns1.dnsowl.com` …).
+4. Wait, then confirm `7ohyea.ca` still loads the Wix site.
+5. Only then add Resend's records and press Verify.
+
+⚠️ **Don't flip Wix's connection method until Namesilo is confirmed working.**
+If Wix releases the zone while the nameservers still point at Wix, the domain
+stops resolving. Follow Wix's own instructions for the pointing method.
+
 DNS propagation is up to 48 hours. Don't wait on it — carry on with step 1.
 
-> `SETUP.md` → Step 2c has the Namesilo hostname trap that silently breaks
-> Resend verification. Read it before adding records. Don't re-derive it.
+> `SETUP.md` → Step 2c has the exact Resend record table and the Namesilo
+> hostname trap that silently breaks verification (the Hostname field takes the
+> subdomain **only** — typing the full name creates
+> `resend._domainkey.7ohyea.ca.7ohyea.ca`). Read it before adding records.
+> Don't re-derive it.
 
 ---
 
@@ -363,7 +409,8 @@ visibly breaks. Don't launch without completing this step.
 ## Traps, in one place
 
 1. **Records at the registrar do nothing if the registrar isn't the DNS host.**
-2. **Kyle's Resend account doesn't fix email** — the Wix nameservers do.
+2. **A new Resend account doesn't fix email** — moving DNS off Wix does.
+   Wix cannot create an `MX` record on a subdomain, whoever owns the account.
 3. **`CRON_SECRET` unset = five jobs silently stop.** No error surfaces.
 4. **Don't point Vercel at Kyle's Supabase before the data is copied.**
 5. **Don't transfer the GitHub repo yet** — it breaks your fallback deployment.
