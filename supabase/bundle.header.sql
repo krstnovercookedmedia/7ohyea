@@ -1,0 +1,34 @@
+-- ============================================================
+-- 7OHYEA — full schema bundle for a FRESH Supabase project
+-- ============================================================
+-- GENERATED FILE. Do not hand-edit. Regenerate with
+-- scripts/build-sql-bundle.sh, which is what produced this.
+--
+-- Contents: supabase/schema.sql followed by all 32 files in
+-- supabase/migrations/ in filename order — the same order and the same
+-- content as applying them one at a time, just in a single paste so the
+-- SQL editor gets used once instead of thirty-three times.
+--
+-- Safe to concatenate: no file uses psql meta-commands (\i, \c) and none
+-- opens its own transaction, so nothing conflicts with the editor's own
+-- statement handling. Dollar-quoted function bodies are passed through
+-- untouched.
+--
+-- ⚠️ For a NEW, EMPTY project only. Statements are written to be
+-- idempotent (`create table if not exists`, `drop policy if exists`), but
+-- running this against a database that already holds data has not been
+-- checked.
+--
+-- ⚠️ AFTER RUNNING THIS, run the RPC lockdown check. The lockdown
+-- migration asserts its own success, but it sits 28th of 32 and cannot
+-- see the two functions the 32nd (stock_reservation) creates:
+--
+--   select p.proname
+--   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+--   where n.nspname = 'public' and p.prosecdef
+--     and has_function_privilege('anon', p.oid, 'execute');
+--
+-- That must return ZERO ROWS. Anything listed is callable by anyone
+-- holding the anon key, which ships in the browser bundle.
+-- ============================================================
+
