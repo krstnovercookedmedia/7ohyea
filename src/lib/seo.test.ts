@@ -1,5 +1,50 @@
 import { describe, it, expect } from 'vitest';
-import { absoluteUrl, absoluteImageUrl, SITE_URL } from './seo';
+import { absoluteUrl, absoluteImageUrl, isCanonicalHost, SITE_URL } from './seo';
+
+describe('isCanonicalHost', () => {
+  const canonical = new URL(SITE_URL).host;
+
+  it('accepts the canonical host', () => {
+    expect(isCanonicalHost(canonical)).toBe(true);
+  });
+
+  it('accepts the www form of it', () => {
+    // The old site was reachable at www.7ohyea.ca. Treating www as foreign would
+    // noindex the real production site — the expensive failure, and invisible
+    // until the traffic went away.
+    expect(isCanonicalHost(`www.${canonical}`)).toBe(true);
+  });
+
+  it('is case- and port-insensitive', () => {
+    expect(isCanonicalHost(canonical.toUpperCase())).toBe(true);
+    expect(isCanonicalHost(`${canonical}:443`)).toBe(true);
+    expect(isCanonicalHost(`  ${canonical}  `)).toBe(true);
+  });
+
+  it('rejects the Vercel deploy hosts', () => {
+    // These serve canonical tags naming the real domain, so letting them be
+    // crawled sets up a duplicate competing with the site itself.
+    for (const h of ['7ohyea.vercel.app', '7ohyea-git-clean-main.vercel.app',
+                     '7ohyea-abc123.vercel.app']) {
+      expect(isCanonicalHost(h), h).toBe(false);
+    }
+  });
+
+  it('rejects a staging copy on another account and look-alike domains', () => {
+    for (const h of ['7ohyea-kyle.vercel.app', '7ohyea.com', '7ohyea.ca.evil.example',
+                     'localhost:3000', 'staging.7ohyea.ca']) {
+      expect(isCanonicalHost(h), h).toBe(false);
+    }
+  });
+
+  it('rejects a missing host rather than assuming production', () => {
+    // Erring toward "don't invite crawlers" — a host we can't identify is not
+    // one we should be publishing an allow-all for.
+    for (const h of [null, undefined, '', '   ']) {
+      expect(isCanonicalHost(h), String(h)).toBe(false);
+    }
+  });
+});
 
 describe('absoluteUrl', () => {
   it('makes a site-relative path absolute', () => {
