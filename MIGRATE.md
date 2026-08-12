@@ -432,6 +432,22 @@ On Kyle's deployment URL (`*.vercel.app`), before touching DNS:
 
 Only after all of that: point `7ohyea.ca` at Kyle's Vercel project.
 
+### One check that only becomes possible after cutover
+
+- [ ] `https://7ohyea.ca/robots.txt` returns `Allow: /`, **not** `Disallow: /`
+
+`robots.ts` permits crawling only on the canonical host; every other host — the
+`*.vercel.app` deploys, any staging copy — returns `Disallow: /`, so a second
+public copy of the store can't compete with the real one for ranking. Verified
+2026-08-12: nothing was ever indexed at `7ohyea.vercel.app`, so there's no
+Search Console removal to do.
+
+The flip side is the expensive one. If `SITE_URL` in `src/lib/seo.ts` doesn't
+match the domain actually being served, the **real** site returns `Disallow: /`
+and is invisible to search. `www` is normalised, so `www.7ohyea.ca` is fine — a
+different domain entirely is not. Nothing else on this checklist would reveal
+it, and the symptom is simply no traffic, so read the file rather than assuming.
+
 ---
 
 ## Step 8 — Resend domain (after step 0 propagates)
