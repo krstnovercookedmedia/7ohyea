@@ -18,22 +18,31 @@ const HERO_BG = SITE.bannerImage
   ? `linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('${SITE.bannerImage}') 72% center / cover no-repeat`
   : `radial-gradient(120% 75% at 12% 16%, rgba(143,19,32,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(120,16,28,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
 
-// Desktop hero rotates through these (mobile keeps its own dedicated portrait
-// crop — see .hero-photo-mobile below). Every slide is a wide (2400x1200)
-// photo with the subject on the right, dark space on the left for the
-// headline to sit over.
+// Hero photo. A wide (2400x1200) plate with the subject pushed right and a dark
+// gradient filling the left, which is what the headline stays legible against.
+//
+// Deliberately ONE slide (owner's call, 2026-08-12): this used to rotate through
+// banner-2/3/4 and now shows only banner-2. HeroCarousel is kept rather than
+// swapped for a bare <Image> because it already suppresses the arrows, the dots
+// and the auto-advance timer when there's a single slide, so there's no dead UI
+// — and going back to a rotation is then just re-adding array entries.
+//
+// banner-3.jpg and banner-4.jpg stay in public/ on purpose: they're the source
+// plates that public/photos/{resting,grass}-blue-raspberry.webp were cropped
+// from, and those crops are still used on the blog, /about and the newsletter
+// panel. Deleting the plates would make them unregenerable.
 const HERO_SLIDES = [
   { src: '/banner-2.jpg', alt: '', objectPosition: '75% 15%' },
-  { src: '/banner-3.jpg', alt: '', objectPosition: '78% 10%' },
-  { src: '/banner-4.jpg', alt: '', objectPosition: '78% 15%' },
 ];
 
-// Same 3 photos, cropped for the narrow 4:5 portrait frame mobile uses
-// instead of the wide desktop band (see .hero-photo-frame below).
+// Same photo, positioned for the narrow 4:5 portrait frame mobile uses instead
+// of the wide desktop band (see .hero-photo-frame below).
+//
+// The `alt` here is not rendered — HeroCarousel hardcodes alt="" because the
+// photo sits behind the headline as decoration, and the headline carries the
+// meaning. Kept as documentation of what the image shows, not as markup.
 const HERO_SLIDES_MOBILE = [
   { src: '/banner-2.jpg', alt: 'Woman holding a 7OHYEA product: lab-tested 7OH, shipped from British Columbia', objectPosition: '90% 35%' },
-  { src: '/banner-3.jpg', alt: '', objectPosition: '80% 50%' },
-  { src: '/banner-4.jpg', alt: '', objectPosition: '85% 50%' },
 ];
 
 const REASSURANCE = [
