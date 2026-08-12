@@ -135,15 +135,24 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'cherry-30', img: '/products/cherry-30.webp', batch: '7OH-2505-CH',
-    name: '30 mg 7OH Tablet - Cherry',
-    sub: 'Mid strength · flavored',
+    // NOT a 7OH tablet — this is MGM-15, confirmed by the owner 2026-08-12. It
+    // had been described and priced as 30 mg 7OH at $6, which was both the wrong
+    // compound and a 33% underprice against the live $9.
+    //
+    // `cat` stays 'tab7oh' deliberately even though the label reads "7OH
+    // tablets": productSupportsPacks() gates the 10/30/60 pack tiers on exactly
+    // that value, so moving it to 'mit' would silently remove bulk pricing from a
+    // product that sells in packs. The category name is the thing that's wrong
+    // here, not this row.
+    id: 'cherry-30', img: '/products/cherry-30.webp', batch: 'MGM-2505-CH',
+    name: '30 mg MGM-15 Tablet - Cherry',
+    sub: 'Higher concentration · flavored',
     cat: 'tab7oh', strength: 's30', tone: 't6',
-    price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
+    price: 9, compareAt: 10, count: 'Single tablet · 30 mg MGM-15',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 6,
     badge: 'New',
-    blurb: 'A 30 mg 7OH reference tablet in a Cherry profile. Standardized strength and verified alkaloid content for reproducible study results.',
+    blurb: 'A 30 mg MGM-15 reference tablet in a Cherry profile. A higher-concentration material than the 7OH tablets, with a lab report available for the source powder.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
