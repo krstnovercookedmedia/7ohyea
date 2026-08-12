@@ -461,6 +461,35 @@ Once Namesilo is actually the DNS host:
    env vars don't reach an existing deployment
 5. Place a test order and confirm the confirmation email actually arrives
 
+### ⚠️ Resend alone does not fix password reset
+
+Two separate email pipelines, and only one of them is Resend:
+
+| Email | Path | Fixed by verifying the Resend domain? |
+|---|---|---|
+| Order confirmation, shipped, contact, admin reset | our code → Resend | **Yes** |
+| **Customer password reset / signup confirm** | `supabase.auth.*` → **Supabase's own email** | **No** |
+
+`account/forgot-password` calls `supabase.auth.resetPasswordForEmail`, so the
+mail is sent by Supabase, not by us. Supabase's built-in email service is
+explicitly development-only and rate-limited to a handful per hour on the free
+tier, so on a live store most reset requests simply never arrive.
+
+**Also required, after the Resend domain verifies:**
+
+6. Supabase → **Project Settings → Authentication → SMTP Settings** → enable
+   custom SMTP and point it at Resend (`smtp.resend.com`, port 465, user
+   `resend`, password = the Resend API key, sender on the verified domain).
+7. Supabase → **Authentication → URL Configuration** → make sure the site URL
+   and redirect allowlist contain the real domain, or the link in the email
+   lands nowhere.
+8. Test it end to end: request a reset on a real address and follow the link.
+
+None of this reports to `error_log` — Supabase sends the mail, so our
+fail-open reporting never sees it. A customer locked out of their account is
+the symptom, which is why it's a checklist item rather than something to
+notice later.
+
 Until this is done, email fails **silently** by design: `sendEmail` logs and
 returns false when the key is missing, so a Resend outage can't 500 a checkout.
 Which also means a customer can order and never hear anything, and nothing
