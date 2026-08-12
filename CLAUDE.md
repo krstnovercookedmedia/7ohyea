@@ -548,9 +548,15 @@ Mechanics:
   three controls, and a label names exactly one — wrapping them made the buttons'
   accessible names come out as `"Product image Remove https://…"`. The text input
   is associated by `htmlFor`/`id` via `useId()` instead.
-- ⚠️ **The storage write itself is unverified against live Supabase** — the sandbox
-  has no egress to it. Validation, auth and the sharp pipeline are all verified;
-  the first real upload is the proof that bucket creation and the write work.
+- ✅ **The storage write is now verified against live Supabase** (2026-08-12).
+  The owner re-shot the tablet range and uploaded through `/admin`; at least ten
+  products now carry `https://gqyvpfdxczvzevughqkx.supabase.co/storage/...` URLs
+  in `products.img`. So lazy bucket creation, the signed write and the `img`
+  rewrite all work end to end — that was the last unproven part of this feature.
+  🔴 **Consequence for the migration:** uploaded images live in the *bucket*, not
+  the repo, so they do NOT travel with a `git push`. `MIGRATE.md` step 5 used to
+  be a no-op and no longer is — the objects must be copied into Kyle's project
+  and every `img` URL rewritten, or the shop renders broken images after cutover.
 
 ## Inventory
 - `products.stock`: `NULL` = untracked/unlimited, a number = tracked. Set per

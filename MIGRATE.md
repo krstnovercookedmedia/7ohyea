@@ -322,13 +322,22 @@ Check first:
 select id, img from products where img like 'http%';
 ```
 
-- **No rows** → nothing to do. Confirmed 2026-08-12 on the live database:
-  zero products have an `http` image, so all 17 reference `/products/*.webp`,
-  which are committed files in `public/` and ship with the deploy. This is the
-  likely case: no upload has ever been verified against live Supabase.
-- **Some rows** → download each file from the old bucket, upload to the new
-  one via `/admin` → Products → Edit → Product image, and let it rewrite `img`.
-  Don't hand-edit the URLs; the storage key is a hash of the final bytes.
+🔴 **This step is real work now.** It was a no-op earlier on 2026-08-12 — zero
+products had an `http` image. Later the same day the owner re-shot the tablet
+range and uploaded through `/admin`, so at least ten products now point at the
+**old project's** bucket. Those objects do not travel with a `git push`.
+
+- **No rows** → nothing to do; every product references `/products/*.webp`,
+  committed in `public/` and shipped with the deploy.
+- **Some rows** → for each one, download the file from the old bucket
+  (Supabase → Storage → `product-images`) and re-upload via `/admin` → Products
+  → Edit → Product image on **Kyle's** site, letting it rewrite `img`.
+  Don't hand-edit the URLs: the storage key is a sha256 of the final bytes, so a
+  hand-written path will 404 and the CDN will cache that.
+
+⚠️ **Do this before pointing DNS at the new site, not after.** A product with an
+`img` URL naming the old project keeps working right up until that project is
+paused or deleted, so the breakage arrives later and looks unrelated.
 
 The bucket is created lazily by the upload route, not by a migration, so there's
 nothing to pre-create.
