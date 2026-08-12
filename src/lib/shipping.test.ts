@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { diagnoseShipping, bestRateChoices, refundLabel, type ShipRate } from './shipping';
+import {
+  diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
+  shipFrom, defaultParcel, type ShipRate,
+} from './shipping';
 
 // The point of the diagnostic is to distinguish failure modes that all look
 // identical to a customer (flat $12 shipping). These cover each one, because in
@@ -636,5 +639,90 @@ describe('SHIP_CARRIERS allowlist', () => {
     // must not add noise on top of it.
     const { reports } = await quote('Canada Post', []);
     expect(reports.find(r => r.scope === 'shipping.carriers')).toBeUndefined();
+  });
+});
+
+describe('test-token guards', () => {
+  // Shippo's test mode is not a sandbox that fails loudly. It returns carriers
+  // and rates that look real, and buys transactions carrying a real-shaped
+  // tracking number for postage that was never purchased. Nothing downstream can
+  // tell the difference, which is why these are refused at the source.
+
+  it('classifies the token kind', () => {
+    process.env.SHIPPO_API_KEY = 'shippo_test_abc123';
+    expect(shippoKeyKind()).toBe('test');
+    process.env.SHIPPO_API_KEY = 'shippo_live_abc123';
+    expect(shippoKeyKind()).toBe('live');
+    delete process.env.SHIPPO_API_KEY;
+    expect(shippoKeyKind()).toBe('none');
+  });
+
+  it('is case-insensitive about the test prefix', () => {
+    // The value is pasted by hand into a Vercel field.
+    process.env.SHIPPO_API_KEY = 'SHIPPO_TEST_ABC';
+    expect(shippoKeyKind()).toBe('test');
+  });
+
+  it('does not mistake a live token containing "test" for a test token', () => {
+    // A live key whose random part happens to contain the word must not be
+    // downgraded — that would silently disable real rates and refuse real
+    // labels. (The `^` anchor in the implementation is belt-and-braces beyond
+    // this: no realistic token carries `shippo_test` anywhere but the start.)
+    process.env.SHIPPO_API_KEY = 'shippo_live_testing123';
+    expect(shippoKeyKind()).toBe('live');
+  });
+
+  it('refuses to buy a label on a test token', async () => {
+    // The failure this prevents: a SUCCESS transaction with a plausible tracking
+    // number, the order marked fulfilled, and the customer emailed a tracking
+    // link for a parcel that will never move.
+    process.env.SHIPPO_API_KEY = 'shippo_test_abc';
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(buyLabel('shippo', 'rate_123', 'Canada Post')).rejects.toThrow(/test token/i);
+    // And it must not reach Shippo at all — a refusal that still spends the call
+    // would leave a test transaction sitting in the account.
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('still buys a label on a live token', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_abc';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(200, {
+      status: 'SUCCESS', tracking_number: '1234', label_url: 'https://x/l.pdf',
+      object_id: 'txn_1', tracking_url_provider: 'https://track/1234',
+    })));
+    const r = await buyLabel('shippo', 'rate_123', 'Canada Post');
+    expect(r.tracking).toBe('1234');
+    // The carrier NAME, not the tracking URL — trackingUrl() switches on it.
+    expect(r.carrier).toBe('Canada Post');
+    expect(r.txn).toBe('txn_1');
+  });
+
+  it('discards simulated rates rather than charging them', async () => {
+    // A customer charged a made-up shipping figure is worse off than one charged
+    // the flat rate, which they at least get told about.
+    process.env.SHIPPO_API_KEY = 'shippo_test_abc';
+    goodOrigin();
+    stubShippo(200, { rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Expedited' }, amount: '18.40', currency: 'CAD' }] });
+    const rates = await getRates({
+      from: shipFrom(),
+      to: { name: 'T', street1: '1 Main St', city: 'Vancouver', province: 'BC', postal: 'V6E 3P3', country: 'CA' },
+      parcel: defaultParcel(1),
+    });
+    expect(rates).toEqual([]);
+  });
+
+  it('does not let the diagnostic claim rates work while checkout discards them', async () => {
+    // The disagreement the diagnostic exists to prevent: "3 rates, all good"
+    // on screen while every customer silently gets the flat rate.
+    process.env.SHIPPO_API_KEY = 'shippo_test_abc';
+    process.env.STORE_CURRENCY = 'CAD';
+    goodOrigin();
+    stubShippo(200, { rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Expedited' }, amount: '18.40', currency: 'CAD' }] });
+    const d = await diagnoseShipping();
+    expect(d.keyKind).toBe('test');
+    expect(d.test.rateCount).toBe(1);
+    expect(d.test.error).toMatch(/TEST token/);
+    expect(d.test.error).toMatch(/simulated/i);
   });
 });

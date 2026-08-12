@@ -147,6 +147,26 @@ const SHIPPO_BASE = 'https://api.goshippo.com';
 function shippoHeaders() {
   return { Authorization: `ShippoToken ${process.env.SHIPPO_API_KEY}`, 'Content-Type': 'application/json' };
 }
+
+/**
+ * Which kind of Shippo token is configured.
+ *
+ * Shared by the guards below and by diagnoseShipping() on purpose — a
+ * diagnostic that classifies the key differently from the code paths it's
+ * diagnosing is worse than none.
+ *
+ * This matters because Shippo's test mode is not a sandbox that fails loudly.
+ * It returns carriers and rates that look entirely real, and buys transactions
+ * that carry a real-shaped tracking number for postage that was never
+ * purchased. Every downstream consumer — the customer's shipping charge, the
+ * order's fulfillment status, the tracking link in the shipped email — treats
+ * those as genuine, because nothing about them looks otherwise.
+ */
+export function shippoKeyKind(): 'live' | 'test' | 'none' {
+  const key = process.env.SHIPPO_API_KEY || '';
+  if (!key) return 'none';
+  return /^shippo_test/i.test(key) ? 'test' : 'live';
+}
 function toShippoAddr(a: ShipAddress) {
   return {
     name: a.name, street1: a.street1, street2: a.street2 || '',
@@ -174,6 +194,22 @@ function shippoShipmentBody(s: Shipment) {
 }
 
 async function shippoRates(s: Shipment): Promise<ShipRate[]> {
+  // Discard test-mode rates instead of charging them. Shippo's test mode quotes
+  // simulated amounts that are indistinguishable from real ones, and a customer
+  // charged a made-up shipping figure is worse than one charged the flat rate —
+  // they already see a notice explaining the flat rate, and it's at least a
+  // number the store chose.
+  //
+  // Same treatment as the currency mismatch below, and for the same reason: a
+  // rate we can't stand behind must not reach a money column. diagnoseShipping()
+  // makes its own request, so this doesn't blind the diagnostic.
+  if (shippoKeyKind() === 'test') {
+    void reportError('shipping.shippo.testkey',
+      'SHIPPO_API_KEY is a test token — test-mode rates are simulated, so they were discarded and the flat rate applies',
+      { detail: { to: s.to.postal } });
+    return [];
+  }
+
   // Report rather than silently flat-rate: a missing origin is the single most
   // likely setup mistake, and it's indistinguishable from "Shippo is off".
   const missing = missingShipFrom();
@@ -269,6 +305,25 @@ async function shippoRates(s: Shipment): Promise<ShipRate[]> {
   return rates;
 }
 async function shippoBuy(rateId: string, carrier?: string): Promise<LabelResult> {
+  // Refuse outright on a test token. Shippo's test mode returns a SUCCESS
+  // transaction with a real-shaped tracking number for postage that was never
+  // bought — and the caller then sets fulfillment_status to 'fulfilled' and
+  // stores the tracking number, which sends the customer a shipped email with a
+  // link that will never resolve for a parcel that will never move.
+  //
+  // An error in the admin is recoverable in seconds. A customer waiting on a
+  // parcel that was never posted is not, and nothing in the flow would have
+  // revealed it — this is the one place where failing closed is obviously right.
+  if (shippoKeyKind() === 'test') {
+    void reportError('shipping.shippo.testkey', 'refused to buy a label with a test Shippo token', {
+      detail: { rateId, carrier },
+    });
+    throw new Error(
+      'SHIPPO_API_KEY is a test token, so this would produce a fake label and a ' +
+      'tracking number for postage that was never bought. Switch to a live token ' +
+      '(Shippo → Settings → API), set it in Vercel, and redeploy.',
+    );
+  }
   const res = await fetch(`${SHIPPO_BASE}/transactions/`, {
     method: 'POST', headers: shippoHeaders(),
     body: JSON.stringify({ rate: rateId, label_file_type: 'PDF', async: false }),
@@ -603,7 +658,7 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
 
   const diagnosis: ShippingDiagnosis = {
     keyPresent: !!key,
-    keyKind: !key ? 'none' : /^shippo_test/i.test(key) ? 'test' : 'live',
+    keyKind: shippoKeyKind(),
     storeCurrency: STORE_CURRENCY,
     missingFrom: missingShipFrom(),
     from: {
@@ -687,6 +742,18 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
         : diagnosis.test.messages.length
           ? 'Shippo accepted the request but returned no rates. See the messages below.'
           : 'Shippo accepted the request but returned no rates, and gave no reason. Carriers are connected, so the likely cause is that none of them serves this origin/destination pair, or the parcel exceeds their limits.';
+    } else if (diagnosis.keyKind === 'test') {
+      // Rates came back, but on a test token they're simulated — and the
+      // checkout path discards them. Saying "rates are working" here while the
+      // customer silently gets the flat rate is the exact disagreement this
+      // diagnostic exists to prevent.
+      diagnosis.test.error =
+        `Shippo returned ${diagnosis.test.rateCount} rate(s), but SHIPPO_API_KEY is a ` +
+        `TEST token so these amounts are simulated, not real postage. Checkout ` +
+        `discards them and charges the flat rate, and buying a label is refused ` +
+        `outright. Switch to a live token (Shippo → Settings → API), set it in ` +
+        `Vercel, and redeploy. Note carrier accounts are per-mode: Canada Post ` +
+        `connected in test mode does not carry over to live.`;
     } else if (!diagnosis.test.currencies.includes(STORE_CURRENCY)) {
       diagnosis.test.error = `Shippo quoted in ${diagnosis.test.currencies.join(', ')} but the store charges ${STORE_CURRENCY}, so every rate is discarded. The Shippo account needs to be set up in ${STORE_CURRENCY}.`;
     }
