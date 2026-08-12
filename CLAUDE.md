@@ -780,6 +780,41 @@ this supply** → `/about`.
   caught out.
 
 ## Open items / notes
+
+### ⏸ Deferred to the Kyle account migration (agreed 2026-08-12)
+Both of these are understood, diagnosed and deliberately **not** being fixed
+yet — the owner is moving Supabase and Vercel onto Kyle's accounts first, and
+both fixes touch config that would only have to be redone. Full migration
+runbook is **`MIGRATE.md`**. Don't re-diagnose these from scratch; don't
+"fix" them before the migration.
+
+1. **Password reset email is a different pipeline from Resend, and nobody had
+   noticed.** `account/forgot-password` calls
+   `supabase.auth.resetPasswordForEmail`, so that mail is sent by **Supabase**,
+   not by our code. So verifying the Resend domain fixes order confirmations
+   and leaves password reset just as broken. Supabase's built-in email is
+   development-only and rate-limited to a handful per hour on the free tier.
+   Needs custom SMTP in Supabase → Authentication → SMTP Settings pointed at
+   Resend, **plus** the redirect allowlist under URL Configuration or the link
+   in the mail lands nowhere. Steps are in `MIGRATE.md` step 8.
+   ⚠️ **This never reaches `error_log`** — Supabase sends the mail, so our
+   fail-open reporting never sees it. The only symptom is a customer locked out.
+   Three reset flows, worth keeping straight: customer reset → Supabase Auth;
+   admin reset (`api/admin/forgot-password`) → Resend directly; everything else
+   → Resend via `sendEmail`.
+
+2. **Newsletter subscribe sends no email at all — it was never built, not
+   broken.** `api/subscribe` validates, rate-limits, upserts into `subscribers`
+   and returns `{ok:true}`. Nothing goes to the subscriber and nothing to the
+   admin; the only subscriber mail is the weekly digest cron and manual admin
+   campaigns. Reported as "subscribe email not working" 2026-08-12; the 3 rows
+   in `subscribers` prove signup itself works. Adding a confirmation is a small
+   feature, and it needs working email first.
+   Also worth fixing in the same pass: the upsert is wrapped in `catch {}` and
+   the route returns `ok` regardless, so a failed insert shows the visitor
+   success while leaving no row and no trace. Wants a `reportError` like every
+   other fail-open path here.
+
 - **Email does not send at all yet, and that is the biggest open item.** No
   verified sending domain, so `RESEND_FROM_EMAIL` has nowhere valid to point.
   A customer can complete an order and never receive a confirmation. It fails
