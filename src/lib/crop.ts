@@ -35,15 +35,18 @@ export function largestCenteredSquare({ w, h }: Size): CropRect {
  * size lets an oversized rect pin itself to 0,0 and still overhang the far edge,
  * which is the classic version of this bug.
  */
-export function clampSquare(r: CropRect, bounds: Size, minPx = MIN_CROP_PX): CropRect {
+export function clampSquare(
+  r: CropRect, bounds: Size, minPx = MIN_CROP_PX, round = true,
+): CropRect {
+  const fix = round ? Math.round : (n: number) => n;
   const limit = Math.min(bounds.w, bounds.h);
   // A source smaller than the minimum can't satisfy both; the bounds win, because
   // returning a rect larger than the image is never right.
-  const size = Math.max(Math.min(minPx, limit), Math.min(Math.round(r.size), limit));
+  const size = Math.max(Math.min(minPx, limit), Math.min(fix(r.size), limit));
   return {
     size,
-    x: Math.min(Math.max(0, Math.round(r.x)), bounds.w - size),
-    y: Math.min(Math.max(0, Math.round(r.y)), bounds.h - size),
+    x: Math.min(Math.max(0, fix(r.x)), bounds.w - size),
+    y: Math.min(Math.max(0, fix(r.y)), bounds.h - size),
   };
 }
 
@@ -83,6 +86,58 @@ export function resizeFromCorner(
   const x = west ? r.x + r.size - size : r.x;
   const y = north ? r.y + r.size - size : r.y;
   return clampSquare({ x, y, size }, bounds);
+}
+
+/**
+ * Set the crop to an exact output size, in source pixels, keeping the centre put.
+ *
+ * The box is dragged in displayed pixels but the number the owner cares about is
+ * the source size — that's what the readout shows and what lands in the file. So
+ * this converts the other way, and keeps the centre fixed rather than a corner,
+ * because typing a size shouldn't also reframe the shot.
+ *
+ * Round-tripping through the display scale can land a pixel either side of the
+ * requested value on a heavily scaled preview. The readout always shows the real
+ * result, so the number on screen is never a lie about the file.
+ */
+export function withSourceSize(
+  rect: CropRect, displayed: Size, natural: Size, targetSourcePx: number,
+): CropRect {
+  // NaN is the normal state of a number input mid-edit — the moment the field is
+  // cleared, `Number('')` is 0 but `parseInt('')` is NaN, and NaN survives every
+  // Math.min/max below to come out as a rect of NaN and a blank crop.
+  if (!Number.isFinite(targetSourcePx)) return rect;
+  if (displayed.w <= 0 || natural.w <= 0) return rect;
+  const maxSource = Math.min(natural.w, natural.h);
+  const target = Math.min(Math.max(targetSourcePx, Math.min(MIN_CROP_PX, maxSource)), maxSource);
+  const sizeDisplayed = target * (displayed.w / natural.w);
+  const cx = rect.x + rect.size / 2;
+  const cy = rect.y + rect.size / 2;
+  // Unrounded on purpose. The rect lives in CSS pixels where fractions are fine,
+  // and rounding here is what made a typed 800 come back as 801: at a preview
+  // scale of ~8.6x, one display pixel is more than one source pixel.
+  return clampSquare(
+    { x: cx - sizeDisplayed / 2, y: cy - sizeDisplayed / 2, size: sizeDisplayed },
+    displayed, 24, false,
+  );
+}
+
+/**
+ * Smallest crop the UI can actually produce, in source pixels.
+ *
+ * Not MIN_CROP_PX: the box also has a 24px floor in display space so it stays
+ * draggable, and on a heavily scaled preview that floor is the larger of the two
+ * — 24 display px is ~200 source px at 8.6x. Without this the size field would
+ * advertise a minimum it then silently overrides.
+ */
+export function minSourceSize(displayed: Size, natural: Size): number {
+  if (displayed.w <= 0) return MIN_CROP_PX;
+  return Math.max(MIN_CROP_PX, Math.round(24 * (natural.w / displayed.w)));
+}
+
+/** Largest square the source can produce, in source pixels. */
+export function maxSourceSize(natural: Size): number {
+  return Math.min(natural.w, natural.h);
 }
 
 /**

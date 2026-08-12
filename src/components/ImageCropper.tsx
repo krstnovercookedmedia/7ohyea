@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useId } from 'react';
 import {
   largestCenteredSquare, clampSquare, toSourcePixels, resizeFromCorner, cropQuality,
-  type CropRect, type Size,
+  withSourceSize, maxSourceSize, minSourceSize, type CropRect, type Size,
 } from '@/lib/crop';
 import { MAX_IMAGE_EDGE } from '@/lib/upload';
 
@@ -59,8 +59,15 @@ export default function ImageCropper({
   // touched from the observer callback, never during render.
   const prevDisplayed = useRef<Size | null>(null);
   const [busy, setBusy] = useState(false);
+  // The size field is a string, not a number bound straight to the rect. A
+  // controlled numeric input that clamps on every keystroke is unusable: typing
+  // "800" clamps at "8" to the minimum and you can never reach the value you
+  // wanted. So it holds raw text and commits on blur or Enter.
+  const [sizeText, setSizeText] = useState('');
+  const [editingSize, setEditingSize] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const drag = useRef<{ mode: 'move' | Handle; x: number; y: number; start: CropRect } | null>(null);
+  const sizeId = useId();
 
   // Object URL rather than a data URL: a 12 MP photo base64-encodes to ~16 MB of
   // string, which is a visible stall before the dialog even appears.
@@ -135,6 +142,23 @@ export default function ImageCropper({
   // based on — so the number shown is the number produced.
   const source = rect && natural && displayed ? toSourcePixels(rect, displayed, natural) : null;
   const quality = source ? cropQuality(source.size) : 'good';
+
+  const maxSize = natural ? maxSourceSize(natural) : 0;
+  // The real floor, which is set by the box's display-space minimum rather than
+  // MIN_CROP_PX. Advertising 64 while silently producing ~200 is the kind of
+  // small lie that makes a field feel broken.
+  const minSize = displayed && natural ? minSourceSize(displayed, natural) : 64;
+
+  // While the field is focused the owner's text wins; otherwise it tracks the box
+  // so dragging updates the number and vice versa.
+  const shownSize = editingSize ? sizeText : (source ? String(source.size) : '');
+
+  const applySize = (raw: string) => {
+    if (!rect || !displayed || !natural) return;
+    const n = parseInt(raw, 10);
+    if (!Number.isFinite(n)) { setSizeText(source ? String(source.size) : ''); return; }
+    setRect(withSourceSize(rect, displayed, natural, n));
+  };
 
   const confirm = async () => {
     const img = imgRef.current;
@@ -238,15 +262,52 @@ export default function ImageCropper({
         </div>
 
         {source && (
-          <p style={{
-            fontSize: 12.5, margin: '12px 0 0',
-            color: quality === 'poor' ? 'var(--forest)' : quality === 'soft' ? 'var(--warn)' : 'var(--ink-3)',
-          }}>
-            {source.size} × {source.size} px
-            {quality === 'good' && ' · sharp at every tile size'}
-            {quality === 'soft' && ' · a little soft on large screens; a wider crop would help'}
-            {quality === 'poor' && ' · too small, this will look blurry in the shop. Crop wider, or reshoot closer.'}
-          </p>
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <label htmlFor={sizeId} style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>Size</label>
+              <input
+                id={sizeId}
+                type="number" inputMode="numeric"
+                min={minSize} max={maxSize} step={10}
+                value={shownSize}
+                onFocus={() => { setEditingSize(true); setSizeText(String(source.size)); }}
+                onChange={e => { setSizeText(e.target.value); }}
+                onBlur={e => { setEditingSize(false); applySize(e.target.value); }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') { e.preventDefault(); applySize(sizeText); (e.target as HTMLInputElement).blur(); }
+                  if (e.key === 'Escape') { e.stopPropagation(); setEditingSize(false); }
+                }}
+                style={{
+                  width: 88, padding: '6px 8px', fontFamily: 'var(--mono)', fontSize: 12.5,
+                  border: '1px solid var(--line)', borderRadius: 'var(--r-sm)',
+                  background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
+                }}
+              />
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>px square</span>
+              {[800, 1200].filter(v => v <= maxSize).map(v => (
+                <button key={v} type="button" className="btn btn-ghost btn-sm"
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => { setEditingSize(false); applySize(String(v)); }}>
+                  {v}
+                </button>
+              ))}
+              <button type="button" className="btn btn-ghost btn-sm"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => { setEditingSize(false); applySize(String(maxSize)); }}>
+                Max ({maxSize})
+              </button>
+            </div>
+            <p style={{
+              fontSize: 12.5, margin: '8px 0 0',
+              color: quality === 'poor' ? 'var(--forest)' : quality === 'soft' ? 'var(--warn)' : 'var(--ink-3)',
+            }}>
+              {source.size} × {source.size} px
+              {quality === 'good' && ' · sharp at every tile size'}
+              {quality === 'soft' && ' · a little soft on large screens; a wider crop would help'}
+              {quality === 'poor' && ' · too small, this will look blurry in the shop. Crop wider, or reshoot closer.'}
+              {source.size > MAX_IMAGE_EDGE && ` · saved at ${MAX_IMAGE_EDGE}px, the most the store keeps`}
+            </p>
+          </>
         )}
 
         <div style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'flex-end' }}>
