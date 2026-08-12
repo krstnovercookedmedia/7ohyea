@@ -372,7 +372,7 @@ empty catalogue.
 | Variable | Notes |
 |---|---|
 | `SHIPPO_API_KEY` | live token. Without it, flat $12. |
-| `SHIP_CARRIERS` | `Canada Post` — the client only uses Canada Post |
+| `SHIP_CARRIERS` | `Canada Post,Purolator` — the two the client ships with. Each still needs its own carrier account connected in Shippo; an allowlist entry alone quotes nothing. |
 | `SHIP_FROM_STREET` / `_CITY` / `_PROVINCE` / `_POSTAL` / `_COUNTRY` | **all five required** or Shippo returns no rates |
 | `SHIP_FROM_NAME` / `_PHONE` / `_EMAIL` | recommended |
 | `STORE_CURRENCY` | defaults to `CAD`. Rates not in this currency are dropped. |

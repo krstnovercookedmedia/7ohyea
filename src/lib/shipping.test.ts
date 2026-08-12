@@ -726,3 +726,62 @@ describe('test-token guards', () => {
     expect(d.test.error).toMatch(/simulated/i);
   });
 });
+
+describe('SHIP_CARRIERS with two carriers (Canada Post + Purolator)', () => {
+  // The store ships with both, so the allowlist has to carry two entries and
+  // both must survive. A single-carrier value here would silently hide the other
+  // and every Purolator-bound order would fall back to the flat rate.
+  async function quote(allow: string | undefined, rates: unknown[]) {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
+    process.env.SHIP_FROM_CITY = 'Nanaimo';
+    process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
+    if (allow === undefined) delete process.env.SHIP_CARRIERS;
+    else process.env.SHIP_CARRIERS = allow;
+    vi.resetModules();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, status: 201, json: async () => ({ rates, messages: [] }),
+    }));
+    const { getRates, shipFrom, defaultParcel } = await import('./shipping');
+    const out = await getRates({
+      from: shipFrom(),
+      to: { name: 'C', street1: '1 A St', city: 'Niagara Falls', province: 'ON', postal: 'L2H 2M9', country: 'CA' },
+      parcel: defaultParcel(2),
+    });
+    delete process.env.SHIP_CARRIERS;
+    return out;
+  }
+
+  const THREE = [
+    { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } },
+    { object_id: 'r2', provider: 'Purolator',   currency: 'CAD', amount: '22.40', servicelevel: { name: 'Ground' } },
+    { object_id: 'r3', provider: 'UPS',         currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
+  ];
+
+  it('keeps both allowed carriers and drops the one not on the list', async () => {
+    // UPS is excluded deliberately: it quoted happily and then refused to sell a
+    // label, which is the whole reason this is a manual switch.
+    const out = await quote('Canada Post,Purolator', THREE);
+    expect(out.map(r => r.carrier).sort()).toEqual(['Canada Post', 'Purolator']);
+  });
+
+  it('tolerates the spacing a person actually types', async () => {
+    for (const value of ['Canada Post, Purolator', ' canada post ,purolator ',
+                         'CANADA POST,PUROLATOR', 'canada-post,purolator']) {
+      const out = await quote(value, THREE);
+      expect(out.map(r => r.carrier).sort(), value).toEqual(['Canada Post', 'Purolator']);
+    }
+  });
+
+  it('does not let one carrier crowd the other out of the picker', async () => {
+    // Cheapest-wins across the whole list would leave a single carrier, and
+    // carrier identity matters independently of price — Canada Post reaches PO
+    // boxes, Purolator is faster to business addresses.
+    const out = await quote('Canada Post,Purolator', [
+      { object_id: 'a', provider: 'Purolator',   currency: 'CAD', amount: '9.99',  servicelevel: { name: 'Express' } },
+      { object_id: 'b', provider: 'Purolator',   currency: 'CAD', amount: '12.99', servicelevel: { name: 'Ground' } },
+      { object_id: 'c', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } },
+    ]);
+    expect([...new Set(out.map(r => r.carrier))].sort()).toEqual(['Canada Post', 'Purolator']);
+  });
+});

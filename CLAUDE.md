@@ -161,12 +161,25 @@ Mechanics:
   inference would have let that exact order through. Set it to carriers you have
   actually bought a label with. Excluding every quoted carrier reports
   `shipping.carriers` and falls back to the flat rate.
-- **The client ships Canada Post only** (confirmed 2026-08-09). So
-  `SHIP_CARRIERS=Canada Post` in Vercel, and **UPS is not a task** — don't
-  re-file "activate UPS in Shippo" as work. It quoting rates was the problem,
-  not the solution.
-- 🔴 **Canada Post is broken in Shippo, and it is now the only carrier, so this
-  is a launch blocker.** `shipping.shippo.carrier`, 13 hits, last seen
+- **The client ships Canada Post AND Purolator** (updated 2026-08-12; was
+  Canada Post only on 2026-08-09). So `SHIP_CARRIERS=Canada Post,Purolator` in
+  Vercel, and **UPS is still not a task** — don't re-file "activate UPS in
+  Shippo" as work. It quoting rates was the problem, not the solution.
+  No code change was needed for Purolator, which is worth knowing before anyone
+  goes looking: `carrierAllowed()` already matches case- and spacing-insensitively,
+  `trackingUrl()` already has a Purolator case, the admin fulfil dropdown already
+  offers it, and the shipped email's carrier text is `` ` via ${o.carrier}` ``
+  from the order rather than a literal. The `' via Canada Post'` in
+  `api/admin/email-templates` is preview sample data for the template editor, not
+  a live value. Pinned by tests in `shipping.test.ts` covering a two-entry
+  allowlist, the spacings a person actually types, and that neither carrier
+  crowds the other out of the picker.
+- ⚠️ **Purolator needs its own carrier account connected in Shippo**, with its
+  own production credentials, exactly like Canada Post — an allowlist entry alone
+  quotes nothing. Carrier accounts are also per-mode, so one connected in test
+  mode does not carry to live.
+- 🔴 **Canada Post is broken in Shippo, and Purolator isn't connected yet, so
+  live rates are still a launch blocker.** `shipping.shippo.carrier`, 13 hits, last seen
   2026-08-09: *"There is a mismatch between the endpoints and the authorization.
   Please ensure production keys are used with production endpoints and
   development keys are used with development endpoints."* Test credentials
@@ -176,6 +189,12 @@ Mechanics:
   History worth keeping: before the allow-list, Canada Post quoting nothing left
   UPS as the only carrier offered — and UPS labels can't be bought, so orders
   took money for shipping that couldn't be fulfilled.
+  ⚠️ **`trackingUrl()` is duplicated** — `src/app/account/page.tsx` and
+  `src/app/api/orders/route.ts` hold byte-identical copies (the second is
+  commented as "server-safe copy"). Both currently handle Canada Post, UPS,
+  FedEx, Purolator and DHL. Add a carrier to one and not the other and the
+  customer's account page and their shipped email disagree about where to track,
+  which nothing would catch.
 - Flat $12 fallback. Live rates via **Shippo** (`src/lib/shipping.ts`) are built
   but **OFF until `SHIPPO_API_KEY` + `SHIP_FROM_*` env vars are set** (see SETUP/
   the Shippo section). ClickShip is half-built (needs their API docs).
