@@ -13,7 +13,7 @@ describe('modules the admin client component imports stay browser-safe', () => {
   // blogImages.ts joined this list when the admin blog list started rendering a
   // thumbnail through blogImage(). It's pure data today, which is exactly when
   // a `node:path` "just to join a path" is most tempting to add.
-  for (const file of ['./upload.ts', './blogImages.ts']) {
+  for (const file of ['./upload.ts', './blogImages.ts', './crop.ts']) {
     it(`${file} imports no node: modules`, () => {
       const src = readFileSync(new URL(file, import.meta.url), 'utf8');
       expect(src).not.toMatch(/from\s+'node:/);

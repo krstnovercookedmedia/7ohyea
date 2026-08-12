@@ -8,6 +8,7 @@ import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
 import { blogImage } from '@/lib/blogImages';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import ImageCropper from '@/components/ImageCropper';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
 // reaches the client bundle — but the shape can't drift from what the API returns,
 // which a hand-copied interface here did allow.
@@ -94,6 +95,11 @@ function ImageField({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // File picked but not yet framed. Chosen files go through the cropper rather
+  // than straight to upload: the route re-encodes to a 1200px longest edge, so a
+  // photo with the subject small in frame arrives with no resolution left to crop
+  // with. Framing has to happen before the bytes leave the browser.
+  const [pending, setPending] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // The other fields wrap their single input in a <label>. This one holds three
   // controls, so it must NOT — a label names exactly one control, and wrapping
@@ -134,6 +140,13 @@ function ImageField({
   return (
     <div>
       <label htmlFor={pathId} style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>{label}</label>
+      {pending && (
+        <ImageCropper
+          file={pending}
+          onCancel={() => setPending(null)}
+          onCropped={cropped => { setPending(null); void upload(cropped); }}
+        />
+      )}
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <div style={{ width: 56, height: 56, flexShrink: 0, borderRadius: 'var(--r-sm)', background: 'var(--sage-tint)', overflow: 'hidden', border: '1px solid var(--line)' }}>
           {/* Plain <img>, not next/image, on purpose: this field accepts a pasted
@@ -162,7 +175,13 @@ function ImageField({
               const f = e.target.files?.[0];
               // Reset so picking the same file twice still fires a change.
               e.target.value = '';
-              if (f) upload(f);
+              if (!f) return;
+              // Validate before opening the cropper, so a PDF is refused here
+              // rather than after the owner has spent time framing it.
+              const pre = validateUpload({ type: f.type, size: f.size });
+              if (!pre.ok) { setErr(pre.error); return; }
+              setErr('');
+              setPending(f);
             }}
           />
           <input id={pathId} aria-describedby={helpId} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
