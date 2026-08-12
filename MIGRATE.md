@@ -378,6 +378,26 @@ empty catalogue.
 | `STORE_CURRENCY` | defaults to `CAD`. Rates not in this currency are dropped. |
 | `SHIP_PARCEL_BASE_KG` / `_PER_ITEM_KG` / `_MAX_KG` / `_L` / `_W` / `_H` | parcel estimate; defaults are fine |
 
+### ⚠️ Shippo is a fourth account to transfer, and it's the one that bills
+
+Neither this doc nor `HANDOFF.md` used to say so — they listed
+`SHIPPO_API_KEY` without naming whose account it comes from. It needs to be
+**Kyle's**, for two reasons:
+
+- **Shippo charges per label**, against a stored payment method. Left on the
+  original account, the developer keeps paying for the client's postage, and
+  nothing about the setup surfaces that.
+- **The Canada Post connection lives inside the Shippo account**, not in an env
+  var. Production Canada Post credentials require a Canada Post commercial
+  account, which is Kyle's to hold. Carrier accounts are also **per-mode** — one
+  connected in test mode does not carry over to live.
+
+Until a live token is in place, shipping is flat $12 on every order. That is now
+explicit rather than accidental: test-mode rates are discarded and buying a
+label throws, because Shippo's test mode returns plausible tracking numbers for
+postage that was never bought. So it's safe to leave until the transfer — it
+just costs margin on heavy orders in the meantime.
+
 ⚠️ **`CRON_SECRET` is not optional.** All five cron routes fail **closed**. With
 it unset they return 401 and simply stop — abandoned-cart emails, loyalty
 expiry, loyalty win-back, subscriber digest, log pruning. Nothing errors
