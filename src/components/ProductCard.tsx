@@ -20,6 +20,10 @@ export const PRODUCT_COLORS: Record<string, { bg: string; fg: string }> = {
   'orange-50':          { bg: '#231a0a', fg: '#d4a855' },
   'fruit-punch-50':     { bg: '#2a1518', fg: '#e88888' },
   'lemon-mit-100':      { bg: '#1e1e0a', fg: '#d4c85e' },
+  // Both shot 2026-08-12. Spearmint is tan rather than green — that's the
+  // actual tablet, not a mistake in the mapping.
+  'wild-berry-50':      { bg: '#251a1a', fg: '#b08d80' },
+  'spearmint-80':       { bg: '#241d12', fg: '#c9a878' },
 };
 
 // Photos are stored cropped to their own edges (no white letterbox), so `cover`

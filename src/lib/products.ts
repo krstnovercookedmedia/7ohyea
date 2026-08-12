@@ -8,7 +8,7 @@ export interface Product {
   name: string;
   sub: string;
   cat: 'tab7oh' | 'mit' | 'powder';
-  strength: 's15' | 's30' | 's50' | 'pure';
+  strength: 's15' | 's30' | 's50' | 's80' | 'pure';
   tone: string;
   price: number;
   compareAt?: number;
@@ -37,7 +37,8 @@ export const CATEGORIES = [
 export const STRENGTHS: Record<string, { label: string; mg: number; dot: string; note: string }> = {
   s15:  { label: '15 mg', mg: 15, dot: 'vein-green', note: 'lowest' },
   s30:  { label: '30 mg', mg: 30, dot: 'vein-gold',  note: 'mid' },
-  s50:  { label: '50 mg', mg: 50, dot: 'vein-red',   note: 'highest' },
+  s50:  { label: '50 mg', mg: 50, dot: 'vein-red',   note: 'high' },
+  s80:  { label: '80 mg', mg: 80, dot: 'vein-red',   note: 'highest' },
   pure: { label: 'Mitragynine', mg: 0, dot: 'vein-gold',  note: 'research grade' },
 };
 
@@ -149,26 +150,59 @@ export const PRODUCTS: Product[] = [
   {
     id: 'orange-50', img: '/products/orange-50.webp', batch: '7OH-2504-OR',
     name: '50 mg 7OH Tablet - Orange',
-    sub: 'Highest strength · flavored',
+    sub: 'High strength · flavored',
     cat: 'tab7oh', strength: 's50', tone: 't5',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 47,
-    badge: 'Highest strength',
-    blurb: 'Our highest-strength 50 mg 7OH reference tablet in an Orange profile. Calibrated for protocols that require a larger, consistent reference dose.',
+    blurb: 'A 50 mg 7OH reference tablet in an Orange profile. Calibrated for protocols that require a larger, consistent reference dose.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
   {
     id: 'fruit-punch-50', img: '/products/fruit-punch-50.webp', batch: '7OH-2504-FP',
     name: '50 mg 7OH Tablet - Fruit Punch',
-    sub: 'Highest strength · flavored',
+    sub: 'High strength · flavored',
     cat: 'tab7oh', strength: 's50', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 31,
-    badge: 'Highest strength',
     blurb: 'A 50 mg 7OH reference tablet in a Fruit Punch profile. Verified purity and reproducible strength for demanding analytical workflows.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  // Added 2026-08-12 from the products live on the old Wix store. `img` is
+  // deliberately empty: the photographs exist but were uploaded through /admin
+  // into Supabase Storage, so the live row carries the URL and this fallback
+  // renders ProductCard's tone placeholder instead of a 404.
+  //
+  // rating/reviews are 0 on purpose. Every older row here carries a seeded
+  // marketing rating (4.8 from 47 reviews and similar), which must never reach
+  // review markup — see the aggregateRating note in CLAUDE.md. New products
+  // start honest.
+  {
+    id: 'wild-berry-50', img: '', batch: '7OH-2508-WB',
+    name: '50 mg 7OH Tablet - Wild Berry',
+    sub: 'High strength · flavored',
+    cat: 'tab7oh', strength: 's50', tone: 't1',
+    price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
+    mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 0, reviews: 0,
+    badge: 'New',
+    blurb: 'A 50 mg 7OH reference tablet in a Wild Berry profile. Calibrated strength and verified alkaloid content for reproducible study results.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
+    id: 'spearmint-80', img: '', batch: '7OH-2508-SM',
+    name: '80 mg 7OH Tablet - Spearmint',
+    sub: 'Highest strength · flavored',
+    cat: 'tab7oh', strength: 's80', tone: 't3',
+    price: 14, compareAt: 16, count: 'Single tablet · 80 mg 7OH',
+    mg: '80 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 0, reviews: 0,
+    badge: 'Highest strength',
+    blurb: 'Our highest-strength 80 mg 7OH reference tablet. The spearmint profile masks the bitterness of the 7OH.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
