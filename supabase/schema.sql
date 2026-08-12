@@ -138,22 +138,31 @@ CREATE POLICY "service_full_access"      ON public.site_content TO service_role 
 CREATE POLICY "public read site content" ON public.site_content FOR SELECT USING (true);
 
 -- ================================================================
--- SEED DATA – Products (all 13)
+-- SEED DATA – Products (7 rows — a bootstrap, NOT the live catalogue)
+-- ================================================================
+-- Six products were retired in /admin on 2026-08-12 (grape-15, mit-95,
+-- mit-fullspectrum-43 and the three 7OH powders) and are removed here so a
+-- fresh project doesn't resurrect them.
+--
+-- ⚠️ This seed is deliberately NOT the source of truth. It is missing four
+-- products that exist live and in src/lib/products.ts — mojito-15,
+-- fullspectrum-mint-15, ice-berry-30 and cherry-30 — because they were added
+-- through /admin and never written back here. Prices and copy on the rows
+-- below are also stale relative to the live table for the same reason.
+--
+-- So don't treat a fresh project as correct after running this. MIGRATE.md
+-- step 4 copies `products` from the live database, and that copy is what makes
+-- the catalogue right. This seed exists only so an empty project renders
+-- something.
 -- ================================================================
 INSERT INTO public.products (id, name, sub, cat, strength, tone, price, compare_at, count, mg, purity, form, rating, reviews, badge, blurb, use_note, serving, img, active, sort_order) VALUES
   ('berry-cherry-15','15 mg 7OH Tablet — Berry Cherry','Lowest strength · flavored','tab7oh','s15','t6',3,3.5,'Single tablet · 15 mg 7OH','15 mg','Lab-tested','Pressed tablet',4.9,0,'On sale','A calibrated 15 mg 7-hydroxymitragynine reference tablet in a Berry Cherry profile. Research-grade and lab-tested for consistent, reproducible alkaloid content batch to batch.','Analytical & research use only','Not for human consumption','/products/berry-cherry-15.webp',true,1),
-  ('grape-15','15 mg 7OH Tablet — Grape','Lowest strength · flavored','tab7oh','s15','t3',3,3.5,'Single tablet · 15 mg 7OH','15 mg','Lab-tested','Pressed tablet',4.8,0,'On sale','A calibrated 15 mg 7OH reference tablet in a Grape profile. Lab-tested for purity and consistent strength, made for controlled study workflows.','Analytical & research use only','Not for human consumption','/products/grape-15.webp',true,2),
   ('blue-razz-30','30 mg 7OH Tablet — Blue Raspberry','Mid strength · flavored','tab7oh','s30','t2',6,7,'Single tablet · 30 mg 7OH','30 mg','Lab-tested','Pressed tablet',4.9,0,'10% off','Our 30 mg 7OH reference tablet in a Blue Raspberry profile. Calibrated strength and verified purity for reproducible analytical work.','Analytical & research use only','Not for human consumption','/products/blue-razz-30.webp',true,3),
   ('strawberry-lime-30','30 mg 7OH Tablet — Strawberry Lime','Mid strength · flavored','tab7oh','s30','t1',6,7,'Single tablet · 30 mg 7OH','30 mg','Lab-tested','Pressed tablet',4.8,0,'On sale','A 30 mg 7OH reference tablet in a Strawberry Lime profile. Lab-tested, consistent, and made for controlled research environments.','Analytical & research use only','Not for human consumption','/products/strawberry-lime-30.webp',true,4),
   ('lime-30','30 mg 7OH Tablet — Lime','Mid strength · flavored','tab7oh','s30','t4',6,7,'Single tablet · 30 mg 7OH','30 mg','Lab-tested','Pressed tablet',4.7,0,'On sale','A 30 mg 7OH reference tablet in a Lime profile. Standardized strength and verified alkaloid content for reproducible study results.','Analytical & research use only','Not for human consumption','/products/lime-30.webp',true,5),
   ('orange-50','50 mg 7OH Tablet — Orange','Highest strength · flavored','tab7oh','s50','t5',9,10,'Single tablet · 50 mg 7OH','50 mg','Lab-tested','Pressed tablet',4.8,0,'Highest strength','Our highest-strength 50 mg 7OH reference tablet in an Orange profile. Calibrated for protocols that require a larger, consistent reference dose.','Analytical & research use only','Not for human consumption','/products/orange-50.webp',true,6),
   ('fruit-punch-50','50 mg 7OH Tablet — Fruit Punch','Highest strength · flavored','tab7oh','s50','t6',9,10,'Single tablet · 50 mg 7OH','50 mg','Lab-tested','Pressed tablet',4.8,0,'Highest strength','A 50 mg 7OH reference tablet in a Fruit Punch profile. Verified purity and reproducible strength for demanding analytical workflows.','Analytical & research use only','Not for human consumption','/products/fruit-punch-50.webp',true,7),
-  ('lemon-mit-100','100 mg Mitragynine Tablet — Lemon','Mitragynine reference · flavored','mit','pure','t4',2.4,3.5,'Single tablet · 100 mg mitragynine','100 mg','Lab-tested','Pressed tablet',4.7,0,'On sale','A 100 mg mitragynine extract reference tablet in a Lemon profile. Lab-tested for consistent mitragynine content in comparative studies.','Analytical & research use only','Not for human consumption','/products/lemon-mit-100.webp',true,8),
-  ('mit-fullspectrum-43','43% Mitragynine "Full Spectrum" Powder','Full-spectrum reference material','mit','pure','t3',6.75,null,'Sold per gram','43% MIT','Lab-tested','Loose powder',4.8,0,'New','A 43% mitragynine full-spectrum powder for method development and comparative analysis. Domestic, lab-verified reference material.','Analytical & research use only','Not for human consumption','/products/mit-fullspectrum-43.webp',true,9),
-  ('mit-95','95% Mitragynine Powder','High-purity reference material','mit','pure','t2',13.5,null,'Sold per gram','95% MIT','Lab-tested','Loose powder',4.9,0,null,'A 95% pure mitragynine powder for analytical reference and method validation. Rigorously tested for purity and consistency.','Analytical & research use only','Not for human consumption','/products/mit-95.webp',true,10),
-  ('powder-7oh-77','77% Pure 7OH Powder','7OH reference material','powder','pure','t1',50,null,'Sold per gram','77% 7OH','Lab-tested','Loose powder',4.8,0,null,'A 77% pure 7-hydroxymitragynine powder for laboratory reference and analytical study. Verified purity, shipped domestically from BC.','Analytical & research use only','Not for human consumption','/products/powder-7oh-77.webp',true,11),
-  ('powder-7oh-83','83% Pure 7OH Powder','7OH reference material','powder','pure','t5',55,null,'Sold per gram','83% 7OH','Lab-tested','Loose powder',4.8,0,null,'An 83% pure 7OH powder for reproducible analytical reference work. Independently tested for purity and alkaloid content.','Analytical & research use only','Not for human consumption','/products/powder-7oh-83.webp',true,12),
-  ('powder-7oh-93','93% Pure 7OH Powder','Highest-purity 7OH reference','powder','pure','t6',65,null,'Sold per gram','93% 7OH','Lab-tested','Loose powder',4.9,0,'Highest purity','Our highest-purity 93% 7OH powder, for analytical reference requiring the most consistent and reproducible material. Lab-verified, made in Canada.','Analytical & research use only','Not for human consumption','/products/powder-7oh-93.webp',true,13)
+  ('lemon-mit-100','100 mg Mitragynine Tablet — Lemon','Mitragynine reference · flavored','mit','pure','t4',2.4,3.5,'Single tablet · 100 mg mitragynine','100 mg','Lab-tested','Pressed tablet',4.7,0,'On sale','A 100 mg mitragynine extract reference tablet in a Lemon profile. Lab-tested for consistent mitragynine content in comparative studies.','Analytical & research use only','Not for human consumption','/products/lemon-mit-100.webp',true,8)
 ON CONFLICT (id) DO NOTHING;
 
 -- ================================================================
