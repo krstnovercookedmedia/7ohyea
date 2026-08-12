@@ -157,10 +157,24 @@ There are 21 tables. Expect only a handful to be non-empty.
 `error_log` · `rate_limits` · `used_admin_tokens` · `abandoned_carts` ·
 `chat_conversations` · `chat_messages` · `loyalty_notices` ·
 `coupon_redemptions` · `inquiries` (unless you want the message history) ·
-`discount_codes` (the only one was a deactivated test code)
+`discount_codes` — **but see below**
 
-`orders` and `loyalty_points` should be empty. **If they aren't, stop and say
-so** — it means a real order came in and this runbook needs revisiting.
+⚠️ **`discount_codes` needs a decision, not a skip.** There are two rows:
+`TEST PROMOTION` (inactive, ignore) and **`COMEBACK5`** — a live promo, $5 off
+orders over $25, unlimited uses, no expiry, one per account. That one must be
+carried across or recreated in Kyle's admin, or a customer who has the code
+finds it stops working after cutover.
+
+Note `COMEBACK5` has `login_required = false` with `per_account_limit = 1`, so
+the one-per-person limit is enforced purely by `normalizeEmail` in
+`src/lib/coupons.ts`. That's the function under test in `coupons.test.ts` — it
+is load-bearing on a live code, not theoretical.
+
+⚠️ **`orders` and `loyalty_points` must be 0.** They were emptied on
+2026-08-04, and **four more test orders had accumulated by 2026-08-12** — so
+check, don't assume. If they aren't zero, work out whether they're test or real
+before copying anything. Test orders left in place become phantom revenue in
+Reports and skew average order value from the first real sale.
 
 ---
 
@@ -282,7 +296,10 @@ generated statement won't be valid.
 **Then spot-check** on Kyle's project:
 
 ```sql
-select count(*) from products where active;          -- expect 17
+select count(*) from products;                       -- expect 17
+select count(*) from products where active;          -- expect 11 (6 are
+                                                     -- deliberately inactive)
+select count(*) from products where stock is not null; -- expect 0 (untracked)
 select key, value from site_content
  where key like 'loyalty%' order by key;             -- expect loyalty_enabled = 1,
                                                      -- earn 0.1, redeem 0.5, max 50
@@ -305,7 +322,8 @@ Check first:
 select id, img from products where img like 'http%';
 ```
 
-- **No rows** → nothing to do. All 17 products reference `/products/*.webp`,
+- **No rows** → nothing to do. Confirmed 2026-08-12 on the live database:
+  zero products have an `http` image, so all 17 reference `/products/*.webp`,
   which are committed files in `public/` and ship with the deploy. This is the
   likely case: no upload has ever been verified against live Supabase.
 - **Some rows** → download each file from the old bucket, upload to the new
