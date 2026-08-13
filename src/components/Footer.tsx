@@ -104,10 +104,10 @@ export default function Footer() {
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
-                { href: '/shop', label: 'All products' },
-                { href: '/shop?cat=tab7oh', label: '7OH tablets' },
+                { href: '/shop', label: 'All Products' },
+                { href: '/shop?cat=tab7oh', label: '7OH Tablets' },
                 { href: '/wholesale', label: 'Wholesale' },
-                { href: '/shipping', label: 'Shipping & returns' },
+                { href: '/shipping', label: 'Shipping & Returns' },
               ].map(({ href, label }) => (
                 <Link key={href} href={href} style={{
                   fontSize: 14.5,
@@ -139,11 +139,11 @@ export default function Footer() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
                 { href: '/learn', label: 'Handling & Purity' },
-                { href: '/legality', label: 'Is 7OH legal?' },
-                { href: '/reviews', label: 'Customer reviews' },
-                { href: '/learn#sec-faq', label: 'Legal status' },
+                { href: '/legality', label: 'Is 7OH Legal?' },
+                { href: '/reviews', label: 'Customer Reviews' },
+                { href: '/learn#sec-faq', label: 'Legal Status' },
                 { href: '/blog', label: 'Blog' },
-                { href: '/about', label: 'About us' },
+                { href: '/about', label: 'About Us' },
               ].map(({ href, label }) => (
                 <Link key={href} href={href} style={{
                   fontSize: 14.5,
@@ -175,9 +175,9 @@ export default function Footer() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
                 { href: '/contact', label: 'Contact' },
-                { href: '/partner', label: 'Partner program' },
-                { href: '/terms', label: 'Terms & conditions' },
-                { href: '/privacy', label: 'Privacy policy' },
+                { href: '/partner', label: 'Partner Program' },
+                { href: '/terms', label: 'Terms & Conditions' },
+                { href: '/privacy', label: 'Privacy Policy' },
               ].map(({ href, label }) => (
                 <Link key={href} href={href} style={{
                   fontSize: 14.5,

@@ -16,11 +16,11 @@ export const NAV_LINKS: NavLink[] = [
 
 /** Secondary destinations — the desktop "More" dropdown, and the mobile sheet. */
 export const MORE_LINKS: NavLink[] = [
-  { href: '/reviews', label: 'Customer reviews' },
-  { href: '/legality', label: 'Is 7OH legal?' },
+  { href: '/reviews', label: 'Customer Reviews' },
+  { href: '/legality', label: 'Is 7OH Legal?' },
   { href: '/wholesale', label: 'Wholesale' },
-  { href: '/shipping', label: 'Shipping & returns' },
-  { href: '/partner', label: 'Partner program' },
+  { href: '/shipping', label: 'Shipping & Returns' },
+  { href: '/partner', label: 'Partner Program' },
   { href: '/contact', label: 'Contact' },
   { href: '/terms', label: 'Terms' },
 ];
