@@ -156,23 +156,28 @@ export default function Header() {
 
           {/* Right side */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-            {/* 19+ pill */}
-            <span style={{
-              display: 'none',
-              alignItems: 'center',
-              padding: '5px 12px',
-              borderRadius: 'var(--r-pill)',
-              background: 'var(--warn-bg)',
-              color: 'var(--warn)',
-              fontSize: 12,
-              fontFamily: 'var(--mono)',
-              fontWeight: 600,
-              letterSpacing: '0.04em',
-            }} className="age-pill">
-              19+ only
-            </span>
+            {/* Age badge — one span, shown at EVERY width.
+                There used to be two: an `.age-pill` carrying `display: 'none'`
+                inline, so it never rendered anywhere, and a `.chip hide-mobile`
+                that only appeared on desktop. The legal-age signal is at least as
+                important on a phone, where ~99% of the traffic is, and since the
+                cart and menu moved to the tab bar this is the only thing sharing
+                the header with the logo.
 
-            <span className="chip hide-mobile" style={{ padding: '5px 12px', fontSize: 12 }}>
+                The red is set here rather than left to `.chip`, whose default
+                border is `--line` grey and only turns red on hover — which never
+                happens on a touchscreen. */}
+            <span className="chip age-badge" style={{
+              padding: '5px 12px', fontSize: 12, gap: 8,
+              borderColor: 'var(--forest)', color: 'var(--ink-2)',
+            }}>
+              {/* Decorative: the text beside it already says 19+ only. Matches the
+                  footer's dot — 7px with a soft ring — in brand red. */}
+              <span aria-hidden="true" style={{
+                width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
+                background: 'var(--forest)',
+                boxShadow: '0 0 0 3px rgba(143,19,32,.18)',
+              }} />
               19+ only
             </span>
 
@@ -300,7 +305,6 @@ export default function Header() {
       <style>{`
         @media (max-width: 768px) {
           .desktop-nav { display: none !important; }
-          .age-pill { display: none !important; }
           /* Logo only once the cart pill and the menu button move to the tab
              bar, so the header can give 12px back to the content. */
           .header-bar { height: 56px !important; }
