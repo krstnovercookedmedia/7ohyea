@@ -70,7 +70,7 @@ export default function LegalityPage() {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 34 }}>
-        <Link href="/learn" className="btn btn-primary">Handling &amp; purity</Link>
+        <Link href="/learn" className="btn btn-primary">Handling &amp; Purity</Link>
         <Link href="/shipping" className="btn btn-ghost">Shipping &amp; returns</Link>
         <Link href="/contact" className="btn btn-ghost">Ask us something</Link>
       </div>

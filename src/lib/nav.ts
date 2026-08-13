@@ -9,7 +9,7 @@ export interface NavLink { href: string; label: string }
 /** Primary destinations. These are the desktop header's top-level tabs. */
 export const NAV_LINKS: NavLink[] = [
   { href: '/shop', label: 'Shop' },
-  { href: '/learn', label: 'Handling & purity' },
+  { href: '/learn', label: 'Handling & Purity' },
   { href: '/blog', label: 'Blog' },
   { href: '/about', label: 'About' },
 ];

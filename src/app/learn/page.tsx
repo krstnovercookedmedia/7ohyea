@@ -23,7 +23,7 @@ export default function LearnPage() {
       <section style={{ background: 'var(--card)', borderBottom: '1px solid var(--line)' }}>
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
           <AnimateIn>
-            <span className="eyebrow" style={{ marginBottom: 14 }}>Handling &amp; purity</span>
+            <span className="eyebrow" style={{ marginBottom: 14 }}>Handling &amp; Purity</span>
           </AnimateIn>
           <AnimateIn delay={1}>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' }}>
