@@ -139,6 +139,48 @@ function IconTransfer() {
 interface PromoApplied { id: string; code: string; type: string; value: number; savings: number }
 interface LiveRate { provider: 'shippo' | 'clickship'; id: string; carrier: string; service: string; amount: number; currency: string; days: number | null }
 
+/**
+ * A cart line's product photo.
+ *
+ * The cart used to render the striped `.ph` placeholder with a "7OH" mark for
+ * every line whether or not the product had a photo — so the one screen where a
+ * customer confirms what they are about to pay for showed no picture of it.
+ *
+ * Plain <img>, not next/image, and deliberately: `products.img` is a free-text
+ * field in /admin, and next/image THROWS at runtime for a host that isn't in
+ * `remotePatterns`. On a product card that costs a card; here it would take
+ * checkout down over a typo. At 64px there is nothing for the optimiser to do
+ * anyway. Same reasoning as the admin editor's thumbnail.
+ *
+ * Falls back to the placeholder on an empty value AND on a load failure, so a
+ * dead URL degrades to what was there before rather than an empty box.
+ */
+function LineThumb({ product, size = 64 }: { product: Product; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  const src = (product.img || '').trim();
+
+  return (
+    <div className={`ph ${product.tone}`} style={{
+      width: size, height: size, borderRadius: 'var(--r)', flexShrink: 0, position: 'relative',
+    }}>
+      {src && !failed ? (
+        // alt is empty on purpose: the product name sits immediately beside this
+        // in the same row, and a screen reader announcing it twice is noise.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      ) : (
+        <div className="ph-mark"><span style={{ fontSize: size < 48 ? 7 : 9 }}>7OH</span></div>
+      )}
+    </div>
+  );
+}
+
 export default function CartPage() {
   const { items, removeItem, setQty, clearCart, cartTotal } = useCart();
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
@@ -669,9 +711,7 @@ export default function CartPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
                   {cartProducts.map(({ id, qty, pack, product }) => product && (
                     <div key={`${id}::${pack ?? 1}`} className="card cart-item-row" style={{ padding: '14px 18px' }}>
-                      <div className={`ph ${product.tone}`} style={{ width: 64, height: 64, borderRadius: 'var(--r)', flexShrink: 0 }}>
-                        <div className="ph-mark"><span style={{ fontSize: 9 }}>7OH</span></div>
-                      </div>
+                      <LineThumb product={product} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <h3 style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 3 }}>{product.name}</h3>
                         <p style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>
@@ -909,8 +949,12 @@ export default function CartPage() {
             <h2 style={{ fontSize: 11, fontWeight: 700, marginBottom: 18, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em', fontFamily: 'var(--mono)' }}>Order summary</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 18 }}>
               {cartProducts.map(({ id, qty, pack, product }) => product && (
-                <div key={`${id}::${pack ?? 1}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13.5 }}>
-                  <span style={{ color: 'var(--ink-2)' }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''} <span style={{ color: 'var(--ink-4)' }}>×{qty}</span></span>
+                <div key={`${id}::${pack ?? 1}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 13.5 }}>
+                  {/* Also here, not just the line rows above: this summary is the
+                      panel that stays on screen through Shipping & Payment, so on
+                      step 2 it is the ONLY place the order is shown. */}
+                  <LineThumb product={product} size={34} />
+                  <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''} <span style={{ color: 'var(--ink-4)' }}>×{qty}</span></span>
                   <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product.price, pack ?? 1) * qty).toFixed(2)}</span>
                 </div>
               ))}
