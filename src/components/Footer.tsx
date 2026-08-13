@@ -80,10 +80,14 @@ export default function Footer() {
               fontSize: 12,
               color: 'rgba(255,255,255,.56)',
             }}>
-              <span style={{
+              {/* #d6453d, not --forest. This sits on a near-black footer, where
+                  the dark brand red (#8f1320) reads as brown-grey — it is the
+                  same on-dark red the hero eyebrow and the ship-cutoff dot
+                  already use. */}
+              <span aria-hidden="true" style={{
                 width: 7, height: 7, borderRadius: '50%',
-                background: '#5b9b6e',
-                boxShadow: '0 0 0 3px rgba(91,155,110,.25)',
+                background: '#d6453d',
+                boxShadow: '0 0 0 3px rgba(214,69,61,.25)',
               }} />
               19+ only · Ships within Canada
             </div>

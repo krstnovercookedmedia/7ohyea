@@ -168,15 +168,28 @@ export default function Header() {
                 border is `--line` grey and only turns red on hover — which never
                 happens on a touchscreen. */}
             <span className="chip age-badge" style={{
-              padding: '5px 12px', fontSize: 12, gap: 8,
-              borderColor: 'var(--forest)', color: 'var(--ink-2)',
+              padding: '5px 11px', gap: 8,
+              // Mono, small, letter-spaced — the same voice as the eyebrows, the
+              // marquee and the product page's batch chip. A 12px sans label in a
+              // hard red outline read as a warning sticker applied on top of the
+              // header; in the type the site already uses for technical marks it
+              // reads as part of it.
+              fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 600,
+              letterSpacing: '0.04em',
+              // Red at low alpha over a faint wash rather than full strength.
+              // Still unmistakably red, but it sits in a near-white header
+              // instead of shouting across it. `.chip:hover` still lifts the
+              // border to solid, so the desktop hover state survives.
+              background: 'rgba(143,19,32,.045)',
+              borderColor: 'rgba(143,19,32,.28)',
+              color: 'var(--forest)',
             }}>
-              {/* Decorative: the text beside it already says 19+ only. Matches the
-                  footer's dot — 7px with a soft ring — in brand red. */}
+              {/* Decorative — the text beside it already says 19+ only. Same
+                  treatment as the footer's dot, scaled to the smaller label. */}
               <span aria-hidden="true" style={{
-                width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
+                width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
                 background: 'var(--forest)',
-                boxShadow: '0 0 0 3px rgba(143,19,32,.18)',
+                boxShadow: '0 0 0 3px rgba(143,19,32,.13)',
               }} />
               19+ only
             </span>
