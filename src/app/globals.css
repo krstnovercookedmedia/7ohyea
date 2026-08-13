@@ -642,8 +642,34 @@ img { display: block; max-width: 100%; }
 
   /* Shop hero: the 40px headline eats the whole first screen on a phone and
      pushes products far below the fold — scale it down and tighten padding. */
-  .shop-hero-title { font-size: 27px !important; }
-  .shop-hero-wrap  { padding-top: 28px !important; padding-bottom: 26px !important; }
+  /* /shop measured: the whole first screen went on an eyebrow, a 3-line H1, a
+     paragraph and two wrapping chip rows, so no product name or price was
+     legible until you scrolled. On the one page whose job is showing products.
+     These numbers are the budget that buys a full card row on screen one. */
+  .shop-hero-title   { font-size: 21px !important; line-height: 1.18 !important; }
+  .shop-hero-wrap    { padding-top: 16px !important; padding-bottom: 14px !important; }
+  .shop-hero-eyebrow { display: none !important; }
+  .shop-hero-sub     { display: none !important; }
+  .shop-body         { padding-top: 16px !important; }
+  .shop-search       { margin-bottom: 12px !important; }
+  .shop-strength-row { margin-bottom: 14px !important; row-gap: 10px !important; }
+
+  /* Chips scroll sideways instead of wrapping. Two wrapped rows cost ~150px of a
+     844px screen; two scrolling strips cost ~92px and, more importantly, are a
+     fixed height however many filters get added later. The negative margin lets
+     them bleed to the screen edge so the cut-off chip reads as "there is more
+     this way" rather than as a broken layout. */
+  .filter-strip {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    margin-left: -16px; margin-right: -16px;
+    padding-left: 16px; padding-right: 16px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;   /* don't hand a sideways swipe to the page */
+  }
+  .filter-strip::-webkit-scrollbar { display: none; }
+  .filter-strip > .chip { flex: 0 0 auto; }
 
   /* Home hero repeats the logo + wordmark that's already in the sticky header;
      drop the duplicate on mobile to save vertical space. */
@@ -689,7 +715,19 @@ img { display: block; max-width: 100%; }
   .grid-4col           { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .grid-4col-gap16     { grid-template-columns: 1fr; }
   .grid-footer         { grid-template-columns: 1fr; gap: 24px; }
-  .grid-reassurance    { grid-template-columns: 1fr; }
+  /* Two columns, not one. Four stacked trust points came to 389px on a 390px
+     screen — the second-biggest block above the first product. Two columns halve
+     that and the text still fits at this size. Borders move from left to top for
+     the same reason .grid-3col-stats does: a left rule between stacked rows
+     draws in the wrong place. */
+  .grid-reassurance    { grid-template-columns: repeat(2, 1fr); }
+  .grid-reassurance > div {
+    padding: 13px 12px 13px 0 !important;
+    border-left: none !important;
+    padding-left: 0 !important;
+    border-top: 1px solid var(--line-2);
+  }
+  .grid-reassurance > div:nth-child(-n+2) { border-top: none; }
   .grid-form-2col      { grid-template-columns: 1fr; }
 }
 
@@ -1113,4 +1151,75 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ── Home page: product before story, on phones ───────────────────────────────
+   Measured at 390×844: the first product sat 3.45 screens down, behind a
+   countdown card, a headline, a paragraph, two CTAs, a stat strip and a photo.
+   That order is a desktop convention — on a phone only one thing is ever
+   visible, so sequence *is* hierarchy, and a store's first screen should contain
+   something you can buy. */
+@media (max-width: 768px) {
+  /* Reorder rather than duplicate. Rendering a second product rail would mean
+     two copies of the same cards in the DOM and two things to keep in sync;
+     flex `order` moves the real section. Hero stays first — the brand statement
+     is the reason people trust a site selling this. */
+  .home-flow { display: flex; flex-direction: column; }
+  .home-flow > .home-hero     { order: -2; }
+  .home-flow > .home-featured { order: -1; }
+
+  /* Top Picks as a swipeable rail. 62% basis puts one and a half cards in view,
+     which is what tells a thumb there is more sideways — a 2-up grid that fits
+     exactly reads as the whole list. The negative margin lets the row bleed to
+     the screen edge while the first card stays aligned with the heading. */
+  .home-featured { padding-top: 26px !important; padding-bottom: 18px !important; }
+  .home-featured .grid-4col {
+    display: flex !important;
+    grid-template-columns: none !important;
+    gap: 14px !important;
+    overflow-x: auto;
+    margin-left: -16px; margin-right: -16px;
+    padding: 2px 16px 6px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;   /* a sideways swipe must not scroll the page */
+  }
+  .home-featured .grid-4col::-webkit-scrollbar { display: none; }
+  .home-featured .grid-4col > * { flex: 0 0 62%; min-width: 0; scroll-snap-align: start; }
+
+  /* The ship-cutoff countdown was ~470px of the first screen — three 35px digit
+     blocks, their HRS/MIN/SEC captions and a two-line note, all above the
+     headline. It is a nudge, not the pitch: same information, one line of it. */
+  .ship-cd       { margin-bottom: 16px !important; padding: 10px 14px 11px !important; }
+  .ship-cd-digit { font-size: 23px !important; }
+  .ship-cd-label { display: none !important; }
+  .ship-cd-note  { font-size: 11.5px !important; margin-top: 7px !important; }
+
+  /* Five lines of hero body copy is a desktop measure at a phone width. */
+  .hero-sub {
+    font-size: 15.5px !important;
+    margin-bottom: 18px !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 768px) {
+  /* The hero photo now lives outside the hero section (see page.tsx) so it can
+     follow the product rail instead of standing between the visitor and it.
+     Default order 0 puts it after .home-featured's -1. */
+  .home-flow > .home-hero-photo { order: 0; }
+}
+
+@media (max-width: 768px) {
+  /* The Top Picks heading cost 196px — an eyebrow, a 32px h2 and a full-size
+     button each on their own line, directly above the cards it introduces. One
+     row instead. */
+  .home-featured .section-head     { margin-bottom: 14px !important; align-items: center !important; }
+  .home-featured .featured-eyebrow { display: none !important; }
+  .home-featured .section-head h2  { font-size: 23px !important; }
+  .home-featured .section-head .btn { padding: 8px 14px !important; font-size: 13px !important; }
 }

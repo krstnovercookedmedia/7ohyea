@@ -69,8 +69,8 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 function Unit({ value, label }: { value: string; label: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <span className="display tnum" style={{ fontSize: 'clamp(2.2rem, 6vw, 3.2rem)', fontWeight: 800, color: '#fff', lineHeight: 1 }}>{value}</span>
-      <span className="mono" style={{ fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--platinum-2)', marginTop: 6 }}>{label}</span>
+      <span className="display tnum ship-cd-digit" style={{ fontSize: 'clamp(2.2rem, 6vw, 3.2rem)', fontWeight: 800, color: '#fff', lineHeight: 1 }}>{value}</span>
+      <span className="mono ship-cd-label" style={{ fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--platinum-2)', marginTop: 6 }}>{label}</span>
     </div>
   );
 }
@@ -111,7 +111,7 @@ export default function ShippingCountdown() {
   );
 
   return (
-    <div style={{
+    <div className="ship-cd" style={{
       marginBottom: 26, padding: '16px 20px 18px', borderRadius: 'var(--r)',
       background: 'rgba(255,255,255,.045)', border: '1px solid rgba(255,255,255,.13)', maxWidth: 430,
     }}>
@@ -128,7 +128,7 @@ export default function ShippingCountdown() {
         {sep}
         <Unit value={state.s} label="sec" />
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--sage-soft)', marginTop: 12 }}>
+      <div className="ship-cd-note" style={{ fontSize: 12.5, color: 'var(--sage-soft)', marginTop: 12 }}>
         {state.shipsToday ? (
           <>Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong>
           {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) for {SITE.shipping.promise} · ships from {SITE.region.split(',')[0]}</>
