@@ -376,6 +376,57 @@ manager is irrelevant because Wix no longer answers for the domain.
 - Next emits **308**, not 301, for `permanent: true`. Google treats them
   identically for ranking transfer — not a bug to "fix".
 
+## Mobile navigation + product buy bar (IMPORTANT)
+~99% of traffic is mobile. Measured at 390×844 before this change: every nav
+control lived in the 69px sticky header (the hardest place on the screen for a
+thumb), the product page's Add-to-cart sat **1.58 screens down** with no way to
+buy after scrolling past it, and no file in the repo used a safe-area inset.
+- **`--bottom-nav-h` in `globals.css` is the single source of the bar's height**
+  (`58px + env(safe-area-inset-bottom)`, and `0px` at ≥769px so the same
+  expressions are safe on desktop). Anything stacking above the bar reads it.
+  `.bottom-nav` carries a matching `min-height: 58px` — the tabs' own height came
+  to 52px, so the variable over-reserved by 6px and left a hairline gap that read
+  as a rendering fault. **Change one, change the other.**
+- Tabs are **Shop · Cart · Account · Menu**, four on purpose: a fifth makes each
+  target narrower than a fingertip. Search is deliberately not a tab — `/shop`
+  opens with a search field, so it would be a second route to one input.
+- **The mobile sheet's open flag lives in `src/lib/ui.ts` (zustand), not in
+  Header.** It is opened from `BottomNav` and rendered by `Header`; local state
+  would mean two sheets, two link lists, and both able to be open at once.
+- `src/lib/nav.ts` holds `NAV_LINKS` / `MORE_LINKS` for both components. Two
+  copies drift silently: a link added to the desktop header just never appears on
+  mobile.
+- `.bottom-nav` is `z-index: 101` — above the header (100) **and** above the sheet
+  (99), so Close stays tappable. This is the same trap the admin drawer shipped
+  with (panel stacked over its own toggle, Escape the only way out).
+- ⚠️ **`StickyBuyBar` is portalled to `document.body`, and that is load-bearing.**
+  The product page's outer element is an `AnimateIn` wrapper carrying `transform`,
+  and a transformed ancestor becomes the containing block for `position: fixed` —
+  rendered in place the bar pinned to the bottom of the *page* (2756px down), not
+  the viewport. Silent, and mobile-only. **Fixed chrome must not live inside
+  animated content.**
+- The buy bar shows whenever the inline row is off screen in *either* direction,
+  via `IntersectionObserver`. Only-after-scrolling-past would leave the first
+  screen and a half with no buy affordance, which is the gap it exists to close.
+  It mirrors the inline control — same `qty`, same `handleAdd` — so the two can't
+  disagree. Retracted it sets `visibility: hidden` and `aria-hidden`, or it would
+  keep catching taps and announce a second Add-to-cart.
+- Mobile header is **56px, logo only**: the cart pill is `hide-mobile` and the
+  hamburger is gone, both now being tabs.
+- The chat FAB is lifted to `calc(var(--bottom-nav-h) + 76px)` on mobile. At its
+  old `bottom: 20px` it sat on top of the tab bar, and before that it was
+  covering product body text.
+- Verified in a real mobile browser, 29 assertions (`scratchpad/verify-mobile.js`
+  pattern): target sizes, bar/nav flushness, sheet z-order, badge updates from the
+  bar, qty shared with the inline control, and desktop unchanged (no bar, cart
+  pill kept, 68px header, no reserved padding).
+- **Still outstanding from the mobile review** (not done here): `/shop` spends
+  the whole first screen on an eyebrow, a 3-line H1, a paragraph and two wrapped
+  filter rows before a product is legible; the home page's first product is 3.45
+  screens down; 25–38 sub-44px tap targets per page remain (worst are footer
+  links at 34×19); the chat FAB still floats over content; and the sheet repeats
+  Shop and Cart, which are now tabs.
+
 ## SEO / server rendering (IMPORTANT)
 - **The storefront used to render nothing on the server.** `ClientWrapper` held
   `ageVerified` in state initialised to `null` and returned a splash screen while

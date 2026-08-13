@@ -7,6 +7,7 @@ import Header from './Header';
 import Footer from './Footer';
 import ChatWidget from './ChatWidget';
 import CatalogSync from './CatalogSync';
+import BottomNav from './BottomNav';
 import { captureAttribution } from '@/lib/attribution';
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
@@ -42,6 +43,9 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
       </main>
       <Footer />
       <ChatWidget />
+      {/* Mobile primary nav. Hidden at >=769px by CSS rather than by a JS
+          breakpoint check, so it needs no viewport state and cannot flash. */}
+      <BottomNav />
       {/* Overlay, not a replacement. Also stamps the document so the pre-paint
           script in layout.tsx agrees with React on later navigations. */}
       {!ageVerified && (

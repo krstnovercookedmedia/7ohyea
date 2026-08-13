@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useCart } from '@/lib/cart';
+import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
 import type { Product } from '@/lib/products';
@@ -77,6 +78,9 @@ export default function ProductPage() {
   const galleryImages = [p.img, ...(p.gallery || [])].filter((s): s is string => !!s);
 
   const [qty, setQty] = useState(1);
+  // Watched by <StickyBuyBar/>: while this row is off screen the bar stands in
+  // for it, so the buy action is reachable from anywhere on the page.
+  const buyRowRef = useRef<HTMLDivElement>(null);
   const [pack, setPack] = useState(1);
   const [tab, setTab] = useState('about');
   const [added, setAdded] = useState(false);
@@ -363,7 +367,7 @@ export default function ProductPage() {
                 </span>
                 <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{hasPacks && pack > 1 ? packTierLabel(pack) : p.serving}</span>
               </div>
-              <div style={{ display: 'flex', gap: 12 }}>
+              <div ref={buyRowRef} style={{ display: 'flex', gap: 12 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
                     <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '12px 16px', fontSize: 18, color: 'var(--ink-2)' }}>−</button>
@@ -650,6 +654,21 @@ export default function ProductPage() {
           );
         })()}
       </div>
+
+      {/* Mobile only (CSS), and only while the real buy row is off screen. Same
+          qty and same handler — it stands in for that control, it doesn't add a
+          second one. */}
+      <StickyBuyBar
+        anchorRef={buyRowRef}
+        name={p.name}
+        total={unitTotal * qty}
+        qty={qty}
+        maxQty={MAX_QTY}
+        onQty={setQty}
+        onAdd={handleAdd}
+        added={added}
+        inStock={inStock}
+      />
     </div>
   );
 }

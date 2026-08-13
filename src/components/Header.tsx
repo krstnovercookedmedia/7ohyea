@@ -6,30 +6,16 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
-
-const NAV_LINKS = [
-  { href: '/shop', label: 'Shop' },
-  { href: '/learn', label: 'Handling & purity' },
-  { href: '/blog', label: 'Blog' },
-  { href: '/about', label: 'About' },
-];
-
-const MORE_LINKS = [
-  { href: '/reviews', label: 'Customer reviews' },
-  { href: '/legality', label: 'Is 7OH legal?' },
-  { href: '/wholesale', label: 'Wholesale' },
-  { href: '/shipping', label: 'Shipping & returns' },
-  { href: '/partner', label: 'Partner program' },
-  { href: '/contact', label: 'Contact' },
-  { href: '/terms', label: 'Terms' },
-];
+import { NAV_LINKS, MORE_LINKS } from '@/lib/nav';
+import { useUi } from '@/lib/ui';
 
 export default function Header() {
   const pathname = usePathname();
   const cartCount = useCart(s => s.cartCount());
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileOpen = useUi(s => s.navOpen);
+  const setNavOpen = useUi(s => s.setNavOpen);
   const [moreOpen, setMoreOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -59,9 +45,9 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    setMobileOpen(false);
+    setNavOpen(false);
     setMoreOpen(false);
-  }, [pathname]);
+  }, [pathname, setNavOpen]);
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : '';
@@ -79,7 +65,7 @@ export default function Header() {
         transition: 'background .2s, box-shadow .2s',
         boxShadow: scrolled ? 'var(--sh-1)' : 'none',
       }}>
-        <div className="wrap" style={{
+        <div className="wrap header-bar" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           height: 68, gap: 24,
         }}>
@@ -227,8 +213,10 @@ export default function Header() {
               )}
             </div>
 
-            {/* Cart */}
-            <Link href="/cart" style={{
+            {/* Cart — desktop only. On mobile it's a bottom tab, in the thumb
+                zone; keeping this pill as well would be two cart buttons on a
+                390px-wide screen. */}
+            <Link href="/cart" className="hide-mobile" style={{
               display: 'inline-flex', alignItems: 'center', gap: 8,
               padding: '11px 18px',
               borderRadius: 'var(--r-pill)',
@@ -263,41 +251,20 @@ export default function Header() {
               )}
             </Link>
 
-            {/* Mobile hamburger */}
-            <button
-              onClick={() => setMobileOpen(o => !o)}
-              style={{
-                display: 'none',
-                padding: '8px',
-                borderRadius: 'var(--r-sm)',
-                color: 'var(--ink)',
-              }}
-              className="mobile-menu-btn"
-              aria-label="Menu"
-            >
-              {mobileOpen ? (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <path d="M18 6L6 18M6 6l12 12"/>
-                </svg>
-              ) : (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <line x1="3" y1="6" x2="21" y2="6"/>
-                  <line x1="3" y1="12" x2="21" y2="12"/>
-                  <line x1="3" y1="18" x2="21" y2="18"/>
-                </svg>
-              )}
-            </button>
           </div>
         </div>
       </header>
 
       {/* Mobile overlay nav */}
       {mobileOpen && (
-        <div style={{
+        <div id="mobile-nav-sheet" style={{
           position: 'fixed', inset: 0, zIndex: 99,
           background: 'var(--paper)',
           overflowY: 'auto',
-          paddingTop: 68,
+          paddingTop: 56,
+          // Clears the tab bar, which sits above this sheet so Close stays
+          // tappable while it is open.
+          paddingBottom: 'var(--bottom-nav-h)',
         }}>
           <nav style={{ padding: '24px 24px 48px' }}>
             {[...NAV_LINKS, ...MORE_LINKS].map(({ href, label }) => (
@@ -334,10 +301,9 @@ export default function Header() {
         @media (max-width: 768px) {
           .desktop-nav { display: none !important; }
           .age-pill { display: none !important; }
-          .mobile-menu-btn { display: flex !important; }
-        }
-        @media (min-width: 769px) {
-          .mobile-menu-btn { display: none !important; }
+          /* Logo only once the cart pill and the menu button move to the tab
+             bar, so the header can give 12px back to the content. */
+          .header-bar { height: 56px !important; }
         }
       `}</style>
     </>

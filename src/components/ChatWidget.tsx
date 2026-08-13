@@ -174,7 +174,7 @@ export default function ChatWidget() {
     <>
       {/* Launcher */}
       {!(open && isMobile) && (
-        <button className="chat-launcher" aria-label={open ? 'Close chat' : 'Open chat'} onClick={() => setOpen(o => !o)}
+        <button className="chat-launcher chat-fab" aria-label={open ? 'Close chat' : 'Open chat'} onClick={() => setOpen(o => !o)}
           style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 120, width: 58, height: 58, borderRadius: '50%', border: 'none', cursor: 'pointer', background: 'var(--forest)', color: '#fff', boxShadow: '0 8px 24px rgba(0,0,0,.24)', display: 'grid', placeItems: 'center' }}>
           {open
             ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
