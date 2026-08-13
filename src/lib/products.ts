@@ -189,8 +189,19 @@ export const PRODUCTS: Product[] = [
   // marketing rating (4.8 from 47 reviews and similar), which must never reach
   // review markup — see the aggregateRating note in CLAUDE.md. New products
   // start honest.
+  //
+  // These two carry an absolute Supabase Storage URL rather than a /products/*
+  // path, because they were photographed and uploaded through /admin rather than
+  // committed to the repo. `img` is just a string, so both forms coexist — see
+  // the "text input stays on purpose" note in CLAUDE.md.
+  //
+  // The DB row is the real source: <CatalogSync/> replaces this whole list at
+  // runtime. These values matter in two narrower cases — when /api/products
+  // fails and the storefront falls back to this list, and on first paint before
+  // the sync lands, since the cart store persists `items` but not `catalog`.
+  // Left empty they made those two products render a placeholder in both.
   {
-    id: 'wild-berry-50', img: '', batch: '7OH-2508-WB',
+    id: 'wild-berry-50', img: 'https://gqyvpfdxczvzevughqkx.supabase.co/storage/v1/object/public/product-images/wild-berry-50-cf19b8f0e9.webp', batch: '7OH-2508-WB',
     name: '50 mg 7OH Tablet - Wild Berry',
     sub: 'High strength · flavored',
     cat: 'tab7oh', strength: 's50', tone: 't1',
@@ -203,7 +214,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'spearmint-80', img: '', batch: '7OH-2508-SM',
+    id: 'spearmint-80', img: 'https://gqyvpfdxczvzevughqkx.supabase.co/storage/v1/object/public/product-images/spearmint-80-1efea02b64.webp', batch: '7OH-2508-SM',
     name: '80 mg 7OH Tablet - Spearmint',
     sub: 'Highest strength · flavored',
     cat: 'tab7oh', strength: 's80', tone: 't3',
