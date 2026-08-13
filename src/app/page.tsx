@@ -226,12 +226,10 @@ export default function HomePage() {
     <>
       {/* Slim moving trust banner — sticky so it stays visible while scrolling */}
       <MarqueeBanner />
-      {/* home-flow: a flex column on mobile purely so Top Picks can be pulled
-          above the story sections with `order`, without duplicating the grid. */}
-      <div className="rise home-flow">
+      <div className="rise">
 
       {/* HERO — full-screen banner, then scroll down to products */}
-      <section className={SITE.bannerImage ? 'hero-bg home-hero' : 'home-hero'} style={{ position: 'relative', overflow: 'visible', ...(SITE.bannerImage ? {} : { background: HERO_BG }) }}>
+      <section className={SITE.bannerImage ? 'hero-bg' : undefined} style={{ position: 'relative', overflow: 'visible', ...(SITE.bannerImage ? {} : { background: HERO_BG }) }}>
         {SITE.bannerImage && (
           <>
             <HeroCarousel slides={HERO_SLIDES} className="hero-carousel-layer" />
@@ -268,7 +266,7 @@ export default function HomePage() {
                 </h1>
               </AnimateIn>
               <AnimateIn delay={2}>
-                <p className="hero-sub" style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 500, marginBottom: 24 }}>
+                <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 500, marginBottom: 24 }}>
                   {subtext}
                 </p>
               </AnimateIn>
@@ -298,6 +296,15 @@ export default function HomePage() {
             <div aria-hidden />
           </div>
 
+          {/* Mobile-only framed banner photo. On desktop the photo bleeds through
+              the hero background; on phones that stretches it into a dark blur, so
+              here it's shown as a clean, well-framed band instead. */}
+          <div className="hero-photo-mobile">
+            <div className="hero-photo-frame">
+              <HeroCarousel slides={HERO_SLIDES_MOBILE} />
+            </div>
+          </div>
+
           <AnimateIn delay={5}>
             <div className="hero-scroll-cue" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 52 }}>
               <span className="mono" style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--platinum-2)' }}>Scroll to shop</span>
@@ -318,25 +325,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* Mobile-only framed banner photo. On desktop the photo bleeds through the
-          hero background; on phones that stretches it into a dark blur, so it is
-          shown as a clean framed band instead.
-
-          It sits OUTSIDE the hero section on purpose. At 4/5 aspect on a 390px
-          screen it is 488px tall — the single biggest block between the top of
-          the page and the first product — and as a sibling it can be ordered
-          after the product rail. Zero desktop consequence: `.hero-photo-mobile`
-          is display:none above 768px, so this renders as an empty .wrap there.
-          The .wrap is required — the photo's -16px side margins are relative to
-          that padding, and full-bleed they would push the document sideways. */}
-      <div className="wrap home-hero-photo">
-        <div className="hero-photo-mobile">
-          <div className="hero-photo-frame">
-            <HeroCarousel slides={HERO_SLIDES_MOBILE} />
-          </div>
-        </div>
-      </div>
 
       {/* HOW IT'S MADE — leads the page, straight after the hero.
           Deliberately conservative wording. Everything here is a claim the site
@@ -386,14 +374,12 @@ export default function HomePage() {
       {/* BUY IT AGAIN — only renders for signed-in customers with past orders */}
       <BuyItAgain />
 
-      {/* FEATURED PRODUCTS — the core of the page, straight after the hero.
-          On mobile `home-featured` is ordered above the story sections and the
-          grid becomes a swipeable rail; see globals.css. */}
-      <section className="wrap home-featured" style={{ paddingTop: 60, paddingBottom: 30 }}>
+      {/* FEATURED PRODUCTS — the core of the page, straight after the hero */}
+      <section className="wrap" style={{ paddingTop: 60, paddingBottom: 30 }}>
         <AnimateIn>
-          <div className="section-head" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
             <div>
-              <span className="eyebrow featured-eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
               <h2 className="display" style={{ fontSize: 32 }}>Top Picks</h2>
             </div>
             <Link href="/shop" className="btn btn-ghost">View all products →</Link>

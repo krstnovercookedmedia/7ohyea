@@ -420,50 +420,19 @@ buy after scrolling past it, and no file in the repo used a safe-area inset.
   pattern): target sizes, bar/nav flushness, sheet z-order, badge updates from the
   bar, qty shared with the inline control, and desktop unchanged (no bar, cart
   pill kept, 68px header, no reserved padding).
-- **Still outstanding from the mobile review**: 25–38 sub-44px tap targets per
-  page (worst are footer links at 34×19); the chat FAB still floats over content;
-  and the sheet repeats Shop and Cart, which are now tabs.
-
-## Mobile: product before story (/shop and home)
-Both pages buried the product behind desktop-order preamble. Numbers below are
-measured at 390×844; **re-measure rather than assume if you change any of it.**
-- **`/shop`: first product row 650px → 370px.** The eyebrow and the instructional
-  paragraph are `display: none` on mobile (the chips demonstrate the same thing),
-  the H1 drops to 21px, and the filter rows became **`.filter-strip`** —
-  `flex-wrap: nowrap` + `overflow-x: auto`, bleeding to the screen edge with a
-  negative margin so a clipped chip reads as "more this way". Two wrapped rows
-  cost ~150px and grew with every filter added; two strips cost ~92px and are a
-  fixed height forever. `overscroll-behavior-x: contain` stops a sideways swipe
-  scrolling the page.
-- Category and strength stay **two separate strips**. Merging them into one row
-  of chips reads as a single list where choosing two is ambiguous.
-- **Home: first product 2912px (3.45 screens) → 1051px (1.25).** Four changes,
-  and the two structural ones matter most:
-  - **`.home-flow` is a flex column on mobile only**, so `.home-featured` can be
-    pulled above the story sections with `order: -1` (hero is `-2`). Reordering
-    the real section rather than rendering a second rail — a duplicate would be
-    two copies of the same cards to keep in sync.
-  - **The mobile hero photo now lives OUTSIDE the hero section** (`.home-hero-photo`
-    in `page.tsx`) so it can be ordered *after* the rail. At 4/5 aspect it is
-    488px — the single biggest block between the top of the page and a product.
-    Zero desktop cost: `.hero-photo-mobile` is `display:none` there, so the
-    wrapper measures **0px** (verified). It **must** stay inside a `.wrap` — its
-    −16px side margins are relative to that padding and would otherwise push the
-    document sideways.
-  - Top Picks renders as a **swipeable rail** on mobile (`.home-featured .grid-4col`
-    → flex + scroll-snap, `flex: 0 0 62%`). 62% puts 1.6 cards in view, which is
-    what signals "more sideways"; a 2-up grid that fits exactly reads as the whole
-    list.
-  - The ship-cutoff countdown went 470px → 125px (`.ship-cd*`): same information,
-    23px digits, no HRS/MIN/SEC captions. The trust strip went 389px → 232px by
-    going 2-up under 480px, with borders moved from left to top — the same fix
-    `.grid-3col-stats` already needed, because a left rule between stacked rows
-    draws in the wrong place.
-- **Getting a product fully onto home's first screen is not possible without
-  cutting brand content.** The remaining ~900px above the rail is the eyebrow,
-  countdown, H1, subhead, two CTAs, the stat strip and the trust strip. Moving the
-  trust strip and countdown below the rail would do it — that is a brand-vs-commerce
-  call for the owner, not a code cleanup.
+- **Still outstanding from the mobile review** (not done here): `/shop` spends
+  the whole first screen on an eyebrow, a 3-line H1, a paragraph and two wrapped
+  filter rows before a product is legible; the home page's first product is 3.45
+  screens down; 25–38 sub-44px tap targets per page remain (worst are footer
+  links at 34×19); the chat FAB still floats over content; and the sheet repeats
+  Shop and Cart, which are now tabs.
+- ⚠️ **The `/shop` and home-page fixes above were built and then reverted at the
+  owner's request** — built in `707dcc9`, reverted in the commit right after it.
+  They worked (shop's first
+  product row 640px → 370px, home's 2903px → 1051px, desktop untouched, all
+  checks green), so the revert was a preference call, not a defect. **Don't
+  rebuild them without asking first**, and if you do, `git show 707dcc9` is the
+  whole implementation rather than a starting point.
 
 ## SEO / server rendering (IMPORTANT)
 - **The storefront used to render nothing on the server.** `ClientWrapper` held

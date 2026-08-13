@@ -51,17 +51,14 @@ export default function ShopPage() {
       <section style={{ background: 'var(--card)', borderBottom: '1px solid var(--line)' }}>
         <div className="wrap shop-hero-wrap" style={{ padding: '44px 32px 40px' }}>
           <AnimateIn>
-            <span className="eyebrow shop-hero-eyebrow" style={{ marginBottom: 14 }}>The shop</span>
+            <span className="eyebrow" style={{ marginBottom: 14 }}>The shop</span>
           </AnimateIn>
           <AnimateIn delay={1}>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
               <h1 className="display shop-hero-title" style={{ fontSize: 40, maxWidth: 520 }}>
                 Lab-tested, research-grade 7OH, calibrated for your studies.
               </h1>
-              {/* Instructional, not ranking copy — the chips below demonstrate the
-                  same thing. Dropped on phones, where it cost ~70px above the
-                  first product. */}
-              <p className="shop-hero-sub" style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
+              <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
                 Every item links to its certificate of analysis. Filter by strength or format to match your protocol.
               </p>
             </div>
@@ -69,9 +66,9 @@ export default function ShopPage() {
         </div>
       </section>
 
-      <section className="wrap shop-body" style={{ padding: '30px 32px 40px' }}>
+      <section className="wrap" style={{ padding: '30px 32px 40px' }}>
         {/* Search */}
-        <div className="shop-search" style={{ position: 'relative', marginBottom: 18 }}>
+        <div style={{ position: 'relative', marginBottom: 18 }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
             style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
@@ -91,10 +88,8 @@ export default function ShopPage() {
           />
         </div>
 
-        {/* Category filters. Kept as its own strip rather than merged with
-            strength: they are two different filter dimensions, and one combined
-            row of chips reads as a single list where picking two is ambiguous. */}
-        <div className="filter-strip" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
+        {/* Category filters */}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
           {CATEGORIES.map(c => (
             <button
               key={c.id}
@@ -107,8 +102,8 @@ export default function ShopPage() {
         </div>
 
         {/* Strength + sort row */}
-        <div className="shop-strength-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
-          <div className="filter-strip" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {STRENGTH_FILTERS.map(v => (
               <button
                 key={v.id}
@@ -120,7 +115,7 @@ export default function ShopPage() {
               </button>
             ))}
           </div>
-          <div className="shop-sortrow" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{list.length} products</span>
             <select
               value={sort}
