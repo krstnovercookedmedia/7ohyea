@@ -261,7 +261,7 @@ Mechanics:
     checkout fails, which is worse than having no diagnostic.
   - `city`/`province`/`country` have fallbacks so they never show as "missing";
     the UI prints the whole origin string instead, which is how you spot a
-    defaulted `Vancouver` sitting next to a Nanaimo postal code.
+    defaulted `Vancouver` sitting next to a postal code from elsewhere in BC.
   - `shipping.test.ts` covers each failure mode separately (no key, test key,
     incomplete origin, 401, messages, silent-no-rates, currency mismatch, success,
     network error) by stubbing `fetch` — they're otherwise only reachable by
@@ -890,7 +890,7 @@ this supply** → `/about`.
   laboratory use, and the blog is where frank consumption guidance lives.
 - ⚠ **`/about` is the one unowned doubt (6) and is deliberately still thin.**
   Writing it needs facts nobody has confirmed: how long 7OHYEA has operated, who
-  is behind it, what the Nanaimo facility actually is, and where the material is
+  is behind it, what the BC facility actually is, and where the material is
   sourced. The owner is verifying these with the client. **Do not invent them** —
   a supply-reliability page built on guesses is the worst possible place to be
   caught out.

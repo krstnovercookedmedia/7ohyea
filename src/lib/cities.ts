@@ -63,7 +63,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Do you ship to other BC cities?",
-        "a": "Absolutely. We ship to all BC addresses including Victoria, Kelowna, Kamloops, Nanaimo, and everywhere in between."
+        "a": "Absolutely. We ship to all BC addresses including Victoria, Kelowna, Kamloops, and everywhere in between."
       },
       {
         "q": "How are your tablets different from kratom powder?",
@@ -331,7 +331,7 @@ export const CITIES: CityContent[] = [
     "metaDescription": "Premium 7OH tablets shipped to Victoria & Vancouver Island. Lab-tested, Canadian source. No customs, fast domestic delivery.",
     "h1": "Buy 7OH Tablets in Victoria",
     "intro": "Victoria and Vancouver Island's source for premium 7OH tablets. Lab-tested, shipped domestically, delivered to your door. No ferry-related delays with our reliable BC shipping network.",
-    "body": "Island living shouldn't mean limited access to quality products. 7OHYea ships to Victoria and all of Vancouver Island with tracked domestic delivery, typically arriving within 3-4 business days. Victoria has one of BC's most health-conscious communities, and our customers appreciate our commitment to transparency. Every batch is lab-tested, every COA is public, and every tablet delivers exactly 30mg of verified 7-hydroxymitragynine. We serve Victoria, Nanaimo, Courtenay, Duncan, and everywhere on the island. Canadian-owned, Canadian-shipped, with support that actually understands your needs. Shipping is calculated at checkout to all BC addresses, including island destinations.",
+    "body": "Island living shouldn't mean limited access to quality products. 7OHYea ships to Victoria and all of Vancouver Island with tracked domestic delivery, typically arriving within 3-4 business days. Victoria has one of BC's most health-conscious communities, and our customers appreciate our commitment to transparency. Every batch is lab-tested, every COA is public, and every tablet delivers exactly 30mg of verified 7-hydroxymitragynine. We serve Victoria, Courtenay, Duncan, and everywhere on the island. Canadian-owned, Canadian-shipped, with support that actually understands your needs. Shipping is calculated at checkout to all BC addresses, including island destinations.",
     "faq": [
       {
         "q": "Does shipping to Victoria take longer because of the island?",
@@ -343,7 +343,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Do you ship to other island communities?",
-        "a": "Yes, we deliver to all Vancouver Island addresses including Nanaimo, Courtenay, Comox, and Tofino."
+        "a": "Yes, we deliver to all Vancouver Island addresses including Courtenay, Comox, and Tofino."
       },
       {
         "q": "What's your return policy?",

@@ -234,12 +234,16 @@ ON CONFLICT (id) DO NOTHING;
 -- SEED DATA – Site Content
 -- ================================================================
 INSERT INTO public.site_content (key, value) VALUES
-  ('home_eyebrow',   'Lab-tested · ships from Nanaimo, BC'),
+  -- Province only, no city. The storefront's whole shipping promise is discreet
+  -- ("plain unmarked packaging", card statements reading Ember Peaks Inc.), and
+  -- naming the town the parcels leave from works against that. BC is the part a
+  -- customer actually needs — it tells them the order ships domestically.
+  ('home_eyebrow',   'Lab-tested · ships from BC'),
   ('home_headline',  'Research-grade 7OH — calibrated for serious study.'),
   ('home_subtext',   'Consistent alkaloid content, independent lab reports, and domestic shipping. 7-hydroxymitragynine reference material made for researchers who care about reproducibility.'),
   ('about_headline', 'We exist because lab-grade consistency matters.'),
   ('about_body_1',   'Imprecise reference material produces imprecise results. We started 7OHYEA to solve the consistency problem — not to sell hype, not to chase volume, but to make it possible to work with 7-hydroxymitragynine without wondering if batch two will behave like batch one.'),
-  ('about_body_2',   'Every product leaves our Nanaimo facility with an independent certificate of analysis attached. The alkaloid content on the label is the alkaloid content in the tablet. That sounds like the floor, not the ceiling — and it is. It''s just a floor most of the category never clears.'),
+  ('about_body_2',   'Every product leaves our British Columbia facility with an independent certificate of analysis attached. The alkaloid content on the label is the alkaloid content in the tablet. That sounds like the floor, not the ceiling — and it is. It''s just a floor most of the category never clears.'),
   ('about_body_3',   'We ship domestically, test independently, and keep the catalog small enough to keep it honest. Research use only, always.')
 ON CONFLICT (key) DO NOTHING;
 

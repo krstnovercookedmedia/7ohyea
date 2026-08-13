@@ -28,7 +28,7 @@ afterEach(() => {
 /** A complete origin, so tests can isolate the failure they care about. */
 function goodOrigin() {
   process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
-  process.env.SHIP_FROM_CITY = 'Nanaimo';
+  process.env.SHIP_FROM_CITY = 'Victoria';
   process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
 }
 
@@ -85,7 +85,7 @@ describe('diagnoseShipping', () => {
 
   it('names the missing origin fields and skips the call', async () => {
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
-    process.env.SHIP_FROM_CITY = 'Nanaimo';   // street + postal still missing
+    process.env.SHIP_FROM_CITY = 'Victoria';   // street + postal still missing
     const fetchMock = stubShippo(200, {});
     const d = await diagnoseShipping();
     expect(d.missingFrom).toEqual(['street1', 'postal']);
@@ -274,7 +274,7 @@ function rate(p: Partial<ShipRate> & { carrier: string; service: string; amount:
 
 describe('bestRateChoices', () => {
   it('drops an option beaten on both price and speed', () => {
-    // The real quote from a Nanaimo -> Niagara Falls order: Canada Post offered
+    // The real quote from a BC -> Niagara Falls order: Canada Post offered
     // Expedited (~7 days) and Regular (~8 days) at exactly the same price, so
     // Regular was identical money for a slower delivery.
     const out = bestRateChoices([
@@ -513,7 +513,7 @@ describe('getRates partial carrier failure', () => {
   async function ratesWithMessages(body: unknown) {
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
     process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
-    process.env.SHIP_FROM_CITY = 'Nanaimo';
+    process.env.SHIP_FROM_CITY = 'Victoria';
     process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
     const reports: { scope: string; msg: string }[] = [];
     vi.doMock('./report', () => ({
@@ -566,7 +566,7 @@ describe('SHIP_CARRIERS allowlist', () => {
   async function quote(allow: string | undefined, rates: unknown[]) {
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
     process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
-    process.env.SHIP_FROM_CITY = 'Nanaimo';
+    process.env.SHIP_FROM_CITY = 'Victoria';
     process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
     if (allow === undefined) delete process.env.SHIP_CARRIERS;
     else process.env.SHIP_CARRIERS = allow;
@@ -734,7 +734,7 @@ describe('SHIP_CARRIERS with two carriers (Canada Post + Purolator)', () => {
   async function quote(allow: string | undefined, rates: unknown[]) {
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
     process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
-    process.env.SHIP_FROM_CITY = 'Nanaimo';
+    process.env.SHIP_FROM_CITY = 'Victoria';
     process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
     if (allow === undefined) delete process.env.SHIP_CARRIERS;
     else process.env.SHIP_CARRIERS = allow;
