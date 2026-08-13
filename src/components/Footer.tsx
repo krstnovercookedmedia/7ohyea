@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PAYMENT_MARKS } from '@/lib/paymentMarks';
 import Image from 'next/image';
 
 const SOCIALS = [
@@ -48,6 +49,21 @@ const SOCIALS = [
     ),
   },
 ];
+
+// One chip shape for both the logo marks and the text ones, so the row reads as a
+// single set rather than two treatments that nearly match.
+const PAY_CHIP: React.CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+  height: 34, padding: '0 10px', borderRadius: 6,
+  background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.1)',
+};
+
+const PAY_CHIP_TEXT: React.CSSProperties = {
+  fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,.75)', letterSpacing: '0.02em',
+};
+
+const PAYMENT_TEXT_LEFT = ['Interac'];
+const PAYMENT_TEXT_RIGHT = ['Debit'];
 
 export default function Footer() {
   return (
@@ -219,15 +235,35 @@ export default function Footer() {
             }}>
               We accept
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {['Interac', 'Visa', 'Mastercard', 'Amex', 'Debit'].map(b => (
-                <span key={b} style={{
-                  padding: '5px 10px', borderRadius: 6,
-                  background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.1)',
-                  fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,.75)', letterSpacing: '0.02em',
-                }}>
-                  {b}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              {/* Interac and Debit stay as text: Interac is absent from every
+                  openly-licensed icon set, and "Debit" is a category rather than a
+                  brand, so neither has a mark to use. Drop an official
+                  public/payment/interac.svg in and it can join the row. Hand-drawn
+                  approximations of a trademark are not the answer. */}
+              {PAYMENT_TEXT_LEFT.map(label => (
+                <span key={label} style={{ ...PAY_CHIP, ...PAY_CHIP_TEXT }}>{label}</span>
+              ))}
+              {PAYMENT_MARKS.map(m => (
+                <span key={m.id} style={PAY_CHIP} title={m.title}>
+                  <svg
+                    role="img"
+                    aria-label={m.title}
+                    viewBox="0 0 24 24"
+                    width={38}
+                    height={26}
+                    // The paths are normalised to a 24x24 box, so a wide wordmark
+                    // like Visa is short within it. `meet` keeps each mark's real
+                    // proportions instead of stretching them to fill the chip.
+                    preserveAspectRatio="xMidYMid meet"
+                    fill="rgba(255,255,255,.82)"
+                  >
+                    <path d={m.path} />
+                  </svg>
                 </span>
+              ))}
+              {PAYMENT_TEXT_RIGHT.map(label => (
+                <span key={label} style={{ ...PAY_CHIP, ...PAY_CHIP_TEXT }}>{label}</span>
               ))}
             </div>
           </div>
