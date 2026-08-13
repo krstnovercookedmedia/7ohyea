@@ -63,7 +63,7 @@ const PAY_CHIP_TEXT: React.CSSProperties = {
 };
 
 const PAYMENT_TEXT_LEFT = ['Interac'];
-const PAYMENT_TEXT_RIGHT = ['Debit'];
+const PAYMENT_TEXT_RIGHT = ['USDC'];
 
 export default function Footer() {
   return (
@@ -236,11 +236,18 @@ export default function Footer() {
               We accept
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              {/* Interac and Debit stay as text: Interac is absent from every
-                  openly-licensed icon set, and "Debit" is a category rather than a
-                  brand, so neither has a mark to use. Drop an official
-                  public/payment/interac.svg in and it can join the row. Hand-drawn
-                  approximations of a trademark are not the answer. */}
+              {/* This row lists exactly what checkout offers — card, Interac
+                  e-Transfer and crypto (see the three options in cart/page.tsx).
+                  It used to end in a "Debit" chip and omit crypto entirely: debit
+                  cards here run on the Visa/Mastercard networks and are already
+                  covered by those marks, while a standalone "Debit" chip reads in
+                  Canada as Interac Debit, which checkout does not support. USDC is
+                  genuinely accepted and was going unadvertised.
+
+                  Interac and USDC stay as text: Interac is absent from every
+                  openly-licensed icon set and USDC has no mark there either. Drop
+                  an official public/payment/interac.svg in and it can join the row.
+                  Hand-drawn approximations of a trademark are not the answer. */}
               {PAYMENT_TEXT_LEFT.map(label => (
                 <span key={label} style={{ ...PAY_CHIP, ...PAY_CHIP_TEXT }}>{label}</span>
               ))}
