@@ -41,19 +41,85 @@
  * - Redirects are matched **in order**, so exact paths must precede patterns.
  */
 
+import { SITE_URL } from './seo';
+
 export type Redirect = { source: string; destination: string; permanent: boolean };
 
 /**
- * Exact old → new pairs. **This is the part that still needs the real data.**
+ * Exact old → new pairs.
  *
- * Empty on purpose rather than filled with guesses: a redirect pointing at the
- * wrong page is worse than none, because it silently sends both the visitor and
- * the crawler somewhere irrelevant and looks like it works.
+ * A redirect pointing at the wrong page is worse than none, because it silently
+ * sends both the visitor and the crawler somewhere irrelevant while looking like
+ * it works. So nothing goes in here on a hunch — every entry below is a URL
+ * observed in Google's index, and the one mapping made by inference says so.
  */
 export const EXACT_REDIRECTS: Redirect[] = [
-  // Example of the shape once the Search Console export is in hand:
-  // { source: '/product-page/berry-cherry-15mg', destination: '/product/berry-cherry-15', permanent: true },
+  // Harvested from the URLs Google currently has indexed for www.7ohyea.ca, by
+  // searching for them — the site itself is unreachable from the dev sandbox.
+  // That makes this list *real but not provably complete*: it covers what
+  // surfaces in results, which correlates with what ranks but isn't the same
+  // set. The Search Console export above is still the job that finishes this.
+  //
+  // Wix's slugs are keyword-stuffed and bear no relation to ours, so none of
+  // these could be derived — each one is a URL that would otherwise fall to the
+  // /product-page/:slug fallback and land on the shop instead of the product a
+  // visitor searched for.
+  { source: '/product-page/buy-7oh-canada-50mg-tablet-orange', destination: '/product/orange-50', permanent: true },
+  { source: '/product-page/buy-7oh-canada-30mg-strawberry-lime-tablet', destination: '/product/strawberry-lime-30', permanent: true },
+  { source: '/product-page/buy-7oh-tablets-canada-30mg-lime', destination: '/product/lime-30', permanent: true },
+  // Wix's original slug for the same Lime tablet, from before the page was
+  // renamed. Still indexed, so both have to be honoured.
+  { source: '/product-page/buy-7oh-tablets-canada', destination: '/product/lime-30', permanent: true },
+  { source: '/product-page/buy-30mg-mgm15-tablet-cherry', destination: '/product/cherry-30', permanent: true },
+  // "Mixed Berry" on the old site. Mapped by inference from the name — worth
+  // confirming against the live Wix product before cutover.
+  { source: '/product-page/7oh-30mg-single-tablet-assorted-fruit-flavors', destination: '/product/ice-berry-30', permanent: true },
+
+  // Discontinued products whose pages still rank. These cannot 404, and there
+  // is no equivalent product to point at, so the shop is the honest answer —
+  // it's the section index, which is the fallback the rules above call for.
+  { source: '/product-page/buy-7oh-canada-93-pure-powder', destination: '/shop', permanent: true },
+  { source: '/product-page/buy-7oh-canada-83-pure-powder', destination: '/shop', permanent: true },
+
+  // Content pages. `/category/buy-7oh-canada-products` is the old shop index and
+  // ranks in its own right, so it gets an exact entry rather than falling to the
+  // /category/:slug pattern — same destination today, but the exact rule keeps
+  // working if that pattern is ever narrowed.
+  { source: '/category/buy-7oh-canada-products', destination: '/shop', permanent: true },
+  { source: '/about-7oh', destination: '/about', permanent: true },
+  { source: '/shipping-returns-7ohyea', destination: '/shipping', permanent: true },
 ];
+
+/**
+ * Hosts folded into the canonical one.
+ *
+ * `7ohyea.com` and `www.7ohyea.com` are a **second indexed copy of this store**.
+ * Google has both domains' homepages and at least one `.com` content page, with
+ * near-identical content to `.ca` — two sites competing for the same terms, each
+ * diluting the other. The migration is the moment to consolidate, and `.ca` is
+ * the side that keeps the rankings, the backlinks and the press coverage.
+ *
+ * Kept separate from ALL_REDIRECTS because these destinations are absolute URLs
+ * rather than paths — a cross-host redirect has to name the host — and the
+ * path-shape assertions in redirects.test.ts apply to the same-host map only.
+ *
+ * `:path*` on both sides is load-bearing: `7ohyea.com/product/lime-30` has to
+ * reach the same product. Collapsing every alias URL onto `/` is the usual
+ * shortcut and Google reads it as a soft 404, passing nothing.
+ *
+ * Deliberately excludes `*.vercel.app` — preview deploys must stay reachable to
+ * be verifiable. robots.ts noindexes those instead, which is the right tool.
+ */
+export type HostRedirect = Redirect & { has: { type: 'host'; value: string }[] };
+
+export const CANONICAL_HOST = new URL(SITE_URL).host;
+
+export const HOST_REDIRECTS: HostRedirect[] = ['7ohyea.com', 'www.7ohyea.com'].map(host => ({
+  source: '/:path*',
+  has: [{ type: 'host' as const, value: host }],
+  destination: `${SITE_URL}/:path*`,
+  permanent: true,
+}));
 
 /**
  * Wix's default URL shapes, mapped to the nearest section here.

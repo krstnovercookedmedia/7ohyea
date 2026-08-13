@@ -343,6 +343,39 @@ Mechanics:
   **assert the served `/_next/static/chunks/*.css` returns 200** before trusting
   a single screenshot.
 
+## Wix redirect map (`src/lib/redirects.ts`)
+The old Wix site ranks **#1** for the head terms. Rankings attach to URLs, so the
+entire risk of the cutover is whether the URLs that rank today still resolve
+afterwards. The redirects must be **deployed before DNS moves** — the moment DNS
+points at Vercel those URLs are served by this app, and Wix's own redirect
+manager is irrelevant because Wix no longer answers for the domain.
+- `EXACT_REDIRECTS` **is no longer empty.** It now holds the real Wix slugs,
+  recovered from Google's index by searching for them (the sandbox has no egress
+  to the live site, so it couldn't be crawled). Real, but **not provably
+  complete** — Search Console → Pages is still the job that finishes it.
+- Wix slugs are keyword-stuffed and unguessable
+  (`/product-page/buy-7oh-canada-50mg-tablet-orange` → `/product/orange-50`), so
+  every one not listed falls to `/shop` and loses page-level relevance.
+- The **83% and 93% powder pages still rank** but those products are retired.
+  They go to `/shop`; they must never 404.
+- `/post/:slug` → `/blog`, not `/blog/:slug`: Wix post slugs aren't ours, so
+  one-to-one forwarding 301s into a 404 — which passes any checker that only
+  reads the first hop.
+- **`HOST_REDIRECTS` folds `7ohyea.com` + `www.7ohyea.com` into `.ca`.**
+  `.com` is a *second indexed copy of the store* competing with the real one.
+  Kept separate from `ALL_REDIRECTS` because cross-host destinations are absolute
+  URLs, and the path-shape assertions in the test apply to the same-host map.
+  Host rules run **first** in `next.config.ts`. A `.com` legacy URL therefore
+  takes two hops (host, then path); the `.ca` URLs that matter take one.
+- `redirects.test.ts` additionally asserts every `/product/<id>` destination is a
+  **real product**. The pre-existing "route exists" check can't catch this —
+  `/product/[id]` is dynamic, so it matches any id, and a mistyped one 301s a
+  ranking URL straight into a 404.
+- ⚠️ `7oh-30mg-single-tablet-assorted-fruit-flavors` ("Mixed Berry") → `ice-berry-30`
+  is mapped **by inference from the name**; confirm against the live Wix product.
+- Next emits **308**, not 301, for `permanent: true`. Google treats them
+  identically for ranking transfer — not a bug to "fix".
+
 ## SEO / server rendering (IMPORTANT)
 - **The storefront used to render nothing on the server.** `ClientWrapper` held
   `ageVerified` in state initialised to `null` and returned a splash screen while

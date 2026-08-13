@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { ALL_REDIRECTS, EXACT_REDIRECTS, PATTERN_REDIRECTS } from './redirects';
+import { ALL_REDIRECTS, EXACT_REDIRECTS, PATTERN_REDIRECTS, HOST_REDIRECTS, CANONICAL_HOST } from './redirects';
+import { PRODUCTS } from './products';
+import { SITE_URL } from './seo';
 
 // A broken redirect map fails in the worst way available: silently, on exactly
 // the URLs that used to rank, discovered weeks later in Search Console. None of
@@ -113,5 +115,98 @@ describe('redirect map', () => {
           `"${earlier.source}" at ${i} swallows "${later.source}" at ${j}`).toBe(false);
       }
     }
+  });
+});
+
+describe('exact product mappings', () => {
+  const ids = new Set(PRODUCTS.map(p => p.id));
+
+  it('sends every mapped Wix product at a product that exists', () => {
+    // The "points every destination at a route that exists" test above cannot
+    // catch this: /product/[id] is a dynamic route, so it matches
+    // /product/anything-at-all. A retired or mistyped id passes that check and
+    // 301s a ranking URL straight into a 404 — which reads as handled in every
+    // tool that only follows the first hop.
+    for (const r of ALL_REDIRECTS) {
+      const m = /^\/product\/([^/?#]+)$/.exec(r.destination);
+      if (!m) continue;
+      expect(ids.has(m[1]), `${r.source} → ${r.destination} (no such product)`).toBe(true);
+    }
+  });
+
+  it('keeps the Wix slugs distinct from our own product ids', () => {
+    // A Wix slug that happened to equal one of our ids would mean the exact rule
+    // and the real route collide.
+    for (const r of EXACT_REDIRECTS) {
+      const slug = r.source.split('/').pop()!;
+      expect(ids.has(slug), `${r.source} collides with a product id`).toBe(false);
+    }
+  });
+
+  it('covers the product pages known to be indexed', () => {
+    // Named explicitly so that removing one is a deliberate edit rather than a
+    // silent regression. These are the URLs search results show for the old
+    // site; each is a page that ranks today.
+    const sources = new Set(EXACT_REDIRECTS.map(r => r.source));
+    for (const s of [
+      '/product-page/buy-7oh-canada-50mg-tablet-orange',
+      '/product-page/buy-7oh-canada-30mg-strawberry-lime-tablet',
+      '/product-page/buy-7oh-tablets-canada-30mg-lime',
+      '/product-page/buy-30mg-mgm15-tablet-cherry',
+      '/product-page/buy-7oh-canada-93-pure-powder',
+      '/category/buy-7oh-canada-products',
+      '/about-7oh',
+      '/shipping-returns-7ohyea',
+    ]) {
+      expect(sources.has(s), `${s} is no longer redirected`).toBe(true);
+    }
+  });
+
+  it('places the exact rules ahead of the pattern that would swallow them', () => {
+    // /product-page/:slug and /category/:slug both match these sources. Next
+    // serves the first rule that fits, so if the order ever inverts every
+    // product lands on /shop while these lines sit here looking correct.
+    const patternAt = ALL_REDIRECTS.findIndex(r => r.source === '/product-page/:slug');
+    for (const r of EXACT_REDIRECTS) {
+      if (!r.source.startsWith('/product-page/')) continue;
+      expect(ALL_REDIRECTS.indexOf(r), `${r.source} is shadowed`).toBeLessThan(patternAt);
+    }
+  });
+});
+
+describe('host consolidation', () => {
+  it('folds both .com hosts into the canonical domain', () => {
+    expect(HOST_REDIRECTS.map(r => r.has[0].value).sort())
+      .toEqual(['7ohyea.com', 'www.7ohyea.com']);
+  });
+
+  it('never redirects the canonical host, which would loop forever', () => {
+    for (const r of HOST_REDIRECTS) {
+      expect(r.has[0].value).not.toBe(CANONICAL_HOST);
+    }
+  });
+
+  it('preserves the path instead of dumping every alias URL on the homepage', () => {
+    // Google reads a mass redirect to / as a soft 404 and passes nothing, so
+    // this is the difference between consolidating .com and discarding it.
+    for (const r of HOST_REDIRECTS) {
+      expect(r.source).toBe('/:path*');
+      expect(r.destination).toBe(`${SITE_URL}/:path*`);
+      expect(r.permanent).toBe(true);
+    }
+  });
+
+  it('agrees with the canonical origin the rest of the app publishes', () => {
+    // If these drift, an alias host 301s somewhere whose canonical tag names a
+    // third address — the same class of bug this consolidation exists to fix.
+    expect(CANONICAL_HOST).toBe(new URL(SITE_URL).host);
+    for (const r of HOST_REDIRECTS) {
+      expect(new URL(r.destination.replace('/:path*', '/')).host).toBe(CANONICAL_HOST);
+    }
+  });
+
+  it('leaves preview deploys alone so they stay verifiable', () => {
+    const hosts = HOST_REDIRECTS.map(r => r.has[0].value);
+    for (const h of hosts) expect(h).not.toContain('vercel.app');
   });
 });

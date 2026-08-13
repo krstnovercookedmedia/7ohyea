@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { ALL_REDIRECTS } from "./src/lib/redirects";
+import { ALL_REDIRECTS, HOST_REDIRECTS } from "./src/lib/redirects";
 
 const nextConfig: NextConfig = {
   images: {
@@ -23,8 +23,12 @@ const nextConfig: NextConfig = {
   // src/lib/redirects.ts, and redirects.test.ts checks it for the mistakes that
   // are invisible from the browser — chains, duplicates, destinations that 404,
   // and patterns that would shadow a real route.
+  // Host rules first: 7ohyea.com is a second indexed copy of this store, and
+  // folding it into the canonical domain has to happen before the path rules so
+  // an alias URL is moved to the right host in one hop rather than being
+  // rewritten on the wrong one.
   async redirects() {
-    return ALL_REDIRECTS;
+    return [...HOST_REDIRECTS, ...ALL_REDIRECTS];
   },
   async headers() {
     return [
