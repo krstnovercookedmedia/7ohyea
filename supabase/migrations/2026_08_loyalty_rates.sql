@@ -69,8 +69,12 @@ declare
   review numeric := (select value::numeric from public.site_content where key = 'loyalty_review_points');
 begin
   if earn * redeem <> 0.01 then
-    raise exception 'loyalty return is %%, expected 1%% (earn % x redeem %)',
-      round(earn * redeem * 100, 3), earn, redeem;
+    -- No literal percent signs in this message. In PL/pgSQL `%%` is an escaped
+    -- percent, not a placeholder, so writing "1%%" alongside three arguments
+    -- raises 42601 "too many parameters specified for RAISE" at compile time —
+    -- which aborts the whole batch before any of the updates above commit.
+    raise exception 'loyalty return is % (expected 0.01, i.e. 1 percent): earn % x redeem %',
+      earn * redeem, earn, redeem;
   end if;
   if redeem <> 0.5 then
     raise exception 'loyalty_redeem_rate is %, expected 0.5 -- if this changed on purpose, restate the point-denominated bonuses too', redeem;
