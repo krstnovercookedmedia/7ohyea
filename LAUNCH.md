@@ -45,10 +45,15 @@ Supabase Auth accounts.** Three reasons, and the second is the expensive one:
   out of the import rather than mailing them.
 - Every commercial email needs a working unsubscribe (the campaign sender adds
   one automatically) **and a physical mailing address**.
-- ⚠️ **Open question:** "Nanaimo" was deliberately removed from the public site,
-  but CASL requires a real mailing address *in the email*. Either the ship-from
-  address appears there, or a PO box / registered business address is used
-  instead. **Decide this before sending** — it can't be fixed after the send.
+- ✅ **The footer now carries a real address** (added 2026-08-14). It was only
+  "British Columbia, Canada" — a region, not an address. `businessAddress()` in
+  `src/lib/email.ts` builds it from the `SHIP_FROM_*` vars already set in Vercel,
+  so it works with no new configuration.
+- ⚠️ **That means Nanaimo appears in every email**, and Nanaimo was deliberately
+  removed from the public site. Set **`BUSINESS_ADDRESS`** in Vercel to override
+  it with a PO box or registered office — one free-text line, and it wins over
+  `SHIP_FROM_*`. **Decide before the campaign goes out**, not after: a campaign
+  reaches every past customer at once and can't be recalled.
 
 ---
 
@@ -154,8 +159,8 @@ result is an unknown subset of customers emailed with no record of who.
 >
 > — The 7OHYEA team
 
-Keep the body free of an unsubscribe line — the sender appends one. The mailing
-address (§1) still needs adding.
+Keep the body free of an unsubscribe line — the sender appends one, and the
+footer now carries the mailing address (§1) on every email.
 
 ---
 

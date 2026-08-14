@@ -108,6 +108,43 @@ export function verifyUnsubscribeToken(email: string, token: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/**
+ * The physical mailing address for the email footer.
+ *
+ * CASL requires a real mailing address in every commercial electronic message,
+ * alongside a working unsubscribe. The footer carried only "British Columbia,
+ * Canada", which is a region, not an address — fine as branding, not enough to
+ * send a campaign behind.
+ *
+ * Two sources, in order:
+ *  1. `BUSINESS_ADDRESS` — a single free-text line, and the escape hatch. Use it
+ *     when the mailing address should NOT be the warehouse (a PO box, a
+ *     registered office). Nanaimo was deliberately removed from the public site,
+ *     so putting the ship-from address in every email is a decision, not a
+ *     default that should be reached silently.
+ *  2. `SHIP_FROM_*` — already set for shipping rates, so this works today
+ *     without adding anything.
+ *
+ * Returns '' when neither is complete. Deliberately all-or-nothing: a partial
+ * address ("Nanaimo BC, CA" with no street) reads as compliant while satisfying
+ * nothing, and is harder to notice than an obviously absent one. Read raw env
+ * rather than calling shipFrom(), which defaults city/province to Vancouver/BC
+ * and so would manufacture a plausible address out of an unset one.
+ */
+export function businessAddress(): string {
+  const override = (process.env.BUSINESS_ADDRESS || '').trim();
+  if (override) return override;
+
+  const street = (process.env.SHIP_FROM_STREET || '').trim();
+  const city = (process.env.SHIP_FROM_CITY || '').trim();
+  const province = (process.env.SHIP_FROM_PROVINCE || '').trim();
+  const postal = (process.env.SHIP_FROM_POSTAL || '').trim();
+  const country = (process.env.SHIP_FROM_COUNTRY || 'CA').trim();
+  if (!street || !city || !province || !postal) return '';
+
+  return `${street}, ${city} ${province} ${postal}, ${country}`;
+}
+
 export function emailWrapper(content: string) {
   return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:system-ui,sans-serif">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #e5e7eb;overflow:hidden">
@@ -118,7 +155,7 @@ export function emailWrapper(content: string) {
       ${content}
     </div>
     <div style="padding:16px 32px;background:#f4f6f8;border-top:1px solid #e5e7eb">
-      <p style="margin:0;font-size:12px;color:#9ca3af">7OHYEA · For laboratory and research use only · British Columbia, Canada</p>
+      <p style="margin:0;font-size:12px;color:#9ca3af">7OHYEA · For laboratory and research use only · ${businessAddress() || 'British Columbia, Canada'}</p>
     </div>
   </div>
 </body></html>`;
