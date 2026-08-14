@@ -1,5 +1,32 @@
 # Moving 7OHYEA onto Kyle's accounts
 
+> # 🔴 SUPERSEDED IN PART — read this box first (2026-08-14)
+>
+> **The Supabase project and the Vercel project were transferred to Kyle's
+> org/team in place, not rebuilt.** That was the right call — it keeps the
+> Supabase project ref, so the keys, the `products.img` storage URLs and all the
+> data came along untouched — but it means **most of the middle of this document
+> no longer applies**, and two steps would now do damage:
+>
+> | Step | Status after the in-place transfer |
+> |---|---|
+> | 0 · DNS off Wix | 🔴 **STILL THE BLOCKER.** Untouched by the transfer. Email waits on this and nothing else. |
+> | 1 · GitHub access | Moot — the repo stays on `krstnsclsn/7ohyea` and the Vercel↔GitHub connection moved with the project. |
+> | 2 · Inventory the old database | Moot — there is no "old" database; it's the same one. |
+> | 3 · Apply schema + migrations | ⛔ **DO NOT RUN.** Aimed at an empty project. This is now the live database with all 32 migrations already applied. |
+> | 4 · Copy the content tables | ⛔ **DO NOT RUN.** Would duplicate rows into the tables it was meant to fill. |
+> | 5 · Storage bucket / re-upload images | Moot — the bucket transferred with the project. (This step had *become* real when a fresh project was the plan; the in-place transfer makes it a no-op again.) |
+> | 6 · Vercel project + env vars | Reduced to **verification**: confirm the env vars are present on the new team and the domain is still attached, then redeploy once. |
+> | 7 · Verify before switching | Still worth doing, in its reduced form. |
+> | 8 · Resend domain **+ Supabase custom SMTP** | 🔴 **STILL LIVE, and now unblocked by ownership.** Still blocked by step 0. |
+> | 9 · Rotate and clean up | **Not applicable.** Rotation is for an arm's-length sale (`HANDOFF.md` §4b step 6); both parties here are meant to hold access. See §4a step 8. |
+> | Shippo (inside step 6) | 🔴 **STILL LIVE.** Shippo is a separate account that bills separately — a Supabase/Vercel transfer does not touch it, and Canada Post is still broken there. |
+>
+> In short: **steps 0, 8 and Shippo are the remaining work.** Everything else is
+> either done or was made unnecessary. The per-step detail below is kept because
+> it documents *why* each decision was made, and because it is the correct
+> procedure if a fresh project is ever needed after all (`HANDOFF.md` §4b).
+
 Kyle has created Supabase, Vercel and Resend accounts. This is the runbook for
 moving the site onto them.
 

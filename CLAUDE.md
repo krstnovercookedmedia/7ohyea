@@ -75,14 +75,22 @@ deploy mechanics are in `DEPLOY.md`).
 Connect these to the Claude account before working:
 - **GitHub** — repo `krstnsclsn/7ohyea` (read/write).
 - **Supabase MCP** — project `gqyvpfdxczvzevughqkx` (apply_migration, execute_sql).
-- **Vercel MCP** — team `team_nfUQ2WqjGpL7g7xhF5AIX062`, project **7ohyea**
-  (list_deployments, web_fetch_vercel_url for verifying prod).
+  **Unchanged by the ownership move**: a transfer-in-place keeps the project ref,
+  which is why the anon/service keys and every
+  `…supabase.co/storage/…` product image URL still work. Only the *org* it sits in
+  changed, and the ref is not derived from the org.
+- **Vercel MCP** — project **7ohyea**, `list_deployments`,
+  `web_fetch_vercel_url` for verifying prod.
+  🔴 **The team id here is STALE and must not be trusted.** It was
+  `team_nfUQ2WqjGpL7g7xhF5AIX062` under the previous owner; **both projects were
+  transferred to Kyle's org/team on 2026-08-14** and the new team id has not been
+  captured yet (no Vercel MCP connection in the session that did the transfer, so
+  it could not be read). Get it from Vercel → Team Settings → General → Team ID
+  and replace this line. A Vercel MCP call against the old id fails or, worse,
+  addresses the wrong team.
 
-**These two ids change when hosting moves owners** — see `HANDOFF.md` §4a
-(same-team, transfer-in-place) vs §4b (arm's-length sale). A transfer-in-place
-keeps the Supabase project ref (so keys, and every
-`…supabase.co/storage/…` product image URL, keep working) but **not** the Vercel
-team id; update it here or the next session's Vercel MCP calls fail.
+**Both ids are owner-scoped, so re-check them after any hosting move** — see
+`HANDOFF.md` §4a (same-team, transfer-in-place) vs §4b (arm's-length sale).
 
 ## Sandbox constraint (how to verify prod)
 The dev sandbox **cannot make outbound requests to the live site**
@@ -932,12 +940,17 @@ this supply** → `/about`.
 
 ## Open items / notes
 
-### ⏸ Deferred to the Kyle account migration (agreed 2026-08-12)
-Both of these are understood, diagnosed and deliberately **not** being fixed
-yet — the owner is moving Supabase and Vercel onto Kyle's accounts first, and
-both fixes touch config that would only have to be redone. Full migration
-runbook is **`MIGRATE.md`**. Don't re-diagnose these from scratch; don't
-"fix" them before the migration.
+### ⏸ Was deferred to the Kyle account migration — the migration is now DONE
+Both were held back because they configure Supabase/Vercel settings that a move
+would have made you redo. **That move happened on 2026-08-14** (both projects
+transferred in place into Kyle's org/team — see `HANDOFF.md` §4a and the banner
+at the top of `MIGRATE.md`), so **the ownership reason for deferring is gone**.
+Neither is a code task even now, and both are still gated on something else:
+- (1) needs the Resend domain, which needs DNS off Wix (`MIGRATE.md` step 0).
+- (2) needs email to work at all, so it queues behind (1).
+
+Don't re-diagnose these from scratch. The settings are now entered in **Kyle's**
+Supabase project settings, not the owner's.
 
 1. **Password reset email is a different pipeline from Resend, and nobody had
    noticed.** `account/forgot-password` calls
