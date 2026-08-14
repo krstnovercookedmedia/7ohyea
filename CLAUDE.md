@@ -79,17 +79,19 @@ Connect these to the Claude account before working:
   which is why the anon/service keys and every
   `…supabase.co/storage/…` product image URL still work. Only the *org* it sits in
   changed, and the ref is not derived from the org.
-- **Vercel MCP** — project **7ohyea**, `list_deployments`,
-  `web_fetch_vercel_url` for verifying prod.
-  🔴 **The team id here is STALE and must not be trusted.** It was
-  `team_nfUQ2WqjGpL7g7xhF5AIX062` under the previous owner; **both projects were
-  transferred to Kyle's org/team on 2026-08-14** and the new team id has not been
-  captured yet (no Vercel MCP connection in the session that did the transfer, so
-  it could not be read). Get it from Vercel → Team Settings → General → Team ID
-  and replace this line. A Vercel MCP call against the old id fails or, worse,
-  addresses the wrong team.
+- **Vercel MCP** — project **7ohyea**, project id
+  `prj_9hxmq3nsSPKTphmEKZqDTOz0PQ5A` (`list_deployments`,
+  `web_fetch_vercel_url` for verifying prod).
+  A project id is **not** owner-scoped: it survived the transfer, so prefer it
+  over the team id wherever a call accepts either.
+  🔴 **The team id is still missing.** It was `team_nfUQ2WqjGpL7g7xhF5AIX062`
+  under the previous owner; **both projects were transferred to Kyle's org/team on
+  2026-08-14**, so that value is dead — do not use it, and do not treat it as a
+  fallback. Get the new one from Vercel → the team → Settings → General (it's the
+  `team_…` value, distinct from the `prj_…` above) and add it here.
 
-**Both ids are owner-scoped, so re-check them after any hosting move** — see
+**Ids to re-check after any hosting move** — the Supabase project ref and the
+Vercel project id both survive; the Vercel **team** id does not. See
 `HANDOFF.md` §4a (same-team, transfer-in-place) vs §4b (arm's-length sale).
 
 ## Sandbox constraint (how to verify prod)
