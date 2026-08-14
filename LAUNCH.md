@@ -87,8 +87,32 @@ This is the long-deferred item; it is Kyle's project settings now.
 
 ### Reviews — import them
 
-They're real, they're yours, and they feed the product pages. Map each to a
-product id and insert into `reviews` with the approved flag set.
+Use **`scripts/import-reviews.mjs`**. It reads a CSV and emits SQL to paste into
+the Supabase SQL editor:
+
+```
+node scripts/import-reviews.mjs old-reviews.csv > reviews.sql
+```
+
+Required columns (header row, any order/case): `product`, `name`, `rating`,
+`comment`. Optional: `date`, `email`, `verified`. Extra columns are ignored, so
+an unmodified export works if it carries those names.
+
+`product` accepts a product id (`orange-50`), the full catalogue name, or a
+flavour (`Orange`). It resolves only on an exact match or **exactly one** partial
+match — anything ambiguous is rejected and listed for hand-mapping rather than
+guessed. A wrong guess attaches a real review to the wrong product and then
+publishes it as `aggregateRating`, which is the expensive kind of wrong.
+
+The generated SQL is **idempotent** on `(product_id, name, comment)`. `reviews`
+has no unique constraint, so without that a second paste would silently double
+every review — visible on the product page and in the aggregate. It runs in a
+transaction and prints per-product counts and average rating before `commit`;
+read those and roll back instead if they look wrong.
+
+It writes rows directly rather than going through `/admin`, on purpose:
+approving a review in the panel awards loyalty points to the reviewer, and these
+were left on a different site by people who have no account here yet.
 
 ⚠️ Import only genuine reviews, matched to the product they were actually left
 for. Approved reviews feed `getReviewAggregate()`, which feeds the `aggregateRating`
