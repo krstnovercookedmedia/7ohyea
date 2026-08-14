@@ -20,8 +20,13 @@ function Stars({ value }: { value: number }) {
   return (
     <span style={{ display: 'inline-flex', gap: 2 }} aria-label={`${value} out of 5`}>
       {[1, 2, 3, 4, 5].map(i => (
+        // Outline for the empty state, matching the product page. A solid grey
+        // star reads as a *dark* rating rather than an absent one, and the two
+        // pages showed the same review differently.
         <svg key={i} width="13" height="13" viewBox="0 0 24 24"
-          fill={i <= value ? 'var(--forest)' : 'var(--line)'} aria-hidden>
+          fill={i <= value ? 'var(--amber)' : 'none'}
+          stroke={i <= value ? 'var(--amber)' : 'var(--ink-4)'}
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
         </svg>
       ))}
@@ -31,6 +36,9 @@ function Stars({ value }: { value: number }) {
 
 export default function ReviewsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
+  // Same shape and same zero-fallback rule as the product page: a failed read
+  // must promise nothing rather than a wrong number.
+  const [loyalty, setLoyalty] = useState({ on: false, reviewPoints: 0, redeemRate: 0.5 });
 
   useEffect(() => {
     fetch('/api/reviews?all=true')
@@ -38,6 +46,34 @@ export default function ReviewsPage() {
       .then(d => setRows(Array.isArray(d.reviews) ? d.reviews : []))
       .catch(() => setRows([]));
   }, []);
+
+  useEffect(() => {
+    fetch('/api/loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(r => r.json())
+      .then(d => setLoyalty({
+        on: !!d?.enabled,
+        reviewPoints: d?.reviewPoints || 0,
+        redeemRate: d?.redeemRate || 0.5,
+      }))
+      .catch(() => {});
+  }, []);
+
+  // One definition, used by both the empty state and the populated one — the
+  // reward doesn't change with whether anyone has reviewed yet.
+  const rewardNote = loyalty.on && loyalty.reviewPoints > 0 ? (
+    <p style={{
+      fontSize: 13.5, lineHeight: 1.6, color: 'var(--ink-2)', maxWidth: 620,
+      padding: '11px 15px', background: 'var(--sage-tint)',
+      border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', marginBottom: 30,
+    }}>
+      <strong style={{ color: 'var(--forest)' }}>
+        Every approved review earns {loyalty.reviewPoints} loyalty point{loyalty.reviewPoints === 1 ? '' : 's'}
+        {loyalty.redeemRate > 0 && ` ($${(loyalty.reviewPoints * loyalty.redeemRate).toFixed(2)} off)`}
+      </strong>{' '}
+      on the account matching your email. Leave one from any{' '}
+      <Link href="/shop" style={{ color: 'var(--forest)', fontWeight: 600 }}>product page</Link>.
+    </p>
+  ) : null;
 
   const name = (id: string) => PRODUCTS.find(p => p.id === id)?.name ?? null;
 
@@ -66,6 +102,10 @@ export default function ReviewsPage() {
         </p>
       )}
 
+      {rows !== null && count === 0 && rewardNote && (
+        <div style={{ marginTop: 26 }}>{rewardNote}</div>
+      )}
+
       {rows !== null && count > 0 && (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 34 }}>
@@ -75,6 +115,8 @@ export default function ReviewsPage() {
               from {count} published review{count === 1 ? '' : 's'}
             </span>
           </div>
+
+          {rewardNote}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {rows.map(r => (

@@ -739,6 +739,12 @@ from it at 900 dpi and cut to transparency.
   changing it in /admin changes the promise on the page. Verified across four
   config states by stubbing the endpoint (the sandbox has no DB credentials, so
   the note is correctly hidden there).
+- **`/reviews` carries the same reward line**, in both the populated and the
+  empty state, from the same `/api/loyalty` field. Its `Stars` is a separate
+  component from the product page's and rendered empty stars as *solid grey*
+  rather than outlines, so the same review looked different on the two pages —
+  now aligned. ⚠️ The two `Stars` are still duplicated; if one changes, change
+  both.
 - **It is a readout, not a control** (changed 2026-08-14). It was a `<button>` in
   a bordered pill that switched to the Reviews tab, and it read as "leave a
   review" — a different action, which belongs in that tab. Now a plain `<div>`
