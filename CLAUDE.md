@@ -583,6 +583,52 @@ from it at 900 dpi and cut to transparency.
   **green and orange** palette. Now near-black with the hero's red radial, the
   dark lockup, and type set in the real fonts (Hanken Grotesk + Space Mono).
 
+## Pack quantities and pack pricing
+- Tiers are **1 / 3 / 5 / 10 / 20 / 30 / 50 / 100 / 200**, matching the old Wix
+  dropdown so a returning customer finds the size they used to buy. Was
+  1/10/30/60.
+- **No bulk discount** (decided 2026-08-14): `off` is 0 on every tier, so price
+  is a straight per-tablet multiplier. The field is kept rather than deleted —
+  reintroducing a discount is then one number, and `packPrice()` is the
+  server-authoritative price path, not somewhere to restructure for tidiness.
+- 🔴 **`packPrice()` used to undercharge for any pack size not in the list.** It
+  fell back to `PACK_TIERS[0]` and priced by *that tier's* qty (1), while
+  `unitsFor()` still reserved and shipped `qty × pack`. `pack` is bounded only by
+  the order schema (`1–1000`) and is **never checked against `PACK_TIERS`**, so
+  `{ qty: 1, pack: 999 }` bought 999 tablets for the price of one — $9 of Orange
+  for $8,991 of product. Server-authoritative pricing doesn't help when the
+  *multiplier* is the unvalidated part. Now an unknown quantity is charged full
+  price for the quantity asked for, which can never undercharge and stays correct
+  if a discount returns (an unoffered size simply gets none). Covered by
+  `money.test.ts` ("never charges less than the per-unit price for the units
+  shipped") and `checkout.test.ts`.
+- The tier grid is `minmax(76px, 1fr)`, not 62px: nine tiers, and the largest
+  total is four figures ($2800.00 for 200 × Spearmint). Tile text is `nowrap`, so
+  a narrower track overflows instead of wrapping. Verified at 390×844 — 9 tiles,
+  3 rows, nothing clipped.
+
+## Saved products (favourites)
+- `src/lib/favorites.ts`, a persisted zustand store of **product ids only**.
+  Device-local by choice (2026-08-14): favouriting must work for a browsing
+  guest, and gating it behind a login turns a one-tap action into a signup flow
+  at the moment someone is still deciding. Upgrade path if it's ever wanted is to
+  sync the array on login and merge — which is why it stays a plain `string[]`.
+- **Ids, never product objects.** A snapshot of price/name/image taken when
+  someone tapped a heart goes stale silently; the catalogue is the source of
+  truth and this is a set of pointers into it. `/favorites` drops ids that no
+  longer resolve rather than rendering a gap, since a product can be retired
+  after it was saved.
+- `useIsFavorite`/`useHydrated` carry the mount flag. Persisted state doesn't
+  exist during SSR or on first client render, so reading `ids` directly paints an
+  empty heart then a filled one and React logs a hydration mismatch. `/favorites`
+  renders nothing until hydrated, or the empty state flashes for everyone.
+- **The heart sits outside the card's `<Link>`**, not inside it: a `<button>`
+  nested in an `<a>` is invalid HTML and browsers recover inconsistently — a tap
+  can fire both the save and the navigation. It also calls `preventDefault()` and
+  `stopPropagation()`.
+- 36px hit area (icon is 18px) because it floats over a tappable card; smaller
+  and missed taps land on the product link instead.
+
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
   white border in the file. Sizes vary by photo (828×465 … 828×828); that's
@@ -1157,3 +1203,13 @@ Supabase project settings, not the owner's.
 ## Attribution
 End commit messages with the Co-Authored-By trailer. Don't put internal model
 identifiers in commits/PRs. Be frugal with GitHub comments.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

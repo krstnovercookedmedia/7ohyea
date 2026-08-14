@@ -10,6 +10,7 @@ import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
+import FavoriteButton from '@/components/FavoriteButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 const MAX_QTY = 20;
@@ -325,7 +326,11 @@ export default function ProductPage() {
               {hasPacks && (
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Choose your pack</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(62px, 1fr))', gap: 6 }}>
+                  {/* 76px, not 62px: nine tiers now, and the largest total is
+                      four figures ($2800.00 for 200 x Spearmint). The tile text
+                      is `nowrap`, so a narrower track overflows rather than
+                      wrapping — invisible until the priciest product. */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(76px, 1fr))', gap: 6 }}>
                     {PACK_TIERS.map(t => {
                       const total = packPrice(p.price, t.qty);
                       const per = total / t.qty;
@@ -385,6 +390,11 @@ export default function ProductPage() {
                   Buy it now, checkout →
                 </button>
               )}
+              {/* Offered for out-of-stock products too — saving is the only
+                  useful action left on the page when there's nothing to buy. */}
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+                <FavoriteButton id={p.id} name={p.name} variant="inline" />
+              </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 Discreet packaging · ships in 1 business day · age verified at delivery

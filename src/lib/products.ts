@@ -305,11 +305,24 @@ export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'le
 // client-forged amount.
 export interface PackTier { qty: number; label: string; off: number; }
 
+// Quantities match the old site's dropdown (1/3/5/10/20/30/50/100/200) so a
+// returning customer finds the size they used to buy.
+//
+// `off` is 0 on every tier: pricing is a straight per-tablet multiplier, decided
+// 2026-08-14. The field stays rather than being deleted so a bulk discount can
+// be reintroduced by editing one number — and because packPrice() is the
+// server-authoritative price path, which is not somewhere to be restructuring
+// for tidiness.
 export const PACK_TIERS: PackTier[] = [
-  { qty: 1,  label: 'Single',  off: 0 },
-  { qty: 10, label: '10-pack', off: 0.07 },
-  { qty: 30, label: '30-pack', off: 0.17 },
-  { qty: 60, label: '60-pack', off: 0.22 },
+  { qty: 1,   label: 'Single',   off: 0 },
+  { qty: 3,   label: '3-pack',   off: 0 },
+  { qty: 5,   label: '5-pack',   off: 0 },
+  { qty: 10,  label: '10-pack',  off: 0 },
+  { qty: 20,  label: '20-pack',  off: 0 },
+  { qty: 30,  label: '30-pack',  off: 0 },
+  { qty: 50,  label: '50-pack',  off: 0 },
+  { qty: 100, label: '100-pack', off: 0 },
+  { qty: 200, label: '200-pack', off: 0 },
 ];
 
 // Which products offer packs (tablets). Powders are sold per gram — no packs.
@@ -317,10 +330,27 @@ export function productSupportsPacks(p: Product): boolean {
   return p.cat === 'tab7oh';
 }
 
-// Total price (to the cent) for one pack of `tierQty` units at per-unit `base`.
+/**
+ * Total price (to the cent) for one pack of `tierQty` units at per-unit `base`.
+ *
+ * An unknown quantity is charged at **full price for the quantity asked for**,
+ * not at the single-unit tier.
+ *
+ * This used to fall back to `PACK_TIERS[0]` and price by *that tier's* qty,
+ * which meant any pack size not in the list was billed as one unit while
+ * `unitsFor()` still reserved and shipped `qty × pack`. `pack` is only bounded
+ * by the order schema (1–1000), never checked against the tier list, so
+ * `{ qty: 1, pack: 999 }` was 999 tablets for the price of one. Server-side
+ * pricing doesn't help when it's the multiplier that's unvalidated.
+ *
+ * Falling back to the quantity requested is safe in both directions: it can
+ * never undercharge, and it stays correct if a bulk discount is reintroduced —
+ * a quantity that isn't an offered tier simply doesn't get a discount.
+ */
 export function packPrice(base: number, tierQty: number): number {
-  const tier = PACK_TIERS.find(t => t.qty === tierQty) ?? PACK_TIERS[0];
-  return Math.round(base * tier.qty * (1 - tier.off) * 100) / 100;
+  const qty = Math.max(1, Math.floor(Number(tierQty) || 1));
+  const tier = PACK_TIERS.find(t => t.qty === qty);
+  return Math.round(base * qty * (1 - (tier?.off ?? 0)) * 100) / 100;
 }
 
 export function packTierLabel(tierQty: number): string {

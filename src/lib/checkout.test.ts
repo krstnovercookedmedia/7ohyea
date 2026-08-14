@@ -88,11 +88,23 @@ describe('priceOrder', () => {
     expect(r.quote.total).toBe(20.16);
   });
 
-  it('applies bulk pack pricing rather than unit price x quantity', async () => {
+  it('charges for every unit in a pack, not one unit at the pack label', async () => {
+    // Pricing is a straight per-tablet multiplier, so a 10-pack is 10 x $6.
+    // The assertion that matters is the lower bound: this line previously came
+    // out at $6 for ten tablets, because an unrecognised pack size fell back to
+    // the single-unit tier while the order still shipped qty x pack.
     const r = await priceOrder(fakeSb(), { items: [{ id: 'tab-a', qty: 1, pack: 10 }], address: BC }, CATALOG);
     if (!r.ok) throw new Error('expected ok');
-    expect(r.quote.subtotal).toBe(55.8);         // 10 x $6 less the 7% tier
-    expect(r.quote.subtotal).toBeLessThan(60);
+    expect(r.quote.subtotal).toBe(60);
+  });
+
+  it('charges for a pack size that is not an offered tier', async () => {
+    // `pack` is bounded only by the order schema (1-1000) and never checked
+    // against PACK_TIERS, so a hand-crafted request can name any size. It must
+    // be billed for what it ships.
+    const r = await priceOrder(fakeSb(), { items: [{ id: 'tab-a', qty: 1, pack: 999 }], address: BC }, CATALOG);
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.quote.subtotal).toBe(5994);         // 999 x $6, not $6
   });
 
   it('sums multiple lines including different pack sizes', async () => {
@@ -101,7 +113,7 @@ describe('priceOrder', () => {
       address: BC,
     }, CATALOG);
     if (!r.ok) throw new Error('expected ok');
-    expect(r.quote.subtotal).toBe(12 + 27.9);    // 2x$6, then 10x$3 less 7%
+    expect(r.quote.subtotal).toBe(12 + 30);      // 2x$6, then 10x$3
   });
 
   it('rejects an unknown product instead of silently pricing it at zero', async () => {

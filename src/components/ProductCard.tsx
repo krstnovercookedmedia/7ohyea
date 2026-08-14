@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useState } from 'react';
 import { useCart } from '@/lib/cart';
+import FavoriteButton from './FavoriteButton';
 import type { Product } from '@/lib/products';
 
 interface ProductCardProps {
@@ -65,7 +66,13 @@ export default function ProductCard({ p, href }: ProductCardProps) {
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
+        // Containing block for the save button, which floats over the image.
+        position: 'relative',
       }}>
+        {/* Sits outside the image Link on purpose: nesting a button inside an
+            anchor is invalid HTML, and browsers recover from it inconsistently
+            — a tap can fire both the save and the navigation. */}
+        <FavoriteButton id={p.id} name={p.name} />
         {/* Product image — its own link, since the card as a whole no longer is.
             aria-hidden + tabIndex -1: the title link right below points to the
             same place, and two adjacent links to one product make a screen reader

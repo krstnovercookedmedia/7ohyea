@@ -1114,3 +1114,42 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+
+/* ── Save / favourite ─────────────────────────────────────────────────────── */
+/* Two variants of one control: `card` floats over a product tile, `inline` sits
+   in a row of buttons on the product page. */
+.fav-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; color: var(--ink-3); background: none; border: none;
+  transition: color .15s, background .15s, transform .1s;
+  -webkit-tap-highlight-color: transparent;
+}
+.fav-btn[aria-pressed='true'] { color: var(--warn); }
+.fav-btn:active { transform: scale(.9); }
+
+.fav-btn-card {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  /* 36px, not the icon's 18px: this floats over a tappable card, and a target
+     smaller than ~36px means missed taps land on the product link instead. */
+  width: 36px; height: 36px; border-radius: 99px;
+  background: rgba(255, 255, 255, .82);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+}
+.fav-btn-card:hover { background: #fff; }
+
+.fav-btn-inline {
+  padding: 10px 14px; border-radius: var(--r); border: 1px solid var(--line);
+  background: var(--card); font-size: 13.5px; font-weight: 600;
+}
+.fav-btn-inline:hover { border-color: var(--ink-4); }
+.fav-btn-inline[aria-pressed='true'] { border-color: var(--warn); }
+
+/* The default focus ring disappears against the card tint and the photo behind
+   the floating variant, same reason the admin nav sets its own. */
+.fav-btn:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fav-btn { transition: none; }
+  .fav-btn:active { transform: none; }
+}

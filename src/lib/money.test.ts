@@ -14,23 +14,47 @@ describe('packPrice', () => {
     expect(packPrice(6, 1)).toBe(6);
   });
 
-  it('applies each tier discount to the whole pack', () => {
-    expect(packPrice(6, 10)).toBe(55.8);    // 60 less 7%
-    expect(packPrice(6, 30)).toBe(149.4);   // 180 less 17%
-    expect(packPrice(6, 60)).toBe(280.8);   // 360 less 22%
+  it('multiplies by the pack size on every configured tier', () => {
+    // Pricing is a straight per-tablet multiplier (decided 2026-08-14); `off` is
+    // 0 on every tier. Asserted per tier rather than trusting the list, so
+    // reintroducing a discount can't slip through unnoticed.
+    for (const t of PACK_TIERS) {
+      expect(packPrice(6, t.qty), `${t.qty}-pack`).toBe(Math.round(6 * t.qty * (1 - t.off) * 100) / 100);
+    }
+    expect(packPrice(6, 10)).toBe(60);
+    expect(packPrice(6, 200)).toBe(1200);
   });
 
   it('rounds to whole cents rather than leaving float dust', () => {
-    // 3.50 x 30 x 0.83 = 87.149999... — must not reach a customer as that.
-    const p = packPrice(3.5, 30);
-    expect(p).toBe(87.15);
+    // A per-unit price with a fractional cent must not reach a customer as
+    // 87.14999999999999.
+    const p = packPrice(3.505, 30);
     expect(Number.isInteger(Math.round(p * 100))).toBe(true);
+    expect(p).toBe(105.15);
   });
 
-  it('falls back to the single-unit tier for an unknown quantity', () => {
-    // A tampered or stale pack value must not silently mean "free" or NaN.
-    expect(packPrice(6, 999)).toBe(6);
+  it('charges for the quantity asked for when it is not a configured tier', () => {
+    // The bug this replaces: an unknown pack fell back to PACK_TIERS[0] and was
+    // priced as ONE unit, while unitsFor() still shipped qty x pack. `pack` is
+    // bounded only by the order schema (1-1000) and never checked against this
+    // list, so { qty: 1, pack: 999 } was 999 tablets for the price of one.
+    expect(packPrice(9, 999)).toBe(8991);
+    expect(packPrice(9, 60)).toBe(540);
+    expect(packPrice(9, 7)).toBe(63);
+  });
+
+  it('never charges less than the per-unit price for the units shipped', () => {
+    // The invariant that matters: whatever pack value arrives, the customer is
+    // billed for every unit unitsFor() will reserve and ship.
+    for (const pack of [1, 2, 3, 7, 60, 99, 200, 999, 1000]) {
+      expect(packPrice(9, pack), `pack=${pack}`).toBeGreaterThanOrEqual(9 * pack - 0.01);
+    }
+  });
+
+  it('treats a junk pack value as a single unit rather than free or NaN', () => {
     expect(packPrice(6, 0)).toBe(6);
+    expect(packPrice(6, -5)).toBe(6);
+    expect(packPrice(6, NaN)).toBe(6);
   });
 
   it('never returns a discount above the steepest configured tier', () => {
@@ -39,6 +63,10 @@ describe('packPrice', () => {
       const perUnit = packPrice(10, t.qty) / t.qty;
       expect(perUnit).toBeGreaterThanOrEqual(10 * (1 - steepest) - 0.001);
     }
+  });
+
+  it('offers the quantities the old site did, so returning buyers find their size', () => {
+    expect(PACK_TIERS.map(t => t.qty)).toEqual([1, 3, 5, 10, 20, 30, 50, 100, 200]);
   });
 
   it('labels tiers, falling back for unknown quantities', () => {
