@@ -6,14 +6,18 @@ import type { Metadata } from 'next';
 // Without this, /shop inherited the site-wide default title, so the shop and the
 // homepage were indistinguishable in search results and in a shared link.
 export const metadata: Metadata = {
-  title: 'Shop 7OH Tablets & Mitragynine Powder',
+  // "Mitragynine Powder" was in here until the powders were discontinued. The
+  // live catalogue is 13 products and every one is a pressed tablet, so the old
+  // title advertised a line that no longer exists — and sent anyone searching for
+  // powder to a page that has none.
+  title: 'Shop 7OH & Mitragynine Tablets',
   description:
-    'Browse lab-tested 7-hydroxymitragynine tablets in 15 mg, 30 mg and 50 mg, full-spectrum blends, and 95% mitragynine powder. Independent COA with every batch. Ships across Canada from British Columbia.',
+    'Lab-tested 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, plus a full-spectrum blend and 100 mg mitragynine. Independent COA with every batch.',
   alternates: { canonical: '/shop' },
   openGraph: {
-    title: 'Shop 7OH Tablets & Mitragynine Powder — 7OHYEA',
+    title: 'Shop 7OH & Mitragynine Tablets — 7OHYEA',
     description:
-      'Lab-tested 7OH tablets in calibrated strengths, full-spectrum blends and mitragynine powder. Independent COA with every batch.',
+      'Lab-tested 7OH tablets in calibrated strengths, plus a full-spectrum blend and mitragynine. Independent COA with every batch.',
     url: '/shop',
     type: 'website',
   },
