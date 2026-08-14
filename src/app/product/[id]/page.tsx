@@ -88,7 +88,7 @@ export default function ProductPage() {
   const [imgError, setImgError] = useState(false);
   const [activeThumb, setActiveThumb] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
-  const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number }>({ on: false, earnRate: 1 });
+  const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number; reviewPoints: number; redeemRate: number }>({ on: false, earnRate: 0, reviewPoints: 0, redeemRate: 0.5 });
   const addItem = useCart(s => s.addItem);
   const router = useRouter();
 
@@ -136,7 +136,14 @@ export default function ProductPage() {
   // Is the loyalty program on? (Controls whether we show the "earn points" note.)
   useEffect(() => {
     fetch('/api/loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(r => r.json()).then(d => setLoyalty({ on: !!d?.enabled, earnRate: d?.earnRate || 1 })).catch(() => {});
+      .then(r => r.json()).then(d => setLoyalty({
+        on: !!d?.enabled,
+        // Fall back to 0, never to a guess: every surface reading these is gated
+        // on > 0, so a missing field promises nothing instead of a wrong number.
+        earnRate: d?.earnRate || 0,
+        reviewPoints: d?.reviewPoints || 0,
+        redeemRate: d?.redeemRate || 0.5,
+      })).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -618,7 +625,29 @@ export default function ProductPage() {
                 )}
 
                 <div style={{ borderTop: '1px solid var(--line)', paddingTop: 22 }}>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Leave a review</h3>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Leave a review</h3>
+                  {/* What a review is worth, from the live config rather than a
+                      hardcoded number. All three conditions below are real, and
+                      stating fewer would make it a half-truth: points land on
+                      APPROVAL (awardReviewPoints runs from the admin approve
+                      action, not on submit), they go to the ACCOUNT matching the
+                      review's email (loyalty is account-holders only, so a guest
+                      review earns nothing), and the line hides entirely when
+                      loyalty is off or the reward is zero. */}
+                  {loyalty.on && loyalty.reviewPoints > 0 && (
+                    <p style={{
+                      fontSize: 13, color: 'var(--ink-2)', marginBottom: 16, lineHeight: 1.6,
+                      padding: '10px 14px', background: 'var(--sage-tint)',
+                      border: '1px solid var(--line)', borderRadius: 'var(--r-sm)',
+                    }}>
+                      <strong style={{ color: 'var(--forest)' }}>
+                        Earn {loyalty.reviewPoints} loyalty point{loyalty.reviewPoints === 1 ? '' : 's'}
+                        {loyalty.redeemRate > 0 && ` ($${(loyalty.reviewPoints * loyalty.redeemRate).toFixed(2)} off)`}
+                      </strong>{' '}
+                      once your review is approved. Points go to the account matching your email, so{' '}
+                      <Link href="/account" style={{ color: 'var(--forest)', textDecoration: 'underline' }}>sign in or create an account</Link> first.
+                    </p>
+                  )}
                   {reviewDone ? (
                     <div style={{ padding: '16px 18px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)', fontSize: 14, color: 'var(--forest-deep)' }}>
                       Thanks for your feedback! Your review is pending approval and will appear shortly.

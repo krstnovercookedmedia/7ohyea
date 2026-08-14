@@ -728,6 +728,17 @@ from it at 900 dpi and cut to transparency.
   rule as `aggregateRating` in the JSON-LD.
 - There is **one** rating display, not two. It used to sit beside the title; it
   moved under the image rather than being duplicated there.
+- **The review form states the reward** (added 2026-08-14): "Earn N loyalty
+  point(s) ($X off) once your review is approved." Three conditions are spelled
+  out because all three are real and stating fewer would be a half-truth —
+  points land on **approval** (`awardReviewPoints` runs from the admin approve
+  action, not on submit), they go to the **account matching the review's email**
+  (loyalty is account-holders only, so a guest review earns nothing), and the
+  line hides entirely when loyalty is off or the reward is 0.
+  The number comes from `reviewPoints` on `/api/loyalty`, **not hardcoded**, so
+  changing it in /admin changes the promise on the page. Verified across four
+  config states by stubbing the endpoint (the sandbox has no DB credentials, so
+  the note is correctly hidden there).
 - **It is a readout, not a control** (changed 2026-08-14). It was a `<button>` in
   a bordered pill that switched to the Reviews tab, and it read as "leave a
   review" — a different action, which belongs in that tab. Now a plain `<div>`

@@ -25,6 +25,10 @@ export async function POST(req: NextRequest) {
       enabled: cfg.enabled,
       redeemRate: cfg.redeemRate,
       earnRate: cfg.earnRate,
+      // The product page's review form tells the customer what a review is
+      // worth, so it reads the number from config rather than hardcoding it —
+      // changing it in /admin changes the promise on the page.
+      reviewPoints: cfg.reviewPoints,
       minRedeem: cfg.minRedeem,
       maxRedeemPct: cfg.maxRedeemPct,
       signedIn: !!userId,
@@ -60,6 +64,10 @@ export async function POST(req: NextRequest) {
       history: history ?? [],
     });
   } catch {
-    return NextResponse.json({ enabled: false, redeemRate: 0.05, earnRate: 1, minRedeem: 0, maxRedeemPct: 100, signedIn: false, balance: 0 });
+    // enabled:false hides every loyalty surface, so these are never displayed —
+    // but 0.05 and 1 are neither the current rates nor any past ones, and a
+    // stale fallback is exactly how the cart came to promise ten times the real
+    // earn rate. Kept in step with src/lib/loyalty.ts.
+    return NextResponse.json({ enabled: false, redeemRate: 0.5, earnRate: 0.02, reviewPoints: 0, minRedeem: 0, maxRedeemPct: 100, signedIn: false, balance: 0 });
   }
 }
