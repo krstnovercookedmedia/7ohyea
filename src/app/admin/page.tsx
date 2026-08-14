@@ -2287,9 +2287,11 @@ function ShippingSection() {
         ...raw,
         missingFrom: raw.missingFrom ?? [],
         carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null, ...raw.carrierAccounts },
+        allowlist: { raw: '', entries: [], ...raw.allowlist },
         test: {
           attempted: false, httpStatus: null, rateCount: 0,
-          carriers: [], currencies: [], messages: [], error: null, ...raw.test,
+          carriers: [], offered: [], blocked: [], currencies: [],
+          messages: [], error: null, warning: null, ...raw.test,
         },
       } as ShippingDiagnosis);
     } catch {
@@ -2300,6 +2302,10 @@ function ShippingSection() {
   };
 
   const live = !!d && !d.test.error && d.test.rateCount > 0;
+  // Rates working and a warning are not mutually exclusive, and the warning is
+  // the more expensive of the two to miss — so it colours the banner even when
+  // the rates themselves are fine.
+  const warn = !!d && !!d.test.warning;
 
   return (
     <div>
@@ -2318,9 +2324,11 @@ function ShippingSection() {
 
       {d && (
         <>
-          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live ? 'var(--forest)' : 'var(--warn)'}` }}>
+          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live && !warn ? 'var(--forest)' : 'var(--warn)'}` }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
-              {live ? 'Live rates are working' : 'Live rates are NOT working'}
+              {!live ? 'Live rates are NOT working'
+                : warn ? 'Live rates are working, but the wrong carriers are offered'
+                : 'Live rates are working'}
             </div>
             <div style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.6 }}>
               {live
@@ -2329,6 +2337,11 @@ function ShippingSection() {
                     ? 'No SHIPPO_API_KEY is set, so the flat rate is used.'
                     : `Origin address incomplete — missing: ${d.missingFrom.join(', ')}.`))}
             </div>
+            {d.test.warning && (
+              <div style={{ fontSize: 13, color: 'var(--warn)', lineHeight: 1.6, marginTop: 8 }}>
+                {d.test.warning}
+              </div>
+            )}
           </div>
 
           <div className="card" style={{ padding: '10px 22px 18px', marginBottom: 16 }}>
@@ -2340,6 +2353,14 @@ function ShippingSection() {
               </p>
             )}
             <ShipRow label="Store currency" value={d.storeCurrency} />
+            {/* The setting that decides what the customer sees. It was missing
+                from this panel, which is why an empty allow-list was invisible
+                here while UPS was being offered at checkout. */}
+            <ShipRow
+              label="Carriers offered"
+              value={d.allowlist.raw || 'SHIP_CARRIERS not set — every carrier Shippo quotes is offered'}
+              bad={!d.allowlist.entries.length}
+            />
             <ShipRow label="Ships from" value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`} bad={d.missingFrom.length > 0} />
             <ShipRow label="Origin phone" value={d.from.phone || 'not set — some carriers require one to buy a label'} bad={!d.from.phone} />
             {d.missingFrom.length > 0 && (
@@ -2394,6 +2415,16 @@ function ShippingSection() {
                 <ShipRow label="HTTP status" value={String(d.test.httpStatus ?? '—')} bad={!okStatus(d.test.httpStatus)} />
                 <ShipRow label="Rates returned" value={String(d.test.rateCount)} bad={d.test.rateCount === 0} />
                 <ShipRow label="Carriers" value={d.test.carriers.length ? d.test.carriers.join(', ') : 'none'} bad={!d.test.carriers.length} />
+                {/* Quoted ≠ offered. Showing only the first hid the allow-list
+                    doing nothing. */}
+                <ShipRow
+                  label="Shown at checkout"
+                  value={d.test.offered.length ? d.test.offered.join(', ') : 'none — every quoted carrier is excluded'}
+                  bad={!d.test.offered.length}
+                />
+                {d.test.blocked.length > 0 && (
+                  <ShipRow label="Excluded by SHIP_CARRIERS" value={d.test.blocked.join(', ')} />
+                )}
                 <ShipRow label="Currencies" value={d.test.currencies.length ? d.test.currencies.join(', ') : 'none'} bad={d.test.currencies.length > 0 && !d.test.currencies.includes(d.storeCurrency)} />
                 {d.test.messages.length > 0 && (
                   <div style={{ marginTop: 12 }}>

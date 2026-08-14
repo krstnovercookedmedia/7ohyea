@@ -628,9 +628,29 @@ export interface ShippingDiagnosis {
     checked: boolean;
     total: number;
     active: number;
-    /** e.g. ["Canada Post (active)", "UPS (inactive)"] */
+    /**
+     * One entry per carrier, **grouped**, e.g. ["canada_post (active)",
+     * "ups (1 of 5 active)"]. Grouped rather than one row per account because
+     * Shippo returns an account per carrier *contract*, so a raw list shows
+     * `ups` five times with different states. Reading that list top-to-bottom
+     * and stopping at the first `ups (inactive)` gives the wrong answer.
+     */
     list: string[];
     error: string | null;
+  };
+  /**
+   * SHIP_CARRIERS, which decides what the customer is actually offered.
+   *
+   * Absent from this report until 2026-08-14, and its absence is what let the
+   * check say "live rates are working" while checkout offered UPS — a carrier
+   * whose labels this account cannot buy. Everything else here describes what
+   * Shippo returns; this is the only field that describes what we then do with
+   * it.
+   */
+  allowlist: {
+    /** The raw env value, so a typo is visible as typed. */
+    raw: string;
+    entries: string[];
   };
   test: {
     attempted: boolean;
@@ -638,11 +658,22 @@ export interface ShippingDiagnosis {
     rateCount: number;
     /** Carriers Shippo offered, e.g. ["Canada Post", "UPS"]. */
     carriers: string[];
+    /** Of those, the ones that survive SHIP_CARRIERS — what a customer sees. */
+    offered: string[];
+    /** Quoted by Shippo but filtered out before checkout. */
+    blocked: string[];
     /** Currencies quoted — anything other than storeCurrency gets dropped. */
     currencies: string[];
     /** Shippo's own explanation when it returns no rates. */
     messages: string[];
     error: string | null;
+    /**
+     * Rates work, but the setup is unsafe — kept separate from `error` so the
+     * report can say "working, and here is the problem" rather than having to
+     * choose between the two. A misconfiguration that still returns rates is
+     * the dangerous case: nothing looks broken until a label purchase fails.
+     */
+    warning: string | null;
   };
 }
 
@@ -666,7 +697,11 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
       postal: a.postal, country: a.country, phone: a.phone || '',
     },
     carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null },
-    test: { attempted: false, httpStatus: null, rateCount: 0, carriers: [], currencies: [], messages: [], error: null },
+    allowlist: { raw: process.env.SHIP_CARRIERS || '', entries: allowedCarriers() },
+    test: {
+      attempted: false, httpStatus: null, rateCount: 0, carriers: [],
+      offered: [], blocked: [], currencies: [], messages: [], error: null, warning: null,
+    },
   };
 
   // Ask Shippo what's connected before quoting anything. A live key on its own
@@ -686,8 +721,25 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
         diagnosis.carrierAccounts.checked = true;
         diagnosis.carrierAccounts.total = rows.length;
         diagnosis.carrierAccounts.active = rows.filter(r => r.active === true).length;
-        diagnosis.carrierAccounts.list = rows.map(r =>
-          `${String(r.carrier || 'unknown')} (${r.active === true ? 'active' : 'inactive'})`);
+        // Group by carrier. Shippo returns one account per carrier *contract*,
+        // so a real account has `ups` five times — four inactive, one active.
+        // Listed flat, that reads as "UPS is inactive" while UPS is quoting,
+        // which is exactly the contradiction this line used to produce.
+        const byCarrier = new Map<string, { total: number; active: number }>();
+        for (const r of rows) {
+          const name = String(r.carrier || 'unknown');
+          const g = byCarrier.get(name) || { total: 0, active: 0 };
+          g.total++;
+          if (r.active === true) g.active++;
+          byCarrier.set(name, g);
+        }
+        diagnosis.carrierAccounts.list = [...byCarrier.entries()]
+          // Active first: the carriers that actually quote are the ones being
+          // looked for, and on this account they're outnumbered 9 to 1.
+          .sort((a, b) => (b[1].active > 0 ? 1 : 0) - (a[1].active > 0 ? 1 : 0) || a[0].localeCompare(b[0]))
+          .map(([name, g]) => g.total === 1
+            ? `${name} (${g.active ? 'active' : 'inactive'})`
+            : `${name} (${g.active} of ${g.total} active)`);
       }
     } catch (e) {
       diagnosis.carrierAccounts.error = `Could not reach Shippo: ${e instanceof Error ? e.message : 'unknown error'}`;
@@ -730,6 +782,14 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
     diagnosis.test.carriers = [...new Set(rates.map(r => String(r.provider || '')).filter(Boolean))];
     diagnosis.test.currencies = [...new Set(rates.map(r => String(r.currency || '').toUpperCase()).filter(Boolean))];
 
+    // Run the quoted carriers through the same filter getRates() applies, so
+    // this reports what the CUSTOMER is offered rather than what Shippo said.
+    // Reporting only the latter is how the check passed while checkout was
+    // offering an unbuyable carrier.
+    const allow = diagnosis.allowlist.entries;
+    diagnosis.test.offered = diagnosis.test.carriers.filter(c => carrierAllowed(c, allow));
+    diagnosis.test.blocked = diagnosis.test.carriers.filter(c => !carrierAllowed(c, allow));
+
     if (!rates.length) {
       // Prefer the carrier-account fact over the generic guess: if Shippo told us
       // there are none (or none active), that IS the answer, not a hypothesis.
@@ -756,6 +816,22 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
         `connected in test mode does not carry over to live.`;
     } else if (!diagnosis.test.currencies.includes(STORE_CURRENCY)) {
       diagnosis.test.error = `Shippo quoted in ${diagnosis.test.currencies.join(', ')} but the store charges ${STORE_CURRENCY}, so every rate is discarded. The Shippo account needs to be set up in ${STORE_CURRENCY}.`;
+    }
+
+    // A warning, not an error: the rates are real and checkout works. What's
+    // wrong is which carriers reach the customer. Separate branch rather than
+    // an `else if` — an empty allow-list is worth saying even alongside another
+    // problem, and it is the one that silently takes money for a label that
+    // can't be bought.
+    if (rates.length && !diagnosis.allowlist.entries.length && diagnosis.keyKind === 'live') {
+      diagnosis.test.warning =
+        `SHIP_CARRIERS is not set, so all ${diagnosis.test.carriers.length} quoted ` +
+        `carrier(s) are offered at checkout: ${diagnosis.test.carriers.join(', ')}. ` +
+        `Quoting and label-buying are separate permissions in Shippo — a carrier ` +
+        `can quote a price the customer pays and then refuse the label ` +
+        `("the UPS account is not yet registered"), leaving the order stuck with ` +
+        `the money taken. Set SHIP_CARRIERS to the carriers you have actually ` +
+        `bought a label from, then redeploy.`;
     }
   } catch (e) {
     diagnosis.test.error = `Could not reach Shippo: ${e instanceof Error ? e.message : 'unknown error'}`;

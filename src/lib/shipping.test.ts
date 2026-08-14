@@ -11,6 +11,11 @@ import {
 const ENV_KEYS = [
   'SHIPPO_API_KEY', 'SHIP_FROM_STREET', 'SHIP_FROM_CITY', 'SHIP_FROM_PROVINCE',
   'SHIP_FROM_POSTAL', 'SHIP_FROM_COUNTRY', 'STORE_CURRENCY',
+  // SHIP_CARRIERS belongs here for the same reason as the rest: a test that
+  // sets it would otherwise leak into every test after it, and since an unset
+  // allow-list means "allow everything", the leak would silently narrow later
+  // tests instead of failing them.
+  'SHIP_CARRIERS',
 ] as const;
 const saved: Record<string, string | undefined> = {};
 
@@ -261,6 +266,116 @@ describe('diagnoseShipping', () => {
     expect(body.address_from).toHaveProperty('state');
     expect(body.address_from).toHaveProperty('zip');
     expect(body.parcels).toHaveLength(1);
+  });
+
+  // The live failure this section exists for (2026-08-14): the check reported
+  // "live rates are working" — true — while checkout offered UPS at $15.35,
+  // which this Shippo account can quote but cannot buy a label from. The
+  // diagnostic described Shippo's response and never the allow-list applied to
+  // it, so the one setting that decides what a customer sees was invisible.
+  describe('SHIP_CARRIERS reporting', () => {
+    const BOTH = {
+      rates: [
+        { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
+        { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '19.05', servicelevel: { name: 'Expedited' } },
+      ],
+      messages: [],
+    };
+
+    it('warns when the allow-list is unset, even though the rates are fine', async () => {
+      process.env.SHIPPO_API_KEY = 'shippo_live_x';
+      goodOrigin();
+      stubShippo(201, BOTH);
+      const d = await diagnoseShipping();
+      // Rates genuinely work — this must not be reported as a failure.
+      expect(d.test.error).toBeNull();
+      expect(d.test.rateCount).toBe(2);
+      expect(d.test.warning).toMatch(/SHIP_CARRIERS is not set/);
+      expect(d.test.warning).toContain('UPS');
+      expect(d.allowlist.raw).toBe('');
+      expect(d.allowlist.entries).toEqual([]);
+    });
+
+    it('reports what checkout shows, not just what Shippo quoted', async () => {
+      process.env.SHIPPO_API_KEY = 'shippo_live_x';
+      process.env.SHIP_CARRIERS = 'Canada Post,Purolator';
+      goodOrigin();
+      stubShippo(201, BOTH);
+      const d = await diagnoseShipping();
+      expect(d.test.carriers.sort()).toEqual(['Canada Post', 'UPS']);
+      expect(d.test.offered).toEqual(['Canada Post']);
+      expect(d.test.blocked).toEqual(['UPS']);
+      // Configured correctly, so nothing to warn about.
+      expect(d.test.warning).toBeNull();
+    });
+
+    it('matches the allow-list the way getRates does, not by exact string', async () => {
+      // Shippo names carriers "Canada Post" in rates and "canada_post" in
+      // carrier accounts. If this report used a stricter comparison than
+      // getRates, it would show a carrier as excluded that checkout offers.
+      process.env.SHIPPO_API_KEY = 'shippo_live_x';
+      process.env.SHIP_CARRIERS = 'canada_post';
+      goodOrigin();
+      stubShippo(201, BOTH);
+      const d = await diagnoseShipping();
+      expect(d.test.offered).toEqual(['Canada Post']);
+    });
+
+    it('does not warn about the allow-list on a test key', async () => {
+      // The test-key message already says checkout discards these rates
+      // entirely. Adding "and the wrong carriers are offered" on top would send
+      // the owner to fix a setting that isn't yet reachable.
+      process.env.SHIPPO_API_KEY = 'shippo_test_x';
+      goodOrigin();
+      stubShippo(201, BOTH);
+      const d = await diagnoseShipping();
+      expect(d.test.warning).toBeNull();
+      expect(d.test.error).toMatch(/TEST token/);
+    });
+  });
+
+  describe('carrier account grouping', () => {
+    // A real account holds one Shippo carrier_account per carrier CONTRACT, so
+    // UPS legitimately appears five times with four inactive. Listed flat, the
+    // report read "ups (inactive)" while UPS was quoting at checkout.
+    const MANY = {
+      status: 200,
+      body: {
+        results: [
+          { carrier: 'ups', active: false }, { carrier: 'canada_post', active: true },
+          { carrier: 'fedex', active: false }, { carrier: 'ups', active: false },
+          { carrier: 'ups', active: true }, { carrier: 'ups', active: false },
+          { carrier: 'ups', active: false },
+        ],
+      },
+    };
+
+    it('groups duplicate carriers instead of contradicting itself', async () => {
+      process.env.SHIPPO_API_KEY = 'shippo_live_x';
+      goodOrigin();
+      stubShippo(201, { rates: [], messages: [] }, MANY);
+      const d = await diagnoseShipping();
+      expect(d.carrierAccounts.total).toBe(7);
+      expect(d.carrierAccounts.active).toBe(2);
+      expect(d.carrierAccounts.list).toContain('ups (1 of 5 active)');
+      expect(d.carrierAccounts.list).toContain('canada_post (active)');
+      expect(d.carrierAccounts.list).toContain('fedex (inactive)');
+      // The exact string that caused the confusion must not appear at all.
+      expect(d.carrierAccounts.list).not.toContain('ups (inactive)');
+      // One row per carrier, not per account.
+      expect(d.carrierAccounts.list).toHaveLength(3);
+    });
+
+    it('puts the carriers that actually quote first', async () => {
+      process.env.SHIPPO_API_KEY = 'shippo_live_x';
+      goodOrigin();
+      stubShippo(201, { rates: [], messages: [] }, MANY);
+      const d = await diagnoseShipping();
+      // On the live account the active ones are outnumbered 9:1, so burying
+      // them mid-list is how "2 active" and the list appear to disagree.
+      expect(d.carrierAccounts.list.slice(0, 2).sort())
+        .toEqual(['canada_post (active)', 'ups (1 of 5 active)']);
+    });
   });
 });
 
