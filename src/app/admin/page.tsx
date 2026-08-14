@@ -1452,7 +1452,26 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
         <div className="card" style={{ overflow: 'auto' }}>
           <div style={{ minWidth: 1280 }}>
             <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-              <span style={ORDER_TH}>Order</span><span style={ORDER_TH}>Date</span><span style={ORDER_TH}>Customer</span><span style={ORDER_TH_NUM}>Amount</span><span style={ORDER_TH_NUM}>Shipping</span><span style={ORDER_TH_NUM}>Tax</span><span style={ORDER_TH_NUM}>Total</span><span style={ORDER_TH}>Method</span><span style={ORDER_TH}>Source</span><span style={ORDER_TH}>Payment</span><span style={ORDER_TH}>Fulfilment</span><span style={ORDER_TH}>Actions</span>
+              {/* Sits in the Order column because that is where the row toggles
+                  are — the eye is already there. Replaces the heading rather than
+                  joining it: the column measures ~104px at the table's 1280px
+                  minimum, which fits one or the other, not both. Hidden when
+                  nothing is open, so it is never dead chrome. */}
+              <span style={ORDER_TH}>
+                {openOrders.size > 0 ? (
+                  <button
+                    onClick={() => setOpenOrders(new Set())}
+                    title={`Close ${openOrders.size} open order${openOrders.size === 1 ? '' : 's'}`}
+                    style={{
+                      font: 'inherit', letterSpacing: 'inherit', textTransform: 'none',
+                      color: 'var(--forest)', background: 'none', border: 0, padding: 0,
+                      cursor: 'pointer', whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Collapse all
+                  </button>
+                ) : 'Order'}
+              </span><span style={ORDER_TH}>Date</span><span style={ORDER_TH}>Customer</span><span style={ORDER_TH_NUM}>Amount</span><span style={ORDER_TH_NUM}>Shipping</span><span style={ORDER_TH_NUM}>Tax</span><span style={ORDER_TH_NUM}>Total</span><span style={ORDER_TH}>Method</span><span style={ORDER_TH}>Source</span><span style={ORDER_TH}>Payment</span><span style={ORDER_TH}>Fulfilment</span><span style={ORDER_TH}>Actions</span>
             </div>
             {sorted.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
