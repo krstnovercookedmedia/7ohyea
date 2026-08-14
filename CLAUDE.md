@@ -137,11 +137,29 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
 Account-holders only. All amounts are admin-configurable in `site_content`.
 **Current live config:**
 - `loyalty_enabled` = 1
-- `loyalty_earn_rate` = 0.1  → earn 1 point per $10 net product spend (excl. shipping/tax), on paid orders
+- `loyalty_earn_rate` = **0.02** → 1 point per $50 net product spend (excl. shipping/tax), on paid orders
 - `loyalty_redeem_rate` = 0.5 → each point = $0.50 off
+- **That is 1% back** (changed 2026-08-14; was 0.1 = **5%** back, which is high for
+  retail and was not a deliberate choice). The earn rate is the only lever on the
+  return, because points redeem at a fixed $0.50.
+  ⚠️ **`awardOrderPoints` floors the result, so an order under $50 of net product
+  spend earns nothing.** If that's too coarse, make points *smaller* rather than
+  earning more of them — `redeem_rate` 0.10 with `earn_rate` 0.10 is the same 1%
+  at ten times the resolution ($10 = 1 point = $0.10). That revalues every
+  balance, which is free while the ledger is empty and not free afterwards.
 - `loyalty_max_redeem_pct` = 50 → points cover ≤ 50% of an order
 - `loyalty_min_redeem` = 0
-- `loyalty_signup_bonus` = 10 ($5) · `loyalty_referral_points` = 20 ($10) · `loyalty_review_points` = 5 ($2.50)
+- `loyalty_signup_bonus` = 10 ($5) · `loyalty_referral_points` = 20 ($10) · `loyalty_review_points` = **1** ($0.50, was 5)
+- 🔴 **The migration seeds were stale and would have been dangerous on a replay.**
+  `2026_07_loyalty_points_v2.sql` inserts with `on conflict do nothing`, so its
+  values only ever applied on first run; everything since was changed through
+  /admin and never written back. It still names `earn_rate` **1** (a 50% return),
+  review **50** ($25), signup **100** ($50), referral **200** ($100). Replaying
+  the migrations onto a fresh project — the documented recovery path — would have
+  built a store giving away half its revenue, silently.
+  **`2026_08_loyalty_rates.sql` is now the authoritative statement of the live
+  config**: it `update`s rather than inserting, restates every value, and raises
+  if the rates aren't what it set. Keep it in step when a rate changes in /admin.
 - VIP tiers **disabled** (`loyalty_tier2_threshold` / `loyalty_tier3_threshold` = 0)
 
 Mechanics:

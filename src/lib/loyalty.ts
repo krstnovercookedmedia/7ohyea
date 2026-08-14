@@ -27,7 +27,11 @@ export interface LoyaltyConfig {
 // that disagrees with the live config would quietly price points differently
 // from what the site advertises.
 const DEFAULT_RATE = 0.5;   // $ per point when redeeming
-const DEFAULT_EARN = 0.1;   // points per $1 of net spend
+// 0.02 points per $1: at $0.50 a point that's 1% back ($50 spent = 1 point).
+// Was 0.1, which was 5%. Kept in step with 2026_08_loyalty_rates.sql — this
+// default is what a single missing site_content row falls back to, so a stale
+// value here prices points differently from what the site advertises.
+const DEFAULT_EARN = 0.02;  // points per $1 of net spend
 
 // Returned when site_content can't be read at all. Deliberately disabled rather
 // than "defaults": guessing rates would write ledger rows at the wrong value,

@@ -245,7 +245,16 @@ function LoyaltyCard() {
       {data.referralCode && (
         <div className="card" style={{ padding: '16px 24px', border: '1px solid var(--line)', borderTop: 'none', borderRadius: 0, boxShadow: 'none' }}>
           <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 8 }}>
-            Refer a friend. They use your code at checkout, you earn <strong style={{ color: 'var(--forest)' }}>{data.referralPoints ?? 200} points</strong> on their first order.
+            {/* No `?? 200` fallback. That literal was the original seed value and
+                the live setting is 20, so a response missing the field promised a
+                customer ten times the bonus they'd actually get. A number this
+                page states is a commitment — better to say it vaguely than
+                confidently wrong. */}
+            Refer a friend. They use your code at checkout, you earn{' '}
+            <strong style={{ color: 'var(--forest)' }}>
+              {data.referralPoints ? `${data.referralPoints} points` : 'bonus points'}
+            </strong>{' '}
+            on their first order.
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="mono" style={{ fontSize: 15, fontWeight: 700, color: 'var(--forest)', background: 'var(--sage-tint)', padding: '6px 12px', borderRadius: 'var(--r-sm)', letterSpacing: '.04em' }}>{data.referralCode}</span>
