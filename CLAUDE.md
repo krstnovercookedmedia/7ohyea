@@ -79,16 +79,14 @@ Connect these to the Claude account before working:
   which is why the anon/service keys and every
   `…supabase.co/storage/…` product image URL still work. Only the *org* it sits in
   changed, and the ref is not derived from the org.
-- **Vercel MCP** — project **7ohyea**, project id
-  `prj_9hxmq3nsSPKTphmEKZqDTOz0PQ5A` (`list_deployments`,
-  `web_fetch_vercel_url` for verifying prod).
-  A project id is **not** owner-scoped: it survived the transfer, so prefer it
-  over the team id wherever a call accepts either.
-  🔴 **The team id is still missing.** It was `team_nfUQ2WqjGpL7g7xhF5AIX062`
-  under the previous owner; **both projects were transferred to Kyle's org/team on
-  2026-08-14**, so that value is dead — do not use it, and do not treat it as a
-  fallback. Get the new one from Vercel → the team → Settings → General (it's the
-  `team_…` value, distinct from the `prj_…` above) and add it here.
+- **Vercel MCP** — project **7ohyea**, on **Kyle's team** since 2026-08-14
+  (`list_deployments`, `web_fetch_vercel_url` for verifying prod).
+  - project id `prj_9hxmq3nsSPKTphmEKZqDTOz0PQ5A`
+  - team id `team_8SqHtGMDUsk5d5vZREKJZ7eF`
+  A project id is **not** owner-scoped — it survived the transfer, so prefer it
+  wherever a call accepts either. The team id **did** change: it was
+  `team_nfUQ2WqjGpL7g7xhF5AIX062` under the previous owner. That value is dead,
+  not a fallback — anywhere it still appears is a leftover to fix.
 
 **Ids to re-check after any hosting move** — the Supabase project ref and the
 Vercel project id both survive; the Vercel **team** id does not. See
