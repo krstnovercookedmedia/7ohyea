@@ -175,15 +175,19 @@ Mechanics:
   inference would have let that exact order through. Set it to carriers you have
   actually bought a label with. Excluding every quoted carrier reports
   `shipping.carriers` and falls back to the flat rate.
-- 🔴 **`SHIP_CARRIERS` is NOT set in Vercel Production** (confirmed from the
-  storefront 2026-08-14: checkout offered "UPS · Standard® $15.35" as the
-  cheapest and pre-selected option, which can only happen with an empty
-  allow-list, since `carrierAllowed()` normalises spacing/underscores/case and so
-  can't miss on spelling). **This is live and costs money**: UPS is the cheapest
-  quote, so it is the default choice on essentially every order, and the label
-  purchase then fails. Fix is env-only — set `SHIP_CARRIERS=Canada Post` in
-  Vercel Production and redeploy. Purolator can be listed too but quotes nothing
-  until a Purolator account exists in Shippo; the connected list has none.
+- ✅ **`SHIP_CARRIERS` is set in Vercel Production and verified** (owner set it
+  and redeployed 2026-08-14; confirmed on the live storefront — UPS gone, only
+  Canada Post offered). Kept here because it was **unset for the whole time
+  Shippo was live**, and the symptom is subtle: checkout offered "UPS ·
+  Standard® $15.35" as the cheapest and therefore pre-selected option, and UPS
+  quotes but cannot buy a label on this account, so the default choice on every
+  order would have taken money for a shipment that couldn't move. An empty
+  allow-list means allow-everything by design; it can't be a spelling mismatch,
+  since `carrierAllowed()` normalises spacing/underscores/case.
+  **If UPS ever reappears at checkout, this variable is the first thing to
+  check** — it lives only in Vercel, so a fresh environment starts without it.
+  Purolator is safe to list but quotes nothing until a Purolator account exists
+  in Shippo; the connected list has none.
 - **The check now reports the allow-list, because it didn't and that's how this
   survived.** `diagnoseShipping()` described Shippo's response only, so it said
   "Live rates are working" — true — while checkout offered an unbuyable carrier.
