@@ -199,7 +199,7 @@ export default function CartPage() {
   const [promoApplied, setPromoApplied] = useState<PromoApplied | null>(null);
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
-  const [loyalty, setLoyalty] = useState<{ enabled: boolean; redeemRate: number; earnRate: number; balance: number; signedIn: boolean; minRedeem: number; maxRedeemPct: number }>({ enabled: false, redeemRate: 0.1, earnRate: 0, balance: 0, signedIn: false, minRedeem: 0, maxRedeemPct: 100 });
+  const [loyalty, setLoyalty] = useState<{ enabled: boolean; redeemRate: number; earnRate: number; balance: number; signedIn: boolean; minRedeem: number; maxRedeemPct: number }>({ enabled: false, redeemRate: 0.5, earnRate: 0, balance: 0, signedIn: false, minRedeem: 0, maxRedeemPct: 100 });
   const [pointsInput, setPointsInput] = useState('');
   const [pointsApplied, setPointsApplied] = useState(0);
   const [referralCode, setReferralCode] = useState('');
@@ -278,12 +278,12 @@ export default function CartPage() {
         const d = await res.json();
         if (d?.enabled && d?.signedIn) {
           // Fallbacks matter here: `earnRate: 1` promised a point per DOLLAR, ten
-          // times the real rate, and `redeemRate: 0.05` valued points at half what
-          // they're worth. Both were stale guesses. earnRate falls back to 0 so a
+          // times the real rate, and `redeemRate: 0.05` valued points at a tenth of
+          // what they're worth. Both were stale guesses. earnRate falls back to 0 so a
           // missing field shows no promise at all (the "you'll earn N points" note
           // is gated on > 0); redeemRate must stay non-zero because the redeemable
           // -points calculation divides by it.
-          setLoyalty({ enabled: true, redeemRate: d.redeemRate || 0.1, earnRate: d.earnRate || 0, balance: d.balance || 0, signedIn: true, minRedeem: d.minRedeem || 0, maxRedeemPct: d.maxRedeemPct ?? 100 });
+          setLoyalty({ enabled: true, redeemRate: d.redeemRate || 0.5, earnRate: d.earnRate || 0, balance: d.balance || 0, signedIn: true, minRedeem: d.minRedeem || 0, maxRedeemPct: d.maxRedeemPct ?? 100 });
         }
       } catch {}
     });

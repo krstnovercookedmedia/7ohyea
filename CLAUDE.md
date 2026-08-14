@@ -137,28 +137,29 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
 Account-holders only. All amounts are admin-configurable in `site_content`.
 **Current live config:**
 - `loyalty_enabled` = 1
-- `loyalty_earn_rate` = 0.1 → 1 point per $10 net product spend (excl. shipping/tax), on paid orders
-- `loyalty_redeem_rate` = **0.1** → each point = **$0.10** off
+- `loyalty_earn_rate` = **0.02** → 1 point per $50 net product spend (excl. shipping/tax), on paid orders
+- `loyalty_redeem_rate` = 0.5 → each point = $0.50 off
 - **The return is `earn × redeem` = 1% back** (changed 2026-08-14; was 0.1 × 0.5 =
   **5%**, which is high for retail and was never a deliberate choice). Think in
   the product, not either rate alone.
-- **Points are deliberately small.** The same 1% via `earn 0.02 × redeem $0.50`
-  was rejected because `awardOrderPoints` floors the result: every order under
-  $50 of net product spend would have earned zero, making the program invisible
-  on a $27 three-pack. Smaller points, not fewer of them.
-  Revaluing points was free only because the ledger was empty — once real
-  customers hold balances, changing `redeem_rate` silently restates what everyone
-  already owns.
+- ⚠️ **Known and accepted: an order under $50 of net product spend earns ZERO
+  points**, because `awardOrderPoints` floors the result — a $27 three-pack gives
+  nothing. The fix that avoids this is a *smaller point* (`earn 0.1 × redeem
+  $0.10` is the same 1% at ten times the resolution); it was implemented, then
+  reverted on 2026-08-14 in favour of keeping a point worth $0.50.
+  **Don't "fix" the flooring by raising `earn_rate`** — that changes the return,
+  which is the number that was actually decided.
 - `loyalty_max_redeem_pct` = 50 → points cover ≤ 50% of an order
 - `loyalty_min_redeem` = 0
-- `loyalty_signup_bonus` = **50** ($5) · `loyalty_referral_points` = **100** ($10) · `loyalty_review_points` = **1** ($0.10)
+- `loyalty_signup_bonus` = 10 ($5) · `loyalty_referral_points` = 20 ($10) · `loyalty_review_points` = **1** ($0.50, was 5)
 - ⚠️ **Bonuses are stored as point counts, so any `redeem_rate` change silently
-  revalues them.** Signup and referral were rescaled ×5 (10→50, 20→100) purely to
-  hold their dollar value — nobody asked to cut them, and the migration email in
-  `LAUNCH.md` promises new accounts "$5 off" in as many words. `review_points`
-  stayed at 1 as instructed, so it dropped from $0.50 to $0.10.
-  **Whenever `redeem_rate` moves, restate every point-denominated bonus** or they
-  all quietly change value.
+  revalues all of them.** At $0.10 a point these had to become 50 / 100 / 1 to
+  hold the same dollars; back at $0.50 they are 10 / 20 / 1 again. The migration
+  email in `LAUNCH.md` promises new accounts "$5 off" in as many words, so the
+  signup bonus in particular is load-bearing copy.
+  **Whenever `redeem_rate` moves, restate every point-denominated bonus in the
+  same edit** — the migration now raises if `redeem_rate` isn't 0.5, as a prompt
+  to do exactly that.
 - 🔴 **The migration seeds were stale and would have been dangerous on a replay.**
   `2026_07_loyalty_points_v2.sql` inserts with `on conflict do nothing`, so its
   values only ever applied on first run; everything since was changed through

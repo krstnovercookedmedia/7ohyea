@@ -1,8 +1,10 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { reportError } from './report';
 
-// Loyalty points — earn 1 point per $1 of net product spend (only once an order
-// is actually paid), redeem at an admin-configurable dollar-per-point rate.
+// Loyalty points — earn on net product spend (only once an order is actually
+// paid), redeem at an admin-configurable dollar-per-point rate. Both rates are
+// admin-configurable; the return the store actually offers is their product,
+// currently 0.02 x $0.50 = 1% back.
 // Round 2 adds: refund/cancel clawback, signup / review / referral bonuses,
 // redemption guardrails (minimum + max % of order), and VIP earn multipliers.
 // Account holders only. Every function here takes a *service-role* client so it
@@ -22,19 +24,15 @@ export interface LoyaltyConfig {
   tiers: LoyaltyTier[];  // VIP earn multipliers, highest threshold first
 }
 
-// Fallbacks for individual rows that are missing or malformed. These mirror the
-// values the migrations seed and the storefront actually runs on — a default
-// that disagrees with the live config would quietly price points differently
-// from what the site advertises.
-// The return is earnRate x redeemRate: 0.1 x 0.1 = 1% back, i.e. $10 spent
-// earns 1 point worth $0.10. Was 0.1 x 0.5 = 5%.
+// Fallbacks for individual rows that are missing or malformed, kept in step with
+// 2026_08_loyalty_rates.sql. The return is earnRate x redeemRate: 0.02 x $0.50 =
+// 1% back, i.e. $50 spent earns 1 point worth $0.50. Was 0.1 x 0.5 = 5%.
 //
-// Kept in step with 2026_08_loyalty_rates.sql. These are what a *single* missing
-// site_content row falls back to, so a stale value here doesn't fail loudly — it
-// prices points differently from what the site advertises, and writes the wrong
-// number into an append-only ledger that a retry can't correct.
-const DEFAULT_RATE = 0.1;   // $ per point when redeeming
-const DEFAULT_EARN = 0.1;   // points per $1 of net spend
+// A stale value here does NOT fail loudly — it prices points differently from
+// what the site advertises, and writes the wrong number into an append-only
+// ledger that a later retry can't correct.
+const DEFAULT_RATE = 0.5;   // $ per point when redeeming
+const DEFAULT_EARN = 0.02;  // points per $1 of net spend
 
 // Returned when site_content can't be read at all. Deliberately disabled rather
 // than "defaults": guessing rates would write ledger rows at the wrong value,
@@ -88,7 +86,7 @@ export async function getLoyaltyConfig(sb: SupabaseClient): Promise<LoyaltyConfi
       redeemRate: rate > 0 ? rate : DEFAULT_RATE,
       earnRate: earnRate > 0 ? earnRate : DEFAULT_EARN,
       signupBonus: Math.max(0, Math.floor(num(map.loyalty_signup_bonus, 10))),
-      reviewPoints: Math.max(0, Math.floor(num(map.loyalty_review_points, 5))),
+      reviewPoints: Math.max(0, Math.floor(num(map.loyalty_review_points, 1))),
       referralPoints: Math.max(0, Math.floor(num(map.loyalty_referral_points, 20))),
       minRedeem: Math.max(0, Math.floor(num(map.loyalty_min_redeem, 0))),
       maxRedeemPct: Math.min(100, Math.max(0, num(map.loyalty_max_redeem_pct, 50))),
