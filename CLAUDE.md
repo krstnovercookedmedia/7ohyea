@@ -175,6 +175,29 @@ Mechanics:
   inference would have let that exact order through. Set it to carriers you have
   actually bought a label with. Excluding every quoted carrier reports
   `shipping.carriers` and falls back to the flat rate.
+- 🔴 **`SHIP_CARRIERS` is NOT set in Vercel Production** (confirmed from the
+  storefront 2026-08-14: checkout offered "UPS · Standard® $15.35" as the
+  cheapest and pre-selected option, which can only happen with an empty
+  allow-list, since `carrierAllowed()` normalises spacing/underscores/case and so
+  can't miss on spelling). **This is live and costs money**: UPS is the cheapest
+  quote, so it is the default choice on essentially every order, and the label
+  purchase then fails. Fix is env-only — set `SHIP_CARRIERS=Canada Post` in
+  Vercel Production and redeploy. Purolator can be listed too but quotes nothing
+  until a Purolator account exists in Shippo; the connected list has none.
+- **The check now reports the allow-list, because it didn't and that's how this
+  survived.** `diagnoseShipping()` described Shippo's response only, so it said
+  "Live rates are working" — true — while checkout offered an unbuyable carrier.
+  It now filters the test rates through the same `carrierAllowed()` the rate path
+  uses and shows "Shown at checkout" / "Excluded by SHIP_CARRIERS", and an empty
+  allow-list raises `test.warning`. **`warning` is deliberately separate from
+  `error`**: the rates genuinely work, and a broken setup that still returns
+  rates is the dangerous one — nothing looks wrong until a purchase fails.
+- **Carrier accounts are listed grouped, one row per carrier.** Shippo returns an
+  account per carrier *contract*, so the live account has **five** `ups` rows,
+  four inactive and one active. Flat, that printed `ups (inactive)` next to UPS
+  quoting live rates and read as a contradiction. Now `ups (1 of 5 active)`, with
+  active carriers sorted first (they're outnumbered 9:1). Don't "simplify" this
+  back to one row per account.
 - **The client ships Canada Post AND Purolator** (updated 2026-08-12; was
   Canada Post only on 2026-08-09). So `SHIP_CARRIERS=Canada Post,Purolator` in
   Vercel, and **UPS is still not a task** — don't re-file "activate UPS in
