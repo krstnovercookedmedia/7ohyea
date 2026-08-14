@@ -1027,6 +1027,113 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   );
 }
 
+/**
+ * What was actually ordered, and where it goes.
+ *
+ * Both were already on the Order object — `items` and `address` arrive because
+ * /api/orders selects '*' — but nothing rendered them, so filling an order meant
+ * opening Supabase to find out what to put in the box and who to post it to.
+ *
+ * Deliberately shows no per-line prices. Items store {id, qty, pack} and nothing
+ * else, so any money here would have to be recomputed from today's catalogue —
+ * which silently misreports every order placed before a price change. The row
+ * above already carries the real totals as charged.
+ */
+function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) {
+  const [copied, setCopied] = useState(false);
+  const a = o.address || {};
+  const addressLines = [
+    o.name,
+    a.street,
+    [a.city, a.province].filter(Boolean).join(', '),
+    a.postal,
+    a.country || 'Canada',
+  ].filter(Boolean) as string[];
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(addressLines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch { /* clipboard blocked — the text is on screen to copy by hand */ }
+  };
+
+  const items = Array.isArray(o.items) ? o.items : [];
+
+  return (
+    <div style={{
+      borderTop: '1px solid var(--line-2)', background: 'var(--paper-2)',
+      padding: '16px 20px 18px',
+      display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 28,
+    }}>
+      {/* Items */}
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 10 }}>
+          Items ordered
+        </div>
+        {items.length === 0 ? (
+          <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>No line items recorded on this order.</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {items.map((it, i) => {
+              const pack = it.pack ?? 1;
+              const units = it.qty * pack;
+              return (
+                <div key={`${it.id}::${pack}::${i}`} style={{ display: 'flex', alignItems: 'baseline', gap: 10, fontSize: 13 }}>
+                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)', flexShrink: 0 }}>{it.qty}×</span>
+                  <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {/* Falls back to the raw id: a product deleted since the order
+                        was placed still has to be identifiable to pick it. */}
+                    {names[it.id] || it.id}
+                  </span>
+                  <span style={{ fontSize: 12, color: 'var(--ink-3)', flexShrink: 0 }}>
+                    {pack > 1 ? `${pack}-pack · ${units} units` : '1 unit'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {o.shipping_method && (
+          <div style={{ marginTop: 12, fontSize: 12, color: 'var(--ink-3)' }}>
+            Chose <strong style={{ color: 'var(--ink-2)' }}>{o.shipping_method}</strong> at checkout
+          </div>
+        )}
+      </div>
+
+      {/* Ship to */}
+      <div style={{ minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <span style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
+            Ship to
+          </span>
+          {/* Gated on the street, not on addressLines having entries: name and
+              country are always present, so the looser check offered Copy on an
+              order with no address at all and would have put "<name>\nCanada" on
+              the clipboard. */}
+          {a.street && (
+            <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '3px 9px' }} onClick={copy}>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          )}
+        </div>
+        {a.street ? (
+          <address style={{ fontStyle: 'normal', fontSize: 13, lineHeight: 1.55 }}>
+            {addressLines.map((l, i) => (
+              <div key={i} style={{ fontWeight: i === 0 ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
+            ))}
+          </address>
+        ) : (
+          <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>No address on this order.</div>
+        )}
+        <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <a href={`mailto:${o.email}`} style={{ color: 'var(--forest)' }}>{o.email}</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1061,8 +1168,27 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // other than what was sold.
   const [showAllRates, setShowAllRates] = useState(false);
   const [query, setQuery] = useState('');
+  // Which order's detail panel is open. One at a time: several expanded at once
+  // in a 1280px-wide scrolling table makes the row you were reading hard to find.
+  const [openOrder, setOpenOrder] = useState<string | null>(null);
+  // id -> product name. From the ADMIN catalogue, not /api/products, because that
+  // one hides inactive products and a discontinued item still has to be named on
+  // the order that bought it.
+  const [names, setNames] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled'>('all');
   const [osort, setOsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
+
+  // Names are cosmetic, so this never blocks or fails the orders list — an
+  // unresolved id still renders, just as the id.
+  useEffect(() => {
+    aFetch('/api/admin/products')
+      .then(r => r.json())
+      .then(d => {
+        if (!Array.isArray(d.products)) return;
+        setNames(Object.fromEntries(d.products.map((p: DbProduct) => [p.id, p.name])));
+      })
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -1322,9 +1448,29 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
             </div>
             {sorted.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+              const open = openOrder === o.id;
               return (
-                <div key={o.id} style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
-                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12 }}>{o.order_number}</span>
+                <div key={o.id}>
+                <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                  {/* The order number doubles as the disclosure. Actions is already
+                      three buttons wide at 148px, and a fourth there would push the
+                      row past its column budget. */}
+                  <button
+                    className="mono"
+                    onClick={() => setOpenOrder(open ? null : o.id)}
+                    aria-expanded={open}
+                    aria-controls={`order-detail-${o.id}`}
+                    title={open ? 'Hide items and address' : 'Show items and address'}
+                    style={{
+                      fontWeight: 700, color: 'var(--forest-deep)', fontSize: 12,
+                      background: 'none', border: 0, padding: 0, textAlign: 'left',
+                      cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5,
+                      minWidth: 0, overflow: 'hidden',
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ color: 'var(--ink-4)', fontSize: 9 }}>{open ? '▼' : '▶'}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.order_number}</span>
+                  </button>
                   <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</div>
@@ -1390,6 +1536,12 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       </button>
                     )}
                   </div>
+                </div>
+                {open && (
+                  <div id={`order-detail-${o.id}`}>
+                    <OrderDetail o={o} names={names} />
+                  </div>
+                )}
                 </div>
               );
             })}
