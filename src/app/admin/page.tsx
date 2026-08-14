@@ -3251,14 +3251,10 @@ export default function AdminPage() {
       <div style={{ position: 'fixed', inset: 0, background: 'var(--forest-darker)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 200 }}>
         <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 48, maxWidth: 380, width: '100%', boxShadow: 'var(--sh-3)' }}>
           <div style={{ marginBottom: 32, textAlign: 'center' }}>
-            <div style={{ width: 72, height: 72, borderRadius: 20, background: 'var(--forest)', display: 'grid', placeItems: 'center', margin: '0 auto 18px' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.png" alt="7OHYEA" width={44} height={44} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
-            </div>
-            <span className="display" style={{ fontSize: 20, fontWeight: 700 }}>
-              <span style={{ color: 'var(--forest)' }}>7OH</span>
-              <span style={{ color: 'var(--ink)' }}>YEA</span>
-            </span>
+            {/* The red tile is gone with the silhouette: a red disc sitting inside
+                a red rounded square is red on red. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-lockup-light.png" alt="7OHYEA" width={171} height={40} style={{ objectFit: 'contain', margin: '0 auto 14px' }} />
             <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-4)', fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 4 }}>Admin panel</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

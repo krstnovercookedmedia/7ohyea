@@ -242,10 +242,7 @@ export default function HomePage() {
             <div>
               <AnimateIn>
                 <div className="hero-brand-repeat" style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
-                  <Image src="/logo.png" alt="7OHYEA" width={38} height={38} style={{ objectFit: 'contain', filter: 'brightness(0) invert(1)' }} priority />
-                  <span className="display" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em', color: '#fff' }}>
-                    <span style={{ color: '#d6453d' }}>7OH</span><span className="chrome-text">YEA</span>
-                  </span>
+                  <Image src="/logo-lockup-dark.png" alt="7OHYEA" width={137} height={32} style={{ objectFit: 'contain' }} priority />
                 </div>
               </AnimateIn>
               <AnimateIn delay={1}>

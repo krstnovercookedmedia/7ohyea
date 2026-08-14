@@ -71,17 +71,19 @@ export default function Header() {
         }}>
           {/* Logo */}
           <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
+            {/* The lockup already contains the wordmark, so the typed "7OHYEA" that used
+                to sit beside the symbol is gone — it would have said it twice, in a
+                different typeface. No CSS filter either: the old mark was a silhouette
+                forced black or white, and brightness(0)/invert(1) would flatten this to a
+                solid blob. Two colourways exist instead, one per background. */}
             <Image
-              src="/logo.png"
+              src="/logo-lockup-light.png"
               alt="7OHYEA"
-              width={36}
-              height={36}
-              style={{ objectFit: 'contain', display: 'block', filter: 'brightness(0)' }}
+              width={128}
+              height={30}
+              style={{ objectFit: 'contain', display: 'block' }}
               priority
             />
-            <span className="display" style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-              <span style={{ color: 'var(--forest)' }}>7OH</span>YEA
-            </span>
           </Link>
 
           {/* Desktop Nav */}

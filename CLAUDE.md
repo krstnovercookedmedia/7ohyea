@@ -508,6 +508,35 @@ buy after scrolling past it, and no file in the repo used a safe-area inset.
   `SITE.bannerImage`) keeps the raw banners. Don't "unify" those onto `/photos`:
   the black panel is what the headline is legible against.
 
+## Brand logo (IMPORTANT — two colourways, no filters)
+The logo is a horizontal **lockup**: red disc + wordmark, roughly 4.3:1. Supplied
+as a vector PDF brand sheet with both colourways; the site assets were rendered
+from it at 900 dpi and cut to transparency.
+
+- `public/logo-lockup-light.png` — **black** wordmark, for light backgrounds
+  (header, age gate, admin login). `public/logo-lockup-dark.png` — **white**
+  wordmark, for dark ones (footer, homepage hero).
+- **Never apply a CSS filter to it.** The old logo was a single-colour silhouette
+  and every render site forced it with `brightness(0)` or `invert(1)`; those are
+  all removed. Applied to this logo they flatten a red-and-white mark to a solid
+  black or white blob. Pick the right colourway instead — that is what two files
+  are for.
+- **The lockup contains the wordmark, so nothing should type "7OHYEA" beside it.**
+  Header, hero and admin each used to render the symbol then the word in Hanken
+  Grotesk; that text is gone. Re-adding it says the name twice, in a typeface that
+  isn't the brand's.
+- `public/logo-mark.png` — the disc alone, 512×512 square. Used for the favicon
+  (`src/app/icon.png` + `favicon.ico`), because a 4.3:1 lockup is illegible at
+  32px. `public/logo.png` is kept as a copy of the mark rather than deleted: it is
+  the conventional path anything external would already point at, and serving the
+  *old* logo there after a rebrand is worse than either alternative.
+- The white cross sits **inside** the disc, so transparency could not be done by
+  colour-keying white — that would have punched the cross out. The disc is made
+  opaque from a computed circle and the surrounding background keyed separately.
+- `public/og-image.png` (1200×630) was rebuilt: it still carried the pre-rebrand
+  **green and orange** palette. Now near-black with the hero's red radial, the
+  dark lockup, and type set in the real fonts (Hanken Grotesk + Space Mono).
+
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
   white border in the file. Sizes vary by photo (828×465 … 828×828); that's

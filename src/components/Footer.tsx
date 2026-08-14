@@ -77,7 +77,7 @@ export default function Footer() {
           {/* Brand column */}
           <div>
             <Link href="/" style={{ display: 'inline-block', textDecoration: 'none', marginBottom: 20 }}>
-              <Image src="/logo.png" alt="7OHYEA" width={56} height={56} style={{ objectFit: 'contain', filter: 'invert(1)' }} />
+              <Image src="/logo-lockup-dark.png" alt="7OHYEA" width={146} height={34} style={{ objectFit: 'contain' }} />
             </Link>
 
             <p style={{
