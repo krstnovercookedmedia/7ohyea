@@ -695,6 +695,16 @@ from it at 900 dpi and cut to transparency.
   `.product-info` (col 2, spanning both rows), `.product-details` (col 1 row 2).
   The details tabs moved out of the info column on 2026-08-14 because the space
   under the image was dead on desktop while the tabs sat far down the right.
+- 🔴 **`grid-template-rows: max-content 1fr` — the `1fr` is load-bearing.**
+  `.product-info` spans both rows and is taller than gallery + details, so its
+  surplus height is distributed across the tracks it spans. With both tracks
+  `auto` that surplus landed in row 1, opening a **231px dead gap** between the
+  image and the tabs at ~920px wide. `max-content auto` did **not** fix it —
+  both are *intrinsic* sizing functions and both still take a share. A flexible
+  track does fix it: per CSS Grid §12.5 an item spanning a flexible track is
+  excluded from intrinsic track sizing, so row 1 stays the image's height and the
+  surplus falls into row 2 below the tabs. Measured 231px → 30px (the row-gap).
+  The mobile block resets `grid-template-rows: auto`, since nothing spans there.
 - **Placement is explicit `grid-column`/`grid-row`, deliberately not `order`.**
   Source order is gallery → info → details, which is already correct for the
   single-column mobile layout (image → buy → details); `order` would have
@@ -716,8 +726,14 @@ from it at 900 dpi and cut to transparency.
   seeded marketing values (e.g. 4.8 from 47 reviews) and publishing them as
   review markup is snippet spam — it costs the whole site's rich results. Same
   rule as `aggregateRating` in the JSON-LD.
-- There is **one** rating control, not two. It used to sit beside the title; it
+- There is **one** rating display, not two. It used to sit beside the title; it
   moved under the image rather than being duplicated there.
+- **It is a readout, not a control** (changed 2026-08-14). It was a `<button>` in
+  a bordered pill that switched to the Reviews tab, and it read as "leave a
+  review" — a different action, which belongs in that tab. Now a plain `<div>`
+  with `role="img"` and an `aria-label` carrying the rating, no border and no
+  hover, so nothing suggests it is pressable. The empty state says "No reviews
+  yet" rather than "Be the first to review", for the same reason.
 
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no

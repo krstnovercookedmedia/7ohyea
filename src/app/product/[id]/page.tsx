@@ -268,10 +268,14 @@ export default function ProductPage() {
                 values, and publishing them as review markup is snippet spam.
                 With no reviews yet this shows five empty stars and an
                 invitation, which is a true statement rather than a rating. */}
-            <button onClick={() => setTab('reviews')} className="product-rating"
+            {/* A readout, not a control. It reports the current rating and
+                nothing else — writing a review lives in the Reviews tab, and a
+                clickable pill here read as "leave a review" instead. So: no
+                button, no border, no hover. */}
+            <div className="product-rating" role="img"
               aria-label={reviewCount > 0
-                ? `Rated ${displayRating} out of 5 from ${reviewCount} review${reviewCount === 1 ? '' : 's'} — read them`
-                : 'No reviews yet — be the first to review this product'}>
+                ? `Rated ${displayRating} out of 5, from ${reviewCount} review${reviewCount === 1 ? '' : 's'}`
+                : 'Not yet rated — no reviews'}>
               <Stars value={displayRating} />
               {reviewCount > 0 ? (
                 <>
@@ -279,9 +283,9 @@ export default function ProductPage() {
                   <span className="product-rating-count">({reviewCount} review{reviewCount === 1 ? '' : 's'})</span>
                 </>
               ) : (
-                <span className="product-rating-count">Be the first to review</span>
+                <span className="product-rating-count">No reviews yet</span>
               )}
-            </button>
+            </div>
           </div>
 
           {/* Info */}

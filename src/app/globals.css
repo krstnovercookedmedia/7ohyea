@@ -431,29 +431,34 @@ img { display: block; max-width: 100%; }
 .grid-cart-layout   { display: grid; grid-template-columns: 1fr 380px; gap: 40px; align-items: start; }
 .grid-2col-cart     { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .grid-3col-cart     { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
-.grid-2col-product  { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+.grid-2col-product  { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; row-gap: 26px; align-items: start; }
 /* Three children, two columns. The image sits top-left, the buy panel spans both
    rows on the right, and the details tabs fill what used to be dead space under
    the image. Explicit placement rather than `order`, because `order` would also
    reshuffle the single-column mobile layout, where source order is already
    correct: image, buy, details. */
+/* `max-content 1fr` is load-bearing, and the `1fr` specifically.
+   .product-info spans both rows and is taller than gallery + details (its pack
+   grid alone is nine tiles), so that surplus height gets distributed across the
+   tracks it spans. Both tracks `auto` put the surplus into row 1 and opened a
+   231px dead gap between the image and the details tabs at ~920px wide.
+   `max-content auto` did NOT fix it — both are *intrinsic* sizing functions, so
+   both still take a share. A **flexible** track does: per CSS Grid §12.5, an
+   item spanning a flexible track is excluded from intrinsic track sizing
+   entirely, so row 1 stays the height of the image and the surplus lands in
+   row 2, below the tabs where nothing sees it. Measured: 231px → 30px (the
+   row-gap) at both 923px and 1280px. */
+.grid-2col-product { grid-template-rows: max-content 1fr; }
 .grid-2col-product > .product-gallery { grid-column: 1; grid-row: 1; }
 .grid-2col-product > .product-info    { grid-column: 2; grid-row: 1 / span 2; }
 .grid-2col-product > .product-details { grid-column: 1; grid-row: 2; min-width: 0; }
 
-/* Rating under the image. A button, because it scrolls the details panel to the
-   reviews tab. */
-.product-rating {
-  display: inline-flex; align-items: center; gap: 8px;
-  margin-top: 14px; padding: 8px 12px;
-  background: none; border: 1px solid var(--line); border-radius: 999px;
-  cursor: pointer; transition: border-color .15s, background .15s;
-}
-.product-rating:hover { border-color: var(--ink-4); background: var(--paper-2); }
-.product-rating:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+/* Rating under the image: a readout, not a control. No border or hover — a pill
+   that looks pressable reads as "leave a review", which is a different action
+   and lives in the Reviews tab. */
+.product-rating { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; }
 .product-rating-avg   { font-size: 13.5px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .product-rating-count { font-size: 13px; color: var(--ink-3); }
-@media (prefers-reduced-motion: reduce) { .product-rating { transition: none; } }
 .grid-2col-dosing   { display: grid; grid-template-columns: 1fr 1.1fr; }
 .grid-2col-newsletter { display: grid; grid-template-columns: 1.15fr .85fr; align-items: stretch; }
 .grid-4col          { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
@@ -604,7 +609,9 @@ img { display: block; max-width: 100%; }
   /* minmax(0,1fr) lets the single column shrink below its content's
      min-width, otherwise the buy box / pack grid force the track wider than
      the viewport and clip the right edge. */
-  .grid-2col-product   { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  /* grid-template-rows is reset too: `max-content` is a desktop-only fix for the
+     spanning buy panel, and there is nothing spanning here. */
+  .grid-2col-product   { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 28px; }
   /* Reset the explicit placement or all three children pile into column 1 row 1. */
   .grid-2col-product > .product-gallery,
   .grid-2col-product > .product-info,
