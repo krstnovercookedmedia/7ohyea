@@ -1168,9 +1168,17 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // other than what was sold.
   const [showAllRates, setShowAllRates] = useState(false);
   const [query, setQuery] = useState('');
-  // Which order's detail panel is open. One at a time: several expanded at once
-  // in a 1280px-wide scrolling table makes the row you were reading hard to find.
-  const [openOrder, setOpenOrder] = useState<string | null>(null);
+  // Which orders have their detail panel open. A set, not a single id: filling a
+  // batch means having several open side by side, and closing the one you were
+  // reading just to look at the next is the wrong trade.
+  const [openOrders, setOpenOrders] = useState<Set<string>>(new Set());
+  const toggleOrder = (id: string) => setOpenOrders(prev => {
+    // New Set every time — mutating in place keeps the same reference and React
+    // would not re-render.
+    const next = new Set(prev);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
   // id -> product name. From the ADMIN catalogue, not /api/products, because that
   // one hides inactive products and a discontinued item still has to be named on
   // the order that bought it.
@@ -1448,7 +1456,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
             </div>
             {sorted.map((o, i) => {
               const date = new Date(o.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
-              const open = openOrder === o.id;
+              const open = openOrders.has(o.id);
               return (
                 <div key={o.id}>
                 <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
@@ -1457,7 +1465,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       row past its column budget. */}
                   <button
                     className="mono"
-                    onClick={() => setOpenOrder(open ? null : o.id)}
+                    onClick={() => toggleOrder(o.id)}
                     aria-expanded={open}
                     aria-controls={`order-detail-${o.id}`}
                     title={open ? 'Hide items and address' : 'Show items and address'}
