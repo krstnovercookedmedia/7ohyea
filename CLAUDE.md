@@ -1124,6 +1124,10 @@ Supabase project settings, not the owner's.
   entry count and shape are unchanged, and confirm it still parses before
   writing — a malformed value breaks the chat widget rather than just looking
   stale.
+- **`2026_08_loyalty_rates.sql` is applied** — run by the owner in the Supabase
+  SQL editor 2026-08-14, all 12 `loyalty_*` rows verified live (earn 0.02, redeem
+  0.5, review 1, signup 10, referral 20, tiers 0). Its assertions passed, so the
+  1% return is real and not a partial apply.
 - **All migrations are applied, including `2026_08_blog_post_image.sql`.**
   `blog_posts.img` is present live — verified 2026-08-08 by reading
   `information_schema.columns`, not inferred from the migration folder. The note
@@ -1149,10 +1153,15 @@ Supabase project settings, not the owner's.
   `select * from error_log order by last_seen desc` — the fail-open paths were
   never observable before this, so anything sitting in there is a real failure
   that had been silent.
-- **Leaked-password protection: done in our own code, so ignore the advisor WARN.**
-  Supabase's built-in setting (Authentication → Attack Protection) is **Pro-plan
-  only** and this project is on the Free tier, so that WARN can never be cleared
-  from the dashboard — don't re-file it as a quick toggle. The equivalent check
+- **Leaked-password protection: implemented in our own code.**
+  ⚠️ **The "Free tier, so it can never be cleared" reasoning is now WRONG** — the
+  project is on **Pro** (seen in the dashboard 2026-08-14, presumably as part of
+  Kyle's org). Supabase's built-in setting, Authentication → Attack Protection,
+  **is available and can be switched on**, which would clear the advisor WARN.
+  Turning it on is belt-and-braces rather than a fix: it checks the password at
+  the Supabase boundary, while ours checks before `signUp`/`updateUser` are
+  called, and ours **fails open** by design where Supabase's would not. Both is
+  strictly better than either. The equivalent check
   lives in `src/lib/password.ts` (HaveIBeenPwned k-anonymity range API: only the
   first 5 chars of the SHA-1 are sent) and is called from all three places a
   password is set — `account/register`, `account/reset-password`, and the
