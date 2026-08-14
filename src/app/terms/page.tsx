@@ -1,4 +1,21 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
+
+// Bare title: the root layout appends ' — 7OHYEA' via its template.
+export const metadata: Metadata = {
+  title: 'Terms & Conditions',
+  description:
+    "Terms for ordering from 7OHYEA, including research-use-only conditions, age requirements, no medical claims, and Canadian delivery.",
+  alternates: { canonical: '/terms' },
+  openGraph: {
+    title: 'Terms & Conditions — 7OHYEA',
+    description:
+      "Terms for ordering from 7OHYEA, including research-use-only conditions, age requirements, no medical claims, and Canadian delivery.",
+    url: '/terms',
+    type: 'website',
+  },
+};
+
 
 const SECTIONS = [
   { h: '1. Eligibility & age', b: 'You must be of legal age in your province of residence to purchase. By placing an order you confirm you meet this requirement and that the products are legal to possess where you live. We may decline or cancel orders that cannot be lawfully fulfilled.' },

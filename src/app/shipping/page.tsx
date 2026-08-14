@@ -1,5 +1,22 @@
 import Link from 'next/link';
 import { SITE } from '@/config/site';
+import type { Metadata } from 'next';
+
+// Bare title: the root layout appends ' — 7OHYEA' via its template.
+export const metadata: Metadata = {
+  title: 'Shipping & Returns in Canada',
+  description:
+    "Tracked shipping across Canada from British Columbia, with live carrier rates at checkout. Unopened items returnable within 30 days; damaged orders replaced.",
+  alternates: { canonical: '/shipping' },
+  openGraph: {
+    title: 'Shipping & Returns — 7OHYEA',
+    description:
+      "Tracked shipping across Canada from British Columbia, with live carrier rates at checkout. Unopened items returnable within 30 days; damaged orders replaced.",
+    url: '/shipping',
+    type: 'website',
+  },
+};
+
 
 const SHIPPING_OPTIONS = [
   { t: 'Standard', d: 'Canada-wide · 2–4 business days', p: 'Calculated at checkout' },
