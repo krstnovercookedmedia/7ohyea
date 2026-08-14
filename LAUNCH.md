@@ -1,278 +1,196 @@
-# Launching 7OHYEA on 7ohyea.ca
+# Go-live: migrating the old Wix customers
 
-Everything between here and a live store on the real domain, in order, with what
-to check at each step and how to undo it.
+The launch checklist for everything that isn't code. `MIGRATE.md` step 0 covers
+the DNS move this all depends on; `SETUP.md` step 2c has the Resend records.
 
-**State verified 2026-08-08** against the live database, Vercel and Resend. Where
-something says "verified", it was actually looked at, not assumed.
-
----
-
-## The headline
-
-**The old Wix site does not have to go down to get ready.** Almost everything
-below can happen while it keeps serving normally. The launch itself is one DNS
-record change, about five minutes, fully reversible.
-
-The single thing blocking everything else is that the domain's DNS lives at Wix.
+**Nothing here can be done until email works**, and email needs DNS off Wix.
+That single dependency orders the whole list.
 
 ---
 
-## Where things stand
+## 1 · What can and cannot come across from Wix
 
-| | |
-| --- | --- |
-| Site | Built and deploying. Latest production deploy READY on Vercel. |
-| Domain | `7ohyea.ca` — DNS managed by **Wix**, serving Kyle's old site. |
-| `7ohyea.ca` on Vercel | ❌ Not added yet. |
-| Email | ❌ **Completely dead.** 11 sends rejected by Resend so far. |
-| Shipping | ✅ Shippo live, verified end-to-end 2026-08-05. |
-| Payments | ✅ Square link, e-Transfer, crypto all wired. |
-| Products | 11 active, 6 inactive. |
-| Content | 6 blog posts, 4 approved reviews, 25 `site_content` keys. |
-| Admin | 3 users. |
+**Export:** Wix → Contacts → Export CSV, and Wix Stores → Customers. Keep both;
+the contact list includes people who never bought.
 
----
+| Wix data | Comes across? |
+|---|---|
+| Email, name, marketing consent | ✅ |
+| Order history | ⚠️ Export it, but see §3 — don't import it |
+| Product reviews | ✅ Worth doing, see §3 |
+| **Passwords** | ❌ **Impossible.** Wix does not export password hashes, and no platform does — they're one-way. |
 
-## Phase 1 — Move DNS off Wix
+That last row is what shapes the whole migration: **there are no accounts to
+transfer, only people to invite back.**
 
-**Nothing visible changes. The old site keeps serving throughout.**
+### Import into `subscribers`, not into Auth
 
-This is the blocker. Resend needs an `MX` record at `send.7ohyea.ca`, and Wix
-cannot create MX records on a subdomain at all — it says so itself when you try
-to verify. Records added at a registrar that isn't the DNS host do nothing, so
-until the nameservers move, no amount of work in Namesilo or Resend achieves
-anything.
+Import the email addresses into the `subscribers` table. **Do not pre-create
+Supabase Auth accounts.** Three reasons, and the second is the expensive one:
 
-**Get from Kyle first:**
-- Where is the domain *registered*? (Namesilo is likely, but confirm — the
-  nameserver change happens at the registrar.)
-- Are there email addresses on `@7ohyea.ca`? If yes, the existing apex `MX`
-  records must be copied across or that mail stops. This is the one step that
-  can break something he relies on.
-- Should the old site stay up until launch? (Assume yes; it costs nothing.)
+1. An account with no password is indistinguishable from a real one, so the
+   customer's "create an account" attempt collides with a ghost.
+2. **The loyalty signup bonus fires on registration** (`/api/welcome`, 10 points
+   = $5). Pre-creating accounts either awards it to people who never signed up,
+   or denies it to them when they do — and the ledger's idempotency index means
+   the wrong outcome is not simply re-runnable.
+3. Letting them register themselves means the $5 signup bonus becomes the
+   *incentive* to come back, which is the migration email's whole hook.
 
-**Steps:**
-1. In Wix, find the "connect a domain via pointing" records — an `A` record IP
-   and a `www` CNAME. Write them down.
-2. Write down every existing DNS record on the domain, especially `MX` and any
-   `TXT` (SPF, verification tokens for Google/Microsoft, etc.).
-3. At the registrar, change the nameservers to Namesilo's
-   (`ns1.dnsowl.com`, `ns2.dnsowl.com`, `ns3.dnsowl.com`).
-4. At Namesilo's DNS Manager, recreate everything from steps 1–2 **before the
-   nameserver change propagates** if possible, or immediately after.
+### CASL (this is a Canadian business emailing Canadians)
 
-**Verify:** `7ohyea.ca` still loads the old Wix site, and any existing email
-still arrives. Give it up to an hour.
-
-**Rollback:** change the nameservers back to Wix's.
+- **Implied consent** covers anyone who purchased in the **last 2 years**. That's
+  the safe list to email.
+- Contacts who never bought and never opted in are **not** covered — filter them
+  out of the import rather than mailing them.
+- Every commercial email needs a working unsubscribe (the campaign sender adds
+  one automatically) **and a physical mailing address**.
+- ⚠️ **Open question:** "Nanaimo" was deliberately removed from the public site,
+  but CASL requires a real mailing address *in the email*. Either the ship-from
+  address appears there, or a PO box / registered business address is used
+  instead. **Decide this before sending** — it can't be fixed after the send.
 
 ---
 
-## Phase 2 — Email
+## 2 · Do NOT send password resets
 
-**Still nothing visible changes.** Unblocked the moment Phase 1 lands.
+The instinct is to send everyone a reset link. It fails twice over:
 
-Resend already has `7ohyea.ca` added and is showing the records. They are:
+- **They have no account**, so there is nothing to reset. Supabase returns
+  success for an unknown address by design (it must not reveal who has an
+  account), so a bulk reset send would look like it worked and deliver nothing.
+- An unexpected "reset your password" from a site someone never registered for
+  reads as phishing, which is a bad first impression from a rebuilt store.
 
-| Type | Name | Content | Priority |
-| --- | --- | --- | --- |
-| TXT | `resend._domainkey` | the long `p=MIGfMA…` key | |
-| MX | `send` | `feedback-smtp.….amazonses.com` | 10 |
-| TXT | `send` | `v=spf1 include:amazonses.com ~all` | |
-| TXT | `_dmarc` | `v=DMARC1; p=none;` | (optional) |
+**Send an invitation to create an account instead** (§4).
 
-⚠️ **Namesilo's HOSTNAME field takes the subdomain only** — type
-`resend._domainkey`, not the full name. Namesilo appends the domain itself, so
-pasting the whole thing creates `resend._domainkey.7ohyea.ca.7ohyea.ca`, which
-resolves to nothing and fails verification with no explanation. "Distance" is
-Namesilo's word for MX priority.
+### If real resets are needed later
 
-⚠️ **Only add `_dmarc` if one doesn't already exist.** Two DMARC records make
-both invalid, which would affect Kyle's existing mail.
+Supabase Auth's built-in SMTP is **rate-limited to a handful of emails per hour**
+and is documented as testing-only. Bulk sending through it silently drops most of
+the batch. Before any volume of auth email:
 
-**Then, in Vercel → Settings → Environment Variables (Production):**
-- `RESEND_API_KEY` — from Resend → API Keys
-- `RESEND_FROM_EMAIL` — `orders@7ohyea.ca` (the mailbox need not exist)
-- `RESEND_REPLY_TO` — a real inbox someone reads
-- `NEXT_PUBLIC_SITE_URL` — `https://7ohyea.ca`
+1. Supabase → Project Settings → Auth → **SMTP Settings** → point at Resend.
+2. Supabase → Auth → **URL Configuration** → add the site URL to the redirect
+   allowlist, or the link in the email lands on an error.
 
-**Redeploy.** Environment variables do not reach an already-built deployment.
-
-**Verify:** place a test order on the `.vercel.app` URL and confirm the
-confirmation email arrives. Then check `error_log` for new `email.rejected`
-rows — there should be none. There are currently 11, all
-`403 … "You can only send testing email"`, which is Resend refusing because no
-domain was verified.
+This is the long-deferred item; it is Kyle's project settings now.
 
 ---
 
-## Phase 3 — Prepare (do this at least a day before launch)
+## 3 · Reviews yes, orders no
 
-**1. Lower the TTL — this is what makes the cutover fast.**
+### Reviews — import them
 
-At Namesilo, set the TTL on the `A` and `www` records to **300 seconds**. Do it
-**at least 24 hours ahead**, because the *old* TTL has to expire before the new
-short one takes effect. Skipping this is the difference between a five-minute
-cutover and a day of mixed traffic. Put it back to something larger a week after
-launch.
+They're real, they're yours, and they feed the product pages. Map each to a
+product id and insert into `reviews` with the approved flag set.
 
-**2. Add the domain in Vercel.**
+⚠️ Import only genuine reviews, matched to the product they were actually left
+for. Approved reviews feed `getReviewAggregate()`, which feeds the `aggregateRating`
+in the product JSON-LD. Publishing ratings that don't correspond to real reviews
+of that product is review-snippet spam, and the penalty is the whole site's rich
+results — the same reason `products.rating` is never allowed to reach the markup.
 
-Project → Settings → Domains → add `7ohyea.ca` **and** `www.7ohyea.ca`. Vercel
-will show the records it wants and will complain that they don't match yet —
-that is expected and harmless. It cannot issue the SSL certificate until DNS
-actually points at it, which happens in Phase 4.
+### Orders — export and archive, don't import
 
-**3. ~~Clear the test orders.~~ ✅ Done 2026-08-08.**
+Keep the Wix CSV somewhere safe. Do **not** load it into `orders`:
 
-`orders` is empty. Three test orders totalling $73.11, all marked `paid`, were
-deleted along with the `coupon_redemptions` row they created and the
-`uses_count` they had added to the `TEST PROMOTION` code. Full rows were dumped
-before deleting. Reports now starts from zero.
+- **Reports and AOV would be wrong from day one.** This is exactly why the 8 test
+  orders were deleted on 2026-08-04 — five were `paid` and represented $192 of
+  phantom revenue that was already feeding Reports.
+- The **loyalty ledger has no matching rows**, so balances wouldn't reconcile
+  against order history.
+- There's no "historical / not ours" flag on `orders`, so nothing downstream can
+  tell imported rows from real ones. Adding one is a schema change plus every
+  read site, which is a feature, not a migration step.
 
-**4. Decide about inventory.**
-
-**No product has `stock` set**, so nothing is tracked and nothing can sell out.
-That is a legitimate choice — it just means overselling is possible. If you want
-tracking, set "Stock qty" per product in `/admin` → Products before launch.
-
-**5. Final content pass.**
-- 6 of 17 products are inactive — confirm that is deliberate.
-- `/about` facts were flagged as unverified with the client.
-- Real product photos, if they are coming.
+For the rare "where's my old order?", look it up in the archived CSV. If
+customer-visible history is genuinely wanted, build it deliberately later.
 
 ---
 
-## Phase 3b — Redirects (Andrew's point, and he's right)
+## 4 · The announcement email
 
-**Do this before the cutover, not after.** Every old URL that Google has indexed
-and that 404s on the new site loses whatever it had accumulated. A 301 passes it
-to the replacement instead.
+Send from `/admin` → **Campaigns**, which pulls `subscribers`, wraps the body in
+the brand template, and appends a signed unsubscribe link per recipient.
 
-**One thing that lowers the risk:** this is a platform migration on the *same
-domain*. `7ohyea.ca` stays `7ohyea.ca` and keeps its authority — only the
-software behind it changes. So the exposure is limited to individual URLs whose
-paths differ, not to the domain as a whole.
+🔴 **Check the send limit before using it on a real list.** The route loops
+recipients sequentially with an `await` per email and has no `maxDuration`
+export, so it runs under Vercel's default function timeout. A list of any size
+will be cut off mid-loop: the request dies, the `campaigns` row is never
+written, and individual send failures are swallowed by a bare `catch`. The
+result is an unknown subset of customers emailed with no record of who.
+**Send to yourself first, then a handful, before the full list** — or batch it.
 
-**The mechanism is built and live**: `src/lib/redirects.ts`, wired into
-`next.config.ts`, checked by `redirects.test.ts` for the failures that are
-invisible from a browser — chains, duplicates, destinations that 404, and
-patterns that shadow a real route. Wix's standard URL shapes
-(`/product-page/…`, `/post/…`, `/category/…`, `/store`) already redirect to the
-nearest section and are verified firing 308s.
+### Draft — subject lines
 
-**What is still needed is the actual mapping**, and it needs data nobody has
-pulled yet:
+- `7OHYEA has a new home — and $5 to get you started`
+- `We rebuilt 7ohyea.ca. Here's what changed.`
 
-1. **Search Console → Pages** on the existing property, sorted by impressions.
-   This is the only source that says which URLs Google indexed *and* which ones
-   earn traffic. A URL with no impressions does not need a redirect.
-2. `https://www.7ohyea.ca/sitemap.xml` — Wix generates it. Complete but
-   undifferentiated.
+### Draft — body
 
-Then add each one to `EXACT_REDIRECTS` as `{ source, destination, permanent: true }`.
-It is deliberately empty rather than pre-filled with guesses: a redirect to the
-wrong page is worse than none, because it looks handled.
+> **We've rebuilt 7OHYEA from the ground up.**
+>
+> Same products, same batch testing, same people — on a faster site with live
+> shipping rates, order tracking, and a rewards program that actually pays you
+> back.
+>
+> **One thing we need you to do:** create your account again. We couldn't bring
+> passwords across from the old site — they're stored one-way and can't be moved,
+> which is exactly what you'd want from anyone holding your password.
+>
+> It takes about a minute, and **we've credited new accounts with 10 points ($5
+> off)** to make up for the trouble.
+>
+> [Create your account →]
+>
+> **What's new**
+> - Live Canada Post rates at checkout, so you're not paying a flat guess
+> - Earn a point for every $10 you spend — 1 point = 50¢ off
+> - Order tracking, and email confirmation on every order
+> - Interac e-Transfer, card, and crypto at checkout
+>
+> Questions, or an old order you need looked up? Just reply to this email.
+>
+> — The 7OHYEA team
 
-### `7ohyea.com` → `7ohyea.ca`
-
-Two domains, one live site.
-
-| Hostname | Behaviour |
-| --- | --- |
-| `7ohyea.ca` | **Serves the site. Canonical.** |
-| `7ohyea.com` | 308 → `7ohyea.ca` |
-
-**Do it in Vercel, not in code.** Project → Settings → Domains → add
-`7ohyea.com` → choose **Redirect to** `7ohyea.ca`, status **308**. Vercel
-preserves the path, so `7ohyea.com/shop` reaches `7ohyea.ca/shop` rather than
-dumping every visitor on the homepage — a blanket redirect to `/` is treated as
-a soft 404 and passes nothing.
-
-Doing it in `next.config.ts` would need host matching, would only work once the
-domain already routed here, and would run after the request reached the app. The
-Vercel setting is one field at the edge.
-
-`7ohyea.com` still needs its **own DNS pointed at Vercel** — adding it in Vercel
-does not move it.
-
-**Only `7ohyea.ca` serves content.** Two live copies of a site compete in search
-and split whatever authority exists between them.
-
-**On `www`:** the owner confirmed the apex is the current site, so `www` is not
-being configured. Worth one check after cutover — if `www.7ohyea.ca` turns out
-to be what Google has indexed, it will fail to resolve rather than redirect,
-which is worse than a 404 because no path rule can run on a host that isn't
-answering. The fix is one extra row in Vercel Domains, 30 seconds, so this is
-cheap to leave and cheap to correct.
-
-**Verify after cutover:** for each of the top ten old URLs,
-`curl -sI https://7ohyea.ca/<old-path>` should return `308` and a `location`
-that is a real page, not `/` and not another redirect.
+Keep the body free of an unsubscribe line — the sender appends one. The mailing
+address (§1) still needs adding.
 
 ---
 
-## Phase 4 — Cutover
+## 5 · Confirming email actually works
 
-The actual launch. **About five minutes.**
+After Resend verifies the domain, in order:
 
-1. At Namesilo, change the `A` record for the apex and the `www` CNAME to the
-   values Vercel gave you in Phase 3.
-2. Wait for the TTL (300s) to lap.
-3. Vercel issues the SSL certificate automatically once DNS resolves to it —
-   usually under a minute. Watch Vercel → Domains until it shows valid.
-
-There is no moment where visitors see an error. During propagation some get the
-old site and some the new one; both work.
-
----
-
-## Phase 5 — Verify immediately after
-
-- [ ] `https://7ohyea.ca` loads the new site, padlock valid
-- [ ] `https://www.7ohyea.ca` redirects to the apex (or vice versa — pick one)
-- [ ] Age gate appears, then lets you through
-- [ ] Add to cart → checkout → a real address returns live carrier rates
-- [ ] **Place one real order and pay it.** This is the only test that matters:
-      the sandbox has never been able to reach the live site, so no order has
-      ever been placed end-to-end with email working.
-- [ ] The confirmation email arrives, and its links point at `7ohyea.ca`
-- [ ] The order appears in `/admin` → Orders
-- [ ] `select * from error_log order by last_seen desc` — nothing new
+1. `/admin` → Emails → send a test to yourself. Confirms Resend + the template.
+2. Place a real test order → confirms the order confirmation *and* the admin
+   notification, which are separate sends.
+3. Register a throwaway account → confirms the welcome email and the signup bonus.
+4. **Check `error_log`** for scopes `email.rejected` / `email.failed`. Email
+   failures deliberately fail open — checkout is never blocked by a mail
+   problem — so a broken sender looks like silence, not an error.
+5. Delete the test order afterwards (§3, phantom revenue).
 
 ---
 
-## Rollback
+## 6 · Not losing the #1 ranking
 
-Change the `A` record back to Wix's IP. With TTL at 300 seconds you are back on
-the old site in about five minutes. The Wix site is untouched throughout — it
-just stops being what the domain points at.
+Mostly built already: `src/lib/redirects.ts` (20 old Wix URLs → new paths),
+canonical-host `robots.ts`, per-page metadata, real-review-only structured data.
 
-Keep the Wix subscription active until you have been live and taking orders for
-at least a week.
+**The one outstanding item is Kyle's Search Console export** — Performance →
+Pages (12 months) and Indexing → Pages. The redirect map was assembled from what
+we could see of the old site, so any ranking URL missing from it becomes a 404 on
+cutover, and 404s are how a #1 position is lost. It's a five-minute export.
 
----
+Also before cutover:
+- Confirm `/product-page/7oh-30mg-single-tablet-assorted-fruit-flavors` really is
+  Ice Berry 30 — that one mapping was inferred, and a wrong 301 is worse than none.
 
-## Known gaps you would be launching with
-
-None of these block launch. They are things to know rather than fix first.
-
-- **Card payments carry no order reference.** The Square hosted link takes a
-  customer-entered amount, so underpayment isn't validated and reconciliation is
-  manual. e-Transfer and crypto both carry the order number. Blocked on Square
-  API access. Mitigation: tell customers to put the order number in Square's
-  note field.
-- **No inventory tracking** unless you set stock quantities.
-- **Canada Post is the only carrier the client uses**, so set
-  `SHIP_CARRIERS=Canada Post` in Vercel. UPS needs no attention — it is not
-  being offered.
-- 🔴 **Canada Post itself is currently failing in Shippo** with a
-  test-vs-production key/endpoint mismatch (13 hits in `error_log`, last seen
-  2026-08-09). With no other carrier, every order falls back to the flat $12
-  until it is fixed. That is safe rather than wrong — you can fulfil at whatever
-  it actually costs — but it is not a live quote, so it belongs on the
-  pre-launch list rather than the known-gaps one.
-- **`error_log` is worth watching for the first week.** Several paths fail open
-  by design — email, loyalty, shipping — so a problem there is silent by
-  construction. That table is the only place it shows up.
+After cutover:
+- `https://7ohyea.ca/robots.txt` must return `Allow: /`, not `Disallow: /`.
+- Submit the sitemap in Search Console and watch Coverage for a week.
+- **No Change of Address needed** — the domain isn't changing, only the platform
+  behind it. That's the lower-risk case; the risk here is URL shape, which the
+  redirects handle.
