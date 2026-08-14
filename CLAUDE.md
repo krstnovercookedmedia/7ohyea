@@ -202,6 +202,11 @@ Mechanics:
   against the live endpoint, or the reverse — an account setting in Shippo, not
   code. Until it's fixed every order falls back to the flat $12, which is safe
   (fulfil at cost) but is not a real quote.
+  **The Shippo account is Kyle's** (confirmed 2026-08-14; it always was, and the
+  2026-08-14 Supabase/Vercel transfer didn't touch it). So both this and the
+  Purolator connection are fixed **in his dashboard** — no session here can do it,
+  and nobody without login access to that account can even see the carrier state.
+  `diagnoseShipping()` is the way to read it from our side without the login.
   History worth keeping: before the allow-list, Canada Post quoting nothing left
   UPS as the only carrier offered — and UPS labels can't be bought, so orders
   took money for shipping that couldn't be fulfilled.

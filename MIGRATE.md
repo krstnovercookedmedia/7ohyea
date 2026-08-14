@@ -20,7 +20,7 @@
 > | 7 · Verify before switching | Still worth doing, in its reduced form. |
 > | 8 · Resend domain **+ Supabase custom SMTP** | 🔴 **STILL LIVE, and now unblocked by ownership.** Still blocked by step 0. |
 > | 9 · Rotate and clean up | **Not applicable.** Rotation is for an arm's-length sale (`HANDOFF.md` §4b step 6); both parties here are meant to hold access. See §4a step 8. |
-> | Shippo (inside step 6) | 🔴 **STILL LIVE.** Shippo is a separate account that bills separately — a Supabase/Vercel transfer does not touch it, and Canada Post is still broken there. |
+> | Shippo (inside step 6) | 🔴 **STILL LIVE, but not a transfer** — the Shippo account was always Kyle's (confirmed 2026-08-14). The work left is Canada Post's key/endpoint mismatch and connecting Purolator, both **inside his Shippo dashboard**, not here. |
 >
 > In short: **steps 0, 8 and Shippo are the remaining work.** Everything else is
 > either done or was made unnecessary. The per-step detail below is kept because
@@ -414,19 +414,30 @@ empty catalogue.
 | `STORE_CURRENCY` | defaults to `CAD`. Rates not in this currency are dropped. |
 | `SHIP_PARCEL_BASE_KG` / `_PER_ITEM_KG` / `_MAX_KG` / `_L` / `_W` / `_H` | parcel estimate; defaults are fine |
 
-### ⚠️ Shippo is a fourth account to transfer, and it's the one that bills
+### ✅ Shippo is already Kyle's account — nothing to transfer (confirmed 2026-08-14)
 
-Neither this doc nor `HANDOFF.md` used to say so — they listed
-`SHIPPO_API_KEY` without naming whose account it comes from. It needs to be
-**Kyle's**, for two reasons:
+Neither this doc nor `HANDOFF.md` used to name whose account `SHIPPO_API_KEY`
+comes from, so it read as a fourth account still to be moved. It isn't: the
+Shippo account was Kyle's from the start, and the Supabase/Vercel transfer never
+touched it. Recorded here because the ownership is what determines **who can fix
+the shipping blocker**, and it isn't visible from anything in the repo.
 
-- **Shippo charges per label**, against a stored payment method. Left on the
-  original account, the developer keeps paying for the client's postage, and
-  nothing about the setup surfaces that.
+The two reasons it has to be Kyle's, both already satisfied:
+
+- **Shippo charges per label**, against a stored payment method. On anyone else's
+  account the developer would be paying for the client's postage, with nothing in
+  the setup surfacing it.
 - **The Canada Post connection lives inside the Shippo account**, not in an env
   var. Production Canada Post credentials require a Canada Post commercial
   account, which is Kyle's to hold. Carrier accounts are also **per-mode** — one
   connected in test mode does not carry over to live.
+
+🔴 **Consequence: the remaining shipping work is inside Kyle's Shippo dashboard,
+not in this repo and not in Vercel.** Canada Post is failing with a
+production-vs-test key/endpoint mismatch and Purolator has no carrier account
+connected — both are dashboard settings on his account. Whoever is debugging
+live rates needs login access to it, or the round trip goes through Kyle every
+time. There is no code change that can resolve either.
 
 Until a live token is in place, shipping is flat $12 on every order. That is now
 explicit rather than accidental: test-mode rates are discarded and buying a
