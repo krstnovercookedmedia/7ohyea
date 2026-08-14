@@ -113,36 +113,22 @@ export function verifyUnsubscribeToken(email: string, token: string): boolean {
  *
  * CASL requires a real mailing address in every commercial electronic message,
  * alongside a working unsubscribe. The footer carried only "British Columbia,
- * Canada", which is a region, not an address — fine as branding, not enough to
- * send a campaign behind.
+ * Canada", which is a region, not an address.
  *
- * Two sources, in order:
- *  1. `BUSINESS_ADDRESS` — a single free-text line, and the escape hatch. Use it
- *     when the mailing address should NOT be the warehouse (a PO box, a
- *     registered office). Nanaimo was deliberately removed from the public site,
- *     so putting the ship-from address in every email is a decision, not a
- *     default that should be reached silently.
- *  2. `SHIP_FROM_*` — already set for shipping rates, so this works today
- *     without adding anything.
+ * **`BUSINESS_ADDRESS` is the only source, deliberately.** This briefly fell
+ * back to the `SHIP_FROM_*` origin, which needed no configuration and was
+ * therefore the problem: the warehouse address is Nanaimo, Nanaimo was
+ * deliberately removed from the public site, and the fallback would have put it
+ * in front of the entire customer list in one send. A convenience default that
+ * publishes an address nobody chose is worse than no default — the address that
+ * goes out has to be one somebody decided on.
  *
- * Returns '' when neither is complete. Deliberately all-or-nothing: a partial
- * address ("Nanaimo BC, CA" with no street) reads as compliant while satisfying
- * nothing, and is harder to notice than an obviously absent one. Read raw env
- * rather than calling shipFrom(), which defaults city/province to Vancouver/BC
- * and so would manufacture a plausible address out of an unset one.
+ * Returns '' when unset, and the footer falls back to the region line. That
+ * means **commercial email carries no mailing address until this is set**, which
+ * is why `/api/admin/campaigns` refuses to send without it.
  */
 export function businessAddress(): string {
-  const override = (process.env.BUSINESS_ADDRESS || '').trim();
-  if (override) return override;
-
-  const street = (process.env.SHIP_FROM_STREET || '').trim();
-  const city = (process.env.SHIP_FROM_CITY || '').trim();
-  const province = (process.env.SHIP_FROM_PROVINCE || '').trim();
-  const postal = (process.env.SHIP_FROM_POSTAL || '').trim();
-  const country = (process.env.SHIP_FROM_COUNTRY || 'CA').trim();
-  if (!street || !city || !province || !postal) return '';
-
-  return `${street}, ${city} ${province} ${postal}, ${country}`;
+  return (process.env.BUSINESS_ADDRESS || '').trim();
 }
 
 export function emailWrapper(content: string) {

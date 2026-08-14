@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
-import { sendEmail, emailWrapper, signUnsubscribeToken } from '@/lib/email';
+import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
 
 const MAX_RECIPIENTS = 2000;
 
@@ -25,6 +25,18 @@ export async function POST(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { subject, body, discountCode } = await req.json().catch(() => ({}));
   if (!subject || !body) return NextResponse.json({ error: 'Subject and body are required' }, { status: 400 });
+
+  // CASL: a commercial message needs a real mailing address, and a campaign is
+  // the one send that is unambiguously commercial and unambiguously bulk. This
+  // refuses rather than sending a non-compliant blast, because a campaign
+  // reaches every subscriber at once and cannot be recalled.
+  if (!businessAddress()) {
+    return NextResponse.json({
+      error: 'Set BUSINESS_ADDRESS in the hosting environment (and redeploy) before sending a campaign. '
+        + 'Canadian anti-spam law requires a physical mailing address in the footer of commercial email, '
+        + 'and this send cannot be taken back.',
+    }, { status: 400 });
+  }
 
   const sb = createServiceClient();
   const { data: subs } = await sb.from('subscribers').select('email');

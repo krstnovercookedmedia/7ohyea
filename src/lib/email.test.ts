@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { businessAddress, emailWrapper } from './email';
 
 // CASL requires a real mailing address in every commercial electronic message.
-// The failure mode worth guarding is not "no address" — that's visible — but a
-// partial one that reads as compliant while naming no deliverable location.
+// The address is BUSINESS_ADDRESS and nothing else — see the note in email.ts on
+// why the SHIP_FROM_* fallback was removed rather than kept as a convenience.
 
 const ENV_KEYS = [
   'BUSINESS_ADDRESS', 'SHIP_FROM_STREET', 'SHIP_FROM_CITY',
@@ -21,6 +21,7 @@ afterEach(() => {
   }
 });
 
+/** The live warehouse origin — the address that must NOT reach an email. */
 function shipFromEnv() {
   process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
   process.env.SHIP_FROM_CITY = 'Nanaimo';
@@ -30,62 +31,46 @@ function shipFromEnv() {
 }
 
 describe('businessAddress', () => {
-  it('builds the address from SHIP_FROM_*, which is already set for shipping', () => {
-    shipFromEnv();
-    expect(businessAddress()).toBe('3206 Arrowsmith Rd, Nanaimo BC V9T 5V3, CA');
-  });
-
-  it('lets BUSINESS_ADDRESS win, so the warehouse need not be the mailing address', () => {
-    // The reason this override exists: Nanaimo was deliberately removed from the
-    // public site, and a campaign goes to every past customer at once.
-    shipFromEnv();
+  it('uses BUSINESS_ADDRESS', () => {
     process.env.BUSINESS_ADDRESS = 'PO Box 1234, Vancouver BC V6B 1A1, CA';
     expect(businessAddress()).toBe('PO Box 1234, Vancouver BC V6B 1A1, CA');
-    expect(businessAddress()).not.toContain('Nanaimo');
   });
 
-  it('is empty rather than partial when a component is missing', () => {
-    // A half address is the dangerous outcome: "Nanaimo BC V9T 5V3, CA" with no
-    // street looks like an address at a glance and identifies no location.
-    for (const missing of ['SHIP_FROM_STREET', 'SHIP_FROM_CITY', 'SHIP_FROM_PROVINCE', 'SHIP_FROM_POSTAL']) {
-      shipFromEnv();
-      delete process.env[missing];
-      expect(businessAddress(), `missing ${missing}`).toBe('');
-    }
-  });
-
-  it('does not invent a city or province when nothing is set', () => {
-    // shipFrom() defaults these to Vancouver/BC for rate quoting. Reusing it
-    // here would manufacture a confident, wrong address out of an empty config.
-    expect(businessAddress()).toBe('');
-  });
-
-  it('treats whitespace-only values as unset', () => {
+  it('never falls back to the shipping origin', () => {
+    // The whole point. A fallback needs no configuration, which is exactly how
+    // the warehouse address would have reached every customer unnoticed.
     shipFromEnv();
-    process.env.SHIP_FROM_STREET = '   ';
-    expect(businessAddress()).toBe('');
-    process.env.BUSINESS_ADDRESS = '  ';
     expect(businessAddress()).toBe('');
   });
 
-  it('defaults country to CA rather than dropping it', () => {
-    shipFromEnv();
-    delete process.env.SHIP_FROM_COUNTRY;
-    expect(businessAddress()).toBe('3206 Arrowsmith Rd, Nanaimo BC V9T 5V3, CA');
+  it('is empty rather than partial', () => {
+    process.env.BUSINESS_ADDRESS = '   ';
+    expect(businessAddress()).toBe('');
   });
 });
 
 describe('emailWrapper footer', () => {
-  it('puts the real address in the footer once configured', () => {
+  it('prints the configured address', () => {
+    process.env.BUSINESS_ADDRESS = 'PO Box 1234, Vancouver BC V6B 1A1, CA';
+    const html = emailWrapper('<p>hi</p>');
+    expect(html).toContain('PO Box 1234, Vancouver BC V6B 1A1, CA');
+    expect(html).toContain('<p>hi</p>');
+  });
+
+  it('never leaks the warehouse city into an email', () => {
+    // Asserts the rendered output, not just the helper: the footer is the only
+    // place an address is printed, so this is the line that would have shipped
+    // Nanaimo to the customer list.
     shipFromEnv();
     const html = emailWrapper('<p>hi</p>');
-    expect(html).toContain('3206 Arrowsmith Rd, Nanaimo BC V9T 5V3, CA');
-    expect(html).toContain('<p>hi</p>');
+    expect(html).not.toContain('Nanaimo');
+    expect(html).not.toContain('Arrowsmith');
+    expect(html).not.toContain('V9T 5V3');
   });
 
   it('falls back to the region line rather than an empty separator', () => {
     const html = emailWrapper('<p>hi</p>');
     expect(html).toContain('British Columbia, Canada');
-    expect(html).not.toContain('only · </p>');
+    expect(html).not.toContain('only \u00b7 </p>');
   });
 });
