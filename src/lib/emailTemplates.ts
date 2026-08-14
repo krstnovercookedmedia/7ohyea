@@ -33,7 +33,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
     ],
     subject: 'Welcome to 7OHYEA',
     body: `
-      <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#da2a29;font-weight:700">Welcome aboard</p>
+      <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#df413f;font-weight:700">Welcome aboard</p>
       <h1 style="margin:0 0 12px;font-size:23px;color:#111">Welcome, {{firstName}}</h1>
       <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#374151">
         Your 7OHYEA account is ready. Thanks for joining. Here's what you can do from your account:
@@ -45,7 +45,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
         <tr><td style="padding:7px 0;font-size:14.5px;color:#374151">✉️ &nbsp;Get new-batch alerts and member-only offers</td></tr>
       </table>
       <div style="text-align:center;margin:6px 0 4px">
-        <a href="{{shopUrl}}" style="display:inline-block;background:#da2a29;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Browse the catalog →</a>
+        <a href="{{shopUrl}}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Browse the catalog →</a>
       </div>
       <p style="margin:22px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
         Research-grade, lab-tested 7-hydroxymitragynine, shipped from beautiful BC. Products are for laboratory and research use only, not for human consumption. Questions? Just reply to this email.
@@ -134,19 +134,19 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
     ],
     subject: "You left something in your cart. Here's $5 off",
     body: `
-      <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#da2a29;font-weight:700">Still thinking it over?</p>
+      <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#df413f;font-weight:700">Still thinking it over?</p>
       <h1 style="margin:0 0 12px;font-size:23px;color:#111">You left something in your cart</h1>
       <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#374151">
         Your cart is still saved. To help you finish up, here's <strong>$5 off</strong> your order.
       </p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:8px">{{itemsTable}}</table>
-      <div style="margin:22px 0;padding:18px 20px;background:#fdf1f2;border:1px dashed #da2a29;border-radius:10px;text-align:center">
+      <div style="margin:22px 0;padding:18px 20px;background:#fdf1f2;border:1px dashed #df413f;border-radius:10px;text-align:center">
         <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin-bottom:4px">Your discount code</div>
-        <div style="font-size:24px;font-weight:800;letter-spacing:0.04em;color:#da2a29;font-family:ui-monospace,monospace">{{code}}</div>
+        <div style="font-size:24px;font-weight:800;letter-spacing:0.04em;color:#df413f;font-family:ui-monospace,monospace">{{code}}</div>
         <div style="font-size:12px;color:#9ca3af;margin-top:4px">$5 off orders over $\{{min}} · apply at checkout</div>
       </div>
       <div style="text-align:center;margin:8px 0 4px">
-        <a href="{{cartUrl}}" style="display:inline-block;background:#da2a29;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Complete your order →</a>
+        <a href="{{cartUrl}}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Complete your order →</a>
       </div>
       <p style="margin:20px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
         If you've already ordered, please ignore this email. Products are for laboratory and research use only.

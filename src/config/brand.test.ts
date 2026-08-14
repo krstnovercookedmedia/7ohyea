@@ -14,8 +14,8 @@ import { RED, RED_ON_DARK, RED_DEEP, RED_RGB, redAlpha } from './brand';
 /** Hexes that may legitimately appear alongside the brand family. */
 const ALLOWED = new Set([
   RED, RED_ON_DARK, RED_DEEP,
-  '#dd3c3b', // gradient stop, lighter RED
-  '#c22322', // gradient stop, darker RED
+  '#e25453', // gradient stop, lighter RED
+  '#d82624', // gradient stop, darker RED
   // Destructive actions in /admin. Deliberately NOT the brand red: "delete this
   // order" must not look like a brand button.
   '#c0392b',
@@ -25,9 +25,8 @@ const ALLOWED = new Set([
 
 /** Same rule for rgb()/rgba() triplets. */
 const ALLOWED_RGB = new Set([
-  RED_RGB.replace(/\s/g, ''),  // 218,42,41
-  '222,64,63',                 // RED_ON_DARK
-  '172,31,30',                 // RED_DEEP
+  RED_RGB.replace(/\s/g, ''),  // 223,65,63
+  '191,34,32',                 // RED_DEEP
 ]);
 
 function sources(dir = 'src'): string[] {
@@ -46,8 +45,8 @@ function sources(dir = 'src'): string[] {
  * A red, as opposed to an orange, a pink or a warning amber.
  *
  * `abs(g - b) < 30` is what separates red from orange: #a05208 (the genuine
- * warning amber) has g=82 b=8 and is correctly ignored, while #da2a29 has g=42
- * b=41 and is caught.
+ * warning amber) has g=82 b=8, a gap of 74, and is correctly ignored, while
+ * #df413f has g=65 b=63 and is caught.
  */
 function isRed(r: number, g: number, b: number): boolean {
   return r > 90 && r > g + 45 && r > b + 45 && Math.abs(g - b) < 30;
@@ -95,11 +94,25 @@ describe('brand red is defined in exactly one place', () => {
     expect(m![1].toLowerCase()).toBe(RED);
   });
 
-  it('states the two grounds each red is for', () => {
-    // RED_ON_DARK is the logo red exactly, and fails AA on white (4.28:1) — the
-    // reason the two exist. Guards against someone collapsing them into one.
-    expect(RED).not.toBe(RED_ON_DARK);
-    expect(RED_RGB).toBe('218, 42, 41');
-    expect(redAlpha(0.18)).toBe('rgba(218, 42, 41, 0.18)');
+  it('keeps the rgb triplet in step with the hex', () => {
+    // These are two spellings of one colour and are edited by hand, so they can
+    // disagree — and a wrong triplet only shows up as a subtly off-hue glow,
+    // which nobody notices.
+    const [r, g, b] = RED_RGB.split(',').map(n => +n.trim());
+    expect([r, g, b]).toEqual([
+      parseInt(RED.slice(1, 3), 16),
+      parseInt(RED.slice(3, 5), 16),
+      parseInt(RED.slice(5, 7), 16),
+    ]);
+    expect(redAlpha(0.18)).toBe(`rgba(${RED_RGB}, 0.18)`);
+  });
+
+  it('has RED and RED_ON_DARK as separate exports even while equal', () => {
+    // They hold the same value today: #df413f clears 3:1 on white AND on
+    // near-black, which #8f1320 never did (2.11:1 on near-black). Both names
+    // stay so that a future contrast fix to one ground doesn't have to be
+    // untangled from the other's call sites. Equal is fine; missing is not.
+    expect(RED_ON_DARK).toBeTruthy();
+    expect(RED_DEEP).not.toBe(RED);
   });
 });

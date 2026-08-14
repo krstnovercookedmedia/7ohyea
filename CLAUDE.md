@@ -658,29 +658,37 @@ from it at 900 dpi and cut to transparency.
   and missed taps land on the product link instead.
 
 ## Brand red (one source: src/config/brand.ts)
-- **The red is the logo's own red**, sampled from `public/logo-mark.png` —
-  `#de403f` is 95% of the red pixels there and identical across both lockups.
-  Changed 2026-08-14 from `#8f1320`.
-- **There are two, and collapsing them breaks something.** `#de403f` measures
-  **4.28:1 on white** — under the 4.5:1 AA floor for normal text — but **4.54:1
-  on the near-black surfaces**, where a darker red vanishes. Darkening enough for
-  white flips the other way; no single red passes on both grounds. So:
-  - `RED` = `#da2a29` (the logo red, 9% darker) → light grounds, `--forest`
-  - `RED_ON_DARK` = `#de403f` (the logo red exactly) → footer, admin nav, dark
-    heroes. **Never on white.**
+- **`#df413f` — the logo red, chosen by the owner 2026-08-14.** Sampling
+  `public/logo-mark.png` gives `#de403f` as the modal value (95% of red pixels);
+  `#df413f` is one step off that on two channels, below the threshold of vision,
+  and is the value the owner picked, so it's the recorded one.
+- **`RED` and `RED_ON_DARK` hold the same value today.** This shade works on
+  white (4.23:1) *and* on near-black (4.59:1), which `#8f1320` never did — it was
+  2.11:1 on near-black, effectively invisible, which is why two values existed.
+  Both names stay so a future contrast fix to one ground doesn't have to be
+  untangled from the other's call sites.
+- ⚠️ **Accepted trade-off: 4.23:1 is under the 4.5:1 AA floor for normal-size
+  text.** It clears the 3:1 threshold covering large text, buttons, badges, icons
+  and borders — nearly all the red here. What it doesn't clear is *small* red text
+  on white: the `19+` label, eyebrow labels, inline links. This was raised and the
+  shade chosen anyway, in favour of matching the logo exactly. **Don't "fix" it by
+  changing `RED`** — that's the brand. The fix, if ever wanted, is a darker red
+  for small text only (`#db3130` is 4.67:1).
 - 🔴 **It had drifted into four different reds across 48 places in 16 files.**
   The site ran `#8f1320` while every transactional email used `#a4122b`, a
-  visibly different red — because email clients strip CSS custom properties, so
-  the emails couldn't read `--forest` and someone hand-wrote a near-match. Nobody
-  saw it, since a page and an email are never on screen together. Also hiding as
+  visibly different red — email clients strip CSS custom properties, so the
+  emails couldn't read `--forest` and someone hand-wrote a near-match. Nobody saw
+  it; a page and an email are never on screen together. Also hid as
   `rgba(143,19,32,…)`, which a hex-only search reports as clean.
 - **`brand.test.ts` fails the build if a fifth red appears.** It scans every
-  `.ts/.tsx/.css` for red-ish hexes *and* rgb triplets, and asserts `--forest` in
-  `globals.css` still equals `RED`. `abs(g-b) < 30` is what separates a red from
-  the warning amber `#a05208`, which must keep reading as a warning.
-- Deliberately outside the brand family, and allow-listed in that test:
-  `#c0392b` for destructive admin actions (deleting an order must not look like a
-  brand button), and the `PRODUCT_COLORS` sampled from actual tablet photographs.
+  `.ts/.tsx/.css` for red-ish hexes *and* rgb triplets, asserts `--forest` still
+  equals `RED`, and asserts `RED_RGB` matches `RED` channel for channel (two
+  spellings of one colour, hand-edited, and a wrong triplet only shows as a
+  subtly off-hue glow). `abs(g-b) < 30` separates a red from the warning amber
+  `#a05208`, which must keep reading as a warning.
+- Deliberately outside the brand family, allow-listed with reasons: `#c0392b`
+  for destructive admin actions (deleting an order must not look like a brand
+  button), and the `PRODUCT_COLORS` sampled from actual tablet photographs.
 
 ## Product page layout (three grid children, not two)
 - `.grid-2col-product` holds **three** children: `.product-gallery` (col 1 row 1),

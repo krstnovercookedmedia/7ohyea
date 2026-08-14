@@ -45,9 +45,9 @@ export async function POST(req: NextRequest) {
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || '';
   const codeBlock = discountCode
-    ? `<div style="margin:22px 0;padding:16px 20px;background:#fdf1f2;border:1px dashed #da2a29;border-radius:10px;text-align:center">
+    ? `<div style="margin:22px 0;padding:16px 20px;background:#fdf1f2;border:1px dashed #df413f;border-radius:10px;text-align:center">
          <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin-bottom:4px">Use code</div>
-         <div style="font-size:22px;font-weight:800;color:#da2a29;font-family:ui-monospace,monospace">${String(discountCode).toUpperCase()}</div>
+         <div style="font-size:22px;font-weight:800;color:#df413f;font-family:ui-monospace,monospace">${String(discountCode).toUpperCase()}</div>
        </div>`
     : '';
 

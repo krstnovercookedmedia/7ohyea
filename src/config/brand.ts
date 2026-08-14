@@ -1,47 +1,64 @@
 /**
  * The brand red, in one place.
  *
- * Sampled from the logo artwork itself: `#de403f` is 95% of the red pixels in
- * `public/logo-mark.png` and both lockups. Everything below is that colour or a
- * derivative of it.
+ * `#df413f` is the logo red, chosen by the owner 2026-08-14. Sampling
+ * `public/logo-mark.png` returns `#de403f` as the modal value across 95% of its
+ * red pixels; `#df413f` is one step off that on two channels — a difference of
+ * 1/255, below the threshold of vision — and is the value the owner picked, so
+ * it is the one recorded here rather than the sampled average.
  *
- * ## Why there are two reds and not one
+ * ## One shade on both grounds, and the trade-off that buys
  *
- * No single red is legible on both grounds. The logo red measures **4.28:1**
- * against white — under the 4.5:1 WCAG AA minimum for normal text — but
- * **4.54:1** against the near-black surfaces, where a darker red would
- * disappear. Darkening it far enough for white flips the other way. So:
+ * This colour works on white *and* on the near-black surfaces, which the
+ * previous `#8f1320` did not (2.11:1 on near-black — effectively invisible), so
+ * `RED` and `RED_ON_DARK` are currently the same value. The names are kept
+ * because the two roles are still distinct: if either ground's contrast ever
+ * forces a change, only one of them should move.
  *
- *   RED         light grounds (white/paper cards): the logo red, 9% darker
- *   RED_ON_DARK dark grounds (footer, admin nav, dark heroes): the logo red
+ *   on white      4.23:1
+ *   on #0d0d0f    4.59:1
  *
- * Use `RED_ON_DARK` **only** where the surface behind it is one of the
- * `--forest-deep` / `--forest-darker` family. On white it fails AA.
+ * ⚠️ **4.23:1 is under the 4.5:1 WCAG AA floor for normal-size text.** It clears
+ * the 3:1 threshold that applies to large text, buttons, badges, icons and
+ * borders, which is the overwhelming majority of the red on this site. What it
+ * does not clear is *small* red text on a white ground — the `19+` badge label,
+ * the eyebrow labels, inline links. This was raised and the shade was chosen
+ * anyway, deliberately, in favour of matching the logo exactly.
+ *
+ * If that is ever revisited, the fix is a slightly darker red for small text
+ * only (`#db3130` measures 4.67:1) — not a change to this value, which is the
+ * brand.
  *
  * ## Why this file exists at all
  *
  * The red used to be written out by hand in 48 places across 16 files, and had
- * drifted into four different values — the site ran on `#8f1320` while every
+ * drifted into four different values — the site ran `#8f1320` while every
  * transactional email used `#a4122b`, a visibly different red, because email
  * clients strip CSS custom properties and the emails could not read the token.
- * Nothing detected that; the two are never seen side by side.
+ * Nothing detected that; a page and an email are never seen side by side.
  *
  * CSS should use the `--forest` custom property, which is set from RED.
  * Anything that cannot (email HTML, inline styles) imports from here.
  * `brand.test.ts` fails the build if a raw brand hex reappears elsewhere.
  */
 
-/** Brand red for light grounds. The logo red, darkened 9% to clear AA on white. */
-export const RED = '#da2a29';
+/** Brand red. The logo red. */
+export const RED = '#df413f';
 
-/** The logo red exactly. For near-black grounds only — 4.28:1 on white. */
-export const RED_ON_DARK = '#de403f';
+/**
+ * Brand red on near-black grounds (footer, admin nav, dark heroes).
+ *
+ * Identical to RED today — see the note above. Call sites keep using this name
+ * so that a future contrast fix to one ground doesn't have to hunt through the
+ * other's usages.
+ */
+export const RED_ON_DARK = '#df413f';
 
-/** Deeper red for gradient ends and pressed states. */
-export const RED_DEEP = '#ac1f1e';
+/** Deeper red for gradient ends and pressed states. RED at 78% lightness. */
+export const RED_DEEP = '#bf2220';
 
 /** RED as an `r, g, b` triplet, for building translucent glows and tints. */
-export const RED_RGB = '218, 42, 41';
+export const RED_RGB = '223, 65, 63';
 
 /** A translucent brand red, e.g. `redAlpha(0.18)` for a glow. */
 export function redAlpha(alpha: number): string {
