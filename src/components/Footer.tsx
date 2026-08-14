@@ -96,14 +96,15 @@ export default function Footer() {
               fontSize: 12,
               color: 'rgba(255,255,255,.56)',
             }}>
-              {/* #d6453d, not --forest. This sits on a near-black footer, where
-                  the dark brand red (#8f1320) reads as brown-grey — it is the
-                  same on-dark red the hero eyebrow and the ship-cutoff dot
-                  already use. */}
+              {/* #de403f (brand.ts RED_ON_DARK), not --forest. This is the logo
+                  red exactly: it measures 4.54:1 on the near-black footer but
+                  only 4.28:1 on white, which is why --forest is a slightly
+                  darker version of it. Same red the hero eyebrow and the
+                  ship-cutoff dot use. */}
               <span aria-hidden="true" style={{
                 width: 7, height: 7, borderRadius: '50%',
-                background: '#d6453d',
-                boxShadow: '0 0 0 3px rgba(214,69,61,.25)',
+                background: '#de403f',
+                boxShadow: '0 0 0 3px rgba(222,64,63,.25)',
               }} />
               19+ only · Ships within Canada
             </div>

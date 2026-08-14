@@ -182,8 +182,8 @@ export default function Header() {
               // Still unmistakably red, but it sits in a near-white header
               // instead of shouting across it. `.chip:hover` still lifts the
               // border to solid, so the desktop hover state survives.
-              background: 'rgba(143,19,32,.045)',
-              borderColor: 'rgba(143,19,32,.28)',
+              background: 'rgba(218,42,41,.045)',
+              borderColor: 'rgba(218,42,41,.28)',
               color: 'var(--forest)',
             }}>
               {/* Decorative — the text beside it already says 19+ only. Same
@@ -191,7 +191,7 @@ export default function Header() {
               <span aria-hidden="true" style={{
                 width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
                 background: 'var(--forest)',
-                boxShadow: '0 0 0 3px rgba(143,19,32,.13)',
+                boxShadow: '0 0 0 3px rgba(218,42,41,.13)',
               }} />
               19+ only
             </span>

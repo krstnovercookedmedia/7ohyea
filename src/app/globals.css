@@ -7,7 +7,8 @@
 
 :root {
   /* --- Brand: luxury red / black / platinum (token names kept for a clean swap) --- */
-  --forest:        #8f1320;  /* primary brand red — deep, non-pink */
+  --forest:        #da2a29;  /* brand red — the logo red, 9% darker so it clears AA on white.
+                                Source of truth is src/config/brand.ts (RED); brand.test.ts asserts they match. */
   --forest-deep:   #1a1a1d;  /* near-black — dark surfaces */
   --forest-darker: #0d0d0f;  /* black — footer / deepest surfaces */
   --sage:          #8a8f99;  /* platinum grey (mid) */
@@ -19,8 +20,8 @@
   --platinum-2:    #b9bec7;
   --platinum-line: #cccfd6;
   --chrome:        linear-gradient(135deg, #e9ebf0 0%, #b7bcc6 38%, #f4f5f8 52%, #9aa0ab 68%, #d6d9df 100%);
-  --red-glow:      rgba(143,19,32,.18);
-  --amber-glow:    rgba(143,19,32,.16);
+  --red-glow:      rgba(218,42,41,.18);
+  --amber-glow:    rgba(218,42,41,.16);
 
   /* --- Backgrounds (clean white-dominant canvas, neutral) --- */
   --paper:    #fafafa;
@@ -39,15 +40,15 @@
   /* --- Accents --- */
   --clay:      #8a8f99;
   --clay-soft: #ededf1;
-  --amber:     #8f1320;   /* rating stars → brand red */
+  --amber:     #da2a29;   /* rating stars → brand red */
   --warn:      #a05208;   /* genuine warnings stay amber so they read as warnings */
   --warn-bg:   #fef5e0;
-  --amber-vivid: #9c1626;  /* badges → brand red */
+  --amber-vivid: #da2a29;  /* badges → brand red */
 
   /* --- Theme surfaces --- */
   --header-bg-scrolled: rgba(250,250,250,.96);
   --subnav-bg:          rgba(250,250,250,.98);
-  --ph-glow:            rgba(164,18,43,0);
+  --ph-glow:            rgba(218,42,41,0);
   --on-accent:          #ffffff;
 
   /* --- Type --- */
@@ -160,10 +161,10 @@ img { display: block; max-width: 100%; }
 }
 .btn:active { transform: translateY(1px) scale(.99); }
 .btn-primary {
-  background: linear-gradient(180deg, #9e1626 0%, #8f1320 55%, #77101b 100%);
+  background: linear-gradient(180deg, #dd3c3b 0%, #da2a29 55%, #ac1f1e 100%);
   color: #fff;
   letter-spacing: 0.005em;
-  box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 6px 18px rgba(143,19,32,.26);
+  box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 6px 18px rgba(218,42,41,.26);
   position: relative;
   overflow: hidden;
 }
@@ -179,8 +180,8 @@ img { display: block; max-width: 100%; }
 .btn-primary:hover::after { left: 135%; }
 @media (prefers-reduced-motion: reduce) { .btn-primary::after { display: none; } }
 .btn-primary:hover {
-  background: linear-gradient(180deg, #ab1729 0%, #971524 55%, #77101b 100%);
-  box-shadow: 0 2px 5px rgba(0,0,0,.16), 0 12px 30px rgba(143,19,32,.34);
+  background: linear-gradient(180deg, #da2a29 0%, #c22322 55%, #ac1f1e 100%);
+  box-shadow: 0 2px 5px rgba(0,0,0,.16), 0 12px 30px rgba(218,42,41,.34);
   transform: translateY(-1px);
 }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
@@ -219,7 +220,7 @@ img { display: block; max-width: 100%; }
 /* strain dots */
 /* strength dots — platinum→red scale (no green, no gold) */
 .vein-green { background: #b9bec7; } /* platinum — lowest */
-.vein-red   { background: #8f1320; } /* brand red — highest */
+.vein-red   { background: #da2a29; } /* brand red — highest */
 .vein-white { background: #d6d9df; } /* light platinum */
 .vein-gold  { background: #8a8f99; } /* steel platinum — mid */
 
@@ -566,7 +567,7 @@ img { display: block; max-width: 100%; }
   /* On phones the full-bleed photo behind all the hero copy stretched into a
      dark, muddy blur. Instead: give the hero a clean dark background so the
      text is crisp, and show the photo as a framed band (.hero-photo-mobile). */
-  .hero-bg { background: radial-gradient(120% 75% at 12% 8%, rgba(143,19,32,.28), transparent 55%), linear-gradient(180deg, #121215 0%, #17171c 58%, #1d1d23 100%); }
+  .hero-bg { background: radial-gradient(120% 75% at 12% 8%, rgba(218,42,41,.28), transparent 55%), linear-gradient(180deg, #121215 0%, #17171c 58%, #1d1d23 100%); }
   .hero-banner { min-height: auto !important; justify-content: flex-start !important; padding-top: 22px !important; padding-bottom: 28px !important; }
   .grid-hero           { grid-template-columns: 1fr; gap: 20px; }
   .grid-hero > [aria-hidden] { display: none; }

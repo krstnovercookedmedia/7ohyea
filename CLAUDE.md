@@ -657,6 +657,31 @@ from it at 900 dpi and cut to transparency.
 - 36px hit area (icon is 18px) because it floats over a tappable card; smaller
   and missed taps land on the product link instead.
 
+## Brand red (one source: src/config/brand.ts)
+- **The red is the logo's own red**, sampled from `public/logo-mark.png` —
+  `#de403f` is 95% of the red pixels there and identical across both lockups.
+  Changed 2026-08-14 from `#8f1320`.
+- **There are two, and collapsing them breaks something.** `#de403f` measures
+  **4.28:1 on white** — under the 4.5:1 AA floor for normal text — but **4.54:1
+  on the near-black surfaces**, where a darker red vanishes. Darkening enough for
+  white flips the other way; no single red passes on both grounds. So:
+  - `RED` = `#da2a29` (the logo red, 9% darker) → light grounds, `--forest`
+  - `RED_ON_DARK` = `#de403f` (the logo red exactly) → footer, admin nav, dark
+    heroes. **Never on white.**
+- 🔴 **It had drifted into four different reds across 48 places in 16 files.**
+  The site ran `#8f1320` while every transactional email used `#a4122b`, a
+  visibly different red — because email clients strip CSS custom properties, so
+  the emails couldn't read `--forest` and someone hand-wrote a near-match. Nobody
+  saw it, since a page and an email are never on screen together. Also hiding as
+  `rgba(143,19,32,…)`, which a hex-only search reports as clean.
+- **`brand.test.ts` fails the build if a fifth red appears.** It scans every
+  `.ts/.tsx/.css` for red-ish hexes *and* rgb triplets, and asserts `--forest` in
+  `globals.css` still equals `RED`. `abs(g-b) < 30` is what separates a red from
+  the warning amber `#a05208`, which must keep reading as a warning.
+- Deliberately outside the brand family, and allow-listed in that test:
+  `#c0392b` for destructive admin actions (deleting an order must not look like a
+  brand button), and the `PRODUCT_COLORS` sampled from actual tablet photographs.
+
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
   white border in the file. Sizes vary by photo (828×465 … 828×828); that's

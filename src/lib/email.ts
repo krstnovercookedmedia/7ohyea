@@ -134,7 +134,7 @@ export function businessAddress(): string {
 export function emailWrapper(content: string) {
   return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:system-ui,sans-serif">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #e5e7eb;overflow:hidden">
-    <div style="background:#a4122b;padding:24px 32px">
+    <div style="background:#da2a29;padding:24px 32px">
       <span style="font-size:20px;font-weight:700;color:#fff;letter-spacing:-0.02em">7OH<span style="opacity:.7">YEA</span></span>
     </div>
     <div style="padding:32px">

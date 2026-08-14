@@ -37,7 +37,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
             <a
               href="/"
               style={{
-                display: 'inline-block', background: '#a4122b', color: '#fff', textDecoration: 'none',
+                display: 'inline-block', background: '#da2a29', color: '#fff', textDecoration: 'none',
                 fontWeight: 700, padding: '12px 22px', borderRadius: 8,
               }}
             >

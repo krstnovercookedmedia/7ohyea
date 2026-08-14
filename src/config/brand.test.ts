@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { RED, RED_ON_DARK, RED_DEEP, RED_RGB, redAlpha } from './brand';
+
+// The brand red was written out by hand in 48 places across 16 files and had
+// drifted into four different values — the site ran #8f1320 while every
+// transactional email used #a4122b. Nothing caught it, because the site and an
+// email are never on screen together. This is the check that would have.
+//
+// Static: reads the source, needs no browser and no credentials, so it runs in
+// CI like any other test.
+
+/** Hexes that may legitimately appear alongside the brand family. */
+const ALLOWED = new Set([
+  RED, RED_ON_DARK, RED_DEEP,
+  '#dd3c3b', // gradient stop, lighter RED
+  '#c22322', // gradient stop, darker RED
+  // Destructive actions in /admin. Deliberately NOT the brand red: "delete this
+  // order" must not look like a brand button.
+  '#c0392b',
+  // Tablet colours sampled from the actual product photographs (ProductCard).
+  '#e88888', '#e8918a',
+]);
+
+/** Same rule for rgb()/rgba() triplets. */
+const ALLOWED_RGB = new Set([
+  RED_RGB.replace(/\s/g, ''),  // 218,42,41
+  '222,64,63',                 // RED_ON_DARK
+  '172,31,30',                 // RED_DEEP
+]);
+
+function sources(dir = 'src'): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) { out.push(...sources(p)); continue; }
+    if (!/\.(ts|tsx|css)$/.test(name)) continue;
+    if (p.endsWith(join('config', 'brand.ts')) || name === 'brand.test.ts') continue;
+    out.push(p);
+  }
+  return out;
+}
+
+/**
+ * A red, as opposed to an orange, a pink or a warning amber.
+ *
+ * `abs(g - b) < 30` is what separates red from orange: #a05208 (the genuine
+ * warning amber) has g=82 b=8 and is correctly ignored, while #da2a29 has g=42
+ * b=41 and is caught.
+ */
+function isRed(r: number, g: number, b: number): boolean {
+  return r > 90 && r > g + 45 && r > b + 45 && Math.abs(g - b) < 30;
+}
+
+function hexIsRed(hex: string): boolean {
+  const h = hex.toLowerCase();
+  return isRed(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16));
+}
+
+describe('brand red is defined in exactly one place', () => {
+  it('has no stray red hex anywhere in src', () => {
+    const strays: string[] = [];
+    for (const file of sources()) {
+      const text = readFileSync(file, 'utf8');
+      for (const hex of text.match(/#[0-9a-fA-F]{6}/g) || []) {
+        const h = hex.toLowerCase();
+        if (hexIsRed(h) && !ALLOWED.has(h)) strays.push(`${file}: ${hex}`);
+      }
+    }
+    expect(strays, `Unrecognised red(s). Import from src/config/brand.ts, or add to ALLOWED with a reason:\n${strays.join('\n')}`)
+      .toEqual([]);
+  });
+
+  it('has no stray red rgb()/rgba() triplet either', () => {
+    // The old red hid here as well: rgba(143,19,32,.18) is #8f1320 in disguise,
+    // and a hex-only search reports the file clean.
+    const strays: string[] = [];
+    for (const file of sources()) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/g)) {
+        const [r, g, b] = [+m[1], +m[2], +m[3]];
+        if (isRed(r, g, b) && !ALLOWED_RGB.has(`${r},${g},${b}`)) strays.push(`${file}: rgb(${r},${g},${b})`);
+      }
+    }
+    expect(strays, `Unrecognised red triplet(s):\n${strays.join('\n')}`).toEqual([]);
+  });
+
+  it('keeps the CSS token and the TS constant in step', () => {
+    // globals.css can't import the module — email clients and CSS both need a
+    // literal — so --forest is the one duplicate, asserted rather than trusted.
+    const css = readFileSync(join('src', 'app', 'globals.css'), 'utf8');
+    const m = css.match(/--forest:\s*(#[0-9a-fA-F]{6})/);
+    expect(m, '--forest not found in globals.css').toBeTruthy();
+    expect(m![1].toLowerCase()).toBe(RED);
+  });
+
+  it('states the two grounds each red is for', () => {
+    // RED_ON_DARK is the logo red exactly, and fails AA on white (4.28:1) — the
+    // reason the two exist. Guards against someone collapsing them into one.
+    expect(RED).not.toBe(RED_ON_DARK);
+    expect(RED_RGB).toBe('218, 42, 41');
+    expect(redAlpha(0.18)).toBe('rgba(218, 42, 41, 0.18)');
+  });
+});

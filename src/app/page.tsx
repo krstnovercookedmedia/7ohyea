@@ -16,7 +16,7 @@ import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 const HERO_BG = SITE.bannerImage
   ? `linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('${SITE.bannerImage}') 72% center / cover no-repeat`
-  : `radial-gradient(120% 75% at 12% 16%, rgba(143,19,32,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(120,16,28,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
+  : `radial-gradient(120% 75% at 12% 16%, rgba(218,42,41,.30), transparent 55%), radial-gradient(80% 70% at 90% 6%, rgba(172,31,30,.16), transparent 50%), linear-gradient(180deg, #121215 0%, #17171c 55%, #1d1d23 100%)`;
 
 // Hero photo. A wide (2400x1200) plate with the subject pushed right and a dark
 // gradient filling the left, which is what the headline stays legible against.
@@ -144,7 +144,7 @@ function NewsletterSignup() {
             style={{ objectFit: 'cover', objectPosition: 'center' }} />
           {/* Ties the photo to the red panel so the join reads as one card. */}
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
-            background: 'linear-gradient(90deg, var(--forest) 0%, rgba(143,19,32,.35) 26%, rgba(143,19,32,0) 62%)' }} />
+            background: 'linear-gradient(90deg, var(--forest) 0%, rgba(218,42,41,.35) 26%, rgba(218,42,41,0) 62%)' }} />
         </div>
       </div>
     </section>
@@ -236,7 +236,7 @@ export default function HomePage() {
             <div className="hero-carousel-scrim" aria-hidden />
           </>
         )}
-        <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(143,19,32,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
+        <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(218,42,41,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
         <div className="wrap hero-banner" style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
           <div className="grid-hero">
             <div>
@@ -246,7 +246,7 @@ export default function HomePage() {
                 </div>
               </AnimateIn>
               <AnimateIn delay={1}>
-                <span className="eyebrow" style={{ marginBottom: 14, display: 'inline-block', color: '#d6453d' }}>{eyebrow}</span>
+                <span className="eyebrow" style={{ marginBottom: 14, display: 'inline-block', color: '#de403f' }}>{eyebrow}</span>
               </AnimateIn>
               <AnimateIn delay={1}>
                 <div style={{ marginBottom: 20 }}><ShippingCountdown /></div>
@@ -281,7 +281,7 @@ export default function HomePage() {
                 ].map(({ n, l }, i) => (
                   <AnimateIn key={l} delay={(i + 4) as 4 | 5}>
                     <div>
-                      <div className="display" style={{ fontSize: 25, fontWeight: 700, color: '#d6453d' }}>{n}</div>
+                      <div className="display" style={{ fontSize: 25, fontWeight: 700, color: '#de403f' }}>{n}</div>
                       <div className="hero-stat-label" style={{ fontSize: 13, color: 'var(--platinum-2)', maxWidth: 130 }}>{l}</div>
                     </div>
                   </AnimateIn>

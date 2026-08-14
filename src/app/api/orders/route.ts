@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
         ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
              <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total.toFixed(2)} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
-             <a href="${siteUrl}/pay" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total.toFixed(2)} by card →</a>
+             <a href="${siteUrl}/pay" style="display:inline-block;background:#da2a29;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total.toFixed(2)} by card →</a>
            </div>`
         : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>
@@ -336,7 +336,7 @@ export async function PATCH(req: NextRequest) {
             const balance = await getPointsBalance(supabase, uid);
             if (earned > 0 || balance > 0) {
               pointsEmailBlock = `<div style="background:#f4f2f3;border-radius:8px;padding:14px 18px;margin:0 0 20px">
-                <p style="margin:0;font-size:14px;color:#8f1320;font-weight:700">${earned > 0 ? `You earned ${earned} loyalty point${earned === 1 ? '' : 's'}` : 'Loyalty points'}</p>
+                <p style="margin:0;font-size:14px;color:#da2a29;font-weight:700">${earned > 0 ? `You earned ${earned} loyalty point${earned === 1 ? '' : 's'}` : 'Loyalty points'}</p>
                 <p style="margin:4px 0 0;font-size:13px;color:#374151">Balance: <strong>${balance} point${balance === 1 ? '' : 's'}</strong>, worth <strong>$${(balance * cfg.redeemRate).toFixed(2)}</strong> off a future order.</p>
               </div>`;
             }
@@ -363,7 +363,7 @@ export async function PATCH(req: NextRequest) {
     try {
       const o = data as { email?: string; order_number?: string; total?: number; carrier?: string; tracking_number?: string };
       const btn = (href: string, label: string) =>
-        `<a href="${href}" style="display:inline-block;background:#a4122b;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">${label}</a>`;
+        `<a href="${href}" style="display:inline-block;background:#da2a29;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">${label}</a>`;
 
       if (payment_status === 'paid' && o?.email) {
         const paid = await renderEmail('payment_received', {

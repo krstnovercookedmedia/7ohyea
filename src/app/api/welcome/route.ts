@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       if (cfg.enabled && cfg.signupBonus > 0) {
         await awardSignupBonus(sb, user.id);
         bonusBlock = `<div style="background:#f4f2f3;border-radius:8px;padding:14px 18px;margin:0 0 20px">
-          <p style="margin:0;font-size:14px;color:#8f1320;font-weight:700">${cfg.signupBonus} loyalty points added to your account</p>
+          <p style="margin:0;font-size:14px;color:#da2a29;font-weight:700">${cfg.signupBonus} loyalty points added to your account</p>
           <p style="margin:4px 0 0;font-size:13px;color:#374151">Worth <strong>$${(cfg.signupBonus * cfg.redeemRate).toFixed(2)}</strong> off your first order, and they're applied automatically at checkout.</p>
         </div>`;
       }
