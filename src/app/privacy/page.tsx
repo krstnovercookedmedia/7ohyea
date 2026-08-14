@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — 7OHYEA',
+  title: 'Privacy Policy',
   description: 'How 7OHYEA collects, uses, and protects your personal information.',
 };
 

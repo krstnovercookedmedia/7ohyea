@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Showcase — 7OHYEA',
+  title: 'Showcase',
   description: 'A bold, animated flagship product experience, demo concept.',
   robots: { index: false, follow: false },
 };

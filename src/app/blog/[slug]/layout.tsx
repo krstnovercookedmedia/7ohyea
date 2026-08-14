@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { absoluteUrl } from '@/lib/seo';
 
 const POSTS: Record<string, { title: string; excerpt: string }> = {
   'what-is-7oh': { title: 'What is 7-hydroxymitragynine, really?', excerpt: 'The alkaloid behind the name 7OHYEA: what it is, how it differs from raw leaf, and why potency demands more care, not less.' },
@@ -9,16 +10,24 @@ const POSTS: Record<string, { title: string; excerpt: string }> = {
   'storage': { title: 'Storing botanicals so they actually last', excerpt: "Light, heat, and humidity are the enemies of alkaloid content. Here's the simple fix." },
 };
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const post = POSTS[params.slug];
-  if (!post) return { title: 'Blog — 7OHYEA' };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  // `params` is a Promise in Next 15+. Read synchronously it is undefined, so
+  // POSTS[undefined] missed on EVERY article and each one fell back to the
+  // generic "Blog" title with no description and no og:url. TypeScript accepted
+  // it because the old signature declared the wrong shape.
+  const { slug } = await params;
+  const post = POSTS[slug];
+  // Bare titles. The root layout applies `template: '%s — 7OHYEA'`, so anything
+  // carrying the brand itself renders it twice — "… — 7OHYEA Blog — 7OHYEA".
+  if (!post) return { title: 'Blog' };
   return {
-    title: `${post.title} — 7OHYEA Blog`,
+    title: post.title,
     description: post.excerpt,
     openGraph: {
-      title: `${post.title} — 7OHYEA Blog`,
+      // og:title is NOT templated, so it carries the brand on purpose.
+      title: `${post.title} — 7OHYEA`,
       description: post.excerpt,
-      url: `https://7ohyea.ca/blog/${params.slug}`,
+      url: absoluteUrl(`/blog/${slug}`),
     },
   };
 }
