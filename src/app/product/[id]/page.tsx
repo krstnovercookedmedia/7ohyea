@@ -214,7 +214,7 @@ export default function ProductPage() {
 
         <div className="grid-2col-product" style={{ marginTop: 16 }}>
           {/* Gallery */}
-          <div className="product-sticky" style={{ position: 'sticky', top: 92 }}>
+          <div className="product-gallery">
             <div style={{
               aspectRatio: '1/1', borderRadius: 'var(--r-xl)', overflow: 'hidden', position: 'relative',
               background: pc.bg,
@@ -261,10 +261,31 @@ export default function ProductPage() {
                 ))}
               </div>
             )}
+
+            {/* Rating, under the image. Driven ONLY by reviewsData — the approved
+                rows in the reviews table. It must never fall back to
+                products.rating / products.reviews: those are seeded marketing
+                values, and publishing them as review markup is snippet spam.
+                With no reviews yet this shows five empty stars and an
+                invitation, which is a true statement rather than a rating. */}
+            <button onClick={() => setTab('reviews')} className="product-rating"
+              aria-label={reviewCount > 0
+                ? `Rated ${displayRating} out of 5 from ${reviewCount} review${reviewCount === 1 ? '' : 's'} — read them`
+                : 'No reviews yet — be the first to review this product'}>
+              <Stars value={displayRating} />
+              {reviewCount > 0 ? (
+                <>
+                  <span className="product-rating-avg">{displayRating}</span>
+                  <span className="product-rating-count">({reviewCount} review{reviewCount === 1 ? '' : 's'})</span>
+                </>
+              ) : (
+                <span className="product-rating-count">Be the first to review</span>
+              )}
+            </button>
           </div>
 
           {/* Info */}
-          <div>
+          <div className="product-info">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 7,
@@ -284,21 +305,6 @@ export default function ProductPage() {
             <p style={{ fontSize: 16, color: 'var(--ink-3)', marginBottom: 16 }}>{p.sub}</p>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 22 }}>
-              <button
-                onClick={() => setTab('reviews')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-              >
-                {reviewCount > 0 ? (
-                  <>
-                    <Stars value={displayRating} />
-                    <span style={{ fontSize: 13.5, color: 'var(--ink-2)' }}>{displayRating}</span>
-                    <span style={{ fontSize: 13, color: 'var(--ink-4)' }}>({reviewCount})</span>
-                  </>
-                ) : (
-                  <span style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>Be the first to review</span>
-                )}
-              </button>
-              <span style={{ color: 'var(--line)' }}>|</span>
               {STRENGTHS[p.strength] && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                   <span className={'dot ' + STRENGTHS[p.strength].dot} style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
@@ -413,232 +419,240 @@ export default function ProductPage() {
               )}
             </div>
 
-            {/* Tabs */}
-            <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 18, overflowX: 'auto' }}>
-              {tabs.map(t => (
-                <button key={t.id} onClick={() => setTab(t.id)} style={{
-                  padding: '10px 16px', fontSize: 14.5, fontWeight: 600, whiteSpace: 'nowrap',
-                  color: tab === t.id ? 'var(--forest)' : 'var(--ink-3)',
-                  borderBottom: tab === t.id ? '2px solid var(--forest)' : '2px solid transparent',
-                  marginBottom: -1, background: 'none',
-                }}>{t.label}</button>
-              ))}
-            </div>
+          </div>
 
-            <div style={{ minHeight: 150 }}>
-              {tab === 'about' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)' }}>
-                  <p><strong style={{ color: 'var(--ink)' }}>Intended use:</strong> {p.use}.</p>
-                  <p>Produced and lab-tested in British Columbia, Canada in small, traceable batches. We rotate batches often, so the certificate you see always matches the material you receive.</p>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                    {['Research-grade', 'Lab-tested', 'No fillers', 'Made in Canada'].map(t => (
-                      <span key={t} className="chip static">{t}</span>
+          {/* Details — placed in column 1 BELOW the image on desktop, which is
+              where the empty space was; the buy panel spans both rows in column
+              2. On mobile the grid collapses to one column and source order
+              applies, so it lands after the buy panel rather than pushing "Add
+              to cart" off screen. Placement is in globals.css, not `order`. */}
+          <div className="product-details">
+          {/* Tabs */}
+          <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 18, overflowX: 'auto' }}>
+            {tabs.map(t => (
+              <button key={t.id} onClick={() => setTab(t.id)} style={{
+                padding: '10px 16px', fontSize: 14.5, fontWeight: 600, whiteSpace: 'nowrap',
+                color: tab === t.id ? 'var(--forest)' : 'var(--ink-3)',
+                borderBottom: tab === t.id ? '2px solid var(--forest)' : '2px solid transparent',
+                marginBottom: -1, background: 'none',
+              }}>{t.label}</button>
+            ))}
+          </div>
+
+          <div style={{ minHeight: 150 }}>
+            {tab === 'about' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)' }}>
+                <p><strong style={{ color: 'var(--ink)' }}>Intended use:</strong> {p.use}.</p>
+                <p>Produced and lab-tested in British Columbia, Canada in small, traceable batches. We rotate batches often, so the certificate you see always matches the material you receive.</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                  {['Research-grade', 'Lab-tested', 'No fillers', 'Made in Canada'].map(t => (
+                    <span key={t} className="chip static">{t}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {tab === 'lab' && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · Batch #{p.batch}</span>
+                  <a href="mailto:marketing7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" title="Request the full COA PDF by email">Request PDF</a>
+                </div>
+                {[
+                  ['7-hydroxymitragynine', p.mg + ' / tablet'],
+                  ['Purity', p.purity],
+                  ['Heavy metals', 'Below limit'],
+                  ['Salmonella / E. coli', 'Not detected'],
+                  ['Tablet weight uniformity', 'Pass'],
+                ].map(([k, val]) => (
+                  <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line-2)', fontSize: 14 }}>
+                    <span style={{ color: 'var(--ink-2)' }}>{k}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+                      {val}
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block' }} />
+                    </span>
+                  </div>
+                ))}
+                <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 12 }}>Tested by an ISO-17025 accredited independent lab. Full chromatography report in the PDF.</p>
+              </div>
+            )}
+            {tab === 'dosing' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {/* Compact, always-visible essential notice */}
+                <div style={{ padding: 14, background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)', lineHeight: 1.5 }}>
+                  Not for human or animal consumption. For research and analytical use only. <strong>{p.serving}</strong>.
+                </div>
+                {/* Long handling detail tucked into a click-to-expand */}
+                <details style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '0 15px' }}>
+                  <summary style={{ cursor: 'pointer', padding: '13px 0', fontWeight: 600, fontSize: 14 }}>Handling &amp; safety details</summary>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 15 }}>
+                    <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)' }}>
+                      Supplied strictly for laboratory and analytical research. Handle only in a controlled environment by trained personnel.
+                    </p>
+                    {[
+                      { t: 'Use protective equipment', d: 'Gloves, eye protection, and proper ventilation when handling reference material.' },
+                      { t: 'Store securely', d: 'Cool, dark, sealed, and away from children and untrained persons.' },
+                      { t: 'Follow your protocol', d: 'Quantities and methods depend on your study design and institutional safety guidelines.' },
+                    ].map((d, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'baseline' }}>
+                        <span className="mono" style={{ width: 60, fontWeight: 700, color: 'var(--forest-deep)', fontSize: 13.5 }}>{String(i + 1).padStart(2, '0')}</span>
+                        <div>
+                          <span style={{ fontWeight: 600, fontSize: 14 }}>{d.t}</span>
+                          <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>{d.d}</div>
+                        </div>
+                      </div>
                     ))}
                   </div>
-                </div>
-              )}
-              {tab === 'lab' && (
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · Batch #{p.batch}</span>
-                    <a href="mailto:marketing7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" title="Request the full COA PDF by email">Request PDF</a>
-                  </div>
-                  {[
-                    ['7-hydroxymitragynine', p.mg + ' / tablet'],
-                    ['Purity', p.purity],
-                    ['Heavy metals', 'Below limit'],
-                    ['Salmonella / E. coli', 'Not detected'],
-                    ['Tablet weight uniformity', 'Pass'],
-                  ].map(([k, val]) => (
-                    <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line-2)', fontSize: 14 }}>
-                      <span style={{ color: 'var(--ink-2)' }}>{k}</span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                        {val}
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block' }} />
-                      </span>
+                </details>
+                <Link href="/learn" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start', marginTop: 4 }}>Learn more →</Link>
+              </div>
+            )}
+            {tab === 'reviews' && (
+              <div>
+                {reviewsData && reviewsData.count > 0 && (
+                  <div style={{ display: 'flex', gap: 28, alignItems: 'center', marginBottom: 28, padding: '20px 22px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
+                    <div style={{ textAlign: 'center', flexShrink: 0 }}>
+                      <div className="display" style={{ fontSize: 44, fontWeight: 700, lineHeight: 1, color: 'var(--forest)' }}>{reviewsData.avg}</div>
+                      <Stars value={reviewsData.avg} />
+                      <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>{reviewsData.count} reviews</div>
                     </div>
-                  ))}
-                  <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 12 }}>Tested by an ISO-17025 accredited independent lab. Full chromatography report in the PDF.</p>
-                </div>
-              )}
-              {tab === 'dosing' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {/* Compact, always-visible essential notice */}
-                  <div style={{ padding: 14, background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 13, color: 'var(--warn)', lineHeight: 1.5 }}>
-                    Not for human or animal consumption. For research and analytical use only. <strong>{p.serving}</strong>.
-                  </div>
-                  {/* Long handling detail tucked into a click-to-expand */}
-                  <details style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '0 15px' }}>
-                    <summary style={{ cursor: 'pointer', padding: '13px 0', fontWeight: 600, fontSize: 14 }}>Handling &amp; safety details</summary>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 15 }}>
-                      <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)' }}>
-                        Supplied strictly for laboratory and analytical research. Handle only in a controlled environment by trained personnel.
-                      </p>
-                      {[
-                        { t: 'Use protective equipment', d: 'Gloves, eye protection, and proper ventilation when handling reference material.' },
-                        { t: 'Store securely', d: 'Cool, dark, sealed, and away from children and untrained persons.' },
-                        { t: 'Follow your protocol', d: 'Quantities and methods depend on your study design and institutional safety guidelines.' },
-                      ].map((d, i) => (
-                        <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'baseline' }}>
-                          <span className="mono" style={{ width: 60, fontWeight: 700, color: 'var(--forest-deep)', fontSize: 13.5 }}>{String(i + 1).padStart(2, '0')}</span>
-                          <div>
-                            <span style={{ fontWeight: 600, fontSize: 14 }}>{d.t}</span>
-                            <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>{d.d}</div>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {reviewsData.dist.map(({ star, count }) => (
+                        <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                          <span style={{ color: 'var(--ink-3)', width: 8 }}>{star}</span>
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--forest)" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                          <div style={{ flex: 1, height: 6, background: 'var(--line)', borderRadius: 99, overflow: 'hidden' }}>
+                            <div style={{ height: '100%', background: 'var(--forest)', borderRadius: 99, width: reviewsData.count ? `${(count / reviewsData.count) * 100}%` : '0%' }} />
                           </div>
+                          <span style={{ color: 'var(--ink-4)', width: 14, textAlign: 'right' }}>{count}</span>
                         </div>
                       ))}
                     </div>
-                  </details>
-                  <Link href="/learn" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start', marginTop: 4 }}>Learn more →</Link>
-                </div>
-              )}
-              {tab === 'reviews' && (
-                <div>
-                  {reviewsData && reviewsData.count > 0 && (
-                    <div style={{ display: 'flex', gap: 28, alignItems: 'center', marginBottom: 28, padding: '20px 22px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
-                      <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                        <div className="display" style={{ fontSize: 44, fontWeight: 700, lineHeight: 1, color: 'var(--forest)' }}>{reviewsData.avg}</div>
-                        <Stars value={reviewsData.avg} />
-                        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>{reviewsData.count} reviews</div>
-                      </div>
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        {reviewsData.dist.map(({ star, count }) => (
-                          <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-                            <span style={{ color: 'var(--ink-3)', width: 8 }}>{star}</span>
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--forest)" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                            <div style={{ flex: 1, height: 6, background: 'var(--line)', borderRadius: 99, overflow: 'hidden' }}>
-                              <div style={{ height: '100%', background: 'var(--forest)', borderRadius: 99, width: reviewsData.count ? `${(count / reviewsData.count) * 100}%` : '0%' }} />
-                            </div>
-                            <span style={{ color: 'var(--ink-4)', width: 14, textAlign: 'right' }}>{count}</span>
-                          </div>
+                  </div>
+                )}
+
+                {reviewsData && reviewsData.reviews.length > 0 ? (() => {
+                  const list = reviewsData.reviews
+                    .filter(r => reviewFilter === 0 || Math.round(r.rating) === reviewFilter)
+                    .slice()
+                    .sort((a, b) => {
+                      if (reviewSort === 'highest') return b.rating - a.rating;
+                      if (reviewSort === 'helpful') return (helpfulLocal[b.id] ?? b.helpful_count ?? 0) - (helpfulLocal[a.id] ?? a.helpful_count ?? 0);
+                      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                    });
+                  return (
+                  <>
+                    {/* Filter + sort */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {[0, 5, 4, 3, 2, 1].map(s => (
+                          <button key={s} onClick={() => setReviewFilter(s)}
+                            className={'btn btn-sm' + (reviewFilter === s ? ' btn-primary' : ' btn-ghost')}
+                            style={{ fontSize: 12.5, padding: '5px 11px' }}>
+                            {s === 0 ? 'All stars' : `${s}★`}
+                          </button>
                         ))}
                       </div>
+                      <label style={{ fontSize: 13, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        Sort by
+                        <select value={reviewSort} onChange={e => setReviewSort(e.target.value as 'newest' | 'highest' | 'helpful')}
+                          style={{ fontFamily: 'var(--sans)', fontSize: 13, padding: '6px 10px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
+                          <option value="newest">Newest</option>
+                          <option value="highest">Highest rated</option>
+                          <option value="helpful">Most helpful</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28 }}>
+                      {list.length === 0 ? (
+                        <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>No {reviewFilter}★ reviews yet.</p>
+                      ) : list.map(r => {
+                        const hc = helpfulLocal[r.id] ?? r.helpful_count ?? 0;
+                        return (
+                        <div key={r.id} style={{ padding: '16px 18px', border: '1px solid var(--line)', borderRadius: 'var(--r)', background: 'var(--card)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span>
+                              {r.verified && (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--forest)', background: 'var(--sage-tint)', padding: '2px 7px', borderRadius: 99 }}>
+                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                  Verified
+                                </span>
+                              )}
+                              {r.role && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{r.role}</span>}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Stars value={r.rating} />
+                              <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{new Date(r.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                            </div>
+                          </div>
+                          <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+
+                          {r.owner_reply && (
+                            <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--red-glow)', borderRadius: 'var(--r-sm)', borderLeft: '3px solid var(--forest)' }}>
+                              <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--forest-deep)', marginBottom: 3 }}>Store Owner</div>
+                              <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink-2)', margin: 0 }}>{r.owner_reply}</p>
+                            </div>
+                          )}
+
+                          <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <button
+                              onClick={() => markHelpful(r.id, r.helpful_count ?? 0)}
+                              disabled={!!helpfulClicked[r.id]}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: helpfulClicked[r.id] ? 'var(--forest)' : 'var(--ink-3)', background: 'none', border: '1px solid var(--line)', borderRadius: 99, padding: '5px 12px', cursor: helpfulClicked[r.id] ? 'default' : 'pointer' }}>
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+                              {helpfulClicked[r.id] ? 'Thanks!' : 'Was this helpful?'}{hc > 0 ? ` · ${hc}` : ''}
+                            </button>
+                          </div>
+                        </div>
+                      );})}
+                    </div>
+                  </>
+                  );
+                })() : (
+                  <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>No reviews yet. Be the first.</p>
+                )}
+
+                <div style={{ borderTop: '1px solid var(--line)', paddingTop: 22 }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Leave a review</h3>
+                  {reviewDone ? (
+                    <div style={{ padding: '16px 18px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)', fontSize: 14, color: 'var(--forest-deep)' }}>
+                      Thanks for your feedback! Your review is pending approval and will appear shortly.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      <div>
+                        <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Rating <span style={{ color: 'var(--warn)' }}>*</span></label>
+                        <Stars value={reviewForm.rating} interactive onChange={v => setReviewForm(f => ({ ...f, rating: v }))} />
+                      </div>
+                      <div className="grid-2col-cart">
+                        <div>
+                          <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Name <span style={{ color: 'var(--warn)' }}>*</span></label>
+                          <input value={reviewForm.name} onChange={e => setReviewForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name"
+                            style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Role <span style={{ color: 'var(--ink-4)', fontWeight: 400 }}>(optional)</span></label>
+                          <input value={reviewForm.role} onChange={e => setReviewForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Verified customer, BC"
+                            style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+                        </div>
+                      </div>
+                      <div>
+                        <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Your review <span style={{ color: 'var(--warn)' }}>*</span></label>
+                        <textarea value={reviewForm.comment} onChange={e => setReviewForm(f => ({ ...f, comment: e.target.value }))} placeholder="Share your experience with this product…" rows={4}
+                          style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none', resize: 'vertical' }} />
+                      </div>
+                      {reviewError && <p style={{ fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{reviewError}</p>}
+                      <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={submitReview} disabled={reviewSubmitting}>
+                        {reviewSubmitting ? 'Submitting…' : 'Submit review'}
+                      </button>
+                      <p style={{ fontSize: 12, color: 'var(--ink-4)' }}>Reviews are moderated before appearing publicly.</p>
                     </div>
                   )}
-
-                  {reviewsData && reviewsData.reviews.length > 0 ? (() => {
-                    const list = reviewsData.reviews
-                      .filter(r => reviewFilter === 0 || Math.round(r.rating) === reviewFilter)
-                      .slice()
-                      .sort((a, b) => {
-                        if (reviewSort === 'highest') return b.rating - a.rating;
-                        if (reviewSort === 'helpful') return (helpfulLocal[b.id] ?? b.helpful_count ?? 0) - (helpfulLocal[a.id] ?? a.helpful_count ?? 0);
-                        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-                      });
-                    return (
-                    <>
-                      {/* Filter + sort */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          {[0, 5, 4, 3, 2, 1].map(s => (
-                            <button key={s} onClick={() => setReviewFilter(s)}
-                              className={'btn btn-sm' + (reviewFilter === s ? ' btn-primary' : ' btn-ghost')}
-                              style={{ fontSize: 12.5, padding: '5px 11px' }}>
-                              {s === 0 ? 'All stars' : `${s}★`}
-                            </button>
-                          ))}
-                        </div>
-                        <label style={{ fontSize: 13, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          Sort by
-                          <select value={reviewSort} onChange={e => setReviewSort(e.target.value as 'newest' | 'highest' | 'helpful')}
-                            style={{ fontFamily: 'var(--sans)', fontSize: 13, padding: '6px 10px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
-                            <option value="newest">Newest</option>
-                            <option value="highest">Highest rated</option>
-                            <option value="helpful">Most helpful</option>
-                          </select>
-                        </label>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28 }}>
-                        {list.length === 0 ? (
-                          <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>No {reviewFilter}★ reviews yet.</p>
-                        ) : list.map(r => {
-                          const hc = helpfulLocal[r.id] ?? r.helpful_count ?? 0;
-                          return (
-                          <div key={r.id} style={{ padding: '16px 18px', border: '1px solid var(--line)', borderRadius: 'var(--r)', background: 'var(--card)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span>
-                                {r.verified && (
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--forest)', background: 'var(--sage-tint)', padding: '2px 7px', borderRadius: 99 }}>
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-                                    Verified
-                                  </span>
-                                )}
-                                {r.role && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{r.role}</span>}
-                              </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <Stars value={r.rating} />
-                                <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{new Date(r.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
-                              </div>
-                            </div>
-                            <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
-
-                            {r.owner_reply && (
-                              <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--red-glow)', borderRadius: 'var(--r-sm)', borderLeft: '3px solid var(--forest)' }}>
-                                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--forest-deep)', marginBottom: 3 }}>Store Owner</div>
-                                <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink-2)', margin: 0 }}>{r.owner_reply}</p>
-                              </div>
-                            )}
-
-                            <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <button
-                                onClick={() => markHelpful(r.id, r.helpful_count ?? 0)}
-                                disabled={!!helpfulClicked[r.id]}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: helpfulClicked[r.id] ? 'var(--forest)' : 'var(--ink-3)', background: 'none', border: '1px solid var(--line)', borderRadius: 99, padding: '5px 12px', cursor: helpfulClicked[r.id] ? 'default' : 'pointer' }}>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
-                                {helpfulClicked[r.id] ? 'Thanks!' : 'Was this helpful?'}{hc > 0 ? ` · ${hc}` : ''}
-                              </button>
-                            </div>
-                          </div>
-                        );})}
-                      </div>
-                    </>
-                    );
-                  })() : (
-                    <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 24 }}>No reviews yet. Be the first.</p>
-                  )}
-
-                  <div style={{ borderTop: '1px solid var(--line)', paddingTop: 22 }}>
-                    <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Leave a review</h3>
-                    {reviewDone ? (
-                      <div style={{ padding: '16px 18px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)', fontSize: 14, color: 'var(--forest-deep)' }}>
-                        Thanks for your feedback! Your review is pending approval and will appear shortly.
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                        <div>
-                          <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Rating <span style={{ color: 'var(--warn)' }}>*</span></label>
-                          <Stars value={reviewForm.rating} interactive onChange={v => setReviewForm(f => ({ ...f, rating: v }))} />
-                        </div>
-                        <div className="grid-2col-cart">
-                          <div>
-                            <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Name <span style={{ color: 'var(--warn)' }}>*</span></label>
-                            <input value={reviewForm.name} onChange={e => setReviewForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name"
-                              style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
-                          </div>
-                          <div>
-                            <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Role <span style={{ color: 'var(--ink-4)', fontWeight: 400 }}>(optional)</span></label>
-                            <input value={reviewForm.role} onChange={e => setReviewForm(f => ({ ...f, role: e.target.value }))} placeholder="e.g. Verified customer, BC"
-                              style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
-                          </div>
-                        </div>
-                        <div>
-                          <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Your review <span style={{ color: 'var(--warn)' }}>*</span></label>
-                          <textarea value={reviewForm.comment} onChange={e => setReviewForm(f => ({ ...f, comment: e.target.value }))} placeholder="Share your experience with this product…" rows={4}
-                            style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none', resize: 'vertical' }} />
-                        </div>
-                        {reviewError && <p style={{ fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{reviewError}</p>}
-                        <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={submitReview} disabled={reviewSubmitting}>
-                          {reviewSubmitting ? 'Submitting…' : 'Submit review'}
-                        </button>
-                        <p style={{ fontSize: 12, color: 'var(--ink-4)' }}>Reviews are moderated before appearing publicly.</p>
-                      </div>
-                    )}
-                  </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+          </div>
           </div>
         </div>
 

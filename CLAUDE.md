@@ -682,6 +682,35 @@ from it at 900 dpi and cut to transparency.
   `#c0392b` for destructive admin actions (deleting an order must not look like a
   brand button), and the `PRODUCT_COLORS` sampled from actual tablet photographs.
 
+## Product page layout (three grid children, not two)
+- `.grid-2col-product` holds **three** children: `.product-gallery` (col 1 row 1),
+  `.product-info` (col 2, spanning both rows), `.product-details` (col 1 row 2).
+  The details tabs moved out of the info column on 2026-08-14 because the space
+  under the image was dead on desktop while the tabs sat far down the right.
+- **Placement is explicit `grid-column`/`grid-row`, deliberately not `order`.**
+  Source order is gallery → info → details, which is already correct for the
+  single-column mobile layout (image → buy → details); `order` would have
+  reshuffled mobile too and pushed "Add to cart" below the tab content, on the
+  breakpoint carrying ~99% of traffic. The mobile block **must** reset
+  `grid-column/grid-row` to `auto` or all three pile into column 1 row 1.
+- **The gallery is no longer `position: sticky`.** It can't be: sticky needs
+  travel inside its containing block, and the gallery's grid area is now only as
+  tall as itself. `.product-sticky` was removed rather than left inert.
+- Verified at 1280 and 390: desktop puts details at x=52 below a gallery ending
+  at y=779; mobile orders gallery(151) → rating(523) → info(589) → details(1895).
+
+## Product rating display
+- The stars under the product image come **only from `reviewsData`** — the
+  approved rows in `reviews`, via `/api/reviews?product_id=`. With no reviews it
+  renders five empty stars and "Be the first to review", which is a true
+  statement rather than a rating.
+- ⚠️ **Never fall back to `products.rating` / `products.reviews`.** Those are
+  seeded marketing values (e.g. 4.8 from 47 reviews) and publishing them as
+  review markup is snippet spam — it costs the whole site's rich results. Same
+  rule as `aggregateRating` in the JSON-LD.
+- There is **one** rating control, not two. It used to sit beside the title; it
+  moved under the image rather than being duplicated there.
+
 ## Product images
 - In `public/products/*.webp`, stored **cropped to the photo's own edges** — no
   white border in the file. Sizes vary by photo (828×465 … 828×828); that's

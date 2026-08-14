@@ -432,6 +432,28 @@ img { display: block; max-width: 100%; }
 .grid-2col-cart     { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .grid-3col-cart     { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
 .grid-2col-product  { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+/* Three children, two columns. The image sits top-left, the buy panel spans both
+   rows on the right, and the details tabs fill what used to be dead space under
+   the image. Explicit placement rather than `order`, because `order` would also
+   reshuffle the single-column mobile layout, where source order is already
+   correct: image, buy, details. */
+.grid-2col-product > .product-gallery { grid-column: 1; grid-row: 1; }
+.grid-2col-product > .product-info    { grid-column: 2; grid-row: 1 / span 2; }
+.grid-2col-product > .product-details { grid-column: 1; grid-row: 2; min-width: 0; }
+
+/* Rating under the image. A button, because it scrolls the details panel to the
+   reviews tab. */
+.product-rating {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-top: 14px; padding: 8px 12px;
+  background: none; border: 1px solid var(--line); border-radius: 999px;
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.product-rating:hover { border-color: var(--ink-4); background: var(--paper-2); }
+.product-rating:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.product-rating-avg   { font-size: 13.5px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.product-rating-count { font-size: 13px; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .product-rating { transition: none; } }
 .grid-2col-dosing   { display: grid; grid-template-columns: 1fr 1.1fr; }
 .grid-2col-newsletter { display: grid; grid-template-columns: 1.15fr .85fr; align-items: stretch; }
 .grid-4col          { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
@@ -583,6 +605,10 @@ img { display: block; max-width: 100%; }
      min-width, otherwise the buy box / pack grid force the track wider than
      the viewport and clip the right edge. */
   .grid-2col-product   { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  /* Reset the explicit placement or all three children pile into column 1 row 1. */
+  .grid-2col-product > .product-gallery,
+  .grid-2col-product > .product-info,
+  .grid-2col-product > .product-details { grid-column: auto; grid-row: auto; }
   .grid-2col-dosing    { grid-template-columns: 1fr; }
   .grid-2col-newsletter { grid-template-columns: 1fr; }
   .grid-3col           { grid-template-columns: repeat(2, 1fr); gap: 16px; }
