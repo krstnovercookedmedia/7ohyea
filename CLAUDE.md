@@ -78,6 +78,12 @@ Connect these to the Claude account before working:
 - **Vercel MCP** — team `team_nfUQ2WqjGpL7g7xhF5AIX062`, project **7ohyea**
   (list_deployments, web_fetch_vercel_url for verifying prod).
 
+**These two ids change when hosting moves owners** — see `HANDOFF.md` §4a
+(same-team, transfer-in-place) vs §4b (arm's-length sale). A transfer-in-place
+keeps the Supabase project ref (so keys, and every
+`…supabase.co/storage/…` product image URL, keep working) but **not** the Vercel
+team id; update it here or the next session's Vercel MCP calls fail.
+
 ## Sandbox constraint (how to verify prod)
 The dev sandbox **cannot make outbound requests to the live site**
 (`7ohyea.vercel.app` is blocked by egress policy — `curl` gets 403 at the proxy;

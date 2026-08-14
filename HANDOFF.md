@@ -95,6 +95,64 @@ every one of these** — never inherit the seller's keys.
 
 ## 4. Ownership transfer runbook
 
+**Two different situations, and they need opposite answers.** §4 below is the
+**arm's-length sale** — a stranger buys the store, so nothing of the seller's is
+inherited and every secret is assumed compromised. If instead the hosting is
+simply **moving between people on the same team** (both keep access, no adversary),
+use **§4a** — transferring the existing projects in place, which changes nothing
+the code reads. Running §4 for a same-team move means a needless data migration
+and rotating keys nobody needs rotated; running §4a for a real sale leaves the
+seller holding live credentials.
+
+### 4a. Same-team move: transfer the existing projects in place
+
+Supabase and Vercel both support handing a project to another org/team without
+recreating it. **Nothing in the app changes** — the Supabase project ref stays
+the same, so the URL, the anon key, the service-role key and every
+`…supabase.co/storage/…` image URL keep working, and the Vercel project keeps its
+env vars, domains and deployment history.
+
+Order matters only in one place: **the destination must exist and you must be a
+member of it before you can transfer into it** — both platforms only offer
+orgs/teams you personally belong to.
+
+1. **Receiver creates the destination and invites the sender.**
+   - Supabase: an **organization** (Free tier is fine), then Organization →
+     Team → Invite.
+   - Vercel: a **team**. ⚠️ **Hobby accounts can't hold team members and the Hobby
+     ToS forbids commercial use** — a store selling product needs the destination
+     team on a paid plan. Check this *before* transferring; a project sitting in a
+     personal Hobby account is the wrong end state.
+   Accept both invites before continuing.
+2. **Supabase** → Project Settings → General → **Transfer project** → pick the
+   destination org. Free-tier orgs are limited to two active projects, so make
+   sure there's room.
+3. **Vercel** → Project Settings → Advanced (bottom) → **Transfer Project** →
+   pick the destination team. Custom domains move with it; a domain *owned* by the
+   old account may need re-adding on the new team, so re-check
+   Project → Domains afterwards.
+4. **Re-grant access the other direction** — the sender is no longer the owner,
+   so they need to be a member of both the new Supabase org and the new Vercel
+   team to keep deploying and running migrations.
+5. **Redeploy once** and load the site. Env vars travel with the project, but a
+   deploy is the only way to prove the transfer didn't drop anything.
+6. **Update the ids in `CLAUDE.md`** — the Supabase project id is unchanged, but
+   the Vercel **team id** in the "Integrations a session needs" section is not.
+   A stale team id means the next session's Vercel MCP calls fail.
+7. **Reconnect the MCP integrations** to the new org/team (the Claude-side
+   Supabase and Vercel connections are scoped to the old ones).
+8. **Do NOT rotate secrets for a same-team move.** Rotation exists in §4 step 6
+   because a buyer must assume the seller is hostile. Here both parties are meant
+   to have access, and rotating means re-entering every Vercel env var and
+   redeploying for no security gain. Rotate only if a key was actually exposed —
+   and if you do, `ADMIN_PASSWORD` also signs admin tokens (existing sessions log
+   out) and `CRON_SECRET` needs a redeploy to take effect.
+9. **Do it before the DNS cutover.** While DNS still points at the old site the
+   storefront takes no real traffic, so a mistake here costs nothing. After
+   cutover, the same mistake is downtime on the live sales channel.
+
+### 4b. Arm's-length sale
+
 Do these in order on completion of a sale:
 
 1. **GitHub** — transfer the repo (Settings → Danger Zone → Transfer) or add the
@@ -102,9 +160,16 @@ Do these in order on completion of a sale:
 2. **Vercel** — transfer the project to the buyer's Vercel team, or have the
    buyer import the repo fresh and set env vars. Reconnect the domain.
 3. **Supabase** — safest is the buyer creates a **new** project and runs
-   `supabase/schema.sql` + everything in `supabase/migrations/` (in order).
-   Migrate data (products/orders/reviews) via CSV export/import if the sale
-   includes it.
+   `supabase/bundle.sql` (schema + every migration, in order; `supabase/schema.sql`
+   alone is not enough). Migrate data (products/orders/reviews) via CSV
+   export/import if the sale includes it.
+   ⚠️ **Product images do not come along.** `products.img` holds absolute
+   `…supabase.co/storage/v1/object/public/product-images/…` URLs pointing at the
+   *old* project ref — both in the `products` table and hardcoded for two products
+   in `src/lib/products.ts`. On a fresh project every one of those 404s. Re-upload
+   the photos through `/admin` → Products → Edit and let it rewrite the URLs, and
+   fix the two literals in `products.ts`. Storage buckets are also not in the SQL,
+   so `product-images` is created lazily by the first upload.
 4. **Square** — the buyer creates **their own** Square account and hosted
    payment link, then sets `PAYMENT_LINK` to it. Nothing else to wire up: there's
    no processor API key or webhook, and card orders are confirmed manually in
