@@ -16,7 +16,8 @@ comment on column public.reviews.images is
    insert by sanitizeReviewImages() — anything not issued by our own upload
    endpoint is dropped, so this column never holds a third-party URL.';
 
--- Applied 2026-08-15. Storage bucket `review-images` is created lazily by
+-- APPLIED to the live database 2026-08-15, verified against information_schema:
+-- images | ARRAY | NO | '{}'::text[]. Storage bucket `review-images` is created lazily by
 -- /api/reviews/upload on first use, the same way `product-images` is — buckets
 -- are not part of the SQL schema, and a migration that must be applied by hand
 -- is one more thing that can silently not happen.

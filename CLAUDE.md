@@ -1304,6 +1304,14 @@ Supabase project settings, not the owner's.
   entry count and shape are unchanged, and confirm it still parses before
   writing — a malformed value breaks the chat widget rather than just looking
   stale.
+- **`2026_08_review_images.sql` is applied** — run by the owner 2026-08-15 and
+  verified against `information_schema.columns`: `images | ARRAY | NO |
+  '{}'::text[]`. The `review-images` storage bucket is still uncreated; the
+  upload route makes it on first use.
+- ⏳ **The first review import has NOT been run yet.** Seven reviews transcribed
+  from the old Wix pages — 5 for `fullspectrum-mint-15` (avg 4.6) and 2 for
+  `mojito-15` (avg 5.0) — are generated and waiting; `reviews` is still empty, so
+  every product still shows "No reviews yet".
 - **`2026_08_loyalty_rates.sql` is applied** — run by the owner in the Supabase
   SQL editor 2026-08-14, all 12 `loyalty_*` rows verified live (earn 0.02, redeem
   0.5, review 1, signup 10, referral 20, tiers 0). Its assertions passed, so the
