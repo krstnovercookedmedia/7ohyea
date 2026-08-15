@@ -9,6 +9,7 @@ import type { Product } from '@/lib/products';
 import { trackingUrl } from '@/app/account/page';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
+import CopyField from '@/components/CopyField';
 
 interface Order {
   id: string;
@@ -150,17 +151,12 @@ export default function OrderDetailPage() {
           <p style={{ fontWeight: 700, color: 'var(--warn)', fontSize: 14, marginBottom: 10 }}>
             Action required: send your e-Transfer
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {[
-              ['Send to', SITE.etransferEmail],
-              ['Amount', `$${order.total.toFixed(2)} CAD`],
-              ['Message / reference', order.order_number],
-            ].map(([label, value]) => (
-              <div key={label} style={{ display: 'flex', gap: 12, fontSize: 13.5 }}>
-                <span style={{ color: 'var(--warn)', width: 140, flexShrink: 0 }}>{label}</span>
-                <strong style={{ color: 'var(--ink)', fontFamily: label === 'Message / reference' ? 'var(--mono)' : 'inherit' }}>{value}</strong>
-              </div>
-            ))}
+          {/* Copyable here too: this is the screen a customer comes back to when
+              they pay later, so it is where the values actually get retyped. */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <CopyField label="Send to" value={SITE.etransferEmail} />
+            <CopyField label="Amount" value={`$${order.total.toFixed(2)} CAD`} />
+            <CopyField label="Message / reference" value={order.order_number} mono />
           </div>
         </div>
       )}

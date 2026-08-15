@@ -12,6 +12,7 @@ import { isCanadianPostal } from '@/lib/postal';
 import DiscreetPackaging from '@/components/DiscreetPackaging';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
+import CopyField from '@/components/CopyField';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 // Crypto wallets shown on the payment screen. LEAVE EMPTY until you paste your
@@ -582,15 +583,8 @@ export default function CartPage() {
                 note field is the only thing tying a payment back to an order.
                 Two orders with the same total are otherwise indistinguishable. */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-              {[
-                { label: 'Amount', value: `$${etransferOrder.total.toFixed(2)} CAD` },
-                { label: 'Note / memo', value: etransferOrder.orderNumber },
-              ].map(row => (
-                <div key={row.label} style={{ padding: '11px 14px', background: 'var(--paper-2)', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 3, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>{row.label}</div>
-                  <div className="display" style={{ fontSize: 17, fontWeight: 700 }}>{row.value}</div>
-                </div>
-              ))}
+              <CopyField label="Amount" value={`$${etransferOrder.total.toFixed(2)} CAD`} />
+              <CopyField label="Note / memo" value={etransferOrder.orderNumber} mono />
             </div>
             <p style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.6, marginBottom: 12 }}>
               {/* Explicit {' '} — a plain space here is dropped when the same text
@@ -615,16 +609,9 @@ export default function CartPage() {
             <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'rgba(255,255,255,.7)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>{showAll ? 'Option 2 · No fees' : 'Interac e-Transfer'}</span>
             <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Pay by Interac e-Transfer</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {[
-                { label: 'Send to', value: SITE.etransferEmail },
-                { label: 'Amount', value: `$${etransferOrder.total.toFixed(2)} CAD` },
-                { label: 'Message / reference', value: etransferOrder.orderNumber },
-              ].map(row => (
-                <div key={row.label} style={{ padding: '12px 16px', background: 'rgba(255,255,255,.12)', borderRadius: 'var(--r-sm)' }}>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,.6)', marginBottom: 4, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>{row.label}</div>
-                  <div className="display" style={{ fontSize: 18, fontWeight: 700 }}>{row.value}</div>
-                </div>
-              ))}
+              <CopyField label="Send to" value={SITE.etransferEmail} tone="dark" />
+              <CopyField label="Amount" value={`$${etransferOrder.total.toFixed(2)} CAD`} tone="dark" />
+              <CopyField label="Message / reference" value={etransferOrder.orderNumber} tone="dark" mono />
             </div>
             <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.65)', marginTop: 14, lineHeight: 1.6 }}>
               Your order is processed once we receive your e-Transfer. Typically fulfilled within 1–2 business days of payment.
@@ -654,12 +641,19 @@ export default function CartPage() {
               )}
               {cryptoWallets.length > 0 ? (
                 <>
-                  <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 8 }}>
-                    Convert your order total (<strong>${etransferOrder.total.toFixed(2)} CAD</strong>) to USD, then send that amount to the wallet below.
+                  <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 12 }}>
+                    Convert your order total to USD, then send that amount to the wallet below.
+                    Once sent, email your order number to us so we can confirm your payment.
                   </p>
-                  <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 16 }}>
-                    Once sent, email your order number <span className="mono" style={{ fontWeight: 700 }}>{etransferOrder.orderNumber}</span> to <strong>{SITE.etransferEmail}</strong> so we can confirm your payment.
-                  </p>
+                  {/* The same three values the other two methods expose, and for
+                      the same reason: they get retyped into a wallet app and an
+                      email, and a mistyped order number is a payment that cannot
+                      be matched to an order. */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                    <CopyField label="Order total" value={`$${etransferOrder.total.toFixed(2)} CAD`} />
+                    <CopyField label="Order number" value={etransferOrder.orderNumber} mono />
+                    <CopyField label="Email confirmation to" value={SITE.etransferEmail} />
+                  </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {cryptoWallets.map(w => <CryptoRow key={w.symbol} w={w} />)}
                   </div>

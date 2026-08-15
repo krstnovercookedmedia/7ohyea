@@ -120,6 +120,27 @@ prod HTTP endpoints from here. Verify instead via:
 - **Vercel MCP** `web_fetch_vercel_url` — GET pages / static bundles (read-only).
 Real end-to-end HTTP + email delivery must be confirmed by the owner on a device.
 
+## Payment screen copy buttons
+- `src/components/CopyField.tsx` — label + value + Copy, used by **all three
+  methods** on `/cart` after an order is placed, and on the order detail page a
+  customer returns to when paying later. Card: amount, note/memo. e-Transfer:
+  send-to, amount, message/reference. Crypto: order total, order number, email
+  address (the wallet address keeps its own `CryptoRow` copy button).
+- **Why it matters more here than it looks:** every one of these values is
+  retyped by hand into a bank app or a hosted payment page. A wrong amount is an
+  underpayment to chase; a wrong order number is a payment that can't be matched
+  to an order at all — and the Square link carries no order reference of its own,
+  so the note field the customer types is the only thing tying the two together.
+- ⚠️ **"Copied" only ever appears after the write actually resolved.** The
+  clipboard call fails in an insecure context and in some locked-down webviews;
+  claiming success anyway is worse than saying nothing, because the customer
+  pastes whatever was in the clipboard already and doesn't check. On failure the
+  button says "Select it" **and selects the value**, so the label isn't
+  instructing them to do something the page didn't do.
+- The Pay-by-card link is `target="_blank"` **on purpose** (since `43f5c05`): the
+  amount and order number have to stay on screen behind the Square tab, because
+  that is where the customer is reading them from while typing.
+
 ## Payments (Square; Stripe fully removed)
 - **Card:** the order is placed first, then the customer pays via a **Square**
   hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)
