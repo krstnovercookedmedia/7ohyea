@@ -728,6 +728,16 @@ from it at 900 dpi and cut to transparency.
   rule as `aggregateRating` in the JSON-LD.
 - There is **one** rating display, not two. It used to sit beside the title; it
   moved under the image rather than being duplicated there.
+- **The review-reward note has two versions, by sign-in state** (2026-08-15).
+  A signed-in customer sees "You'll earn N points … once your review is
+  approved"; a guest sees "Earn N points for a review — but you'll need an
+  account to collect it" with a link to create one. Telling a guest they'll earn
+  points would simply be false: loyalty is account-holders only and the award is
+  matched to the account owning the review's email.
+  ⚠️ **This needed the access token.** The product page posted an empty body to
+  `/api/loyalty`, which returns `signedIn: false` for *everyone* — so before
+  this, a logged-in customer would have been told to create the account they
+  already had.
 - **The review form states the reward** (added 2026-08-14): "Earn N loyalty
   point(s) ($X off) once your review is approved." Three conditions are spelled
   out because all three are real and stating fewer would be a half-truth —

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useCart } from '@/lib/cart';
+import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
@@ -62,7 +63,7 @@ export default function ProductPage() {
   const [imgError, setImgError] = useState(false);
   const [activeThumb, setActiveThumb] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
-  const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number; reviewPoints: number; redeemRate: number }>({ on: false, earnRate: 0, reviewPoints: 0, redeemRate: 0.5 });
+  const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number; reviewPoints: number; redeemRate: number; signedIn: boolean }>({ on: false, earnRate: 0, reviewPoints: 0, redeemRate: 0.5, signedIn: false });
   const addItem = useCart(s => s.addItem);
   const router = useRouter();
 
@@ -111,15 +112,26 @@ export default function ProductPage() {
 
   // Is the loyalty program on? (Controls whether we show the "earn points" note.)
   useEffect(() => {
-    fetch('/api/loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(r => r.json()).then(d => setLoyalty({
-        on: !!d?.enabled,
-        // Fall back to 0, never to a guess: every surface reading these is gated
-        // on > 0, so a missing field promises nothing instead of a wrong number.
-        earnRate: d?.earnRate || 0,
-        reviewPoints: d?.reviewPoints || 0,
-        redeemRate: d?.redeemRate || 0.5,
-      })).catch(() => {});
+    // The token is what makes `signedIn` meaningful. Posting an empty body — as
+    // this used to — returns signedIn:false for everyone, including customers
+    // who are logged in, so the review note would have told them to create an
+    // account they already have.
+    supabase.auth.getSession().then(({ data: { session } }) =>
+      fetch('/api/loyalty', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: session?.access_token }),
+      })
+        .then(r => r.json()).then(d => setLoyalty({
+          on: !!d?.enabled,
+          // Fall back to 0, never to a guess: every surface reading these is gated
+          // on > 0, so a missing field promises nothing instead of a wrong number.
+          earnRate: d?.earnRate || 0,
+          reviewPoints: d?.reviewPoints || 0,
+          redeemRate: d?.redeemRate || 0.5,
+          signedIn: !!d?.signedIn,
+        })).catch(() => {})
+    ).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -637,14 +649,15 @@ export default function ProductPage() {
 
                 <div style={{ borderTop: '1px solid var(--line)', paddingTop: 22 }}>
                   <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Leave a review</h3>
-                  {/* What a review is worth, from the live config rather than a
-                      hardcoded number. All three conditions below are real, and
-                      stating fewer would make it a half-truth: points land on
-                      APPROVAL (awardReviewPoints runs from the admin approve
-                      action, not on submit), they go to the ACCOUNT matching the
-                      review's email (loyalty is account-holders only, so a guest
-                      review earns nothing), and the line hides entirely when
-                      loyalty is off or the reward is zero. */}
+                  {/* What a review is worth. Two versions, because the advice
+                      differs: a signed-in customer just needs to write one,
+                      while a guest earns nothing at all — loyalty is
+                      account-holders only, and the points are matched to the
+                      account owning the review's email. Telling a guest "you'll
+                      earn a point" would be false. The number comes from the
+                      live config, so changing it in /admin changes the promise
+                      here, and the whole block hides when loyalty is off or the
+                      reward is zero. */}
                   {loyalty.on && loyalty.reviewPoints > 0 && (
                     <p style={{
                       fontSize: 13, color: 'var(--ink-2)', marginBottom: 16, lineHeight: 1.6,
@@ -652,11 +665,18 @@ export default function ProductPage() {
                       border: '1px solid var(--line)', borderRadius: 'var(--r-sm)',
                     }}>
                       <strong style={{ color: 'var(--forest)' }}>
-                        Earn {loyalty.reviewPoints} loyalty point{loyalty.reviewPoints === 1 ? '' : 's'}
+                        {loyalty.signedIn ? "You'll earn " : 'Earn '}
+                        {loyalty.reviewPoints} loyalty point{loyalty.reviewPoints === 1 ? '' : 's'}
                         {loyalty.redeemRate > 0 && ` ($${(loyalty.reviewPoints * loyalty.redeemRate).toFixed(2)} off)`}
                       </strong>{' '}
-                      once your review is approved. Points go to the account matching your email, so{' '}
-                      <Link href="/account" style={{ color: 'var(--forest)', textDecoration: 'underline' }}>sign in or create an account</Link> first.
+                      {loyalty.signedIn ? (
+                        <>once your review is approved.</>
+                      ) : (
+                        <>
+                          for a review — but you&apos;ll need an account to collect it.{' '}
+                          <Link href="/account" style={{ color: 'var(--forest)', textDecoration: 'underline' }}>Create one now</Link>, then leave your review.
+                        </>
+                      )}
                     </p>
                   )}
                   {reviewDone ? (
