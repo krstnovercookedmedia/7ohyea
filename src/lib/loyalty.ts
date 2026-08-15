@@ -315,14 +315,70 @@ export async function awardSignupBonus(sb: SupabaseClient, userId: string): Prom
   );
 }
 
+const reviewRef = (reviewId: string) => `review:${reviewId}`;
+const reviewReverseRef = (reviewId: string) => `review-reverse:${reviewId}`;
+
 // Grant review points for an approved review. Idempotent via ref='review:<id>'.
 export async function awardReviewPoints(sb: SupabaseClient, userId: string, reviewId: string): Promise<void> {
   const cfg = await getLoyaltyConfig(sb);
   if (!cfg.enabled || cfg.reviewPoints <= 0) return;
+  // Clear any prior reversal first, so approve → unapprove → approve ends up
+  // where a single approve does. Mirrors awardOrderPoints, which un-reverses a
+  // refunded-then-re-paid order the same way. Reported rather than ignored: if
+  // this fails, the two rows cancel and re-approving pays the reviewer nothing,
+  // which looks from the outside exactly like a successful re-approval.
+  const { error: unreverseError } = await sb.from('loyalty_points').delete().eq('ref', reviewReverseRef(reviewId));
+  if (unreverseError) void reportError('loyalty.reviewUnreverse', unreverseError.message, { detail: { reviewId } });
+
   await sb.from('loyalty_points').upsert(
-    { user_id: userId, type: 'review', ref: `review:${reviewId}`, points: cfg.reviewPoints },
+    { user_id: userId, type: 'review', ref: reviewRef(reviewId), points: cfg.reviewPoints },
     { onConflict: 'user_id,ref', ignoreDuplicates: true },
   );
+}
+
+/**
+ * Take back the points a review earned — when it's unapproved, or deleted.
+ *
+ * Without this, approving a review paid out permanently: unapproving it left the
+ * points behind, so a review taken down as spam still cost the store its reward.
+ * Deleting the review did the same, and left a ledger row referencing a row that
+ * no longer existed.
+ *
+ * Two details that are easy to get wrong:
+ *
+ * **It reverses what was actually awarded, not the current setting.** The reward
+ * is admin-configurable; if it was 5 points when this review was approved and is
+ * 1 today, reversing "1" would leave 4 points paid for a review that isn't
+ * published. The original row is the only record of what was really granted.
+ *
+ * **The reversal needs its own `ref`.** The unique index is `(user_id, ref)`, so
+ * reusing `review:<id>` would collide with the row being reversed rather than
+ * sitting beside it. A distinct ref also makes the reversal itself idempotent —
+ * unapproving twice can't double-subtract.
+ *
+ * 'reverse_review' must be in loyalty_points_type_check — see
+ * 2026_08_loyalty_review_clawback.sql. Without it the upsert is rejected, and the
+ * caller treats loyalty as best-effort, so the failure would be invisible.
+ */
+export async function reverseReviewPoints(sb: SupabaseClient, reviewId: string): Promise<void> {
+  const { data } = await sb
+    .from('loyalty_points')
+    .select('user_id, points')
+    .eq('ref', reviewRef(reviewId))
+    .maybeSingle();
+
+  const awarded = Number(data?.points) || 0;
+  if (!data?.user_id || awarded <= 0) return;   // never awarded; nothing to take back
+
+  // Logged rather than ignored for the same reason as the referral clawback: the
+  // client returns errors instead of throwing and the caller swallows them, so a
+  // rejected row would silently leave the reviewer holding points for a review
+  // that is no longer published.
+  const { error } = await sb.from('loyalty_points').upsert(
+    { user_id: data.user_id, type: 'reverse_review', ref: reviewReverseRef(reviewId), points: -awarded },
+    { onConflict: 'user_id,ref', ignoreDuplicates: true },
+  );
+  if (error) void reportError('loyalty.reviewClawback', error.message, { detail: { reviewId } });
 }
 
 // Credit the referrer for a paid, referred order. Guards: the code must resolve

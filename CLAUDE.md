@@ -187,6 +187,30 @@ Mechanics:
   refunded order still reached paid, so refunding must not reset the guard and let
   the same buyer re-qualify as a fresh acquisition under a new code.
   Migration: `2026_07_loyalty_referral_clawback.sql`.
+- **Review clawback:** unapproving *or deleting* a review writes a `reverse_review`
+  row (`reverseReviewPoints`). Before 2026-08-15 approving paid out permanently —
+  a review pulled as spam kept its point, and deleting was the fastest way to
+  keep it. Three things it gets right and a rewrite must keep:
+  - It reverses **the amount actually awarded**, read from the original
+    `review:<id>` row — not `cfg.reviewPoints`. The reward is admin-editable, so
+    reversing at today's rate after a change leaves the difference paid out.
+  - The reversal row uses a **separate ref**, `review-reverse:<id>`. The unique
+    index is `(user_id, ref)`, so reusing the award's ref would collide with the
+    very row it's meant to negate. That also makes unapproving twice a no-op.
+  - `awardReviewPoints` **deletes the reversal first**, so approve → unapprove →
+    approve lands where a single approve does (same shape as `awardOrderPoints`).
+  In DELETE the reversal runs **before** the row is removed: a failure then leaves
+  the review still in admin to retry from, rather than points with nothing on
+  screen to tie them to. Migration: `2026_08_loyalty_review_clawback.sql`.
+- ⚠️ **A new ledger `type` needs a migration or it silently does nothing.**
+  `loyalty_points_type_check` rejects unlisted types, and every caller treats
+  loyalty as best-effort, so the rejection is swallowed and the feature looks
+  like it worked. This bit `reverse_referral` and would have bitten
+  `reverse_review`. Guarded by **`src/lib/loyaltyTypes.test.ts`**, which parses
+  the migrations for the constraint *as last defined* and fails if any
+  `type: '…'` written near `loyalty_points` in `src/` isn't allowed. Static, so
+  it runs in CI. The clawback paths also now `reportError` under
+  `loyalty.reviewClawback` / `loyalty.reviewUnreverse` instead of `console.error`.
 - **Expiration:** `/api/cron/loyalty-expire` (daily) clears a balance after 12
   months of inactivity, with a warning email ~30 days prior. `/api/cron/loyalty-winback`
   (weekly) nudges inactive customers with a balance. Both use the `loyalty_notices`
@@ -739,7 +763,8 @@ from it at 900 dpi and cut to transparency.
   guest still sends none, since there is no account for points to land in.
   ⚠️ **Points arrive on APPROVAL, not submission.** A review that is submitted
   and never approved earns nothing, which is correct but looks identical to this
-  bug from the customer's side.
+  bug from the customer's side. Unapproving or deleting an already-approved
+  review takes the point back — see the review clawback under Loyalty points.
 - **The review-reward note has two versions, by sign-in state** (2026-08-15).
   A signed-in customer sees "You'll earn N points … once your review is
   approved"; a guest sees "Earn N points for a review — but you'll need an

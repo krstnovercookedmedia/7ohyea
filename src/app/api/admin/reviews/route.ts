@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
-import { awardReviewPoints } from '@/lib/loyalty';
+import { awardReviewPoints, reverseReviewPoints } from '@/lib/loyalty';
+import { reportError } from '@/lib/report';
 
 // Resolve an email to an account id (loyalty is account-holders-only), scanning
 // the auth user list. Returns null for guests / unknown emails.
@@ -69,7 +70,15 @@ export async function PATCH(req: NextRequest) {
         const r = data as { id: string; email?: string | null };
         const uid = await userIdForEmail(supabase, r.email);
         if (uid) await awardReviewPoints(supabase, uid, r.id);
-      } catch (e) { console.error('review points error:', e); }
+      } catch (e) { void reportError('loyalty.review', e, { detail: { reviewId: id } }); }
+    }
+
+    // Taking a review down takes its reward back. Without this, approving paid
+    // out permanently: a review pulled as spam still cost the store its points.
+    if (approved === false && data) {
+      try {
+        await reverseReviewPoints(supabase, (data as { id: string }).id);
+      } catch (e) { void reportError('loyalty.reviewClawback', e, { detail: { reviewId: id } }); }
     }
 
     return NextResponse.json({ review: data });
@@ -87,6 +96,18 @@ export async function DELETE(req: NextRequest) {
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
     const supabase = createServiceClient();
+    // Deleting a review takes its reward back too — otherwise the quickest way
+    // to keep points for a review the store rejected is to have it deleted
+    // rather than unapproved.
+    //
+    // Reversed BEFORE the delete so that a reversal failure leaves the review
+    // still standing in admin: it can be retried, and the ledger still matches
+    // what's published. Reversing after a successful delete would leave nothing
+    // on screen to retry from, and no way to tell which review the points were
+    // for.
+    try { await reverseReviewPoints(supabase, id); }
+    catch (e) { void reportError('loyalty.reviewClawback', e, { detail: { reviewId: id } }); }
+
     const { error } = await supabase.from('reviews').delete().eq('id', id);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
