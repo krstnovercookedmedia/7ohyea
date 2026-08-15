@@ -64,6 +64,14 @@ export default function ProductPage() {
   const [activeThumb, setActiveThumb] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number; reviewPoints: number; redeemRate: number; signedIn: boolean }>({ on: false, earnRate: 0, reviewPoints: 0, redeemRate: 0.5, signedIn: false });
+  // The account's own email, attached to a review on submit.
+  //
+  // Without it the review reward could never be paid: approving a review looks
+  // up `reviews.email` to find the account, and the form has never collected an
+  // email — so `userIdForEmail(null)` returned null every time and the award was
+  // skipped silently. The customer is asked for nothing extra; we already know
+  // this if they're signed in.
+  const [accountEmail, setAccountEmail] = useState('');
   const addItem = useCart(s => s.addItem);
   const router = useRouter();
 
@@ -116,8 +124,9 @@ export default function ProductPage() {
     // this used to — returns signedIn:false for everyone, including customers
     // who are logged in, so the review note would have told them to create an
     // account they already have.
-    supabase.auth.getSession().then(({ data: { session } }) =>
-      fetch('/api/loyalty', {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setAccountEmail(session?.user?.email ?? '');
+      return fetch('/api/loyalty', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: session?.access_token }),
@@ -130,8 +139,8 @@ export default function ProductPage() {
           reviewPoints: d?.reviewPoints || 0,
           redeemRate: d?.redeemRate || 0.5,
           signedIn: !!d?.signedIn,
-        })).catch(() => {})
-    ).catch(() => {});
+        })).catch(() => {});
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -192,7 +201,15 @@ export default function ProductPage() {
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product_id: id, ...reviewForm, images: reviewImages }),
+        body: JSON.stringify({
+          product_id: id,
+          ...reviewForm,
+          images: reviewImages,
+          // Signed-in only. A guest has no account for points to land in, and
+          // asking one for an address would be friction collecting data we
+          // have no use for.
+          ...(accountEmail ? { email: accountEmail } : {}),
+        }),
       });
       const data = await res.json();
       if (res.ok && data.id) { setReviewDone(true); }

@@ -728,6 +728,18 @@ from it at 900 dpi and cut to transparency.
   rule as `aggregateRating` in the JSON-LD.
 - There is **one** rating display, not two. It used to sit beside the title; it
   moved under the image rather than being duplicated there.
+- 🔴 **The review reward was unearnable until 2026-08-15.** Approving a review
+  awards points only if `reviews.email` resolves to an account
+  (`userIdForEmail`), and **the review form never collected an email** — it asks
+  for rating, name, role and comment. So `email` was always null, the lookup
+  always returned null, and `awardReviewPoints` was silently skipped for every
+  review ever submitted. Nothing failed; the points just never appeared.
+  Fixed by attaching the signed-in account's own email on submit. The customer
+  is asked for nothing extra — we already know it if they're signed in — and a
+  guest still sends none, since there is no account for points to land in.
+  ⚠️ **Points arrive on APPROVAL, not submission.** A review that is submitted
+  and never approved earns nothing, which is correct but looks identical to this
+  bug from the customer's side.
 - **The review-reward note has two versions, by sign-in state** (2026-08-15).
   A signed-in customer sees "You'll earn N points … once your review is
   approved"; a guest sees "Earn N points for a review — but you'll need an
