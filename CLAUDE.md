@@ -75,10 +75,21 @@ deploy mechanics are in `DEPLOY.md`).
 Connect these to the Claude account before working:
 - **GitHub** — repo `krstnsclsn/7ohyea` (read/write).
 - **Supabase MCP** — project `gqyvpfdxczvzevughqkx` (apply_migration, execute_sql).
-  **Unchanged by the ownership move**: a transfer-in-place keeps the project ref,
-  which is why the anon/service keys and every
+  The **project ref is unchanged by the ownership move**: a transfer-in-place
+  keeps it, which is why the anon/service keys and every
   `…supabase.co/storage/…` product image URL still work. Only the *org* it sits in
   changed, and the ref is not derived from the org.
+  🔴 **But the owner's Supabase connector can no longer reach it** (found
+  2026-08-15). `list_projects` on her account returns only her personal project
+  (`meqflvvzbsgkvtimeyqr`, an unrelated one), and `execute_sql` against
+  `gqyvpfdxczvzevughqkx` fails with *"You do not have permission to perform this
+  action"* — authenticated fine, no access to that project, because it lives in
+  **Kyle's org** now. The connector is scoped to organisations the account
+  belongs to, and the ref surviving the move says nothing about who can read it.
+  **Consequence: a session can no longer verify anything against the live
+  database.** Until the connector is re-authorised against Kyle's org (needs the
+  owner added as a member), every "verified live" claim has to come from the
+  owner running SQL and reporting back — assume nothing from the migration folder.
 - **Vercel MCP** — project **7ohyea**, on **Kyle's team** since 2026-08-14
   (`list_deployments`, `web_fetch_vercel_url` for verifying prod).
   - project id `prj_9hxmq3nsSPKTphmEKZqDTOz0PQ5A`
@@ -97,7 +108,9 @@ The dev sandbox **cannot make outbound requests to the live site**
 (`7ohyea.vercel.app` is blocked by egress policy — `curl` gets 403 at the proxy;
 do not try to route around it). So you cannot place a real checkout order or hit
 prod HTTP endpoints from here. Verify instead via:
-- **Supabase MCP** `execute_sql` — inspect/simulate against the live DB.
+- ~~**Supabase MCP** `execute_sql`~~ — **no longer available to the owner's
+  account** since the project moved to Kyle's org; see the Integrations note
+  above. Database facts now have to be read by the owner and reported back.
 - **Vercel MCP** `web_fetch_vercel_url` — GET pages / static bundles (read-only).
 Real end-to-end HTTP + email delivery must be confirmed by the owner on a device.
 
