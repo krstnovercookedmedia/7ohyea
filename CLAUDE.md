@@ -740,11 +740,25 @@ from it at 900 dpi and cut to transparency.
   config states by stubbing the endpoint (the sandbox has no DB credentials, so
   the note is correctly hidden there).
 - **`/reviews` carries the same reward line**, in both the populated and the
-  empty state, from the same `/api/loyalty` field. Its `Stars` is a separate
-  component from the product page's and rendered empty stars as *solid grey*
-  rather than outlines, so the same review looked different on the two pages —
-  now aligned. ⚠️ The two `Stars` are still duplicated; if one changes, change
-  both.
+  empty state, from the same `/api/loyalty` field.
+- **`src/components/Stars.tsx` is the only star component** (extracted
+  2026-08-14). There were two, and they disagreed: the product page drew empty
+  stars as outlines, `/reviews` filled them solid grey.
+- **Display mode renders the true fraction**, via a filled row clipped to
+  `starFillPercent(value)` over an outline row. Both old copies used
+  `Math.round`, so a 4.5 average showed **five full stars** beside the text
+  "4.5". Flooring would understate instead; clipping needs neither. ⚠️ **Don't
+  pre-round at the call site** — `/reviews` passed `Math.round(avg)` and
+  cancelled the fix out until that was removed too.
+- **Interactive mode is keyboard-operable.** It used to put `onClick` on bare
+  `<svg>` elements, which take no focus and answer no key — so the review form's
+  *required* rating could not be set without a mouse, making the form
+  unsubmittable by keyboard. Real `<button>`s now, labelled "N stars", with
+  `aria-pressed` on the chosen one. Verified: focus "4 stars", press Enter, the
+  fourth reports `aria-pressed="true"`.
+- **`/reviews` resolves product names from the live catalogue**, not just the
+  built-in `PRODUCTS`. A review on a product added through /admin previously
+  matched nothing and lost its name and link with no error.
 - **It is a readout, not a control** (changed 2026-08-14). It was a `<button>` in
   a bordered pill that switched to the Reviews tab, and it read as "leave a
   review" — a different action, which belongs in that tab. Now a plain `<div>`

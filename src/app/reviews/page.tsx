@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PRODUCTS } from '@/lib/products';
+import type { Product } from '@/lib/products';
+import Stars from '@/components/Stars';
 
 // Reviews used to be reachable only from the product they were left on, so a
 // customer had to already be on the right page to find any. This gathers every
@@ -16,35 +18,25 @@ interface Row {
   verified?: boolean | null; owner_reply?: string | null; owner_reply_at?: string | null;
 }
 
-function Stars({ value }: { value: number }) {
-  return (
-    <span style={{ display: 'inline-flex', gap: 2 }} aria-label={`${value} out of 5`}>
-      {[1, 2, 3, 4, 5].map(i => (
-        // Outline for the empty state, matching the product page. A solid grey
-        // star reads as a *dark* rating rather than an absent one, and the two
-        // pages showed the same review differently.
-        <svg key={i} width="13" height="13" viewBox="0 0 24 24"
-          fill={i <= value ? 'var(--amber)' : 'none'}
-          stroke={i <= value ? 'var(--amber)' : 'var(--ink-4)'}
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-        </svg>
-      ))}
-    </span>
-  );
-}
-
 export default function ReviewsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   // Same shape and same zero-fallback rule as the product page: a failed read
   // must promise nothing rather than a wrong number.
   const [loyalty, setLoyalty] = useState({ on: false, reviewPoints: 0, redeemRate: 0.5 });
+  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
 
   useEffect(() => {
     fetch('/api/reviews?all=true')
       .then(r => r.json())
       .then(d => setRows(Array.isArray(d.reviews) ? d.reviews : []))
       .catch(() => setRows([]));
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -75,7 +67,10 @@ export default function ReviewsPage() {
     </p>
   ) : null;
 
-  const name = (id: string) => PRODUCTS.find(p => p.id === id)?.name ?? null;
+  // Resolved against the LIVE catalogue, falling back to the built-in one.
+  // Reading PRODUCTS alone, a review left on a product added through /admin
+  // matched nothing, so that row silently lost its product name and link.
+  const name = (id: string) => catalog.find(p => p.id === id)?.name ?? null;
 
   // Computed from the rows actually shown, so the number on screen and the
   // reviews under it can never disagree.
@@ -109,7 +104,9 @@ export default function ReviewsPage() {
       {rows !== null && count > 0 && (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 34 }}>
-            <Stars value={Math.round(avg)} />
+            {/* Not Math.round(avg): Stars draws the true fraction, and rounding
+                here would put the overstatement back — 4.5 as five full stars. */}
+            <Stars value={avg} />
             <span style={{ fontSize: 15, fontWeight: 700 }}>{avg.toFixed(1)}</span>
             <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>
               from {count} published review{count === 1 ? '' : 's'}

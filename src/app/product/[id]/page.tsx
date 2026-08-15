@@ -11,39 +11,10 @@ import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSuppo
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
+import Stars from '@/components/Stars';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 const MAX_QTY = 20;
-
-function Stars({ value, interactive = false, onChange }: { value: number; interactive?: boolean; onChange?: (v: number) => void }) {
-  const [hover, setHover] = useState(0);
-  return (
-    <span style={{ display: 'inline-flex', gap: interactive ? 4 : 2 }}>
-      {[1, 2, 3, 4, 5].map(i => {
-        const filled = interactive ? (hover || value) >= i : i <= Math.round(value);
-        return (
-          <svg
-            key={i}
-            width={interactive ? 28 : 14}
-            height={interactive ? 28 : 14}
-            viewBox="0 0 24 24"
-            fill={filled ? 'var(--amber)' : 'none'}
-            stroke={filled ? 'var(--amber)' : 'var(--ink-4)'}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ cursor: interactive ? 'pointer' : 'default', transition: 'fill .1s' }}
-            onMouseEnter={() => interactive && setHover(i)}
-            onMouseLeave={() => interactive && setHover(0)}
-            onClick={() => interactive && onChange?.(i)}
-          >
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-          </svg>
-        );
-      })}
-    </span>
-  );
-}
 
 interface Review {
   id: string;
@@ -209,7 +180,6 @@ export default function ProductPage() {
   ];
 
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
-
 
   return (
     <div className="rise">
