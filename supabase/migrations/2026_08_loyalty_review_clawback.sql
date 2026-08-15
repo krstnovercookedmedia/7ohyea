@@ -12,6 +12,10 @@
 -- route treats loyalty as best-effort the failure is swallowed: unapproving
 -- would look like it worked while the points stayed put.
 -- Safe to run multiple times.
+--
+-- To confirm it took, this must list 'reverse_review':
+--   select pg_get_constraintdef(oid) from pg_constraint
+--   where conname = 'loyalty_points_type_check';
 
 alter table public.loyalty_points drop constraint if exists loyalty_points_type_check;
 alter table public.loyalty_points

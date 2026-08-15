@@ -1376,6 +1376,11 @@ Supabase project settings, not the owner's.
   verified against `information_schema.columns`: `images | ARRAY | NO |
   '{}'::text[]`. The `review-images` storage bucket is still uncreated; the
   upload route makes it on first use.
+- **`2026_08_loyalty_review_clawback.sql` is applied** — run by the owner
+  2026-08-15, so `reverse_review` is an allowed ledger type and the review
+  clawback can actually write its row. Not independently re-read against
+  `pg_constraint` from a session (the Supabase MCP wasn't connected that day);
+  the query that confirms it is in the migration's own header.
 - ✅ **The first review import is done** (2026-08-15). Seven reviews transcribed
   from the old Wix product pages: 5 on `fullspectrum-mint-15` (**avg 4.60**) and
   2 on `mojito-15` (**avg 5.00**), both matching the old site's stated averages —
