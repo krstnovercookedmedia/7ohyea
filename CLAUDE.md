@@ -1308,10 +1308,19 @@ Supabase project settings, not the owner's.
   verified against `information_schema.columns`: `images | ARRAY | NO |
   '{}'::text[]`. The `review-images` storage bucket is still uncreated; the
   upload route makes it on first use.
-- ⏳ **The first review import has NOT been run yet.** Seven reviews transcribed
-  from the old Wix pages — 5 for `fullspectrum-mint-15` (avg 4.6) and 2 for
-  `mojito-15` (avg 5.0) — are generated and waiting; `reviews` is still empty, so
-  every product still shows "No reviews yet".
+- ✅ **The first review import is done** (2026-08-15). Seven reviews transcribed
+  from the old Wix product pages: 5 on `fullspectrum-mint-15` (**avg 4.60**) and
+  2 on `mojito-15` (**avg 5.00**), both matching the old site's stated averages —
+  which is the check that the star ratings were read off the screenshots
+  correctly. Three carry owner replies, dated to when they were written rather
+  than to the import.
+  Consequences worth knowing: **`reviews` is no longer empty**, so those two
+  products now publish a real `aggregateRating` in their JSON-LD — truthfully,
+  from approved rows, which is the whole point of the rule against falling back
+  to `products.rating`. The other 11 products still show "No reviews yet" because
+  they genuinely have none; their review pages haven't been transcribed yet.
+  Imported rows were written **already approved**, so the admin approve action —
+  the only thing that awards review points — never ran for them.
 - **`2026_08_loyalty_rates.sql` is applied** — run by the owner in the Supabase
   SQL editor 2026-08-14, all 12 `loyalty_*` rows verified live (earn 0.02, redeem
   0.5, review 1, signup 10, referral 20, tiers 0). Its assertions passed, so the
