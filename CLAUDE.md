@@ -741,6 +741,35 @@ from it at 900 dpi and cut to transparency.
 - Verified at 1280 and 390: desktop puts details at x=52 below a gallery ending
   at y=779; mobile orders gallery(151) → rating(523) → info(589) → details(1895).
 
+### The buy row (`.buy-row`: quantity · Add to cart · Save)
+- **Save is a square icon button on the end of the row** (2026-08-15). It was a
+  labelled pill centred under "Buy it now", where it read as a third call to
+  action competing with the two real ones. Icon-only, so the saved state is
+  carried by the fill — outlined heart unsaved, solid amber saved — plus
+  `aria-pressed`. `FavoriteButton`'s `inline` variant became `row`; `card` (the
+  one floating on shop tiles) is unchanged.
+- 🔴 **Three controls in that row is tight on a phone, and the failure is
+  silent.** `.btn` is `white-space: nowrap` and `.btn-primary` is
+  `overflow: hidden`, so a label too wide for the button is **clipped** — the
+  page looks fine and the total just loses its last digits. Measured at 390px:
+  "Add to cart · $3.50" wanted ~140px and had 126px.
+- Fixed in three layers, and the third is the only one that actually holds:
+  `≤560px` trims the gaps and the side padding, `≤400px` also drops the button to
+  14px, and `≤560px` sets `white-space: normal` so the label **wraps instead of
+  clipping**. Trimming padding buys a fixed number of pixels while the label's
+  width depends on the *price* — "Add to cart · $2800.00" (200 × Spearmint) still
+  overran the trimmed button. Wrapping is the only rule that can't be outgrown.
+- Accepted: at 360px the ordinary label takes two lines (62px tall). Fitting it
+  needs ~16px more, which only comes out of padding that's already minimal.
+  Wrapping is legible; clipping a price is not.
+- The stepper and the row moved from inline styles to `.qty-step` / `.buy-row`
+  **because inline styles outrank a media query** — the breakpoints above cannot
+  reach padding written in a `style={{}}`.
+- No touch target shrank: Save is 48px wide and matches the row's height (which
+  grows with the max-quantity note, and with a wrapped label).
+- The mobile `StickyBuyBar` deliberately has **no** Save — it carries the buy
+  action only, and a fourth control there would squeeze out the price.
+
 ## Product rating display
 - The stars under the product image come **only from `reviewsData`** — the
   approved rows in `reviews`, via `/api/reviews?product_id=`. With no reviews it

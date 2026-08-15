@@ -1172,12 +1172,56 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
 }
 .fav-btn-card:hover { background: #fff; }
 
-.fav-btn-inline {
-  padding: 10px 14px; border-radius: var(--r); border: 1px solid var(--line);
-  background: var(--card); font-size: 13.5px; font-weight: 600;
+/* Product page buy row: quantity stepper · Add to cart · Save.
+   Three controls in one row is tight at 390px, and the failure is silent —
+   `.btn` is `white-space: nowrap` and `.btn-primary` is `overflow: hidden`, so
+   "Add to cart · $2800.00" gets CLIPPED rather than wrapping or overflowing.
+   Nothing about the page looks broken; the price simply isn't all there.
+   So the narrow breakpoint buys the label room back out of padding that was
+   only ever decorative: the stepper's and the button's own side padding, plus
+   the gaps. No touch target shrinks — the stepper keeps its height, and Save
+   stays 48px wide. */
+.buy-row { display: flex; gap: 12px; }
+.qty-step {
+  display: flex; align-items: center;
+  border: 1px solid var(--line); border-radius: 99px; overflow: hidden;
 }
-.fav-btn-inline:hover { border-color: var(--ink-4); }
-.fav-btn-inline[aria-pressed='true'] { border-color: var(--warn); }
+.qty-step > button { padding: 12px 16px; }
+
+@media (max-width: 560px) {
+  .buy-row { gap: 8px; }
+  .buy-row .btn { padding-left: 12px; padding-right: 12px; }
+  .qty-step > button { padding-left: 11px; padding-right: 11px; }
+  /* Trimming padding buys a fixed number of pixels, but the label's width
+     depends on the PRICE — "Add to cart · $2800.00" (200 x Spearmint) still ran
+     past the trimmed button and clipped. Wrapping is the only fix that holds for
+     any price: the label takes a second line and the row grows, instead of the
+     total silently losing its last digits. Common prices still fit on one line,
+     so nothing changes for them. */
+  .buy-row .btn { white-space: normal; line-height: 1.2; }
+}
+
+/* Small phones (360px is still common on Android) are ~30px tighter again, and
+   without this the ORDINARY "Add to cart · $3.50" wrapped to two lines too —
+   the rule above is meant to catch four-figure totals, not every purchase. */
+@media (max-width: 400px) {
+  .buy-row { gap: 6px; }
+  .buy-row .btn { font-size: 14px; }
+  .qty-step > button { padding-left: 9px; padding-right: 9px; }
+}
+
+/* Square icon button on the end of the product page's buy row. It used to be a
+   labelled pill centred under "Buy it now", where it read as a third call to
+   action competing with the two real ones.
+   `flex: 0 0 48px` and `align-self: stretch`: it must not absorb any of the row
+   (Add to cart is the flexible item) and it must match the row's height, which
+   grows when the max-quantity note appears under the stepper. */
+.fav-btn-row {
+  flex: 0 0 48px; align-self: stretch;
+  border-radius: var(--r); border: 1px solid var(--line); background: var(--card);
+}
+.fav-btn-row:hover { border-color: var(--ink-4); }
+.fav-btn-row[aria-pressed='true'] { border-color: var(--warn); }
 
 /* The default focus ring disappears against the card tint and the photo behind
    the floating variant, same reason the admin nav sets its own. */

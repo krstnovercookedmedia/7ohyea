@@ -415,29 +415,35 @@ export default function ProductPage() {
                 </span>
                 <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{hasPacks && pack > 1 ? packTierLabel(pack) : p.serving}</span>
               </div>
-              <div ref={buyRowRef} style={{ display: 'flex', gap: 12 }}>
+              {/* .buy-row rather than an inline style: the row now holds three
+                  controls, and at 390px it only fits if the media query can trim
+                  their padding — which an inline style would outrank. */}
+              <div ref={buyRowRef} className="buy-row">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
-                    <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: '12px 16px', fontSize: 18, color: 'var(--ink-2)' }}>−</button>
+                  <div className="qty-step">
+                    <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ fontSize: 18, color: 'var(--ink-2)' }}>−</button>
                     <span className="tnum" style={{ width: 28, textAlign: 'center', fontWeight: 600 }}>{qty}</span>
-                    <button onClick={() => setQty(q => Math.min(MAX_QTY, q + 1))} style={{ padding: '12px 16px', fontSize: 18, color: qty >= MAX_QTY ? 'var(--ink-4)' : 'var(--ink-2)' }} disabled={qty >= MAX_QTY}>+</button>
+                    <button onClick={() => setQty(q => Math.min(MAX_QTY, q + 1))} style={{ fontSize: 18, color: qty >= MAX_QTY ? 'var(--ink-4)' : 'var(--ink-2)' }} disabled={qty >= MAX_QTY}>+</button>
                   </div>
                   {qty >= MAX_QTY && <p style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, textAlign: 'center' }}>Max {MAX_QTY} per order</p>}
                 </div>
-                <button className="btn btn-primary btn-block" style={{ flex: 1, opacity: inStock ? 1 : 0.6 }} onClick={handleAdd} disabled={!inStock}>
+                {/* minWidth 0 because a flex item defaults to min-width:auto, so
+                    the label's intrinsic width would otherwise push the row wider
+                    than the card instead of the button taking what's left. */}
+                <button className="btn btn-primary btn-block" style={{ flex: 1, minWidth: 0, opacity: inStock ? 1 : 0.6 }} onClick={handleAdd} disabled={!inStock}>
                   {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add to cart · $${(unitTotal * qty).toFixed(2)}`}
                 </button>
+                {/* Sits in the row rather than under the CTAs, where it read as a
+                    third, competing call to action. Rendered for out-of-stock
+                    products too — saving is the only useful thing left on the
+                    page when there's nothing to buy. */}
+                <FavoriteButton id={p.id} name={p.name} variant="row" />
               </div>
               {inStock && (
                 <button className="btn btn-dark btn-block" style={{ marginTop: 10 }} onClick={handleBuyNow}>
                   Buy it now, checkout →
                 </button>
               )}
-              {/* Offered for out-of-stock products too — saving is the only
-                  useful action left on the page when there's nothing to buy. */}
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
-                <FavoriteButton id={p.id} name={p.name} variant="inline" />
-              </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 Discreet packaging · ships in 1 business day · age verified at delivery
