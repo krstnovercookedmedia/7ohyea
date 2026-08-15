@@ -759,6 +759,19 @@ from it at 900 dpi and cut to transparency.
 - **`/reviews` resolves product names from the live catalogue**, not just the
   built-in `PRODUCTS`. A review on a product added through /admin previously
   matched nothing and lost its name and link with no error.
+- **The account page's loyalty card states how to earn** (added 2026-08-14). It
+  showed a balance and a referral code, so the two other ways to earn — spending
+  and reviewing — were invisible to the person most likely to act on them. Each
+  line reads its figure from the live config and hides when that figure is 0, so
+  it can't promise something /admin has switched off. The dollars-per-point
+  figure is `Math.round(1 / earnRate)`.
+- **The 50% redemption cap is stated there too.** It was only enforced at
+  checkout, where a customer with a large balance discovers it as a surprise.
+- ⚠️ **The loyalty card can't be rendered in the sandbox** — it's gated on
+  `supabase.auth.getSession()`, and there are no Supabase credentials here, so
+  stubbing `/api/loyalty` isn't enough. Its logic was verified by evaluating the
+  conditionals directly; the rendering itself needs a signed-in account on the
+  live site.
 - **It is a readout, not a control** (changed 2026-08-14). It was a `<button>` in
   a bordered pill that switched to the Reviews tab, and it read as "leave a
   review" — a different action, which belongs in that tab. Now a plain `<div>`

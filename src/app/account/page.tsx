@@ -186,6 +186,7 @@ function OrdersSection({ user }: { user: User }) {
 interface LoyaltyHistory { type: string; points: number; created_at: string }
 interface LoyaltyData {
   enabled: boolean; redeemRate: number; balance: number;
+  earnRate?: number; reviewPoints?: number; maxRedeemPct?: number;
   referralPoints?: number; spend?: number; tierMult?: number;
   nextTierAt?: number | null; nextTierMult?: number | null;
   referralCode?: string; history?: LoyaltyHistory[];
@@ -241,6 +242,39 @@ function LoyaltyCard() {
         </div>
       </div>
 
+      {/* How the balance grows. The card showed a number and a referral code, so
+          the two other ways to earn — spending and reviewing — were invisible to
+          the person most likely to act on them. Every figure is read from the
+          live config and each line hides when its value is 0, so nothing here
+          promises something /admin has switched off. */}
+      {(!!data.earnRate || !!data.reviewPoints) && (
+        <div className="card" style={{ padding: '14px 24px', border: '1px solid var(--line)', borderTop: 'none', borderRadius: 0, boxShadow: 'none' }}>
+          <div style={{ fontSize: 11.5, color: 'var(--ink-4)', fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 8 }}>
+            How you earn
+          </div>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--ink-2)' }}>
+            {!!data.earnRate && data.earnRate > 0 && (
+              <li>
+                <strong style={{ color: 'var(--forest)' }}>1 point</strong> for every{' '}
+                ${Math.round(1 / data.earnRate)} of product on a paid order
+              </li>
+            )}
+            {!!data.reviewPoints && data.reviewPoints > 0 && (
+              <li>
+                <strong style={{ color: 'var(--forest)' }}>{data.reviewPoints} point{data.reviewPoints === 1 ? '' : 's'}</strong>{' '}
+                for a review, once it&apos;s approved
+              </li>
+            )}
+            {!!data.referralPoints && data.referralPoints > 0 && (
+              <li>
+                <strong style={{ color: 'var(--forest)' }}>{data.referralPoints} points</strong>{' '}
+                when someone you referred places their first order
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
       {/* Referral share */}
       {data.referralCode && (
         <div className="card" style={{ padding: '16px 24px', border: '1px solid var(--line)', borderTop: 'none', borderRadius: 0, boxShadow: 'none' }}>
@@ -279,6 +313,8 @@ function LoyaltyCard() {
       )}
 
       <p style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 8, textAlign: 'center' }}>
+        {!!data.maxRedeemPct && data.maxRedeemPct < 100 &&
+          `Points cover up to ${data.maxRedeemPct}% of an order. `}
         Points expire after 12 months of account inactivity. Any order keeps them.
       </p>
     </div>
