@@ -612,6 +612,14 @@ img { display: block; max-width: 100%; }
      each card's right edge against the viewport. Same trap the product grid below
      already documents; this line was simply missed. */
   .grid-cart-layout    { grid-template-columns: minmax(0, 1fr); }
+  /* ...and the ITEMS need min-width: 0 as well. minmax(0,1fr) frees the track,
+     but a grid item still defaults to `min-width: auto`, so the card refuses to
+     shrink below its own content. For a SIGNED-IN customer the points row
+     (input + Max + Apply) has a min-content width of 422px, which made the card
+     422px wide inside a 360px screen and put Apply off the edge — with the track
+     already fixed. Both halves are required, and fixing only one looks correct
+     because the signed-out card happens to be narrow enough to fit. */
+  .grid-cart-layout > * { min-width: 0; }
   .grid-2col-cart      { grid-template-columns: 1fr; }
   .grid-3col-cart      { grid-template-columns: 1fr 1fr; }
   /* minmax(0,1fr) lets the single column shrink below its content's

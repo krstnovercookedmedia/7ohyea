@@ -999,7 +999,8 @@ export default function CartPage() {
                     onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoError(''); }}
                     onKeyDown={e => e.key === 'Enter' && applyPromo()}
                     placeholder="Promo code"
-                    style={{ flex: 1, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: `1px solid ${promoError ? 'var(--warn)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none', textTransform: 'uppercase' }}
+                    /* minWidth 0 for the same reason as the points input below. */
+                    style={{ flex: 1, minWidth: 0, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: `1px solid ${promoError ? 'var(--warn)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none', textTransform: 'uppercase' }}
                   />
                   <button className="btn btn-ghost btn-sm" onClick={applyPromo} disabled={promoLoading || !promoCode.trim()} style={{ flexShrink: 0, fontSize: 13 }}>
                     {promoLoading ? '…' : 'Apply'}
@@ -1041,9 +1042,18 @@ export default function CartPage() {
                       value={pointsInput}
                       onChange={e => setPointsInput(e.target.value.replace(/[^0-9]/g, ''))}
                       onKeyDown={e => e.key === 'Enter' && applyPoints()}
-                      placeholder="Points to use"
+                      /* Short, because the field is now narrow enough on a
+                         phone that "Points to use" visibly clips. The label
+                         directly above already says "Use points · N available". */
+                      placeholder="Points"
                       inputMode="numeric"
-                      style={{ flex: 1, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none' }}
+                      /* minWidth 0: an <input> defaults to size=20, so its
+                         min-content width is ~20 characters — and `flex: 1`
+                         alone will NOT shrink it, because a flex item's
+                         min-width is auto. That is what pushed Apply off the
+                         right edge of the phone once a signed-in customer had
+                         a points row of input + Max + Apply. */
+                      style={{ flex: 1, minWidth: 0, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none' }}
                     />
                     <button className="btn btn-ghost btn-sm" onClick={() => { setPointsInput(String(maxRedeemablePoints)); setPointsApplied(maxRedeemablePoints); setPointsError(''); }} disabled={maxRedeemablePoints <= 0} style={{ flexShrink: 0, fontSize: 13 }}>Max</button>
                     <button className="btn btn-ghost btn-sm" onClick={applyPoints} disabled={!pointsInput.trim()} style={{ flexShrink: 0, fontSize: 13 }}>Apply</button>

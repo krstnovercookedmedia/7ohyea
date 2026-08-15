@@ -1351,7 +1351,24 @@ are all called with the service key; none is meant to be reachable from a browse
   9px past the right edge and the prices were cut in half on a real phone
   (2026-08-15). The rule for `.grid-2col-product` two lines below already carried
   the fix and the comment explaining it; this line was simply missed.
-- ⚠️ **`document.scrollWidth` cannot detect it.** `<html>` is `overflow-x: clip`,
+- 🔴 **`minmax(0, 1fr)` on the track is only HALF the fix — the grid ITEMS need
+  `min-width: 0` too.** A grid item defaults to `min-width: auto`, so the card
+  still refuses to shrink below its own content even once the track is free. With
+  a **signed-in** customer the points row (input + Max + Apply) has a min-content
+  width of 422px, which made the card 422px wide inside a 360px screen and put
+  **Apply off the edge** — after the track fix had already shipped. Fixing one
+  half looks correct because the signed-out card happens to be narrow enough.
+- ⚠️ **The points row only renders when signed in with a balance**, so a
+  signed-out sweep measures a clean page and proves nothing about it. To exercise
+  it in the sandbox, seed `sb-<ref>-auth-token` in localStorage (the ref is
+  `placeholder` with no `NEXT_PUBLIC_SUPABASE_URL`) — the cart calls
+  `supabase.auth.getSession()` first and skips `/api/loyalty` entirely without one
+  — then stub `/api/loyalty`. Stubbing alone does nothing.
+- **An `<input>` needs `minWidth: 0` to shrink**, not just `flex: 1`. Its
+  min-content width comes from `size` (default 20 characters), and a flex item's
+  min-width is auto, so `flex: 1` alone will not compress it — it pushes its
+  siblings out of the row instead. The promo and points inputs both carry it.
+- ⚠️ **`document.scrollWidth` cannot detect any of this.** `<html>` is `overflow-x: clip`,
   so the overflow is *clipped*, not scrolled, and the page reports zero horizontal
   overflow while the damage is plainly visible. Compare **each element's
   `getBoundingClientRect().right` against `clientWidth`** — the same lesson as the
