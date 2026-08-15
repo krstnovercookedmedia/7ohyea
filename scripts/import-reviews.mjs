@@ -31,6 +31,9 @@
  *   date      optional  any parseable date; defaults to now
  *   email     optional  stored, used later to link a review to an account
  *   verified  optional  true/false/yes/no/1/0 — defaults to true
+ *   reply     optional  the store's public reply
+ *   replydate optional  when the reply was posted; defaults to the review's date
+ *   helpful   optional  "was this helpful" count, defaults to 0
  *
  * Unknown columns are ignored, so an unmodified Wix export can be fed in as long
  * as it carries these five names.
@@ -185,10 +188,24 @@ for (let r = 1; r < rows.length; r++) {
 
   const email = get('email');
   const verified = parseBool(get('verified'), true);
+  const helpful = Math.max(0, Math.floor(Number(get('helpful')) || 0));
+
+  const reply = get('reply');
+  // owner_reply_at defaults to the review's own date rather than now(): these
+  // replies were written months ago, and stamping them today would show a reply
+  // predated by nothing, sitting under a review from July.
+  let replyAt = null;
+  if (reply) {
+    const rd = get('replydate');
+    const d = rd ? new Date(rd) : null;
+    if (rd && isNaN(d.getTime())) rejected.push(`${where}: unparseable reply date "${rd}" — using the review's date`);
+    replyAt = (d && !isNaN(d.getTime())) ? d.toISOString() : created;
+  }
 
   values.push(
     `  (${q(productId)}, ${q(name)}, ${email ? q(email) : 'null'}, ${rating}, ${q(comment)}, ` +
-    `true, ${verified}, ${created ? q(created) : 'now()'})`
+    `true, ${verified}, ${created ? q(created) : 'now()'}, ${helpful}, ` +
+    `${reply ? q(reply) : 'null'}, ${replyAt ? q(replyAt) : 'null'})`
   );
   perProduct.set(productId, (perProduct.get(productId) || 0) + 1);
 }
@@ -217,14 +234,18 @@ begin;
 
 create temporary table _import (
   product_id text, name text, email text, rating numeric(2,1),
-  comment text, approved boolean, verified boolean, created_at timestamptz
+  comment text, approved boolean, verified boolean, created_at timestamptz,
+  helpful_count integer, owner_reply text, owner_reply_at timestamptz
 ) on commit drop;
 
-insert into _import (product_id, name, email, rating, comment, approved, verified, created_at) values
+insert into _import (product_id, name, email, rating, comment, approved, verified, created_at,
+                     helpful_count, owner_reply, owner_reply_at) values
 ${values.join(',\n')};
 
-insert into public.reviews (product_id, name, email, rating, comment, approved, verified, created_at)
-select i.product_id, i.name, i.email, i.rating, i.comment, i.approved, i.verified, i.created_at
+insert into public.reviews (product_id, name, email, rating, comment, approved, verified, created_at,
+                            helpful_count, owner_reply, owner_reply_at)
+select i.product_id, i.name, i.email, i.rating, i.comment, i.approved, i.verified, i.created_at,
+       i.helpful_count, i.owner_reply, i.owner_reply_at
 from _import i
 where not exists (
   select 1 from public.reviews r
