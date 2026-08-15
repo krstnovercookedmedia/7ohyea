@@ -192,6 +192,11 @@ export default function CartPage() {
   }, []);
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
   const [submitting, setSubmitting] = useState(false);
+  // Separate from `errors`, which is per-field. Server and network failures used
+  // to be written to errors.name, so an out-of-stock 409 ("Only 3 left of …")
+  // rendered under the Full name input and marked a perfectly good name invalid
+  // — and to a screen reader that IS a name error.
+  const [formError, setFormError] = useState('');
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof OrderForm, string>>>({});
   const [autoCheckout, setAutoCheckout] = useState(false);
@@ -470,7 +475,13 @@ export default function CartPage() {
   };
 
   const handleCheckout = async () => {
-    if (!validate()) return;
+    setFormError('');
+    if (!validate()) {
+      // The invalid fields are above, and on a phone the button is often the
+      // only thing on screen — without this, pressing it appears to do nothing.
+      setFormError('Please check the highlighted fields above.');
+      return;
+    }
     const attribution = getAttribution();
     funnel.beginCheckout(items.length, total, form.paymentMethod, attribution.source);
     setSubmitting(true);
@@ -521,10 +532,10 @@ export default function CartPage() {
         } catch {}
         setEtransferOrder(order);
       } else {
-        setErrors({ name: data.error || 'Something went wrong. Please try again.' });
+        setFormError(data.error || 'Something went wrong. Please try again.');
       }
     } catch {
-      setErrors({ name: "Couldn't reach us. Please check your connection and try again." });
+      setFormError("Couldn't reach us. Please check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -925,8 +936,12 @@ export default function CartPage() {
                     )}
                   </div>
 
-                  {errors.name && !errors.email && !errors.address && !errors.city && !errors.postal && (
-                    <p style={{ marginTop: 12, fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{errors.name}</p>
+                  {/* role="alert" so it is announced the moment it appears. It
+                      sits beside the button just pressed, which is where the
+                      customer is looking — the field errors are above, often off
+                      screen on a phone. */}
+                  {formError && (
+                    <p role="alert" style={{ marginTop: 12, fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{formError}</p>
                   )}
 
                   <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>

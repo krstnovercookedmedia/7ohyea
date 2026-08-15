@@ -759,6 +759,16 @@ from it at 900 dpi and cut to transparency.
 - **`/reviews` resolves product names from the live catalogue**, not just the
   built-in `PRODUCTS`. A review on a product added through /admin previously
   matched nothing and lost its name and link with no error.
+- 🔴 **Checkout failures used to render under the Full name field.** Every
+  server and network error was written to `errors.name`, so the stock 409
+  ("Only 3 left of …") appeared beneath the name input — marking a valid name
+  invalid, and to a screen reader it *was* a name error. There's now a separate
+  `formError`, rendered in a `role="alert"` beside the Place order button, which
+  is where the customer is looking; field errors sit above and are often off
+  screen on a phone. Failing validation also sets it ("Please check the
+  highlighted fields above"), because otherwise pressing the button appeared to
+  do nothing. Verified with a stubbed 409: the alert carries the stock message
+  and the name field is clean.
 - **The cart explains the redemption cap instead of clamping silently** (fixed
   2026-08-14). `applyPoints()` accepts whatever is typed and `effectivePoints`
   clamps it to `min(balance, floor(redeemableSubtotal / redeemRate))`, so
