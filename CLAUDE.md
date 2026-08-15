@@ -99,6 +99,12 @@ Connect these to the Claude account before working:
   `team_nfUQ2WqjGpL7g7xhF5AIX062` under the previous owner. That value is dead,
   not a fallback — anywhere it still appears is a leftover to fix.
 
+**Hosting plans: Supabase Pro + Vercel Pro** (2026-08-15). Several decisions in
+this file were shaped by the old Free/Hobby limits — the leaked-password advisor
+WARN, the combined prune cron, and the risk of a free-tier Supabase project
+**auto-pausing** after inactivity, which for a storefront means the site is down
+until someone notices. That last risk is gone.
+
 **Ids to re-check after any hosting move** — the Supabase project ref and the
 Vercel project id both survive; the Vercel **team** id does not. See
 `HANDOFF.md` §4a (same-team, transfer-in-place) vs §4b (arm's-length sale).
@@ -1539,15 +1545,20 @@ Supabase project settings, not the owner's.
   `select * from error_log order by last_seen desc` — the fail-open paths were
   never observable before this, so anything sitting in there is a real failure
   that had been silent.
-- **Leaked-password protection: implemented in our own code.**
-  ⚠️ **The "Free tier, so it can never be cleared" reasoning is now WRONG** — the
-  project is on **Pro** (seen in the dashboard 2026-08-14, presumably as part of
-  Kyle's org). Supabase's built-in setting, Authentication → Attack Protection,
-  **is available and can be switched on**, which would clear the advisor WARN.
-  Turning it on is belt-and-braces rather than a fix: it checks the password at
-  the Supabase boundary, while ours checks before `signUp`/`updateUser` are
-  called, and ours **fails open** by design where Supabase's would not. Both is
-  strictly better than either. The equivalent check
+- ✅ **Leaked-password protection is ON at both layers** (owner enabled the
+  Supabase setting 2026-08-15).
+  Authentication → Attack Protection → "Prevent use of leaked passwords" is
+  switched on, which clears the advisor WARN. If that WARN ever reappears, the
+  toggle got turned off — it is no longer the permanently-unclearable one that
+  older notes said to ignore (that reasoning came from the Free tier; the project
+  is on **Supabase Pro**).
+  **Keep our own check as well, because the two fail differently.** Supabase's
+  runs at the auth boundary, so nothing can skip it by posting straight to the
+  auth API and it does not depend on our page code — that is the layer that
+  actually enforces. Ours runs client-side before `signUp`/`updateUser` and
+  **fails open** by design, so on its own it stops nobody determined; what it adds
+  is the inline warning while the customer is still typing, which the server-side
+  check cannot give. Ours
   lives in `src/lib/password.ts` (HaveIBeenPwned k-anonymity range API: only the
   first 5 chars of the SHA-1 are sent) and is called from all three places a
   password is set — `account/register`, `account/reset-password`, and the
@@ -1599,7 +1610,12 @@ Supabase project settings, not the owner's.
   it and `error_log` are now pruned daily by **`/api/cron/prune`** (03:00 UTC,
   `vercel.json`). One route calls both `prune_rate_limits()` and
   `prune_error_log()` rather than two cron entries, because Vercel counts cron
-  *jobs* against the plan limit and there were already four. It reports row counts
+  *jobs* against the plan limit and there were already four. (On **Vercel Pro**
+  since 2026-08-15, which lifts the Hobby cron limits, so the five jobs should now
+  run on the schedules `vercel.json` actually states rather than being capped and
+  approximated. Unverified — a session cannot reach Vercel; check last-run times
+  in the dashboard's Cron Jobs tab. Combining them is still the right shape.)
+  It reports row counts
   before/after so a job that silently deletes nothing is distinguishable from one
   with nothing to do, and each task is independent so one failing RPC doesn't skip
   the other.
