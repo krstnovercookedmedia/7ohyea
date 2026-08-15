@@ -912,6 +912,11 @@ from it at 900 dpi and cut to transparency.
   `includes` passed every test in `reviewUpload.test.ts` until a case was added
   using a malicious host of *identical length* — the filename check alone waves
   that through, because slicing the prefix length off it yields a valid key.
+- ✅ **Verified against live Supabase 2026-08-15**: the owner submitted a review
+  with a photo and it appeared in `/admin` → Reviews. That exercised the whole
+  path in one go — lazy bucket creation on first use, the sharp re-encode, the
+  storage write, the returned URL surviving `sanitizeReviewImages()` on insert,
+  and the admin thumbnail. Nothing here is inferred any more.
 - **The re-encode strips EXIF**, which for a customer photo means the GPS
   coordinates of their home don't become a public URL. Same reasoning as product
   uploads, higher stakes — these are strangers' phones.
