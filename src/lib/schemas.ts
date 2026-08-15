@@ -81,6 +81,10 @@ export const reviewSchema = z.object({
   email: email.optional(),
   rating: z.coerce.number().int().min(1).max(5),
   comment: shortText(4000).min(10),
+  // Shape only. WHICH urls are acceptable is decided by sanitizeReviewImages()
+  // in the route, against the server's own Supabase URL — a zod .url() here
+  // would happily pass https://evil.example/x.webp.
+  images: z.array(z.string().max(500)).max(10).optional(),
 });
 
 // The chat route reads `body` (the message text), not `message`. The schema

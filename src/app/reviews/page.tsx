@@ -16,6 +16,7 @@ interface Row {
   id: string; product_id: string; name: string; role?: string | null;
   rating: number; comment: string; created_at: string;
   verified?: boolean | null; owner_reply?: string | null; owner_reply_at?: string | null;
+  images?: string[] | null;
 }
 
 export default function ReviewsPage() {
@@ -141,6 +142,20 @@ export default function ReviewsPage() {
                 </div>
 
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+                {Array.isArray(r.images) && r.images.length > 0 && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                    {r.images.map((src: string) => (
+                      // Opens the full image in a new tab rather than a lightbox: one tap on a
+                      // phone, no focus trap to get wrong, and it works with the image saved.
+                      <a key={src} href={src} target="_blank" rel="noreferrer noopener"
+                        style={{ display: 'block', lineHeight: 0 }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={src} alt="Photo from this review" loading="lazy" width={92} height={92}
+                          style={{ width: 92, height: 92, objectFit: 'cover', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)' }} />
+                      </a>
+                    ))}
+                  </div>
+                )}
 
                 {r.owner_reply && (
                   <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', borderLeft: '3px solid var(--forest)' }}>

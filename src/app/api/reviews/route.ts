@@ -1,4 +1,5 @@
 import { parseBody, reviewSchema } from '@/lib/schemas';
+import { sanitizeReviewImages } from '@/lib/reviewUpload';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     // the store's answers, which are half the reason a reviews page is worth
     // reading at all.
     if (req.nextUrl.searchParams.get('all') === 'true') {
-      const ALL = 'id, product_id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at';
+      const ALL = 'id, product_id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at, images';
       const r = await supabase
         .from('reviews')
         .select(ALL)
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
     // Try the full field set (Verified / helpful / owner reply). If those
     // columns aren't migrated yet, fall back to the base fields so live
     // reviews never break.
-    const EXT = 'id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at';
+    const EXT = 'id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at, images';
     const BASE = 'id, name, role, rating, comment, created_at';
     const extRes = await supabase
       .from('reviews')
@@ -72,6 +73,7 @@ export async function GET(req: NextRequest) {
       created_at: r.created_at as string,
       verified: (r.verified as boolean) ?? true,
       helpful_count: Number(r.helpful_count) || 0,
+      images: Array.isArray(r.images) ? (r.images as string[]) : [],
       owner_reply: (r.owner_reply as string | null) ?? null,
       owner_reply_at: (r.owner_reply_at as string | null) ?? null,
     }));
@@ -96,7 +98,7 @@ export async function POST(req: NextRequest) {
   try {
     const parsed = await parseBody(req, reviewSchema);
     if (!parsed.ok) return parsed.response;
-    const { product_id, name, role, email, rating, comment } = parsed.data;
+    const { product_id, name, role, email, rating, comment, images } = parsed.data;
 
     if (!product_id || !name?.trim() || !comment?.trim() || !rating) {
       return NextResponse.json({ error: 'product_id, name, rating, and comment are required' }, { status: 400 });
@@ -118,6 +120,13 @@ export async function POST(req: NextRequest) {
         email: email?.trim() || null,
         rating: Number(rating),
         comment: comment.trim(),
+        // Only URLs this server issued survive. The client sends these back to
+        // us, so until this runs they are attacker-controlled: without it, a
+        // crafted request could attach any image on the internet and we would
+        // render it on the product page under our own brand — and the owner of
+        // that URL could swap the picture after moderation approved something
+        // harmless.
+        images: sanitizeReviewImages(images, process.env.NEXT_PUBLIC_SUPABASE_URL || ''),
         approved: false,
         featured: false,
       })

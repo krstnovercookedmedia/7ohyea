@@ -891,6 +891,39 @@ from it at 900 dpi and cut to transparency.
   and a second one would need creating, making public, and adding to
   `remotePatterns`.
 
+## Review photo uploads (PUBLIC endpoint — read this before changing it)
+- Customers can attach up to **3 photos** to a review. `/api/reviews/upload`,
+  bucket `review-images`, added 2026-08-15. Migration
+  `2026_08_review_images.sql` adds `reviews.images text[] not null default '{}'`.
+- **This is the only public upload endpoint on the site**, so it assumes the
+  caller is hostile: IP rate limited at 12/hour on its own bucket key (separate
+  from `LIMITS.review`, so a fumbled upload can't consume the allowance needed to
+  actually post the review), re-encoded through sharp — the only check that can't
+  be forged, since `file.type` comes from the browser — and written as WebP only,
+  with the bucket refusing every other MIME type so no `.html` or `.svg` can land
+  somewhere linkable from our own domain.
+- 🔴 **`sanitizeReviewImages()` is load-bearing.** The client sends image URLs
+  back to us on the review POST, so they are attacker-controlled: without it a
+  crafted request could attach *any* URL and we would render it on the product
+  page under our brand — and its owner could swap the picture after moderation
+  approved something harmless. It anchors on the exact public prefix of our own
+  bucket and requires a flat `<name>.webp` key.
+  ⚠️ **The prefix check must be `startsWith`, not `includes`.** A mutation to
+  `includes` passed every test in `reviewUpload.test.ts` until a case was added
+  using a malicious host of *identical length* — the filename check alone waves
+  that through, because slicing the prefix length off it yields a valid key.
+- **The re-encode strips EXIF**, which for a customer photo means the GPS
+  coordinates of their home don't become a public URL. Same reasoning as product
+  uploads, higher stakes — these are strangers' phones.
+- **Photos show in `/admin` → Reviews before the approve decision.** A photo is
+  public the moment the review is approved, so approving sight-unseen is how
+  something you'd never have published reaches a product page.
+- Rendered with plain `<img>`, not `next/image`: the bucket is created at runtime
+  and `next/image` throws for a host absent from `remotePatterns`, which on the
+  product page would blank the entire page rather than one image.
+- The importer takes an `images` column (pipe-separated) but **does not re-host**
+  — old-site URLs die with the old site.
+
 ## Product image uploads
 - `/admin` → Products → Edit → **Product image**. Uploads go to **Supabase Storage**
   (bucket `product-images`, public) via `POST /api/admin/upload`, guarded by the

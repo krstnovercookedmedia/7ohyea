@@ -34,6 +34,11 @@
  *   reply     optional  the store's public reply
  *   replydate optional  when the reply was posted; defaults to the review's date
  *   helpful   optional  "was this helpful" count, defaults to 0
+ *   images    optional  photo URLs, separated by | (pipe). Must already be
+ *                       hosted somewhere reachable — this does not download or
+ *                       re-host them, so old-site URLs stop working when that
+ *                       site goes away. Re-upload through the review form for
+ *                       anything worth keeping.
  *
  * Unknown columns are ignored, so an unmodified Wix export can be fed in as long
  * as it carries these five names.
@@ -190,6 +195,8 @@ for (let r = 1; r < rows.length; r++) {
   const verified = parseBool(get('verified'), true);
   const helpful = Math.max(0, Math.floor(Number(get('helpful')) || 0));
 
+  const images = get('images').split('|').map(u => u.trim()).filter(Boolean);
+
   const reply = get('reply');
   // owner_reply_at defaults to the review's own date rather than now(): these
   // replies were written months ago, and stamping them today would show a reply
@@ -205,7 +212,8 @@ for (let r = 1; r < rows.length; r++) {
   values.push(
     `  (${q(productId)}, ${q(name)}, ${email ? q(email) : 'null'}, ${rating}, ${q(comment)}, ` +
     `true, ${verified}, ${created ? q(created) : 'now()'}, ${helpful}, ` +
-    `${reply ? q(reply) : 'null'}, ${replyAt ? q(replyAt) : 'null'})`
+    `${reply ? q(reply) : 'null'}, ${replyAt ? q(replyAt) : 'null'}, ` +
+    `${images.length ? `array[${images.map(q).join(', ')}]` : `'{}'::text[]`})`
   );
   perProduct.set(productId, (perProduct.get(productId) || 0) + 1);
 }
@@ -235,17 +243,17 @@ begin;
 create temporary table _import (
   product_id text, name text, email text, rating numeric(2,1),
   comment text, approved boolean, verified boolean, created_at timestamptz,
-  helpful_count integer, owner_reply text, owner_reply_at timestamptz
+  helpful_count integer, owner_reply text, owner_reply_at timestamptz, images text[]
 ) on commit drop;
 
 insert into _import (product_id, name, email, rating, comment, approved, verified, created_at,
-                     helpful_count, owner_reply, owner_reply_at) values
+                     helpful_count, owner_reply, owner_reply_at, images) values
 ${values.join(',\n')};
 
 insert into public.reviews (product_id, name, email, rating, comment, approved, verified, created_at,
-                            helpful_count, owner_reply, owner_reply_at)
+                            helpful_count, owner_reply, owner_reply_at, images)
 select i.product_id, i.name, i.email, i.rating, i.comment, i.approved, i.verified, i.created_at,
-       i.helpful_count, i.owner_reply, i.owner_reply_at
+       i.helpful_count, i.owner_reply, i.owner_reply_at, i.images
 from _import i
 where not exists (
   select 1 from public.reviews r

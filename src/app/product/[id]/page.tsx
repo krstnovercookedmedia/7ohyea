@@ -13,11 +13,14 @@ import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
 import Stars from '@/components/Stars';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
+import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
 
 const MAX_QTY = 20;
 
 interface Review {
   id: string;
+  images?: string[];
   name: string;
   role?: string;
   rating: number;
@@ -65,6 +68,8 @@ export default function ProductPage() {
 
   const [reviewsData, setReviewsData] = useState<ReviewsData | null>(null);
   const [reviewForm, setReviewForm] = useState({ name: '', role: '', rating: 0, comment: '' });
+  const [reviewImages, setReviewImages] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewDone, setReviewDone] = useState(false);
   const [reviewError, setReviewError] = useState('');
@@ -144,6 +149,28 @@ export default function ProductPage() {
     router.push('/cart?checkout=1');
   };
 
+  const uploadReviewImage = async (file: File) => {
+    // Checked here as well as on the server so a 5 MB photo over mobile data
+    // never leaves the phone just to be refused. Same function the route calls,
+    // so the two can't drift.
+    const check = validateUpload(file);
+    if (!check.ok) { setReviewError(check.error); return; }
+    if (reviewImages.length >= MAX_REVIEW_IMAGES) return;
+    setUploading(true); setReviewError('');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const res = await fetch('/api/reviews/upload', { method: 'POST', body });
+      const d = await res.json();
+      if (res.ok && d.url) setReviewImages(prev => [...prev, d.url].slice(0, MAX_REVIEW_IMAGES));
+      else setReviewError(d.error || 'That image could not be uploaded.');
+    } catch {
+      setReviewError('That image could not be uploaded.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const submitReview = async () => {
     if (!reviewForm.rating) { setReviewError('Please select a star rating.'); return; }
     if (!reviewForm.name.trim()) { setReviewError('Please enter your name.'); return; }
@@ -153,7 +180,7 @@ export default function ProductPage() {
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product_id: id, ...reviewForm }),
+        body: JSON.stringify({ product_id: id, ...reviewForm, images: reviewImages }),
       });
       const data = await res.json();
       if (res.ok && data.id) { setReviewDone(true); }
@@ -568,6 +595,20 @@ export default function ProductPage() {
                             </div>
                           </div>
                           <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+                          {Array.isArray(r.images) && r.images.length > 0 && (
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                              {r.images.map((src: string) => (
+                                // Opens the full image in a new tab rather than a lightbox: one tap on a
+                                // phone, no focus trap to get wrong, and it works with the image saved.
+                                <a key={src} href={src} target="_blank" rel="noreferrer noopener"
+                                  style={{ display: 'block', lineHeight: 0 }}>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={src} alt="Photo from this review" loading="lazy" width={92} height={92}
+                                    style={{ width: 92, height: 92, objectFit: 'cover', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)' }} />
+                                </a>
+                              ))}
+                            </div>
+                          )}
 
                           {r.owner_reply && (
                             <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--red-glow)', borderRadius: 'var(--r-sm)', borderLeft: '3px solid var(--forest)' }}>
@@ -645,6 +686,45 @@ export default function ProductPage() {
                         <textarea value={reviewForm.comment} onChange={e => setReviewForm(f => ({ ...f, comment: e.target.value }))} placeholder="Share your experience with this product…" rows={4}
                           style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none', resize: 'vertical' }} />
                       </div>
+                      {/* Photos. Optional, capped, and uploaded one at a time so a slow
+                          connection shows progress per file rather than stalling on the
+                          whole set. Nothing is published here — the review still has to be
+                          approved before any of it appears. */}
+                      {
+                        <div>
+                          <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>
+                            Photos <span style={{ color: 'var(--ink-4)' }}>· optional, up to {MAX_REVIEW_IMAGES}</span>
+                          </label>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                            {reviewImages.map(url => (
+                              <span key={url} style={{ position: 'relative', display: 'inline-block' }}>
+                                {/* Plain <img>: next/image throws for a host missing from
+                                    remotePatterns, and this bucket is created at runtime. A
+                                    thrown image would blank the whole page. */}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={url} alt="" width={64} height={64}
+                                  style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)', display: 'block' }} />
+                                <button type="button" aria-label="Remove this photo"
+                                  onClick={() => setReviewImages(prev => prev.filter(u => u !== url))}
+                                  style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 99, border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--ink-3)', fontSize: 12, lineHeight: 1, cursor: 'pointer' }}>×</button>
+                              </span>
+                            ))}
+                            {reviewImages.length < MAX_REVIEW_IMAGES && (
+                              <label className="btn btn-ghost btn-sm" style={{ cursor: uploading ? 'default' : 'pointer', margin: 0 }}>
+                                {uploading ? 'Uploading…' : '+ Add photo'}
+                                <input type="file" accept={ALLOWED_UPLOAD_TYPES.join(',')} disabled={uploading} style={{ display: 'none' }}
+                                  onChange={e => {
+                                    const f = e.target.files?.[0];
+                                    // Cleared first: picking the same file twice running fires
+                                    // no change event otherwise.
+                                    e.target.value = '';
+                                    if (f) void uploadReviewImage(f);
+                                  }} />
+                              </label>
+                            )}
+                          </div>
+                        </div>
+                      }
                       {reviewError && <p style={{ fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{reviewError}</p>}
                       <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={submitReview} disabled={reviewSubmitting}>
                         {reviewSubmitting ? 'Submitting…' : 'Submit review'}

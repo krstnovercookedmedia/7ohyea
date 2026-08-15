@@ -2844,6 +2844,7 @@ interface AdminReview {
   id: string; product_id: string; name: string; role?: string; email?: string;
   rating: number; comment: string; approved: boolean; featured: boolean; created_at: string;
   verified?: boolean; owner_reply?: string | null; helpful_count?: number;
+  images?: string[] | null;
 }
 
 function ReviewStars({ value }: { value: number }) {
@@ -2963,6 +2964,21 @@ function ReviewsSection() {
                   </div>
                   <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
                   {r.email && <p style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 6 }}>{r.email}</p>}
+                  {/* Shown before the approve decision, not after. A customer
+                      photo is public content the moment the review is approved,
+                      and approving one sight-unseen is how something you would
+                      never have published ends up on a product page. */}
+                  {Array.isArray(r.images) && r.images.length > 0 && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
+                      {r.images.map((src: string) => (
+                        <a key={src} href={src} target="_blank" rel="noreferrer noopener" style={{ lineHeight: 0 }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={src} alt="Customer photo awaiting review" width={72} height={72}
+                            style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)' }} />
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   <ReplyEditor review={r} onSave={(text) => patch(r.id, { owner_reply: text })} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
