@@ -13,6 +13,7 @@ import { useFavorites, useHydrated } from '@/lib/favorites';
 import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+import { SITE } from '@/config/site';
 
 type AccountTab = 'orders' | 'saved' | 'profile' | 'security' | 'addresses';
 
@@ -160,7 +161,7 @@ function OrdersSection({ user }: { user: User }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
                 <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
-                  Send e-Transfer to <strong>7ohyea@gmail.com</strong>, ref <strong>{order.order_number}</strong>
+                  Send e-Transfer to <strong>{SITE.etransferEmail}</strong>, ref <strong>{order.order_number}</strong>
                 </p>
               )}
               {!(order.payment_status === 'pending' && order.payment_method === 'etransfer') && <div style={{ flex: 1 }} />}

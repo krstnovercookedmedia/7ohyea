@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { SITE } from '@/config/site';
 
 const PERKS = [
   { t: 'Tiered bulk pricing', d: 'Volume discounts on tablets, scaled to your order size.' },
@@ -87,9 +88,9 @@ export default function WholesalePage() {
               cause, two visible symptoms. */}
           <div style={{ minWidth: 0, flex: '1 1 auto' }}>
             <div className="mono" style={{ fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--forest-deep)', marginBottom: 6 }}>For bulk purchasing options, contact</div>
-            <a href="mailto:7ohyea@gmail.com" className="display" style={{ fontSize: 'clamp(17px,5.2vw,26px)', fontWeight: 700, color: 'var(--forest-deep)', textDecoration: 'none', display: 'block', overflowWrap: 'anywhere' }}>7ohyea@gmail.com</a>
+            <a href={`mailto:${SITE.contactEmail}`} className="display" style={{ fontSize: 'clamp(17px,5.2vw,26px)', fontWeight: 700, color: 'var(--forest-deep)', textDecoration: 'none', display: 'block', overflowWrap: 'anywhere' }}>{SITE.contactEmail}</a>
           </div>
-          <a className="btn btn-primary" href="mailto:7ohyea@gmail.com?subject=Wholesale%20inquiry">Email us</a>
+          <a className="btn btn-primary" href={`mailto:${SITE.contactEmail}?subject=Wholesale%20inquiry`}>Email us</a>
         </div>
       </section>
 

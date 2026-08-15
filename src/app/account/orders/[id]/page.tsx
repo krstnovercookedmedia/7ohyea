@@ -8,6 +8,7 @@ import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { trackingUrl } from '@/app/account/page';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+import { SITE } from '@/config/site';
 
 interface Order {
   id: string;
@@ -151,7 +152,7 @@ export default function OrderDetailPage() {
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {[
-              ['Send to', '7ohyea@gmail.com'],
+              ['Send to', SITE.etransferEmail],
               ['Amount', `$${order.total.toFixed(2)} CAD`],
               ['Message / reference', order.order_number],
             ].map(([label, value]) => (

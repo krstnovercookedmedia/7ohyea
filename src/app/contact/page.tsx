@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import AnimateIn from '@/components/AnimateIn';
+import { SITE } from '@/config/site';
 
 const CONTACT_BLOCKS = [
-  { h: 'Email', lines: ['7ohyea@gmail.com'] },
+  { h: 'Email', lines: [SITE.contactEmail] },
   { h: 'Support', lines: ['Mon–Fri · business hours PT', 'Replies within 1 business day'] },
   { h: 'Based in', lines: ['British Columbia, Canada', 'Shipping Canada-wide'] },
 ];
@@ -133,7 +134,7 @@ export default function ContactPage() {
                 <p style={{ fontSize: 13.5, color: '#c7ccd4', lineHeight: 1.55, marginBottom: 10 }}>
                   Our products are supplied strictly for laboratory and analytical research, and are not intended for human consumption. Always follow local regulations and your lab&apos;s safety protocols.
                 </p>
-                <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>7ohyea@gmail.com</div>
+                <div className="mono" style={{ fontSize: 16, fontWeight: 700 }}>{SITE.contactEmail}</div>
               </div>
             </AnimateIn>
           </div>

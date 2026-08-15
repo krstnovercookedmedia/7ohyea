@@ -16,6 +16,7 @@ import Stars from '@/components/Stars';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
+import { SITE } from '@/config/site';
 
 const MAX_QTY = 20;
 
@@ -498,7 +499,7 @@ export default function ProductPage() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                   <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · Batch #{p.batch}</span>
-                  <a href="mailto:7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" title="Request the full COA PDF by email">Request PDF</a>
+                  <a href={`mailto:${SITE.contactEmail}?subject=COA Request`} className="btn btn-ghost btn-sm" title="Request the full COA PDF by email">Request PDF</a>
                 </div>
                 {[
                   ['7-hydroxymitragynine', p.mg + ' / tablet'],

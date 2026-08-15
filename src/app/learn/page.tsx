@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import AnimateIn from '@/components/AnimateIn';
 import { EDU, FAQ } from '@/lib/products';
+import { SITE } from '@/config/site';
 
 const SECTIONS = [
   { id: 'dosing', label: 'Handling' },
@@ -261,7 +262,7 @@ export default function LearnPage() {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.micro}
                   </span>
-                  <a href="mailto:7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }} title="Request COA by email">COA</a>
+                  <a href={`mailto:${SITE.contactEmail}?subject=COA Request`} className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }} title="Request COA by email">COA</a>
                 </div>
               ))}
             </div>
@@ -273,7 +274,7 @@ export default function LearnPage() {
               <div key={i} className="coa-card">
                 <div className="coa-card-top">
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)', fontSize: 14 }}>#{row.batch}</span>
-                  <a href="mailto:7ohyea@gmail.com?subject=COA Request" className="btn btn-ghost btn-sm" title="Request COA by email">COA</a>
+                  <a href={`mailto:${SITE.contactEmail}?subject=COA Request`} className="btn btn-ghost btn-sm" title="Request COA by email">COA</a>
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', marginBottom: 12 }}>{row.product}</div>
                 <div className="coa-card-facts">

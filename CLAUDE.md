@@ -746,6 +746,24 @@ from it at 900 dpi and cut to transparency.
   where the list lives — "saved to your account" vs "kept on this device" — since
   claiming either one unconditionally is false for half the visitors.
 
+## Contact address (one source: src/config/site.ts)
+- `SITE.contactEmail` is the public address (contact page, wholesale, COA request
+  links, chat and admin auto-replies). `SITE.etransferEmail` is the payment
+  address shown on the cart and order pages. Both are `7ohyea@gmail.com` today,
+  but they are separate fields because they answer different questions.
+- 🔴 **Neither is the address mail is sent FROM.** That is `RESEND_FROM_EMAIL`
+  (Vercel env), and it must sit on a domain we can DKIM-sign — **you cannot send
+  as `@gmail.com`**, Google's DMARC policy makes receivers reject it. Pointing it
+  at Gmail doesn't redirect mail, it stops mail arriving. `replyTo` already
+  carries `contactEmail` on outgoing mail, so a customer hitting reply reaches the
+  inbox regardless of the From line.
+- **Enforced by `src/lib/contactEmail.test.ts`**: it scans every `.ts`/`.tsx`
+  under `src/` for email literals and fails on any outside the config, with a
+  short allow-list (form placeholders, Resend's `onboarding@resend.dev` fallback,
+  `@example.com`). The address had been hardcoded in seven files, so changing it
+  once meant changing ten lines — and a missed one leaves a dead address on a page
+  nobody notices until a customer writes to it and gets nothing back.
+
 ## Brand red (one source: src/config/brand.ts)
 - **`#df413f` — the logo red, chosen by the owner 2026-08-14.** Sampling
   `public/logo-mark.png` gives `#de403f` as the modal value (95% of red pixels);
