@@ -524,7 +524,7 @@ function BreakdownCard({ title, caption, rows, money }: { title: string; caption
   );
 }
 
-const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email marketing7ohyea@gmail.com.";
+const DEFAULT_AUTOREPLY = "Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email 7ohyea@gmail.com.";
 
 interface OverviewData {
   revenueToday: number; paidToday: number; ordersToday: number;

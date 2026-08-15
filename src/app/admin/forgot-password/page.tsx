@@ -46,7 +46,7 @@ export default function AdminForgotPasswordPage() {
                 <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6, color: 'var(--ink-2)' }}>Admin email</label>
                 <input
                   type="email" required value={email} onChange={e => setEmail(e.target.value)}
-                  placeholder="admin@7ohyea.ca" autoFocus
+                  placeholder="7ohyea@gmail.com" autoFocus
                   style={{ width: '100%', padding: '11px 14px', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>

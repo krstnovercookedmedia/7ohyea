@@ -17,8 +17,17 @@ export const SITE = {
   /** Display currency for prices. */
   currency: 'CAD',
 
-  /** Primary public contact address (support, COA requests, wholesale). */
-  contactEmail: 'marketing7ohyea@gmail.com',
+  /**
+   * Primary public contact address (support, COA requests, wholesale).
+   *
+   * ⚠️ This is NOT the address mail is sent *from*. That one is
+   * `RESEND_FROM_EMAIL`, set in Vercel, and it has to sit on a domain we can
+   * DKIM-sign — you cannot send as `@gmail.com`, because Google's DMARC policy
+   * makes receivers reject it. The two are deliberately different: this address
+   * is where customers write to, and `replyTo` puts it on outgoing mail so
+   * hitting reply still reaches it.
+   */
+  contactEmail: '7ohyea@gmail.com',
 
   /**
    * Interac e-Transfer recipient shown to customers on the payment screen.
