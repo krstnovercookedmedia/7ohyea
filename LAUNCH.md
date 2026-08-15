@@ -85,6 +85,20 @@ This is the long-deferred item; it is Kyle's project settings now.
 
 ## 3 · Reviews yes, orders no
 
+### 🔴 Order matters: import the reviews BEFORE migrating customers
+
+Decided 2026-08-14. Approving a review in /admin awards the review bonus to the
+account matching its email, so importing after the customer migration and then
+approving in bulk would credit points for reviews left on a different site.
+
+Two independent things keep that from happening, and it's worth having both:
+the importer inserts rows with `approved` already true, so the admin approve
+action — the only thing that awards points — never runs for them; and doing this
+first means there are no accounts for an email to match yet.
+
+If a later batch is ever imported *unapproved* and approved by hand, that
+protection is gone. Import approved, or accept the points.
+
 ### Reviews — import them
 
 Use **`scripts/import-reviews.mjs`**. It reads a CSV and emits SQL to paste into
