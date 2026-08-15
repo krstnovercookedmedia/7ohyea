@@ -99,6 +99,26 @@ first means there are no accounts for an email to match yet.
 If a later batch is ever imported *unapproved* and approved by hand, that
 protection is gone. Import approved, or accept the points.
 
+### ⚠️ Do not transcribe reviews from screenshots
+
+The first batch was read off screenshots of the old product pages and went in
+with **nine errors across four reviews**, all caught by the owner before running
+the SQL:
+
+- a reviewer's name misspelled (Sheamus → Shearmus),
+- **every date a year out** (2025 read as 2026, putting them 13 months ahead),
+- whole words misread — "bulky" as "taxing", "c9 and pusdo" as "c3 and pueds",
+- helpful counts wrong on all four,
+- and typos in the originals silently "corrected" — "wit" → "with",
+  "artifical" → "artificial". Those are the customer's own words in a quotation;
+  fixing them is not a kindness, it is putting words in their mouth.
+
+Review text is published under a real person's name. **Ask for text or a CSV
+export.** If only images are available, transcribe them but treat every field as
+unverified and have the owner check it — the average matching the old site's
+stated average proves the *ratings* were read correctly and says nothing at all
+about the words.
+
 ### Reviews — import them
 
 Use **`scripts/import-reviews.mjs`**. It reads a CSV and emits SQL to paste into
