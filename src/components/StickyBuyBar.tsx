@@ -63,6 +63,18 @@ export default function StickyBuyBar({
     return () => io.disconnect();
   }, [anchorRef]);
 
+  // Tell the page a buy bar is on screen, so the chat button can lift above it.
+  // An attribute rather than the chat button working it out itself: the bar is
+  // portalled to <body> and mounts in no fixed order relative to the chat
+  // widget, so a sibling selector would work or not depending on mount order.
+  // Cleared on unmount, or leaving the product page would strand the offset.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (show) root.setAttribute('data-buybar', '1');
+    else root.removeAttribute('data-buybar');
+    return () => root.removeAttribute('data-buybar');
+  }, [show]);
+
   if (!mounted) return null;
 
   return createPortal(

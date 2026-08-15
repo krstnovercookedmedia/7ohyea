@@ -1343,6 +1343,32 @@ are all called with the service key; none is meant to be reachable from a browse
   "No reviews." while a product *and* a rating are selected reads as "this
   product has none", which may be false — it may just have none at 3★.
 
+## Cart / checkout on mobile
+- 🔴 **`1fr` is not `minmax(0, 1fr)`, and the difference clips the page.** The
+  mobile `.grid-cart-layout` used plain `1fr` — which is `minmax(auto, 1fr)`, so
+  the track cannot shrink below its content's min-content width. At 360px that
+  made the column 353px inside a 328px container: the summary and form cards hung
+  9px past the right edge and the prices were cut in half on a real phone
+  (2026-08-15). The rule for `.grid-2col-product` two lines below already carried
+  the fix and the comment explaining it; this line was simply missed.
+- ⚠️ **`document.scrollWidth` cannot detect it.** `<html>` is `overflow-x: clip`,
+  so the overflow is *clipped*, not scrolled, and the page reports zero horizontal
+  overflow while the damage is plainly visible. Compare **each element's
+  `getBoundingClientRect().right` against `clientWidth`** — the same lesson as the
+  admin product rows below, which are clipped by `.card { overflow: hidden }`.
+- **The chat button's mobile offset is conditional.** It sits at
+  `--bottom-nav-h + 14px`; the extra lift to `+76px` applies only while a sticky
+  buy bar is on screen, keyed on `html[data-buybar='1']`, which `StickyBuyBar`
+  sets and clears. The lift was originally unconditional, which parked the button
+  in the middle of the right-hand column on every other page — over the referral
+  field on checkout and the quantity on an order row.
+  Set by attribute rather than `:has()` **deliberately**: where `:has()` isn't
+  supported the fallback would leave the button resting on "Add to cart", which is
+  the one thing it must never cover. A fixed button does pass over content while
+  scrolling — that is unavoidable; what's checked is that it covers nothing *at
+  rest* (`.cart-safe-bottom` pads for this) and that any field it crosses keeps
+  most of its tap target (worst case measured: 11%).
+
 ## Admin table rows on mobile (a trap worth knowing)
 - Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:
   the price painted on top of the subtitle, and Edit/Delete were cut off.

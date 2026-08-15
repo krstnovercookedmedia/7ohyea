@@ -603,7 +603,15 @@ img { display: block; max-width: 100%; }
   .grid-2col           { grid-template-columns: 1fr; gap: 28px; }
   .grid-2col-pos       { grid-template-columns: 1fr; }
   .grid-2col-about     { grid-template-columns: 1fr; gap: 28px; }
-  .grid-cart-layout    { grid-template-columns: 1fr; }
+  /* minmax(0,1fr), not 1fr — `1fr` is `minmax(auto, 1fr)`, so the track cannot
+     shrink below its content's min-content width. On the checkout step that made
+     the column 353px inside a 328px container at 360px wide: the summary and form
+     cards hung 9px off the right edge and the prices were cut in half.
+     `overflow-x: clip` on <html> hides it, so the page does NOT scroll sideways
+     and a scrollWidth check reports zero — the only way to see it is to compare
+     each card's right edge against the viewport. Same trap the product grid below
+     already documents; this line was simply missed. */
+  .grid-cart-layout    { grid-template-columns: minmax(0, 1fr); }
   .grid-2col-cart      { grid-template-columns: 1fr; }
   .grid-3col-cart      { grid-template-columns: 1fr 1fr; }
   /* minmax(0,1fr) lets the single column shrink below its content's
@@ -1089,8 +1097,16 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
   .app-shell { padding-bottom: var(--bottom-nav-h); }
 
   /* The chat button cleared 20px, which put it on top of body text on the
-     product page. Lift it past the tab bar and a buy bar both. */
-  .chat-fab { bottom: calc(var(--bottom-nav-h) + 76px) !important; }
+     product page, so it was lifted past the tab bar AND a buy bar. But the buy
+     bar only exists on the product page: everywhere else that extra 76px parked
+     the button in the middle of the right-hand column, on top of the referral
+     code field on checkout and the quantity on an order row. It now sits just
+     above the tab bar, and only lifts further while a buy bar is actually shown.
+     Driven by a data attribute StickyBuyBar sets, rather than `:has()` — where
+     `:has()` is unsupported the fallback would be the button resting on top of
+     "Add to cart", which is the one place this must never cover. */
+  .chat-fab { bottom: calc(var(--bottom-nav-h) + 14px) !important; }
+  html[data-buybar='1'] .chat-fab { bottom: calc(var(--bottom-nav-h) + 76px) !important; }
 
   /* ── Product page buy bar ──
      Mirrors the inline control, which measures 1.58 screens down the page. */
