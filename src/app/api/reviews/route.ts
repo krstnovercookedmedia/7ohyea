@@ -3,10 +3,18 @@ import { sanitizeReviewImages } from '@/lib/reviewUpload';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
+import { getAllReviewAggregates } from '@/lib/reviewsServer';
 
 export async function GET(req: NextRequest) {
   const productId = req.nextUrl.searchParams.get('product_id');
   const featured = req.nextUrl.searchParams.get('featured');
+
+  // Ratings for every product at once, for the stars on the shop grid. Handled
+  // before the product_id check because it deliberately has no product — one
+  // request draws the whole grid instead of one per card.
+  if (req.nextUrl.searchParams.get('summary') === 'true') {
+    return NextResponse.json({ summary: await getAllReviewAggregates() });
+  }
 
   try {
     const supabase = createServiceClient();

@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { useCart } from '@/lib/cart';
 import FavoriteButton from './FavoriteButton';
+import Stars from './Stars';
+import { useReviewSummary } from '@/lib/reviewSummary';
 import type { Product } from '@/lib/products';
 
 interface ProductCardProps {
@@ -47,6 +49,12 @@ export default function ProductCard({ p, href }: ProductCardProps) {
 
   const addItem = useCart(s => s.addItem);
   const [added, setAdded] = useState(false);
+
+  // Real approved reviews only — NEVER p.rating / p.reviews, which are seeded
+  // marketing numbers (4.8 from 47 reviews). Showing those beside a genuine
+  // rating on the next card over would make both untrustworthy, and publishing
+  // them as review data is the snippet-spam rule in reviewsServer.ts.
+  const rating = useReviewSummary()[p.id];
 
   // Adds a single unit. Pack tiers (10/30/60) stay on the product page, where
   // the price per tier is actually visible — silently adding a 30-pack from a
@@ -144,6 +152,29 @@ export default function ProductCard({ p, href }: ProductCardProps) {
           <p style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.4, marginBottom: 12 }}>
             {p.sub}
           </p>
+
+          {/* Rating. The row is height-reserved whether or not there is one:
+              ratings arrive after mount (the grid is statically prerendered), so
+              without reserved space every card with reviews would jump down the
+              moment they land — and only some cards, which reads as a glitch.
+              Products with no approved reviews show nothing rather than "no
+              reviews yet"; on a grid of thirteen that line is noise, and its
+              absence already says the same thing. */}
+          {/* A fixed height, not a minimum: at `minHeight: 16` the 11.5px label's
+              own line box came to 17px, so a rated card grew by a pixel — and in
+              a CSS grid that re-sizes the whole row, which measured as four cards
+              moving. `lineHeight: 1` keeps the label inside the box. */}
+          <div style={{ height: 18, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+            {rating && (
+              <>
+                <Stars value={rating.average} size={12} />
+                <span style={{ fontSize: 11.5, lineHeight: 1, color: 'var(--ink-3)' }}>
+                  {rating.average.toFixed(1)}
+                  <span style={{ color: 'var(--ink-4)' }}> ({rating.count})</span>
+                </span>
+              </>
+            )}
+          </div>
 
           <div style={{ marginTop: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12 }}>

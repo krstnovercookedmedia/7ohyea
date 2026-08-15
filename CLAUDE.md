@@ -445,6 +445,13 @@ Mechanics:
   change is that Lightning CSS no longer emits `@supports` fallbacks for
   `color-mix()`; both call sites are under `[data-theme="restraint"]`, which
   nothing sets.
+- ⚠️ **`/api/products` takes ~7 seconds in the sandbox** (no real Supabase, so
+  the call waits out its timeout before falling back to the bundled catalogue).
+  `/shop` shows skeletons until then, so a browser check with a fixed
+  `waitForTimeout` under that measures an empty grid and reports zero products —
+  which reads as "the change broke the shop". Wait for `.product-card-hover`
+  instead. The home page is prerendered and doesn't have this delay, which makes
+  the discrepancy look even more like a real bug.
 - **Comparing two builds by screenshot needs care** — the `next start` trap in
   `playwright.config.ts` bites here too, and worse, because it fails *silently*.
   A server left running while you `rm -rf .next && npm run build` keeps serving
@@ -879,6 +886,22 @@ from it at 900 dpi and cut to transparency.
   of rejecting valid traffic**, and **stubbing the endpoint to verify UI hides
   precisely this** — the earlier check stubbed a valid payload, so the note
   rendered in the test and never in production.
+- **The shop grid shows the same rating** (added 2026-08-15). `ProductCard`
+  reads `useReviewSummary()` — one `/api/reviews?summary=true` call shared by
+  every card via a module-level cached promise, because the component renders a
+  dozen times per page across `/shop`, `/`, `/cities/[city]` and the rails, and a
+  fetch inside it would be a dozen identical requests.
+  - Same rule as everywhere else: **approved review rows only, never
+    `products.rating` / `products.reviews`.** A card with no reviews shows
+    nothing — not "no reviews yet", which on a grid of thirteen is noise.
+  - The arithmetic is shared with the product page's `aggregateRating` via
+    `src/lib/reviewAggregate.ts`. Two implementations would eventually round
+    differently and publish 4.6 to Google while showing 4.7 on the page.
+  - ⚠️ **The rating row is a FIXED 18px, not a minimum.** Ratings arrive after
+    mount on a statically prerendered grid, so unreserved space means rated cards
+    jump when they land. At `minHeight: 16` the 11.5px label's own line box came
+    to 17px and grew the card by a pixel — which in a CSS grid re-sizes the whole
+    row. Measured as four cards moving; `height: 18` + `lineHeight: 1` is zero.
 - **`src/components/Stars.tsx` is the only star component** (extracted
   2026-08-14). There were two, and they disagreed: the product page drew empty
   stars as outlines, `/reviews` filled them solid grey.
