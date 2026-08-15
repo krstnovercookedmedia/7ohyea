@@ -2889,6 +2889,12 @@ function ReviewsSection() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved'>('pending');
   const [rrating, setRrating] = useState<'all' | '5' | '4' | '3' | '2' | '1'>('all');
+  const [rproduct, setRproduct] = useState('all');
+  // Product names, so the filter reads "50 mg 7OH Tablet - Orange" rather than
+  // "orange-50". Fetched rather than imported from the static catalogue: a
+  // product added through this panel exists only in the database, and its
+  // reviews would otherwise sit under an option labelled with a raw id.
+  const [pnames, setPnames] = useState<Record<string, string>>({});
   const [rsort, setRsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
 
   const load = useCallback(async () => {
@@ -2900,6 +2906,17 @@ function ReviewsSection() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => r.json())
+      .then(d => {
+        const map: Record<string, string> = {};
+        for (const p of d.products ?? []) map[p.id] = p.name;
+        setPnames(map);
+      })
+      .catch(() => {});   // falls back to showing the id, which is still usable
+  }, []);
 
   const patch = async (id: string, updates: Partial<AdminReview>) => {
     await aFetch('/api/admin/reviews', { method: 'PATCH', body: JSON.stringify({ id, ...updates }) });
@@ -2916,8 +2933,17 @@ function ReviewsSection() {
     if (filter === 'pending' && r.approved) return false;
     if (filter === 'approved' && !r.approved) return false;
     if (rrating !== 'all' && Math.round(r.rating) !== Number(rrating)) return false;
+    if (rproduct !== 'all' && r.product_id !== rproduct) return false;
     return true;
   });
+
+  // Only products that actually have reviews, each with its count. Listing all
+  // 13 would fill the menu with options that select nothing, and the counts are
+  // what make it useful — they answer "which products have feedback?" without
+  // clicking through.
+  const productOptions = Array.from(
+    reviews.reduce((m, r) => m.set(r.product_id, (m.get(r.product_id) ?? 0) + 1), new Map<string, number>()),
+  ).sort((a, b) => (pnames[a[0]] ?? a[0]).localeCompare(pnames[b[0]] ?? b[0]));
 
   const pending = reviews.filter(r => !r.approved).length;
 
@@ -2936,6 +2962,14 @@ function ReviewsSection() {
               {f}{f === 'pending' && pending > 0 ? ` (${pending})` : ''}
             </button>
           ))}
+          {productOptions.length > 1 && (
+            <select value={rproduct} onChange={e => setRproduct(e.target.value)} style={FBAR_SELECT}>
+              <option value="all">All products ({reviews.length})</option>
+              {productOptions.map(([id, n]) => (
+                <option key={id} value={id}>{pnames[id] ?? id} ({n})</option>
+              ))}
+            </select>
+          )}
           <select value={rrating} onChange={e => setRrating(e.target.value as typeof rrating)} style={FBAR_SELECT}>
             <option value="all">All ratings</option><option value="5">5★</option><option value="4">4★</option><option value="3">3★</option><option value="2">2★</option><option value="1">1★</option>
           </select>
@@ -2947,7 +2981,16 @@ function ReviewsSection() {
         <p style={{ color: 'var(--ink-3)', fontSize: 14 }}>Loading…</p>
       ) : filtered.length === 0 ? (
         <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>
-          No {filter === 'all' ? '' : filter} reviews.
+          {/* Names the filters actually in force. "No reviews." while a product
+              and a rating are selected reads as "this product has none", which
+              may be false — the reviews are there, just not 3-star ones. */}
+          No {filter === 'all' ? '' : filter} reviews
+          {rproduct !== 'all' && ` for ${pnames[rproduct] ?? rproduct}`}
+          {rrating !== 'all' && ` at ${rrating}★`}.
+          {(rproduct !== 'all' || rrating !== 'all') && (
+            <button className="btn btn-ghost btn-sm" style={{ marginLeft: 10, fontSize: 13 }}
+              onClick={() => { setRproduct('all'); setRrating('all'); }}>Clear filters</button>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

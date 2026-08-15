@@ -1170,6 +1170,22 @@ are all called with the service key; none is meant to be reachable from a browse
   without it the boundary stays latched in its error state after you navigate
   away, and every subsequent tab renders the fallback.
 
+## Admin reviews: product filter
+- `/admin` → Reviews has a **product** dropdown beside the rating and sort
+  filters (added 2026-08-15), showing full product names with per-product counts
+  — "…Full Spectrum Tablet - Mint (3)".
+- **Only products that actually have reviews are listed.** Offering all 13 fills
+  the menu with options that select nothing, and the counts are what make it
+  useful: it answers "which products have feedback?" without clicking anything.
+  The whole control hides when reviews span fewer than two products.
+- Names come from `/api/products`, **not** the static catalogue — a product added
+  through the panel exists only in the database, and its reviews would otherwise
+  sit under an option labelled with a raw id. Falls back to the id if that fetch
+  fails, which is still usable.
+- The empty state names the filters in force and offers **Clear filters**.
+  "No reviews." while a product *and* a rating are selected reads as "this
+  product has none", which may be false — it may just have none at 3★.
+
 ## Admin table rows on mobile (a trap worth knowing)
 - Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:
   the price painted on top of the subtitle, and Edit/Delete were cut off.
