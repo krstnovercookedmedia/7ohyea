@@ -137,9 +137,28 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
   pastes whatever was in the clipboard already and doesn't check. On failure the
   button says "Select it" **and selects the value**, so the label isn't
   instructing them to do something the page didn't do.
-- The Pay-by-card link is `target="_blank"` **on purpose** (since `43f5c05`): the
-  amount and order number have to stay on screen behind the Square tab, because
-  that is where the customer is reading them from while typing.
+- 🔴 **`target="_blank"` is a request, not an instruction.** In-app browsers —
+  the webview you get tapping a link inside Instagram, Facebook, Slack or a mail
+  client — routinely ignore it and reuse the same view, which is precisely the
+  report that led here: the customer lands on Square with the amount and order
+  number gone from the screen, and those are the two things they have to type.
+  `src/components/PayByCardButton.tsx` calls `window.open` itself and falls back
+  to a same-tab navigation **only** when that is refused. Two traps in it:
+  - `window.open` must be called **synchronously in the handler**. Awaiting the
+    clipboard write first returns control to the event loop, the call stops
+    counting as user-initiated, and the popup blocker kills it. The copy is fired
+    afterwards, unawaited.
+  - **Never pass `'noopener'` in the features string.** Several browsers return
+    `null` from `window.open` when it's present *even on success*, which would
+    trip the fallback and navigate this tab as well — losing the details anyway,
+    the exact bug being fixed. `opened.opener = null` isolates it instead.
+  It still renders a real `<a href="/pay">`, so long-press "open in new tab",
+  middle-click and a no-JS load all keep working.
+- Tapping Pay also **copies the order number** — it's the value nobody can retype
+  from memory, and Square's note field is the only link back to the order. An
+  in-app browser additionally gets a line telling them to reopen in a real
+  browser, gated on the user agent **after mount** (branching on it during render
+  is a hydration mismatch).
 
 ## Payments (Square; Stripe fully removed)
 - **Card:** the order is placed first, then the customer pays via a **Square**

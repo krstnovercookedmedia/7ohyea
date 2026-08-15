@@ -13,6 +13,7 @@ import DiscreetPackaging from '@/components/DiscreetPackaging';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
+import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
 // Crypto wallets shown on the payment screen. LEAVE EMPTY until you paste your
@@ -598,9 +599,7 @@ export default function CartPage() {
               </svg>
               <span>Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong>, which is expected.</span>
             </div>
-            <a href="/pay" target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-block" style={{ textAlign: 'center' }}>
-              Pay ${etransferOrder.total.toFixed(2)} by card →
-            </a>
+            <PayByCardButton amount={etransferOrder.total} orderNumber={etransferOrder.orderNumber} />
           </div>
           )}
 
