@@ -20,15 +20,34 @@ import { persist } from 'zustand/middleware';
  */
 interface FavoritesStore {
   ids: string[];
+  /**
+   * The account id this device has already merged its guest saves into, or null.
+   *
+   * Persisted, and that is the point: it's what makes the guest-list adoption
+   * happen exactly once. Held in memory it would reset on every reload, and the
+   * merge would run again each time — which quietly resurrects anything the
+   * customer removed on another device, forever. See mergeIds in favoritesSync.
+   */
+  syncedFor: string | null;
   toggle: (id: string) => void;
   remove: (id: string) => void;
   clear: () => void;
+  /** Replace the list wholesale — used by the account sync, not by the UI. */
+  setAll: (ids: string[], syncedFor?: string | null) => void;
+  /**
+   * Forget this device's list on sign-out. The list belonged to the account and
+   * is safe in it; leaving it behind would show one person's saved products to
+   * whoever signs in next on a shared device, and — worse — the next account's
+   * first sync would adopt them as its own.
+   */
+  signedOut: () => void;
 }
 
 export const useFavorites = create<FavoritesStore>()(
   persist(
     (set) => ({
       ids: [],
+      syncedFor: null,
       // Newest first: the list reads as "what I was just looking at", and
       // appending would bury a fresh save under everything older.
       toggle: (id) => set(s => ({
@@ -36,6 +55,8 @@ export const useFavorites = create<FavoritesStore>()(
       })),
       remove: (id) => set(s => ({ ids: s.ids.filter(x => x !== id) })),
       clear: () => set({ ids: [] }),
+      setAll: (ids, syncedFor) => set(s => ({ ids, syncedFor: syncedFor === undefined ? s.syncedFor : syncedFor })),
+      signedOut: () => set({ ids: [], syncedFor: null }),
     }),
     { name: '7ohyea-favorites' },
   ),

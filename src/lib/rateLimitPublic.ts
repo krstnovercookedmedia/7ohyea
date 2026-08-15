@@ -65,4 +65,9 @@ export const LIMITS = {
   // account), so an unthrottled script here burns quota and can trip the
   // carrier's own limits, taking live rates down for everyone.
   shipping: { key: 'shipping', max: 60, windowMs: 10 * 60_000, message: 'Too many shipping quotes just now. Please try again in a moment.' },
+  // Fires on every heart tap while signed in, and a customer working through the
+  // shop can legitimately save a dozen in a minute. Generous for that reason —
+  // the endpoint already requires a valid access token, so this is a backstop
+  // against a loop, not the access control.
+  favorites: { key: 'favorites', max: 120, windowMs: 10 * 60_000, message: 'Too many changes just now. Please try again in a moment.' },
 } as const satisfies Record<string, PublicLimit>;

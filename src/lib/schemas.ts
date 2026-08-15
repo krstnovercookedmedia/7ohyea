@@ -136,10 +136,30 @@ export const abandonedCartSchema = z.object({
   subtotal: z.coerce.number().min(0).max(1_000_000).optional(),
 }).passthrough();
 
-/** `token` is a Supabase access token, resolved to a user server-side. */
+/**
+ * `token` is a Supabase access token, resolved to a user server-side.
+ *
+ * ⚠️ **Optional, and it has to be.** A guest has no token, so the product page
+ * posts `{}` — and while this required one, that came back 400, the page fell
+ * back to `enabled: false`, and the "earn a point for a review, you'll need an
+ * account" line meant for guests never appeared for anyone. The route already
+ * treats an unresolvable token as signed-out, which is the correct answer for a
+ * guest; rejecting the request was a schema being stricter than the handler.
+ */
 export const loyaltySchema = z.object({
-  token: z.string().min(1).max(4000),
+  token: z.string().max(4000).optional(),
   detail: z.coerce.boolean().optional(),
+}).passthrough();
+
+/**
+ * Saved products. `ids` is optional because the same shape serves three calls:
+ * pull (no ids), first-sync merge (the device's ids), and replace (the new list).
+ * The array is capped here as well as in sanitizeIds — the schema stops an
+ * oversized body being parsed at all, sanitizeIds decides what's storable.
+ */
+export const favoritesSchema = z.object({
+  token: z.string().min(1).max(4000),
+  ids: z.array(shortText(64)).max(500).optional(),
 }).passthrough();
 
 export const loyaltyQuerySchema = z.object({

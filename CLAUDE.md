@@ -661,10 +661,45 @@ from it at 900 dpi and cut to transparency.
 
 ## Saved products (favourites)
 - `src/lib/favorites.ts`, a persisted zustand store of **product ids only**.
-  Device-local by choice (2026-08-14): favouriting must work for a browsing
-  guest, and gating it behind a login turns a one-tap action into a signup flow
-  at the moment someone is still deciding. Upgrade path if it's ever wanted is to
-  sync the array on login and merge — which is why it stays a plain `string[]`.
+  Device-local for guests by choice (2026-08-14): favouriting must work for a
+  browsing guest, and gating it behind a login turns a one-tap action into a
+  signup flow at the moment someone is still deciding.
+- **Account-backed since 2026-08-15** (`saved_products` table, `/api/favorites`,
+  `src/components/FavoritesSync.tsx`). The device store stays the source of truth
+  for what's on screen — the heart fills instantly, offline and for guests alike
+  — and the sync mirrors it to the account in the background. Nothing in the sync
+  can make saving fail.
+  - 🔴 **The merge runs EXACTLY ONCE per account per device, and that's the whole
+    design.** First sign-in sends the device list to be unioned with the
+    account's, so whatever someone saved as a guest survives the moment they
+    register. Every sync after that *replaces* the device list with the
+    account's, because a union can't express a removal: unsave on the laptop and
+    the phone — which still holds it locally — would push it straight back on its
+    next load. The list would only ever grow, with no error anywhere, just items
+    returning from the dead. The once-only guard is **`syncedFor` in the store,
+    and it must stay persisted** — in memory it resets every reload and the merge
+    runs forever.
+  - Sign-out **clears the device list** (`signedOut()`). It belongs to the
+    account and is safe there; leaving it would show one person's saved products
+    to whoever signs in next on a shared device, and the next account's first
+    sync would then adopt them as its own.
+  - The push sends the **whole list** on every change, so a lost request needs no
+    retry queue — the next change re-sends everything. Last write wins between
+    two devices, which is the right resolution for a favourites list.
+  - `sanitizeIds` drops anything that isn't a catalogue slug. The client sends
+    these back to us, so they're attacker-controlled even though the caller is
+    signed in, and they end up in `/product/<id>` links. Capped at `MAX_SAVED`
+    (200) — the cap is what makes a hostile POST a no-op instead of an unbounded
+    write.
+  - The route takes **no user id from the body**, only an access token resolved
+    server-side; one that could be sent would let anyone read or overwrite
+    another customer's list. `saved_products` has RLS on with no policy, like the
+    other server-only tables.
+  - Merge/sanitize rules are pure functions in `src/lib/favoritesSync.ts` with
+    tests, because every way they can be wrong is silent.
+  - ⚠️ **The signed-in path could not be verified in the sandbox** — there are no
+    Supabase credentials here. What was checked in a browser is that a guest is
+    unaffected and that no `/api/favorites` request is made on their behalf.
 - **Ids, never product objects.** A snapshot of price/name/image taken when
   someone tapped a heart goes stale silently; the catalogue is the source of
   truth and this is a set of pointers into it. `/favorites` drops ids that no
@@ -680,6 +715,10 @@ from it at 900 dpi and cut to transparency.
   `stopPropagation()`.
 - 36px hit area (icon is 18px) because it floats over a tappable card; smaller
   and missed taps land on the product link instead.
+- `/account` → **Saved** tab renders the same store, so the tab and the filled
+  hearts on the shop grid can't disagree. `/favorites` still exists and now says
+  where the list lives — "saved to your account" vs "kept on this device" — since
+  claiming either one unconditionally is false for half the visitors.
 
 ## Brand red (one source: src/config/brand.ts)
 - **`#df413f` — the logo red, chosen by the owner 2026-08-14.** Sampling
@@ -817,6 +856,16 @@ from it at 900 dpi and cut to transparency.
   the note is correctly hidden there).
 - **`/reviews` carries the same reward line**, in both the populated and the
   empty state, from the same `/api/loyalty` field.
+- 🔴 **The guest version of that line never rendered until 2026-08-15.**
+  `loyaltySchema` required `token`, and a guest has none — so the product page's
+  call came back **400**, loyalty read as disabled, and the line meant for people
+  *without* an account was hidden from exactly them. The route already treats an
+  unresolvable token as signed-out, which is the right answer for a guest; the
+  schema was simply stricter than its own handler. `token` is optional now, with
+  a test. Worth remembering twice over: **a zod schema can fail in the direction
+  of rejecting valid traffic**, and **stubbing the endpoint to verify UI hides
+  precisely this** — the earlier check stubbed a valid payload, so the note
+  rendered in the test and never in production.
 - **`src/components/Stars.tsx` is the only star component** (extracted
   2026-08-14). There were two, and they disagreed: the product page drew empty
   stars as outlines, `/reviews` filled them solid grey.

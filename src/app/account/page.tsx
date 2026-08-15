@@ -8,11 +8,13 @@ import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import ProductCard from '@/components/ProductCard';
+import { useFavorites, useHydrated } from '@/lib/favorites';
 import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 
-type AccountTab = 'orders' | 'profile' | 'security' | 'addresses';
+type AccountTab = 'orders' | 'saved' | 'profile' | 'security' | 'addresses';
 
 interface Order {
   id: string;
@@ -415,6 +417,67 @@ function SecuritySection() {
   );
 }
 
+/**
+ * Saved products, for a signed-in customer.
+ *
+ * The list itself lives in the device store and is mirrored to the account by
+ * FavoritesSync — so this reads exactly what the heart on any product writes,
+ * rather than fetching a second, separately-fetched copy that could disagree
+ * with the filled hearts on the shop grid.
+ */
+function SavedSection() {
+  const ids = useFavorites(s => s.ids);
+  const clear = useFavorites(s => s.clear);
+  const hydrated = useHydrated();
+  // Seeded from the built-in catalogue so it renders immediately and still works
+  // if /api/products is down — same pattern as /shop and /favorites.
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+
+  useEffect(() => {
+    fetchWithTimeout('/api/products')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => { if (d.products?.length) setProducts(d.products); })
+      .catch(() => { /* built-in catalogue is a fine fallback */ });
+  }, []);
+
+  // In saved order (newest first), not catalogue order. Ids that no longer
+  // resolve are dropped rather than rendered as a gap — a product can be retired
+  // after someone saved it.
+  const saved = ids.map(id => products.find(p => p.id === id)).filter((p): p is Product => !!p);
+
+  // Nothing until the persisted list has rehydrated, or the empty state flashes
+  // for everyone who has saved something.
+  if (!hydrated) return null;
+
+  if (saved.length === 0) {
+    return (
+      <div className="card" style={{ padding: '40px 24px', textAlign: 'center' }}>
+        <p style={{ fontSize: 15, marginBottom: 6 }}>You haven&apos;t saved anything yet.</p>
+        <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 22 }}>
+          Tap the heart on any product to keep it here. Saved products stay with your
+          account, so they&apos;re on every device you sign in on.
+        </p>
+        <Link href="/shop" className="btn btn-primary">Browse the shop</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 18, flexWrap: 'wrap' }}>
+        <p style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>
+          {saved.length} saved {saved.length === 1 ? 'product' : 'products'} · saved to your account
+        </p>
+        <button className="btn btn-ghost btn-sm" onClick={clear}>Clear all</button>
+      </div>
+      {/* Same grid as /shop — `shop-grid` carries the mobile column rules. */}
+      <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 20 }}>
+        {saved.map(p => <ProductCard key={p.id} p={p} href={`/product/${p.id}`} />)}
+      </div>
+    </div>
+  );
+}
+
 const PROVINCES = ['AB','BC','MB','NB','NL','NS','NT','NU','ON','PE','QC','SK','YT'];
 const BLANK_ADDR: Omit<SavedAddress, 'id'> = { label: 'Home', name: '', street: '', city: '', province: 'BC', postal: '' };
 
@@ -574,6 +637,7 @@ export default function AccountPage() {
 
   const TABS: { id: AccountTab; label: string }[] = [
     { id: 'orders',    label: 'Orders' },
+    { id: 'saved',     label: 'Saved' },
     { id: 'profile',   label: 'Profile' },
     { id: 'security',  label: 'Password' },
     { id: 'addresses', label: 'Addresses' },
@@ -612,6 +676,7 @@ export default function AccountPage() {
 
         {/* Content */}
         {tab === 'orders'    && <OrdersSection user={user} />}
+        {tab === 'saved'     && <SavedSection />}
         {tab === 'profile'   && <ProfileSection user={user} onUpdate={setUser} />}
         {tab === 'security'  && <SecuritySection />}
         {tab === 'addresses' && <AddressesSection user={user} onUpdate={setUser} />}

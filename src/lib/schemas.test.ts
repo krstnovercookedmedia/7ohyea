@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createOrderSchema, contactSchema, subscribeSchema, reviewSchema, orderLine } from './schemas';
+import { createOrderSchema, contactSchema, subscribeSchema, reviewSchema, orderLine, loyaltySchema, favoritesSchema } from './schemas';
 
 // A schema that accepts everything is worse than no schema, because it reads as
 // protection. These check the rejections, not just the happy path.
@@ -118,5 +118,38 @@ describe('reviewSchema', () => {
 
   it('enforces a minimum comment length, matching the existing rule', () => {
     expect(reviewSchema.safeParse({ product_id: 'p', name: 'n', rating: 5, comment: 'short' }).success).toBe(false);
+  });
+});
+
+describe('loyaltySchema', () => {
+  it('accepts a request with no token, because a guest has none', () => {
+    // This required a token once, so the product page's guest call came back
+    // 400, loyalty read as disabled, and the "earn a point for a review" line
+    // written for guests never rendered for anyone. A schema stricter than its
+    // handler fails in the direction of rejecting valid traffic.
+    expect(loyaltySchema.safeParse({}).success).toBe(true);
+    expect(loyaltySchema.safeParse({ token: undefined }).success).toBe(true);
+  });
+
+  it('still bounds the token', () => {
+    expect(loyaltySchema.safeParse({ token: 'x'.repeat(4001) }).success).toBe(false);
+    expect(loyaltySchema.safeParse({ token: 123 }).success).toBe(false);
+  });
+});
+
+describe('favoritesSchema', () => {
+  it('requires a token — there is no such thing as a guest saved list on the server', () => {
+    expect(favoritesSchema.safeParse({}).success).toBe(false);
+    expect(favoritesSchema.safeParse({ token: 'abc' }).success).toBe(true);
+  });
+
+  it('takes an optional id list, since the same shape serves read and write', () => {
+    expect(favoritesSchema.safeParse({ token: 'abc', ids: [] }).success).toBe(true);
+    expect(favoritesSchema.safeParse({ token: 'abc', ids: ['orange-50'] }).success).toBe(true);
+  });
+
+  it('refuses a body too large to be a real saved list', () => {
+    const many = Array.from({ length: 501 }, (_, i) => `p-${i}`);
+    expect(favoritesSchema.safeParse({ token: 'abc', ids: many }).success).toBe(false);
   });
 });

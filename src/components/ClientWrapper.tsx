@@ -7,6 +7,7 @@ import Header from './Header';
 import Footer from './Footer';
 import ChatWidget from './ChatWidget';
 import CatalogSync from './CatalogSync';
+import FavoritesSync from './FavoritesSync';
 import BottomNav from './BottomNav';
 import { captureAttribution } from '@/lib/attribution';
 
@@ -37,6 +38,10 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
   return (
     <div className="app-shell">
       <CatalogSync />
+      {/* Mirrors saved products to the account when signed in. Here rather than
+          in the heart button: a product can be saved from a card, a product page
+          or the buy row, and every future one would have to remember. */}
+      <FavoritesSync />
       <Header />
       <main className="main-content">
         {children}
