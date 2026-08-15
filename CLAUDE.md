@@ -759,6 +759,21 @@ from it at 900 dpi and cut to transparency.
 - **`/reviews` resolves product names from the live catalogue**, not just the
   built-in `PRODUCTS`. A review on a product added through /admin previously
   matched nothing and lost its name and link with no error.
+- **The cart explains the redemption cap instead of clamping silently** (fixed
+  2026-08-14). `applyPoints()` accepts whatever is typed and `effectivePoints`
+  clamps it to `min(balance, floor(redeemableSubtotal / redeemRate))`, so
+  entering 100 points on a $40 order quietly applied 40 and gave a smaller
+  discount than asked for — noticed, if ever, at the moment of paying. The cap is
+  now stated under the input (with the usable count for this order) and, when a
+  request is clamped, the applied row says how many of the entered points were
+  used and why.
+- **The cart's loyalty maths matches the server exactly** — checked, not assumed:
+  `pointsToEarn` uses `subtotal − discount − pointsDiscount` (excludes shipping
+  and tax, like `awardOrderPoints`), and the redemption cap is computed against
+  `subtotal − discount`, which is precisely what `priceOrder` passes to
+  `quoteRedemption`. The one divergence is the VIP tier multiplier, which the
+  cart doesn't apply — harmless while tiers are off, and it would *understate*
+  the earn, never overstate it.
 - **The account page's loyalty card states how to earn** (added 2026-08-14). It
   showed a balance and a referral code, so the two other ways to earn — spending
   and reviewing — were invisible to the person most likely to act on them. Each

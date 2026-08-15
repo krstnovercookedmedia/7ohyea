@@ -1001,6 +1001,18 @@ export default function CartPage() {
                   <div>
                     <span style={{ fontSize: 12, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--forest)' }}>{effectivePoints} points</span>
                     <span style={{ fontSize: 12, color: 'var(--forest)', marginLeft: 8 }}>−${pointsDiscount.toFixed(2)}</span>
+                    {/* applyPoints() accepts whatever is typed and effectivePoints
+                        silently clamps it to the cap, so asking for 100 points on
+                        a small order quietly produced a smaller discount than
+                        requested — discovered, if at all, at the moment of
+                        paying. Say why instead. */}
+                    {pointsApplied > effectivePoints && (
+                      <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 3 }}>
+                        {loyalty.maxRedeemPct < 100
+                          ? `Points cover up to ${loyalty.maxRedeemPct}% of an order, so ${effectivePoints} of the ${pointsApplied} you entered were applied.`
+                          : `Only ${effectivePoints} of the ${pointsApplied} you entered could be applied to this order.`}
+                      </div>
+                    )}
                   </div>
                   <button onClick={() => { setPointsApplied(0); setPointsInput(''); }} style={{ fontSize: 11, color: 'var(--ink-4)', background: 'none', border: 'none', cursor: 'pointer' }}>Remove</button>
                 </div>
@@ -1023,7 +1035,15 @@ export default function CartPage() {
                   </div>
                   {pointsError
                     ? <p style={{ fontSize: 12, color: 'var(--warn)', marginTop: 4 }}>{pointsError}</p>
-                    : loyalty.minRedeem > 0 && <p style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 4 }}>Minimum {loyalty.minRedeem} points per order.</p>}
+                    : (loyalty.minRedeem > 0 || loyalty.maxRedeemPct < 100) && (
+                      <p style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 4 }}>
+                        {loyalty.minRedeem > 0 && `Minimum ${loyalty.minRedeem} points per order. `}
+                        {/* The balance shown above is the whole balance; the cap
+                            is what limits how much of it this order can take. */}
+                        {loyalty.maxRedeemPct < 100 &&
+                          `Points cover up to ${loyalty.maxRedeemPct}% of an order — ${maxRedeemablePoints} usable here.`}
+                      </p>
+                    )}
                 </div>
               )
             )}
