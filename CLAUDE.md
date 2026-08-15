@@ -1444,6 +1444,27 @@ are all called with the service key; none is meant to be reachable from a browse
   rest* (`.cart-safe-bottom` pads for this) and that any field it crosses keeps
   most of its tap target (worst case measured: 11%).
 
+## Ship-order modal (admin → Orders → Ship)
+Reworked 2026-08-15 after the owner reported it read as confusing. Three
+overlapping problems, all of them "two things that look like the same decision":
+- **The customer's service was stated twice** — once in a grey "Customer chose
+  and paid for" box, and again in the rate row right below it carrying a
+  CUSTOMER'S CHOICE badge, same carrier, same price. The box now renders **only
+  when no rate row is showing that service** (rates not loaded, or that service
+  isn't being quoted), so it's a fallback rather than a duplicate.
+- **Two full-width red buttons competed**: Buy, and Mark as shipped. Buying a
+  label fills the carrier and tracking number in for you, so the manual form is
+  the fallback, not the second half of the job. It now folds behind "Already
+  shipped it yourself? Enter tracking by hand", and **Mark as shipped only exists
+  while it's open** — one primary action on screen at a time.
+- ⚠️ **The fold is conditional, and has to be.** With no rates (Shippo not
+  connected — the state the store is in today) the manual form is the *only* way
+  to ship, so it opens by default: `manualOpen || !canBuyLabel`. Collapsing it
+  unconditionally would leave an admin staring at a modal with nothing to do.
+- `Refresh rates` is a quiet text link, not a full-width button — it's a recovery
+  action, and at button weight it read as a step in the flow.
+- `manualOpen` resets in `openFulfill`, or it stays open for the next order.
+
 ## Admin table rows on mobile (a trap worth knowing)
 - Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:
   the price painted on top of the subtitle, and Edit/Delete were cut off.

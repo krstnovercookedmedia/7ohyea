@@ -1168,6 +1168,9 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // start collapsed — a menu of four Buy buttons invites shipping something
   // other than what was sold.
   const [showAllRates, setShowAllRates] = useState(false);
+  // Manual carrier + tracking. Hidden while a label can actually be bought, so
+  // the modal shows ONE primary action instead of two red buttons competing.
+  const [manualOpen, setManualOpen] = useState(false);
   const [query, setQuery] = useState('');
   // Which orders have their detail panel open. A set, not a single id: filling a
   // batch means having several open side by side, and closing the one you were
@@ -1252,7 +1255,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
 
   const openFulfill = (id: string) => {
     setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post');
-    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null); setShowAllRates(false);
+    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null); setShowAllRates(false); setManualOpen(false);
   };
 
   const fetchRates = async () => {
@@ -1664,6 +1667,12 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
             {(() => {
               const o = orders.find(x => x.id === fulfillModal);
               if (!o?.shipping_method) return null;
+              // Only when the rate list isn't already showing this service with a
+              // CUSTOMER'S CHOICE badge — otherwise the same carrier, service and
+              // price appear twice, one above the other, which is what made the
+              // modal read as two competing decisions instead of one.
+              const shownInRates = ratesLoaded && shipRates.some(r => `${r.carrier} · ${r.service}` === o.shipping_method);
+              if (shownInRates) return null;
               return (
                 <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', padding: '10px 14px', marginBottom: 18, fontSize: 13 }}>
                   <div style={{ color: 'var(--ink-3)', fontSize: 11.5, marginBottom: 2 }}>Customer chose and paid for</div>
@@ -1752,31 +1761,65 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     </p>
                   )}
                   {buyError && <p style={{ fontSize: 13, color: 'var(--warn)' }}>{buyError}</p>}
-                  <button className="btn btn-ghost btn-sm" onClick={fetchRates}>Refresh rates</button>
+                  {/* A quiet link: refreshing is a recovery action, and as a
+                      full-width button it read as a step in the flow. */}
+                  <button onClick={fetchRates} style={{ alignSelf: 'flex-start', fontSize: 12, color: 'var(--ink-3)', textDecoration: 'underline', background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer' }}>
+                    Refresh rates
+                  </button>
                 </div>
               )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label>
-                <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Carrier</span>
-                <select value={carrier} onChange={e => setCarrier(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
-                  {CARRIERS.map(c => <option key={c}>{c}</option>)}
-                </select>
-              </label>
-              <label>
-                <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Tracking number</span>
-                <input value={trackingNum} onChange={e => setTrackingNum(e.target.value)} placeholder="Optional"
-                  style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
-              </label>
-              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                <button className="btn btn-primary" style={{ flex: 1 }} onClick={submitFulfill} disabled={updating === fulfillModal}>
-                  {updating === fulfillModal ? 'Saving…' : 'Mark as shipped'}
-                </button>
-                <button className="btn btn-ghost" onClick={() => setFulfillModal(null)}>Cancel</button>
-              </div>
-            </div>
+            {(() => {
+              // Buying a label fills the carrier and tracking number in for you,
+              // so this form is the fallback, not a second half of the job. While
+              // a label CAN be bought it stays folded away — two full-width red
+              // buttons on one screen is the whole reason this modal read as
+              // confusing. With no rates (Shippo not connected, or none quoted)
+              // it is the only way to ship, so it opens by default.
+              const canBuyLabel = ratesLoaded && !ratesLoading && shipRates.length > 0;
+              const open = manualOpen || !canBuyLabel;
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {canBuyLabel && !manualOpen && (
+                    <button
+                      onClick={() => setManualOpen(true)}
+                      style={{ alignSelf: 'flex-start', fontSize: 12.5, color: 'var(--ink-3)', textDecoration: 'underline', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                    >
+                      Already shipped it yourself? Enter tracking by hand
+                    </button>
+                  )}
+
+                  {open && (
+                    <>
+                      <label>
+                        <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Carrier</span>
+                        <select value={carrier} onChange={e => setCarrier(e.target.value)}
+                          style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
+                          {CARRIERS.map(c => <option key={c}>{c}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Tracking number</span>
+                        <input value={trackingNum} onChange={e => setTrackingNum(e.target.value)} placeholder="Optional"
+                          style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+                      </label>
+                    </>
+                  )}
+
+                  <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                    {open && (
+                      <button className="btn btn-primary" style={{ flex: 1 }} onClick={submitFulfill} disabled={updating === fulfillModal}>
+                        {updating === fulfillModal ? 'Saving…' : 'Mark as shipped'}
+                      </button>
+                    )}
+                    <button className="btn btn-ghost" style={{ flex: open ? undefined : 1 }} onClick={() => setFulfillModal(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
