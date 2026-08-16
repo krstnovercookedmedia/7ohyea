@@ -302,7 +302,22 @@ export default function ProductPage() {
                     alt={p.name}
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
-                    style={{ objectFit: 'cover' }}
+                    // `contain`, not `cover`. The tile is square and the photos
+                    // are not: cherry-30.webp is 828×465 (aspect 1.78), so
+                    // filling a square meant scaling it up ~1.8× and cutting 44%
+                    // of the width off — which is why one tablet filled the frame
+                    // like a macro shot. Aspects across the catalogue run 1.00 to
+                    // 1.78, so how badly a product was cropped depended entirely
+                    // on which photo it had.
+                    //
+                    // Nothing is letterboxed visibly: every product photo is shot
+                    // on white and the tile's background is white, so the spare
+                    // space above and below simply is not seen. It is also what
+                    // makes a portrait lab certificate readable here at all.
+                    //
+                    // The SHOP CARDS keep `cover` on purpose — a grid of tiles
+                    // wants one silhouette, and there the crop is the point.
+                    style={{ objectFit: 'contain' }}
                     onError={() => setFailedImages(f => (activeSrc && !f.includes(activeSrc) ? [...f, activeSrc] : f))}
                     priority
                   />
@@ -358,7 +373,11 @@ export default function ProductPage() {
                     transition: 'opacity .15s, border-color .15s',
                   }}>
                     <div style={{ position: 'absolute', inset: 0, background: pc.bg }}>
-                      <Image src={src} alt={p.name} fill sizes="80px" style={{ objectFit: 'cover' }} />
+                      {/* `contain` here too, so a thumbnail is a small version
+                          of what selecting it shows. Under `cover` the lab-report
+                          thumbnails were a crop of the middle of a page — an
+                          unidentifiable grey square. */}
+                      <Image src={src} alt={p.name} fill sizes="80px" style={{ objectFit: 'contain' }} />
                     </div>
                   </div>
                 ))}
