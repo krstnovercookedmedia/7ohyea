@@ -481,7 +481,12 @@ function AccountDetailsSection({ user, onUpdate }: { user: User; onUpdate: (u: U
   };
 
   return (
-    <div style={{ maxWidth: 480 }}>
+    <div>
+      {/* The header row spans the full column so Update lines up with
+          "+ Add address" in the section below it. The 480px cap is on the
+          CONTENT, not the section — as an outer wrapper it stopped the header
+          early and left the button stranded mid-page while the one under it sat
+          against the right edge. */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 24 }}>
         <h2 style={{ fontSize: 18, fontWeight: 700 }}>Profile</h2>
         {!editing && (
@@ -491,6 +496,7 @@ function AccountDetailsSection({ user, onUpdate }: { user: User; onUpdate: (u: U
         )}
       </div>
 
+      <div style={{ maxWidth: 480 }}>
       {!editing ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <ReadRow label="Full name" value={baseName || '—'} />
@@ -547,6 +553,7 @@ function AccountDetailsSection({ user, onUpdate }: { user: User; onUpdate: (u: U
           <button className="btn btn-ghost" onClick={cancel} disabled={saving}>Cancel</button>
         </div>
       )}
+      </div>
     </div>
   );
 }
