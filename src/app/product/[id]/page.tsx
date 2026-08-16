@@ -630,7 +630,11 @@ export default function ProductPage() {
                               <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{new Date(r.created_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
                             </div>
                           </div>
-                          <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+                          {/* pre-wrap: a reviewer who writes paragraphs gets them.
+                              Without it every newline collapses to a space and a
+                              three-paragraph review renders as one wall of text.
+                              Wrap still applies, so long lines behave normally. */}
+                          <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0, whiteSpace: 'pre-wrap' }}>{r.comment}</p>
                           {Array.isArray(r.images) && r.images.length > 0 && (
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                               {r.images.map((src: string) => (

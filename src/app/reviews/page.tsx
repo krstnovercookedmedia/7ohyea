@@ -141,7 +141,8 @@ export default function ReviewsPage() {
                   </div>
                 </div>
 
-                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{r.comment}</p>
+                {/* pre-wrap, matching the product page — see the note there. */}
+                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0, whiteSpace: 'pre-wrap' }}>{r.comment}</p>
                 {Array.isArray(r.images) && r.images.length > 0 && (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                     {r.images.map((src: string) => (
