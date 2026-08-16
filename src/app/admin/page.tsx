@@ -40,7 +40,8 @@ interface DbProduct {
   id: string; name: string; sub: string; cat: string; strength: string; tone: string;
   price: number; cost?: number; compare_at?: number; count: string; mg: string; purity: string; form: string;
   rating: number; reviews: number; badge?: string; blurb: string; use_note: string;
-  serving: string; img?: string; active: boolean; sort_order: number; stock?: number;
+  serving: string; img?: string; gallery?: string[] | null;
+  active: boolean; sort_order: number; stock?: number;
 }
 
 interface DbPost {
@@ -81,6 +82,128 @@ function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
  * public/products/ and those must keep working — and because pasting a known URL
  * is sometimes faster than a file picker. Uploading just fills the same field in.
  */
+/**
+ * The extra images shown beside the main one on a product page — alternate
+ * photos, and lab certificates.
+ *
+ * Two things make this a separate component rather than ImageField in a loop:
+ *
+ * 1. **No cropper.** ImageField sends every file through ImageCropper, which
+ *    crops to a SQUARE, because the main image fills a square tile. That is
+ *    exactly wrong for the thing this field exists for: a certificate of
+ *    analysis is a portrait page, and squaring it throws away most of the
+ *    document. Gallery files upload as they are, and the route's resize keeps
+ *    their aspect ratio.
+ * 2. It holds a list, so add/remove/reorder are the operations, not "replace".
+ *
+ * Order is the order they appear on the product page, after the main image —
+ * hence the arrows. Uploading appends.
+ */
+function GalleryField({
+  value, productId, onChange,
+}: {
+  value: string[]; productId?: string; onChange: (v: string[]) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const helpId = useId();
+
+  // Several files at once: adding both pages of a COA is one action, not two.
+  const uploadAll = async (files: File[]) => {
+    setBusy(true); setErr('');
+    const added: string[] = [];
+    try {
+      for (const file of files) {
+        // Same validator the route runs, so a PDF never leaves the machine.
+        const pre = validateUpload({ type: file.type, size: file.size });
+        if (!pre.ok) { setErr(`${file.name}: ${pre.error}`); break; }
+        const body = new FormData();
+        body.append('file', file);
+        if (productId) body.append('productId', productId);
+        body.append('scope', 'products');
+        const res = await fetch('/api/admin/upload', {
+          method: 'POST', headers: { 'x-admin-key': _adminKey }, body,
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { setErr(d.error || `${file.name}: upload failed.`); break; }
+        added.push(d.url);
+      }
+    } catch {
+      setErr('Could not reach the server.');
+    } finally {
+      // Keep whatever did upload. Losing three successful uploads because the
+      // fourth failed would be worse than a partial list the owner can see.
+      if (added.length) onChange([...value, ...added]);
+      setBusy(false);
+    }
+  };
+
+  const removeAt = (i: number) => onChange(value.filter((_, n) => n !== i));
+  const moveBy = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= value.length) return;
+    const next = [...value];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
+
+  return (
+    <div>
+      {/* Not a <label>: this block holds many controls, and a label names
+          exactly one — same trap as ImageField. */}
+      <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>
+        Extra images · lab certificates
+      </span>
+
+      {value.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
+          {value.map((src, i) => (
+            <div key={`${src}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 'var(--r-sm)', background: 'var(--sage-tint)', overflow: 'hidden', border: '1px solid var(--line)' }}>
+                {/* Plain <img> for the same reason as ImageField's preview: the
+                    value can be pasted, and next/image throws for a host missing
+                    from remotePatterns, taking the whole editor down. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              </div>
+              <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {src.split('/').pop()}
+              </span>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={i === 0}
+                aria-label={`Move image ${i + 1} earlier`} onClick={() => moveBy(i, -1)}>↑</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={i === value.length - 1}
+                aria-label={`Move image ${i + 1} later`} onClick={() => moveBy(i, 1)}>↓</button>
+              <button type="button" className="btn btn-ghost btn-sm"
+                aria-label={`Remove image ${i + 1}`} onClick={() => removeAt(i)}>Remove</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+        onClick={() => inputRef.current?.click()}>
+        {busy ? 'Uploading…' : value.length ? 'Add more images' : 'Add images'}
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/png,image/webp,image/avif"
+        style={{ display: 'none' }}
+        onChange={e => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = '';   // so picking the same file twice still fires
+          if (files.length) void uploadAll(files);
+        }}
+      />
+      <div id={helpId} role={err ? 'alert' : undefined} style={{ fontSize: 11.5, color: err ? 'var(--warn)' : 'var(--ink-3)', marginTop: 4, lineHeight: 1.4 }}>
+        {err || 'Uploaded whole — not cropped to a square, so a certificate stays readable. Shown after the main image; customers can tap one to open it full size.'}
+      </div>
+    </div>
+  );
+}
+
 function ImageField({
   value, productId, onChange,
   label = 'Product image',
@@ -1921,6 +2044,11 @@ function ProductsSection() {
             <Field label="Badge text (leave blank to hide)" value={editing.badge || ''} onChange={v => set('badge', v || undefined)} placeholder="On sale" />
             <ImageField value={editing.img || ''} productId={editing.id} onChange={v => set('img', v)} />
           </div>
+          <GalleryField
+            value={editing.gallery || []}
+            productId={editing.id}
+            onChange={v => set('gallery', v.length ? v : null)}
+          />
           <div className="grid-2col-cart">
             <label style={{ display: 'block' }}>
               <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Category</span>

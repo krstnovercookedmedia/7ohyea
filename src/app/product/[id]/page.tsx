@@ -64,8 +64,16 @@ export default function ProductPage() {
   const [pack, setPack] = useState(1);
   const [tab, setTab] = useState('about');
   const [added, setAdded] = useState(false);
-  const [imgError, setImgError] = useState(false);
+  // Which image URLs failed to load, keyed by src rather than a single boolean.
+  // As one flag it was sticky across the whole gallery: one bad image turned it
+  // true and every OTHER image then rendered the placeholder too, including the
+  // main product photo the visitor had already seen. Now a broken certificate
+  // hides only itself. Caught while testing the gallery — the second image was
+  // unloadable and the first stopped rendering with it.
+  const [failedImages, setFailedImages] = useState<string[]>([]);
   const [activeThumb, setActiveThumb] = useState(0);
+  const activeSrc = galleryImages[activeThumb];
+  const imgError = !!activeSrc && failedImages.includes(activeSrc);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [loyalty, setLoyalty] = useState<{ on: boolean; earnRate: number; reviewPoints: number; redeemRate: number; signedIn: boolean }>({ on: false, earnRate: 0, reviewPoints: 0, redeemRate: 0.5, signedIn: false });
   // The account's own email, attached to a review on submit.
@@ -129,7 +137,10 @@ export default function ProductPage() {
     setRecentlyViewed(stored.filter(i => i !== id).slice(0, 4));
   }, [id]);
 
-  useEffect(() => { setImgError(false); setActiveThumb(0); }, [id]);
+  // Navigating to another product starts its gallery from the top. The failed
+  // list is cleared too — it is keyed by URL, so it would be harmless to keep,
+  // but nothing should carry over between products.
+  useEffect(() => { setFailedImages([]); setActiveThumb(0); }, [id]);
 
   // Is the loyalty program on? (Controls whether we show the "earn points" note.)
   useEffect(() => {
@@ -269,15 +280,47 @@ export default function ProductPage() {
               boxShadow: 'var(--sh-2)',
             }}>
               {galleryImages[activeThumb] && !imgError ? (
-                <Image
-                  src={galleryImages[activeThumb]}
-                  alt={p.name}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  style={{ objectFit: 'cover' }}
-                  onError={() => setImgError(true)}
-                  priority
-                />
+                // Opens the file itself in a new tab. The tile is square and the
+                // image is cropped to fill it, which is right for a product photo
+                // and useless for a lab certificate — a portrait page loses its
+                // top and bottom, and the alkaloid table is unreadable at tile
+                // size regardless. A new tab rather than a lightbox, matching the
+                // review photos: one tap on a phone, pinch-zoom for free, no
+                // focus trap to get wrong, and it still works from a saved page.
+                <a
+                  href={galleryImages[activeThumb]}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  aria-label={`Open the full-size image of ${p.name} in a new tab`}
+                  title="Open full size"
+                  style={{ position: 'absolute', inset: 0, display: 'block', cursor: 'zoom-in' }}
+                >
+                  <Image
+                    src={galleryImages[activeThumb]}
+                    alt={p.name}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    style={{ objectFit: 'cover' }}
+                    onError={() => setFailedImages(f => (activeSrc && !f.includes(activeSrc) ? [...f, activeSrc] : f))}
+                    priority
+                  />
+                  {/* Says the tap does something. Without it the affordance is a
+                      cursor change, which a touchscreen never shows. */}
+                  <span aria-hidden="true" style={{
+                    position: 'absolute', right: 10, bottom: 10,
+                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                    padding: '5px 9px', borderRadius: 'var(--r-pill)',
+                    background: 'rgba(0,0,0,.55)', color: '#fff',
+                    fontSize: 11.5, fontWeight: 600, letterSpacing: '.01em',
+                    backdropFilter: 'blur(2px)', pointerEvents: 'none',
+                  }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.2-3.2M11 8v6M8 11h6" />
+                    </svg>
+                    Full size
+                  </span>
+                </a>
               ) : (
                 <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
                   <div className="ph-mark"><span>7ohyea</span></div>
