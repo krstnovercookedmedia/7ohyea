@@ -944,7 +944,7 @@ body::after {
 /* Admin sidebar layout */
 .admin-shell { display: flex; min-height: 100vh; background: var(--paper-2); }
 .admin-side { width: 224px; flex-shrink: 0; background: var(--forest-darker); color: var(--paper); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 14px 14px; }
-.admin-brand { padding: 6px 10px 11px; }
+.admin-brand { padding: 4px 10px 8px; }
 /* Wrapper around nav + footer. On desktop it's transparent to the layout — it
    just re-creates the column the aside used to be. Under 820px it becomes the
    drawer the hamburger toggles. */
@@ -955,14 +955,18 @@ body::after {
    fold on a 900px viewport — a nav whose last items need scrolling is worse than
    the flat list it replaced. Padding and gaps were trimmed to pay for the
    headings; keep them in sync if you add another group. */
-.admin-nav { display: flex; flex-direction: column; gap: 1px; flex: 1; overflow-y: auto; }
+/* Sixteen tabs in four groups is a tight vertical budget on a 1280x800 laptop —
+   see the note on NAV in src/app/admin/page.tsx. Every value below was trimmed
+   to keep the last group (Reports, Users) above the fold; the 32px rows were
+   deliberately not touched. */
+.admin-nav { display: flex; flex-direction: column; gap: 0; flex: 1; overflow-y: auto; }
 .admin-nav-group { display: flex; flex-direction: column; gap: 1px; }
-.admin-nav-group + .admin-nav-group { margin-top: 8px; }
-.admin-nav-group-label { padding: 0 12px 2px; font-size: 10px; font-weight: 700; line-height: 1.4; letter-spacing: .09em; text-transform: uppercase; color: rgba(255,255,255,.3); }
+.admin-nav-group + .admin-nav-group { margin-top: 5px; }
+.admin-nav-group-label { padding: 0 12px 2px; font-size: 10px; font-weight: 700; line-height: 1.2; letter-spacing: .09em; text-transform: uppercase; color: rgba(255,255,255,.3); }
 .admin-nav-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 6px 12px; border: none; border-radius: 9px; background: none; color: rgba(255,255,255,.6); font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s, color .15s; }
 .admin-nav-btn:hover { background: rgba(255,255,255,.06); color: #fff; }
 .admin-nav-btn.active { background: rgba(255,255,255,.11); color: #fff; }
-.admin-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.08); }
+.admin-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,.08); }
 .admin-main { flex: 1; min-width: 0; }
 .admin-content { padding: 32px 32px 80px; }
 
@@ -987,31 +991,45 @@ body::after {
      the group headings are useful again rather than being dropped. */
   .admin-side-body {
     position: absolute; top: 100%; left: 0; right: 0; z-index: 41;
-    /* Use the whole screen below the bar, so on a normal phone all fourteen items
-       and both footer buttons fit with no scrolling at all — the point of moving
-       off the side-scrolling strip. dvh so mobile browser chrome is accounted for;
-       it still scrolls if the viewport really is too short. */
-    max-height: calc(100dvh - 62px); overflow-y: auto; overscroll-behavior: contain;
-    padding: 10px 12px 12px;
+    /* Use the whole screen below the bar. dvh so mobile browser chrome is
+       accounted for.
+
+       The drawer itself no longer scrolls — the nav inside it does (see below).
+       It used to, and with sixteen items on a 390x844 phone that pushed "View
+       site" and "Sign out" ~90px below the fold: the two controls most likely to
+       be wanted are the two you had to scroll past everything to reach. Sixteen
+       items will not fit on a phone however tightly they are packed, so the
+       answer is to choose what scrolls rather than to keep shaving padding. */
+    max-height: calc(100dvh - 62px); overflow: hidden;
+    padding: 8px 12px 10px;
     background: var(--forest-darker);
     border-top: 1px solid rgba(255,255,255,.08);
     box-shadow: 0 14px 28px rgba(0,0,0,.34);
     display: none;
   }
   .admin-side-body.open { display: flex; }
-  /* The drawer is the ONLY scroll container. Leaving the base `flex:1;
-     overflow-y:auto` on the nav gives two nested scrollers, which clipped the
-     last rows even when the drawer itself had room. */
-  .admin-nav { flex: none; flex-direction: column; gap: 1px; overflow: visible; }
+  /* Exactly ONE scroll container, and it is this one — the drawer above is
+     `overflow: hidden`, so the footer stays pinned to the bottom of the drawer
+     while the tab list scrolls behind it.
+     `min-height: 0` is load-bearing and easy to miss: a flex child's default
+     `min-height: auto` refuses to shrink below its content, so without it the
+     nav grows to its full height, the footer is pushed out of the hidden drawer,
+     and the rows it was meant to scroll are simply clipped away instead.
+     What must never come back is the drawer scrolling *as well* — two nested
+     scrollers clipped the last rows even when the drawer itself had room. */
+  .admin-nav { flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 0; overflow-y: auto; overscroll-behavior: contain; }
   .admin-nav-group { flex-direction: column; }
   .admin-nav-group-label { display: block; }
-  .admin-nav-group + .admin-nav-group { margin-top: 8px; margin-left: 0; padding-left: 0; border-left: none; }
+  /* Tighter than the sidebar's 8px: the space between groups is the cheapest
+     vertical budget there is on a phone, and it buys a whole row back without
+     going anywhere near the 43px touch targets. */
+  .admin-nav-group + .admin-nav-group { margin-top: 5px; margin-left: 0; padding-left: 0; border-left: none; }
   /* Roomier rows than desktop — 43px, near the 44px touch-target guideline. Space
      to fit everything was taken from the surrounding whitespace below rather than
      from this padding: shrinking a touch target to avoid ~20px of scroll is the
      wrong trade. */
   .admin-nav-btn { width: 100%; white-space: nowrap; padding: 11px 12px; border-radius: 9px; }
-  .admin-nav-group-label { padding-bottom: 2px; }
+  .admin-nav-group-label { padding-bottom: 1px; line-height: 1.2; }
   .admin-foot { flex-direction: row; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; margin-top: 8px; flex-shrink: 0; }
 
   .admin-nav-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(0,0,0,.4); border: none; }

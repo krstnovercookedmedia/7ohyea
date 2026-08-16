@@ -276,6 +276,57 @@ Mechanics:
   table for dedup and require `CRON_SECRET`.
 - Migrations: `2026_07_loyalty_points.sql`, `_v2.sql`, `_v3.sql`.
 
+## Loyalty admin (`/admin` → Marketing → Loyalty)
+The twelve `loyalty_*` settings used to be reachable only through **Page content**,
+a generic key/value box, and no screen anywhere showed balances, the ledger, or
+what the programme owed. Both halves now live in one tab.
+- **`src/lib/loyaltyAdmin.ts` is the shared, dependency-free half** — the key map,
+  labels, help text, bounds and validation. Free of `node:` imports because the
+  admin panel is a client component (same rule as `upload.ts` / `phone.ts`).
+- **`getLoyaltyConfig` imports `LOYALTY_FALLBACKS` from it** rather than keeping
+  its own literals. They were duplicated first; a drifted copy would show the
+  owner one rate while the store transacts at another, into an append-only ledger
+  a later retry can't correct.
+- **The validator does NOT use `parseFloat`, and that's the point.**
+  `parseFloat('2%')` is `2` — it reads a leading number and discards the rest. The
+  old raw editor accepted `2%` into `loyalty_earn_rate` and the store started
+  earning at 2 points per $1, a **100% return**, with nothing on screen or in the
+  logs saying so. `validateLoyaltySettings` requires `/^-?\d*\.?\d+$/`, refuses a
+  blank (`''` → fall back at transaction time, blank on screen — the same silent
+  gap), refuses fractional points, a rate ≤ 0, a % over 100, a VIP multiplier < 1,
+  and a Gold threshold ≤ Silver's (tiers match highest-first, so Gold would be
+  unreachable while looking configured). Errors name the field — this is
+  admin-only, so vagueness just makes the owner guess which box is wrong.
+- **`settingsFromRows` deliberately keeps `parseFloat`**, quirks and all, because
+  it must mirror what `getLoyaltyConfig` really does. A stored `2%` reads back as
+  `2`, not as the fallback: hiding it would make the bad rate invisible again.
+  Refuse on the way in, report honestly on the way out.
+- The screen states the **return** (`earnRate × redeemRate`, the number that was
+  actually decided), the earn rate as *dollars per point*, and that an order under
+  $50 of net product spend earns **nothing** — `awardOrderPoints` floors, which is
+  known and accepted (`2026_08_loyalty_rates.sql`) but invisible from `0.02`.
+- **GET fails with a 500 if `site_content` can't be read.** `getLoyaltyConfig`
+  treats that as "loyalty is off" so a blip can't break checkout — correct there,
+  wrong here: this is an editor, and pre-filling a form with "off" that the owner
+  then saves would turn the programme off over a transient error.
+- Totals are computed over the ledger with an explicit `.range(0, 20000)` and a
+  `truncated` flag, because PostgREST caps a select at 1000 rows by default and a
+  silently capped **liability is a wrong dollar figure that looks right**.
+  Liability floors each account at zero rather than netting negatives — the store
+  still owes the customers in credit.
+- **Manual grants** (`POST`) require an account (the ledger is keyed by auth user
+  id), require a reason, refuse a deduction larger than the balance rather than
+  clamping it, and write `type: 'adjust'` with a unique `ref` per grant so two
+  goodwill grants to one person are two rows. `note` / `created_by` come from
+  **`2026_08_loyalty_manual_adjustments.sql`**; GET falls back to the old columns
+  and sets `needsMigration` if it isn't applied, so the tracking half still works.
+- ⚠️ **`2026_08_loyalty_rates.sql` asserts the live rates and now drifts more
+  easily.** It `update`s every `loyalty_*` key and raises if `earn × redeem ≠ 0.01`.
+  Changing a rate through this screen changes the DB only — replaying migrations
+  onto a fresh project would reset it, or fail the assertion. Restate that file
+  whenever a rate is changed for real.
+- `'loyalty'` is in `ALL_SECTIONS` and `USER_SECTIONS`, so it's grantable to staff.
+
 ## Shipping
 - **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
   case/spacing-insensitive; unset = all). It exists because **quoting and buying
@@ -1444,32 +1495,48 @@ are all called with the service key; none is meant to be reachable from a browse
 ## Admin panel layout
 - The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)
   · `Shop` · `Marketing` · `Settings`, defined as `NAV` in `src/app/admin/page.tsx`.
-  Fifteen equally-weighted items meant a section opened monthly looked as
+  Sixteen equally-weighted items meant a section opened monthly looked as
   important as one opened hourly. No feature was removed — grouping was the fix.
 - **Nav vertical budget is exhausted — measure before adding an item.** The four
   headings plus inter-group spacing cost ~125px, which initially pushed Reports and
   Users below the fold at 1280×900. Row padding, gaps and the brand/shell padding
-  were trimmed to pay for it. Adding the 15th item (Shipping) spent the rest: at
-  1280×900 there's ~100px slack, but **1440×800 now fits with 0px to spare**. The
-  trims that bought it were `.admin-brand` padding-bottom 13→11,
-  `.admin-nav-group + .admin-nav-group` margin-top 10→8, `.admin-nav-group-label`
-  padding-bottom 3→2, `.admin-nav-btn` padding 7→6 — all whitespace, no touch
-  target was shrunk. **A 16th item will scroll at 800px**, so it needs a real
-  decision (a fifth group, a collapsible section) rather than another 1px trim.
-  A nav whose last entries need scrolling is worse than the flat list it replaced.
+  were trimmed to pay for it, then the 15th item (Shipping) spent what was left.
+  Adding the **16th (Loyalty)** cost 34px at 1280×800 and was paid for the same
+  way — `.admin-nav` gap 1→0, `.admin-nav-group + .admin-nav-group` margin-top
+  8→5, `.admin-nav-group-label` line-height 1.4→1.2, `.admin-brand` padding
+  6/11→4/8, `.admin-foot` padding-top 12→10 and margin-top 8→6. All whitespace;
+  the 32px rows were not touched. Measured after: **fits to 850px, 5px short at
+  800px, 37px short at 768px.**
+  **That is the end of it — a 17th item cannot be paid for in padding** and needs
+  a real decision (a fifth group, a collapsible section). A nav whose last entries
+  need scrolling is worse than the flat list it replaced.
+  Measure with `getBoundingClientRect` on `.admin-nav`: `scrollHeight -
+  clientHeight` is the overflow. Do NOT measure the footer against the viewport —
+  `.admin-side` is `height: 100vh` with the nav scrolling inside it, so the footer
+  always reports as on-screen and an item below the fold looks fine.
 - **Under 820px the sidebar becomes a sticky bar with a hamburger** opening a
   full-width drawer (`.admin-side-body.open`). It replaced a horizontal scrolling
   strip, where the later items were effectively hidden. The drawer
-  is vertical, so the group headings are useful here rather than dropped, and at
-  390×844 every item plus both footer buttons fits with no scrolling.
+  is vertical, so the group headings are useful here rather than dropped.
   Three traps worth knowing, all of which bit during the build:
   - The backdrop is a sibling **inside** `.admin-side`, which has its own
     `z-index`, so it stacked over the toggle and left no way to close the menu but
     Escape. `.admin-menu-btn` needs `position: relative; z-index: 42`.
-  - The base `.admin-nav` has `flex:1; overflow-y:auto`. Left as-is inside the
-    drawer that's **two nested scrollers**, and the last rows clip even when the
-    drawer has room. Mobile resets it to `flex:none; overflow:visible` so the
-    drawer is the only scroll container.
+  - **There must be exactly one scroll container, and it is now the nav.** The
+    drawer used to be it (`.admin-side-body { overflow-y: auto }`) with the nav
+    reset to `flex:none; overflow:visible` — because leaving the base
+    `flex:1; overflow-y:auto` on the nav gave **two nested scrollers**, which
+    clipped the last rows even when the drawer had room. Sixteen items don't fit
+    on a 390×844 phone however tightly they're packed, and with the drawer as the
+    scroller that pushed *"View site"* and *"Sign out"* ~90px below the fold — the
+    two controls most likely to be wanted, behind everything else. So it's
+    inverted: the drawer is `overflow: hidden`, the nav is
+    `flex: 1 1 auto; min-height: 0; overflow-y: auto`, and the footer stays
+    pinned. **`min-height: 0` is load-bearing** — a flex child defaults to
+    `min-height: auto` and refuses to shrink below its content, so without it the
+    nav grows full height, pushes the footer out of the hidden drawer, and the
+    rows it was meant to scroll are clipped away instead. Still one scroller;
+    don't let the drawer scroll again.
   - Row padding stays at 11px (~43px rows, near the 44px touch guideline). Space
     to fit everything came from surrounding whitespace, not from touch targets.
 - Accessibility on the drawer: `aria-expanded` / `aria-controls` on the toggle,

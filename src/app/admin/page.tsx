@@ -8,6 +8,11 @@ import { formatPhone } from '@/lib/phone';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
+import {
+  LOYALTY_FIELDS, LOYALTY_GROUPS, LOYALTY_KEYS, describeScheme, ledgerTypeLabel,
+  minSpendToEarn, money, returnPct, spendPerPoint,
+  type LoyaltyFieldSpec, type LoyaltySettings,
+} from '@/lib/loyaltyAdmin';
 import { blogImage } from '@/lib/blogImages';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ImageCropper from '@/components/ImageCropper';
@@ -3217,9 +3222,344 @@ function CustomersSection() {
   );
 }
 
+// ── Loyalty Section ────────────────────────────────────────────────────────
+
+interface LoyaltyLedgerRow {
+  id: string; at: string; type: string; points: number;
+  note: string | null; by: string | null; ref: string | null;
+  orderNumber: string | null; email: string; name: string;
+}
+interface LoyaltyData {
+  settings: LoyaltySettings;
+  missing: string[];
+  /** 2026_08_loyalty_manual_adjustments.sql hasn't been applied to the live DB. */
+  needsMigration?: boolean;
+  stats: {
+    members: number; issued: number; spent: number; outstanding: number;
+    liability: number; byType: Record<string, { points: number; rows: number }>;
+    truncated: boolean;
+  };
+  top: { userId: string; email: string; name: string; balance: number }[];
+  recent: LoyaltyLedgerRow[];
+}
+
+/** One setting. Number input, unit, and the sentence explaining what it does. */
+function LoyaltyField({ spec, value, onChange, unset }: {
+  spec: LoyaltyFieldSpec; value: string; onChange: (v: string) => void; unset: boolean;
+}) {
+  const id = useId();
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+      <label htmlFor={id} style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)' }}>
+        {spec.label}
+        {unset && <span style={{ fontWeight: 400, color: 'var(--ink-4)', fontSize: 12 }}> · never set, showing the default</span>}
+      </label>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {spec.unit === '$' && <span style={{ color: 'var(--ink-3)', fontSize: 14 }}>$</span>}
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          step={spec.step}
+          min={spec.min}
+          max={spec.max}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          style={{ width: 130, padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+        />
+        {spec.unit !== '$' && <span style={{ color: 'var(--ink-3)', fontSize: 13 }}>{spec.unit}</span>}
+      </div>
+      <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: 0, lineHeight: 1.45, maxWidth: 460 }}>{spec.help}</p>
+    </div>
+  );
+}
+
+/**
+ * /admin → Loyalty.
+ *
+ * Two jobs, in the order they're wanted: see what the programme has cost, then
+ * change the rules. Before this the twelve settings were only reachable through
+ * Page content — a list of raw keys and raw strings — and the balances weren't
+ * visible anywhere at all beyond a single number on the Customers tab.
+ */
+function LoyaltySection() {
+  const [data, setData] = useState<LoyaltyData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  // Form values are strings, because that's what an <input> holds. Parsing early
+  // would turn a half-typed "0." into 0 and fight the person typing it.
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [enabled, setEnabled] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [saveError, setSaveError] = useState('');
+
+  const [grant, setGrant] = useState({ email: '', points: '', note: '' });
+  const [granting, setGranting] = useState(false);
+  const [grantNotice, setGrantNotice] = useState('');
+  const [grantError, setGrantError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const res = await aFetch('/api/admin/loyalty');
+      const d = await res.json();
+      if (!res.ok || !d.settings) { setError(d.error || 'Could not load the loyalty settings.'); setLoading(false); return; }
+      setData(d);
+      const next: Record<string, string> = {};
+      for (const f of LOYALTY_FIELDS) next[f.id] = String(d.settings[f.id]);
+      setForm(next);
+      setEnabled(!!d.settings.enabled);
+    } catch { setError('Network error.'); }
+    setLoading(false);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const save = async () => {
+    setSaving(true); setSaveError(''); setNotice('');
+    try {
+      const res = await aFetch('/api/admin/loyalty', { method: 'PUT', body: JSON.stringify({ enabled, ...form }) });
+      const d = await res.json();
+      if (!res.ok || d.error) { setSaveError(d.error || 'Could not save.'); setSaving(false); return; }
+      setNotice('Saved. This takes effect immediately — no deploy needed.');
+      setTimeout(() => setNotice(''), 6000);
+      load();
+    } catch { setSaveError('Network error.'); }
+    setSaving(false);
+  };
+
+  const give = async () => {
+    setGranting(true); setGrantError(''); setGrantNotice('');
+    try {
+      const res = await aFetch('/api/admin/loyalty', {
+        method: 'POST',
+        body: JSON.stringify({ email: grant.email, points: Number(grant.points), note: grant.note }),
+      });
+      const d = await res.json();
+      if (!res.ok || d.error) { setGrantError(d.error || 'Could not apply that.'); setGranting(false); return; }
+      setGrantNotice(`Done — ${grant.email} now has ${d.balance} point${d.balance === 1 ? '' : 's'}.`);
+      setGrant({ email: '', points: '', note: '' });
+      load();
+    } catch { setGrantError('Network error.'); }
+    setGranting(false);
+  };
+
+  if (loading) return <p style={{ color: 'var(--ink-3)' }}>Loading…</p>;
+  if (error || !data) return <p style={{ color: 'var(--warn)' }}>{error || 'No data.'}</p>;
+
+  const { stats } = data;
+  // The live preview reads the form, not the saved settings, so the sentence
+  // updates as the rates are typed — the point of it is to answer "what does
+  // 0.02 actually mean" before the change is committed, not after.
+  const earnRate = Number(form.earnRate);
+  const redeemRate = Number(form.redeemRate);
+  const ratesUsable = Number.isFinite(earnRate) && earnRate > 0 && Number.isFinite(redeemRate) && redeemRate > 0;
+  const preview: LoyaltySettings = { ...data.settings, ...(ratesUsable ? { earnRate, redeemRate } : {}), enabled };
+  const dirty = enabled !== data.settings.enabled
+    || LOYALTY_FIELDS.some(f => Number(form[f.id]) !== data.settings[f.id]);
+
+  const grantPoints = Number(grant.points);
+  const grantValid = !!grant.email.trim() && Number.isInteger(grantPoints) && grantPoints !== 0 && !!grant.note.trim();
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 20 }}>Loyalty points</h2>
+        <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+      </div>
+      <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 20, maxWidth: 720 }}>{describeScheme(data.settings)}</p>
+
+      {data.needsMigration && (
+        <div className="card" style={{ padding: '14px 18px', marginBottom: 20, borderLeft: '3px solid var(--warn)', fontSize: 13.5, color: 'var(--ink-2)' }}>
+          Everything below works except giving points by hand — that needs one database change first
+          (<code style={{ fontFamily: 'var(--mono)', fontSize: 12.5 }}>2026_08_loyalty_manual_adjustments.sql</code>), which adds somewhere to record the reason.
+        </div>
+      )}
+
+      {!data.settings.enabled && (
+        <div className="card" style={{ padding: '14px 18px', marginBottom: 20, borderLeft: '3px solid var(--warn)', fontSize: 13.5, color: 'var(--ink-2)' }}>
+          The programme is switched off. Existing balances are untouched and still show below — customers just can’t earn or spend while it’s off.
+        </div>
+      )}
+
+      {/* ── What it has cost ─────────────────────────────────────────────── */}
+      {/* Five cards, not four, so the shared .grid-4col-gap16 would strand the
+          last one alone on a second row. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginBottom: 12 }}>
+        {[
+          { label: 'Points outstanding', value: stats.outstanding.toLocaleString(), sub: 'held by customers, not yet spent' },
+          { label: 'What that’s worth', value: `$${stats.liability.toFixed(2)}`, sub: `at ${money(data.settings.redeemRate)} a point` },
+          { label: 'Customers with points', value: String(stats.members), sub: 'accounts with a non-zero balance' },
+          { label: 'Given out', value: stats.issued.toLocaleString(), sub: 'all time, before anything spent' },
+          { label: 'Spent by customers', value: stats.spent.toLocaleString(), sub: 'redeemed, reversed or expired' },
+        ].map((s, i) => (
+          <div key={i} className="card" style={{ padding: '18px 22px' }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>{s.label}</div>
+            <div className="display" style={{ fontSize: 26, fontWeight: 700, color: 'var(--forest)' }}>{s.value}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 3, minHeight: 15 }}>{s.sub}</div>
+          </div>
+        ))}
+      </div>
+      <p style={{ fontSize: 12.5, color: 'var(--ink-4)', marginBottom: 28, maxWidth: 720 }}>
+        “What that’s worth” is a real liability: those points are a discount customers can apply to a future order.
+        {stats.truncated && <strong style={{ color: 'var(--warn)' }}> These totals cover the most recent 20,000 ledger entries only, so the real figure is higher.</strong>}
+      </p>
+
+      {/* ── Give points to someone ───────────────────────────────────────── */}
+      <div className="card" style={{ padding: '20px 24px', marginBottom: 28 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Give points to a customer</div>
+        <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '0 0 14px', maxWidth: 620 }}>
+          For a goodwill gesture, a prize, or fixing something that went wrong. Use a negative number to take points back.
+          They must have an account — guests have nowhere to keep points.
+        </p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 220px', minWidth: 180 }}>
+            <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Customer email</span>
+            <input value={grant.email} onChange={e => { setGrant(g => ({ ...g, email: e.target.value })); setGrantError(''); }}
+              type="email" placeholder="them@example.com"
+              style={{ width: '100%', padding: '10px 13px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+          </div>
+          <div style={{ width: 120 }}>
+            <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Points</span>
+            <input value={grant.points} onChange={e => { setGrant(g => ({ ...g, points: e.target.value })); setGrantError(''); }}
+              type="number" step={1} placeholder="50"
+              style={{ width: '100%', padding: '10px 13px', fontFamily: 'var(--mono)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+          </div>
+          <div style={{ flex: '2 1 260px', minWidth: 200 }}>
+            <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Reason (shows in the ledger)</span>
+            <input value={grant.note} onChange={e => { setGrant(g => ({ ...g, note: e.target.value })); setGrantError(''); }}
+              placeholder="Late delivery, ORD-1042" maxLength={300}
+              style={{ width: '100%', padding: '10px 13px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={give} disabled={granting || !grantValid} style={{ height: 40 }}>
+            {granting ? 'Applying…' : grantPoints < 0 ? 'Take back' : 'Give points'}
+          </button>
+        </div>
+        {Number.isFinite(grantPoints) && grantPoints !== 0 && (
+          <p style={{ fontSize: 12.5, color: 'var(--ink-4)', margin: '10px 0 0' }}>
+            {grantPoints > 0 ? 'Worth' : 'Takes back'} {money(Math.abs(grantPoints) * data.settings.redeemRate)} of discount at the current rate.
+          </p>
+        )}
+        {grantError && <p style={{ fontSize: 13, color: 'var(--warn)', margin: '10px 0 0' }}>{grantError}</p>}
+        {grantNotice && <p style={{ fontSize: 13, color: 'var(--forest)', margin: '10px 0 0' }}>{grantNotice}</p>}
+      </div>
+
+      {/* ── The rules ────────────────────────────────────────────────────── */}
+      <div className="card" style={{ padding: '20px 24px', marginBottom: 28 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>How points are given out</div>
+        <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '0 0 18px', maxWidth: 620 }}>
+          Changes here are saved to the database and apply straight away, to every order placed after the save. Points already
+          in the ledger keep the value they were awarded at.
+        </p>
+
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22, cursor: 'pointer' }}>
+          <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} style={{ width: 17, height: 17, accentColor: 'var(--forest)' }} />
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Loyalty programme is running</span>
+        </label>
+
+        {LOYALTY_GROUPS.map(group => {
+          const fields = LOYALTY_FIELDS.filter(f => f.group === group.id);
+          return (
+            <div key={group.id} style={{ marginBottom: 24, paddingTop: 18, borderTop: '1px solid var(--line-2)' }}>
+              <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>{group.title}</div>
+              <p style={{ fontSize: 12.5, color: 'var(--ink-4)', margin: '3px 0 16px' }}>{group.blurb}</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 22 }}>
+                {fields.map(f => (
+                  <LoyaltyField key={f.id} spec={f} value={form[f.id] ?? ''} unset={data.missing.includes(LOYALTY_KEYS[f.id])}
+                    onChange={v => { setForm(s => ({ ...s, [f.id]: v })); setSaveError(''); }} />
+                ))}
+              </div>
+
+              {/* The two rates only mean something together, so their consequence
+                  is spelled out under them rather than left as arithmetic. */}
+              {group.id === 'rates' && (
+                <div style={{ marginTop: 16, padding: '12px 16px', background: 'var(--paper-2)', borderRadius: 'var(--r-sm)', fontSize: 13, lineHeight: 1.6, color: 'var(--ink-2)' }}>
+                  {ratesUsable ? (
+                    <>
+                      Customers earn <strong>1 point per {money(spendPerPoint(preview))}</strong> of product spend, and each point
+                      takes <strong>{money(preview.redeemRate)}</strong> off — a return of <strong>{returnPct(preview).toFixed(2).replace(/\.?0+$/, '')}%</strong>.
+                      <br />
+                      <span style={{ color: 'var(--ink-3)' }}>
+                        Points are rounded down, so an order under {money(minSpendToEarn(preview))} of product spend earns nothing at all.
+                      </span>
+                    </>
+                  ) : (
+                    <span style={{ color: 'var(--warn)' }}>Both rates must be above zero.</span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingTop: 4 }}>
+          <button className="btn btn-primary btn-sm" onClick={save} disabled={saving || !dirty}>
+            {saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
+          </button>
+          {dirty && !saving && <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>Unsaved changes</span>}
+          {saveError && <span style={{ fontSize: 13, color: 'var(--warn)' }}>{saveError}</span>}
+          {notice && <span style={{ fontSize: 13, color: 'var(--forest)' }}>{notice}</span>}
+        </div>
+      </div>
+
+      {/* ── Who holds points ─────────────────────────────────────────────── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>Biggest balances</div>
+          {data.top.length === 0 ? (
+            <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--ink-3)', fontSize: 13.5 }}>Nobody has points yet.</div>
+          ) : (
+            <div className="card" style={{ overflow: 'hidden' }}>
+              {data.top.map((m, i) => (
+                <div key={m.userId} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', borderTop: i ? '1px solid var(--line-2)' : 'none', fontSize: 13 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name || m.email}</div>
+                    {m.name && <div style={{ fontSize: 12, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.email}</div>}
+                  </div>
+                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: m.balance < 0 ? 'var(--warn)' : 'var(--forest)', flexShrink: 0 }}>{m.balance}</span>
+                  <span style={{ fontSize: 12, color: 'var(--ink-4)', width: 62, textAlign: 'right', flexShrink: 0 }}>{money(m.balance * data.settings.redeemRate)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>Recent activity</div>
+          {data.recent.length === 0 ? (
+            <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--ink-3)', fontSize: 13.5 }}>No points have moved yet.</div>
+          ) : (
+            <div className="card" style={{ overflow: 'hidden' }}>
+              {data.recent.map((r, i) => (
+                <div key={r.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '11px 18px', borderTop: i ? '1px solid var(--line-2)' : 'none', fontSize: 13 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ledgerTypeLabel(r.type)}</div>
+                    <div style={{ fontSize: 12, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {r.email}{r.orderNumber ? ` · ${r.orderNumber}` : ''}
+                    </div>
+                    {r.note && <div style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 2 }}>“{r.note}”{r.by ? ` — ${r.by}` : ''}</div>}
+                  </div>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: r.points < 0 ? 'var(--warn)' : 'var(--forest)' }}>
+                      {r.points > 0 ? '+' : ''}{r.points}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>
+                      {new Date(r.at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'users' | 'shipping';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -3567,7 +3907,7 @@ function CampaignsSection() {
   );
 }
 
-const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers']];
+const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers'],['loyalty','Loyalty']];
 interface AdminUser { id: string; email: string; name?: string; perms: string[]; active: boolean; created_at: string; }
 
 function UsersSection() {
@@ -3976,6 +4316,7 @@ export default function AdminPage() {
     { group: 'Marketing', items: [
       { id: 'campaigns',  label: 'Campaigns' },
       { id: 'subscribers', label: 'Subscribers' },
+      { id: 'loyalty',    label: 'Loyalty' },
       { id: 'emails',     label: 'Emails' },
       { id: 'blog',       label: 'Blog' },
     ] },
@@ -4096,6 +4437,7 @@ export default function AdminPage() {
             {tab === 'campaigns'  && <CampaignsSection />}
             {tab === 'reports'    && <ReportsSection />}
             {tab === 'subscribers' && <SubscribersSection />}
+            {tab === 'loyalty'    && <LoyaltySection />}
             {tab === 'users'      && <UsersSection />}
           </ErrorBoundary>
         </div>

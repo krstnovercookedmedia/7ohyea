@@ -10,7 +10,7 @@ function secret(): string | null {
   return s ? s : null;
 }
 
-export const ALL_SECTIONS = ['overview', 'orders', 'messages', 'customers', 'products', 'promotions', 'reviews', 'blog', 'content', 'emails', 'campaigns', 'reports', 'subscribers', 'users'];
+export const ALL_SECTIONS = ['overview', 'orders', 'messages', 'customers', 'products', 'promotions', 'reviews', 'blog', 'content', 'emails', 'campaigns', 'reports', 'subscribers', 'loyalty', 'users'];
 export const GRANTABLE_SECTIONS = ALL_SECTIONS.filter(s => s !== 'users');
 
 export interface AdminSession { uid: string; email: string; name: string; perms: string[]; owner: boolean; }
