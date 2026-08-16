@@ -10,7 +10,17 @@ const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], varia
 const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600'], style: ['italic'], variable: '--font-cormorant', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: { default: '7OHYEA — Research-Grade 7OH Tablets', template: '%s — 7OHYEA' },
+  // The tab reads just the brand. `default` is the home page's own <title>;
+  // `template` still appends the brand to every other page, so a tab stays
+  // "Shop — 7OHYEA" and says which page it is.
+  //
+  // ⚠️ This IS the home page's headline in Google's results — one string serves
+  // both the tab and the search snippet, and there is no way to differ them. A
+  // bare brand name tells a searcher nothing about what the site sells, which
+  // costs clicks on a site nobody is searching by name yet. The descriptive
+  // wording is kept on openGraph.title below, where it still does work in link
+  // previews without touching the tab.
+  title: { default: '7OHYEA', template: '%s — 7OHYEA' },
   description: 'Lab-tested, research-grade 7-hydroxymitragynine in calibrated 15 mg, 30 mg, and 50 mg tablets. Independently verified purity. Ships domestically from British Columbia, Canada.',
   keywords: ['7-hydroxymitragynine', '7OH', 'research grade', 'lab tested', 'kratom alkaloid', 'British Columbia', 'Canada'],
   authors: [{ name: '7OHYEA' }],
