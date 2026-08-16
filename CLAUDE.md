@@ -1473,10 +1473,17 @@ overlapping problems, all of them "two things that look like the same decision":
   asked the customer to notice that changing their name and changing their
   password were separate errands. Addresses stay separate because they save
   themselves as you add or remove one.
-- **The Save button is absent until something changes — not disabled.** A
-  permanently visible Save on an untouched form is a control that does nothing,
-  and a disabled one invites a tap that gives no feedback. It appears on the
-  first edit and leaves once saved.
+- **Read-only until Edit.** At rest the details are text with an Edit button —
+  a page of inputs reads as work waiting to be done when someone only came to
+  check their email address. Edit reveals the fields; Cancel restores what was
+  stored (including clearing the password boxes) and returns to the text view.
+- **Save appears from the first real change — absent, not disabled.** A visible
+  Save on an unchanged form is a control that does nothing, and a disabled one
+  invites a tap that gives no feedback.
+- ⚠️ **`ReadRow` lives at module scope, not inside the component.** A component
+  declared during render is a new type every render, so React unmounts and
+  remounts the subtree each time, losing focus and any state inside it. The
+  `react-hooks` lint rule catches this — it fired here and was right.
   `baseName`/`baseEmail` track what's stored rather than reading `user`: an email
   change doesn't land on `user` until the customer confirms it from their inbox,
   so comparing against `user.email` would leave Save on screen indefinitely.

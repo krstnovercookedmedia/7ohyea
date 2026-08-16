@@ -357,18 +357,41 @@ function LoyaltyCard() {
 }
 
 /**
+ * A stored value shown as text, for the read-only view of the details form.
+ *
+ * Module scope, not inside the component: a component declared during render is
+ * a new type on every render, so React unmounts and remounts the whole subtree
+ * each time — losing focus and any state inside it.
+ *
+ * Padded to the height of the input it stands in for, so switching into Edit
+ * doesn't shift the page under the customer's thumb.
+ */
+function ReadRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>{label}</span>
+      <p style={{ fontSize: 15, color: 'var(--ink)', padding: '11px 0', margin: 0, wordBreak: 'break-word' }}>{value}</p>
+    </div>
+  );
+}
+
+/**
  * Name, email and password — one form, one Save button.
  *
  * They were two sections with a button each, which asked the customer to notice
  * that changing their name and changing their password were separate errands.
  * They aren't; they're both "my account details".
  *
- * ## The button is absent until there is something to save
+ * ## Read-only until Edit, then Save only once something changed
  *
- * Not disabled — absent. A permanently visible Save on an untouched form is a
+ * At rest the details are text, not form fields — a page of inputs reads as work
+ * waiting to be done when the customer only came to check their email address.
+ * Edit turns them into fields; Save appears from the first actual change, and
+ * Cancel puts everything back.
+ *
+ * Save is absent rather than disabled: a visible Save on an unchanged form is a
  * control that does nothing, and a disabled one invites a tap that gives no
- * feedback. It appears the moment any field differs from what's stored, and
- * leaves again once the change is saved.
+ * feedback.
  *
  * ## Password is validated before anything is written
  *
@@ -393,6 +416,7 @@ function AccountDetailsSection({ user, onUpdate }: { user: User; onUpdate: (u: U
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [editing, setEditing] = useState(false);
 
   const nameChanged = name.trim() !== baseName;
   const emailChanged = email.trim() !== baseEmail;
@@ -441,49 +465,85 @@ function AccountDetailsSection({ user, onUpdate }: { user: User; onUpdate: (u: U
 
     setMsg(done.join(' '));
     setSaving(false);
+    setEditing(false);
+  };
+
+  // Cancel restores what was stored. Without this a customer who typed a new
+  // email, thought better of it and tapped Cancel would find it still sitting
+  // there the next time they opened Edit.
+  const cancel = () => {
+    setName(baseName); setEmail(baseEmail);
+    setNewPw(''); setConfirm('');
+    setErr(''); setMsg('');
+    setEditing(false);
   };
 
   return (
     <div style={{ maxWidth: 480 }}>
-      <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 24 }}>Profile</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <label>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Full name</span>
-          <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name"
-            style={inputStyle} />
-        </label>
-        <label>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Email address</span>
-          <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
-            style={inputStyle} />
-          <span style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 4, display: 'block' }}>Changing email sends a confirmation to your new address.</span>
-        </label>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 24 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 700 }}>Profile</h2>
+        {!editing && (
+          <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(true); setMsg(''); setErr(''); }}>
+            Edit
+          </button>
+        )}
       </div>
 
-      <h2 style={{ fontSize: 18, fontWeight: 700, margin: '36px 0 8px' }}>Password</h2>
-      <p style={{ fontSize: 12.5, color: 'var(--ink-4)', marginBottom: 18 }}>Leave blank to keep your current password.</p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <label>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>New password</span>
-          <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder={`At least ${MIN_PASSWORD} characters`}
-            style={inputStyle} />
-        </label>
-        <label>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Confirm new password</span>
-          <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Repeat password"
-            onKeyDown={e => e.key === 'Enter' && dirty && save()}
-            style={inputStyle} />
-        </label>
-      </div>
+      {!editing ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <ReadRow label="Full name" value={baseName || '—'} />
+          <ReadRow label="Email address" value={baseEmail} />
+          {/* A row rather than nothing: its absence would read as "this account
+              has no password", and it is where someone looks to change one. */}
+          <ReadRow label="Password" value="••••••••" />
+        </div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <label>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Full name</span>
+              <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name"
+                autoFocus style={inputStyle} />
+            </label>
+            <label>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Email address</span>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
+                style={inputStyle} />
+              <span style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 4, display: 'block' }}>Changing email sends a confirmation to your new address.</span>
+            </label>
+          </div>
+
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: '30px 0 6px' }}>Change password</h3>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-4)', marginBottom: 18 }}>Leave blank to keep your current one.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <label>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>New password</span>
+              <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder={`At least ${MIN_PASSWORD} characters`}
+                style={inputStyle} />
+            </label>
+            <label>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Confirm new password</span>
+              <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Repeat password"
+                onKeyDown={e => e.key === 'Enter' && dirty && save()}
+                style={inputStyle} />
+            </label>
+          </div>
+        </>
+      )}
 
       {msg && <p style={{ fontSize: 13, color: 'var(--forest)', margin: '18px 0 0' }}>{msg}</p>}
       {err && <p style={{ fontSize: 13, color: 'var(--warn)', margin: '18px 0 0' }} role="alert">{err}</p>}
 
-      {/* Absent, not disabled — see the note at the top of this component. */}
-      {dirty && (
-        <button className="btn btn-primary" onClick={save} disabled={saving} style={{ alignSelf: 'flex-start', marginTop: 22 }}>
-          {saving ? 'Saving…' : 'Save changes'}
-        </button>
+      {editing && (
+        <div style={{ display: 'flex', gap: 10, marginTop: 22, flexWrap: 'wrap' }}>
+          {/* Save appears from the first real change — see the note above. */}
+          {dirty && (
+            <button className="btn btn-primary" onClick={save} disabled={saving}>
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+          )}
+          <button className="btn btn-ghost" onClick={cancel} disabled={saving}>Cancel</button>
+        </div>
       )}
     </div>
   );
