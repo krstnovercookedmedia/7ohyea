@@ -15,7 +15,7 @@ import type { User } from '@supabase/supabase-js';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 
-type AccountTab = 'orders' | 'saved' | 'profile' | 'security' | 'addresses';
+type AccountTab = 'orders' | 'saved' | 'profile';
 
 interface Order {
   id: string;
@@ -205,6 +205,7 @@ const LEDGER_LABEL: Record<string, string> = {
 function LoyaltyCard() {
   const [data, setData] = useState<LoyaltyData | null>(null);
   const [copied, setCopied] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -301,11 +302,32 @@ function LoyaltyCard() {
         </div>
       )}
 
-      {/* Recent history */}
+      {/* Recent history — collapsed by default. The balance and how to earn it
+          are what people come for; the ledger is for checking a specific entry,
+          which is a rarer visit. Left open it pushed the sections below it off
+          the first screen on a phone. */}
       {(data.history?.length ?? 0) > 0 && (
         <div className="card" style={{ padding: '8px 24px 12px', border: '1px solid var(--line)', borderTop: 'none', borderRadius: '0 0 var(--r-lg) var(--r-lg)', boxShadow: 'none' }}>
-          {data.history!.map((h, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderTop: i ? '1px solid var(--line-2)' : 'none', fontSize: 13 }}>
+          <button
+            onClick={() => setHistoryOpen(o => !o)}
+            aria-expanded={historyOpen}
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+              width: '100%', padding: '10px 0', background: 'none', border: 'none', cursor: 'pointer',
+              fontSize: 13, fontWeight: 600, color: 'var(--ink-2)',
+            }}
+          >
+            <span>Points history <span style={{ color: 'var(--ink-4)', fontWeight: 500 }}>({data.history!.length})</span></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+              style={{ color: 'var(--ink-4)', transform: historyOpen ? 'rotate(180deg)' : undefined, transition: 'transform .18s' }}>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+          {historyOpen && data.history!.map((h, i) => (
+            /* Every row gets a separator now, including the first: there is a
+               toggle above it to divide from. */
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--line-2)', fontSize: 13 }}>
               <span style={{ color: 'var(--ink-2)' }}>{LEDGER_LABEL[h.type] || h.type}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>{new Date(h.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span>
@@ -606,35 +628,6 @@ export default function AccountPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<AccountTab>('orders');
-  /**
-   * Mobile only: 'menu' shows the section list, 'section' shows the chosen one.
-   *
-   * Deliberately a separate flag rather than making `tab` nullable. Desktop shows
-   * the tab strip and a section side by side and has no menu state at all — CSS
-   * hides the menu there outright — so a null `tab` would mean "nothing selected"
-   * on a layout where something always is.
-   */
-  const [mobileView, setMobileView] = useState<'menu' | 'section'>('menu');
-  /** Counts for the menu rows, so navigation carries information. */
-  const [orderSummary, setOrderSummary] = useState<{ count: number; last: string | null } | null>(null);
-  // Read here rather than inside the menu: hooks cannot run after this component's
-  // early `return null`, and the menu is rendered below it.
-  const savedCount = useFavorites(s => s.ids).length;
-
-  // Just enough for the Orders row's subtitle: an exact count plus the newest
-  // date, one row transferred. OrdersSection fetches the orders themselves when
-  // the section is actually opened.
-  useEffect(() => {
-    if (!user?.email) return;
-    supabase.from('orders')
-      .select('created_at', { count: 'exact' })
-      .eq('email', user.email)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .then(({ data, count }) => {
-        setOrderSummary({ count: count ?? 0, last: data?.[0]?.created_at ?? null });
-      });
-  }, [user?.email]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -665,38 +658,16 @@ export default function AccountPage() {
 
   if (!user) return null;
 
+  // Three tabs, not five. Password and addresses are account settings that live
+  // under Profile — which is also what makes the plain strip fit a phone without
+  // scrolling, a grid, or a drill-down menu. Fewer destinations beat a cleverer
+  // way of showing too many.
   const TABS: { id: AccountTab; label: string }[] = [
-    { id: 'orders',    label: 'Orders' },
-    { id: 'saved',     label: 'Saved' },
-    { id: 'profile',   label: 'Profile' },
-    { id: 'security',  label: 'Password' },
-    { id: 'addresses', label: 'Addresses' },
+    { id: 'orders',  label: 'Orders' },
+    { id: 'saved',   label: 'Saved' },
+    { id: 'profile', label: 'Profile' },
   ];
 
-  // What each menu row says underneath its name. A row that only repeats its own
-  // label is a signpost; one carrying a real number answers the question the
-  // customer opened the page with, often without them having to tap at all.
-  // Undefined = no subtitle, and the row still reads fine (see Password).
-  const addressCount = (user.user_metadata?.addresses as SavedAddress[] | undefined)?.length ?? 0;
-  const summaryFor = (id: AccountTab): string | undefined => {
-    switch (id) {
-      case 'orders':
-        if (!orderSummary) return undefined;   // still loading — say nothing rather than "0"
-        if (!orderSummary.count) return 'No orders yet';
-        return `${orderSummary.count} order${orderSummary.count === 1 ? '' : 's'}`
-          + (orderSummary.last ? ` · last ${new Date(orderSummary.last).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}` : '');
-      case 'saved':
-        return savedCount === 0 ? 'Nothing saved yet' : `${savedCount} product${savedCount === 1 ? '' : 's'}`;
-      case 'profile':
-        return (user.user_metadata?.full_name as string | undefined) || user.email;
-      case 'addresses':
-        return addressCount === 0 ? 'None saved' : `${addressCount} saved`;
-      default:
-        return undefined;
-    }
-  };
-
-  const openSection = (id: AccountTab) => { setTab(id); setMobileView('section'); };
 
   return (
     <ErrorBoundary>
@@ -733,51 +704,25 @@ export default function AccountPage() {
           ))}
         </nav>
 
-        {/* Phone: a menu of sections, each with what's in it. Rendered only in
-            menu view; CSS hides it entirely above 640px, where the strip above
-            is the navigation and a section is always on screen. */}
-        {mobileView === 'menu' && (
-          <nav className="acct-menu" aria-label="Account sections">
-            {TABS.map(t => {
-              const sub = summaryFor(t.id);
-              return (
-                <button key={t.id} className="acct-menu-row" onClick={() => openSection(t.id)}>
-                  <span className="acct-menu-text">
-                    <span className="acct-menu-label">{t.label}</span>
-                    {sub && <span className="acct-menu-sub">{sub}</span>}
-                  </span>
-                  <svg className="acct-menu-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M9 18l6-6-6-6" />
-                  </svg>
-                </button>
-              );
-            })}
-          </nav>
+        {/* Content */}
+        {tab === 'orders' && <OrdersSection user={user} />}
+        {tab === 'saved'  && <SavedSection />}
+        {tab === 'profile' && (
+          /* Profile, password and addresses are one page: they're all "your
+             account details", and splitting them across three tabs was what
+             pushed the strip past the width of a phone. Each keeps its own
+             heading, so the page reads as three labelled blocks rather than one
+             long form. */
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 40 }}>
+            <ProfileSection user={user} onUpdate={setUser} />
+            <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 36 }}>
+              <SecuritySection />
+            </div>
+            <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 36 }}>
+              <AddressesSection user={user} onUpdate={setUser} />
+            </div>
+          </div>
         )}
-
-        {/* Phone: the way back out of a section. Hidden above 640px, where there
-            is nothing to go back to. */}
-        {mobileView === 'section' && (
-          <button className="acct-back" onClick={() => setMobileView('menu')}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-            All sections
-          </button>
-        )}
-
-        {/* Content. Always rendered — on a phone it is hidden by CSS while the
-            menu is up, so the section keeps its state instead of remounting and
-            refetching every time someone goes back and forth. */}
-        <div className={mobileView === 'menu' ? 'acct-panel acct-panel-menu' : 'acct-panel'}>
-          {tab === 'orders'    && <OrdersSection user={user} />}
-          {tab === 'saved'     && <SavedSection />}
-          {tab === 'profile'   && <ProfileSection user={user} onUpdate={setUser} />}
-          {tab === 'security'  && <SecuritySection />}
-          {tab === 'addresses' && <AddressesSection user={user} onUpdate={setUser} />}
-        </div>
       </div>
     </ErrorBoundary>
   );

@@ -1465,32 +1465,21 @@ overlapping problems, all of them "two things that look like the same decision":
   action, and at button weight it read as a step in the flow.
 - `manualOpen` resets in `openFulfill`, or it stays open for the next order.
 
-## Account sections on mobile
-- `/account`'s five sections were an underline strip with `overflow-x: auto`.
-  They don't fit on a phone, so the row scrolled sideways and **Addresses sat
-  off-screen with nothing indicating it was there** — a scroller whose end you
-  can't see hides its own contents.
-- Below 640px it's a **drill-down menu**: full-width rows, each stating what's in
-  the section, then the section itself with an "All sections" link back.
-  **The subtitles are the point** — "3 orders · last Aug 15", "2 products",
-  "2 saved" answer what most people opened the page to ask, often with no tap at
-  all. A row that only repeats its own label is a signpost; one carrying a number
-  is an answer. Password has no subtitle and reads fine without one.
-- Orders' count comes from a **separate one-row query** in the page
-  (`select('created_at', { count: 'exact' }).limit(1)`), not from `OrdersSection`,
-  which fetches the orders themselves only when the section is opened. While it's
-  still loading the row says **nothing** rather than "0 orders" — a confident
-  wrong number is worse than a blank.
-- `mobileView` is a **separate flag, not a nullable `tab`.** Desktop shows the
-  strip and a section side by side and has no menu state at all, so a null `tab`
-  would mean "nothing selected" on a layout where something always is.
-- **The section stays mounted while the menu is up** (hidden by CSS, not
-  unmounted), so going back and forth doesn't remount it and refetch.
-- ⚠️ **Moved from inline styles to classes, and that's required, not tidying.**
-  A media query cannot override an inline style, so the mobile layout is only
-  expressible in CSS. Same reason the checkout buy row needed `.buy-row`.
-- Desktop keeps the underline strip unchanged; `.acct-menu` and `.acct-back` are
-  `display: none` outside the breakpoint.
+## Account sections
+- **Three tabs: Orders · Saved · Profile.** Password and addresses live *inside*
+  Profile — they're all "your account details", and each keeps its own heading so
+  the page reads as three labelled blocks rather than one long form.
+- 🔴 **This is the fix that made the mobile layout a non-problem.** Five tabs
+  didn't fit across a phone, and that constraint was worked around three times in
+  one day: a sideways scroller (which hid Addresses off-screen entirely), then a
+  two-column pill grid, then a drill-down menu. Merging two settings tabs into
+  Profile removed the constraint instead, and the plain underline strip now fits
+  at 360px with room to spare. **Fewer destinations beat a cleverer way of
+  showing too many** — reach for that first if a fourth tab is ever proposed.
+- **The loyalty points history is collapsed by default**, behind a
+  "Points history (N)" toggle. The balance and how to earn it are what people
+  come for; the ledger is for checking one specific entry, a rarer visit. Left
+  open it pushed the tabs and everything below off the first screen.
 
 ## Admin table rows on mobile (a trap worth knowing)
 - Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:
