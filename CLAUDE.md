@@ -1467,8 +1467,24 @@ overlapping problems, all of them "two things that look like the same decision":
 
 ## Account sections
 - **Three tabs: Orders · Saved · Profile.** Password and addresses live *inside*
-  Profile — they're all "your account details", and each keeps its own heading so
-  the page reads as three labelled blocks rather than one long form.
+  Profile — they're all "your account details".
+- **Name, email and password are ONE form with ONE Save**
+  (`AccountDetailsSection`). They were two sections with a button each, which
+  asked the customer to notice that changing their name and changing their
+  password were separate errands. Addresses stay separate because they save
+  themselves as you add or remove one.
+- **The Save button is absent until something changes — not disabled.** A
+  permanently visible Save on an untouched form is a control that does nothing,
+  and a disabled one invites a tap that gives no feedback. It appears on the
+  first edit and leaves once saved.
+  `baseName`/`baseEmail` track what's stored rather than reading `user`: an email
+  change doesn't land on `user` until the customer confirms it from their inbox,
+  so comparing against `user.email` would leave Save on screen indefinitely.
+- 🔴 **Password validation runs before ANY write, and the order is the point.**
+  Length, match and the HaveIBeenPwned check all happen first, so a rejected
+  password means *nothing* was saved. Profile-first would tell the customer the
+  save failed while their name had already changed. Verified: a name edit plus a
+  short password makes zero auth calls.
 - 🔴 **This is the fix that made the mobile layout a non-problem.** Five tabs
   didn't fit across a phone, and that constraint was worked around three times in
   one day: a sideways scroller (which hid Addresses off-screen entirely), then a

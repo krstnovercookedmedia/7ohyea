@@ -356,26 +356,90 @@ function LoyaltyCard() {
   );
 }
 
-function ProfileSection({ user, onUpdate }: { user: User; onUpdate: (u: User) => void }) {
-  const [name, setName] = useState(user.user_metadata?.full_name || '');
-  const [email, setEmail] = useState(user.email || '');
+/**
+ * Name, email and password — one form, one Save button.
+ *
+ * They were two sections with a button each, which asked the customer to notice
+ * that changing their name and changing their password were separate errands.
+ * They aren't; they're both "my account details".
+ *
+ * ## The button is absent until there is something to save
+ *
+ * Not disabled — absent. A permanently visible Save on an untouched form is a
+ * control that does nothing, and a disabled one invites a tap that gives no
+ * feedback. It appears the moment any field differs from what's stored, and
+ * leaves again once the change is saved.
+ *
+ * ## Password is validated before anything is written
+ *
+ * Order matters here. If the profile update ran first and the password was then
+ * rejected — too short, mismatched, or found in a breach — the customer would be
+ * told the save failed while their name had in fact already changed. Everything
+ * that can be checked locally is checked first, so a failure means nothing
+ * happened at all.
+ */
+function AccountDetailsSection({ user, onUpdate }: { user: User; onUpdate: (u: User) => void }) {
+  // What's currently stored, as far as this form knows. Updated on a successful
+  // save so the button disappears afterwards — an email change in particular
+  // doesn't land on `user` until the customer confirms it from their inbox, so
+  // comparing against `user.email` would leave Save on screen indefinitely.
+  const [baseName, setBaseName] = useState(user.user_metadata?.full_name || '');
+  const [baseEmail, setBaseEmail] = useState(user.email || '');
+
+  const [name, setName] = useState(baseName);
+  const [email, setEmail] = useState(baseEmail);
+  const [newPw, setNewPw] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  const save = async () => {
-    setSaving(true); setMsg(''); setErr('');
-    const updates: { data?: object; email?: string } = {};
-    if (name.trim() !== (user.user_metadata?.full_name || '')) updates.data = { full_name: name.trim() };
-    if (email.trim() !== user.email) updates.email = email.trim();
-    if (!Object.keys(updates).length) { setMsg('No changes.'); setSaving(false); return; }
+  const nameChanged = name.trim() !== baseName;
+  const emailChanged = email.trim() !== baseEmail;
+  const wantsPassword = newPw.length > 0 || confirm.length > 0;
+  const dirty = nameChanged || emailChanged || wantsPassword;
 
-    const { data, error } = await supabase.auth.updateUser(updates);
-    if (error) { setErr(error.message); }
-    else {
-      if (updates.email) setMsg('Confirmation email sent to your new address.');
-      else { setMsg('Profile saved.'); if (data.user) onUpdate(data.user); }
+  const save = async () => {
+    setErr(''); setMsg('');
+
+    // Everything checkable without a network call, before any write.
+    if (wantsPassword) {
+      if (newPw.length < MIN_PASSWORD) { setErr(`Password must be at least ${MIN_PASSWORD} characters.`); return; }
+      if (newPw !== confirm) { setErr("Passwords don't match."); return; }
     }
+
+    setSaving(true);
+
+    if (wantsPassword) {
+      // Checked against HaveIBeenPwned before anything is written, for the same
+      // reason as above. Fails open on a timeout — see src/lib/password.ts.
+      const leaked = await leakedPasswordError(newPw);
+      if (leaked) { setErr(leaked); setSaving(false); return; }
+    }
+
+    const done: string[] = [];
+
+    if (nameChanged || emailChanged) {
+      const updates: { data?: object; email?: string } = {};
+      if (nameChanged) updates.data = { full_name: name.trim() };
+      if (emailChanged) updates.email = email.trim();
+      const { data, error } = await supabase.auth.updateUser(updates);
+      if (error) { setErr(error.message); setSaving(false); return; }
+      if (nameChanged) { setBaseName(name.trim()); done.push('Profile saved.'); }
+      if (emailChanged) { setBaseEmail(email.trim()); done.push('Confirmation email sent to your new address.'); }
+      if (data.user) onUpdate(data.user);
+    }
+
+    if (wantsPassword) {
+      const { error } = await supabase.auth.updateUser({ password: newPw });
+      // Reported plainly rather than rolled back: the profile change above is
+      // already saved and is not wrong, so undoing it would be the surprise.
+      if (error) { setErr(`Password not changed: ${error.message}`); setSaving(false); return; }
+      setNewPw(''); setConfirm('');
+      done.push('Password updated.');
+    }
+
+    setMsg(done.join(' '));
     setSaving(false);
   };
 
@@ -394,39 +458,10 @@ function ProfileSection({ user, onUpdate }: { user: User; onUpdate: (u: User) =>
             style={inputStyle} />
           <span style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 4, display: 'block' }}>Changing email sends a confirmation to your new address.</span>
         </label>
-        {msg && <p style={{ fontSize: 13, color: 'var(--forest)', margin: 0 }}>{msg}</p>}
-        {err && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>{err}</p>}
-        <button className="btn btn-primary" onClick={save} disabled={saving} style={{ alignSelf: 'flex-start' }}>
-          {saving ? 'Saving…' : 'Save changes'}
-        </button>
       </div>
-    </div>
-  );
-}
 
-function SecuritySection() {
-  const [newPw, setNewPw] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
-
-  const changePassword = async () => {
-    setErr(''); setMsg('');
-    if (newPw.length < MIN_PASSWORD) { setErr(`Password must be at least ${MIN_PASSWORD} characters.`); return; }
-    if (newPw !== confirm) { setErr("Passwords don't match."); return; }
-    setSaving(true);
-    const leaked = await leakedPasswordError(newPw);
-    if (leaked) { setErr(leaked); setSaving(false); return; }
-    const { error } = await supabase.auth.updateUser({ password: newPw });
-    if (error) { setErr(error.message); }
-    else { setMsg('Password updated successfully.'); setNewPw(''); setConfirm(''); }
-    setSaving(false);
-  };
-
-  return (
-    <div style={{ maxWidth: 480 }}>
-      <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 24 }}>Password</h2>
+      <h2 style={{ fontSize: 18, fontWeight: 700, margin: '36px 0 8px' }}>Password</h2>
+      <p style={{ fontSize: 12.5, color: 'var(--ink-4)', marginBottom: 18 }}>Leave blank to keep your current password.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <label>
           <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>New password</span>
@@ -436,15 +471,20 @@ function SecuritySection() {
         <label>
           <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Confirm new password</span>
           <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Repeat password"
-            onKeyDown={e => e.key === 'Enter' && changePassword()}
+            onKeyDown={e => e.key === 'Enter' && dirty && save()}
             style={inputStyle} />
         </label>
-        {msg && <p style={{ fontSize: 13, color: 'var(--forest)', margin: 0 }}>{msg}</p>}
-        {err && <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>{err}</p>}
-        <button className="btn btn-primary" onClick={changePassword} disabled={saving} style={{ alignSelf: 'flex-start' }}>
-          {saving ? 'Updating…' : 'Update password'}
-        </button>
       </div>
+
+      {msg && <p style={{ fontSize: 13, color: 'var(--forest)', margin: '18px 0 0' }}>{msg}</p>}
+      {err && <p style={{ fontSize: 13, color: 'var(--warn)', margin: '18px 0 0' }} role="alert">{err}</p>}
+
+      {/* Absent, not disabled — see the note at the top of this component. */}
+      {dirty && (
+        <button className="btn btn-primary" onClick={save} disabled={saving} style={{ alignSelf: 'flex-start', marginTop: 22 }}>
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
+      )}
     </div>
   );
 }
@@ -719,14 +759,11 @@ export default function AccountPage() {
         {tab === 'profile' && (
           /* Profile, password and addresses are one page: they're all "your
              account details", and splitting them across three tabs was what
-             pushed the strip past the width of a phone. Each keeps its own
-             heading, so the page reads as three labelled blocks rather than one
-             long form. */
+             pushed the strip past the width of a phone. Name, email and password
+             share a single form and a single Save; addresses stay separate
+             because they save themselves as you add or remove one. */
           <div style={{ display: 'flex', flexDirection: 'column', gap: 40 }}>
-            <ProfileSection user={user} onUpdate={setUser} />
-            <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 36 }}>
-              <SecuritySection />
-            </div>
+            <AccountDetailsSection user={user} onUpdate={setUser} />
             <div style={{ borderTop: '1px solid var(--line-2)', paddingTop: 36 }}>
               <AddressesSection user={user} onUpdate={setUser} />
             </div>
