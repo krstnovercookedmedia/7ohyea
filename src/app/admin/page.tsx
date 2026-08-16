@@ -3,6 +3,7 @@
 import { Fragment, useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
+import Lightbox from '@/components/Lightbox';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
@@ -114,6 +115,13 @@ function GalleryField({
   // wait their turn, so picking four images asks about each in order rather than
   // stacking four dialogs.
   const [queue, setQueue] = useState<File[]>([]);
+  // Which tile is being dragged, and which one it is currently over. `over` is
+  // what draws the drop line — without it there is no way to tell where the
+  // image will land until you let go.
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  // Index of the image open in the viewer, or null.
+  const [viewing, setViewing] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const helpId = useId();
 
@@ -155,6 +163,14 @@ function GalleryField({
     [nextVal[i], nextVal[j]] = [nextVal[j], nextVal[i]];
     onChange(nextVal);
   };
+  /** Move `from` to sit at `to`, shifting the rest — what a drop should do. */
+  const moveTo = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= value.length || to >= value.length) return;
+    const nextVal = [...value];
+    const [moved] = nextVal.splice(from, 1);
+    nextVal.splice(to, 0, moved);
+    onChange(nextVal);
+  };
 
   const chip: React.CSSProperties = {
     position: 'absolute', width: 20, height: 20, borderRadius: 99,
@@ -182,14 +198,42 @@ function GalleryField({
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         {value.map((src, i) => (
-          <span key={`${src}-${i}`} style={{ display: 'inline-block' }}>
+          <span
+            key={`${src}-${i}`}
+            draggable
+            onDragStart={e => { setDragFrom(i); e.dataTransfer.effectAllowed = 'move'; }}
+            onDragEnter={() => setDragOver(i)}
+            // preventDefault is what makes an element a valid drop target at
+            // all; without it the browser refuses the drop and the tile springs
+            // back with nothing changed.
+            onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+            onDrop={e => { e.preventDefault(); if (dragFrom !== null) moveTo(dragFrom, i); setDragFrom(null); setDragOver(null); }}
+            onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
+            style={{
+              display: 'inline-block', cursor: 'grab',
+              opacity: dragFrom === i ? 0.4 : 1,
+              // A line on the edge the image would land against, rather than a
+              // box around the tile — a box says "swap with this", and a drop
+              // shifts the row instead.
+              boxShadow: dragOver === i && dragFrom !== null && dragFrom !== i
+                ? (dragFrom < i ? '3px 0 0 -1px var(--forest)' : '-3px 0 0 -1px var(--forest)')
+                : 'none',
+            }}
+          >
             <span style={{ position: 'relative', display: 'block' }}>
               {/* Plain <img>, not next/image: the value can be pasted, and
                   next/image throws for a host missing from remotePatterns —
                   which would take the whole editor down over a typo. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" width={72} height={72}
-                style={{ width: 72, height: 72, objectFit: 'contain', background: 'var(--paper)', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)', display: 'block' }} />
+              {/* A button, so the image can be opened full size — the thumbnail
+                  is 72px and a lab certificate is unreadable at that size, which
+                  makes "is this the right page?" unanswerable from here. */}
+              <button type="button" onClick={() => setViewing(i)}
+                aria-label={`View image ${i + 1} full size`} title="View full size"
+                style={{ padding: 0, border: 0, background: 'none', display: 'block', cursor: 'zoom-in' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" width={72} height={72} draggable={false}
+                  style={{ width: 72, height: 72, objectFit: 'contain', background: 'var(--paper)', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)', display: 'block' }} />
+              </button>
               <button type="button" aria-label={`Remove image ${i + 1}`} onClick={() => removeAt(i)}
                 style={{ ...chip, top: -6, right: -6 }}>×</button>
             </span>
@@ -205,10 +249,20 @@ function GalleryField({
         ))}
 
         <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
-          onClick={() => inputRef.current?.click()} style={{ height: 72 }}>
+          onClick={() => inputRef.current?.click()}>
           {busy ? 'Uploading…' : '+ Add images'}
         </button>
       </div>
+
+      {viewing !== null && value[viewing] && (
+        <Lightbox
+          images={value}
+          index={viewing}
+          alt="Product image"
+          onIndex={setViewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
 
       <input
         ref={inputRef}
@@ -227,7 +281,7 @@ function GalleryField({
         }}
       />
       <div id={helpId} role={err ? 'alert' : undefined} style={{ fontSize: 11.5, color: err ? 'var(--warn)' : 'var(--ink-3)', marginTop: 6, lineHeight: 1.4 }}>
-        {err || 'Crop each one or keep it whole — a certificate should stay whole. Use ‹ › to reorder; customers can tap any image to open it full size.'}
+        {err || 'Drag a tile to reorder, or use ‹ ›. Tap an image to see it full size. Crop each one or keep it whole — a certificate should stay whole.'}
       </div>
     </div>
   );
@@ -302,7 +356,7 @@ function PackPriceField({
         <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr 90px 80px', gap: 8, alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Tablets</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Price</span>
-          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Was (optional)</span>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Strikethrough price</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Per tablet</span>
           <span />
           {qtys.map(q => {
@@ -316,7 +370,7 @@ function PackPriceField({
                   aria-label={`Price for ${q}`} onChange={e => setCell(q, 'price', e.target.value)} style={cell} />
                 <input type="number" step="0.01" min={0}
                   value={Number.isFinite((compareAt || {})[String(q)]) ? String((compareAt || {})[String(q)]) : ''}
-                  aria-label={`Was price for ${q}`} onChange={e => setCell(q, 'was', e.target.value)} style={cell} />
+                  aria-label={`Strikethrough price for ${q}`} onChange={e => setCell(q, 'was', e.target.value)} style={cell} />
                 <span style={{ fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--ink-3)' }}>
                   {Number.isFinite(per) ? `$${per.toFixed(2)}` : '—'}
                 </span>
@@ -358,6 +412,9 @@ function ImageField({
   // photo with the subject small in frame arrives with no resolution left to crop
   // with. Framing has to happen before the bytes leave the browser.
   const [pending, setPending] = useState<File | null>(null);
+  // Whether the preview is open full size. The thumbnail is 56px, which is
+  // enough to see that *an* image is set and not enough to see which.
+  const [viewing, setViewing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // The other fields wrap their single input in a <label>. This one holds three
   // controls, so it must NOT — a label names exactly one control, and wrapping
@@ -411,9 +468,18 @@ function ImageField({
               value, and next/image throws at runtime for any host missing from
               remotePatterns — which would take the whole editor down over a typo.
               It's a 56px admin-only preview, so there's nothing to optimise. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {value ? <img src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : null}
+          {value ? (
+            <button type="button" onClick={() => setViewing(true)}
+              aria-label={`View the ${label.toLowerCase()} full size`} title="View full size"
+              style={{ padding: 0, border: 0, background: 'none', display: 'block', width: '100%', height: '100%', cursor: 'zoom-in' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={value} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </button>
+          ) : null}
         </div>
+        {viewing && value && (
+          <Lightbox images={[value]} index={0} alt={label} onIndex={() => {}} onClose={() => setViewing(false)} />
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
