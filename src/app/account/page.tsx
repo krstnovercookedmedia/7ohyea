@@ -606,6 +606,35 @@ export default function AccountPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<AccountTab>('orders');
+  /**
+   * Mobile only: 'menu' shows the section list, 'section' shows the chosen one.
+   *
+   * Deliberately a separate flag rather than making `tab` nullable. Desktop shows
+   * the tab strip and a section side by side and has no menu state at all — CSS
+   * hides the menu there outright — so a null `tab` would mean "nothing selected"
+   * on a layout where something always is.
+   */
+  const [mobileView, setMobileView] = useState<'menu' | 'section'>('menu');
+  /** Counts for the menu rows, so navigation carries information. */
+  const [orderSummary, setOrderSummary] = useState<{ count: number; last: string | null } | null>(null);
+  // Read here rather than inside the menu: hooks cannot run after this component's
+  // early `return null`, and the menu is rendered below it.
+  const savedCount = useFavorites(s => s.ids).length;
+
+  // Just enough for the Orders row's subtitle: an exact count plus the newest
+  // date, one row transferred. OrdersSection fetches the orders themselves when
+  // the section is actually opened.
+  useEffect(() => {
+    if (!user?.email) return;
+    supabase.from('orders')
+      .select('created_at', { count: 'exact' })
+      .eq('email', user.email)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .then(({ data, count }) => {
+        setOrderSummary({ count: count ?? 0, last: data?.[0]?.created_at ?? null });
+      });
+  }, [user?.email]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -644,6 +673,31 @@ export default function AccountPage() {
     { id: 'addresses', label: 'Addresses' },
   ];
 
+  // What each menu row says underneath its name. A row that only repeats its own
+  // label is a signpost; one carrying a real number answers the question the
+  // customer opened the page with, often without them having to tap at all.
+  // Undefined = no subtitle, and the row still reads fine (see Password).
+  const addressCount = (user.user_metadata?.addresses as SavedAddress[] | undefined)?.length ?? 0;
+  const summaryFor = (id: AccountTab): string | undefined => {
+    switch (id) {
+      case 'orders':
+        if (!orderSummary) return undefined;   // still loading — say nothing rather than "0"
+        if (!orderSummary.count) return 'No orders yet';
+        return `${orderSummary.count} order${orderSummary.count === 1 ? '' : 's'}`
+          + (orderSummary.last ? ` · last ${new Date(orderSummary.last).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}` : '');
+      case 'saved':
+        return savedCount === 0 ? 'Nothing saved yet' : `${savedCount} product${savedCount === 1 ? '' : 's'}`;
+      case 'profile':
+        return (user.user_metadata?.full_name as string | undefined) || user.email;
+      case 'addresses':
+        return addressCount === 0 ? 'None saved' : `${addressCount} saved`;
+      default:
+        return undefined;
+    }
+  };
+
+  const openSection = (id: AccountTab) => { setTab(id); setMobileView('section'); };
+
   return (
     <ErrorBoundary>
       <div className="wrap" style={{ padding: '48px 32px 80px' }}>
@@ -679,12 +733,51 @@ export default function AccountPage() {
           ))}
         </nav>
 
-        {/* Content */}
-        {tab === 'orders'    && <OrdersSection user={user} />}
-        {tab === 'saved'     && <SavedSection />}
-        {tab === 'profile'   && <ProfileSection user={user} onUpdate={setUser} />}
-        {tab === 'security'  && <SecuritySection />}
-        {tab === 'addresses' && <AddressesSection user={user} onUpdate={setUser} />}
+        {/* Phone: a menu of sections, each with what's in it. Rendered only in
+            menu view; CSS hides it entirely above 640px, where the strip above
+            is the navigation and a section is always on screen. */}
+        {mobileView === 'menu' && (
+          <nav className="acct-menu" aria-label="Account sections">
+            {TABS.map(t => {
+              const sub = summaryFor(t.id);
+              return (
+                <button key={t.id} className="acct-menu-row" onClick={() => openSection(t.id)}>
+                  <span className="acct-menu-text">
+                    <span className="acct-menu-label">{t.label}</span>
+                    {sub && <span className="acct-menu-sub">{sub}</span>}
+                  </span>
+                  <svg className="acct-menu-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M9 18l6-6-6-6" />
+                  </svg>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* Phone: the way back out of a section. Hidden above 640px, where there
+            is nothing to go back to. */}
+        {mobileView === 'section' && (
+          <button className="acct-back" onClick={() => setMobileView('menu')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            All sections
+          </button>
+        )}
+
+        {/* Content. Always rendered — on a phone it is hidden by CSS while the
+            menu is up, so the section keeps its state instead of remounting and
+            refetching every time someone goes back and forth. */}
+        <div className={mobileView === 'menu' ? 'acct-panel acct-panel-menu' : 'acct-panel'}>
+          {tab === 'orders'    && <OrdersSection user={user} />}
+          {tab === 'saved'     && <SavedSection />}
+          {tab === 'profile'   && <ProfileSection user={user} onUpdate={setUser} />}
+          {tab === 'security'  && <SecuritySection />}
+          {tab === 'addresses' && <AddressesSection user={user} onUpdate={setUser} />}
+        </div>
       </div>
     </ErrorBoundary>
   );

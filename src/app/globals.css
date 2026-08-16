@@ -1313,6 +1313,73 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
   .acct-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
+/* ── Account: mobile section menu ──
+   Above 640px the underline strip is the navigation and a section is always on
+   screen, so the menu and the back link do not exist at all. Below it, the page
+   is a drill-down: a list of sections, each stating what is in it, and a way
+   back. Each row's subtitle is real data — "3 orders · last Aug 15" answers the
+   question most people opened the page to ask, often without a tap. */
+.acct-menu, .acct-back { display: none; }
+
+@media (max-width: 640px) {
+  /* The strip is replaced, not restyled. */
+  .acct-tabs { display: none; }
+
+  .acct-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .acct-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color .15s, background .15s;
+  }
+  .acct-menu-row:active { background: var(--paper-2); }
+  .acct-menu-row:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+
+  /* minWidth 0 so a long subtitle (an email address) truncates instead of
+     pushing the chevron off the right edge. */
+  .acct-menu-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+
+  .acct-menu-label { font-size: 15.5px; font-weight: 700; color: var(--ink); }
+  .acct-menu-sub {
+    font-size: 12.5px; color: var(--ink-3);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .acct-menu-chevron { color: var(--ink-4); flex: 0 0 auto; }
+
+  .acct-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    padding: 4px 0;
+    margin-bottom: 16px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--forest);
+    cursor: pointer;
+  }
+  .acct-back:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; border-radius: 4px; }
+
+  /* The section stays mounted while the menu is up, so going back and forth
+     doesn't remount it and refetch. */
+  .acct-panel-menu { display: none; }
+}
+
 /* Interactive rating stars. Real buttons, because the previous version put
    onClick on bare <svg> elements: they took no focus and answered no key, so the
    review form's required rating could not be set without a mouse. */
