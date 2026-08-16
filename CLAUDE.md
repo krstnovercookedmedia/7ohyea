@@ -725,6 +725,28 @@ from it at 900 dpi and cut to transparency.
   a narrower track overflows instead of wrapping. Verified at 390×844 — 9 tiles,
   3 rows, nothing clipped.
 
+## Mobile menu sheet (what it may and may not list)
+- The sheet Header renders for the tab bar's **Menu** button lists `SHEET_LINKS`
+  from `src/lib/nav.ts` — `NAV_LINKS + MORE_LINKS` **minus everything the tab bar
+  already carries** (`BOTTOM_NAV_HREFS`: `/shop`, `/cart`, `/account`).
+- It used to list all of them plus "My account" and "Cart" buttons, so four rows
+  led somewhere already one tap away in the bar the sheet opens from — pushing
+  the pages reachable *only* from this menu (Wholesale, Shipping, Terms…) down
+  the list. The desktop header still renders both lists whole; it has no tab bar,
+  so nothing there is a duplicate. **Shop must stay in `NAV_LINKS`** — the filter
+  is applied at the sheet, not at the source.
+- **Enforced by `src/lib/nav.test.ts`**, which parses `BottomNav.tsx` and fails if
+  its `.bn-tab` hrefs don't match `BOTTOM_NAV_HREFS` exactly. Without that, moving
+  or adding a tab leaves the sheet either repeating it or hiding a page nothing
+  else on a phone links to — and both look fine on screen. The test strips
+  comments first (BottomNav's own prose mentions `/shop`) and asserts it found at
+  least three tabs, so a markup refactor can't make it pass by matching nothing.
+- Sign in / Create account stay for **signed-out** visitors only: the Account tab
+  lands them on sign-in, which isn't the same as offering to register. Gated on
+  an `authReady` flag, not on `userEmail` alone — `userEmail` starts `null`, which
+  is also what signed-out looks like, so the old code offered "Create account" to
+  someone already signed in for as long as the session lookup took.
+
 ## Saved products (favourites)
 - `src/lib/favorites.ts`, a persisted zustand store of **product ids only**.
   Device-local for guests by choice (2026-08-14): favouriting must work for a

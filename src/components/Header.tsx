@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
-import { NAV_LINKS, MORE_LINKS } from '@/lib/nav';
+import { NAV_LINKS, MORE_LINKS, SHEET_LINKS } from '@/lib/nav';
 import { useUi } from '@/lib/ui';
 
 export default function Header() {
@@ -18,13 +18,18 @@ export default function Header() {
   const setNavOpen = useUi(s => s.setNavOpen);
   const [moreOpen, setMoreOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  // Whether the session lookup has answered yet. `userEmail` alone can't say:
+  // it starts null, which is also what "signed out" looks like, so the menu
+  // would offer "Create account" to someone already signed in for as long as the
+  // lookup takes. Nothing auth-dependent renders until this is true.
+  const [authReady, setAuthReady] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setMounted(true); }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => setUserEmail(session?.user?.email ?? null));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => { setUserEmail((session as { user?: { email?: string } } | null)?.user?.email ?? null); });
+    supabase.auth.getSession().then(({ data: { session } }) => { setUserEmail(session?.user?.email ?? null); setAuthReady(true); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => { setUserEmail((session as { user?: { email?: string } } | null)?.user?.email ?? null); setAuthReady(true); });
     return () => subscription.unsubscribe();
   }, []);
 
@@ -286,8 +291,12 @@ export default function Header() {
           // tappable while it is open.
           paddingBottom: 'var(--bottom-nav-h)',
         }}>
+          {/* SHEET_LINKS, not the full nav: Shop, Cart and My account are tabs
+              in the bar this sheet opens from, and repeating them here made four
+              of the rows lead somewhere already one tap away — while the pages
+              reachable ONLY from this menu sat below them. */}
           <nav style={{ padding: '24px 24px 48px' }}>
-            {[...NAV_LINKS, ...MORE_LINKS].map(({ href, label }) => (
+            {SHEET_LINKS.map(({ href, label }) => (
               <Link key={href} href={href} style={{
                 display: 'block',
                 padding: '14px 0',
@@ -300,19 +309,17 @@ export default function Header() {
                 {label}
               </Link>
             ))}
-            <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {userEmail ? (
-                <Link href="/account" className="btn btn-ghost btn-block">My account</Link>
-              ) : (
-                <>
-                  <Link href="/account/login" className="btn btn-ghost btn-block">Sign in</Link>
-                  <Link href="/account/register" className="btn btn-ghost btn-block">Create account</Link>
-                </>
-              )}
-              <Link href="/cart" className="btn btn-primary btn-block">
-                Cart {cartCount > 0 && `(${cartCount})`}
-              </Link>
-            </div>
+            {/* Signed OUT only. The Account tab reaches this account's own pages
+                once there is one to reach; with no session it lands on sign-in,
+                which is not the same as offering to create one — so registering
+                keeps a visible route. Signed in, there is nothing to add: the
+                tab goes straight to the account. */}
+            {authReady && !userEmail && (
+              <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <Link href="/account/login" className="btn btn-ghost btn-block">Sign in</Link>
+                <Link href="/account/register" className="btn btn-primary btn-block">Create account</Link>
+              </div>
+            )}
           </nav>
         </div>
       )}
