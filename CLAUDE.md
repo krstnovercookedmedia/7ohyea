@@ -747,6 +747,63 @@ from it at 900 dpi and cut to transparency.
   is also what signed-out looks like, so the old code offered "Create account" to
   someone already signed in for as long as the session lookup took.
 
+## Wix review import (done — 2026-08-16)
+All four products' reviews are imported, live, and dated correctly. **31 reviews:**
+berry-cherry-15 (11 · 4.82), blue-razz-30 (13 · 4.92), fullspectrum-mint-15
+(5 · 4.60, four imported plus one real review from Kyle. K), mojito-15 (2 · 5.00).
+Migrations: `2026_07_reviews_fullspectrum_mint.sql`, `2026_08_reviews_berry_cherry.sql`,
+`_v2.sql`, `2026_08_reviews_mojito.sql`, `2026_08_reviews_blue_razz.sql`.
+Mojito and Mint were checked for further pages; there are none.
+
+Five things bit during this, all worth knowing before importing anything else:
+
+- 🔴 **Wix omits the year for the CURRENT year** and prints it ("Jul 24, 2025")
+  for anything older, so a bare "Jul 24" is *this* year. The first two batches
+  guessed 2025 and were all a year out. What settled it: one review rendered as
+  "3 days ago" on 2026-08-15 and "4 days ago" on 2026-08-16 — both 2026-08-12.
+  A relative date anywhere on the page dates the whole scrape; find one first.
+  `2026_08_reviews_mojito.sql` carries the guarded repair for rows already
+  inserted at the wrong year (fixing a migration file does nothing to live rows).
+- 🔴 **The review list PAGINATES.** Berry Cherry looked like 6 reviews and was 11;
+  Blue Raspberry was 13. Click through every page before writing the SQL.
+- 🔴 **Filenames uploaded to `review-images` had their hyphens stripped**
+  somewhere between the chat client and Storage: `berry-cherry-15-riv-1.webp`
+  arrived as `berrycherry15riv1.webp`, so every URL 404'd while the bucket looked
+  correct and public. **Name review photos with no hyphens at all** — nothing to
+  strip. They still pass `isOwnReviewImage()` (`^[a-z0-9][a-z0-9-]*\.webp$`).
+  `2026_08_review_image_url_repair.sql` reconciles URLs against
+  `storage.objects` by hyphen-insensitive match, in either direction, leaving
+  unmatched URLs alone.
+- **Every insert needs the `where not exists` guard on `(product_id, name)`.**
+  The mint batch shipped without one and silently duplicated all four rows on a
+  second run — the SQL editor reports `INSERT 0 4` either way.
+  Names repeat legitimately *across* products (Tom, Adam Schumacher,
+  Funky Frugal Mom / Funkyfrugalmom), which the composite guard handles.
+- **Dollar-quote the text (`$rv$…$rv$`) and change nothing inside it.** These
+  mix straight and curly apostrophes, emoji, and nested double quotes. Typos are
+  the reviewers' own: the first batch was transcribed from screenshots and
+  produced ~a dozen errors that had to be caught by hand. **Ask for pasted text,
+  never a screenshot.**
+
+Verification pattern that worked: replay the migrations against a scratch
+Postgres (`initdb` in /var/tmp as a non-root user — `initdb` refuses to run as
+root) and check row counts, averages, idempotency on a second run, and that the
+stored text compares byte-identical to the source.
+
+## Reviews on the site
+- Both views page **five at a time** with `‹ Previous / Next ›` (`ReviewPager`,
+  `src/lib/reviewPaging.ts`). Two traps, both handled: the list scrolls back to
+  its top on a page change (else Next leaves you mid-page on a phone), and the
+  page number is reset by the filter/sort handlers **and** clamped at render —
+  page 3 of a list that just shrank to two items is an empty panel with working
+  arrows and no explanation.
+- `ReviewImages` **hides a photo tile whose URL fails to load**, and drops the
+  row if all of them fail. The column holds URLs and a URL can stop resolving for
+  reasons the app doesn't control; a broken-image icon on the page whose job is
+  to look trustworthy is worse than no photo.
+- Review bodies render with `white-space: pre-wrap`, so a reviewer who writes
+  paragraphs gets them.
+
 ## Saved products (favourites)
 - `src/lib/favorites.ts`, a persisted zustand store of **product ids only**.
   Device-local for guests by choice (2026-08-14): favouriting must work for a
