@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { packPrice, packTierLabel, PACK_TIERS } from './products';
+import { packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, PACK_TIERS } from './products';
+import type { Product } from './products';
+
+// A minimal product to spread over; only the pricing fields matter here.
+const BASE = {
+  id: 'x', name: 'x', sub: '', cat: 'tab7oh', strength: 's30', tone: 't1',
+  price: 0, count: '', mg: '', purity: '', form: '', rating: 0, reviews: 0,
+  blurb: '', use: '', serving: '', batch: '',
+} as Product;
 import { calcTax, taxFor } from './tax';
 import { normalizeEmail } from './coupons';
 import { defaultParcel } from './shipping';
@@ -10,25 +18,37 @@ import { MIN_PASSWORD } from './password';
 // it's wrong, it just bills the wrong number.
 
 describe('packPrice', () => {
+  // packPrice takes the product, not a bare number: the price of a 10-pack is a
+  // property of THAT product's ladder, not of its single price.
+  const noLadder = { price: 6 };
+  const nine = { price: 9 };
+
+  // The real Blue Raspberry ladder from the Wix catalogue export.
+  const razz = {
+    price: 6,
+    packPrices: { '1': 6, '3': 17, '5': 28, '10': 55, '20': 105, '30': 155, '50': 250, '100': 450 },
+  };
+
   it('charges base price for a single unit', () => {
-    expect(packPrice(6, 1)).toBe(6);
+    expect(packPrice(noLadder, 1)).toBe(6);
   });
 
-  it('multiplies by the pack size on every configured tier', () => {
-    // Pricing is a straight per-tablet multiplier (decided 2026-08-14); `off` is
-    // 0 on every tier. Asserted per tier rather than trusting the list, so
-    // reintroducing a discount can't slip through unnoticed.
+  it('uses the product ladder in preference to multiplying', () => {
+    // The whole point of the change: 10 x $6 is $60, but a 10-pack costs $55.
+    expect(packPrice(razz, 10)).toBe(55);
+    expect(packPrice(razz, 100)).toBe(450);
+    expect(packPrice(noLadder, 10)).toBe(60);
+  });
+
+  it('multiplies by the pack size when the product has no ladder', () => {
     for (const t of PACK_TIERS) {
-      expect(packPrice(6, t.qty), `${t.qty}-pack`).toBe(Math.round(6 * t.qty * (1 - t.off) * 100) / 100);
+      expect(packPrice(noLadder, t.qty), `${t.qty}-pack`).toBe(Math.round(6 * t.qty * 100) / 100);
     }
-    expect(packPrice(6, 10)).toBe(60);
-    expect(packPrice(6, 200)).toBe(1200);
+    expect(packPrice(noLadder, 200)).toBe(1200);
   });
 
   it('rounds to whole cents rather than leaving float dust', () => {
-    // A per-unit price with a fractional cent must not reach a customer as
-    // 87.14999999999999.
-    const p = packPrice(3.505, 30);
+    const p = packPrice({ price: 3.505 }, 30);
     expect(Number.isInteger(Math.round(p * 100))).toBe(true);
     expect(p).toBe(105.15);
   });
@@ -36,42 +56,92 @@ describe('packPrice', () => {
   it('charges for the quantity asked for when it is not a configured tier', () => {
     // The bug this replaces: an unknown pack fell back to PACK_TIERS[0] and was
     // priced as ONE unit, while unitsFor() still shipped qty x pack. `pack` is
-    // bounded only by the order schema (1-1000) and never checked against this
-    // list, so { qty: 1, pack: 999 } was 999 tablets for the price of one.
-    expect(packPrice(9, 999)).toBe(8991);
-    expect(packPrice(9, 60)).toBe(540);
-    expect(packPrice(9, 7)).toBe(63);
+    // bounded only by the order schema (1-1000) and never checked against the
+    // tier list, so { qty: 1, pack: 999 } was 999 tablets for the price of one.
+    expect(packPrice(nine, 999)).toBe(8991);
+    expect(packPrice(nine, 60)).toBe(540);
+    expect(packPrice(nine, 7)).toBe(63);
+    // Same rule with a ladder: 7 is not one of Blue Razz's sizes.
+    expect(packPrice(razz, 7)).toBe(42);
   });
 
-  it('never charges less than the per-unit price for the units shipped', () => {
-    // The invariant that matters: whatever pack value arrives, the customer is
-    // billed for every unit unitsFor() will reserve and ship.
-    for (const pack of [1, 2, 3, 7, 60, 99, 200, 999, 1000]) {
-      expect(packPrice(9, pack), `pack=${pack}`).toBeGreaterThanOrEqual(9 * pack - 0.01);
+  it('never charges less than the per-unit price for units NOT in the ladder', () => {
+    // A quantity the seller never priced must not be inferred from a nearby
+    // discount. 99 is not a tier, so it costs 99 x $6 and not 99/100 of $450.
+    expect(packPrice(razz, 99)).toBe(594);
+    for (const pack of [2, 7, 60, 99, 999, 1000]) {
+      expect(packPrice(razz, pack), `pack=${pack}`).toBe(6 * pack);
     }
   });
 
   it('treats a junk pack value as a single unit rather than free or NaN', () => {
-    expect(packPrice(6, 0)).toBe(6);
-    expect(packPrice(6, -5)).toBe(6);
-    expect(packPrice(6, NaN)).toBe(6);
+    expect(packPrice(noLadder, 0)).toBe(6);
+    expect(packPrice(noLadder, -5)).toBe(6);
+    expect(packPrice(noLadder, NaN)).toBe(6);
+    expect(packPrice(razz, 0)).toBe(6);
   });
 
-  it('never returns a discount above the steepest configured tier', () => {
-    const steepest = Math.max(...PACK_TIERS.map(t => t.off));
-    for (const t of PACK_TIERS) {
-      const perUnit = packPrice(10, t.qty) / t.qty;
-      expect(perUnit).toBeGreaterThanOrEqual(10 * (1 - steepest) - 0.001);
+  it('ignores a corrupt ladder rather than charging what it says', () => {
+    // The ladder is admin-editable and comes from the database, and unlike a
+    // single price there is no sane upper bound to check a discount against —
+    // so anything that is not a positive finite number is dropped, and the
+    // entry falls through to qty x price, which cannot undercharge.
+    const bad = {
+      price: 6,
+      packPrices: {
+        '10': 0, '20': -50, '30': NaN, '50': Infinity,
+        '100': 'free', '2.5': 12, '0': 99, '2000': 1,
+        '5': 28,
+      } as unknown as Record<string, number>,
+    };
+    expect(packPrice(bad, 10)).toBe(60);
+    expect(packPrice(bad, 20)).toBe(120);
+    expect(packPrice(bad, 30)).toBe(180);
+    expect(packPrice(bad, 50)).toBe(300);
+    expect(packPrice(bad, 100)).toBe(600);
+    expect(packPrice(bad, 5)).toBe(28);   // the one good entry still applies
+  });
+
+  it('survives a ladder that is not an object at all', () => {
+    for (const junk of [null, undefined, [], 'x', 5, true]) {
+      const p = { price: 6, packPrices: junk as unknown as Record<string, number> };
+      expect(packPrice(p, 10), String(junk)).toBe(60);
+      expect(productSupportsPacks({ ...BASE, ...p })).toBe(true); // still tab7oh
     }
   });
 
-  it('offers the quantities the old site did, so returning buyers find their size', () => {
-    expect(PACK_TIERS.map(t => t.qty)).toEqual([1, 3, 5, 10, 20, 30, 50, 100, 200]);
+  it('offers exactly the sizes in the ladder, and the default list without one', () => {
+    expect(packTiersFor({ ...BASE, ...razz }).map(t => t.qty)).toEqual([1, 3, 5, 10, 20, 30, 50, 100]);
+    expect(packTiersFor({ ...BASE, price: 6 }).map(t => t.qty)).toEqual([1, 3, 5, 10, 20, 30, 50, 100, 200]);
+    // Sorted numerically, not as strings — "100" must not sort before "20".
+    const jumbled = { ...BASE, price: 3, packPrices: { '200': 450, '20': 52.5, '100': 250, '3': 8.5, '1': 3 } };
+    expect(packTiersFor(jumbled).map(t => t.qty)).toEqual([1, 3, 20, 100, 200]);
+  });
+
+  it('shows a saving only when the was-price is genuinely higher', () => {
+    const withWas = { ...BASE, price: 6, packPrices: { '10': 55 }, packCompareAt: { '10': 70 } };
+    expect(packCompareAt(withWas, 10)).toBe(70);
+    expect(packSavingPct(withWas, 10)).toBe(21);
+    // Equal or lower is not a saving and must not be shown as one.
+    expect(packCompareAt({ ...withWas, packCompareAt: { '10': 55 } }, 10)).toBeUndefined();
+    expect(packCompareAt({ ...withWas, packCompareAt: { '10': 40 } }, 10)).toBeUndefined();
+    expect(packSavingPct({ ...withWas, packCompareAt: { '10': 40 } }, 10)).toBe(0);
+  });
+
+  it('falls back to compareAt x qty when the ladder has no was-price', () => {
+    const p = { ...BASE, price: 6, compareAt: 7, packPrices: { '10': 55 } };
+    expect(packCompareAt(p, 10)).toBe(70);
+    expect(packCompareAt({ ...BASE, price: 6, packPrices: { '10': 55 } }, 10)).toBeUndefined();
   });
 
   it('labels tiers, falling back for unknown quantities', () => {
     expect(packTierLabel(10)).toBe('10-pack');
     expect(packTierLabel(7)).toBe('7-pack');
+    expect(packTierLabel(1)).toBe('Single');
+  });
+
+  it('offers the quantities the old site did as the default, for returning buyers', () => {
+    expect(PACK_TIERS.map(t => t.qty)).toEqual([1, 3, 5, 10, 20, 30, 50, 100, 200]);
   });
 });
 

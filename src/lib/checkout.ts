@@ -89,7 +89,7 @@ export async function priceOrder(
   for (const { id, qty, pack = 1 } of items) {
     const p = catalog.find(x => x.id === id);
     if (!p) return { ok: false, error: `Product not found: ${id}` };
-    subtotal += packPrice(p.price, pack) * qty;
+    subtotal += packPrice(p, pack) * qty;
   }
 
   const itemCount = items.reduce((s, i) => s + (Number(i.qty) || 1), 0);

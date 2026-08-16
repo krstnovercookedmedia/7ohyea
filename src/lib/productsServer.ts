@@ -7,6 +7,7 @@
 // Falls back to the static PRODUCTS array only if the DB is unreachable or
 // genuinely empty, so a Supabase hiccup can't take the whole storefront down.
 import { createServiceClient } from './supabase';
+import { cleanPackPrices } from './products';
 import { PRODUCTS as STATIC_PRODUCTS } from './products';
 import type { Product } from './products';
 
@@ -32,6 +33,10 @@ function dbToProduct(r: Record<string, unknown>): Product {
     serving:   (r.serving as string) || 'Not for human consumption',
     img:       r.img as string | undefined,
     gallery:   (r.gallery as string[] | null) || undefined,
+    // Cleaned here as well as in packPrice: a bad ladder should never travel
+    // any further than the row it came from.
+    packPrices:   cleanPackPrices(r.pack_prices),
+    packCompareAt: cleanPackPrices(r.pack_compare_at),
     batch:     (r.batch as string) || '',
     stock:     r.stock !== undefined && r.stock !== null ? Number(r.stock) : undefined,
   };

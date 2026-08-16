@@ -47,7 +47,7 @@ export const useCart = create<CartStore>()(
       cartCount: () => get().items.reduce((s, i) => s + i.qty, 0),
       cartTotal: () => get().items.reduce((s, i) => {
         const p = get().catalog.find(x => x.id === i.id);
-        return s + (p ? packPrice(p.price, i.pack ?? 1) * i.qty : 0);
+        return s + (p ? packPrice(p, i.pack ?? 1) * i.qty : 0);
       }, 0),
     }),
     { name: '7oh-cart', partialize: (state) => ({ items: state.items }) }

@@ -8,7 +8,7 @@ import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, PACK_TIERS, packPrice, packTierLabel, productSupportsPacks } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -177,7 +177,7 @@ export default function ProductPage() {
   }, [id]);
 
   const hasPacks = productSupportsPacks(p);
-  const unitTotal = hasPacks ? packPrice(p.price, pack) : p.price;
+  const unitTotal = hasPacks ? packPrice(p, pack) : p.price;
 
   const handleAdd = () => {
     if (!inStock) return;
@@ -444,11 +444,15 @@ export default function ProductPage() {
                       is `nowrap`, so a narrower track overflows rather than
                       wrapping — invisible until the priciest product. */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(76px, 1fr))', gap: 6 }}>
-                    {PACK_TIERS.map(t => {
-                      const total = packPrice(p.price, t.qty);
+                    {packTiersFor(p).map(t => {
+                      const total = packPrice(p, t.qty);
                       const per = total / t.qty;
                       const active = pack === t.qty;
-                      const save = Math.round(t.off * 100);
+                      // From the product's own was-price, not a percentage off
+                      // the tier — the ladders differ per product, and a badge
+                      // computed from the wrong one is a false discount claim.
+                      const save = packSavingPct(p, t.qty);
+                      const wasTotal = packCompareAt(p, t.qty);
                       return (
                         <button key={t.qty} onClick={() => setPack(t.qty)} type="button"
                           style={{
@@ -462,6 +466,9 @@ export default function ProductPage() {
                           )}
                           <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{t.qty === 1 ? 'Single' : `${t.qty}-pack`}</div>
                           <div className="display" style={{ fontSize: 14.5, fontWeight: 700, color: active ? 'var(--forest)' : 'var(--ink)', marginTop: 2, whiteSpace: 'nowrap' }}>${total.toFixed(2)}</div>
+                          {wasTotal && (
+                            <div style={{ fontSize: 9.5, color: 'var(--ink-4)', textDecoration: 'line-through', whiteSpace: 'nowrap' }}>${wasTotal.toFixed(2)}</div>
+                          )}
                           <div style={{ fontSize: 9.5, color: 'var(--ink-4)', marginTop: 1, whiteSpace: 'nowrap' }}>${per.toFixed(2)}/ea</div>
                         </button>
                       );

@@ -24,6 +24,14 @@ export interface Product {
   serving: string;
   img?: string;
   gallery?: string[]; // additional real photos shown alongside img in the product gallery
+  /**
+   * Price for each pack size this product is sold in, keyed by quantity —
+   * `{ 1: 6, 3: 17, 10: 55 }`. Absent means "no ladder", and the pack price
+   * falls back to qty x `price`. See packPrice().
+   */
+  packPrices?: PackPrices | null;
+  /** The "was" price per pack size, for the strikethrough. Same keys. */
+  packCompareAt?: PackPrices | null;
   batch: string;
   stock?: number; // undefined = unlimited, 0 = out of stock
 }
@@ -305,14 +313,19 @@ export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'le
 // client-forged amount.
 export interface PackTier { qty: number; label: string; off: number; }
 
-// Quantities match the old site's dropdown (1/3/5/10/20/30/50/100/200) so a
-// returning customer finds the size they used to buy.
+/** Pack quantity → price in dollars. Keys are stringified integers. */
+export type PackPrices = Record<string, number>;
+
+// The pack sizes offered when a product has no ladder of its own. Quantities
+// match the old site's dropdown so a returning customer finds the size they
+// used to buy.
 //
-// `off` is 0 on every tier: pricing is a straight per-tablet multiplier, decided
-// 2026-08-14. The field stays rather than being deleted so a bulk discount can
-// be reintroduced by editing one number — and because packPrice() is the
-// server-authoritative price path, which is not somewhere to be restructuring
-// for tidiness.
+// `off` is 0 on every tier and stays that way. Real bulk pricing is NOT a
+// percentage: the Wix catalogue export has six different discount ladders
+// across the tablet range — the $6 30 mg tablets take 25% off at 100 while the
+// $3 15 mg tablets take 16.67% at 100 and 25% only at 200 — so no single table
+// can express it. Prices are per product, in `packPrices`. This list is the
+// fallback shape for a product that has none.
 export const PACK_TIERS: PackTier[] = [
   { qty: 1,   label: 'Single',   off: 0 },
   { qty: 3,   label: '3-pack',   off: 0 },
@@ -325,34 +338,109 @@ export const PACK_TIERS: PackTier[] = [
   { qty: 200, label: '200-pack', off: 0 },
 ];
 
-// Which products offer packs (tablets). Powders are sold per gram — no packs.
+/**
+ * A price ladder, cleaned.
+ *
+ * The ladder arrives from the database and is editable in /admin, so it is
+ * attacker-adjacent in exactly the way `price` is — except that a bad entry here
+ * is worse, because a discount is *supposed* to be less than qty x price and
+ * there is no upper bound to sanity-check against. So anything that is not a
+ * finite number above zero, under a whole-number quantity of at least 1, is
+ * dropped rather than trusted. A dropped entry falls through to qty x price,
+ * which cannot undercharge.
+ */
+export function cleanPackPrices(raw: unknown): PackPrices | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: PackPrices = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const qty = Number(k);
+    const price = Number(v);
+    if (!Number.isInteger(qty) || qty < 1 || qty > 1000) continue;
+    if (!Number.isFinite(price) || price <= 0) continue;
+    out[String(qty)] = Math.round(price * 100) / 100;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Which products offer packs. */
 export function productSupportsPacks(p: Product): boolean {
+  // A ladder is the strongest signal there is — it exists only because the
+  // product is sold in packs. Category is the fallback for products that have
+  // no ladder yet. This is why lemon-mit-100 offers packs despite being `mit`:
+  // the old site sold it 1-200 and the ladder says so.
+  if (cleanPackPrices(p.packPrices)) return true;
   return p.cat === 'tab7oh';
 }
 
 /**
- * Total price (to the cent) for one pack of `tierQty` units at per-unit `base`.
+ * The pack sizes to offer for a product, in ascending order.
  *
- * An unknown quantity is charged at **full price for the quantity asked for**,
- * not at the single-unit tier.
+ * Driven by the product's own ladder when it has one, so a product with no
+ * 200-pack does not advertise one. Falls back to PACK_TIERS.
+ */
+export function packTiersFor(p: Product): PackTier[] {
+  const ladder = cleanPackPrices(p.packPrices);
+  if (!ladder) return PACK_TIERS;
+  return Object.keys(ladder)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .map(qty => ({ qty, label: packTierLabel(qty), off: 0 }));
+}
+
+/**
+ * Total price (to the cent) for one pack of `tierQty` units of `p`.
  *
+ * Order of preference:
+ *   1. the product's own ladder — the real Wix price for that pack size;
+ *   2. `tierQty x p.price`, full price for the quantity asked for.
+ *
+ * An unknown quantity is charged at full price, NOT at the single-unit tier.
  * This used to fall back to `PACK_TIERS[0]` and price by *that tier's* qty,
  * which meant any pack size not in the list was billed as one unit while
- * `unitsFor()` still reserved and shipped `qty × pack`. `pack` is only bounded
- * by the order schema (1–1000), never checked against the tier list, so
+ * `unitsFor()` still reserved and shipped `qty x pack`. `pack` is only bounded
+ * by the order schema (1-1000), never checked against the tier list, so
  * `{ qty: 1, pack: 999 }` was 999 tablets for the price of one. Server-side
  * pricing doesn't help when it's the multiplier that's unvalidated.
  *
  * Falling back to the quantity requested is safe in both directions: it can
- * never undercharge, and it stays correct if a bulk discount is reintroduced —
- * a quantity that isn't an offered tier simply doesn't get a discount.
+ * never undercharge, and a quantity that isn't an offered tier simply doesn't
+ * get a discount.
  */
-export function packPrice(base: number, tierQty: number): number {
+export function packPrice(p: Pick<Product, 'price' | 'packPrices'>, tierQty: number): number {
   const qty = Math.max(1, Math.floor(Number(tierQty) || 1));
-  const tier = PACK_TIERS.find(t => t.qty === qty);
-  return Math.round(base * qty * (1 - (tier?.off ?? 0)) * 100) / 100;
+  const ladder = cleanPackPrices(p.packPrices);
+  const listed = ladder?.[String(qty)];
+  if (typeof listed === 'number') return listed;
+  const base = Number(p.price);
+  if (!Number.isFinite(base) || base < 0) return 0;
+  return Math.round(base * qty * 100) / 100;
+}
+
+/**
+ * The struck-through "was" total for a pack, or undefined when there is none.
+ *
+ * Only ever returned when it is strictly greater than what is being charged —
+ * a "was" price at or below the real one is not a saving, and showing it would
+ * be a false discount claim.
+ */
+export function packCompareAt(p: Product, tierQty: number): number | undefined {
+  const qty = Math.max(1, Math.floor(Number(tierQty) || 1));
+  const ladder = cleanPackPrices(p.packCompareAt);
+  const listed = ladder?.[String(qty)]
+    ?? (Number.isFinite(Number(p.compareAt)) && p.compareAt ? Math.round(Number(p.compareAt) * qty * 100) / 100 : undefined);
+  if (typeof listed !== 'number') return undefined;
+  return listed > packPrice(p, qty) ? listed : undefined;
+}
+
+/** Whole-percent saving against the "was" price, or 0 when there is none. */
+export function packSavingPct(p: Product, tierQty: number): number {
+  const was = packCompareAt(p, tierQty);
+  if (!was) return 0;
+  const now = packPrice(p, tierQty);
+  return Math.round(((was - now) / was) * 100);
 }
 
 export function packTierLabel(tierQty: number): string {
-  return PACK_TIERS.find(t => t.qty === tierQty)?.label ?? `${tierQty}-pack`;
+  return PACK_TIERS.find(t => t.qty === tierQty)?.label
+    ?? (tierQty === 1 ? 'Single' : `${tierQty}-pack`);
 }

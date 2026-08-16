@@ -725,7 +725,7 @@ export default function CartPage() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <h3 style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 3 }}>{product.name}</h3>
                         <p style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>
-                          {(pack ?? 1) > 1 ? `${packTierLabel(pack ?? 1)} · $${packPrice(product.price, pack ?? 1).toFixed(2)} ea` : product.sub}
+                          {(pack ?? 1) > 1 ? `${packTierLabel(pack ?? 1)} · $${packPrice(product, pack ?? 1).toFixed(2)} ea` : product.sub}
                         </p>
                       </div>
                       <div className="cart-item-controls">
@@ -739,7 +739,7 @@ export default function CartPage() {
                           >+</button>
                         </div>
                         <span className="display" style={{ fontSize: 17, fontWeight: 700, minWidth: 68, textAlign: 'right' }}>
-                          ${(packPrice(product.price, pack ?? 1) * qty).toFixed(2)}
+                          ${(packPrice(product, pack ?? 1) * qty).toFixed(2)}
                         </span>
                         <button onClick={() => removeItem(id, pack)} style={{ padding: 6, color: 'var(--ink-4)' }} title="Remove">
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -969,7 +969,7 @@ export default function CartPage() {
                       step 2 it is the ONLY place the order is shown. */}
                   <LineThumb product={product} size={34} />
                   <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''} <span style={{ color: 'var(--ink-4)' }}>×{qty}</span></span>
-                  <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product.price, pack ?? 1) * qty).toFixed(2)}</span>
+                  <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product, pack ?? 1) * qty).toFixed(2)}</span>
                 </div>
               ))}
             </div>

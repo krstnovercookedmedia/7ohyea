@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
       .map((i) => {
         const p = catalog.find((x) => x.id === i.id);
         if (!p) return null;
-        return { id: i.id, qty: i.qty, name: p.name, price: packPrice(p.price, i.pack ?? 1) };
+        return { id: i.id, qty: i.qty, name: p.name, price: packPrice(p, i.pack ?? 1) };
       })
       .filter(Boolean) as { id: string; qty: number; name: string; price: number }[];
 

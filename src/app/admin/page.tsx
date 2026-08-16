@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef, useId } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
@@ -41,6 +41,8 @@ interface DbProduct {
   price: number; cost?: number; compare_at?: number; count: string; mg: string; purity: string; form: string;
   rating: number; reviews: number; badge?: string; blurb: string; use_note: string;
   serving: string; img?: string; gallery?: string[] | null;
+  pack_prices?: Record<string, number> | null;
+  pack_compare_at?: Record<string, number> | null;
   active: boolean; sort_order: number; stock?: number;
 }
 
@@ -199,6 +201,127 @@ function GalleryField({
       />
       <div id={helpId} role={err ? 'alert' : undefined} style={{ fontSize: 11.5, color: err ? 'var(--warn)' : 'var(--ink-3)', marginTop: 4, lineHeight: 1.4 }}>
         {err || 'Uploaded whole — not cropped to a square, so a certificate stays readable. Shown after the main image; customers can tap one to open it full size.'}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The multi-pack price ladder for one product.
+ *
+ * Every pack size is priced explicitly rather than derived from a discount
+ * percentage, because the real prices don't follow one: the Wix catalogue has
+ * six different ladders across the tablet range, so a single table would
+ * mis-price most of the shop. The trade is that each size is typed in.
+ *
+ * The list of sizes here IS the list the customer is offered — remove the 200
+ * row and the product stops advertising a 200-pack. Leaving it empty falls the
+ * product back to quantity x single price, which is what every product did
+ * before this existed.
+ *
+ * Prices are stored as entered and are NOT validated into a discount: a "pack"
+ * price above quantity x single is legal (it just isn't a saving), and the
+ * strikethrough only shows when the was-price is genuinely higher.
+ */
+function PackPriceField({
+  prices, compareAt, singlePrice, onChange,
+}: {
+  prices: Record<string, number> | null | undefined;
+  compareAt: Record<string, number> | null | undefined;
+  singlePrice: number;
+  onChange: (prices: Record<string, number> | null, compareAt: Record<string, number> | null) => void;
+}) {
+  const qtys = [...new Set([...Object.keys(prices || {}), ...Object.keys(compareAt || {})])]
+    .map(Number).filter(n => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
+
+  const write = (nextQtys: number[], p: Record<string, number>, c: Record<string, number>) => {
+    const P: Record<string, number> = {}; const C: Record<string, number> = {};
+    for (const q of nextQtys) {
+      if (Number.isFinite(p[q])) P[String(q)] = p[q];
+      if (Number.isFinite(c[q])) C[String(q)] = c[q];
+    }
+    onChange(Object.keys(P).length ? P : null, Object.keys(C).length ? C : null);
+  };
+  const asNum = (o: Record<string, number> | null | undefined) =>
+    Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [Number(k), Number(v)])) as Record<number, number>;
+
+  const setCell = (qty: number, which: 'price' | 'was', raw: string) => {
+    const p = asNum(prices); const c = asNum(compareAt);
+    const v = raw.trim() === '' ? NaN : Number(raw);
+    if (which === 'price') { if (Number.isFinite(v)) p[qty] = v; else delete p[qty]; }
+    else { if (Number.isFinite(v)) c[qty] = v; else delete c[qty]; }
+    write(qtys, p, c);
+  };
+
+  const setQty = (from: number, raw: string) => {
+    const to = Math.floor(Number(raw));
+    if (!Number.isInteger(to) || to < 1 || to > 1000 || (to !== from && qtys.includes(to))) return;
+    const p = asNum(prices); const c = asNum(compareAt);
+    if (from in p) { p[to] = p[from]; delete p[from]; }
+    if (from in c) { c[to] = c[from]; delete c[from]; }
+    write(qtys.map(q => (q === from ? to : q)), p, c);
+  };
+
+  const addRow = () => {
+    const next = [1, 3, 5, 10, 20, 30, 50, 100, 200].find(q => !qtys.includes(q))
+      ?? (Math.max(0, ...qtys) + 1);
+    const p = asNum(prices); const c = asNum(compareAt);
+    p[next] = Math.round(singlePrice * next * 100) / 100;
+    write([...qtys, next], p, c);
+  };
+
+  const removeRow = (qty: number) => {
+    const p = asNum(prices); const c = asNum(compareAt);
+    delete p[qty]; delete c[qty];
+    write(qtys.filter(q => q !== qty), p, c);
+  };
+
+  const cell: React.CSSProperties = {
+    width: '100%', padding: '7px 9px', fontFamily: 'var(--mono)', fontSize: 12,
+    border: '1px solid var(--line)', borderRadius: 'var(--r-sm)',
+    background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
+  };
+
+  return (
+    <div>
+      <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>
+        Pack prices — the total for each size, not the per-tablet price
+      </span>
+      {qtys.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr 90px 80px', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Tablets</span>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Price</span>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Was (optional)</span>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Per tablet</span>
+          <span />
+          {qtys.map(q => {
+            const price = (prices || {})[String(q)];
+            const per = Number.isFinite(price) ? price / q : NaN;
+            return (
+              <Fragment key={q}>
+                <input type="number" min={1} max={1000} defaultValue={q} aria-label={`Pack size, currently ${q}`}
+                  onBlur={e => setQty(q, e.target.value)} style={cell} />
+                <input type="number" step="0.01" min={0} value={Number.isFinite(price) ? String(price) : ''}
+                  aria-label={`Price for ${q}`} onChange={e => setCell(q, 'price', e.target.value)} style={cell} />
+                <input type="number" step="0.01" min={0}
+                  value={Number.isFinite((compareAt || {})[String(q)]) ? String((compareAt || {})[String(q)]) : ''}
+                  aria-label={`Was price for ${q}`} onChange={e => setCell(q, 'was', e.target.value)} style={cell} />
+                <span style={{ fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--ink-3)' }}>
+                  {Number.isFinite(per) ? `$${per.toFixed(2)}` : '—'}
+                </span>
+                <button type="button" className="btn btn-ghost btn-sm"
+                  aria-label={`Remove the ${q} pack`} onClick={() => removeRow(q)}>Remove</button>
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
+      <button type="button" className="btn btn-ghost btn-sm" onClick={addRow}>
+        {qtys.length ? 'Add pack size' : 'Add pack pricing'}
+      </button>
+      <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, lineHeight: 1.4 }}>
+        These sizes are exactly what the customer is offered. Leave it empty and the
+        product is priced at quantity x the single price, with no bulk discount.
       </div>
     </div>
   );
@@ -2048,6 +2171,12 @@ function ProductsSection() {
             value={editing.gallery || []}
             productId={editing.id}
             onChange={v => set('gallery', v.length ? v : null)}
+          />
+          <PackPriceField
+            prices={editing.pack_prices}
+            compareAt={editing.pack_compare_at}
+            singlePrice={Number(editing.price) || 0}
+            onChange={(p, c) => { set('pack_prices', p); set('pack_compare_at', c); }}
           />
           <div className="grid-2col-cart">
             <label style={{ display: 'block' }}>
