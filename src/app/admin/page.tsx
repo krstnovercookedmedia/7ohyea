@@ -88,18 +88,20 @@ function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
  * The extra images shown beside the main one on a product page — alternate
  * photos, and lab certificates.
  *
- * Two things make this a separate component rather than ImageField in a loop:
+ * Laid out as a row of thumbnails with an × on each, matching the photo picker
+ * customers already use on the review form, so the two upload surfaces on the
+ * site behave the same way.
  *
- * 1. **No cropper.** ImageField sends every file through ImageCropper, which
- *    crops to a SQUARE, because the main image fills a square tile. That is
- *    exactly wrong for the thing this field exists for: a certificate of
- *    analysis is a portrait page, and squaring it throws away most of the
- *    document. Gallery files upload as they are, and the route's resize keeps
- *    their aspect ratio.
- * 2. It holds a list, so add/remove/reorder are the operations, not "replace".
+ * Three things it does that the customer-facing one does not:
  *
- * Order is the order they appear on the product page, after the main image —
- * hence the arrows. Uploading appends.
+ * 1. **Order is editable**, with ‹ › under each tile. Order is meaningful here —
+ *    it is the order the thumbnails appear in under the product photo, and page
+ *    2 of a lab report after page 1 is not optional.
+ * 2. **Cropping is offered, not imposed.** ImageField sends everything through
+ *    the square cropper because the main tile is square. That is exactly wrong
+ *    for a portrait certificate, so this opens the cropper with a "Use whole
+ *    image" escape and defaults to keeping the file as it is.
+ * 3. **Several files at once**, since adding both pages of a COA is one action.
  */
 function GalleryField({
   value, productId, onChange,
@@ -108,85 +110,106 @@ function GalleryField({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // Files chosen but not yet dealt with. The first is in the cropper; the rest
+  // wait their turn, so picking four images asks about each in order rather than
+  // stacking four dialogs.
+  const [queue, setQueue] = useState<File[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const helpId = useId();
 
-  // Several files at once: adding both pages of a COA is one action, not two.
-  const uploadAll = async (files: File[]) => {
+  const upload = async (file: File) => {
     setBusy(true); setErr('');
-    const added: string[] = [];
     try {
-      for (const file of files) {
-        // Same validator the route runs, so a PDF never leaves the machine.
-        const pre = validateUpload({ type: file.type, size: file.size });
-        if (!pre.ok) { setErr(`${file.name}: ${pre.error}`); break; }
-        const body = new FormData();
-        body.append('file', file);
-        if (productId) body.append('productId', productId);
-        body.append('scope', 'products');
-        const res = await fetch('/api/admin/upload', {
-          method: 'POST', headers: { 'x-admin-key': _adminKey }, body,
-        });
-        const d = await res.json().catch(() => ({}));
-        if (!res.ok) { setErr(d.error || `${file.name}: upload failed.`); break; }
-        added.push(d.url);
-      }
+      const pre = validateUpload({ type: file.type, size: file.size });
+      if (!pre.ok) { setErr(pre.error); return; }
+      const body = new FormData();
+      body.append('file', file);
+      if (productId) body.append('productId', productId);
+      body.append('scope', 'products');
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST', headers: { 'x-admin-key': _adminKey }, body,
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(d.error || 'Upload failed.'); return; }
+      onChange([...value, d.url]);
     } catch {
       setErr('Could not reach the server.');
     } finally {
-      // Keep whatever did upload. Losing three successful uploads because the
-      // fourth failed would be worse than a partial list the owner can see.
-      if (added.length) onChange([...value, ...added]);
       setBusy(false);
     }
+  };
+
+  // Take the next file off the queue after each decision, so the cropper
+  // reopens for it rather than the whole batch being lost.
+  const next = () => setQueue(q => q.slice(1));
+  const handle = async (file: File | null) => {
+    next();
+    if (file) await upload(file);
   };
 
   const removeAt = (i: number) => onChange(value.filter((_, n) => n !== i));
   const moveBy = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= value.length) return;
-    const next = [...value];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
+    const nextVal = [...value];
+    [nextVal[i], nextVal[j]] = [nextVal[j], nextVal[i]];
+    onChange(nextVal);
+  };
+
+  const chip: React.CSSProperties = {
+    position: 'absolute', width: 20, height: 20, borderRadius: 99,
+    border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--ink-3)',
+    fontSize: 12, lineHeight: 1, cursor: 'pointer', padding: 0,
+    display: 'grid', placeItems: 'center',
   };
 
   return (
     <div>
       {/* Not a <label>: this block holds many controls, and a label names
           exactly one — same trap as ImageField. */}
-      <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>
-        Extra images · lab certificates
+      <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>
+        Extra images · lab certificates{value.length > 0 && <span style={{ color: 'var(--ink-4)' }}> · {value.length} added, shown in this order</span>}
       </span>
 
-      {value.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
-          {value.map((src, i) => (
-            <div key={`${src}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 'var(--r-sm)', background: 'var(--sage-tint)', overflow: 'hidden', border: '1px solid var(--line)' }}>
-                {/* Plain <img> for the same reason as ImageField's preview: the
-                    value can be pasted, and next/image throws for a host missing
-                    from remotePatterns, taking the whole editor down. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-              </div>
-              <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {src.split('/').pop()}
-              </span>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={i === 0}
-                aria-label={`Move image ${i + 1} earlier`} onClick={() => moveBy(i, -1)}>↑</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={i === value.length - 1}
-                aria-label={`Move image ${i + 1} later`} onClick={() => moveBy(i, 1)}>↓</button>
-              <button type="button" className="btn btn-ghost btn-sm"
-                aria-label={`Remove image ${i + 1}`} onClick={() => removeAt(i)}>Remove</button>
-            </div>
-          ))}
-        </div>
+      {queue[0] && (
+        <ImageCropper
+          file={queue[0]}
+          onCancel={next}
+          onCropped={f => void handle(f)}
+          onUseWhole={f => void handle(f)}
+        />
       )}
 
-      <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
-        onClick={() => inputRef.current?.click()}>
-        {busy ? 'Uploading…' : value.length ? 'Add more images' : 'Add images'}
-      </button>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        {value.map((src, i) => (
+          <span key={`${src}-${i}`} style={{ display: 'inline-block' }}>
+            <span style={{ position: 'relative', display: 'block' }}>
+              {/* Plain <img>, not next/image: the value can be pasted, and
+                  next/image throws for a host missing from remotePatterns —
+                  which would take the whole editor down over a typo. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt="" width={72} height={72}
+                style={{ width: 72, height: 72, objectFit: 'contain', background: 'var(--paper)', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)', display: 'block' }} />
+              <button type="button" aria-label={`Remove image ${i + 1}`} onClick={() => removeAt(i)}
+                style={{ ...chip, top: -6, right: -6 }}>×</button>
+            </span>
+            <span style={{ display: 'flex', justifyContent: 'center', gap: 4, marginTop: 4 }}>
+              <button type="button" aria-label={`Move image ${i + 1} earlier`} disabled={i === 0}
+                onClick={() => moveBy(i, -1)}
+                style={{ ...chip, position: 'static', opacity: i === 0 ? 0.35 : 1, cursor: i === 0 ? 'default' : 'pointer' }}>‹</button>
+              <button type="button" aria-label={`Move image ${i + 1} later`} disabled={i === value.length - 1}
+                onClick={() => moveBy(i, 1)}
+                style={{ ...chip, position: 'static', opacity: i === value.length - 1 ? 0.35 : 1, cursor: i === value.length - 1 ? 'default' : 'pointer' }}>›</button>
+            </span>
+          </span>
+        ))}
+
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+          onClick={() => inputRef.current?.click()} style={{ height: 72 }}>
+          {busy ? 'Uploading…' : '+ Add images'}
+        </button>
+      </div>
+
       <input
         ref={inputRef}
         type="file"
@@ -196,33 +219,21 @@ function GalleryField({
         onChange={e => {
           const files = Array.from(e.target.files || []);
           e.target.value = '';   // so picking the same file twice still fires
-          if (files.length) void uploadAll(files);
+          // Rejected here rather than after the owner has framed a crop.
+          const bad = files.map(f => validateUpload({ type: f.type, size: f.size })).find(r => !r.ok);
+          if (bad && !bad.ok) { setErr(bad.error); return; }
+          setErr('');
+          setQueue(files);
         }}
       />
-      <div id={helpId} role={err ? 'alert' : undefined} style={{ fontSize: 11.5, color: err ? 'var(--warn)' : 'var(--ink-3)', marginTop: 4, lineHeight: 1.4 }}>
-        {err || 'Uploaded whole — not cropped to a square, so a certificate stays readable. Shown after the main image; customers can tap one to open it full size.'}
+      <div id={helpId} role={err ? 'alert' : undefined} style={{ fontSize: 11.5, color: err ? 'var(--warn)' : 'var(--ink-3)', marginTop: 6, lineHeight: 1.4 }}>
+        {err || 'Crop each one or keep it whole — a certificate should stay whole. Use ‹ › to reorder; customers can tap any image to open it full size.'}
       </div>
     </div>
   );
 }
 
-/**
- * The multi-pack price ladder for one product.
- *
- * Every pack size is priced explicitly rather than derived from a discount
- * percentage, because the real prices don't follow one: the Wix catalogue has
- * six different ladders across the tablet range, so a single table would
- * mis-price most of the shop. The trade is that each size is typed in.
- *
- * The list of sizes here IS the list the customer is offered — remove the 200
- * row and the product stops advertising a 200-pack. Leaving it empty falls the
- * product back to quantity x single price, which is what every product did
- * before this existed.
- *
- * Prices are stored as entered and are NOT validated into a discount: a "pack"
- * price above quantity x single is legal (it just isn't a saving), and the
- * strikethrough only shows when the was-price is genuinely higher.
- */
+
 function PackPriceField({
   prices, compareAt, singlePrice, onChange,
 }: {

@@ -40,11 +40,18 @@ async function cropToBlob(img: HTMLImageElement, crop: CropRect): Promise<Blob |
 }
 
 export default function ImageCropper({
-  file, onCancel, onCropped,
+  file, onCancel, onCropped, onUseWhole,
 }: {
   file: File;
   onCancel: () => void;
   onCropped: (cropped: File) => void;
+  /**
+   * Offered when the caller can accept an uncropped image. Absent for the main
+   * product image, whose tile is square and must be filled; present for gallery
+   * images, where the thing being uploaded is often a portrait lab certificate
+   * that a square crop would destroy.
+   */
+  onUseWhole?: (original: File) => void;
 }) {
   const [url, setUrl] = useState<string>('');
   const [natural, setNatural] = useState<Size | null>(null);
@@ -314,6 +321,11 @@ export default function ImageCropper({
           <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
+          {onUseWhole && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onUseWhole(file)} disabled={busy}>
+              Use whole image
+            </button>
+          )}
           <button type="button" className="btn btn-primary btn-sm" onClick={confirm} disabled={busy || !source}>
             {busy ? 'Cropping…' : 'Crop & upload'}
           </button>
