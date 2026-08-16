@@ -1480,6 +1480,15 @@ overlapping problems, all of them "two things that look like the same decision":
   "Points history (N)" toggle. The balance and how to earn it are what people
   come for; the ledger is for checking one specific entry, a rarer visit. Left
   open it pushed the tabs and everything below off the first screen.
+- **Opened, it shows four entries and then scrolls** (`.loyalty-history`,
+  `max-height: 156px`). The ledger grows for the life of the account — every
+  order, review, referral and expiry — so an unbounded list pushes the rest of
+  the page further down the longer someone stays a customer. A row measures
+  **38.5px**, so four is 154px and the cap clears exactly four without showing a
+  fifth. `.loyalty-history-row` exists so that figure can be *measured*; if the
+  row's font or padding changes, re-measure rather than adjusting by eye.
+  `overscroll-behavior: contain` keeps a flick inside the list from carrying on
+  into the page.
 
 ## Admin table rows on mobile (a trap worth knowing)
 - Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:

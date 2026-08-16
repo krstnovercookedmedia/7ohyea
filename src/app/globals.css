@@ -1281,6 +1281,24 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
 .acct-tab[aria-current='page'] { color: var(--forest); border-bottom-color: var(--forest); }
 .acct-tab:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; border-radius: 4px; }
 
+/* ── Loyalty points history ──
+   Shows four entries, then scrolls. The ledger grows for the life of the
+   account — every order, review, referral and expiry — so an unbounded list
+   pushes the rest of the page further down the longer someone stays a customer.
+   A row measures 38.5px (9px padding top and bottom, a 19.5px line box, a 1px
+   separator), so four come to 154px and the cap is 156px — enough to clear four
+   exactly, not enough to show a fifth. `.loyalty-history-row` exists so that
+   figure can be measured against the real thing rather than trusted; if the row
+   font or padding changes, re-measure rather than adjusting this by eye.
+   `overscroll-behavior: contain` stops a flick inside the list from carrying on
+   into the page once it hits the end. */
+.loyalty-history {
+  max-height: 156px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* Interactive rating stars. Real buttons, because the previous version put
    onClick on bare <svg> elements: they took no focus and answered no key, so the
    review form's required rating could not be set without a mouse. */

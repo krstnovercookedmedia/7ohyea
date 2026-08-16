@@ -324,17 +324,26 @@ function LoyaltyCard() {
               <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
-          {historyOpen && data.history!.map((h, i) => (
-            /* Every row gets a separator now, including the first: there is a
-               toggle above it to divide from. */
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--line-2)', fontSize: 13 }}>
-              <span style={{ color: 'var(--ink-2)' }}>{LEDGER_LABEL[h.type] || h.type}</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>{new Date(h.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span>
-                <span className="mono" style={{ fontWeight: 700, minWidth: 48, textAlign: 'right', color: h.points >= 0 ? 'var(--forest)' : 'var(--ink-3)' }}>{h.points >= 0 ? '+' : ''}{h.points}</span>
-              </span>
+          {historyOpen && (
+            /* Four rows tall, then it scrolls. A ledger grows without limit —
+               every order, review, referral and expiry — and left unbounded it
+               would push the whole page down the longer someone stays a
+               customer. The height is set in CSS (.loyalty-history) so it can be
+               measured against a real row rather than guessed at here. */
+            <div className="loyalty-history">
+              {data.history!.map((h, i) => (
+                /* Every row gets a separator, including the first: there is a
+                   toggle above it to divide from. */
+                <div key={i} className="loyalty-history-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--line-2)', fontSize: 13 }}>
+                  <span style={{ color: 'var(--ink-2)' }}>{LEDGER_LABEL[h.type] || h.type}</span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>{new Date(h.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span>
+                    <span className="mono" style={{ fontWeight: 700, minWidth: 48, textAlign: 'right', color: h.points >= 0 ? 'var(--forest)' : 'var(--ink-3)' }}>{h.points >= 0 ? '+' : ''}{h.points}</span>
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
 
