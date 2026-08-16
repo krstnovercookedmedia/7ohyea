@@ -1465,6 +1465,22 @@ overlapping problems, all of them "two things that look like the same decision":
   action, and at button weight it read as a step in the flow.
 - `manualOpen` resets in `openFulfill`, or it stays open for the next order.
 
+## Account tabs on mobile
+- `/account`'s five sections were an underline strip with `overflow-x: auto`.
+  They don't fit on a phone, so the row scrolled sideways and **Addresses sat
+  off-screen with nothing indicating it was there** — a scroller whose end you
+  can't see hides its own contents. Below 640px it's now a **two-column grid of
+  pills**: all five visible at once, nothing to discover by swiping, 47px tall.
+- **Five is odd, so the last pill spans both columns** — otherwise it sits beside
+  an empty cell, which reads as a missing item.
+  `.acct-tab:last-child:nth-child(odd)` is keyed so it only fires when the count
+  *is* odd; add a sixth tab and it correctly stops applying.
+- ⚠️ **Moved from inline styles to classes, and that's required, not tidying.**
+  A media query cannot override an inline style, so the mobile layout is only
+  expressible in CSS. Same reason the checkout buy row needed `.buy-row`.
+- `aria-current="page"` is both the accessible state and the styling hook, so the
+  two can't drift apart. Desktop keeps the underline strip unchanged.
+
 ## Admin table rows on mobile (a trap worth knowing)
 - Product rows (`.admin-prod-*` in `globals.css`) were broken on a real phone:
   the price painted on top of the subtitle, and Edit/Delete were cut off.

@@ -662,18 +662,22 @@ export default function AccountPage() {
         <LoyaltyCard />
 
         {/* Tabs */}
-        <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--line-2)', marginBottom: 32, overflowX: 'auto' }}>
+        {/* Classes, not inline styles: the mobile layout is a media query, and a
+            media query cannot override an inline style. `aria-current` carries
+            the selected state for assistive tech AND is the styling hook, so the
+            two can't drift apart. */}
+        <nav className="acct-tabs" aria-label="Account sections">
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{
-              padding: '10px 18px', fontSize: 14, fontWeight: 500, background: 'none', border: 'none', cursor: 'pointer',
-              color: tab === t.id ? 'var(--forest)' : 'var(--ink-3)',
-              borderBottom: tab === t.id ? '2px solid var(--forest)' : '2px solid transparent',
-              marginBottom: -1, whiteSpace: 'nowrap', transition: 'color .15s',
-            }}>
+            <button
+              key={t.id}
+              className="acct-tab"
+              aria-current={tab === t.id ? 'page' : undefined}
+              onClick={() => setTab(t.id)}
+            >
               {t.label}
             </button>
           ))}
-        </div>
+        </nav>
 
         {/* Content */}
         {tab === 'orders'    && <OrdersSection user={user} />}

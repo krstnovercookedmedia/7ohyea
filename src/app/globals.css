@@ -1256,6 +1256,63 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
   .fav-btn:active { transform: none; }
 }
 
+/* ── Account section tabs ──
+   Desktop keeps the underline strip. On a phone five tabs did not fit, so the
+   row scrolled sideways and Addresses sat off-screen with nothing indicating it
+   was there — a scroller you cannot see the end of hides its own contents.
+   Below 640px it becomes a two-column grid of pills instead: everything visible
+   at once, nothing to discover by swiping, and each target comfortably tappable. */
+.acct-tabs {
+  display: flex; gap: 2px;
+  border-bottom: 1px solid var(--line-2);
+  margin-bottom: 32px;
+}
+.acct-tab {
+  padding: 10px 18px;
+  font-size: 14px; font-weight: 500;
+  background: none; border: none; cursor: pointer;
+  color: var(--ink-3);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  transition: color .15s, background .15s, border-color .15s;
+}
+.acct-tab[aria-current='page'] { color: var(--forest); border-bottom-color: var(--forest); }
+.acct-tab:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; border-radius: 4px; }
+
+@media (max-width: 640px) {
+  .acct-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    border-bottom: none;
+    margin-bottom: 24px;
+  }
+  .acct-tab {
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    background: var(--card);
+    padding: 12px 10px;
+    min-height: 44px;
+    margin-bottom: 0;
+    text-align: center;
+    /* The labels are short, but a longer one must wrap rather than force the
+       grid wider than the screen. */
+    white-space: normal;
+  }
+  .acct-tab[aria-current='page'] {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: #fff;
+    font-weight: 700;
+  }
+  /* An odd number of tabs would otherwise end on a lone pill beside an empty
+     cell, which reads as a missing item. The last one spans instead. Keyed on
+     :nth-child(odd) so it only applies when the count IS odd — add a sixth tab
+     and this correctly stops firing. */
+  .acct-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
 /* Interactive rating stars. Real buttons, because the previous version put
    onClick on bare <svg> elements: they took no focus and answered no key, so the
    review form's required rating could not be set without a mouse. */
