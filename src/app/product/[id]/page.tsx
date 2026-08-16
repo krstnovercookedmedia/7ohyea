@@ -14,7 +14,8 @@ import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
 import Stars from '@/components/Stars';
 import ReviewImages from '@/components/ReviewImages';
-import { REVIEW_PAGE_SIZE, moreLabel } from '@/lib/reviewPaging';
+import ReviewPager from '@/components/ReviewPager';
+import { pageSlice } from '@/lib/reviewPaging';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
@@ -87,11 +88,15 @@ export default function ProductPage() {
   const [reviewError, setReviewError] = useState('');
   const [reviewFilter, setReviewFilter] = useState(0); // 0 = all stars
   const [reviewSort, setReviewSort] = useState<'newest' | 'highest' | 'helpful'>('newest');
-  // How many of the filtered list are on screen. Reset by the filter and sort
-  // handlers below rather than by an effect watching them: an effect would be a
-  // second place the rule lives, and the failure it prevents — filtering to 1★
-  // while still showing a count from the unfiltered list — is silent.
-  const [reviewsShown, setReviewsShown] = useState(REVIEW_PAGE_SIZE);
+  // Which page of the filtered list is on screen. Reset to 1 by the filter and
+  // sort handlers below rather than by an effect watching them: an effect would
+  // be a second place the rule lives, and the failure it prevents — filtering to
+  // two reviews while sitting on page 3, so the panel is simply blank — is
+  // silent. pageSlice clamps as well, for the shortenings the handlers can't see.
+  const [reviewPage, setReviewPage] = useState(1);
+  // Scrolled back into view on a page change, so Next doesn't leave the reader
+  // looking at the middle of the next page.
+  const reviewListRef = useRef<HTMLDivElement>(null);
   const [helpfulClicked, setHelpfulClicked] = useState<Record<string, boolean>>({});
   const [helpfulLocal, setHelpfulLocal] = useState<Record<string, number>>({});
 
@@ -596,7 +601,7 @@ export default function ProductPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {[0, 5, 4, 3, 2, 1].map(s => (
-                          <button key={s} onClick={() => { setReviewFilter(s); setReviewsShown(REVIEW_PAGE_SIZE); }}
+                          <button key={s} onClick={() => { setReviewFilter(s); setReviewPage(1); }}
                             className={'btn btn-sm' + (reviewFilter === s ? ' btn-primary' : ' btn-ghost')}
                             style={{ fontSize: 12.5, padding: '5px 11px' }}>
                             {s === 0 ? 'All stars' : `${s}★`}
@@ -605,7 +610,7 @@ export default function ProductPage() {
                       </div>
                       <label style={{ fontSize: 13, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6 }}>
                         Sort by
-                        <select value={reviewSort} onChange={e => { setReviewSort(e.target.value as 'newest' | 'highest' | 'helpful'); setReviewsShown(REVIEW_PAGE_SIZE); }}
+                        <select value={reviewSort} onChange={e => { setReviewSort(e.target.value as 'newest' | 'highest' | 'helpful'); setReviewPage(1); }}
                           style={{ fontFamily: 'var(--sans)', fontSize: 13, padding: '6px 10px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
                           <option value="newest">Newest</option>
                           <option value="highest">Highest rated</option>
@@ -614,10 +619,12 @@ export default function ProductPage() {
                       </label>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28 }}>
+                    {/* scrollMarginTop clears the sticky header — without it a
+                        page change scrolls the first review up underneath it. */}
+                    <div ref={reviewListRef} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28, scrollMarginTop: 76 }}>
                       {list.length === 0 ? (
                         <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>No {reviewFilter}★ reviews yet.</p>
-                      ) : list.slice(0, reviewsShown).map(r => {
+                      ) : list.slice(...pageSlice(reviewPage, list.length)).map(r => {
                         const hc = helpfulLocal[r.id] ?? r.helpful_count ?? 0;
                         return (
                         <div key={r.id} style={{ padding: '16px 18px', border: '1px solid var(--line)', borderRadius: 'var(--r)', background: 'var(--card)' }}>
@@ -663,19 +670,15 @@ export default function ProductPage() {
                         </div>
                       );})}
 
-                      {/* Show more. `list` is the filtered, sorted set, so the
-                          count is always what this reader would actually get —
-                          not the product's total. */}
-                      {list.length > reviewsShown && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
-                          onClick={() => setReviewsShown(n => n + REVIEW_PAGE_SIZE)}
-                          style={{ alignSelf: 'center', marginTop: 2 }}
-                        >
-                          {moreLabel(list.length, reviewsShown)}
-                        </button>
-                      )}
+                      {/* `list` is the filtered, sorted set, so the page count is
+                          always what this reader would actually get — not the
+                          product's total. */}
+                      <ReviewPager
+                        page={reviewPage}
+                        total={list.length}
+                        onChange={setReviewPage}
+                        scrollTo={reviewListRef}
+                      />
                     </div>
                   </>
                   );

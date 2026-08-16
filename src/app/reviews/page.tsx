@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import Stars from '@/components/Stars';
 import ReviewImages from '@/components/ReviewImages';
-import { REVIEW_PAGE_SIZE, moreLabel } from '@/lib/reviewPaging';
+import ReviewPager from '@/components/ReviewPager';
+import { pageSlice } from '@/lib/reviewPaging';
 
 // Reviews used to be reachable only from the product they were left on, so a
 // customer had to already be on the right page to find any. This gathers every
@@ -29,8 +30,9 @@ export default function ReviewsPage() {
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   // This page collects EVERY approved review across every product, so it is the
   // one that grows without bound — nothing here is scoped to a product the way
-  // the product page is. Same five-at-a-time treatment.
-  const [shown, setShown] = useState(REVIEW_PAGE_SIZE);
+  // the product page is. Same five-a-page treatment.
+  const [page, setPage] = useState(1);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch('/api/reviews?all=true')
@@ -122,8 +124,9 @@ export default function ReviewsPage() {
 
           {rewardNote}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {rows.slice(0, shown).map(r => (
+          {/* scrollMarginTop clears the sticky header on a page change. */}
+          <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 14, scrollMarginTop: 76 }}>
+            {rows.slice(...pageSlice(page, count)).map(r => (
               <article key={r.id} className="card" style={{ padding: '18px 20px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -162,16 +165,7 @@ export default function ReviewsPage() {
               </article>
             ))}
 
-            {count > shown && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setShown(n => n + REVIEW_PAGE_SIZE)}
-                style={{ alignSelf: 'center', marginTop: 2 }}
-              >
-                {moreLabel(count, shown)}
-              </button>
-            )}
+            <ReviewPager page={page} total={count} onChange={setPage} scrollTo={listRef} />
           </div>
         </>
       )}

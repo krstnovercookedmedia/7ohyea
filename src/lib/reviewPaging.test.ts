@@ -1,50 +1,84 @@
 import { describe, it, expect } from 'vitest';
-import { REVIEW_PAGE_SIZE, moreLabel } from './reviewPaging';
+import { REVIEW_PAGE_SIZE, pageCount, clampPage, pageSlice, pageLabel } from './reviewPaging';
 
-// The button's label is the only thing telling a reader how much is left, so an
-// off-by-one here is a lie about the page rather than a cosmetic slip.
+// Numbered paging fails quietly: an out-of-range page renders an empty panel
+// with working arrows and nothing explaining why. Every guard against that is
+// arithmetic, so it is checked here rather than by looking at the page.
 
-describe('moreLabel', () => {
-  it('counts what is left, not the total', () => {
-    expect(moreLabel(11, 5)).toBe('Show 5 more reviews (6 left)');
+describe('pageCount', () => {
+  it('counts partial pages', () => {
+    expect(pageCount(11)).toBe(3);
+    expect(pageCount(10)).toBe(2);
+    expect(pageCount(1)).toBe(1);
   });
 
-  it('drops the parenthetical on the last batch, since the two numbers agree', () => {
-    expect(moreLabel(11, 10)).toBe('Show 1 more review');
-    expect(moreLabel(9, 5)).toBe('Show 4 more reviews');
-    expect(moreLabel(10, 5)).toBe('Show 5 more reviews');
+  it('is never zero, so "Page 1 of 0" cannot happen', () => {
+    expect(pageCount(0)).toBe(1);
+    expect(pageCount(-3)).toBe(1);
+    expect(pageCount(NaN)).toBe(1);
+  });
+});
+
+describe('clampPage', () => {
+  it('holds a page inside the list', () => {
+    expect(clampPage(1, 11)).toBe(1);
+    expect(clampPage(3, 11)).toBe(3);
   });
 
-  it('is singular for exactly one', () => {
-    expect(moreLabel(6, 5)).toBe('Show 1 more review');
-    expect(moreLabel(6, 5)).not.toContain('reviews');
+  it('pulls an overshoot back to the last page', () => {
+    // The case that matters: sitting on page 3 of eleven reviews, then filtering
+    // down to two. Without this the slice is empty and the panel goes blank.
+    expect(clampPage(3, 2)).toBe(1);
+    expect(clampPage(9, 11)).toBe(3);
   });
 
-  it('never offers a negative or a zero when nothing is left', () => {
-    // The caller hides the button in this case, but a label that reads
-    // "Show -2 more" if that guard ever moves is worse than one that reads 0.
-    expect(moreLabel(5, 5)).toBe('Show 0 more reviews');
-    expect(moreLabel(3, 5)).toBe('Show 0 more reviews');
+  it('refuses zero, negatives and nonsense', () => {
+    expect(clampPage(0, 11)).toBe(1);
+    expect(clampPage(-2, 11)).toBe(1);
+    expect(clampPage(NaN, 11)).toBe(1);
+    expect(clampPage(2.7, 11)).toBe(2);
+  });
+});
+
+describe('pageSlice', () => {
+  it('walks a list of 11 in three pages with nothing lost or repeated', () => {
+    const items = Array.from({ length: 11 }, (_, i) => i);
+    const seen = [1, 2, 3].flatMap(p => items.slice(...pageSlice(p, items.length)));
+    expect(seen).toEqual(items);
   });
 
-  it('walks a realistic list down to empty without a wrong number', () => {
-    // 23 reviews, five at a time: every step must name exactly the remainder.
-    const total = 23;
-    const seen: string[] = [];
-    for (let shown = REVIEW_PAGE_SIZE; shown < total; shown += REVIEW_PAGE_SIZE) {
-      seen.push(moreLabel(total, shown));
-    }
-    expect(seen).toEqual([
-      'Show 5 more reviews (18 left)',
-      'Show 5 more reviews (13 left)',
-      'Show 5 more reviews (8 left)',
-      'Show 3 more reviews',
-    ]);
-    // And the last step lands exactly on the total rather than past it.
-    expect(REVIEW_PAGE_SIZE * 5).toBeGreaterThanOrEqual(total);
+  it('does not read past the end on a partial last page', () => {
+    expect(pageSlice(3, 11)).toEqual([10, 11]);
+    expect(pageSlice(2, 7)).toEqual([5, 7]);
   });
 
-  it('keeps the page size to about one phone screen', () => {
+  it('clamps rather than returning an empty window', () => {
+    // slice(10, 15) on a 2-item list would be [] — a blank panel.
+    expect(pageSlice(3, 2)).toEqual([0, 2]);
+  });
+
+  it('is empty only when the list is', () => {
+    expect(pageSlice(1, 0)).toEqual([0, 0]);
+  });
+});
+
+describe('pageLabel', () => {
+  it('names the page when there is more than one', () => {
+    expect(pageLabel(2, 11)).toBe('Page 2 of 3');
+  });
+
+  it('gives the count instead of a lone "Page 1 of 1"', () => {
+    expect(pageLabel(1, 4)).toBe('4 reviews');
+    expect(pageLabel(1, 1)).toBe('1 review');
+  });
+
+  it('reports the clamped page, matching what is on screen', () => {
+    expect(pageLabel(9, 11)).toBe('Page 3 of 3');
+  });
+});
+
+describe('page size', () => {
+  it('stays about one phone screen', () => {
     // Ten would put the reviews section back to being longer than the product
     // page it sits inside, which is the thing being fixed.
     expect(REVIEW_PAGE_SIZE).toBeGreaterThan(2);
