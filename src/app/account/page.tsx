@@ -9,6 +9,7 @@ import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ProductCard from '@/components/ProductCard';
+import OrderItemThumb from '@/components/OrderItemThumb';
 import { useFavorites, useHydrated } from '@/lib/favorites';
 import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
@@ -130,9 +131,7 @@ function OrdersSection({ user }: { user: User }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 14, borderBottom: '1px solid var(--line-2)', marginBottom: 14 }}>
                 {orderProducts.map(({ id, qty, product }) => product && (
                   <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5 }}>
-                    <div className={`ph ${product.tone}`} style={{ width: 32, height: 32, borderRadius: 6, flexShrink: 0 }}>
-                      <div className="ph-mark"><span style={{ fontSize: 7 }}>7OH</span></div>
-                    </div>
+                    <OrderItemThumb product={product} size={32} />
                     <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}</span>
                     <span style={{ color: 'var(--ink-4)', flexShrink: 0 }}>×{qty}</span>
                     <span style={{ fontWeight: 600, flexShrink: 0, color: 'var(--ink)' }}>${(product.price * qty).toFixed(2)}</span>
@@ -484,7 +483,7 @@ function AccountDetailsSection({ user, onUpdate }: { user: User; onUpdate: (u: U
         <h2 style={{ fontSize: 18, fontWeight: 700 }}>Profile</h2>
         {!editing && (
           <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(true); setMsg(''); setErr(''); }}>
-            Edit
+            Update
           </button>
         )}
       </div>

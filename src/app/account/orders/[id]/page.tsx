@@ -10,6 +10,7 @@ import { trackingUrl } from '@/app/account/page';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
+import OrderItemThumb from '@/components/OrderItemThumb';
 
 interface Order {
   id: string;
@@ -202,9 +203,7 @@ export default function OrderDetailPage() {
               display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px',
               borderBottom: i < orderProducts.length - 1 ? '1px solid var(--line-2)' : 'none',
             }}>
-              <div className={`ph ${product.tone}`} style={{ width: 44, height: 44, borderRadius: 8, flexShrink: 0 }}>
-                <div className="ph-mark"><span style={{ fontSize: 8 }}>7OH</span></div>
-              </div>
+              <OrderItemThumb product={product} size={44} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)', marginBottom: 2 }}>{product.name}</p>
                 <p style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>{product.sub}</p>

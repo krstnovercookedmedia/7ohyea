@@ -1480,6 +1480,18 @@ overlapping problems, all of them "two things that look like the same decision":
 - **Save appears from the first real change — absent, not disabled.** A visible
   Save on an unchanged form is a control that does nothing, and a disabled one
   invites a tap that gives no feedback.
+- The button says **Update**, not Edit. (The Addresses block still has its own
+  per-address `Edit` — a different control, left alone.)
+- 🔴 **Order history shows the real product photo** (`OrderItemThumb`, used by
+  both the order list and the order detail page). Both drew the generic "7OH"
+  placeholder tile and never looked at `product.img`, so every order looked
+  identical — the worst place for that, since the photo is how someone
+  recognises which flavour they bought without reading the name. Falls back to
+  the placeholder only when a product genuinely has no image.
+  `alt=""` on purpose: the product name is text right beside it, and announcing
+  it twice is worse than leaving a decorative thumbnail undescribed.
+  Checked the cost too — `sizes` is doing its job, the browser fetches a 64px
+  0.5 KB variant, not the 3840px fallback that appears in the `src` attribute.
 - ⚠️ **`ReadRow` lives at module scope, not inside the component.** A component
   declared during render is a new type every render, so React unmounts and
   remounts the subtree each time, losing focus and any state inside it. The
