@@ -748,22 +748,25 @@ from it at 900 dpi and cut to transparency.
   someone already signed in for as long as the session lookup took.
 
 ## Wix review import (done — 2026-08-16)
-All four products' reviews are imported, live, and dated correctly. **31 reviews:**
-berry-cherry-15 (11 · 4.82), blue-razz-30 (13 · 4.92), fullspectrum-mint-15
-(5 · 4.60, four imported plus one real review from Kyle. K), mojito-15 (2 · 5.00).
+**53 reviews across five products:** lime-30 (22 · 4.91), blue-razz-30 (13 · 4.92),
+berry-cherry-15 (11 · 4.82), fullspectrum-mint-15 (5 · 4.60 — four imported plus a
+real review from Kyle. K), mojito-15 (2 · 5.00).
 Migrations: `2026_07_reviews_fullspectrum_mint.sql`, `2026_08_reviews_berry_cherry.sql`,
-`_v2.sql`, `2026_08_reviews_mojito.sql`, `2026_08_reviews_blue_razz.sql`.
-Mojito and Mint were checked for further pages; there are none.
+`_v2.sql`, `2026_08_reviews_mojito.sql`, `2026_08_reviews_blue_razz.sql`,
+`2026_08_reviews_lime.sql`. Mojito and Mint were checked for further pages;
+there are none.
 
 Five things bit during this, all worth knowing before importing anything else:
 
-- 🔴 **Wix omits the year for the CURRENT year** and prints it ("Jul 24, 2025")
-  for anything older, so a bare "Jul 24" is *this* year. The first two batches
-  guessed 2025 and were all a year out. What settled it: one review rendered as
-  "3 days ago" on 2026-08-15 and "4 days ago" on 2026-08-16 — both 2026-08-12.
-  A relative date anywhere on the page dates the whole scrape; find one first.
-  `2026_08_reviews_mojito.sql` carries the guarded repair for rows already
-  inserted at the wrong year (fixing a migration file does nothing to live rows).
+- 🔴 **Wix omits the year for the CURRENT year** and prints it ("Dec 17, 2025")
+  for anything older, so a bare "Mar 04" is *this* year. The first two batches
+  guessed 2025 and were all a year out. The lime-30 page proves it outright — it
+  spans both years and shows the year on the 2025 rows only. Before that it was
+  inferred from a review rendering as "3 days ago" on 2026-08-15 and "4 days ago"
+  on 2026-08-16, both 2026-08-12; a relative date anywhere on a page dates the
+  whole scrape, so find one first. `2026_08_reviews_mojito.sql` carries the
+  guarded repair for rows already inserted at the wrong year (fixing a migration
+  file does nothing to live rows).
 - 🔴 **The review list PAGINATES.** Berry Cherry looked like 6 reviews and was 11;
   Blue Raspberry was 13. Click through every page before writing the SQL.
 - 🔴 **Filenames uploaded to `review-images` had their hyphens stripped**
@@ -774,16 +777,25 @@ Five things bit during this, all worth knowing before importing anything else:
   `2026_08_review_image_url_repair.sql` reconciles URLs against
   `storage.objects` by hyphen-insensitive match, in either direction, leaving
   unmatched URLs alone.
-- **Every insert needs the `where not exists` guard on `(product_id, name)`.**
-  The mint batch shipped without one and silently duplicated all four rows on a
-  second run — the SQL editor reports `INSERT 0 4` either way.
-  Names repeat legitimately *across* products (Tom, Adam Schumacher,
-  Funky Frugal Mom / Funkyfrugalmom), which the composite guard handles.
+- **Every insert needs a `where not exists` guard, on
+  `(product_id, name, created_at)`.** The mint batch shipped with no guard at all
+  and silently duplicated its four rows on a second run — the SQL editor reports
+  `INSERT 0 4` either way. Use all three columns, not just product and name: PJ
+  reviewed lime-30 twice, and on a database where one of those rows already
+  exists the two-column guard skips BOTH and loses the other (measured:
+  `INSERT 0 20` vs `INSERT 0 21`). On a *clean* run the two behave identically,
+  because NOT EXISTS sees the table as it was at statement start — which is why
+  this has to be tested with a row pre-seeded rather than reasoned about.
+  Names also repeat legitimately across products (Tom, Adam Schumacher, Joel R,
+  Funky Frugal Mom / Funkyfrugalmom).
 - **Dollar-quote the text (`$rv$…$rv$`) and change nothing inside it.** These
-  mix straight and curly apostrophes, emoji, and nested double quotes. Typos are
-  the reviewers' own: the first batch was transcribed from screenshots and
-  produced ~a dozen errors that had to be caught by hand. **Ask for pasted text,
-  never a screenshot.**
+  mix straight and curly apostrophes, emoji, French accents and nested double
+  quotes. Typos are the reviewers' own: the first batch was transcribed from
+  screenshots and produced ~a dozen errors that had to be caught by hand.
+  **Ask for pasted text, never a screenshot.**
+- **`verified` is per-review, not a blanket true.** Michelle on lime-30 has no
+  Verified badge on Wix — she wrote it between ordering and delivery. The badge
+  is a claim about a real purchase; check each row for it.
 
 Verification pattern that worked: replay the migrations against a scratch
 Postgres (`initdb` in /var/tmp as a non-root user — `initdb` refuses to run as
