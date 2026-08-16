@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import Stars from '@/components/Stars';
+import ReviewImages from '@/components/ReviewImages';
+import { REVIEW_PAGE_SIZE, moreLabel } from '@/lib/reviewPaging';
 
 // Reviews used to be reachable only from the product they were left on, so a
 // customer had to already be on the right page to find any. This gathers every
@@ -25,6 +27,10 @@ export default function ReviewsPage() {
   // must promise nothing rather than a wrong number.
   const [loyalty, setLoyalty] = useState({ on: false, reviewPoints: 0, redeemRate: 0.5 });
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  // This page collects EVERY approved review across every product, so it is the
+  // one that grows without bound — nothing here is scoped to a product the way
+  // the product page is. Same five-at-a-time treatment.
+  const [shown, setShown] = useState(REVIEW_PAGE_SIZE);
 
   useEffect(() => {
     fetch('/api/reviews?all=true')
@@ -117,7 +123,7 @@ export default function ReviewsPage() {
           {rewardNote}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {rows.map(r => (
+            {rows.slice(0, shown).map(r => (
               <article key={r.id} className="card" style={{ padding: '18px 20px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -143,20 +149,7 @@ export default function ReviewsPage() {
 
                 {/* pre-wrap, matching the product page — see the note there. */}
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0, whiteSpace: 'pre-wrap' }}>{r.comment}</p>
-                {Array.isArray(r.images) && r.images.length > 0 && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                    {r.images.map((src: string) => (
-                      // Opens the full image in a new tab rather than a lightbox: one tap on a
-                      // phone, no focus trap to get wrong, and it works with the image saved.
-                      <a key={src} href={src} target="_blank" rel="noreferrer noopener"
-                        style={{ display: 'block', lineHeight: 0 }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={src} alt="Photo from this review" loading="lazy" width={92} height={92}
-                          style={{ width: 92, height: 92, objectFit: 'cover', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)' }} />
-                      </a>
-                    ))}
-                  </div>
-                )}
+                <ReviewImages images={r.images} />
 
                 {r.owner_reply && (
                   <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', borderLeft: '3px solid var(--forest)' }}>
@@ -168,6 +161,17 @@ export default function ReviewsPage() {
                 )}
               </article>
             ))}
+
+            {count > shown && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setShown(n => n + REVIEW_PAGE_SIZE)}
+                style={{ alignSelf: 'center', marginTop: 2 }}
+              >
+                {moreLabel(count, shown)}
+              </button>
+            )}
           </div>
         </>
       )}

@@ -13,6 +13,8 @@ import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
 import Stars from '@/components/Stars';
+import ReviewImages from '@/components/ReviewImages';
+import { REVIEW_PAGE_SIZE, moreLabel } from '@/lib/reviewPaging';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
@@ -85,6 +87,11 @@ export default function ProductPage() {
   const [reviewError, setReviewError] = useState('');
   const [reviewFilter, setReviewFilter] = useState(0); // 0 = all stars
   const [reviewSort, setReviewSort] = useState<'newest' | 'highest' | 'helpful'>('newest');
+  // How many of the filtered list are on screen. Reset by the filter and sort
+  // handlers below rather than by an effect watching them: an effect would be a
+  // second place the rule lives, and the failure it prevents — filtering to 1★
+  // while still showing a count from the unfiltered list — is silent.
+  const [reviewsShown, setReviewsShown] = useState(REVIEW_PAGE_SIZE);
   const [helpfulClicked, setHelpfulClicked] = useState<Record<string, boolean>>({});
   const [helpfulLocal, setHelpfulLocal] = useState<Record<string, number>>({});
 
@@ -589,7 +596,7 @@ export default function ProductPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {[0, 5, 4, 3, 2, 1].map(s => (
-                          <button key={s} onClick={() => setReviewFilter(s)}
+                          <button key={s} onClick={() => { setReviewFilter(s); setReviewsShown(REVIEW_PAGE_SIZE); }}
                             className={'btn btn-sm' + (reviewFilter === s ? ' btn-primary' : ' btn-ghost')}
                             style={{ fontSize: 12.5, padding: '5px 11px' }}>
                             {s === 0 ? 'All stars' : `${s}★`}
@@ -598,7 +605,7 @@ export default function ProductPage() {
                       </div>
                       <label style={{ fontSize: 13, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6 }}>
                         Sort by
-                        <select value={reviewSort} onChange={e => setReviewSort(e.target.value as 'newest' | 'highest' | 'helpful')}
+                        <select value={reviewSort} onChange={e => { setReviewSort(e.target.value as 'newest' | 'highest' | 'helpful'); setReviewsShown(REVIEW_PAGE_SIZE); }}
                           style={{ fontFamily: 'var(--sans)', fontSize: 13, padding: '6px 10px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
                           <option value="newest">Newest</option>
                           <option value="highest">Highest rated</option>
@@ -610,7 +617,7 @@ export default function ProductPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 28 }}>
                       {list.length === 0 ? (
                         <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>No {reviewFilter}★ reviews yet.</p>
-                      ) : list.map(r => {
+                      ) : list.slice(0, reviewsShown).map(r => {
                         const hc = helpfulLocal[r.id] ?? r.helpful_count ?? 0;
                         return (
                         <div key={r.id} style={{ padding: '16px 18px', border: '1px solid var(--line)', borderRadius: 'var(--r)', background: 'var(--card)' }}>
@@ -635,20 +642,7 @@ export default function ProductPage() {
                               three-paragraph review renders as one wall of text.
                               Wrap still applies, so long lines behave normally. */}
                           <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0, whiteSpace: 'pre-wrap' }}>{r.comment}</p>
-                          {Array.isArray(r.images) && r.images.length > 0 && (
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                              {r.images.map((src: string) => (
-                                // Opens the full image in a new tab rather than a lightbox: one tap on a
-                                // phone, no focus trap to get wrong, and it works with the image saved.
-                                <a key={src} href={src} target="_blank" rel="noreferrer noopener"
-                                  style={{ display: 'block', lineHeight: 0 }}>
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={src} alt="Photo from this review" loading="lazy" width={92} height={92}
-                                    style={{ width: 92, height: 92, objectFit: 'cover', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)' }} />
-                                </a>
-                              ))}
-                            </div>
-                          )}
+                          <ReviewImages images={r.images} />
 
                           {r.owner_reply && (
                             <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--red-glow)', borderRadius: 'var(--r-sm)', borderLeft: '3px solid var(--forest)' }}>
@@ -668,6 +662,20 @@ export default function ProductPage() {
                           </div>
                         </div>
                       );})}
+
+                      {/* Show more. `list` is the filtered, sorted set, so the
+                          count is always what this reader would actually get —
+                          not the product's total. */}
+                      {list.length > reviewsShown && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={() => setReviewsShown(n => n + REVIEW_PAGE_SIZE)}
+                          style={{ alignSelf: 'center', marginTop: 2 }}
+                        >
+                          {moreLabel(list.length, reviewsShown)}
+                        </button>
+                      )}
                     </div>
                   </>
                   );
