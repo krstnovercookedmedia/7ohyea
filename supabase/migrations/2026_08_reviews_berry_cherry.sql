@@ -24,9 +24,14 @@
 -- leaving the curly ones alone is exactly the kind of edit that silently corrupts
 -- a customer's words. Dollar quoting needs no escaping at all.
 --
--- ⚠️ YEAR IS AN ASSUMPTION. Wix showed month/day with no year, so these use
--- 2025 to match the first batch. If the old page actually shows 2026, fix both
--- batches together with the UPDATE at the bottom of this file.
+-- DATES: Wix showed month/day with no year. These originally guessed 2025, to
+-- match the first batch, and that was wrong — corrected to 2026 on 2026-08-16.
+-- Wix omits the year for the current one and prints it ("Jul 24, 2025") for
+-- anything older; a review on the Mojito page rendered as "3 days ago" on
+-- 2026-08-15 and "4 days ago" the next day, both resolving to 2026-08-12, which
+-- dates the whole scrape. If this file was already run at 2025, the repair is in
+-- 2026_08_reviews_mojito.sql — editing this file does nothing to rows already in
+-- the database.
 --
 -- Paste into Supabase → SQL Editor → Run. Safe to run twice: the guard skips any
 -- review already present for this product under the same name.
@@ -37,25 +42,25 @@ select v.product_id, v.name, v.rating, v.comment, true, false, true, v.helpful_c
 from (values
   ('berry-cherry-15', 'MoJo', 5,
    $rv$Great quality. Very impressed with this product. Great for headaches when Tylenol just isn’t enough$rv$,
-   0, null::text, null::timestamptz, '2025-07-14'::timestamptz),
+   0, null::text, null::timestamptz, '2026-07-14'::timestamptz),
 
   ('berry-cherry-15', 'Megs', 5,
    $rv$Very berry. Great product, agree with the recommendations in starting slow. As someone who is experienced with the plants where this comes from it's no joke. Tastes great as well!$rv$,
-   0, null, null, '2025-06-20'),
+   0, null, null, '2026-06-20'),
 
   ('berry-cherry-15', 'Joel R', 5,
    $rv$High Quality. Every order I've made is high quality and always the correct amount, this one is no exception! Best place to get 7oh in Canada$rv$,
    0,
    $rv$Appreciate the kind words Joel, thanks for your business!$rv$,
-   '2025-06-17', '2025-06-16'),
+   '2026-06-17', '2026-06-16'),
 
   ('berry-cherry-15', 'Adam Schumacher', 5,
    $rv$Value. Great value for the taste and strong effect$rv$,
-   1, null, null, '2025-06-16'),
+   1, null, null, '2026-06-16'),
 
   ('berry-cherry-15', 'Vena', 4,
    $rv$good on the go. These taste fine and do pack a punch. They are perfect for when one needs a quick and easy dose.$rv$,
-   1, null, null, '2025-06-13'),
+   1, null, null, '2026-06-13'),
 
   -- Typos are the reviewer's own and are kept: "idt I would of made it",
   -- "the keep my spirits high", "these tablet help". Correcting a customer's
@@ -67,7 +72,7 @@ from (values
    $rv$Amazing and impressed. The amount of pain I have is insane and it hurts so bad and idt I would of made it much longer with these doctors that won't help me get any relief it's torture but these tablet help big time I love them they may not take it all away but my pain level goes from 8/10 to an amazing 2/10 - 3/10 these really saved me they also make me very relaxed and the keep my spirits high and my brain clear! Thank you so much for helping me 7ohyea$rv$,
    2,
    $rv$Thanks for leaving a review, very happy that these are helping you!$rv$,
-   '2025-05-22', '2025-05-21')
+   '2026-05-22', '2026-05-21')
 ) as v(product_id, name, rating, comment, helpful_count, owner_reply, owner_reply_at, created_at)
 where not exists (
   select 1 from public.reviews r
@@ -77,14 +82,6 @@ where not exists (
 -- Check: expect 6 rows, avg 4.83 (displays as 4.8).
 --   select count(*), round(avg(rating), 2) from public.reviews
 --   where product_id = 'berry-cherry-15' and approved;
-
--- If the old Wix pages show 2026 rather than 2025, run this to correct BOTH
--- imported batches at once (it only touches the migrated rows, by name):
---   update public.reviews
---      set created_at    = created_at    + interval '1 year',
---          owner_reply_at = owner_reply_at + interval '1 year'
---    where product_id in ('berry-cherry-15', 'fullspectrum-mint-15', 'mojito-15')
---      and created_at < '2026-01-01';
 
 -- YxngHackey's two customer photos. Upload both to the `review-images` bucket in
 -- Storage first (re-save them as .webp, longest edge ~1000px), then run this.
