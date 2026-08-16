@@ -66,7 +66,7 @@ export interface ExportOrder {
   created_at: string;
   email?: string;
   name?: string;
-  address?: { street?: string; city?: string; province?: string; postal?: string; country?: string } | null;
+  address?: { street?: string; city?: string; province?: string; postal?: string; country?: string; phone?: string } | null;
   items?: Array<{ id: string; qty: number; pack?: number }> | null;
   subtotal?: number;
   shipping?: number;
@@ -86,7 +86,7 @@ export interface ExportOrder {
 }
 
 export const ORDER_CSV_HEADERS = [
-  'Order', 'Date', 'Payment', 'Fulfillment', 'Customer', 'Email',
+  'Order', 'Date', 'Payment', 'Fulfillment', 'Customer', 'Email', 'Phone',
   'Street', 'City', 'Province', 'Postal', 'Country',
   'Items', 'Units',
   'Subtotal', 'Shipping', 'Discount code', 'Discount', 'Points off', 'Tax', 'Total',
@@ -118,6 +118,11 @@ export function orderCsvRow(o: ExportOrder): unknown[] {
     o.fulfillment_status ?? '',
     o.name ?? '',
     o.email ?? '',
+    // Next to the email, because both are "how to reach this person" and the
+    // export is what a shipping label gets typed from. Left as stored digits
+    // rather than formatted: a spreadsheet is as likely to be pasted into a
+    // carrier form as read, and (250) 555-0134 is not what those accept.
+    a.phone ?? '',
     a.street ?? '', a.city ?? '', a.province ?? '', a.postal ?? '', a.country ?? 'CA',
     itemsLabel(o.items),
     unitsOf(o.items),

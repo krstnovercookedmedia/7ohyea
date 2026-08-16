@@ -9,6 +9,7 @@ import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { calcTax } from '@/lib/tax';
 import { isCanadianPostal } from '@/lib/postal';
+import { isValidPhone, normalizePhone } from '@/lib/phone';
 import DiscreetPackaging from '@/components/DiscreetPackaging';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
@@ -59,6 +60,7 @@ interface SavedAddress {
   city: string;
   province: string;
   postal: string;
+  phone?: string;
 }
 
 type PaymentMethod = 'card' | 'debit' | 'etransfer' | 'crypto';
@@ -66,6 +68,7 @@ type PaymentMethod = 'card' | 'debit' | 'etransfer' | 'crypto';
 interface OrderForm {
   name: string;
   email: string;
+  phone: string;
   address: string;
   city: string;
   province: string;
@@ -221,7 +224,7 @@ export default function CartPage() {
   const [ratesUnavailable, setRatesUnavailable] = useState(false);
 
   const [form, setForm] = useState<OrderForm>({
-    name: '', email: '', address: '', city: '', province: 'BC', postal: '',
+    name: '', email: '', phone: '', address: '', city: '', province: 'BC', postal: '',
     paymentMethod: 'card',
   });
 
@@ -386,6 +389,10 @@ export default function CartPage() {
       city: addr.city,
       province: addr.province || 'BC',
       postal: addr.postal,
+      // Only overwrite from the saved address when it actually has one — older
+      // saved addresses predate this field, and blanking a number the customer
+      // just typed would be worse than leaving it.
+      ...(addr.phone ? { phone: addr.phone } : {}),
     }));
     setErrors({});
   };
@@ -469,6 +476,10 @@ export default function CartPage() {
     if (!form.name.trim()) e.name = 'Please enter your name';
     if (!form.email.trim()) e.email = 'Please enter your email';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "That email doesn't look right";
+    // Required, because the carrier needs someone to call when a delivery goes
+    // wrong — see src/lib/phone.ts.
+    if (!form.phone.trim()) e.phone = 'Please enter a phone number for the courier';
+    else if (!isValidPhone(form.phone)) e.phone = "That phone number doesn't look right";
     if (!form.address.trim()) e.address = 'Please enter your street address';
     if (!form.city.trim()) e.city = 'Please enter your city';
     if (!form.postal.trim()) e.postal = 'Please enter your postal code';
@@ -498,7 +509,7 @@ export default function CartPage() {
         body: JSON.stringify({
           name: form.name,
           email: form.email,
-          address: { street: form.address, city: form.city, province: form.province, postal: form.postal },
+          address: { street: form.address, city: form.city, province: form.province, postal: form.postal, phone: normalizePhone(form.phone) },
           items,
           subtotal,
           shipping,
@@ -795,6 +806,12 @@ export default function CartPage() {
                       <FormField label="Full name" required value={form.name} onChange={v => setF('name', v)} placeholder="Your name" error={errors.name} />
                       <FormField label="Email" required value={form.email} onChange={v => setF('email', v)} placeholder="you@email.com" type="email" error={errors.email} />
                     </div>
+                    {/* type="tel" so a phone shows the number pad. The hint says
+                        why it is being asked for — a required phone field with no
+                        explanation reads as marketing, and this one is not. */}
+                    <FormField label="Phone" required value={form.phone} onChange={v => setF('phone', v)}
+                      placeholder="(250) 555-0134" type="tel" error={errors.phone}
+                      hint="For the courier, in case there's a problem delivering." />
                     <FormField label="Street address" required value={form.address} onChange={v => setF('address', v)} placeholder="123 Main Street" error={errors.address} />
                     <div className="grid-3col-cart">
                       <FormField label="City" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />
@@ -1150,7 +1167,7 @@ export default function CartPage() {
 }
 
 function FormField({
-  label, value, onChange, placeholder, type = 'text', required, error,
+  label, value, onChange, placeholder, type = 'text', required, error, hint,
 }: {
   label: string;
   value: string;
@@ -1159,6 +1176,8 @@ function FormField({
   type?: string;
   required?: boolean;
   error?: string;
+  /** Why the field is being asked for. Replaced by `error` when there is one. */
+  hint?: string;
 }) {
   return (
     <div>
@@ -1181,7 +1200,11 @@ function FormField({
           onBlur={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--line)')}
         />
       </label>
-      {error && <p style={{ fontSize: 12, color: 'var(--warn)', marginTop: 4 }}>{error}</p>}
+      {/* One slot for both, so a hint never sits under an error contradicting
+          it, and the field never changes height when one replaces the other. */}
+      {(error || hint) && (
+        <p style={{ fontSize: 12, color: error ? 'var(--warn)' : 'var(--ink-4)', marginTop: 4 }}>{error || hint}</p>
+      )}
     </div>
   );
 }

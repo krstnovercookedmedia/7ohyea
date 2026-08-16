@@ -33,6 +33,11 @@ export const address = z.object({
   province: shortText(10).optional(),
   postal: shortText(12).optional(),
   country: shortText(4).optional(),
+  // The courier's contact number. Optional HERE and required in the checkout
+  // form: this schema also validates the shipping-quote endpoint, where no phone
+  // has been typed yet, and rejecting a rate request for a missing phone would
+  // break quoting for everyone. The order route enforces it.
+  phone: shortText(32).optional(),
 }).passthrough();
 
 export const createOrderSchema = z.object({

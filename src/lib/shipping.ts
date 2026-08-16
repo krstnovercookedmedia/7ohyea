@@ -560,7 +560,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 export async function validateShipping(
   claimedAmount: number,
   claimedLabel: string | undefined,
-  address: { street?: string; city?: string; province?: string; postal?: string },
+  address: { street?: string; city?: string; province?: string; postal?: string; phone?: string },
   itemCount: number,
 ): Promise<{ amount: number; label?: string }> {
   const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
@@ -585,6 +585,9 @@ export async function validateShipping(
       province: province.slice(0, 10),
       postal: postal.slice(0, 12),
       country: 'CA',
+      // The destination phone. Shippo and ClickShip have always been sent this
+      // field and it was always empty, because nothing collected one.
+      phone: String(address.phone || '').slice(0, 32),
     },
     parcel: defaultParcel(itemCount),
   };

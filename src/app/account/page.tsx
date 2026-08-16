@@ -39,6 +39,9 @@ interface SavedAddress {
   city: string;
   province: string;
   postal: string;
+  /** Optional here, required at checkout — addresses saved before this exists
+   *  have none, and refusing to show them would be worse than a blank field. */
+  phone?: string;
 }
 
 // ── Sub-sections ────────────────────────────────────────────────────────────
@@ -610,7 +613,7 @@ function SavedSection() {
 }
 
 const PROVINCES = ['AB','BC','MB','NB','NL','NS','NT','NU','ON','PE','QC','SK','YT'];
-const BLANK_ADDR: Omit<SavedAddress, 'id'> = { label: 'Home', name: '', street: '', city: '', province: 'BC', postal: '' };
+const BLANK_ADDR: Omit<SavedAddress, 'id'> = { label: 'Home', name: '', street: '', city: '', province: 'BC', postal: '', phone: '' };
 
 function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) => void }) {
   const [addresses, setAddresses] = useState<SavedAddress[]>(user.user_metadata?.addresses || []);
@@ -631,7 +634,7 @@ function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) 
   }, [onUpdate]);
 
   const openAdd = () => { setForm(BLANK_ADDR); setEditId(null); setShowForm(true); };
-  const openEdit = (a: SavedAddress) => { setForm({ label: a.label, name: a.name, street: a.street, city: a.city, province: a.province, postal: a.postal }); setEditId(a.id); setShowForm(true); };
+  const openEdit = (a: SavedAddress) => { setForm({ label: a.label, name: a.name, street: a.street, city: a.city, province: a.province, postal: a.postal, phone: a.phone || '' }); setEditId(a.id); setShowForm(true); };
 
   const submit = async () => {
     if (!form.name || !form.street || !form.city || !form.postal) return;
@@ -716,6 +719,16 @@ function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) 
                 <input value={form.postal} onChange={f('postal')} placeholder="V6B 1A1" style={{ ...inputStyle, textTransform: 'uppercase' }} />
               </label>
             </div>
+            <label style={{ display: 'block' }}>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Phone</span>
+              <input value={form.phone || ''} onChange={f('phone')} placeholder="(250) 555-0134" type="tel" style={inputStyle} />
+              {/* Not required here, unlike checkout: an address saved without one
+                  is still a useful address, and the customer is asked again at
+                  checkout where it actually matters. */}
+              <span style={{ fontSize: 11.5, color: 'var(--ink-4)', display: 'block', marginTop: 4 }}>
+                Used by the courier if there&apos;s a problem delivering. Saved here so you don&apos;t retype it.
+              </span>
+            </label>
             <div style={{ display: 'flex', gap: 10 }}>
               <button className="btn btn-primary btn-sm" onClick={submit} disabled={saving || !form.name || !form.street || !form.city || !form.postal}>
                 {saving ? 'Saving…' : editId ? 'Save changes' : 'Add address'}

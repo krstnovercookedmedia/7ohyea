@@ -14,6 +14,7 @@ import { SITE } from '@/config/site';
 import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
 import { reportError } from '@/lib/report';
 import { statusEffects } from '@/lib/orderStatus';
+import { isValidPhone, normalizePhone } from '@/lib/phone';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 function trackingUrl(carrier?: string, tracking?: string): string {
@@ -37,6 +38,25 @@ export async function POST(req: NextRequest) {
     const parsed = await parseBody(req, createOrderSchema);
     if (!parsed.ok) return parsed.response;
     const body = parsed.data;
+
+    // A recipient phone is required, and checked here as well as in the form.
+    // The carrier is given this field on every shipment and has always received
+    // it empty; without it a failed delivery is a depot hold with nobody called.
+    // Checked on the ORDER and not in the zod schema because the same `address`
+    // shape validates the shipping-quote endpoint, where no phone has been typed
+    // yet — rejecting there would break quoting for everyone.
+    //
+    // The message names the field, unlike the schema's deliberately vague 400:
+    // this one is reachable by a real customer with a real mistake, and "Invalid
+    // request body" would leave them nothing to act on.
+    const phone = normalizePhone(String(body.address?.phone || ''));
+    if (!isValidPhone(phone)) {
+      return NextResponse.json(
+        { error: 'A phone number is required so the courier can reach you if there is a problem delivering.' },
+        { status: 400 },
+      );
+    }
+
     const supabase = createServiceClient();
     const orderNumber = 'ORD-' + Date.now().toString(36).toUpperCase();
 
@@ -84,7 +104,9 @@ export async function POST(req: NextRequest) {
       order_number: orderNumber,
       email: body.email,
       name: body.name,
-      address: body.address,
+      // Stored normalised, so the same person typing "+1 250 555 0134" and
+      // "(250) 555-0134" produces one value on the order and on the label.
+      address: { ...body.address, phone },
       items: body.items,
       subtotal,
       shipping,

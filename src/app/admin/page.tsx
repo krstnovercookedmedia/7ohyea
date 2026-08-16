@@ -4,6 +4,7 @@ import { Fragment, useState, useEffect, useCallback, useRef, useId } from 'react
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
+import { formatPhone } from '@/lib/phone';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
@@ -31,7 +32,7 @@ interface Order {
   items: Array<{ id: string; qty: number; pack?: number }>;
   // /api/orders selects '*', so these arrive too — they were simply undeclared
   // until the CSV export needed them.
-  address?: { street?: string; city?: string; province?: string; postal?: string; country?: string } | null;
+  address?: { street?: string; city?: string; province?: string; postal?: string; country?: string; phone?: string } | null;
   subtotal?: number; shipping?: number; tax?: number;
   discount_code?: string | null; discount_amount?: number;
   points_redeemed?: number | null; points_discount?: number | null;
@@ -1372,6 +1373,10 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
     [a.city, a.province].filter(Boolean).join(', '),
     a.postal,
     a.country || 'Canada',
+    // Part of the copied block, not a separate line to remember: every carrier
+    // form asks for a recipient phone, and the point of the copy button is that
+    // the whole label can be pasted in one go.
+    a.phone ? formatPhone(a.phone) : '',
   ].filter(Boolean) as string[];
 
   const copy = async () => {
