@@ -14,6 +14,7 @@ import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
 import Stars from '@/components/Stars';
 import ReviewImages from '@/components/ReviewImages';
+import Lightbox from '@/components/Lightbox';
 import ReviewPager from '@/components/ReviewPager';
 import { pageSlice } from '@/lib/reviewPaging';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -72,6 +73,7 @@ export default function ProductPage() {
   // unloadable and the first stopped rendering with it.
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const [activeThumb, setActiveThumb] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const activeSrc = galleryImages[activeThumb];
   const imgError = !!activeSrc && failedImages.includes(activeSrc);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
@@ -140,7 +142,7 @@ export default function ProductPage() {
   // Navigating to another product starts its gallery from the top. The failed
   // list is cleared too — it is keyed by URL, so it would be harmless to keep,
   // but nothing should carry over between products.
-  useEffect(() => { setFailedImages([]); setActiveThumb(0); }, [id]);
+  useEffect(() => { setFailedImages([]); setActiveThumb(0); setLightboxOpen(false); }, [id]);
 
   // Is the loyalty program on? (Controls whether we show the "earn points" note.)
   useEffect(() => {
@@ -280,20 +282,20 @@ export default function ProductPage() {
               boxShadow: 'var(--sh-2)',
             }}>
               {galleryImages[activeThumb] && !imgError ? (
-                // Opens the file itself in a new tab. The tile is square and the
-                // image is cropped to fill it, which is right for a product photo
-                // and useless for a lab certificate — a portrait page loses its
-                // top and bottom, and the alkaloid table is unreadable at tile
-                // size regardless. A new tab rather than a lightbox, matching the
-                // review photos: one tap on a phone, pinch-zoom for free, no
-                // focus trap to get wrong, and it still works from a saved page.
-                <a
-                  href={galleryImages[activeThumb]}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  aria-label={`Open the full-size image of ${p.name} in a new tab`}
-                  title="Open full size"
-                  style={{ position: 'absolute', inset: 0, display: 'block', cursor: 'zoom-in' }}
+                // Opens the viewer over the page. The tile is square and crops to
+                // fill, which is right for a product photo and useless for a lab
+                // certificate — a portrait page loses its top and bottom, and the
+                // alkaloid table is unreadable at tile size regardless.
+                //
+                // A <button>, not a link: it opens a dialog rather than going
+                // anywhere, and a link that doesn't navigate is a link a screen
+                // reader announces wrongly and middle-click opens into nothing.
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label={`View ${p.name} full size`}
+                  title="View full size"
+                  style={{ position: 'absolute', inset: 0, display: 'block', cursor: 'zoom-in', border: 0, padding: 0, background: 'none' }}
                 >
                   <Image
                     src={galleryImages[activeThumb]}
@@ -320,7 +322,7 @@ export default function ProductPage() {
                     </svg>
                     Full size
                   </span>
-                </a>
+                </button>
               ) : (
                 <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>
                   <div className="ph-mark"><span>7ohyea</span></div>
@@ -328,6 +330,18 @@ export default function ProductPage() {
                 </div>
               )}
             </div>
+            {/* Paging inside the viewer moves the page's own selection too, so
+                closing it leaves the thumbnail you were last looking at active
+                rather than snapping back to where you opened it. */}
+            {lightboxOpen && (
+              <Lightbox
+                images={galleryImages}
+                index={activeThumb}
+                alt={p.name}
+                onIndex={setActiveThumb}
+                onClose={() => setLightboxOpen(false)}
+              />
+            )}
             {/* Thumbnails only when the product actually has more than one image
                 — a lone thumbnail (or empty placeholder tiles) just looks broken. */}
             {galleryImages.length > 1 && (
