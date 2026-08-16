@@ -561,7 +561,7 @@ function SavedSection() {
   const clear = useFavorites(s => s.clear);
   const hydrated = useHydrated();
   // Seeded from the built-in catalogue so it renders immediately and still works
-  // if /api/products is down — same pattern as /shop and /favorites.
+  // if /api/products is down — same pattern as /shop.
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
 
   useEffect(() => {
@@ -735,7 +735,20 @@ export default function AccountPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<AccountTab>('orders');
+  // `?tab=saved` opens straight on that section. /favorites redirects here, so
+  // without this a bookmarked saved-products link would land on Orders and look
+  // like the list was lost.
+  //
+  // Read off `window` rather than useSearchParams, which forces the whole route
+  // under a Suspense boundary during static rendering. The initialiser also runs
+  // on the server, hence the guard — and there is no hydration mismatch to worry
+  // about, because nothing renders `tab` until `user` is set, which is always
+  // after mount.
+  const [tab, setTab] = useState<AccountTab>(() => {
+    if (typeof window === 'undefined') return 'orders';
+    const wanted = new URLSearchParams(window.location.search).get('tab');
+    return wanted === 'saved' || wanted === 'profile' ? wanted : 'orders';
+  });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {

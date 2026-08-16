@@ -148,4 +148,22 @@ export const PATTERN_REDIRECTS: Redirect[] = [
   { source: '/blank-:slug', destination: '/', permanent: true },
 ];
 
-export const ALL_REDIRECTS: Redirect[] = [...EXACT_REDIRECTS, ...PATTERN_REDIRECTS];
+/**
+ * Pages of ours that have been retired, pointed at whatever replaced them.
+ *
+ * Not a Wix migration — these are URLs this site itself served and no longer
+ * does. They belong in the same map for the same reason: a path that was live,
+ * linked from the nav and reachable from search must not start 404-ing because
+ * the feature moved. Kept as its own list so the Wix map above stays exactly
+ * what it claims to be — URLs observed in Google's index for the old site.
+ *
+ * Placed before the pattern fallbacks, since Next matches in order.
+ */
+export const RETIRED_ROUTES: Redirect[] = [
+  // Saved products moved into the account, which is where the list actually
+  // lives (it syncs per-account, not per-browser). The query string selects
+  // that tab, so the redirect lands on the list rather than on Orders.
+  { source: '/favorites', destination: '/account?tab=saved', permanent: true },
+];
+
+export const ALL_REDIRECTS: Redirect[] = [...EXACT_REDIRECTS, ...RETIRED_ROUTES, ...PATTERN_REDIRECTS];

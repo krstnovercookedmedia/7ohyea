@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { ALL_REDIRECTS, EXACT_REDIRECTS, PATTERN_REDIRECTS, HOST_REDIRECTS, CANONICAL_HOST } from './redirects';
+import { ALL_REDIRECTS, EXACT_REDIRECTS, RETIRED_ROUTES, PATTERN_REDIRECTS, HOST_REDIRECTS, CANONICAL_HOST } from './redirects';
 import { PRODUCTS } from './products';
 import { SITE_URL } from './seo';
 
@@ -88,9 +88,22 @@ describe('redirect map', () => {
     expect(ALL_REDIRECTS.filter(r => !r.permanent)).toEqual([]);
   });
 
-  it('keeps the exact map ahead of the pattern fallbacks', () => {
-    expect(ALL_REDIRECTS.slice(0, EXACT_REDIRECTS.length)).toEqual(EXACT_REDIRECTS);
-    expect(ALL_REDIRECTS.slice(EXACT_REDIRECTS.length)).toEqual(PATTERN_REDIRECTS);
+  it('keeps the literal maps ahead of the pattern fallbacks', () => {
+    const retiredAt = EXACT_REDIRECTS.length;
+    const patternsAt = retiredAt + RETIRED_ROUTES.length;
+    expect(ALL_REDIRECTS.slice(0, retiredAt)).toEqual(EXACT_REDIRECTS);
+    expect(ALL_REDIRECTS.slice(retiredAt, patternsAt)).toEqual(RETIRED_ROUTES);
+    expect(ALL_REDIRECTS.slice(patternsAt)).toEqual(PATTERN_REDIRECTS);
+  });
+
+  it('does not retire a route that still exists', () => {
+    // A retired path that still has a page.tsx would be served by the redirect
+    // and the page would be dead code — or worse, someone re-adds the page and
+    // cannot work out why it never renders.
+    const routes = realRoutes();
+    for (const r of RETIRED_ROUTES) {
+      expect(routes.includes(r.source), `${r.source} is redirected but still has a page`).toBe(false);
+    }
   });
 
   it('never lets an earlier pattern swallow a later literal source', () => {

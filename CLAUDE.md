@@ -768,23 +768,43 @@ from it at 900 dpi and cut to transparency.
     unaffected and that no `/api/favorites` request is made on their behalf.
 - **Ids, never product objects.** A snapshot of price/name/image taken when
   someone tapped a heart goes stale silently; the catalogue is the source of
-  truth and this is a set of pointers into it. `/favorites` drops ids that no
-  longer resolve rather than rendering a gap, since a product can be retired
-  after it was saved.
+  truth and this is a set of pointers into it. The list drops ids that no longer
+  resolve rather than rendering a gap, since a product can be retired after it
+  was saved.
 - `useIsFavorite`/`useHydrated` carry the mount flag. Persisted state doesn't
   exist during SSR or on first client render, so reading `ids` directly paints an
-  empty heart then a filled one and React logs a hydration mismatch. `/favorites`
-  renders nothing until hydrated, or the empty state flashes for everyone.
+  empty heart then a filled one and React logs a hydration mismatch. The Saved
+  tab renders nothing until hydrated, or the empty state flashes for everyone.
 - **The heart sits outside the card's `<Link>`**, not inside it: a `<button>`
   nested in an `<a>` is invalid HTML and browsers recover inconsistently — a tap
   can fire both the save and the navigation. It also calls `preventDefault()` and
   `stopPropagation()`.
 - 36px hit area (icon is 18px) because it floats over a tappable card; smaller
   and missed taps land on the product link instead.
-- `/account` → **Saved** tab renders the same store, so the tab and the filled
-  hearts on the shop grid can't disagree. `/favorites` still exists and now says
-  where the list lives — "saved to your account" vs "kept on this device" — since
-  claiming either one unconditionally is false for half the visitors.
+- 🔴 **The list lives in ONE place: `/account` → Saved.** There was also a
+  standalone `/favorites` page linked from the header's "More" menu, and two
+  entry points to one list was the problem — the nav advertised it as a public
+  page while the data is per-account and follows the customer between devices,
+  so a signed-out visitor followed a site-wide link to a list that existed only
+  in that one browser. Removed 2026-08-16: the page is gone, the nav entry is
+  gone, and `/favorites` **308s to `/account?tab=saved`** (`RETIRED_ROUTES` in
+  `src/lib/redirects.ts`) so a bookmark or an indexed link still lands on the
+  list rather than a 404.
+  - The Saved tab renders the same store as the hearts, so the tab and the
+    filled hearts on the shop grid can't disagree.
+  - `/account` reads `?tab=` to pick the opening tab — without it the redirect
+    would land on Orders and look like the saves were lost. It's read off
+    `window.location.search` in the `useState` initialiser, not `useSearchParams`,
+    which would force the whole route under a Suspense boundary; the initialiser
+    also runs on the server, hence the `typeof window` guard. No hydration
+    mismatch, because nothing renders the tab until `user` is set.
+  - `redirects.test.ts` asserts a retired route no longer has a `page.tsx` —
+    otherwise the redirect silently shadows a live page and the next person to
+    re-add one can't work out why it never renders.
+  - **Guests can still save** (the heart, the device store, the merge-on-signup)
+    — that path is what makes registering worth something. They just have no
+    page listing it until they sign in. Deliberate: making the list an account
+    feature is the point of the change.
 
 ## Contact address (one source: src/config/site.ts)
 - `SITE.contactEmail` is the public address (contact page, wholesale, COA request

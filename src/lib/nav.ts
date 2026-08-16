@@ -14,9 +14,17 @@ export const NAV_LINKS: NavLink[] = [
   { href: '/about', label: 'About' },
 ];
 
-/** Secondary destinations — the desktop "More" dropdown, and the mobile sheet. */
+/**
+ * Secondary destinations — the desktop "More" dropdown, and the mobile sheet.
+ *
+ * Saved products are deliberately NOT here. The list lives in the account
+ * (`/account` → Saved), because that's where it's actually kept: it syncs to the
+ * account and follows the customer between devices. A second entry point in the
+ * site nav advertised it as a public page and, for a signed-out visitor, led to
+ * a list that only existed on that one browser. `/favorites` now redirects —
+ * see RETIRED_ROUTES in redirects.ts.
+ */
 export const MORE_LINKS: NavLink[] = [
-  { href: '/favorites', label: 'Saved Products' },
   { href: '/reviews', label: 'Customer Reviews' },
   { href: '/legality', label: 'Is 7OH Legal?' },
   { href: '/wholesale', label: 'Wholesale' },
