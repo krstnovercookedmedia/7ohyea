@@ -87,10 +87,20 @@ export default function PayByCardButton({ amount, orderNumber }: { amount: numbe
         Pay ${amount.toFixed(2)} by card →
       </a>
 
-      <p aria-live="polite" style={{ fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>
+      {/* Empty until the order number is actually copied (owner's call, 2026-08-17:
+          the standing "Opens in a new tab so these details stay on screen." line
+          was noise on a button whose label already says what it does).
+
+          The element stays MOUNTED while empty rather than being rendered
+          conditionally: an aria-live region has to be in the DOM before its
+          content changes, or the screen reader has nothing to watch and the
+          "copied" confirmation is announced to nobody. An empty <p> generates no
+          line box, so it costs no height — but the margin would still show as an
+          8px gap, hence the conditional margin. */}
+      <p aria-live="polite" style={{ fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center', marginTop: copied ? 8 : 0, lineHeight: 1.5 }}>
         {copied
           ? <span style={{ color: 'var(--forest)', fontWeight: 700 }}>Order number copied — paste it into Square&apos;s note field.</span>
-          : 'Opens in a new tab so these details stay on screen.'}
+          : null}
       </p>
 
       {inApp && (
