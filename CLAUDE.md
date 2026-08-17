@@ -173,8 +173,14 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
     a code task until that exists. Partial mitigation **done**: the `/admin`
     Overview "Pending payment" card now shows the summed dollar value of pending
     orders (`pendingValue` from `/api/admin/overview`), so a Square deposit can be
-    matched against a total. Still outstanding and zero-dependency: instruct the
-    customer to put the order number in Square's note field.
+    matched against a total.
+  - **Asking the customer to carry the reference is DONE** (`src/app/cart/page.tsx`,
+    the `showCard` block). The card screen shows copyable **Amount** and
+    **Note / memo** fields, the memo pre-filled with the order number, plus "put
+    *only* your order number in the note field, nothing else — it's how we match
+    your payment to your order". This line used to say it was outstanding; it
+    isn't, and reading a stale note is how a built feature gets re-suggested as
+    work. What remains genuinely blocked is only the per-order Square link.
 - **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
