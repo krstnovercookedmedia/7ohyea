@@ -76,9 +76,18 @@ export default async function AboutPage() {
                 and the photo stands as what it is. Restore the caption when there
                 is an actual photograph of the facility to put here. */}
             <div style={{ position: 'relative', aspectRatio: '4/5', borderRadius: 'var(--r-xl)', overflow: 'hidden', boxShadow: 'var(--sh-2)' }}>
-              {/* 4:5 portrait, so it needs the subject crop rather than the 2:1
-                  hero plate — see src/lib/blogImages.ts for why. */}
-              <Image src="/photos/car-red-pouch.webp" alt="" fill sizes="(max-width: 900px) 100vw, 40vw"
+              {/* Shot 4:5 (1020x1272), the frame's own ratio, so `cover` crops
+                  nothing and objectPosition is a no-op — unlike the hero, where
+                  a 2:1 plate in this frame loses 60% of its width and the crop
+                  has to be aimed. See src/lib/blogImages.ts.
+
+                  Left as a .jpg rather than converted to .webp like its
+                  neighbours: those were converted from big lossless plates and
+                  saved 90%+, whereas re-encoding this already-compressed file
+                  only reached 267KB against 379KB — and cost a second generation
+                  of compression across a face for it. next/image serves AVIF
+                  from either source, so a visitor downloads the same bytes. */}
+              <Image src="/photos/about.jpg" alt="" fill sizes="(max-width: 900px) 100vw, 40vw"
                 style={{ objectFit: 'cover', objectPosition: 'center' }} />
             </div>
           </AnimateIn>
