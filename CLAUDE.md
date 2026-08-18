@@ -9,7 +9,8 @@ deploy mechanics are in `DEPLOY.md`).
 - Next.js 16 (App Router) · React 19 · TypeScript · plain CSS (no framework)
 - Supabase (Postgres + auth, RLS) — project id `gqyvpfdxczvzevughqkx` (ca-central-1)
 - Resend (transactional email)
-- Vercel hosting — GitHub repo `krstnsclsn/7ohyea`, Vercel project **7ohyea**
+- Vercel hosting — GitHub repo `krstnovercookedmedia/7ohyea` (transferred from
+  `krstnsclsn` 2026-08-18 — see Integrations), Vercel project **7ohyea**
 - Zustand cart store
 
 ## Workflow (IMPORTANT)
@@ -73,7 +74,22 @@ deploy mechanics are in `DEPLOY.md`).
 
 ## Integrations a session needs
 Connect these to the Claude account before working:
-- **GitHub** — repo `krstnsclsn/7ohyea` (read/write).
+- **GitHub** — repo `krstnovercookedmedia/7ohyea` (read/write). **Transferred from
+  `krstnsclsn` on 2026-08-18.** The repo id is unchanged (1265970289) and GitHub
+  redirects the old path, so a remote still pointing at `krstnsclsn/7ohyea` keeps
+  working — do not rely on that. Two things it does NOT fix, both of which cost
+  hours on the day of the transfer:
+  - **The Vercel Git link broke silently.** Vercel's GitHub App is installed
+    per-account, so the transfer left it without access. Pushes stopped producing
+    deployments with **no error anywhere** — no failed build, no queued build, no
+    warning in the dashboard, and the project page still showed the repo as
+    connected. Four commits sat undeployed for 21 hours. The fix was
+    disconnecting and reconnecting Git in Vercel → Settings → Git, then pushing
+    once (reconnecting alone does not create a deployment).
+  - **A session scoped to the old owner gets 403s** from the GitHub API on some
+    endpoints (`actions/runs`, `commits`) while plain `git fetch`/`push` still
+    work over the redirect. That asymmetry reads like a permissions bug; it's the
+    transfer.
 - **Supabase MCP** — project `gqyvpfdxczvzevughqkx` (apply_migration, execute_sql).
   The **project ref is unchanged by the ownership move**: a transfer-in-place
   keeps it, which is why the anon/service keys and every
