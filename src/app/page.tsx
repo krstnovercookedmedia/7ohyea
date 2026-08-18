@@ -158,11 +158,19 @@ function NewsletterSignup() {
             the subject off at the edge — which is what it did here: grass, a
             blanket, and a hand in the top corner. See src/lib/blogImages.ts. */}
         <div className="hide-mobile" style={{ position: 'relative', background: 'var(--forest-deep)', overflow: 'hidden' }}>
-          <Image src="/photos/grass-blue-raspberry.webp" alt="" fill sizes="(max-width: 900px) 0px, 42vw"
+          <Image src="/photos/newsletter.webp" alt="" fill sizes="(max-width: 900px) 0px, 42vw"
             style={{ objectFit: 'cover', objectPosition: 'center' }} />
-          {/* Ties the photo to the red panel so the join reads as one card. */}
+          {/* Ties the photo to the red panel so the join reads as one card — but
+              only just at the seam. This photo ALREADY carries a red wash baked
+              into its left quarter, so the old wide gradient (35% red out to 26%,
+              fading to 62%) painted red over red and turned the left half muddy.
+              What the CSS still has to do is fix the colour: the baked-in red is
+              #ed4e45 and the panel is var(--forest) #df413f, close enough to look
+              like a mistake rather than a gradient if they butt up unblended. So
+              it matches the panel exactly at 0% and is gone by 14%, well inside
+              the image's own solid-red band. */}
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
-            background: 'linear-gradient(90deg, var(--forest) 0%, rgba(223,65,63,.35) 26%, rgba(223,65,63,0) 62%)' }} />
+            background: 'linear-gradient(90deg, var(--forest) 0%, rgba(223,65,63,0) 14%)' }} />
         </div>
       </div>
     </section>
