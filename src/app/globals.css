@@ -427,7 +427,23 @@ img { display: block; max-width: 100%; }
 .grid-hero          { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
 .grid-2col          { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
 .grid-2col-pos      { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.grid-2col-about    { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+/* `stretch`, not `center`. The photo used to be a fixed 4:5 box centred beside
+   the copy, so whichever column was shorter left a band of empty page — and the
+   copy is admin-editable, so which one is shorter changes. Stretching makes the
+   row define the height and .about-photo fill it. */
+.grid-2col-about    { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: stretch; }
+/* Mobile (single column) keeps the 4:5 ratio, because there is no sibling to
+   take a height from — a stretched item in an auto row is just its own height. */
+.about-photo        { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--sh-2); }
+@media (min-width: 769px) {
+  /* aspect-ratio has to be cleared or it fights height:100% and wins.
+     min-height is a floor against the copy being trimmed to a line or two —
+     matching that exactly would squash the photo to a letterbox. It is 320 and
+     not something rounder because the copy measures 366px at 1280–1440, and a
+     floor above that stops being a floor: it becomes the height, and puts the
+     empty band back under the text that this change was made to remove. */
+  .about-photo      { aspect-ratio: auto; height: 100%; min-height: 320px; }
+}
 .grid-cart-layout   { display: grid; grid-template-columns: 1fr 380px; gap: 40px; align-items: start; }
 .grid-2col-cart     { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .grid-3col-cart     { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
@@ -461,6 +477,28 @@ img { display: block; max-width: 100%; }
 .product-rating-count { font-size: 13px; color: var(--ink-3); }
 .grid-2col-dosing   { display: grid; grid-template-columns: 1fr 1.1fr; }
 .grid-2col-newsletter { display: grid; grid-template-columns: 1.15fr .85fr; align-items: stretch; }
+
+/* Newsletter panel photo. It used to carry .hide-mobile, so phones — most of the
+   traffic — got a plain red block with no photograph in it at all. It is shown
+   now, but it cannot simply be un-hidden: the layout stacks on mobile, so the
+   photo lands UNDER the copy instead of beside it, and both the crop and the
+   blend have to turn through 90 degrees with it. */
+.nl-photo  { position: relative; background: var(--forest-deep); overflow: hidden; }
+.nl-scrim  { position: absolute; inset: 0; pointer-events: none;
+             background: linear-gradient(90deg, var(--forest) 0%, rgba(223,65,63,0) 14%); }
+@media (max-width: 768px) {
+  /* A band rather than a full-height column: the photo is decoration under a
+     signup form, and a tall one would push the form off the screen. */
+  .nl-photo { height: 200px; }
+  /* Past the baked-in red. Centred, the left quarter of this photo is the solid
+     red wash meant for the desktop seam, which stacked under a red panel just
+     reads as a red stripe down the side of the picture. 78% lands on the subject
+     and leaves the wash out of frame entirely. */
+  .nl-photo img { object-position: 78% center; }
+  /* Blend downward, because on mobile the red panel is above the photo, not to
+     its left. Same colour, same job, rotated. */
+  .nl-scrim { background: linear-gradient(180deg, var(--forest) 0%, rgba(223,65,63,0) 26%); }
+}
 .grid-4col          { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
 .grid-4col-gap16    { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .grid-reassurance   { display: grid; grid-template-columns: repeat(4, 1fr); }

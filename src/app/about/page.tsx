@@ -75,11 +75,12 @@ export default async function AboutPage() {
                 shows premises nobody has confirmed it shows, so the label is gone
                 and the photo stands as what it is. Restore the caption when there
                 is an actual photograph of the facility to put here. */}
-            <div style={{ position: 'relative', aspectRatio: '4/5', borderRadius: 'var(--r-xl)', overflow: 'hidden', boxShadow: 'var(--sh-2)' }}>
-              {/* Shot 4:5 (1020x1272), the frame's own ratio, so `cover` crops
-                  nothing and objectPosition is a no-op — unlike the hero, where
-                  a 2:1 plate in this frame loses 60% of its width and the crop
-                  has to be aimed. See src/lib/blogImages.ts.
+            <div className="about-photo">
+              {/* Height comes from .about-photo, which matches the copy beside it
+                  on desktop and falls back to 4:5 on mobile — see globals.css.
+                  The photo is shot 4:5 (1020x1272), so on mobile `cover` crops
+                  nothing; on desktop it trims top and bottom to meet the copy,
+                  which is why objectPosition stays centred on the subject.
 
                   Left as a .jpg rather than converted to .webp like its
                   neighbours: those were converted from big lossless plates and

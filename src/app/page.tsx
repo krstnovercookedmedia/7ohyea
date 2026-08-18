@@ -157,20 +157,23 @@ function NewsletterSignup() {
             hero plate cropped that narrow keeps its black headline bed and cuts
             the subject off at the edge — which is what it did here: grass, a
             blanket, and a hand in the top corner. See src/lib/blogImages.ts. */}
-        <div className="hide-mobile" style={{ position: 'relative', background: 'var(--forest-deep)', overflow: 'hidden' }}>
-          <Image src="/photos/newsletter.webp" alt="" fill sizes="(max-width: 900px) 0px, 42vw"
-            style={{ objectFit: 'cover', objectPosition: 'center' }} />
+        <div className="nl-photo">
+          {/* `sizes` matches the CSS breakpoint (768px), which it did not before:
+              it claimed 0px up to 900px while .hide-mobile only hid the column
+              below 768px, so between those two widths the photo was on screen and
+              the browser had been told to fetch the smallest file there was. */}
+          <Image src="/photos/newsletter.webp" alt="" fill sizes="(max-width: 768px) 100vw, 42vw"
+            style={{ objectFit: 'cover' }} />
           {/* Ties the photo to the red panel so the join reads as one card — but
               only just at the seam. This photo ALREADY carries a red wash baked
-              into its left quarter, so the old wide gradient (35% red out to 26%,
-              fading to 62%) painted red over red and turned the left half muddy.
-              What the CSS still has to do is fix the colour: the baked-in red is
-              #ed4e45 and the panel is var(--forest) #df413f, close enough to look
-              like a mistake rather than a gradient if they butt up unblended. So
-              it matches the panel exactly at 0% and is gone by 14%, well inside
-              the image's own solid-red band. */}
-          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
-            background: 'linear-gradient(90deg, var(--forest) 0%, rgba(223,65,63,0) 14%)' }} />
+              into its left quarter, so a wide gradient would paint red over red
+              and turn that side muddy. What the CSS still has to do is fix the
+              colour: the baked-in red is #ed4e45 and the panel is var(--forest)
+              #df413f, close enough to look like a mistake rather than a gradient
+              if they butt up unblended.
+              The direction flips on mobile, where the panel sits ABOVE the photo
+              rather than beside it — see .nl-scrim in globals.css. */}
+          <div className="nl-scrim" aria-hidden />
         </div>
       </div>
     </section>
