@@ -1,4 +1,5 @@
 import { reportError } from './report';
+import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
 // One place that talks to the shipping services. Both are OFF until their API
@@ -407,27 +408,125 @@ function clickshipBase() { return process.env.CLICKSHIP_API_BASE || 'https://ext
 function clickshipHeaders() {
   return { Authorization: process.env.CLICKSHIP_API_KEY || '', 'Content-Type': 'application/json' };
 }
-// CLICKSHIP: verify — this payload shape follows Freightcom's documented rate
-// request; confirm field names against the docs ClickShip sends with your key.
-function clickshipShipment(s: Shipment) {
-  return {
-    services: [],
-    origin: {
-      name: s.from.name, address: { city: s.from.city, region: s.from.province, country: s.from.country, postal_code: s.from.postal, address_line_1: s.from.street1 },
-      phone_number: s.from.phone,
-    },
-    destination: {
-      name: s.to.name, address: { city: s.to.city, region: s.to.province, country: s.to.country, postal_code: s.to.postal, address_line_1: s.to.street1 },
-      phone_number: s.to.phone,
-    },
-    packaging_type: 'package',
-    packages: [{
-      measurements: {
-        weight: { unit: s.parcel.massUnit, value: s.parcel.weight },
-        cuboid: { unit: s.parcel.distanceUnit, l: s.parcel.length, w: s.parcel.width, h: s.parcel.height },
-      },
-    }],
+/**
+ * The dispatch date to quote for, as Freightcom's {year, month, day}.
+ *
+ * `expected_ship_date` is REQUIRED on both /rate and /shipment, and it is not
+ * cosmetic — it drives which services are offered and what transit times come
+ * back. Quoting "today" at 11pm on a Saturday asks carriers for a Saturday
+ * pickup that will not happen.
+ *
+ * So it is the same dispatch day the storefront's countdown promises: today if
+ * it is a weekday before the cutoff, otherwise the next weekday. That rule lives
+ * in ShippingCountdown's computeCutoff() — a 'use client' module this server file
+ * must not import — so the arithmetic is repeated here and shipping.test.ts
+ * asserts the two agree, rather than trusting them to.
+ */
+export function clickshipShipDate(now = Date.now()): { year: number; month: number; day: number } {
+  const { cutoffHour, cutoffMinute, timeZone } = SITE.shipping;
+  const parts = (ms: number) => {
+    const f = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short',
+    }).formatToParts(new Date(ms));
+    const g = (t: string) => f.find(x => x.type === t)?.value || '';
+    return {
+      y: +g('year'), mo: +g('month'), d: +g('day'),
+      h: +g('hour') % 24, mi: +g('minute'), dow: g('weekday'),
+    };
   };
+  const isWeekday = (dow: string) => dow !== 'Sat' && dow !== 'Sun';
+
+  const t = parts(now);
+  const beforeCutoff = t.h < cutoffHour || (t.h === cutoffHour && t.mi < cutoffMinute);
+  if (isWeekday(t.dow) && beforeCutoff) return { year: t.y, month: t.mo, day: t.d };
+
+  // Anchor on local noon so adding whole days cannot land on a DST-shifted
+  // instant — the same guard computeCutoff() uses.
+  const noon = Date.UTC(t.y, t.mo - 1, t.d, 12, 0, 0);
+  for (let i = 1; i <= 7; i++) {
+    const p = parts(noon + i * 86_400_000);
+    if (isWeekday(p.dow)) return { year: p.y, month: p.mo, day: p.d };
+  }
+  return { year: t.y, month: t.mo, day: t.d };
+}
+
+/**
+ * What goes in the package's `description`, which Freightcom requires.
+ *
+ * Deliberately generic. This is a field that can reach a carrier's paperwork, and
+ * the store's whole packaging stance — plain outer packaging, "Ember Peaks Inc."
+ * on card statements — is that nothing on the outside names the contents. Naming
+ * the product here would undo that on the one document that travels with it.
+ */
+const CLICKSHIP_PACKAGE_DESCRIPTION = 'Merchandise';
+
+/** One party (origin or destination) in Freightcom's shape. */
+function clickshipParty(a: ShipAddress) {
+  return {
+    name: a.name,
+    address: {
+      address_line_1: a.street1,
+      ...(a.street2 ? { address_line_2: a.street2 } : {}),
+      city: a.city,
+      region: a.province,
+      country: a.country,
+      postal_code: a.postal,
+    },
+    // An OBJECT, not a string. This was the shape most likely to pass review by
+    // eye and still 400: `phone_number: '2505550134'` looks entirely reasonable.
+    ...(a.phone ? { phone_number: { number: a.phone } } : {}),
+    ...(a.email ? { email_addresses: [a.email] } : {}),
+  };
+}
+
+/**
+ * The `details` block, shared verbatim by /rate and /shipment.
+ *
+ * Freightcom requires the WHOLE shipment again when booking — the rate id alone
+ * is not enough, unlike Shippo where it carries the shipment with it. Hence one
+ * function for both calls: quoting one thing and shipping another is a class of
+ * bug worth making impossible rather than careful.
+ */
+function clickshipDetails(s: Shipment) {
+  return {
+    origin: clickshipParty(s.from),
+    destination: clickshipParty(s.to),
+    expected_ship_date: clickshipShipDate(),
+    packaging_type: 'package' as const,
+    // `packages` lives HERE, not at the top level, and which key is valid depends
+    // on packaging_type (pallet | package | courier-pak | envelope).
+    packaging_properties: {
+      packages: [{
+        measurements: {
+          weight: { unit: s.parcel.massUnit, value: s.parcel.weight },
+          cuboid: { unit: s.parcel.distanceUnit, l: s.parcel.length, w: s.parcel.width, h: s.parcel.height },
+        },
+        description: CLICKSHIP_PACKAGE_DESCRIPTION,
+      }],
+    },
+  };
+}
+
+/**
+ * The /rate request body, per the Freightcom Customer API v2.10.0 spec.
+ *
+ * Five things here were wrong before the spec arrived, and all five would have
+ * been rejected rather than merely inaccurate:
+ *   1. origin/destination/packaging_type sat at the TOP level; they belong under
+ *      `details`.
+ *   2. `expected_ship_date` was missing entirely, and it is required.
+ *   3. `packages` sat at the top level; it belongs under `packaging_properties`.
+ *   4. `phone_number` was a string; it is `{ number, extension }`.
+ *   5. `description` on a package was missing, and it is required.
+ *
+ * `services` is also now OMITTED rather than sent as `[]`. Empty-array-means-all
+ * is an assumption, and the opposite reading — quote none of them — returns an
+ * empty rate list, which on this store is indistinguishable from the provider
+ * being switched off.
+ */
+function clickshipShipment(s: Shipment) {
+  return { details: clickshipDetails(s) };
 }
 async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
   try {

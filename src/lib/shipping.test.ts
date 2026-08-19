@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
-  shipFrom, defaultParcel, type ShipRate,
+  shipFrom, defaultParcel, clickshipShipDate, type ShipRate,
 } from './shipping';
+import { SITE } from '../config/site';
 
 // The point of the diagnostic is to distinguish failure modes that all look
 // identical to a customer (flat $12 shipping). These cover each one, because in
@@ -898,5 +899,59 @@ describe('SHIP_CARRIERS with two carriers (Canada Post + Purolator)', () => {
       { object_id: 'c', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } },
     ]);
     expect([...new Set(out.map(r => r.carrier))].sort()).toEqual(['Canada Post', 'Purolator']);
+  });
+});
+
+// ── ClickShip: expected_ship_date must match what the storefront promises ─────
+//
+// Freightcom REQUIRES expected_ship_date on /rate and /shipment, and it decides
+// which services are offered and what transit times come back. The dispatch rule
+// (today if a weekday before the 2pm PT cutoff, else the next weekday) already
+// exists in ShippingCountdown's computeCutoff(), which is a 'use client' module
+// that shipping.ts must not import — so the arithmetic is repeated there. These
+// pin the two together, because a silent disagreement means quoting a pickup day
+// the warehouse never promised.
+describe('clickshipShipDate agrees with the storefront countdown', () => {
+  const { timeZone } = SITE.shipping;
+  /** The y/m/d of an instant, in the shipping timezone. */
+  const dayOf = (ms: number) => {
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date(ms));
+    const g = (t: string) => Number(f.find(x => x.type === t)?.value);
+    return { year: g('year'), month: g('month'), day: g('day') };
+  };
+
+  const cases: [string, string][] = [
+    ['weekday, before cutoff',        '2026-08-18T18:00:00Z'], // Tue 11:00 PT
+    ['weekday, one minute before',    '2026-08-18T20:59:00Z'], // Tue 13:59 PT
+    ['weekday, just after cutoff',    '2026-08-18T21:01:00Z'], // Tue 14:01 PT
+    ['Friday after cutoff',           '2026-08-21T23:00:00Z'], // Fri 16:00 PT
+    ['Saturday',                      '2026-08-22T19:00:00Z'],
+    ['Sunday',                        '2026-08-23T19:00:00Z'],
+    ['Monday before cutoff',          '2026-08-24T16:00:00Z'],
+  ];
+
+  afterEach(() => vi.useRealTimers());
+
+  for (const [label, iso] of cases) {
+    it(label, async () => {
+      const now = new Date(iso).getTime();
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      // Imported lazily: it is a client component, and pulling it in at module
+      // scope would load it for every test in this file.
+      const { computeCutoff } = await import('../components/ShippingCountdown');
+      const expected = dayOf(computeCutoff().target);
+      expect(clickshipShipDate(now)).toEqual(expected);
+    });
+  }
+
+  it('never returns a weekend', () => {
+    const dow = (d: { year: number; month: number; day: number }) =>
+      new Date(Date.UTC(d.year, d.month - 1, d.day, 12)).getUTCDay();
+    for (let i = 0; i < 21; i++) {
+      const d = clickshipShipDate(new Date('2026-08-15T19:00:00Z').getTime() + i * 86_400_000);
+      expect([1, 2, 3, 4, 5], `${JSON.stringify(d)} is a weekend`).toContain(dow(d));
+    }
   });
 });
