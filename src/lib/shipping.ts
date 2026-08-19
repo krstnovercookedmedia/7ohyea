@@ -394,6 +394,15 @@ export async function refundLabel(provider: string, txn: string): Promise<Refund
 }
 
 // ── ClickShip (Freightcom API) ───────────────────────────────────────────────
+// ⚠️ SET CLICKSHIP_API_BASE — do not rely on this default.
+// The test environment ClickShip issues is
+//   https://customer-external-api.ssd-test.freightcom.com
+// which differs from this default by more than the hostname's `ssd-test` part:
+// note the `customer-` prefix. Production is therefore most likely
+// `https://customer-external-api.freightcom.com`, but that is an inference from
+// one sample, not something confirmed against the docs — which is why the default
+// is left alone rather than quietly changed to a guess. Set the variable
+// explicitly for both environments and nothing depends on this line.
 function clickshipBase() { return process.env.CLICKSHIP_API_BASE || 'https://external-api.freightcom.com'; }
 function clickshipHeaders() {
   return { Authorization: process.env.CLICKSHIP_API_KEY || '', 'Content-Type': 'application/json' };
@@ -427,8 +436,25 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
       method: 'POST', headers: clickshipHeaders(), body: JSON.stringify(clickshipShipment(s)),
     });
     const sd = await submit.json().catch(() => ({}));
+    // Report rather than swallow. Every field name below is still marked
+    // CLICKSHIP: verify, so the likely first failure is a 401 on the auth header
+    // format or a 400 on a renamed field — and `return []` is indistinguishable
+    // from "ClickShip is switched off", which is exactly the trap the Shippo path
+    // was fixed for. A wrong token or base URL has to be visible.
+    if (!submit.ok) {
+      void reportError('shipping.clickship.rates', `HTTP ${submit.status}`, {
+        detail: { status: submit.status, base: clickshipBase(), body: JSON.stringify(sd).slice(0, 500) },
+      });
+      return [];
+    }
     const reqId = sd.request_id || sd.id; // CLICKSHIP: verify field name
-    if (!reqId) return [];
+    if (!reqId) {
+      void reportError('shipping.clickship.shape',
+        'rate request accepted but no request id found — check the field name against the docs', {
+        detail: { keys: Object.keys(sd || {}).slice(0, 20), body: JSON.stringify(sd).slice(0, 500) },
+      });
+      return [];
+    }
     for (let i = 0; i < 8; i++) {
       await new Promise((r) => setTimeout(r, 1500));
       const poll = await fetch(`${clickshipBase()}/rate/${reqId}`, { headers: clickshipHeaders() });
@@ -448,8 +474,17 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
       }
       if (done) return [];
     }
+    // Eight polls at 1.5s is 12s. Timing out is worth a row of its own: it means
+    // the submit was accepted, so auth and the payload are probably right, and
+    // the problem is either a slow carrier or a completion signal we are not
+    // reading correctly.
+    void reportError('shipping.clickship.timeout',
+      'rate request never completed within 12s', { detail: { reqId: String(reqId) } });
     return [];
-  } catch { return []; }
+  } catch (e) {
+    void reportError('shipping.clickship.rates', e, { detail: { base: clickshipBase() } });
+    return [];
+  }
 }
 async function clickshipBuy(rateId: string): Promise<LabelResult> {
   // CLICKSHIP: verify — the "create shipment from a chosen rate" call. Left as a
