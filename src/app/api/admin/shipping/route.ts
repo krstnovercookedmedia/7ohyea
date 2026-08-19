@@ -4,8 +4,14 @@ import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
 import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, type ShipAddress, type Shipment } from '@/lib/shipping';
 
+// Both providers poll: Shippo's rate call is synchronous but ClickShip's is not
+// (submit, then poll for up to ~18s), and buying a ClickShip label polls again.
+// Without this the platform default (10s) kills the request mid-poll, which for a
+// purchase means postage paid and no tracking written to the order.
+export const maxDuration = 60;
+
 interface OrderRow {
-  id: string; name?: string; email?: string;
+  id: string; name?: string; email?: string; order_number?: string;
   address?: { street?: string; city?: string; province?: string; postal?: string };
   items?: { qty?: number }[];
 }
@@ -43,7 +49,7 @@ export async function POST(req: NextRequest) {
   if (!orderId) return NextResponse.json({ error: 'Missing order' }, { status: 400 });
 
   const sb = createServiceClient();
-  const { data: order } = await sb.from('orders').select('id,name,email,address,items').eq('id', orderId).single();
+  const { data: order } = await sb.from('orders').select('id,name,email,order_number,address,items').eq('id', orderId).single();
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
 
   const itemCount = Array.isArray(order.items) ? order.items.reduce((s: number, i: { qty?: number }) => s + (Number(i.qty) || 1), 0) : 1;
@@ -60,7 +66,17 @@ export async function POST(req: NextRequest) {
     try {
       // Pass the carrier name from the rate the admin selected — orders.carrier
       // drives the customer's tracking link, so it has to be the name, not a URL.
-      const label = await buyLabel(provider, rateId, carrier ? String(carrier) : undefined);
+      //
+      // ClickShip additionally needs the shipment (Freightcom re-sends the whole
+      // thing when booking) and a reference. The reference is the ORDER NUMBER,
+      // which Freightcom treats as an idempotency key: clicking Buy twice on the
+      // same order returns the shipment already booked instead of buying a second
+      // label. The uuid is a fallback only — an order with no order_number is not
+      // a case worth failing a shipment over, and it is equally unique.
+      const label = await buyLabel(provider, rateId, carrier ? String(carrier) : undefined, {
+        shipment,
+        reference: (order as OrderRow).order_number || orderId,
+      });
       // Save the tracking + carrier to the order (this triggers the "shipped" email).
       // The postage is already paid at this point, so the order MUST get its
       // tracking info even if the second write fails. Done as two statements

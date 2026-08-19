@@ -448,7 +448,8 @@ what the programme owed. Both halves now live in one tab.
   which nothing would catch.
 - Flat $12 fallback. Live rates via **Shippo** (`src/lib/shipping.ts`) are built
   but **OFF until `SHIPPO_API_KEY` + `SHIP_FROM_*` env vars are set** (see SETUP/
-  the Shippo section). ClickShip is half-built (needs their API docs).
+  the Shippo section). **ClickShip is now built to spec too** — see the ClickShip
+  section below.
 - **Turning Shippo on needs the origin address too, not just the key.** Shippo
   rejects a shipment with an incomplete `address_from`, and an empty rate list is
   indistinguishable from "Shippo is off" — so the store would just quietly serve
@@ -473,11 +474,13 @@ what the programme owed. Both halves now live in one tab.
   capped at `SHIP_PARCEL_MAX_KG` (30). It used to cap at 2 kg, which silently
   under-declared every large order (100 tablets → 5.2 kg quoted as 2 kg) — and
   under-declaring means the carrier bills more than the customer was charged.
-- `buyLabel(provider, rateId, carrier)` takes the carrier **name** from the chosen
-  rate. It must be the name ("Canada Post"), because `trackingUrl()` switches on
-  it to build the customer's tracking link. Shippo's transaction response returns
-  `tracking_url_provider`, which is a URL — that used to be stored in
-  `orders.carrier`, breaking every tracking link. It's now `LabelResult.trackingUrl`.
+- `buyLabel(provider, rateId, carrier, opts?)` takes the carrier **name** from the
+  chosen rate. It must be the name ("Canada Post"), because `trackingUrl()`
+  switches on it to build the customer's tracking link. Shippo's transaction
+  response returns `tracking_url_provider`, which is a URL — that used to be
+  stored in `orders.carrier`, breaking every tracking link. It's now
+  `LabelResult.trackingUrl`. `opts` (`{ shipment, reference }`) is for ClickShip
+  only; Shippo ignores it.
 - **A Shippo 200 carrying zero rates used to be the one silent outcome.**
   `if (!Array.isArray(d.rates)) return []` logged nothing, so a valid key + an
   accepted address + no rates looked exactly like "Shippo is off". It now reports
@@ -540,6 +543,76 @@ what the programme owed. Both halves now live in one tab.
   so unused postage on a cancelled order was simply lost. Shippo refunds
   **asynchronously**, so `queued` is reported as in-progress, not failure. A
   scanned label can't be refunded by anyone — cancel before it ships.
+  ClickShip has no refund endpoint: `refundLabel('clickship', …)` does
+  `DELETE /shipment/{id}` instead, which is synchronous (so no `queued` state) and
+  also releases the `unique_id` so the order can be re-shipped later.
+
+### ClickShip (Freightcom Customer API v2.10.0) — built, not yet run live
+Rates **and** label purchase are implemented against the published spec. Kyle's
+ClickShip account provided the credentials; `/finance/payment-methods` returned
+exactly one method, **Net Terms**.
+- Env: `CLICKSHIP_API_KEY`, `CLICKSHIP_API_BASE`, `CLICKSHIP_PAYMENT_METHOD_ID`,
+  optional `SHIP_SIGNATURE`. **`CLICKSHIP_API_BASE` must be set for their test
+  environment** — live is `https://external-api.freightcom.com` (the spec's own
+  `servers` entry, so the default is right) but test is
+  `https://customer-external-api.ssd-test.freightcom.com`, which differs by more
+  than the `ssd-test` part. Note the `customer-` prefix; it isn't inferable.
+- ⚠️ **The token pasted into chat is the `ssd-test` sandbox one and must be treated
+  as exposed.** Get a fresh one from ClickShip before production, and set it as an
+  env var only — never in the repo.
+- **Freightcom quotes money in CENTS, as a string.** `total: {currency:'CAD',
+  value:'1885'}` is $18.85. The pre-spec code did `Number(total.value)`, so an
+  $18.85 quote would have reached checkout as **$1,885.00 of shipping**. Every
+  other field mismatch produced an HTTP 400; this one would have produced a sale.
+  `clickshipMoney()` is the only place that reads it.
+- **`destination` is `Establishment` + three REQUIRED fields** — `ready_at`,
+  `ready_until`, `signature_requirement` — which the pre-spec code didn't send at
+  all, so every rate request would have 400'd and ClickShip would have looked
+  switched off. `residential: true` is deliberate: the courier bills the
+  residential surcharge either way, and declaring it puts it inside the price the
+  customer pays instead of on the invoice afterwards.
+- `SHIP_SIGNATURE` defaults to `not-required`, matching Shippo (which sends
+  nothing). A signature on one provider only makes their quotes incomparable, and
+  `adult-required` is a surcharge plus a failed delivery when nobody's home — a
+  business decision, not a default.
+- Phone numbers are **stripped to digits** ("without any special characters"),
+  because checkout collects free text and people type `(250) 555-0134`.
+- **Booking re-sends the whole shipment** — the rate id is not a token that
+  carries it, unlike Shippo. Hence one `clickshipDetails()` for `/rate` and
+  `/shipment`, with `reference_codes` (the order number) the only difference, and
+  a test that diffs the two bodies so "quote one thing, ship another" can't creep
+  back in.
+- **`unique_id` is the order number, and that's the safety property.** Booking is
+  async (POST → 202, then poll `GET /shipment/{id}`), so the dangerous failure is
+  a booking that succeeded while we stopped listening: postage paid, no tracking.
+  Re-posting a `unique_id` that matches a shipment already booking/booked returns
+  *that* shipment instead of buying another, so **retrying is safe by
+  construction** — which is why an empty reference is refused outright rather than
+  filled in with a random id (a random one makes every retry a second purchase,
+  silently).
+- `orders.label_txn` holds the **shipment id**, not `transaction_number`, because
+  the id is what `DELETE /shipment/{id}` accepts. The transaction number cannot
+  cancel anything.
+- The poll gives up after ~18s and the error **names the shipment id** and says a
+  retry is safe, because at that point the postage probably is bought.
+- Rate ids are `` `${requestId}:${serviceId}` `` and `service_id` is what
+  `/shipment` books with, so a rate arriving without one is **dropped as
+  unbuyable** rather than shown — a rate that can be chosen and paid for and never
+  turned into a label is worse than one fewer option.
+- `transit_time_not_available: true` means ignore `transit_time_days` "regardless
+  of the value provided". It matters because `bestRateChoices()` deletes an option
+  beaten on price *and* speed, so a stale 1-day estimate would wipe out every
+  honest slower service.
+- Same guards as Shippo: `STORE_CURRENCY` filter (`shipping.clickship.currency`)
+  and an incomplete-origin check (`shipping.clickship.config`) that reports
+  "`SHIP_FROM_STREET` is empty" instead of leaving a rejected request body in
+  `error_log` for someone to go and read.
+- `/api/admin/shipping` sets **`maxDuration = 60`**. Both ClickShip calls poll,
+  and the platform default (10s) would kill a purchase mid-poll — paid postage,
+  nothing written to the order.
+- ⚠️ **None of this has touched the real API.** The sandbox has no egress to
+  Freightcom, so the 24 tests pin request/response handling to the spec; the first
+  real quote is the proof. Auth is the raw token in `Authorization` — no `Bearer`.
 - **Which options the customer sees: `bestRateChoices()` in `src/lib/shipping.ts`**,
   called by `/api/shipping-rates`. Cheapest per carrier+service, minus any option
   beaten on both price and speed by another service **from the same carrier**, top 3.

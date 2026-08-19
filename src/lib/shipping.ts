@@ -5,16 +5,19 @@ import { isCanadianPostal } from './postal';
 // One place that talks to the shipping services. Both are OFF until their API
 // keys are set as environment variables, so this never affects a live store
 // until you turn it on:
-//   SHIPPO_API_KEY       – from Shippo → Settings → API
-//   CLICKSHIP_API_KEY    – from ClickShip (their API/Developer settings)
-//   CLICKSHIP_API_BASE   – (optional) override the ClickShip API base URL
-//   SHIP_FROM_*          – where your parcels ship from (see shipFrom())
+//   SHIPPO_API_KEY               – from Shippo → Settings → API
+//   CLICKSHIP_API_KEY            – from ClickShip (their API/Developer settings)
+//   CLICKSHIP_API_BASE           – override the API base URL; REQUIRED for their
+//                                  test environment, which is on a different host
+//   CLICKSHIP_PAYMENT_METHOD_ID  – which account the postage is charged to, from
+//                                  GET /finance/payment-methods. Buying a label
+//                                  fails with a clear message without it.
+//   SHIP_FROM_*                  – where your parcels ship from (see shipFrom())
+//   SHIP_SIGNATURE               – (optional, ClickShip) 'required' or
+//                                  'adult-required'; default is no signature
 //
-// Shippo's API is public and well documented, so that half is built to spec.
-// ClickShip runs on the Freightcom API, which is less open — the request shape
-// below is a best-effort against Freightcom's documented format and may need
-// small field-name tweaks once you have ClickShip's own API docs + key. Every
-// spot that needs confirming is marked  // CLICKSHIP: verify.
+// Both halves are now built to their published specs — Shippo's public API, and
+// the Freightcom Customer API v2.10.0 that ClickShip runs on.
 
 export interface ShipAddress {
   name: string; street1: string; street2?: string;
@@ -363,11 +366,13 @@ export interface RefundResult { state: RefundState; message?: string }
  *
  * Only ever refunds a label that was never used. A scanned label can't be
  * refunded by anyone, which is why cancelling asks before it ships.
+ *
+ * ClickShip works differently and is handled separately below: there is no
+ * refund endpoint, you cancel the shipment, and it is synchronous.
  */
 export async function refundLabel(provider: string, txn: string): Promise<RefundResult> {
+  if (provider === 'clickship') return clickshipCancel(txn);
   if (provider !== 'shippo') {
-    // ClickShip's refund endpoint is unconfirmed (see the CLICKSHIP notes), and
-    // guessing at it would report success while the postage stays paid.
     return { state: 'error', message: `Refunds aren't wired up for ${provider} — refund the label in their dashboard.` };
   }
   if (!process.env.SHIPPO_API_KEY) return { state: 'error', message: 'No SHIPPO_API_KEY set.' };
@@ -395,18 +400,39 @@ export async function refundLabel(provider: string, txn: string): Promise<Refund
 }
 
 // ── ClickShip (Freightcom API) ───────────────────────────────────────────────
-// ⚠️ SET CLICKSHIP_API_BASE — do not rely on this default.
-// The test environment ClickShip issues is
+// Built against the Freightcom Customer API spec, v2.10.0.
+//
+// The default below is the `servers` entry from that spec, so it is the real
+// production host rather than a guess. The test environment ClickShip issues is
 //   https://customer-external-api.ssd-test.freightcom.com
-// which differs from this default by more than the hostname's `ssd-test` part:
-// note the `customer-` prefix. Production is therefore most likely
-// `https://customer-external-api.freightcom.com`, but that is an inference from
-// one sample, not something confirmed against the docs — which is why the default
-// is left alone rather than quietly changed to a guess. Set the variable
-// explicitly for both environments and nothing depends on this line.
+// which differs by more than the `ssd-test` part — note the `customer-` prefix —
+// so CLICKSHIP_API_BASE must be set explicitly when pointing at test. It is not
+// inferable from the live hostname.
 function clickshipBase() { return process.env.CLICKSHIP_API_BASE || 'https://external-api.freightcom.com'; }
+// The spec's only security scheme: the raw token in `Authorization`, with no
+// `Bearer ` prefix and no other scheme name.
 function clickshipHeaders() {
   return { Authorization: process.env.CLICKSHIP_API_KEY || '', 'Content-Type': 'application/json' };
+}
+
+/**
+ * Freightcom quotes money **in cents, as a string**: `{currency:'CAD', value:'4250'}`
+ * is $42.50.
+ *
+ * This was the single most dangerous thing in the pre-spec code, which read
+ * `Number(total.value)` and got 4250. That number is not a plausible-looking
+ * error — it is a shipping charge of four thousand two hundred and fifty
+ * dollars, presented to the customer at checkout, and if anyone ever paid it the
+ * store would owe them a refund of more than the whole order. Every other field
+ * mismatch produced an HTTP 400; this one would have produced a sale.
+ */
+function clickshipMoney(m: unknown): { amount: number; currency: string } {
+  const o = (m || {}) as { currency?: unknown; value?: unknown };
+  const cents = Number(o.value);
+  return {
+    amount: Number.isFinite(cents) ? Math.round(cents) / 100 : NaN,
+    currency: String(o.currency || '').toUpperCase(),
+  };
 }
 /**
  * The dispatch date to quote for, as Freightcom's {year, month, day}.
@@ -461,8 +487,19 @@ export function clickshipShipDate(now = Date.now()): { year: number; month: numb
  */
 const CLICKSHIP_PACKAGE_DESCRIPTION = 'Merchandise';
 
-/** One party (origin or destination) in Freightcom's shape. */
-function clickshipParty(a: ShipAddress) {
+/**
+ * Freightcom's `Establishment` — the shared half of origin and destination.
+ *
+ * Two details that don't survive a glance at the JSON:
+ *  • `phone_number` is an OBJECT, `{ number, extension }`. This was the shape
+ *    most likely to pass review by eye and still 400: `phone_number:
+ *    '2505550134'` looks entirely reasonable.
+ *  • the spec says "phone number without any special characters", so the number
+ *    is stripped to digits. Checkout collects a free-text phone and people type
+ *    `(250) 555-0134`, which is exactly what that sentence rules out.
+ */
+function clickshipEstablishment(a: ShipAddress) {
+  const digits = String(a.phone || '').replace(/\D/g, '');
   return {
     name: a.name,
     address: {
@@ -473,10 +510,50 @@ function clickshipParty(a: ShipAddress) {
       country: a.country,
       postal_code: a.postal,
     },
-    // An OBJECT, not a string. This was the shape most likely to pass review by
-    // eye and still 400: `phone_number: '2505550134'` looks entirely reasonable.
-    ...(a.phone ? { phone_number: { number: a.phone } } : {}),
+    ...(digits ? { phone_number: { number: digits } } : {}),
     ...(a.email ? { email_addresses: [a.email] } : {}),
+  };
+}
+
+/**
+ * Whether a signature is required on delivery, from `SHIP_SIGNATURE`.
+ *
+ * Defaults to `not-required`, which is deliberate on two counts. It matches the
+ * Shippo path, which sets nothing and so gets the carrier default — and a
+ * signature requirement on one provider but not the other makes their quotes
+ * incomparable, so "cheapest" would start meaning "the one asked to do less".
+ * And `adult-required` is a per-parcel surcharge plus a failed delivery whenever
+ * nobody is home, which is a decision about the business, not a shipping detail
+ * to switch on quietly. Set the variable to opt in.
+ */
+function clickshipSignature(): 'not-required' | 'required' | 'adult-required' {
+  const v = (process.env.SHIP_SIGNATURE || '').trim().toLowerCase();
+  return v === 'required' || v === 'adult-required' ? v : 'not-required';
+}
+
+/**
+ * The destination, which is an Establishment **plus three required fields** that
+ * the pre-spec code did not send at all: `ready_at`, `ready_until` and
+ * `signature_requirement`. Missing any one of them is a 400 on every single rate
+ * request — i.e. ClickShip would have looked switched off no matter what else
+ * was right.
+ *
+ * `residential: true` is not a guess either. Every order this store ships goes
+ * to a person's home, and couriers bill a residential surcharge whichever box we
+ * tick. Declaring it means the surcharge is inside the quote the customer pays;
+ * omitting it means the carrier adds it to the invoice afterwards and the store
+ * absorbs the difference on every parcel.
+ *
+ * The ready window is ordinary business hours. Couriers ignore it; it exists for
+ * freight, where it means when the receiver can accept a delivery.
+ */
+function clickshipDestination(a: ShipAddress) {
+  return {
+    ...clickshipEstablishment(a),
+    residential: true,
+    ready_at: { hour: 9, minute: 0 },
+    ready_until: { hour: 17, minute: 0 },
+    signature_requirement: clickshipSignature(),
   };
 }
 
@@ -488,11 +565,16 @@ function clickshipParty(a: ShipAddress) {
  * function for both calls: quoting one thing and shipping another is a class of
  * bug worth making impossible rather than careful.
  */
-function clickshipDetails(s: Shipment) {
+function clickshipDetails(s: Shipment, reference?: string) {
   return {
-    origin: clickshipParty(s.from),
-    destination: clickshipParty(s.to),
+    origin: clickshipEstablishment(s.from),
+    destination: clickshipDestination(s.to),
     expected_ship_date: clickshipShipDate(),
+    // The one field that differs between quoting and booking, and it carries no
+    // price: the order number, so a label in the ClickShip dashboard can be
+    // matched back to an order. Absent when quoting, because at that point in
+    // checkout there is no order yet.
+    ...(reference ? { reference_codes: [reference] } : {}),
     packaging_type: 'package' as const,
     // `packages` lives HERE, not at the top level, and which key is valid depends
     // on packaging_type (pallet | package | courier-pak | envelope).
@@ -529,6 +611,15 @@ function clickshipShipment(s: Shipment) {
   return { details: clickshipDetails(s) };
 }
 async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
+  // Same guard as the Shippo path. Freightcom's Address has five required
+  // fields, so an incomplete origin is a 400 on every request — and the useful
+  // version of that news is "SHIP_FROM_STREET is empty", not a rejected request
+  // body sitting in error_log for someone to go and read.
+  const missing = missingShipFrom();
+  if (missing.length) {
+    void reportError('shipping.clickship.config', `SHIP_FROM_* incomplete: ${missing.join(', ')}`, { detail: { missing } });
+    return [];
+  }
   try {
     // Freightcom rating is asynchronous: submit a request, then poll for results.
     const submit = await fetch(`${clickshipBase()}/rate`, {
@@ -546,7 +637,9 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
       });
       return [];
     }
-    const reqId = sd.request_id || sd.id; // CLICKSHIP: verify field name
+    // The spec calls it `request_id`; `id` is kept as a fallback so a rename
+    // degrades to the flat rate rather than throwing.
+    const reqId = sd.request_id || sd.id;
     if (!reqId) {
       void reportError('shipping.clickship.shape',
         'rate request accepted but no request id found — check the field name against the docs', {
@@ -561,15 +654,52 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
       const rates = pd.rates || pd.data?.rates;
       const done = pd.status?.done === true || pd.complete === true || Array.isArray(rates);
       if (done && Array.isArray(rates)) {
-        return rates.map((r: Record<string, unknown>) => ({
-          provider: 'clickship' as const,
-          id: `${reqId}:${r.service_id || r.id}`, // CLICKSHIP: verify — buy uses this
-          carrier: String(r.carrier_name || r.carrier || ''),
-          service: String(r.service_name || r.service || ''),
-          amount: Number((r.total as { value?: number })?.value ?? r.total ?? 0),
-          currency: String((r.total as { currency?: string })?.currency || 'CAD'),
-          days: (r.transit_time_days as number) ?? null,
-        }));
+        const out: ShipRate[] = [];
+        const wrongCurrency = new Set<string>();
+        let unbuyable = 0;
+        for (const r of rates as Record<string, unknown>[]) {
+          const { amount, currency } = clickshipMoney(r.total);
+          // Same rule as the Shippo path, and for the same reason: Freightcom
+          // quotes in the ClickShip account's currency, so a USD account hands
+          // back a smaller number that we would charge as dollars-Canadian and
+          // undercharge on every order. 'unknown' rather than a CAD default —
+          // a rate whose currency we can't read is not a rate we can price.
+          if (currency !== STORE_CURRENCY) { wrongCurrency.add(currency || 'unknown'); continue; }
+          if (!Number.isFinite(amount) || amount <= 0) continue;
+          // `service_id` is what /shipment books with, and the rate id below is
+          // the only place it survives to the buy call. A rate without one can
+          // be shown and paid for and then never turned into a label, which is
+          // strictly worse than one fewer option.
+          const serviceId = String(r.service_id || '');
+          if (!serviceId) { unbuyable++; continue; }
+          out.push({
+            provider: 'clickship',
+            id: `${reqId}:${serviceId}`,
+            carrier: String(r.carrier_name || ''),
+            service: String(r.service_name || ''),
+            amount,
+            currency,
+            // `transit_time_not_available` means ignore transit_time_days
+            // "regardless of the value provided" — so a carrier that sends both
+            // a flag and a stale number must not have the number believed.
+            // bestRateChoices() drops an option beaten on price AND speed, so a
+            // bogus 1-day estimate would delete every honest slower option.
+            days: r.transit_time_not_available === true || !Number.isFinite(Number(r.transit_time_days))
+              ? null
+              : Number(r.transit_time_days),
+          });
+        }
+        if (out.length === 0 && wrongCurrency.size) {
+          void reportError('shipping.clickship.currency',
+            `no ${STORE_CURRENCY} rates; ClickShip quoted ${[...wrongCurrency].join(', ')}`,
+            { detail: { quoted: [...wrongCurrency], expected: STORE_CURRENCY } });
+        }
+        if (unbuyable) {
+          void reportError('shipping.clickship.shape',
+            `${unbuyable} rate(s) had no service_id and were dropped as unbuyable`,
+            { detail: { unbuyable, total: rates.length }, alert: false });
+        }
+        return out;
       }
       if (done) return [];
     }
@@ -585,11 +715,174 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
     return [];
   }
 }
-async function clickshipBuy(rateId: string): Promise<LabelResult> {
-  // CLICKSHIP: verify — the "create shipment from a chosen rate" call. Left as a
-  // clear stub until we have ClickShip's docs; the framework around it is ready.
-  throw new Error('ClickShip label purchase needs the exact API details from ClickShip — send me your key and their API docs and I\'ll finish this.');
-  void rateId;
+/**
+ * Recover the `service_id` from a rate id built by clickshipRates().
+ *
+ * Split on the LAST colon: the id is `${requestId}:${serviceId}` and Freightcom
+ * ids are opaque alphanumeric tokens, so either end works in practice — but if
+ * one of them ever did contain a colon, the service id is the half that must
+ * come out intact, because booking the wrong service ships the parcel wrong.
+ */
+function clickshipServiceId(rateId: string): string {
+  const i = rateId.lastIndexOf(':');
+  return i >= 0 ? rateId.slice(i + 1) : '';
+}
+
+/**
+ * Book a shipment and wait for its label.
+ *
+ * Freightcom needs the WHOLE shipment again here — the rate id is not a token
+ * that carries it, unlike Shippo — so the caller has to hand over the same
+ * `Shipment` it quoted, and `details` is built by the same clickshipDetails().
+ *
+ * ## `unique_id` is the order number, and that is the safety property
+ *
+ * Booking is asynchronous: POST returns 202 with an id, then the label appears
+ * some seconds later. So the dangerous failure is not "the booking failed" but
+ * "the booking succeeded and we stopped listening" — postage paid, no tracking
+ * on the order, and no way to tell whether retrying buys a second label.
+ *
+ * Freightcom's answer is `unique_id`: re-posting one that matches a shipment
+ * already booking or booked returns *that* shipment instead of creating another.
+ * Passing the order number therefore makes retrying safe by construction, which
+ * is why an empty reference is refused outright rather than filled in with a
+ * random id — a random one would make every retry a second purchase, and the
+ * whole point of the field would be lost silently.
+ *
+ * (An errored or cancelled shipment releases the id, so a genuinely failed
+ * booking can be retried and a cancelled order can be re-shipped later.)
+ */
+async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: string): Promise<LabelResult> {
+  if (!process.env.CLICKSHIP_API_KEY) throw new Error('No CLICKSHIP_API_KEY set.');
+
+  const paymentMethodId = (process.env.CLICKSHIP_PAYMENT_METHOD_ID || '').trim();
+  if (!paymentMethodId) {
+    throw new Error(
+      'CLICKSHIP_PAYMENT_METHOD_ID is not set, so there is no account to charge the ' +
+      'postage to. Get the id from ClickShip/Freightcom (GET /finance/payment-methods), ' +
+      'set it in Vercel, and redeploy.',
+    );
+  }
+  // Both of these are the caller's mistake, not a ClickShip failure, so they
+  // fail before anything is charged rather than sending an incomplete booking.
+  if (!shipment) throw new Error('Internal: ClickShip needs the shipment it quoted in order to book it.');
+  const uniqueId = String(reference || '').trim();
+  if (!uniqueId) throw new Error('Internal: ClickShip needs the order number, so that retrying cannot buy a second label.');
+
+  const serviceId = clickshipServiceId(rateId);
+  if (!serviceId) throw new Error('That rate has no ClickShip service id — re-quote and pick a rate again.');
+
+  const submit = await fetch(`${clickshipBase()}/shipment`, {
+    method: 'POST',
+    headers: clickshipHeaders(),
+    body: JSON.stringify({
+      unique_id: uniqueId.slice(0, 128), // spec maximum
+      payment_method_id: paymentMethodId,
+      service_id: serviceId,
+      details: clickshipDetails(shipment, uniqueId),
+    }),
+  });
+  const sd = await submit.json().catch(() => ({}));
+  if (!submit.ok) {
+    const msg = typeof sd.message === 'string' ? sd.message : `HTTP ${submit.status}`;
+    void reportError('shipping.clickship.buy', msg, {
+      detail: { status: submit.status, order: uniqueId, serviceId, body: JSON.stringify(sd).slice(0, 500) },
+    });
+    throw new Error(`ClickShip refused the booking: ${msg}`);
+  }
+  const shipmentId = String(sd.id || '');
+  if (!shipmentId) {
+    void reportError('shipping.clickship.shape', 'booking accepted but no shipment id came back', {
+      detail: { order: uniqueId, keys: Object.keys(sd || {}).slice(0, 20) },
+    });
+    throw new Error('ClickShip accepted the booking but returned no shipment id, so the label cannot be fetched. Check ClickShip before retrying — the postage may already be bought.');
+  }
+
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const poll = await fetch(`${clickshipBase()}/shipment/${encodeURIComponent(shipmentId)}`, { headers: clickshipHeaders() });
+    // 202 is "still booking, try again shortly" and has no body.
+    if (poll.status === 202) continue;
+    const pd = await poll.json().catch(() => ({}));
+    if (!poll.ok) {
+      // The spec gives GET no error *state* — a booking that failed comes back
+      // as a 400 with a message — so this is the one place a failure surfaces.
+      const msg = typeof pd.message === 'string' ? pd.message : `HTTP ${poll.status}`;
+      void reportError('shipping.clickship.buy', `booking failed: ${msg}`, {
+        detail: { shipmentId, order: uniqueId, status: poll.status },
+      });
+      throw new Error(`ClickShip could not complete the booking: ${msg}`);
+    }
+    const sh = (pd.shipment || {}) as Record<string, unknown>;
+    const labels = Array.isArray(sh.labels) ? sh.labels as { format?: string; url?: string }[] : [];
+    // Prefer the PDF: it prints from any browser. ZPL needs a label printer.
+    const label = labels.find(l => l.format === 'pdf') || labels[0];
+    const numbers = Array.isArray(sh.tracking_numbers) ? sh.tracking_numbers as string[] : [];
+    const tracking = String(sh.primary_tracking_number || numbers[0] || '');
+
+    if (tracking || label?.url) {
+      return {
+        provider: 'clickship',
+        tracking,
+        // The carrier NAME from the rate the admin picked, exactly as in the
+        // Shippo path — trackingUrl() switches on it. The shipment response has
+        // no carrier name field, so it cannot be recovered here.
+        carrier: '',
+        labelUrl: label?.url,
+        trackingUrl: sh.tracking_url ? String(sh.tracking_url) : undefined,
+        // The shipment id, NOT transaction_number: cancelling a ClickShip
+        // shipment is DELETE /shipment/{id}, so the id is the handle a refund
+        // accepts and transaction_number would leave the postage unreclaimable.
+        txn: shipmentId,
+      };
+    }
+    if (String(sh.state) === 'cancelled') {
+      throw new Error('ClickShip reports that shipment as cancelled, so no label was issued.');
+    }
+  }
+
+  // 12 polls at 1.5s ≈ 18s. Timing out here means the booking was accepted, so
+  // the postage is probably bought — the shipment id has to reach a human.
+  void reportError('shipping.clickship.buy', 'booked but no label within 18s', {
+    detail: { shipmentId, order: uniqueId, serviceId },
+  });
+  throw new Error(
+    `ClickShip accepted the booking (shipment ${shipmentId}) but the label was not ready within 18 seconds. ` +
+    'The postage may already be paid — check ClickShip. Buying again for this same order is safe: it returns ' +
+    'the same shipment rather than a second label.',
+  );
+}
+
+/**
+ * Cancel a ClickShip shipment — their equivalent of refunding an unused label.
+ *
+ * `DELETE /shipment/{id}`, and it is synchronous: a 200 is done, so there is no
+ * `queued` state to report here the way Shippo has one.
+ *
+ * The id is the shipment id stored in `orders.label_txn` by clickshipBuy(), which
+ * is why that field holds the shipment id rather than Freightcom's
+ * `transaction_number` — the transaction number cannot cancel anything.
+ *
+ * Cancelling also releases the `unique_id` association, so the same order can be
+ * booked again afterwards and will get a genuinely new shipment.
+ */
+async function clickshipCancel(shipmentId: string): Promise<RefundResult> {
+  if (!process.env.CLICKSHIP_API_KEY) return { state: 'error', message: 'No CLICKSHIP_API_KEY set.' };
+  if (!shipmentId) return { state: 'error', message: 'No ClickShip shipment id was stored for that label.' };
+  try {
+    const res = await fetch(`${clickshipBase()}/shipment/${encodeURIComponent(shipmentId)}`, {
+      method: 'DELETE', headers: clickshipHeaders(),
+    });
+    if (res.ok) return { state: 'success' };
+    const d = await res.json().catch(() => ({} as Record<string, unknown>));
+    const msg = typeof d.message === 'string' ? d.message : '';
+    return {
+      state: 'error',
+      message: `ClickShip refused the cancellation (HTTP ${res.status})${msg ? `: ${msg}` : ''}. Cancel it in the ClickShip dashboard.`,
+    };
+  } catch (e) {
+    return { state: 'error', message: `Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}` };
+  }
 }
 
 // ── Unified entry points ─────────────────────────────────────────────────────
@@ -669,14 +962,31 @@ export function bestRateChoices(rates: ShipRate[], limit = 3): ShipRate[] {
   return kept.sort((a, b) => a.amount - b.amount).slice(0, limit);
 }
 
-// `carrier` is the display name from the rate the caller picked. It's passed in
-// rather than derived, because the carrier name is on the rate, not on the
-// purchased transaction — and it has to be exact for tracking links to resolve.
+/**
+ * Buy the label for a rate the caller already chose.
+ *
+ * `carrier` is the display name from that rate. It's passed in rather than
+ * derived, because the carrier name is on the rate, not on the purchased
+ * transaction — and it has to be exact for tracking links to resolve.
+ *
+ * `opts` exists for ClickShip, which needs things Shippo does not:
+ *  • `shipment` — Freightcom re-sends the whole shipment when booking, so the
+ *    rate id alone cannot buy a label.
+ *  • `reference` — the order number, used as Freightcom's `unique_id`, which is
+ *    what makes a retry return the same shipment instead of buying twice.
+ * Both are optional in the signature and required by clickshipBuy(), so the
+ * Shippo call site stays a two-argument call and a missing one fails loudly
+ * before any money moves rather than being papered over.
+ */
 export async function buyLabel(
-  provider: 'shippo' | 'clickship', rateId: string, carrier?: string,
+  provider: 'shippo' | 'clickship',
+  rateId: string,
+  carrier?: string,
+  opts?: { shipment?: Shipment; reference?: string },
 ): Promise<LabelResult> {
   if (provider === 'shippo') return shippoBuy(rateId, carrier);
-  return clickshipBuy(rateId);
+  const label = await clickshipBuy(rateId, opts?.shipment, opts?.reference);
+  return { ...label, carrier: carrier || label.carrier };
 }
 
 const FLAT_RATE_FALLBACK = 12;

@@ -12,6 +12,7 @@ import { SITE } from '../config/site';
 const ENV_KEYS = [
   'SHIPPO_API_KEY', 'SHIP_FROM_STREET', 'SHIP_FROM_CITY', 'SHIP_FROM_PROVINCE',
   'SHIP_FROM_POSTAL', 'SHIP_FROM_COUNTRY', 'STORE_CURRENCY',
+  'CLICKSHIP_API_KEY', 'CLICKSHIP_API_BASE', 'CLICKSHIP_PAYMENT_METHOD_ID', 'SHIP_SIGNATURE',
   // SHIP_CARRIERS belongs here for the same reason as the rest: a test that
   // sets it would otherwise leak into every test after it, and since an unset
   // allow-list means "allow everything", the leak would silently narrow later
@@ -516,10 +517,12 @@ describe('refundLabel', () => {
 
   it('refuses rather than pretending for a provider with no refund wired up', async () => {
     // Reporting success while the postage stays paid is the worst outcome here.
+    // Shippo and ClickShip both have a real path now (Shippo refunds, ClickShip
+    // cancels), so this covers anything else that ever reaches here.
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const r = await refundLabel('clickship', 'txn_1');
+    const r = await refundLabel('canadapost', 'txn_1');
     expect(r.state).toBe('error');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -953,5 +956,388 @@ describe('clickshipShipDate agrees with the storefront countdown', () => {
       const d = clickshipShipDate(new Date('2026-08-15T19:00:00Z').getTime() + i * 86_400_000);
       expect([1, 2, 3, 4, 5], `${JSON.stringify(d)} is a weekend`).toContain(dow(d));
     }
+  });
+});
+
+// ── ClickShip / Freightcom ───────────────────────────────────────────────────
+//
+// None of this can be exercised against the real API from here — the sandbox has
+// no egress to it and the only credentials are for their test environment — so
+// these tests pin the request and response handling to the published spec
+// (Freightcom Customer API v2.10.0) instead. That is the whole reason they exist:
+// every one of them covers a shape that was wrong in the pre-spec code, and would
+// have produced either a 400 on every quote or, once, a four-figure shipping
+// charge.
+
+const CS_BASE = 'https://cs.example.test';
+
+/** A destination that looks like a real order. */
+const CS_TO = {
+  name: 'Philip J Fry', street1: '200 University Ave W', city: 'Waterloo',
+  province: 'ON', postal: 'N2L 3G1', country: 'CA', phone: '(250) 555-0134',
+} as const;
+
+/**
+ * Route ClickShip's calls by URL + method. Freightcom is asynchronous on both
+ * rating and booking, so a stub that answers every call the same way can't
+ * distinguish "submitted" from "polled".
+ */
+function stubClickship(handlers: {
+  rateSubmit?: { status: number; body: unknown };
+  ratePoll?: { status: number; body: unknown };
+  shipSubmit?: { status: number; body: unknown };
+  /** Answered in order, so a 202-then-200 sequence can be tested. */
+  shipPoll?: { status: number; body: unknown }[];
+  cancel?: { status: number; body?: unknown };
+}) {
+  let pollIndex = 0;
+  const fetchMock = vi.fn().mockImplementation((url: string, init?: { method?: string }) => {
+    const u = String(url);
+    const method = (init?.method || 'GET').toUpperCase();
+    const pick = (r?: { status: number; body?: unknown }) =>
+      Promise.resolve(reply(r?.status ?? 200, r?.body ?? {}));
+
+    // Not a ClickShip call — reportError() writes through Supabase, which uses
+    // the same global fetch. Answered blandly rather than thrown at, so a
+    // recorded error doesn't look like a test failure. csCalls() filters these
+    // out of any assertion about what ClickShip was sent.
+    if (!u.startsWith(CS_BASE)) return pick({ status: 500, body: {} });
+
+    if (u.endsWith('/rate') && method === 'POST') return pick(handlers.rateSubmit);
+    if (u.includes('/rate/')) return pick(handlers.ratePoll);
+    if (u.endsWith('/shipment') && method === 'POST') return pick(handlers.shipSubmit);
+    if (u.includes('/shipment/') && method === 'DELETE') return pick(handlers.cancel);
+    if (u.includes('/shipment/')) {
+      const seq = handlers.shipPoll || [];
+      return pick(seq[Math.min(pollIndex++, seq.length - 1)]);
+    }
+    throw new Error(`unstubbed ClickShip call: ${method} ${u}`);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+/** Only the calls that went to ClickShip. */
+function csCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(c => String(c[0]).startsWith(CS_BASE));
+}
+
+/** ClickShip on, Shippo off, complete origin — the configuration under test. */
+function clickshipOn() {
+  process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+  process.env.CLICKSHIP_API_BASE = CS_BASE;
+  goodOrigin();
+  delete process.env.SHIPPO_API_KEY;
+}
+
+/**
+ * Both ClickShip paths sleep between polls, so the promise has to be driven
+ * rather than awaited — with real timers each of these tests would cost seconds.
+ */
+async function withFakeClock<T>(run: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers();
+  try {
+    // The rejection is captured rather than left on the promise: awaiting the
+    // clock first would let a rejection sit unhandled in between, which vitest
+    // reports as an unhandled error even when the test then asserts on it.
+    let out: { ok: T } | { err: unknown } | undefined;
+    const p = run().then(ok => { out = { ok }; }, err => { out = { err }; });
+    // Long enough to exhaust either poll loop (rate: 8 × 1.5s, buy: 12 × 1.5s).
+    await vi.advanceTimersByTimeAsync(40_000);
+    await p;
+    if (out && 'err' in out) throw out.err;
+    return (out as { ok: T }).ok;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+const CS_SHIPMENT = () => ({ from: shipFrom(), to: { ...CS_TO }, parcel: defaultParcel(2) });
+
+/** One complete rate, in the spec's shapes: Money in cents, as a string. */
+const CS_RATE = {
+  carrier_name: 'Canada Post',
+  service_name: 'Expedited Parcel',
+  service_id: 'svc_expedited',
+  total: { currency: 'CAD', value: '1885' },
+  transit_time_days: 4,
+};
+
+async function csQuote(rates: unknown[] = [CS_RATE]) {
+  clickshipOn();
+  const fetchMock = stubClickship({
+    rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+    ratePoll: { status: 200, body: { status: { done: true }, rates } },
+  });
+  const out = await withFakeClock(() => getRates(CS_SHIPMENT()));
+  return { out, fetchMock };
+}
+
+/** The `details` block actually sent to an endpoint. */
+function detailsSentTo(fetchMock: ReturnType<typeof vi.fn>, path: '/rate' | '/shipment') {
+  const call = fetchMock.mock.calls.find(c =>
+    String(c[0]).endsWith(path) && (c[1]?.method || '').toUpperCase() === 'POST');
+  return JSON.parse(call![1].body).details;
+}
+
+describe('ClickShip rate request shape', () => {
+  it('sends the three destination fields whose absence rejects every request', async () => {
+    // Freightcom's Destination = Establishment + ready_at + ready_until +
+    // signature_requirement, all three required. The pre-spec code sent an
+    // Establishment for both ends, so ClickShip would have 400'd every quote and
+    // looked exactly like a provider that was switched off.
+    const { fetchMock } = await csQuote();
+    const dest = detailsSentTo(fetchMock, '/rate').destination;
+    expect(dest.ready_at).toEqual({ hour: 9, minute: 0 });
+    expect(dest.ready_until).toEqual({ hour: 17, minute: 0 });
+    expect(dest.signature_requirement).toBe('not-required');
+  });
+
+  it('declares the destination residential', async () => {
+    // The surcharge is billed either way. Declared, it is inside the price the
+    // customer pays; undeclared, the carrier adds it to the invoice afterwards.
+    const { fetchMock } = await csQuote();
+    expect(detailsSentTo(fetchMock, '/rate').destination.residential).toBe(true);
+  });
+
+  it('takes a signature requirement from SHIP_SIGNATURE, and only a valid one', async () => {
+    process.env.SHIP_SIGNATURE = 'adult-required';
+    const a = await csQuote();
+    expect(detailsSentTo(a.fetchMock, '/rate').destination.signature_requirement).toBe('adult-required');
+
+    // Anything unrecognised must not reach the carrier as-is: an invalid enum is
+    // a 400, i.e. the flat rate for everyone because of one typo.
+    process.env.SHIP_SIGNATURE = 'yes please';
+    const b = await csQuote();
+    expect(detailsSentTo(b.fetchMock, '/rate').destination.signature_requirement).toBe('not-required');
+  });
+
+  it('strips the phone number to digits', async () => {
+    // "Phone number without any special characters", per the spec — and checkout
+    // collects free text, where "(250) 555-0134" is what people actually type.
+    const { fetchMock } = await csQuote();
+    expect(detailsSentTo(fetchMock, '/rate').destination.phone_number).toEqual({ number: '2505550134' });
+  });
+
+  it('sends no reference code when quoting', async () => {
+    // There is no order yet at checkout, and inventing one would put a
+    // meaningless code on the shipment record.
+    const { fetchMock } = await csQuote();
+    expect(detailsSentTo(fetchMock, '/rate').reference_codes).toBeUndefined();
+  });
+
+  it('does not call ClickShip at all with an incomplete origin', async () => {
+    process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+    process.env.CLICKSHIP_API_BASE = CS_BASE;
+    delete process.env.SHIPPO_API_KEY;
+    const fetchMock = stubClickship({});
+    const out = await withFakeClock(() => getRates(CS_SHIPMENT()));
+    expect(out).toEqual([]);
+    expect(csCalls(fetchMock)).toEqual([]);
+  });
+});
+
+describe('ClickShip rate parsing', () => {
+  it('reads Freightcom money as cents', async () => {
+    // The one that mattered. `total.value` is "1885" meaning $18.85, and the
+    // pre-spec code did Number(value) — so an $18.85 quote reached checkout as a
+    // shipping charge of $1,885.00, on a real storefront, with nothing to catch
+    // it. Every other field error produced an HTTP 400; this one produced a sale.
+    const { out } = await csQuote();
+    expect(out).toHaveLength(1);
+    expect(out[0].amount).toBe(18.85);
+    expect(out[0].currency).toBe('CAD');
+    expect(out[0].carrier).toBe('Canada Post');
+    expect(out[0].service).toBe('Expedited Parcel');
+  });
+
+  it('drops rates quoted in another currency instead of charging them as CAD', async () => {
+    // A ClickShip account set up in USD quotes a smaller number. Charged as
+    // dollars-Canadian it undercharges on every order — same failure the Shippo
+    // path is already guarded against.
+    const { out } = await csQuote([{ ...CS_RATE, total: { currency: 'USD', value: '1885' } }]);
+    expect(out).toEqual([]);
+  });
+
+  it('drops a rate with no service_id rather than offering an unbuyable option', async () => {
+    // service_id is what /shipment books with, and the rate id is the only place
+    // it survives to the buy call. A rate that can be shown, chosen and paid for
+    // and then never turned into a label is worse than one fewer option.
+    const { out } = await csQuote([{ ...CS_RATE, service_id: undefined }, CS_RATE]);
+    expect(out).toHaveLength(1);
+  });
+
+  it('ignores transit_time_days when the carrier says it is not available', async () => {
+    // The spec says ignore it "regardless of the value provided". It matters
+    // because bestRateChoices() deletes an option beaten on price AND speed, so a
+    // stale 1-day estimate would wipe out every honest slower service.
+    const { out } = await csQuote([{ ...CS_RATE, transit_time_days: 1, transit_time_not_available: true }]);
+    expect(out[0].days).toBeNull();
+  });
+
+  it('carries service_id into the rate id, so the label can be bought', async () => {
+    const { out } = await csQuote();
+    expect(out[0].id).toBe('req_1:svc_expedited');
+  });
+});
+
+describe('ClickShip label purchase', () => {
+  const BOOKED = {
+    status: 200,
+    body: {
+      shipment: {
+        id: 'shp_1', state: 'waiting-for-transit',
+        primary_tracking_number: '1234567890',
+        tracking_url: 'https://track.example/1234567890',
+        transaction_number: 'TXN-9',
+        labels: [
+          { format: 'zpl', url: 'https://cs.example/l.zpl', size: 'a6' },
+          { format: 'pdf', url: 'https://cs.example/l.pdf', size: 'letter' },
+        ],
+      },
+    },
+  };
+
+  function buyStub(overrides: Parameters<typeof stubClickship>[0] = {}) {
+    clickshipOn();
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
+    return stubClickship({
+      shipSubmit: { status: 202, body: { id: 'shp_1', previously_created: false } },
+      shipPoll: [BOOKED],
+      ...overrides,
+    });
+  }
+
+  const buy = (ref = 'ORD-ABC123') =>
+    withFakeClock(() => buyLabel('clickship', 'req_1:svc_expedited', 'Canada Post', {
+      shipment: CS_SHIPMENT(), reference: ref,
+    }));
+
+  it('books the service from the rate, charged to the configured payment method', async () => {
+    const fetchMock = buyStub();
+    await buy();
+    const call = fetchMock.mock.calls.find(c => String(c[0]).endsWith('/shipment'));
+    const body = JSON.parse(call![1].body);
+    expect(body.service_id).toBe('svc_expedited');
+    expect(body.payment_method_id).toBe('pm_net_terms');
+  });
+
+  it('uses the order number as unique_id, which is what makes a retry safe', async () => {
+    // Freightcom returns the shipment already booked for a repeated unique_id
+    // instead of creating another, so the order number is what stops a second
+    // click from buying a second label. A random id would lose that silently.
+    const fetchMock = buyStub();
+    await buy();
+    const body = JSON.parse(fetchMock.mock.calls.find(c => String(c[0]).endsWith('/shipment'))![1].body);
+    expect(body.unique_id).toBe('ORD-ABC123');
+    expect(body.details.reference_codes).toEqual(['ORD-ABC123']);
+  });
+
+  it('books exactly what it quoted', async () => {
+    // Freightcom re-sends the whole shipment when booking, so the two bodies can
+    // drift — quoting one parcel and shipping another. The reference code is the
+    // only field allowed to differ, and it carries no price.
+    clickshipOn();
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+      shipSubmit: { status: 202, body: { id: 'shp_1' } },
+      shipPoll: [BOOKED],
+    });
+    const shipment = CS_SHIPMENT();
+    const rates = await withFakeClock(() => getRates(shipment));
+    await withFakeClock(() => buyLabel('clickship', rates[0].id, rates[0].carrier, { shipment, reference: 'ORD-1' }));
+
+    const quoted = detailsSentTo(fetchMock, '/rate');
+    const booked = { ...detailsSentTo(fetchMock, '/shipment') };
+    delete booked.reference_codes;
+    expect(booked).toEqual(quoted);
+  });
+
+  it('waits through a 202 and returns the PDF label, tracking and shipment id', async () => {
+    // GET /shipment/{id} answers 202 with no body while the booking is still in
+    // progress; giving up on that would leave paid postage with no tracking.
+    const fetchMock = buyStub({ shipPoll: [{ status: 202, body: {} }, BOOKED] });
+    const r = await buy();
+    void fetchMock;
+    expect(r.tracking).toBe('1234567890');
+    // The PDF, not the ZPL that came first in the array: PDF prints from any
+    // browser, ZPL needs a label printer.
+    expect(r.labelUrl).toBe('https://cs.example/l.pdf');
+    expect(r.trackingUrl).toBe('https://track.example/1234567890');
+    // The shipment id, because cancelling is DELETE /shipment/{id}. Storing
+    // transaction_number here would leave the postage unreclaimable.
+    expect(r.txn).toBe('shp_1');
+  });
+
+  it('keeps the carrier name from the chosen rate', async () => {
+    // trackingUrl() switches on the carrier name to build the customer's link,
+    // and the shipment response has no carrier field to recover it from.
+    buyStub();
+    expect((await buy()).carrier).toBe('Canada Post');
+  });
+
+  it('refuses, without calling out, when no payment method is configured', async () => {
+    const fetchMock = buyStub();
+    delete process.env.CLICKSHIP_PAYMENT_METHOD_ID;
+    await expect(buy()).rejects.toThrow(/CLICKSHIP_PAYMENT_METHOD_ID/);
+    expect(csCalls(fetchMock)).toEqual([]);
+  });
+
+  it('refuses, without calling out, with no order number to key on', async () => {
+    // Filling in a random unique_id here would make every retry buy another
+    // label — the failure this check exists to prevent is a silent one.
+    const fetchMock = buyStub();
+    await expect(buy('')).rejects.toThrow(/order number/i);
+    expect(csCalls(fetchMock)).toEqual([]);
+  });
+
+  it('surfaces a rejected booking rather than reporting a label', async () => {
+    buyStub({ shipSubmit: { status: 400, body: { message: 'Invalid postal code' } } });
+    await expect(buy()).rejects.toThrow(/Invalid postal code/);
+  });
+
+  it('surfaces a booking that failed after being accepted', async () => {
+    // The spec gives GET no error state — a booking that fails comes back as a
+    // 400 on the poll, so this is the only place that failure can be seen.
+    buyStub({ shipPoll: [{ status: 400, body: { message: 'Carrier rejected the shipment' } }] });
+    await expect(buy()).rejects.toThrow(/Carrier rejected the shipment/);
+  });
+
+  it('names the shipment and says a retry is safe when the label never arrives', async () => {
+    // The dangerous outcome isn't a failed booking, it's a successful one we
+    // stopped listening to: postage paid, nothing on the order. The id has to
+    // reach a human, and so does the fact that clicking Buy again is safe.
+    buyStub({ shipPoll: [{ status: 202, body: {} }] });
+    await expect(buy()).rejects.toThrow(/shp_1/);
+    await expect(buy()).rejects.toThrow(/safe/i);
+  });
+});
+
+describe('ClickShip cancellation', () => {
+  it('cancels the shipment by id', async () => {
+    clickshipOn();
+    const fetchMock = stubClickship({ cancel: { status: 200 } });
+    const r = await refundLabel('clickship', 'shp_1');
+    expect(r.state).toBe('success');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe(`${CS_BASE}/shipment/shp_1`);
+    expect(init.method).toBe('DELETE');
+  });
+
+  it('reports a refusal instead of claiming the postage came back', async () => {
+    clickshipOn();
+    stubClickship({ cancel: { status: 400, body: { message: 'Already in transit' } } });
+    const r = await refundLabel('clickship', 'shp_1');
+    expect(r.state).toBe('error');
+    expect(r.message).toMatch(/Already in transit/);
+  });
+
+  it('does not call out with no key', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await refundLabel('clickship', 'shp_1')).state).toBe('error');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
