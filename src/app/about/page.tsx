@@ -43,6 +43,18 @@ export default async function AboutPage() {
   const body1 = content.about_body_1 || 'Located in beautiful BC, we\'re dedicated to providing Canadians with research-grade 7-hydroxymitragynine (7OH) tablets for laboratory use and testing purposes. These 7OH tablets are produced in Canada with strict quality controls for consistency.';
   const body2 = content.about_body_2 || '7-hydroxymitragynine is a naturally occurring alkaloid found in the leaves of Mitragyna speciosa (kratom) and one of its most-studied compounds. It is widely researched for its properties, but remains under study and is not approved for human consumption or medical use.';
   const body3 = content.about_body_3 || 'Every order ships fast from within Canada, with no border fees or US exchange rates. We offer calibrated 15 mg, 30 mg, and 50 mg tablets so labs have consistent reference material for comparative studies, method development, and reproducible alkaloid measurements.';
+  // 4 and 5 were added 2026-08-18 because the copy ran out before the photo did,
+  // leaving a band of empty page beside it. Every claim in them is one the site
+  // already makes elsewhere — the 2pm PT cutoff and the no-weekend-dispatch rule
+  // from ShippingCountdown, the plain packaging and "Ember Peaks Inc." statement
+  // from the homepage reassurance list and the cart, and the reviews policy from
+  // /reviews. Nothing here is new marketing.
+  //
+  // Note they deliberately do NOT repeat "never 7OHYEA" about card statements,
+  // which the homepage does say: e-Transfers go to an address with 7ohyea in it,
+  // so the absolute version of that claim is not true on every payment method.
+  const body4 = content.about_body_4 || 'Orders leave British Columbia the same day when they are placed before 2pm PT. There is no weekend dispatch, so a Saturday order goes out Monday. Packaging is plain, with nothing on the outside naming what is inside, and card statements read Ember Peaks Inc.';
+  const body5 = content.about_body_5 || 'The reviews on this site are customers\' own words, kept as written — we do not tidy the typos, and we do not take down the critical ones. A two-star review with our reply underneath it tells you more about how we handle a problem than a wall of five stars ever could.';
 
   return (
     <div className="rise">
@@ -63,8 +75,8 @@ export default async function AboutPage() {
       <section className="wrap" style={{ padding: '56px 32px 0' }}>
         <div className="grid-2col-about">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {[body1, body2, body3].map((p, i) => (
-              <AnimateIn key={i} delay={(i + 1) as 1 | 2 | 3}>
+            {[body1, body2, body3, body4, body5].map((p, i) => (
+              <AnimateIn key={i} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
                 <p style={{ fontSize: i === 0 ? 18 : 16, lineHeight: 1.65, color: i === 0 ? 'var(--ink-2)' : 'var(--ink-3)' }}>{p}</p>
               </AnimateIn>
             ))}

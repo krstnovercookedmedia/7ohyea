@@ -2568,6 +2568,8 @@ const CONTENT_LABELS: Record<string, string> = {
   about_body_1:  'About page — first paragraph',
   about_body_2:  'About page — second paragraph',
   about_body_3:  'About page — third paragraph',
+  about_body_4:  'About page — fourth paragraph',
+  about_body_5:  'About page — fifth paragraph',
   loyalty_enabled:      'Loyalty points — turn on/off (1 = on, 0 = off)',
   loyalty_redeem_rate:  'Loyalty points — dollar value per point when redeeming (e.g. 0.50 = 50¢ each)',
   loyalty_earn_rate:    'Loyalty points — points earned per $1 spent (e.g. 0.1 = 1 point per $10)',
