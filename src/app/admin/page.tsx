@@ -2561,6 +2561,13 @@ function SectionError({ tab }: { tab: string }) {
 // ── Content Section ────────────────────────────────────────────────────────
 
 const CONTENT_LABELS: Record<string, string> = {
+  // The eight loyalty_* keys used to be listed here and are deliberately gone
+  // (owner's call, 2026-08-18): /admin -> Marketing -> Loyalty owns them now, and
+  // owns all twelve rather than these eight, with labels, units, plain-English
+  // help and validation. Two editors for one setting is how a rate gets changed
+  // in the place that has no validation — this box stores whatever is typed, so
+  // "2%" went in as a rate of 2. Do not add them back; add to LOYALTY_FIELDS in
+  // src/lib/loyaltyAdmin.ts instead.
   home_headline: 'Homepage — main headline',
   home_subtext:  'Homepage — subtitle paragraph',
   home_eyebrow:  'Homepage — eyebrow tag (small text above headline)',
@@ -2570,14 +2577,6 @@ const CONTENT_LABELS: Record<string, string> = {
   about_body_3:  'About page — third paragraph',
   about_body_4:  'About page — fourth paragraph',
   about_body_5:  'About page — fifth paragraph',
-  loyalty_enabled:      'Loyalty points — turn on/off (1 = on, 0 = off)',
-  loyalty_redeem_rate:  'Loyalty points — dollar value per point when redeeming (e.g. 0.50 = 50¢ each)',
-  loyalty_earn_rate:    'Loyalty points — points earned per $1 spent (e.g. 0.1 = 1 point per $10)',
-  loyalty_signup_bonus: 'Loyalty points — bonus for creating an account (points)',
-  loyalty_review_points:'Loyalty points — reward for an approved review (points)',
-  loyalty_referral_points: 'Loyalty points — reward to referrer on a referral’s first paid order (points)',
-  loyalty_min_redeem:   'Loyalty points — fewest points redeemable per order (0 = no minimum)',
-  loyalty_max_redeem_pct: 'Loyalty points — max % of an order points can cover (100 = no cap)',
 };
 
 // ── Shipping Section ───────────────────────────────────────────────────────
