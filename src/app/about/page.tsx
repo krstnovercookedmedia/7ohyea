@@ -75,12 +75,12 @@ export default async function AboutPage() {
                 shows premises nobody has confirmed it shows, so the label is gone
                 and the photo stands as what it is. Restore the caption when there
                 is an actual photograph of the facility to put here. */}
-            <div className="about-photo">
-              {/* Height comes from .about-photo, which matches the copy beside it
-                  on desktop and falls back to 4:5 on mobile — see globals.css.
-                  The photo is shot 4:5 (1020x1272), so on mobile `cover` crops
-                  nothing; on desktop it trims top and bottom to meet the copy,
-                  which is why objectPosition stays centred on the subject.
+            <div className="about-photo-frame">
+              {/* Nothing here is cropped. The photo is shot 4:5 (1020x1272) and
+                  .about-photo holds that ratio at every width, taking its height
+                  from the copy beside it and its width from the ratio — so
+                  `cover` has nothing to trim and objectPosition never applies.
+                  See globals.css.
 
                   Left as a .jpg rather than converted to .webp like its
                   neighbours: those were converted from big lossless plates and
@@ -88,8 +88,10 @@ export default async function AboutPage() {
                   only reached 267KB against 379KB — and cost a second generation
                   of compression across a face for it. next/image serves AVIF
                   from either source, so a visitor downloads the same bytes. */}
-              <Image src="/photos/about.jpg" alt="" fill sizes="(max-width: 900px) 100vw, 40vw"
-                style={{ objectFit: 'cover', objectPosition: 'center' }} />
+              <div className="about-photo">
+                <Image src="/photos/about.jpg" alt="" fill sizes="(max-width: 768px) 100vw, 30vw"
+                  style={{ objectFit: 'cover' }} />
+              </div>
             </div>
           </AnimateIn>
         </div>

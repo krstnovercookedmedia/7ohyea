@@ -431,18 +431,45 @@ img { display: block; max-width: 100%; }
    the copy, so whichever column was shorter left a band of empty page — and the
    copy is admin-editable, so which one is shorter changes. Stretching makes the
    row define the height and .about-photo fill it. */
-.grid-2col-about    { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: stretch; }
-/* Mobile (single column) keeps the 4:5 ratio, because there is no sibling to
-   take a height from — a stretched item in an auto row is just its own height. */
-.about-photo        { position: relative; aspect-ratio: 4 / 5; border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--sh-2); }
-@media (min-width: 769px) {
-  /* aspect-ratio has to be cleared or it fights height:100% and wins.
-     min-height is a floor against the copy being trimmed to a line or two —
-     matching that exactly would squash the photo to a letterbox. It is 320 and
-     not something rounder because the copy measures 366px at 1280–1440, and a
-     floor above that stops being a floor: it becomes the height, and puts the
-     empty band back under the text that this change was made to remove. */
-  .about-photo      { aspect-ratio: auto; height: 100%; min-height: 320px; }
+/* THE PHOTO IS NEVER CROPPED (owner's call, 2026-08-18). That is the fixed
+   constraint here, and it cannot be held at the same time as "exactly the same
+   height as the copy" at every width — measured: at 1024px the copy is 366px
+   tall and at 800px it is 613px, and an uncropped 4:5 photo that tall needs
+   293px and 490px of width respectively, which does not fit beside the text.
+   Trying anyway is what silently re-cropped it. So there are two regimes:
+
+     wide (>=1100px)  the copy is short (283px at 1440), so the photo CAN match
+                      it. The column is `auto` and the photo takes its height
+                      from the row, deriving width from the ratio. A fractional
+                      column cannot work here — it has no way to know that
+                      derived width, and at 1.1fr/.9fr the photo needed 293px of
+                      a 508px track, leaving 215px of gap mid-page.
+     mid (769-1099)   the copy is taller than any photo that fits. The photo goes
+                      back to a fractional column at its natural 4:5, top-aligned
+                      so the leftover sits beside the copy rather than under it. */
+.grid-2col-about    { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: start; }
+@media (min-width: 1100px) {
+  .grid-2col-about  { grid-template-columns: 1fr auto; align-items: stretch; }
+}
+/* Mobile (single column) keeps the 4:5 at full width, because there is no
+   sibling to take a height from — a stretched item in an auto row is just its
+   own height. */
+.about-photo-frame  { display: flex; justify-content: flex-end; }
+.about-photo        { position: relative; width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--sh-2); }
+@media (min-width: 1100px) {
+  /* The frame needs its own height:100% because it is NOT the grid item — the
+     column's item is AnimateIn's wrapper div, which the grid stretches to the
+     row. Without this the frame is an auto-height block inside that, and the
+     photo's height:100% resolves against content and sticks at its min-height. */
+  .about-photo-frame { height: 100%; }
+  /* width:auto is what lets aspect-ratio derive the width from height:100%;
+     left at 100% the ratio is ignored in favour of the column width, and the
+     photo is cropped to fill it.
+     min-height is a floor for a copy trimmed to a line or two, and it doubles as
+     the guard that makes the `auto` track safe: a browser that resolved the
+     circular sizing to zero would still get 320px of height here, and 256px of
+     width from the ratio. The photo cannot collapse. */
+  .about-photo      { width: auto; height: 100%; min-height: 320px; }
 }
 .grid-cart-layout   { display: grid; grid-template-columns: 1fr 380px; gap: 40px; align-items: start; }
 .grid-2col-cart     { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
