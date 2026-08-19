@@ -2560,24 +2560,6 @@ function SectionError({ tab }: { tab: string }) {
 
 // ── Content Section ────────────────────────────────────────────────────────
 
-const CONTENT_LABELS: Record<string, string> = {
-  // The eight loyalty_* keys used to be listed here and are deliberately gone
-  // (owner's call, 2026-08-18): /admin -> Marketing -> Loyalty owns them now, and
-  // owns all twelve rather than these eight, with labels, units, plain-English
-  // help and validation. Two editors for one setting is how a rate gets changed
-  // in the place that has no validation — this box stores whatever is typed, so
-  // "2%" went in as a rate of 2. Do not add them back; add to LOYALTY_FIELDS in
-  // src/lib/loyaltyAdmin.ts instead.
-  home_headline: 'Homepage — main headline',
-  home_subtext:  'Homepage — subtitle paragraph',
-  home_eyebrow:  'Homepage — eyebrow tag (small text above headline)',
-  about_headline:'About page — headline',
-  about_body_1:  'About page — first paragraph',
-  about_body_2:  'About page — second paragraph',
-  about_body_3:  'About page — third paragraph',
-  about_body_4:  'About page — fourth paragraph',
-  about_body_5:  'About page — fifth paragraph',
-};
 
 // ── Shipping Section ───────────────────────────────────────────────────────
 //
@@ -2849,58 +2831,6 @@ function ShippingSection() {
   );
 }
 
-function ContentSection() {
-  const [content, setContent] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [notices, setNotices] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    aFetch('/api/admin/content').then(r => r.json()).then(d => {
-      if (d.content) setContent(d.content);
-      setLoading(false);
-    });
-  }, []);
-
-  const save = async (key: string) => {
-    setSavingKey(key);
-    const res = await aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key, value: content[key] || '' }) });
-    const d = await res.json();
-    setNotices(n => ({ ...n, [key]: d.ok ? 'Saved!' : 'Error saving.' }));
-    setSavingKey(null);
-    setTimeout(() => setNotices(n => { const x = { ...n }; delete x[key]; return x; }), 2500);
-  };
-
-  if (loading) return <p style={{ color: 'var(--ink-3)' }}>Loading…</p>;
-
-  return (
-    <div>
-      <div style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: 20, marginBottom: 6 }}>Page content</h2>
-        <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>Edit text that appears on the homepage and About page. Click Save after each field.</p>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {Object.entries(CONTENT_LABELS).map(([key, label]) => (
-          <div key={key} className="card" style={{ padding: '20px 24px' }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 10 }}>{label}</div>
-            <textarea
-              value={content[key] || ''}
-              onChange={e => setContent(c => ({ ...c, [key]: e.target.value }))}
-              rows={key.includes('body') ? 4 : 2}
-              style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', resize: 'vertical', lineHeight: 1.5, outline: 'none' }}
-            />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-              <button className="btn btn-primary btn-sm" onClick={() => save(key)} disabled={savingKey === key}>
-                {savingKey === key ? 'Saving…' : 'Save'}
-              </button>
-              {notices[key] && <span style={{ fontSize: 13, color: notices[key] === 'Saved!' ? 'var(--forest)' : 'var(--warn)' }}>{notices[key]}</span>}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 // ── Promotions Section ────────────────────────────────────────────────────
 
@@ -3560,7 +3490,7 @@ function LoyaltySection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'content' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping';
 
 // ── Reviews Section ────────────────────────────────────────────────────────
 
@@ -3908,7 +3838,7 @@ function CampaignsSection() {
   );
 }
 
-const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['content','Page content'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers'],['loyalty','Loyalty']];
+const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers'],['loyalty','Loyalty']];
 interface AdminUser { id: string; email: string; name?: string; perms: string[]; active: boolean; created_at: string; }
 
 function UsersSection() {
@@ -4186,7 +4116,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!authed || owner) return;
     if (!perms.includes(tab)) {
-      const first = ['overview','orders','messages','customers','products','promotions','reviews','blog','content','reports'].find(x => perms.includes(x));
+      const first = ['overview','orders','messages','customers','products','promotions','reviews','blog','reports'].find(x => perms.includes(x));
       if (first) setTab(first as Tab);
     }
   }, [authed, owner, perms, tab]);
@@ -4322,7 +4252,6 @@ export default function AdminPage() {
       { id: 'blog',       label: 'Blog' },
     ] },
     { group: 'Settings', items: [
-      { id: 'content',    label: 'Page content' },
       { id: 'shipping',   label: 'Shipping' },
       { id: 'reports',    label: 'Reports' },
       { id: 'users',      label: 'Users' },
@@ -4432,7 +4361,6 @@ export default function AdminPage() {
             {tab === 'promotions' && <PromotionsSection />}
             {tab === 'reviews'    && <ReviewsSection />}
             {tab === 'blog'       && <BlogSection />}
-            {tab === 'content'    && <ContentSection />}
             {tab === 'shipping'   && <ShippingSection />}
             {tab === 'emails'     && <EmailsSection />}
             {tab === 'campaigns'  && <CampaignsSection />}

@@ -66,8 +66,11 @@ deploy mechanics are in `DEPLOY.md`).
   needed — the catalogue falls back to the bundled `PRODUCTS` constant, which is
   also what makes the run deterministic.
 - Site config values (loyalty, page copy) live in the `site_content` table and
-  are editable from `/admin` → Page content. Changing them is a DB update, not a
-  deploy — they take effect immediately.
+  are a DB update, not a deploy — they take effect immediately. **Page content was
+  removed 2026-08-18** (owner's call): loyalty lives in `/admin` → Loyalty, and
+  the page copy (`home_*`, `about_*`) is no longer editable from the admin at all.
+  Changing it is a code change to the fallbacks in `src/app/page.tsx` /
+  `src/app/about/page.tsx`, or a direct `site_content` UPDATE.
 - DB schema changes go in `supabase/migrations/` **and** must be applied to the
   live database (via the Supabase MCP `apply_migration`). A committed migration
   that wasn't applied will silently do nothing in prod.
@@ -348,6 +351,24 @@ what the programme owed. Both halves now live in one tab.
   onto a fresh project would reset it, or fail the assertion. Restate that file
   whenever a rate is changed for real.
 - `'loyalty'` is in `ALL_SECTIONS` and `USER_SECTIONS`, so it's grantable to staff.
+- ⚠️ **`site_content` has no generic editor any more, and must not get one again.**
+  Page content edited all three kinds of row in that table — the loyalty rates, the
+  page copy, and the chat settings — through one box with no validation. The
+  loyalty rows came out of it first, then the tab went entirely (2026-08-18).
+  `'content'` is gone from `ALL_SECTIONS` / `USER_SECTIONS` and `ContentSection` /
+  `CONTENT_LABELS` are deleted.
+  - `/api/admin/content` **survives**, because the chat widget's settings live in
+    `site_content` too and the Messages tab reads/writes them there. It was
+    re-scoped with the tab: the guard is now `'messages'` (a `'content'` guard
+    would be a permission no tab maps to, so only the owner could ever save chat
+    settings), and PUT accepts **only the six `chat_*` keys** instead of any
+    `{key, value}` — otherwise Messages permission would have been a way to
+    rewrite the homepage headline, and a way around the Loyalty tab's validation.
+  - Enforced by **`src/lib/loyaltyEditor.test.ts`**: it fails if `CONTENT_LABELS`
+    or a Page content tab reappears, if a loyalty key loses its field in
+    `LOYALTY_FIELDS` (which would make it editable *nowhere*), or if any route
+    under `src/app/api/admin/` writes `site_content` without constraining which
+    key. Comments are stripped first, so notes like this one don't read as the bug.
 
 ## Shipping
 - **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
@@ -1517,7 +1538,7 @@ are all called with the service key; none is meant to be reachable from a browse
 ## Admin panel layout
 - The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)
   · `Shop` · `Marketing` · `Settings`, defined as `NAV` in `src/app/admin/page.tsx`.
-  Sixteen equally-weighted items meant a section opened monthly looked as
+  Fifteen equally-weighted items meant a section opened monthly looked as
   important as one opened hourly. No feature was removed — grouping was the fix.
 - **Nav vertical budget is exhausted — measure before adding an item.** The four
   headings plus inter-group spacing cost ~125px, which initially pushed Reports and
@@ -1527,8 +1548,9 @@ are all called with the service key; none is meant to be reachable from a browse
   way — `.admin-nav` gap 1→0, `.admin-nav-group + .admin-nav-group` margin-top
   8→5, `.admin-nav-group-label` line-height 1.4→1.2, `.admin-brand` padding
   6/11→4/8, `.admin-foot` padding-top 12→10 and margin-top 8→6. All whitespace;
-  the 32px rows were not touched. Measured after: **fits to 850px, 5px short at
-  800px, 37px short at 768px.**
+  the 32px rows were not touched. Removing **Page content** on 2026-08-18 gave one
+  item back, so the current measurement is **fits to 800px, 3px short at 768px**
+  — a little slack, not licence to spend it twice.
   **That is the end of it — a 17th item cannot be paid for in padding** and needs
   a real decision (a fifth group, a collapsible section). A nav whose last entries
   need scrolling is worse than the flat list it replaced.
