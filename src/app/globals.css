@@ -469,7 +469,13 @@ img { display: block; max-width: 100%; }
      the guard that makes the `auto` track safe: a browser that resolved the
      circular sizing to zero would still get 320px of height here, and 256px of
      width from the ratio. The photo cannot collapse. */
-  .about-photo      { width: auto; height: 100%; min-height: 320px; }
+  /* 480, raised from 320 at the owner's request for a bigger photo. This is
+     also what now SETS the height at wide widths rather than merely flooring it:
+     the copy is 283px tall at 1440, so the row is 480 and the copy carries the
+     difference as space below it. That is the deliberate trade for a photo with
+     presence — the alternative is a 256px-wide photo exactly level with the
+     copy, which is what 320 gave. */
+  .about-photo      { width: auto; height: 100%; min-height: 480px; }
 }
 .grid-cart-layout   { display: grid; grid-template-columns: 1fr 380px; gap: 40px; align-items: start; }
 .grid-2col-cart     { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
