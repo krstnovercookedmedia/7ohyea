@@ -3775,7 +3775,11 @@ function EmailsSection() {
   );
 }
 
-interface Campaign { id: string; subject: string; discount_code: string | null; recipient_count: number; sent_count: number; created_at: string; }
+// `status` and `failed_count` are optional so a panel running against a database
+// where 2026_08_campaign_recipients.sql hasn't been applied yet still renders the
+// history instead of throwing — the whole tab is one client component, so one
+// undefined read takes down the page, not just this list.
+interface Campaign { id: string; subject: string; discount_code: string | null; recipient_count: number; sent_count: number; created_at: string; status?: string; failed_count?: number; }
 
 function CampaignsSection() {
   const eInput: React.CSSProperties = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
@@ -3791,15 +3795,56 @@ function CampaignsSection() {
   const load = () => { aFetch('/api/admin/campaigns').then(r => r.json()).then(d => { setSubs(d.subscriberCount || 0); setHistory(d.campaigns || []); }); };
   useEffect(load, []);
 
+  // A campaign is sent in slices: each request sends what it can inside the
+  // serverless time limit and reports how many are left, so this keeps calling
+  // until `done`. One request can never finish a real list — that's what used to
+  // make a big send silently stop partway.
+  //
+  // `campaignId` is passed on every call after the first, so a resumed run picks
+  // up the same campaign instead of queueing everyone again.
+  const runSlices = async (first: () => Promise<Response>) => {
+    setSending(true); setResult('');
+    let res = await first();
+    let d = await res.json().catch(() => ({}));
+
+    while (d?.ok && !d.done) {
+      setResult(`Sending… ${d.sent} of ${d.total} sent${d.failed ? `, ${d.failed} failed` : ''}. Keep this tab open.`);
+      res = await aFetch('/api/admin/campaigns', { method: 'POST', body: JSON.stringify({ campaignId: d.campaignId }) });
+      const next = await res.json().catch(() => ({}));
+      // No forward progress means retrying will just spin — stop and say so
+      // rather than looping forever against a broken provider.
+      if (!next?.ok || (next.sent === d.sent && next.failed === d.failed && !next.done)) {
+        setResult(next?.error
+          || `Stopped with ${d.remaining} still to send. Nothing was lost — press Resume to continue.`);
+        setSending(false); load();
+        return;
+      }
+      d = next;
+    }
+
+    setSending(false);
+    if (d?.ok) {
+      setResult(d.failed
+        ? `Finished: ${d.sent} sent, ${d.failed} could not be delivered.`
+        : `Sent to all ${d.sent} subscriber${d.sent === 1 ? '' : 's'}.`);
+      setSubject(''); setBody(''); setCode('');
+    } else {
+      setResult(d?.error || 'Could not send.');
+    }
+    load();
+  };
+
   const send = async () => {
     if (!subject.trim() || !body.trim()) { setResult('Add a subject and body first.'); return; }
     if (!confirm(`Send this email to ${subs} subscriber${subs === 1 ? '' : 's'}? This can't be undone.`)) return;
-    setSending(true); setResult('');
-    const r = await aFetch('/api/admin/campaigns', { method: 'POST', body: JSON.stringify({ subject, body, discountCode: code.trim() || undefined }) });
-    const d = await r.json();
-    setSending(false);
-    if (d.ok) { setResult(`Sent to ${d.sent} of ${d.recipientCount} subscribers.`); setSubject(''); setBody(''); setCode(''); load(); }
-    else setResult(d.error || 'Could not send.');
+    await runSlices(() => aFetch('/api/admin/campaigns', {
+      method: 'POST',
+      body: JSON.stringify({ subject, body, discountCode: code.trim() || undefined }),
+    }));
+  };
+
+  const resume = async (id: string) => {
+    await runSlices(() => aFetch('/api/admin/campaigns', { method: 'POST', body: JSON.stringify({ campaignId: id }) }));
   };
 
   return (
@@ -3829,7 +3874,20 @@ function CampaignsSection() {
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{c.subject}</div>
                 <div style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>{new Date(c.created_at).toLocaleString('en-CA')}{c.discount_code ? ` · code ${c.discount_code}` : ''}</div>
               </div>
-              <div style={{ fontSize: 13, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{c.sent_count}/{c.recipient_count} sent</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>
+                  {c.sent_count}/{c.recipient_count} sent
+                  {c.failed_count ? <span style={{ color: 'var(--warn)', fontWeight: 600 }}> · {c.failed_count} failed</span> : null}
+                </div>
+                {/* An interrupted campaign stays 'sending' with its remaining
+                    recipients queued, so finishing it is one click and cannot
+                    re-send to anyone already done. */}
+                {c.status === 'sending' && (
+                  <button className="btn btn-sm" onClick={() => resume(c.id)} disabled={sending}>
+                    {sending ? 'Sending…' : 'Resume'}
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>

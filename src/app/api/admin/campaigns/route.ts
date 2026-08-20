@@ -1,9 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
+import { reportError } from '@/lib/report';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
+import { campaignHtml, CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS } from '@/lib/campaign';
 
-const MAX_RECIPIENTS = 2000;
+// A campaign is sent in RESUMABLE SLICES, not in one request.
+//
+// The platform gives a serverless function 10s by default and 60s at most. A few
+// hundred emails, at the provider's rate limit, needs several minutes — so no
+// single request can ever finish a real list, and the old code's one-shot loop
+// was guaranteed to be killed partway with nothing recorded.
+//
+// So each POST does as much as it safely can inside the budget and returns
+// `remaining`. The admin panel calls again until it reaches zero, and because
+// every recipient is a row that flips to 'sent', a resumed call picks up exactly
+// where the last one stopped. Closing the browser mid-send is now recoverable
+// instead of unknowable.
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -21,9 +35,34 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ campaigns, subscriberCount });
 }
 
+interface Progress {
+  ok: true;
+  campaignId: string;
+  total: number;
+  sent: number;
+  failed: number;
+  remaining: number;
+  done: boolean;
+}
+
 export async function POST(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { subject, body, discountCode } = await req.json().catch(() => ({}));
+  const { subject, body, discountCode, campaignId } = await req.json().catch(() => ({}));
+
+  const sb = createServiceClient();
+
+  // ── Resuming an existing campaign ────────────────────────────────────────
+  // No subject/body needed: they're already stored, so a resume can't
+  // accidentally send different content to the second half of the list than the
+  // first half got.
+  if (campaignId) {
+    const { data: existing, error } = await sb.from('campaigns')
+      .select('id,subject,body,discount_code,recipient_count,status').eq('id', String(campaignId)).single();
+    if (error || !existing) return NextResponse.json({ error: 'That campaign no longer exists.' }, { status: 404 });
+    return drain(sb, existing as CampaignRow);
+  }
+
+  // ── Starting a new campaign ──────────────────────────────────────────────
   if (!subject || !body) return NextResponse.json({ error: 'Subject and body are required' }, { status: 400 });
 
   // CASL: a commercial message needs a real mailing address, and a campaign is
@@ -38,39 +77,149 @@ export async function POST(req: NextRequest) {
     }, { status: 400 });
   }
 
-  const sb = createServiceClient();
-  const { data: subs } = await sb.from('subscribers').select('email');
-  const emails = Array.from(new Set((subs || []).map((s) => (s.email as string || '').trim().toLowerCase()).filter(Boolean))).slice(0, MAX_RECIPIENTS);
-  if (emails.length === 0) return NextResponse.json({ error: 'No subscribers to send to' }, { status: 400 });
-
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || '';
-  const codeBlock = discountCode
-    ? `<div style="margin:22px 0;padding:16px 20px;background:#fdf1f2;border:1px dashed #df413f;border-radius:10px;text-align:center">
-         <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin-bottom:4px">Use code</div>
-         <div style="font-size:22px;font-weight:800;color:#df413f;font-family:ui-monospace,monospace">${String(discountCode).toUpperCase()}</div>
-       </div>`
-    : '';
-
-  let sent = 0;
-  for (const to of emails) {
-    const unsub = `${siteUrl}/api/unsubscribe?e=${encodeURIComponent(to)}&t=${signUnsubscribeToken(to)}`;
-    const html = emailWrapper(`
-      ${body}
-      ${codeBlock}
-      <p style="margin:22px 0 0;font-size:11.5px;color:#9ca3af;line-height:1.5">
-        You're receiving this because you subscribed to 7OHYEA updates.
-        <a href="${unsub}" style="color:#9ca3af;text-decoration:underline">Unsubscribe</a>. For laboratory and research use only.
-      </p>`);
-    try { await sendEmail(to, subject, html); sent++; } catch { /* skip failures */ }
+  // Refuse to start a second blast while one is still in flight. Without this a
+  // double-click — or an impatient second click during the first slice — creates
+  // a whole second campaign and every subscriber gets the email twice. The
+  // in-flight one is resumable, so this loses nothing.
+  const { data: inFlight } = await sb.from('campaigns')
+    .select('id,subject').eq('status', 'sending').limit(1);
+  if (inFlight && inFlight.length) {
+    return NextResponse.json({
+      error: `A campaign is already part-way through sending ("${inFlight[0].subject}"). `
+        + 'Finish or cancel that one first — starting another now would email everyone twice.',
+      campaignId: inFlight[0].id,
+    }, { status: 409 });
   }
 
-  try {
-    await sb.from('campaigns').insert({
-      subject, body, discount_code: discountCode || null,
-      recipient_count: emails.length, sent_count: sent,
-      status: 'sent', sent_at: new Date().toISOString(),
-    });
-  } catch { /* history is best-effort */ }
+  const { data: subs } = await sb.from('subscribers').select('email');
+  const emails = Array.from(new Set(
+    (subs || []).map((s) => (s.email as string || '').trim().toLowerCase()).filter(Boolean),
+  )).slice(0, MAX_RECIPIENTS);
+  if (emails.length === 0) return NextResponse.json({ error: 'No subscribers to send to' }, { status: 400 });
 
-  return NextResponse.json({ ok: true, recipientCount: emails.length, sent });
+  // The campaign row is written BEFORE anything is sent. The old code inserted it
+  // after the loop, which is why a killed request left no trace of a send that
+  // had really gone out to part of the list.
+  const { data: created, error: createErr } = await sb.from('campaigns').insert({
+    subject, body, discount_code: discountCode || null,
+    recipient_count: emails.length, sent_count: 0, failed_count: 0,
+    status: 'sending',
+  }).select('id,subject,body,discount_code,recipient_count,status').single();
+
+  if (createErr || !created) {
+    void reportError('campaign.create', createErr?.message || 'insert returned no row', {
+      detail: { recipients: emails.length, hint: 'Apply 2026_08_campaign_recipients.sql' },
+    });
+    return NextResponse.json({
+      error: 'Could not start the campaign, so nothing was sent. '
+        + 'If this persists, the 2026_08_campaign_recipients.sql migration may not be applied yet.',
+    }, { status: 500 });
+  }
+
+  // One row per recipient, all 'pending'. Chunked because a single insert of
+  // thousands of rows is its own timeout risk.
+  const CHUNK = 500;
+  for (let i = 0; i < emails.length; i += CHUNK) {
+    const rows = emails.slice(i, i + CHUNK).map(email => ({ campaign_id: created.id, email }));
+    const { error: insErr } = await sb.from('campaign_recipients').insert(rows);
+    if (insErr) {
+      // Nothing has been emailed yet, so failing here is clean — mark the
+      // campaign failed rather than leaving a half-queued one looking sendable.
+      void reportError('campaign.queue', insErr.message, { detail: { campaignId: created.id, at: i } });
+      await sb.from('campaigns').update({ status: 'failed' }).eq('id', created.id);
+      return NextResponse.json({
+        error: 'Could not build the recipient list, so nothing was sent. '
+          + 'The 2026_08_campaign_recipients.sql migration may not be applied yet.',
+      }, { status: 500 });
+    }
+  }
+
+  return drain(sb, created as CampaignRow);
+}
+
+interface CampaignRow {
+  id: string; subject: string; body: string;
+  discount_code: string | null; recipient_count: number; status: string;
+}
+type Supa = ReturnType<typeof createServiceClient>;
+
+/**
+ * Send as many pending recipients as fit in the time budget, then report.
+ *
+ * Sends are SEQUENTIAL and spaced, not parallel. The email provider rate-limits
+ * per second, and the cost of exceeding it is not a clean error — it's a
+ * rejection that looks exactly like a bad address. Going slowly on purpose is
+ * what keeps 'failed' meaning "this address is bad".
+ */
+async function drain(sb: Supa, campaign: CampaignRow): Promise<NextResponse> {
+  const started = Date.now();
+
+  while (Date.now() - started < CAMPAIGN_BUDGET_MS) {
+    const { data: batch, error } = await sb.from('campaign_recipients')
+      .select('id,email,attempts')
+      .eq('campaign_id', campaign.id).eq('status', 'pending')
+      .order('created_at', { ascending: true }).limit(25);
+
+    if (error) {
+      void reportError('campaign.drain', error.message, { detail: { campaignId: campaign.id } });
+      break;
+    }
+    if (!batch || batch.length === 0) break;
+
+    for (const row of batch as { id: string; email: string; attempts: number }[]) {
+      if (Date.now() - started >= CAMPAIGN_BUDGET_MS) break;
+
+      const unsub = `${process.env.NEXT_PUBLIC_SITE_URL || ''}/api/unsubscribe`
+        + `?e=${encodeURIComponent(row.email)}&t=${signUnsubscribeToken(row.email)}`;
+      const html = emailWrapper(campaignHtml(campaign.body, campaign.discount_code, unsub));
+
+      // sendEmail RETURNS false on failure — it does not throw. The old code
+      // wrapped it in try/catch and incremented a success counter in the body,
+      // so every rejected address was counted as delivered.
+      const ok = await sendEmail(row.email, campaign.subject, html);
+
+      if (ok) {
+        await sb.from('campaign_recipients')
+          .update({ status: 'sent', attempts: row.attempts + 1, sent_at: new Date().toISOString(), error: null })
+          .eq('id', row.id);
+      } else {
+        const attempts = row.attempts + 1;
+        await sb.from('campaign_recipients').update({
+          attempts,
+          // Stays 'pending' until the attempt ceiling, so a rate-limit blip is
+          // retried on the next slice instead of dropping a real customer.
+          status: attempts >= CAMPAIGN_MAX_ATTEMPTS ? 'failed' : 'pending',
+          error: `send rejected (attempt ${attempts})`,
+        }).eq('id', row.id);
+      }
+
+      if (CAMPAIGN_SEND_GAP_MS > 0) await new Promise(r => setTimeout(r, CAMPAIGN_SEND_GAP_MS));
+    }
+  }
+
+  return NextResponse.json(await progress(sb, campaign));
+}
+
+/** Counts read back from the rows, then mirrored onto the campaign. */
+async function progress(sb: Supa, campaign: CampaignRow): Promise<Progress> {
+  const count = async (status: string) => {
+    const { count: n } = await sb.from('campaign_recipients')
+      .select('*', { count: 'exact', head: true })
+      .eq('campaign_id', campaign.id).eq('status', status);
+    return n || 0;
+  };
+  const [sent, failed, remaining] = await Promise.all([count('sent'), count('failed'), count('pending')]);
+  const done = remaining === 0;
+
+  // Counters live on the recipient rows and are copied here, rather than being
+  // incremented as we go: a killed request can't leave the summary disagreeing
+  // with what actually happened.
+  await sb.from('campaigns').update({
+    sent_count: sent,
+    failed_count: failed,
+    status: done ? (failed > 0 ? 'partial' : 'sent') : 'sending',
+    ...(done ? { sent_at: new Date().toISOString() } : {}),
+  }).eq('id', campaign.id);
+
+  return { ok: true, campaignId: campaign.id, total: campaign.recipient_count, sent, failed, remaining, done };
 }

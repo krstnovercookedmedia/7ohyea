@@ -1,0 +1,71 @@
+// Campaign email body + the pacing constants, kept out of the route so both are
+// testable without a database or a mail provider.
+
+/** Hard ceiling on one campaign's audience. */
+export const MAX_RECIPIENTS = 2000;
+
+/**
+ * How long one request may spend sending before it reports back and lets the
+ * caller ask for another slice.
+ *
+ * 45s of the platform's 60s maximum. The remaining 15s is not slack for its own
+ * sake — the progress counts are read and written after the loop, and a request
+ * killed *there* would leave the campaign's summary disagreeing with its rows.
+ */
+export const CAMPAIGN_BUDGET_MS = 45_000;
+
+/**
+ * Tries per recipient before it is written off as 'failed'.
+ *
+ * More than one because the common failure is the provider's per-second rate
+ * limit, which is indistinguishable from a bad address in the response we get
+ * back. Giving up on the first refusal would silently drop a real customer, and
+ * on the password-reset announcement that means someone who can never get into
+ * their account.
+ */
+export const CAMPAIGN_MAX_ATTEMPTS = 3;
+
+/**
+ * Pause between sends, in milliseconds.
+ *
+ * Resend's default limit is 2 requests per second, so ~550ms keeps a comfortable
+ * margin under it. Deliberately sequential-with-a-gap rather than parallel: the
+ * penalty for exceeding the limit is a rejection that looks like a bad address,
+ * so pacing is what keeps a 'failed' row meaningful. Raise CAMPAIGN_SEND_GAP_MS
+ * if the provider tightens, lower it on a plan with a higher limit.
+ */
+export const CAMPAIGN_SEND_GAP_MS = Math.max(0, Number(process.env.CAMPAIGN_SEND_GAP_MS ?? 550));
+
+/** Throughput implied by the two constants above — used in admin copy. */
+export function campaignPerSlice(): number {
+  return CAMPAIGN_SEND_GAP_MS > 0
+    ? Math.floor(CAMPAIGN_BUDGET_MS / CAMPAIGN_SEND_GAP_MS)
+    : MAX_RECIPIENTS;
+}
+
+/**
+ * The campaign's inner HTML: the admin's body, an optional discount block, and
+ * the unsubscribe footer.
+ *
+ * Separate from the route so the footer can be asserted in a test. An
+ * unsubscribe link is not decoration — a commercial bulk email without a working
+ * one is unlawful in Canada, and it is the kind of thing that goes missing in a
+ * refactor without anything failing.
+ */
+export function campaignHtml(body: string, discountCode: string | null | undefined, unsubUrl: string): string {
+  const code = String(discountCode || '').trim();
+  const codeBlock = code
+    ? `<div style="margin:22px 0;padding:16px 20px;background:#fdf1f2;border:1px dashed #df413f;border-radius:10px;text-align:center">
+         <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin-bottom:4px">Use code</div>
+         <div style="font-size:22px;font-weight:800;color:#df413f;font-family:ui-monospace,monospace">${code.toUpperCase()}</div>
+       </div>`
+    : '';
+
+  return `
+      ${body}
+      ${codeBlock}
+      <p style="margin:22px 0 0;font-size:11.5px;color:#9ca3af;line-height:1.5">
+        You're receiving this because you subscribed to 7OHYEA updates.
+        <a href="${unsubUrl}" style="color:#9ca3af;text-decoration:underline">Unsubscribe</a>. For laboratory and research use only.
+      </p>`;
+}

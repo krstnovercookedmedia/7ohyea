@@ -1889,6 +1889,42 @@ this supply** → `/about`.
   a supply-reliability page built on guesses is the worst possible place to be
   caught out.
 
+## Campaign sending (resumable — read this before touching it)
+A campaign is sent in **slices**, not in one request, and every recipient is a
+row. `/api/admin/campaigns` POST sends what fits in `CAMPAIGN_BUDGET_MS` (45s of
+the route's `maxDuration = 60`), then returns `{campaignId, sent, failed,
+remaining, done}`; the admin panel calls again with `campaignId` until `done`.
+- **One request can never finish a real list**, which is what the original code
+  assumed. It looped over the whole list sequentially and inserted the history
+  row *after* the loop, so the platform's 10s default killed it after a few dozen
+  emails and left **no record at all** — making a retry unsafe at exactly the
+  moment one was needed, since the only way to reach the missed customers was to
+  re-send to everyone.
+- **`sendEmail` returns `false` on failure, it does not throw.** The old route
+  did `try { await sendEmail(...); sent++ } catch {}`, so the catch never fired
+  and the counter incremented on rejected addresses. A campaign the provider
+  refused outright was recorded as fully delivered. Never wrap it in try/catch
+  and infer success.
+- Counts are **re-read from `campaign_recipients`** (`count: 'exact'`) rather than
+  tallied in the loop, so a killed request can't leave the summary disagreeing
+  with the rows.
+- A recipient stays `pending` until `CAMPAIGN_MAX_ATTEMPTS` (3), because the usual
+  failure is the provider's rate limit and its response is indistinguishable from
+  a bad address. Giving up on the first refusal would silently drop a real
+  customer — on the password-reset announcement, someone who never gets into
+  their account.
+- Sends are **sequential with a `CAMPAIGN_SEND_GAP_MS` (550ms) gap**, not
+  parallel: Resend's default is 2 req/s and exceeding it makes `failed` rows lie.
+- Starting a campaign while another is `sending` returns **409**. Otherwise an
+  impatient second click queues the whole list again.
+- Unique index on `(campaign_id, lower(email))` so even a buggy resume can't
+  create a second send for one address.
+- Migration `2026_08_campaign_recipients.sql` — **not yet applied.** Until it is,
+  starting a campaign returns a 500 naming the migration rather than sending.
+- `campaign.test.ts` (20 tests, all five key assertions mutation-verified) pins
+  the ordering (insert before send), the `pending` filter, the 409, the
+  no-try/catch rule, and the migration's idempotency.
+
 ## Open items / notes
 
 ### ⏸ Was deferred to the Kyle account migration — the migration is now DONE
