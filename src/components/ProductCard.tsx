@@ -68,19 +68,22 @@ export default function ProductCard({ p, href }: ProductCardProps) {
     setTimeout(() => setAdded(false), 1600);
   };
 
-  // Buy now = "this one, take me to the payment step". /cart is that step — the
-  // store has no separate checkout page; payment instructions live on /cart.
+  // Buy it now — deliberately identical to the product page's version, in look
+  // (`btn-dark` under the red Add to cart) and in destination: `?checkout=1`
+  // tells the cart to skip straight to the shipping/payment step rather than
+  // showing the basket again. Two buttons with the same words doing two
+  // different things is worse than either one alone.
   //
   // Two decisions worth keeping:
   //
   //  • It ADDS to the cart rather than replacing it. Someone with three items
-  //    already who taps Buy now on a fourth means "and this one too", not
+  //    already who taps Buy it now on a fourth means "and this one too", not
   //    "throw the others away" — and silently emptying a cart is unrecoverable
   //    for the customer.
   //
   //  • It only adds when this line isn't in the cart already. addItem()
-  //    increments, so pressing Add to cart and then Buy now — which reads as one
-  //    intention, not two — would otherwise buy two of them. Read through
+  //    increments, so pressing Add to cart and then Buy it now — which reads as
+  //    one intention, not two — would otherwise buy two of them. Read through
   //    getState() rather than subscribing to `items`: subscribing here would
   //    re-render all thirteen cards every time anything entered the cart.
   const buyNow = () => {
@@ -89,7 +92,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
     // Latches until navigation completes, so a second tap on a slow connection
     // can't fire twice.
     setBuying(true);
-    router.push('/cart');
+    router.push('/cart?checkout=1');
   };
 
   // The card is no longer one big <a>. A <button> nested inside an anchor is
@@ -236,21 +239,25 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               {!inStock ? 'Out of stock' : added ? 'Added ✓' : 'Add to cart'}
             </button>
 
-            {/* Ghost, not a second primary: two solid red blocks stacked would
-                make the card shout and leave neither action looking like the
-                main one. Rendered only in stock rather than disabled — a
-                greyed-out duplicate of a button already saying "Out of stock"
-                is noise. */}
+            {/* Matches the product page: `btn-dark` beneath the red Add to cart,
+                same 10px gap. Black rather than a second red so the two don't
+                compete, and so a customer who has seen one screen recognises the
+                pair on the other.
+                The label drops ", checkout" that the product page carries — at
+                135px wide on a phone the full string wraps to two lines and the
+                button ends up taller than the one above it.
+                Rendered only in stock rather than disabled: a greyed-out
+                duplicate under a button already reading "Out of stock" is noise. */}
             {inStock && (
               <button
                 type="button"
-                className="btn btn-ghost btn-block"
-                style={{ fontSize: 14, marginTop: 8 }}
+                className="btn btn-dark btn-block"
+                style={{ fontSize: 14, marginTop: 10 }}
                 onClick={buyNow}
                 disabled={buying}
-                aria-label={`Buy ${p.name} now`}
+                aria-label={`Buy ${p.name} now and go to checkout`}
               >
-                {buying ? 'Opening cart…' : 'Buy now'}
+                {buying ? 'Opening checkout…' : 'Buy it now →'}
               </button>
             )}
 
