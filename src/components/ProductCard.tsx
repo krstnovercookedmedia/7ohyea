@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useCart } from '@/lib/cart';
 import FavoriteButton from './FavoriteButton';
@@ -49,6 +50,8 @@ export default function ProductCard({ p, href }: ProductCardProps) {
 
   const addItem = useCart(s => s.addItem);
   const [added, setAdded] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const router = useRouter();
 
   // Real approved reviews only — NEVER p.rating / p.reviews, which are seeded
   // marketing numbers (4.8 from 47 reviews). Showing those beside a genuine
@@ -63,6 +66,30 @@ export default function ProductCard({ p, href }: ProductCardProps) {
     addItem(p.id, 1, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1600);
+  };
+
+  // Buy now = "this one, take me to the payment step". /cart is that step — the
+  // store has no separate checkout page; payment instructions live on /cart.
+  //
+  // Two decisions worth keeping:
+  //
+  //  • It ADDS to the cart rather than replacing it. Someone with three items
+  //    already who taps Buy now on a fourth means "and this one too", not
+  //    "throw the others away" — and silently emptying a cart is unrecoverable
+  //    for the customer.
+  //
+  //  • It only adds when this line isn't in the cart already. addItem()
+  //    increments, so pressing Add to cart and then Buy now — which reads as one
+  //    intention, not two — would otherwise buy two of them. Read through
+  //    getState() rather than subscribing to `items`: subscribing here would
+  //    re-render all thirteen cards every time anything entered the cart.
+  const buyNow = () => {
+    const inCart = useCart.getState().items.some(i => i.id === p.id && (i.pack ?? 1) === 1);
+    if (!inCart) addItem(p.id, 1, 1);
+    // Latches until navigation completes, so a second tap on a slow connection
+    // can't fire twice.
+    setBuying(true);
+    router.push('/cart');
   };
 
   // The card is no longer one big <a>. A <button> nested inside an anchor is
@@ -208,6 +235,24 @@ export default function ProductCard({ p, href }: ProductCardProps) {
             >
               {!inStock ? 'Out of stock' : added ? 'Added ✓' : 'Add to cart'}
             </button>
+
+            {/* Ghost, not a second primary: two solid red blocks stacked would
+                make the card shout and leave neither action looking like the
+                main one. Rendered only in stock rather than disabled — a
+                greyed-out duplicate of a button already saying "Out of stock"
+                is noise. */}
+            {inStock && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                style={{ fontSize: 14, marginTop: 8 }}
+                onClick={buyNow}
+                disabled={buying}
+                aria-label={`Buy ${p.name} now`}
+              >
+                {buying ? 'Opening cart…' : 'Buy now'}
+              </button>
+            )}
 
             {inStock && (
               <Link
