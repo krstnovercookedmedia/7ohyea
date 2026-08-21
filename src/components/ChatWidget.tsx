@@ -175,7 +175,11 @@ export default function ChatWidget() {
       {/* Launcher */}
       {!(open && isMobile) && (
         <button className="chat-launcher chat-fab" aria-label={open ? 'Close chat' : 'Open chat'} onClick={() => setOpen(o => !o)}
-          style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 120, width: 58, height: 58, borderRadius: '50%', border: 'none', cursor: 'pointer', background: 'var(--forest)', color: '#fff', boxShadow: '0 8px 24px rgba(0,0,0,.24)', display: 'grid', placeItems: 'center' }}>
+          /* Size and offsets live in globals.css under `.chat-fab`, NOT here:
+             inline styles outrank a stylesheet, so with them here the mobile
+             media query could only shrink the button by adding !important to
+             every property. See the .chat-fab rules for the values. */
+          style={{ position: 'fixed', zIndex: 120, borderRadius: '50%', border: 'none', cursor: 'pointer', background: 'var(--forest)', color: '#fff', boxShadow: '0 8px 24px rgba(0,0,0,.24)', display: 'grid', placeItems: 'center' }}>
           {open
             ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
             : <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 0 1-.9-3.8 8.38 8.38 0 0 1 8.5-8.5 8.5 8.5 0 0 1 8.5 8.5z" /></svg>}

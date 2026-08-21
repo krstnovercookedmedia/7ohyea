@@ -1008,6 +1008,12 @@ body::after {
 @keyframes chatPanelIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes chatDot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
 
+/* The floating chat launcher's geometry. Here rather than inline on the button
+   so the mobile rules below can resize it — an inline style beats a stylesheet,
+   so while these lived in the component the only way to change them per
+   breakpoint was !important on each one. Desktop values are unchanged. */
+.chat-fab { right: 20px; bottom: 20px; width: 58px; height: 58px; }
+
 /* Admin overview dashboard */
 .overview-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: start; }
 @media (max-width: 760px) { .overview-grid { grid-template-columns: 1fr; } }
@@ -1204,6 +1210,19 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
      "Add to cart", which is the one place this must never cover. */
   .chat-fab { bottom: calc(var(--bottom-nav-h) + 14px) !important; }
   html[data-buybar='1'] .chat-fab { bottom: calc(var(--bottom-nav-h) + 76px) !important; }
+
+  /* Smaller and tucked into the corner on phones, because the shop grid puts a
+     button under it. At 58px and right:20 the launcher covered 31% of a "Buy
+     now" on the right-hand column (measured at 390px: 43px of a 135px button);
+     at 46px and right:8 that drops to about 14%, so the button stays comfortably
+     tappable.
+     It cannot be removed entirely by positioning: the two cards span 16px to
+     374px of a 390px viewport with a 12px gutter between them, so there is no
+     strip of empty page for a 46px circle to sit in. Eliminating the overlap
+     would mean moving chat into the bottom tab bar instead of floating it.
+     46px, not 44: still above the 44px touch-target guideline with a margin,
+     and the icon stays legible. */
+  .chat-fab { width: 46px; height: 46px; right: 8px; }
 
   /* ── Product page buy bar ──
      Mirrors the inline control, which measures 1.58 screens down the page. */
