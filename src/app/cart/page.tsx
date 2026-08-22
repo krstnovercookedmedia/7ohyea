@@ -1018,34 +1018,41 @@ export default function CartPage() {
                       <span style={{ color: 'var(--ink-2)' }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''}</span>
                       <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product, pack ?? 1) * qty).toFixed(2)}</span>
                     </div>
-                    {/* Editable here, and not only in the rows above, because
-                        step 2 replaces those rows with the address form. Until
-                        now, changing a quantity at payment meant stepping back,
-                        and dropping an item was impossible from this screen —
-                        the ×qty was plain text. */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
-                        {/* At qty 1 this removes the line: setQty() treats 0 as a
-                            removal, matching how the rows above already behave. */}
+                    {/* Editable only on step 2. There, the summary is the ONLY
+                        place the order appears — the itemised rows are replaced
+                        by the address form, so without these you could not
+                        change a quantity or drop an item without going back.
+                        On step 1 the rows are right there with the same
+                        controls, so repeating them here put two identical
+                        steppers for one product a couple of inches apart. The
+                        quantity still shows, as plain text. */}
+                    {step === 'checkout' ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
+                          {/* At qty 1 this removes the line: setQty() treats 0 as a
+                              removal, matching how the rows above already behave. */}
+                          <button
+                            onClick={() => setQty(id, qty - 1, pack)}
+                            aria-label={qty === 1 ? `Remove ${product.name}` : `One fewer ${product.name}`}
+                            style={{ padding: '2px 10px', fontSize: 15, color: 'var(--ink-2)', background: 'none', border: 'none', cursor: 'pointer' }}
+                          >−</button>
+                          <span className="tnum" style={{ width: 22, textAlign: 'center', fontWeight: 600, fontSize: 12.5 }}>{qty}</span>
+                          <button
+                            onClick={() => setQty(id, Math.min(20, qty + 1), pack)}
+                            disabled={qty >= 20}
+                            aria-label={`One more ${product.name}`}
+                            style={{ padding: '2px 10px', fontSize: 15, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)', background: 'none', border: 'none', cursor: qty >= 20 ? 'default' : 'pointer' }}
+                          >+</button>
+                        </div>
                         <button
-                          onClick={() => setQty(id, qty - 1, pack)}
-                          aria-label={qty === 1 ? `Remove ${product.name}` : `One fewer ${product.name}`}
-                          style={{ padding: '2px 10px', fontSize: 15, color: 'var(--ink-2)', background: 'none', border: 'none', cursor: 'pointer' }}
-                        >−</button>
-                        <span className="tnum" style={{ width: 22, textAlign: 'center', fontWeight: 600, fontSize: 12.5 }}>{qty}</span>
-                        <button
-                          onClick={() => setQty(id, Math.min(20, qty + 1), pack)}
-                          disabled={qty >= 20}
-                          aria-label={`One more ${product.name}`}
-                          style={{ padding: '2px 10px', fontSize: 15, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)', background: 'none', border: 'none', cursor: qty >= 20 ? 'default' : 'pointer' }}
-                        >+</button>
+                          onClick={() => removeItem(id, pack)}
+                          aria-label={`Remove ${product.name} from your order`}
+                          style={{ fontSize: 11.5, color: 'var(--ink-4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                        >Remove</button>
                       </div>
-                      <button
-                        onClick={() => removeItem(id, pack)}
-                        aria-label={`Remove ${product.name} from your order`}
-                        style={{ fontSize: 11.5, color: 'var(--ink-4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                      >Remove</button>
-                    </div>
+                    ) : (
+                      <span style={{ color: 'var(--ink-4)', fontSize: 12.5 }}>×{qty}</span>
+                    )}
                   </div>
                 </div>
               ))}
