@@ -268,11 +268,35 @@ export default function CartPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Jump straight to Shipping & Payment when arrived at from a "Buy it now"
+  // button, which appends ?checkout=1.
+  //
+  // ONE-SHOT, and that is the whole point. While this stayed true, pressing
+  // "← Back" set the step to 'cart' and this effect put it straight back to
+  // 'checkout' on the next render. The button looked completely dead: there was
+  // no way back to the cart short of reloading the page.
+  //
+  // The query string is dropped at the same time, so a reload — or the browser's
+  // own back button — lands where you actually are instead of firing the jump
+  // again.
   useEffect(() => {
     if (autoCheckout && items.length > 0 && step === 'cart') {
       setStep('checkout');
+      setAutoCheckout(false);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('checkout');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
     }
   }, [autoCheckout, items.length, step]);
+
+  // Removing the last item from the summary while on the payment step would
+  // otherwise leave the address form on screen with nothing to buy — the
+  // empty-cart screen further down only renders on the 'cart' step.
+  useEffect(() => {
+    if (items.length === 0 && step === 'checkout') setStep('cart');
+  }, [items.length, step]);
 
   // Loyalty: once we know the shopper is signed in, pull their live balance +
   // the admin-configured redeem rate. Guests get nothing back and see no points UI.
@@ -741,10 +765,14 @@ export default function CartPage() {
                       </div>
                       <div className="cart-item-controls">
                         <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
-                          <button onClick={() => setQty(id, qty - 1, pack)} style={{ padding: '7px 12px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
+                          {/* Named: "−", "+" and a bare ✕ repeated down a list
+                              tell a screen-reader user which control they are on
+                              but not which product it acts on. */}
+                          <button onClick={() => setQty(id, qty - 1, pack)} aria-label={qty === 1 ? `Remove ${product.name}` : `One fewer ${product.name}`} style={{ padding: '7px 12px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
                           <span className="tnum" style={{ width: 24, textAlign: 'center', fontWeight: 600, fontSize: 14 }}>{qty}</span>
                           <button
                             onClick={() => setQty(id, Math.min(20, qty + 1), pack)}
+                            aria-label={`One more ${product.name}`}
                             style={{ padding: '7px 12px', fontSize: 16, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)' }}
                             disabled={qty >= 20}
                           >+</button>
@@ -752,7 +780,7 @@ export default function CartPage() {
                         <span className="display" style={{ fontSize: 17, fontWeight: 700, minWidth: 68, textAlign: 'right' }}>
                           ${(packPrice(product, pack ?? 1) * qty).toFixed(2)}
                         </span>
-                        <button onClick={() => removeItem(id, pack)} style={{ padding: 6, color: 'var(--ink-4)' }} title="Remove">
+                        <button onClick={() => removeItem(id, pack)} style={{ padding: 6, color: 'var(--ink-4)' }} title="Remove" aria-label={`Remove ${product.name} from your cart`}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                             <path d="M18 6L6 18M6 6l12 12"/>
                           </svg>
@@ -978,15 +1006,47 @@ export default function CartPage() {
                 stacked above the form on mobile. */}
             <DiscreetPackaging />
             <h2 style={{ fontSize: 11, fontWeight: 700, marginBottom: 18, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em', fontFamily: 'var(--mono)' }}>Order summary</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginBottom: 18 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>
               {cartProducts.map(({ id, qty, pack, product }) => product && (
-                <div key={`${id}::${pack ?? 1}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 13.5 }}>
+                <div key={`${id}::${pack ?? 1}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13.5 }}>
                   {/* Also here, not just the line rows above: this summary is the
                       panel that stays on screen through Shipping & Payment, so on
                       step 2 it is the ONLY place the order is shown. */}
                   <LineThumb product={product} size={34} />
-                  <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''} <span style={{ color: 'var(--ink-4)' }}>×{qty}</span></span>
-                  <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product, pack ?? 1) * qty).toFixed(2)}</span>
+                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                      <span style={{ color: 'var(--ink-2)' }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''}</span>
+                      <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product, pack ?? 1) * qty).toFixed(2)}</span>
+                    </div>
+                    {/* Editable here, and not only in the rows above, because
+                        step 2 replaces those rows with the address form. Until
+                        now, changing a quantity at payment meant stepping back,
+                        and dropping an item was impossible from this screen —
+                        the ×qty was plain text. */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 99, overflow: 'hidden' }}>
+                        {/* At qty 1 this removes the line: setQty() treats 0 as a
+                            removal, matching how the rows above already behave. */}
+                        <button
+                          onClick={() => setQty(id, qty - 1, pack)}
+                          aria-label={qty === 1 ? `Remove ${product.name}` : `One fewer ${product.name}`}
+                          style={{ padding: '2px 10px', fontSize: 15, color: 'var(--ink-2)', background: 'none', border: 'none', cursor: 'pointer' }}
+                        >−</button>
+                        <span className="tnum" style={{ width: 22, textAlign: 'center', fontWeight: 600, fontSize: 12.5 }}>{qty}</span>
+                        <button
+                          onClick={() => setQty(id, Math.min(20, qty + 1), pack)}
+                          disabled={qty >= 20}
+                          aria-label={`One more ${product.name}`}
+                          style={{ padding: '2px 10px', fontSize: 15, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)', background: 'none', border: 'none', cursor: qty >= 20 ? 'default' : 'pointer' }}
+                        >+</button>
+                      </div>
+                      <button
+                        onClick={() => removeItem(id, pack)}
+                        aria-label={`Remove ${product.name} from your order`}
+                        style={{ fontSize: 11.5, color: 'var(--ink-4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >Remove</button>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

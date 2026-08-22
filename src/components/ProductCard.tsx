@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useCart } from '@/lib/cart';
+import { funnel } from '@/lib/track';
 import FavoriteButton from './FavoriteButton';
 import Stars from './Stars';
 import { useReviewSummary } from '@/lib/reviewSummary';
@@ -62,8 +63,14 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   // Adds a single unit. Pack tiers (10/30/60) stay on the product page, where
   // the price per tier is actually visible — silently adding a 30-pack from a
   // card showing the single-unit price would be a bait and switch.
+  // funnel.addToCart mirrors what the product page fires. Without it, adds from
+  // the shop grid were invisible to Reports while product-page adds were
+  // counted — so the grid looked like it converted nothing. That gap mattered
+  // more once Buy it now landed here, because the grid became a place people
+  // buy from rather than only browse.
   const add = () => {
     addItem(p.id, 1, 1);
+    funnel.addToCart(p.id, p.name, p.price, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1600);
   };
@@ -88,7 +95,12 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   //    re-render all thirteen cards every time anything entered the cart.
   const buyNow = () => {
     const inCart = useCart.getState().items.some(i => i.id === p.id && (i.pack ?? 1) === 1);
-    if (!inCart) addItem(p.id, 1, 1);
+    if (!inCart) {
+      addItem(p.id, 1, 1);
+      // Only when something was actually added — firing on a no-op would
+      // double-count the item against the add that already recorded it.
+      funnel.addToCart(p.id, p.name, p.price, 1);
+    }
     // Latches until navigation completes, so a second tap on a slow connection
     // can't fire twice.
     setBuying(true);
