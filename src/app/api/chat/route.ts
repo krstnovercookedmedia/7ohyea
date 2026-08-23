@@ -4,9 +4,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, emailWrapper } from '@/lib/email';
 import { SITE } from '@/config/site';
+import { reportError } from '@/lib/report';
 
 // Don't spam the admin inbox — at most one alert per conversation per window.
 const NOTIFY_THROTTLE_MS = 5 * 60 * 1000;
+
+// What the visitor is told when a write fails. Deliberately generic — the raw
+// database error used to go straight to the browser, which names the table and
+// the missing column. The real reason goes to error_log instead.
+const SEND_FAILED = "That didn't send.";
 
 // Shown automatically as the first reply unless the admin edits/disables it.
 const DEFAULT_AUTOREPLY =
@@ -49,7 +55,18 @@ export async function POST(req: NextRequest) {
           context: (context || '').toString().slice(0, 500) || null,
         })
         .select().single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) {
+        // A chat that cannot start is invisible from BOTH ends: the widget shows
+        // the visitor their own message back, and the admin's Messages tab just
+        // stays empty. Nothing anywhere said why until this row existed.
+        // Most likely cause is a chat migration committed but never applied —
+        // topic/page/context come from 2026_07_chat_enhancements.sql, and
+        // inserting them into a table without them fails the whole conversation.
+        void reportError('chat.conversation', error.message, {
+          detail: { hint: 'Check 2026_07_live_chat.sql + _chat_enhancements.sql are applied' },
+        });
+        return NextResponse.json({ error: SEND_FAILED }, { status: 500 });
+      }
       conv = data; convId = data.id as string; isNew = true;
     }
 
@@ -58,7 +75,10 @@ export async function POST(req: NextRequest) {
     const { data: inserted, error: msgErr } = await sb.from('chat_messages')
       .insert({ conversation_id: convId, sender: 'visitor', body: text })
       .select('id, created_at').single();
-    if (msgErr) return NextResponse.json({ error: msgErr.message }, { status: 500 });
+    if (msgErr) {
+      void reportError('chat.message', msgErr.message, { detail: { conversationId: convId } });
+      return NextResponse.json({ error: SEND_FAILED }, { status: 500 });
+    }
 
     const now = new Date().toISOString();
     const patch: Record<string, unknown> = {
@@ -97,7 +117,11 @@ export async function POST(req: NextRequest) {
       const enabled = map['chat_autoreply_enabled'] !== '0'; // default on
       const autoMsg = (map['chat_autoreply_message'] || DEFAULT_AUTOREPLY).trim();
       if (enabled && autoMsg) {
-        await sb.from('chat_messages').insert({ conversation_id: convId, sender: 'auto', body: autoMsg });
+        const { error: autoErr } = await sb.from('chat_messages')
+          .insert({ conversation_id: convId, sender: 'auto', body: autoMsg });
+        // alert:false — the visitor's own message did land, so a missing
+        // auto-reply is a lost courtesy rather than a lost enquiry.
+        if (autoErr) void reportError('chat.autoreply', autoErr.message, { detail: { conversationId: convId }, alert: false });
       }
     }
 

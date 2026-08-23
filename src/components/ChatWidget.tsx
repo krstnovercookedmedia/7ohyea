@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
+import { SITE } from '@/config/site';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { DEFAULT_FAQS, type ChatFaq } from '@/lib/chatDefaults';
@@ -44,6 +45,10 @@ export default function ChatWidget() {
   const [sending, setSending] = useState(false);
   const [typing, setTyping] = useState(false);
   const [unread, setUnread] = useState(false);
+  // Set whenever a send fails. Until this existed the widget had NO error state
+  // at all: a rejected message stayed on screen looking delivered, so a customer
+  // whose enquiry reached nobody had no way to find out.
+  const [sendError, setSendError] = useState('');
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -130,11 +135,22 @@ export default function ChatWidget() {
     const text = input.trim();
     if (!text || sending) return;
     setSending(true);
+    setSendError('');
     const optimistic: Msg = { id: 'tmp-' + Date.now(), sender: 'visitor', body: text, created_at: new Date().toISOString() };
     setMessages(prev => [...prev, optimistic]);
     setInput('');
     setTyping(true);
     setTimeout(() => setTyping(false), 8000); // fallback so dots never hang
+    // Both failure routes end here: an exception, and a 200 whose body carries
+    // no conversation id. The second is the one the outage produced.
+    const failed = (why: string) => {
+      setTyping(false);
+      setSendError(why || "That didn't send.");
+      // Drop the bubble that implied delivery, and put the text back in the box
+      // so a long question isn't lost.
+      setMessages(prev => prev.filter(m => m.id !== optimistic.id));
+      setInput(text);
+    };
     try {
       if (!conv.current) conv.current = { conversationId: '', token: (crypto.randomUUID?.() || String(Math.random()).slice(2)) };
       const isFirst = !conv.current.conversationId;
@@ -155,8 +171,12 @@ export default function ChatWidget() {
           setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...m, id: d.message.id, created_at: d.message.created_at } : m));
         } else { lastTs.current = optimistic.created_at; }
         setTimeout(poll, 500);
+      } else {
+        failed(typeof d?.error === 'string' ? d.error : '');
       }
-    } catch { /* keeps echoed message */ }
+    } catch {
+      failed('');
+    }
     setSending(false);
     void first;
   }
@@ -255,6 +275,16 @@ export default function ChatWidget() {
                     </div>
                   </div>
                 ))}
+                {/* A dead end with a way out. The text is already back in the
+                    box, and the address is one a person actually reads —
+                    telling someone to "try again" while the server rejects
+                    every message just wastes their time. */}
+                {sendError && (
+                  <div role="alert" style={{ alignSelf: 'stretch', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 12, padding: '10px 13px', fontSize: 12.5, lineHeight: 1.5, color: 'var(--warn)' }}>
+                    {sendError} Your message is back in the box — or email{' '}
+                    <a href={`mailto:${SITE.contactEmail}`} style={{ color: 'var(--warn)', fontWeight: 600 }}>{SITE.contactEmail}</a>.
+                  </div>
+                )}
                 {typing && (
                   <div style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid var(--line, #e6e6e6)', borderRadius: 14, padding: '11px 14px', display: 'flex', gap: 4 }}>
                     {[0, 1, 2].map(i => <span key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--ink-3, #999)', animation: `chatDot 1.2s ${i * 0.15}s infinite` }} />)}
