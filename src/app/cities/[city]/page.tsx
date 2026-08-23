@@ -135,7 +135,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
         <AnimateIn>
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <span className="eyebrow" style={{ marginBottom: 12, display: 'inline-block' }}>Questions</span>
-            <h2 className="display" style={{ fontSize: 30 }}>{c.name}: frequently asked</h2>
+            <h2 className="display" style={{ fontSize: 30 }}>{c.name}: Frequently Asked</h2>
           </div>
         </AnimateIn>
         <CityFaqAccordion items={c.faq} />
