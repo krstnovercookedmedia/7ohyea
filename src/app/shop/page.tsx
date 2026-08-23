@@ -9,6 +9,7 @@ import AnimateIn from '@/components/AnimateIn';
 import { PRODUCTS, CATEGORIES } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+import { useFavorites, useHydrated } from '@/lib/favorites';
 
 const STRENGTH_FILTERS = [
   { id: 'all', label: 'All strengths', dot: null },
@@ -22,10 +23,18 @@ export default function ShopPage() {
   const [cat, setCat] = useState('all');
   const [strength, setStrength] = useState('all');
   const [sort, setSort] = useState('featured');
+  const [likedOnly, setLikedOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // Saved products live in localStorage, so they don't exist during SSR or on
+  // the first client render. `hydrated` gates anything that would otherwise
+  // render one value on the server and another a frame later — see the note on
+  // useHydrated in lib/favorites.
+  const favIds = useFavorites(s => s.ids);
+  const hydrated = useHydrated();
+  const favCount = hydrated ? favIds.length : 0;
 
   useEffect(() => {
     fetchWithTimeout('/api/products')
@@ -39,6 +48,10 @@ export default function ShopPage() {
   let list = products.filter(p =>
     (cat === 'all' || p.cat === cat) &&
     (strength === 'all' || p.strength === strength) &&
+    // Composes with the other filters rather than replacing them, so "liked
+    // 30 mg" is a thing you can ask for. Held off until hydrated, or the first
+    // paint would filter against an empty list and flash "no products".
+    (!likedOnly || (hydrated && favIds.includes(p.id))) &&
     (!q || p.name.toLowerCase().includes(q) || p.blurb.toLowerCase().includes(q) || p.mg.toLowerCase().includes(q))
   );
   if (sort === 'low') list = [...list].sort((a, b) => a.price - b.price);
@@ -114,6 +127,25 @@ export default function ShopPage() {
                 {v.label}
               </button>
             ))}
+            {/* Saved items. A chip alongside the others rather than a separate
+                mode, because it is another way to narrow the same grid — and it
+                stacks, so "liked 30 mg" works.
+                Rendered only once there is something to show: an always-visible
+                "Liked (0)" on a first visit advertises a feature the visitor
+                cannot use yet and pushes the sort control onto a second line on
+                a phone for nothing. It appears the moment they save one. */}
+            {(favCount > 0 || likedOnly) && (
+              <button
+                className={'chip' + (likedOnly ? ' active' : '')}
+                onClick={() => setLikedOnly(v => !v)}
+                aria-pressed={likedOnly}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill={likedOnly ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ marginRight: 2 }}>
+                  <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>
+                </svg>
+                Liked{favCount > 0 ? ` (${favCount})` : ''}
+              </button>
+            )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{list.length} products</span>
@@ -163,11 +195,13 @@ export default function ShopPage() {
             </div>
           ) : (
             <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
-              No products match those filters.
+              {likedOnly && favCount === 0
+                ? "You haven't saved anything yet. Tap the heart on a product to keep it here."
+                : 'No products match those filters.'}
               <div style={{ marginTop: 14 }}>
                 <button
                   className="btn btn-ghost btn-sm"
-                  onClick={() => { setCat('all'); setStrength('all'); setSearch(''); }}
+                  onClick={() => { setCat('all'); setStrength('all'); setSearch(''); setLikedOnly(false); }}
                 >
                   Clear filters
                 </button>
