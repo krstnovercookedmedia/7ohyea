@@ -1926,6 +1926,32 @@ remaining, done}`; the admin panel calls again with `campaignId` until `done`.
   no-try/catch rule, and the migration's idempotency.
 
 ## Open items / notes
+- **⏭️ NEXT SESSION — live chat, unfinished.** Reported 2026-08-23 as "messages
+  from customers don't reach Admin". Diagnosed to the read side; the fix is
+  deployed but **unverified**, and there is **an unanswered customer conversation
+  from 2026-08-19** waiting in it.
+  - **The write side works.** Live DB has 1 conversation / 4 messages, latest
+    `2026-08-19 17:34`. Nothing was lost.
+  - **The schema is complete** — `chat_conversations`, `chat_messages` and all
+    four of `topic`/`page`/`context`/`assigned_to` exist. The
+    missing-migration theory was WRONG; **do not re-run the chat migrations** as
+    a fix, and don't re-file it.
+  - Two silent-failure paths found and fixed: the widget had no error state at
+    all (`if (d.conversationId)` with no else — a 500 left the visitor looking at
+    their own message as if delivered), and the admin's `loadList` did the same,
+    rendering a failed request as **"No messages yet."** Commits `17e51c4`,
+    `ee3accb`.
+  - **What's left to do, in order:** reload `/admin` → Messages and read the new
+    banner. Most likely it says the account lacks the `messages` permission →
+    grant it in Users (or `update admin_users set perms = perms ||
+    '["messages"]'::jsonb where email = '…'`), then **sign out and back in** —
+    perms are baked into the session token at login. Also worth ruling out
+    first: the admin token has a **7-day TTL**, so a stale session 401s
+    everything, and before `ee3accb` most tabs showed empty rather than saying
+    so. Then answer the 19 Aug conversation.
+  - Not yet checked: whether the same `if (Array.isArray(...))`-with-no-else
+    pattern hides failures in the OTHER admin sections. Messages is fixed; the
+    rest were not audited.
 
 ### ⏸ Was deferred to the Kyle account migration — the migration is now DONE
 Both were held back because they configure Supabase/Vercel settings that a move
