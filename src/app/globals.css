@@ -1004,6 +1004,32 @@ body::after {
   .product-card-featured { grid-column: span 1 !important; }
 }
 
+/* Shop SEO accordion.
+   <details>/<summary> rather than a React toggle: the prose stays in the DOM
+   either way, so it is still indexed, and it works with JavaScript disabled.
+   The default triangle marker is removed in favour of a chevron that turns. */
+.shop-seo-more { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.shop-seo-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 2px;
+  cursor: pointer;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  list-style: none;          /* Firefox */
+}
+.shop-seo-more > summary::-webkit-details-marker { display: none; }  /* Safari/Chrome */
+.shop-seo-more > summary:hover { color: var(--forest); }
+.shop-seo-more > summary:focus-visible { outline: 2px solid var(--forest); outline-offset: 3px; border-radius: 4px; }
+.shop-seo-more > summary svg { flex-shrink: 0; transition: transform .18s ease; color: var(--ink-3); }
+.shop-seo-more[open] > summary svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .shop-seo-more > summary svg { transition: none; } }
+.shop-seo-more[open] > summary { color: var(--forest); }
+
 /* Live chat widget */
 @keyframes chatPanelIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes chatDot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }

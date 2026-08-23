@@ -225,7 +225,39 @@ export default function ShopPage() {
             Buy 7OH tablets here in Canada for your controlled studies. Check our official lab supply catalog above. Our Canadian 7OH products are not intended for human consumption. Developed for analytical research only.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 48 }}>
+          {/* The legality answer stays OUT of the accordion: "is this legal
+              where I am" is a real buying question, not filler, and hiding it
+              sends people to Google it instead. */}
+          <div style={{ marginBottom: 40 }}>
+            <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-lg)', padding: '28px 32px', border: '1px solid var(--line)' }}>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14, color: 'var(--forest-deep)' }}>Is 7OH Legal in Canada?</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                In Canada, 7-hydroxymitragynine is not listed as a controlled substance under the
+                Controlled Drugs and Substances Act (CDSA), so it is not illegal to purchase or possess
+                for research purposes. It is not approved for human consumption. Provincial laws vary
+                and can change, so confirm the rules where you are.
+              </p>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginTop: 14 }}>
+                <Link href="/legality" style={{ color: 'var(--forest-deep)', fontWeight: 600 }}>
+                  Read the full answer, including what research-use-only means for your order →
+                </Link>
+              </p>
+            </div>
+          </div>
+
+          {/* One <details>, not six. Real HTML rather than a React toggle, so the
+              prose is in the DOM whether or not it is open — Google indexes
+              accordion content normally, and this block is why the page ranks
+              for "buy 7OH Canada". Collapsing it is a layout decision, not an
+              SEO one; fetching it on click would be the mistake.
+              ~900 words used to sit between the grid and the footer, which a
+              shopper only ever scrolls past. */}
+          <details className="shop-seo-more">
+            <summary>
+              <span>More about research-grade 7OH in Canada</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 48, paddingTop: 34 }}>
 
             <div>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Buy 7OH Research Grade Tablets in Canada</h3>
@@ -253,23 +285,9 @@ export default function ShopPage() {
               </p>
             </div>
 
-            <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-lg)', padding: '28px 32px', border: '1px solid var(--line)' }}>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14, color: 'var(--forest-deep)' }}>Is 7OH Legal in Canada?</h3>
-              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                In Canada, 7-hydroxymitragynine is not listed as a controlled substance under the
-                Controlled Drugs and Substances Act (CDSA), so it is not illegal to purchase or possess
-                for research purposes. It is not approved for human consumption. Provincial laws vary
-                and can change, so confirm the rules where you are.
-              </p>
-              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginTop: 14 }}>
-                <Link href="/legality" style={{ color: 'var(--forest-deep)', fontWeight: 600 }}>
-                  Read the full answer, including what research-use-only means for your order →
-                </Link>
-              </p>
-            </div>
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Dosage Guide Canada</h3>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Handling quantities in the lab</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginBottom: 16 }}>
                 While our 7OH product is not for human consumption, the appropriate dosage for laboratory use depends on the type of experiments being conducted and the specific protocol. Always ensure that you follow standard safety protocols when handling research chemicals, including use of protective equipment, proper ventilation, and adherence to your institution&apos;s health and safety guidelines. Key factors to consider:
               </p>
@@ -281,13 +299,14 @@ export default function ShopPage() {
             </div>
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Effects Canada</h3>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>What the research shows</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                7OH is known for its analgesic and sedative effects, and research has suggested that it may interact with opioid receptors in the brain. However, the full range of 7OH effects remains under study. These effects are only relevant in controlled research environments and are not an indication of safety for human consumption. Researchers use 7OH to gain deeper insights into its possible interactions with the body, its pain-relieving properties, and its potential to influence various neurological pathways.
+                Published research has investigated 7OH&rsquo;s interaction with opioid receptors, and has examined analgesic and sedative activity in that context. However, the full range of 7OH effects remains under study. These effects are only relevant in controlled research environments and are not an indication of safety for human consumption. Researchers use 7OH to gain deeper insights into its possible interactions with the body, its pain-relieving properties, and its potential to influence various neurological pathways.
               </p>
             </div>
 
-          </div>
+            </div>
+          </details>
 
           <div style={{ marginTop: 52, padding: '20px 24px', background: 'var(--warn-bg)', borderRadius: 'var(--r)', border: '1px solid rgba(180,83,9,.15)' }}>
             <p style={{ fontSize: 13, color: 'var(--warn)', lineHeight: 1.6 }}>
