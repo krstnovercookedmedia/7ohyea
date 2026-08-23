@@ -975,6 +975,8 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Distinguishes "no conversations" from "could not load conversations".
+  const [listError, setListError] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<string>('all');
   const [showCanned, setShowCanned] = useState(false);
@@ -1034,13 +1036,25 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const removeCanned = (i: number) => setCanned(list => list.filter((_, j) => j !== i));
 
   const loadList = async () => {
+    // Anything other than an array of conversations used to leave `convos` at []
+    // and say nothing — so "you don't have the Messages permission", "the request
+    // failed" and "nobody has written in" were the same empty screen. Customers
+    // reported unanswered messages that were sitting here unread.
     try {
-      const d = await aFetch('/api/admin/chat').then(r => r.json());
+      const res = await aFetch('/api/admin/chat');
+      const d = await res.json().catch(() => ({}));
       if (Array.isArray(d.conversations)) {
         setConvos(d.conversations);
+        setListError('');
         onUnread?.(d.conversations.filter((c: ChatConvo) => (c.admin_unread || 0) > 0).length);
+      } else {
+        setListError(res.status === 401
+          ? 'Your account does not have the Messages permission, so conversations cannot be shown. Ask an owner to grant it under Users.'
+          : (typeof d.error === 'string' ? d.error : `Could not load conversations (HTTP ${res.status}).`));
       }
-    } catch {}
+    } catch {
+      setListError('Could not reach the server. Conversations may be waiting — this list is not empty, it is unavailable.');
+    }
     setLoading(false);
   };
 
@@ -1226,7 +1240,16 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
               style={{ width: '100%', padding: '8px 11px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
           </div>
           {loading && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>Loading…</div>}
-          {!loading && filtered.length === 0 && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>{convos.length ? 'No matches.' : 'No messages yet.'}</div>}
+          {/* An error must never render as "No messages yet." — that sentence is
+              a statement about customers, and getting it wrong means a real
+              enquiry sits unanswered while the screen says there is nothing to
+              answer. */}
+          {!loading && listError && (
+            <div role="alert" style={{ margin: 16, padding: '12px 14px', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 8, color: 'var(--warn)', fontSize: 13, lineHeight: 1.5 }}>
+              {listError}
+            </div>
+          )}
+          {!loading && !listError && filtered.length === 0 && <div style={{ padding: 24, color: 'var(--ink-3)', fontSize: 13 }}>{convos.length ? 'No matches.' : 'No messages yet.'}</div>}
           {filtered.map(c => {
             const unread = (c.admin_unread || 0) > 0;
             return (
