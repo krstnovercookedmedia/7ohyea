@@ -287,7 +287,7 @@ export default function ShopPage() {
 
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Handling quantities in the lab</h3>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Dosage Guide Canada</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginBottom: 16 }}>
                 While our 7OH product is not for human consumption, the appropriate dosage for laboratory use depends on the type of experiments being conducted and the specific protocol. Always ensure that you follow standard safety protocols when handling research chemicals, including use of protective equipment, proper ventilation, and adherence to your institution&apos;s health and safety guidelines. Key factors to consider:
               </p>
@@ -299,9 +299,9 @@ export default function ShopPage() {
             </div>
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>What the research shows</h3>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Effects Canada</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                Published research has investigated 7OH&rsquo;s interaction with opioid receptors, and has examined analgesic and sedative activity in that context. However, the full range of 7OH effects remains under study. These effects are only relevant in controlled research environments and are not an indication of safety for human consumption. Researchers use 7OH to gain deeper insights into its possible interactions with the body, its pain-relieving properties, and its potential to influence various neurological pathways.
+                7OH is known for its analgesic and sedative effects, and research has suggested that it may interact with opioid receptors in the brain. However, the full range of 7OH effects remains under study. These effects are only relevant in controlled research environments and are not an indication of safety for human consumption. Researchers use 7OH to gain deeper insights into its possible interactions with the body, its pain-relieving properties, and its potential to influence various neurological pathways.
               </p>
             </div>
 
