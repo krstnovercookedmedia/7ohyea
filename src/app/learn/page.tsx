@@ -8,10 +8,10 @@ import { SITE } from '@/config/site';
 
 const SECTIONS = [
   { id: 'dosing', label: 'Handling' },
-  { id: 'rules', label: 'Responsible use' },
+  { id: 'rules', label: 'Responsible Use' },
   { id: 'tolerance', label: 'Tolerance' },
-  { id: 'alkaloids', label: "What's inside" },
-  { id: 'labs', label: 'Lab results' },
+  { id: 'alkaloids', label: "What's Inside" },
+  { id: 'labs', label: 'Lab Results' },
   { id: 'faq', label: 'FAQ' },
 ];
 
