@@ -105,7 +105,7 @@ export default function LearnPage() {
         <section id="sec-rules" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>02 · Responsible use</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>02 · Responsible Use</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 Six principles.
               </h2>
@@ -197,7 +197,7 @@ export default function LearnPage() {
         <section id="sec-alkaloids" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · What&apos;s inside</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · What&apos;s Inside</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 What&apos;s in our catalog.
               </h2>
@@ -229,7 +229,7 @@ export default function LearnPage() {
         <section id="sec-labs" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>05 · Lab results</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>05 · Lab Results</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 Every batch, on the record.
               </h2>
