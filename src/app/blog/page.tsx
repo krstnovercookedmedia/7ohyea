@@ -8,6 +8,7 @@ import { SkeletonBlogCard } from '@/components/Skeleton';
 import Image from 'next/image';
 import { blogImage } from '@/lib/blogImages';
 import { blogCategories, ALL_CATS } from '@/lib/blogCats';
+import { sortPosts, BLOG_SORTS, type BlogSort } from '@/lib/blogSort';
 
 type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; img?: string };
 
@@ -23,6 +24,7 @@ const STATIC_POSTS: Post[] = [
 
 export default function BlogPage() {
   const [cat, setCat] = useState(ALL_CATS);
+  const [sort, setSort] = useState<BlogSort>('featured');
   const [posts, setPosts] = useState<Post[]>(STATIC_POSTS);
   const [loading, setLoading] = useState(true);
   const [nlEmail, setNlEmail] = useState('');
@@ -56,7 +58,14 @@ export default function BlogPage() {
   // against the placeholder list can stop existing. Falling back to All beats
   // showing an empty grid with no lit chip to explain it.
   const active = cats.includes(cat) ? cat : ALL_CATS;
-  const rest = posts.filter(p => !p.featured && (active === ALL_CATS || p.cat === active));
+  // Sorted after filtering, so the count beside the control describes what is
+  // on screen. 'featured' is the untouched sort_order the admin set, and stays
+  // the default — adding this control must not silently rearrange a page
+  // somebody curated by hand.
+  const rest = sortPosts(
+    posts.filter(p => !p.featured && (active === ALL_CATS || p.cat === active)),
+    sort,
+  );
 
   return (
     <div className="rise">
@@ -115,10 +124,30 @@ export default function BlogPage() {
 
       {/* Filters + grid */}
       <section className="wrap" style={{ padding: '36px 32px 0' }}>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 26 }}>
-          {cats.map(c => (
-            <button key={c} className={'chip' + (active === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {cats.map(c => (
+              <button key={c} className={'chip' + (active === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
+            ))}
+          </div>
+          {/* Same shape as the shop's control, so the two pages behave alike. */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
+              {rest.length} {rest.length === 1 ? 'post' : 'posts'}
+            </span>
+            <label htmlFor="blog-sort" className="sr-only">Sort posts</label>
+            <select
+              id="blog-sort"
+              value={sort}
+              onChange={e => setSort(e.target.value as BlogSort)}
+              style={{
+                fontFamily: 'var(--sans)', fontSize: 14, padding: '9px 14px', borderRadius: 99,
+                border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--ink)', cursor: 'pointer',
+              }}
+            >
+              {BLOG_SORTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
         </div>
         <ErrorBoundary>
         <div className="grid-blog-posts">
