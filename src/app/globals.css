@@ -1004,6 +1004,12 @@ body::after {
   .product-card-featured { grid-column: span 1 !important; }
 }
 
+/* /learn — Tolerance. Two columns on desktop, one on a phone. A media query
+   rather than auto-fit so the count is deterministic: auto-fit put all four on
+   one row on a wide screen. */
+.learn-tolerance-grid { display: grid; grid-template-columns: 1fr; gap: 0 56px; }
+@media (min-width: 820px) { .learn-tolerance-grid { grid-template-columns: repeat(2, 1fr); } }
+
 /* Shop SEO accordion.
    <details>/<summary> rather than a React toggle: the prose stays in the DOM
    either way, so it is still indexed, and it works with JavaScript disabled.

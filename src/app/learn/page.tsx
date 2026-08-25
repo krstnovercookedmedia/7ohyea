@@ -149,7 +149,11 @@ export default function LearnPage() {
               </h2>
             </div>
           </AnimateIn>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0 56px' }}>
+          {/* Fixed two columns on desktop rather than auto-fit. With
+              minmax(260px, 1fr) all four cards fitted on one row at desktop
+              widths, which made a set of four related points read as a single
+              band of small print. */}
+          <div className="learn-tolerance-grid">
             {[
               {
                 t: 'Why it happens',
