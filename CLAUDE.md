@@ -1706,6 +1706,66 @@ are all called with the service key; none is meant to be reachable from a browse
   otherwise leaves a page built, routed, in the sitemap, and unreachable by
   clicking. It also asserts the dropdown hasn't come back.
 
+## Admin panel: live data, selection, scheduling
+- **The open tab is in the URL hash** (`/admin#orders`), read lazily into
+  `useState` so the first paint is already right. It was state alone, so every
+  reload dropped you on Overview — and most sections only fetch on mount, so
+  reloading is what you do while working one. An unrecognised hash falls back to
+  Overview rather than leaving `tab` set to a string no section renders for.
+- **`aFetch` sends `cache: 'no-store'`.** Every admin read is live operational
+  state, and a bare browser `fetch()` may serve from cache — which presents as
+  "reloading is the only way to see it".
+- **Admin chat replies: `mergeThread` unions by id, never assigns.**
+  `src/lib/chatThread.ts`, extracted to be testable. The thread polls every 3s
+  AND refetched after a send, so a poll that left before the send and landed
+  after it used to rewind the conversation and erase the reply until a reload.
+  The POST now returns its row (`.select().single()`), so the placeholder is
+  swapped in one update and nothing depends on a refetch. Placeholders (`tmp-`
+  ids) are matched to the stored copy on **sender AND body** — body alone lets a
+  visitor quoting the reply back cancel it.
+  - `send()` checks `res.ok`. fetch doesn't throw on 401/400/500, and the old
+    `await aFetch(...)` alone meant a rejected send ran the success path.
+- **Bulk selection is scoped to the rows on screen** (Subscribers, Customers).
+  Select-all covers the *filtered* list; unticking it clears only the visible
+  rows so a selection made under another filter survives; every action uses
+  `selectedShown`, the intersection. Select-all meaning the whole table, on a
+  screen filtered to 3 of 800, is how "remove 3 spam signups" becomes "remove
+  the list". `selection.test.ts` pins the shape.
+  - Subscribers has **DELETE** (capped at 500/request, matches both the address
+    as sent and its lowercase form — old rows predate normalisation and
+    postgrest has no case-insensitive `in`). Customers deliberately has none: a
+    row there is derived from an auth user *or* just an address that has ordered,
+    so there's nothing single to delete. Its API is read-only.
+  - Both exports go through `csv.ts` and carry the count in the button label.
+- **Promotions have a start date** (`starts_at`, `2026_08_discount_schedule.sql`).
+  NULL = live now, mirroring NULL `expires_at` = never ends, so old codes are
+  unaffected. Enforced in `validateDiscount` — without that the badge would say
+  "Scheduled" while the code already discounted orders.
+  - Both ends are `datetime-local`, not `date`. A bare `type="date"` wrote
+    `YYYY-MM-DD` into a `timestamptz` as **midnight UTC**, so "expires Aug 31"
+    died at 5pm on the 30th in Vancouver, and with no time on screen nothing
+    contradicted it. `promoWindow.ts` does the local-clock round trip.
+  - `promoState()` is the single status rule, shared by the filter chips and the
+    badge, checked in the same order as the server: disabled → scheduled →
+    expired → used-up → active. The admin used to recompute expiry inline, so the
+    chip and the checkout could disagree.
+  - The migration also adds **`min_order`**, which `coupons.ts` has always read
+    and no migration ever created: that check silently never fired, and the
+    COMEBACK5 seed inserts the column, so replaying migrations onto a fresh
+    project failed.
+- **Messages settings report failures.** The save was six awaited PUTs in
+  `try { } catch {}`, and `aFetch` doesn't throw on 4xx — so "✓ Saved" appeared
+  even on a 401 from an expired session. Each PUT is checked and failures are
+  named per key (the route takes one key per request, so a partial save is
+  possible and is stated as such). Half-typed FAQ/canned rows block the save and
+  are named rather than being silently dropped. Unsaved changes are marked and
+  closing asks first.
+  - `parseFaqs`/`parseCanned` now distinguish **unset from deliberately empty**.
+    The old `Array.isArray(v) && v.length` meant a stored `[]` fell back to the
+    defaults, so deleting every FAQ appeared to work and then undid itself on
+    reload. That was also the only path to the defaults, hence the explicit
+    "Restore defaults" buttons.
+
 ## Admin panel layout
 - The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)
   · `Shop` · `Marketing` · `Settings`, defined as `NAV` in `src/app/admin/page.tsx`.
