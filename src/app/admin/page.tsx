@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useEffect, useCallback, useRef, useId } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
-import { ordersToCsv, CSV_BOM } from '@/lib/csv';
+import { ordersToCsv, toCsv, csvMoney, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
 import { formatPhone } from '@/lib/phone';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
@@ -3435,6 +3435,10 @@ function CustomersSection() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [cufilter, setCufilter] = useState<'all' | 'orders' | 'repeat' | 'registered'>('all');
   const [cusort, setCusort] = useState<'new' | 'spent' | 'orders' | 'name'>('new');
+  // Keyed by email — the API returns no id for a customer, because a "customer"
+  // here is an auth user OR just an address that has ordered.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -3457,13 +3461,95 @@ function CustomersSection() {
     return true;
   });
 
+  // Sorted ONCE, here, and used by the table, select-all and the export alike.
+  // It used to be sorted inline inside the table's .map(), which is the trap the
+  // Orders export note warns about: a second copy of the ordering lets "act on
+  // what I'm looking at" quietly stop being true.
+  const sorted = [...filtered].sort((a, b) =>
+    cusort === 'spent' ? b.totalSpent - a.totalSpent
+      : cusort === 'orders' ? b.orderCount - a.orderCount
+      : cusort === 'name' ? a.name.localeCompare(b.name)
+      : +new Date(b.joinedAt) - +new Date(a.joinedAt));
+
+  // Selection covers the rows on screen only — see the same rule in Subscribers.
+  const shownEmails = sorted.map(c => c.email);
+  const selectedShown = shownEmails.filter(e => selected.has(e));
+  const allShownSelected = sorted.length > 0 && selectedShown.length === sorted.length;
+
+  const toggleOne = (email: string) => setSelected(prev => {
+    const next = new Set(prev);
+    if (next.has(email)) next.delete(email); else next.add(email);
+    return next;
+  });
+
+  const toggleAllShown = () => setSelected(prev => {
+    const next = new Set(prev);
+    if (allShownSelected) shownEmails.forEach(e => next.delete(e));
+    else shownEmails.forEach(e => next.add(e));
+    return next;
+  });
+
+  const chosen = () => (selectedShown.length ? sorted.filter(c => selected.has(c.email)) : sorted);
+
+  // Deliberately no bulk delete here. A "customer" on this screen is derived —
+  // an auth user, or just an email that appears on orders — so there is nothing
+  // single to delete: removing the account would orphan its orders, and removing
+  // the orders would rewrite revenue. The API is read-only for the same reason.
+  // What the selection is for is getting a list of people back OUT.
+  const copyEmails = async () => {
+    const list = chosen().map(c => c.email).join(', ');
+    if (!list) return;
+    try {
+      await navigator.clipboard.writeText(list);
+      setNotice(`Copied ${chosen().length} email${chosen().length === 1 ? '' : 's'}.`);
+    } catch {
+      // Clipboard access is refused outside a secure context and in some
+      // embedded browsers. Say so rather than appearing to have worked.
+      setNotice('Could not copy — your browser blocked clipboard access. Use Export CSV instead.');
+    }
+    setTimeout(() => setNotice(''), 4000);
+  };
+
+  const exportCsv = () => {
+    const rows = chosen();
+    if (!rows.length) return;
+    const csv = CSV_BOM + toCsv(
+      ['Name', 'Email', 'Account', 'Joined', 'Last sign-in', 'Orders', 'Spent', 'Points'],
+      rows.map(c => [
+        c.name || '',
+        c.email,
+        c.hasAccount ? 'registered' : 'guest',
+        c.joinedAt,
+        c.lastSignIn || '',
+        c.orderCount,
+        // Bare number, not a string, so the column still sums in a spreadsheet.
+        csvMoney(c.totalSpent),
+        c.hasAccount ? c.loyaltyPoints || 0 : '',
+      ]),
+    );
+    const scope = selectedShown.length ? 'selected' : (search.trim() || cufilter !== 'all' ? 'filtered' : 'all');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `7ohyea-customers-${scope}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const totalRevenue = customers.reduce((s, c) => s + c.totalSpent, 0);
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h2 style={{ fontSize: 20 }}>Customers</h2>
-        <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {notice && <span style={{ fontSize: 13, color: 'var(--forest)' }}>{notice}</span>}
+          <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!sorted.length}>
+            ↓ Export CSV ({selectedShown.length || sorted.length})
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+        </div>
       </div>
 
       <div className="grid-4col-gap16" style={{ marginBottom: 28 }}>
@@ -3501,19 +3587,58 @@ function CustomersSection() {
         </div>
       )}
 
+      {/* Selection bar. No destructive action here, so it offers the two things
+          a selected list of people is actually for: pasting into an email, or
+          taking away as a file. */}
+      {selectedShown.length > 0 && (
+        <div className="card" style={{ padding: '10px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: 'var(--sage-tint)' }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>
+            {selectedShown.length} selected
+            {(search.trim() || cufilter !== 'all') && (
+              <span style={{ fontWeight: 400, color: 'var(--ink-3)' }}> of {sorted.length} shown</span>
+            )}
+          </span>
+          <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', flexWrap: 'wrap' }}>
+            <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5 }} onClick={() => setSelected(new Set())}>Clear selection</button>
+            <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5 }} onClick={copyEmails}>Copy emails ({selectedShown.length})</button>
+            <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5 }} onClick={exportCsv}>Export selected ({selectedShown.length})</button>
+          </div>
+        </div>
+      )}
+
       {filtered.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 760 }}>
+          <div style={{ minWidth: 800 }}>
             {/* Header */}
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12, alignItems: 'center' }}>
+              <input
+                type="checkbox"
+                checked={allShownSelected}
+                onChange={toggleAllShown}
+                aria-label={allShownSelected
+                  ? `Clear selection of all ${sorted.length} listed customers`
+                  : `Select all ${sorted.length} listed customers`}
+                style={{ accentColor: 'var(--forest)', cursor: 'pointer' }}
+              />
               <span>Customer</span><span>Joined</span><span>Last sign-in</span><span>Orders</span><span>Spent</span><span>Points</span><span></span>
             </div>
-            {[...filtered].sort((a, b) => cusort === 'spent' ? b.totalSpent - a.totalSpent : cusort === 'orders' ? b.orderCount - a.orderCount : cusort === 'name' ? a.name.localeCompare(b.name) : +new Date(b.joinedAt) - +new Date(a.joinedAt)).map((c, i) => (
+            {sorted.map((c, i) => (
               <div key={c.email}>
                 <div
                   onClick={() => setExpanded(expanded === c.email ? null : c.email)}
-                  style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent', cursor: 'pointer' }}
+                  style={{ display: 'grid', gridTemplateColumns: 'auto 2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: selected.has(c.email) ? 'var(--sage-tint)' : (i % 2 ? 'rgba(0,0,0,.012)' : 'transparent'), cursor: 'pointer' }}
                 >
+                  {/* stopPropagation, because the whole row is the expand/collapse
+                      control — without it every tick would also open the order
+                      history underneath. */}
+                  <input
+                    type="checkbox"
+                    checked={selected.has(c.email)}
+                    onClick={e => e.stopPropagation()}
+                    onChange={() => toggleOne(c.email)}
+                    aria-label={`Select ${c.name || c.email}`}
+                    style={{ accentColor: 'var(--forest)', cursor: 'pointer' }}
+                  />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
                       <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || '—'}</span>
@@ -4456,6 +4581,11 @@ function SubscribersSection() {
   const [sort, setSort] = useState<'new' | 'old' | 'email'>('new');
   const [notice, setNotice] = useState('');
   const [sending, setSending] = useState('');
+  // Email is the only key the API returns for a subscriber, so it's the
+  // selection key too. A Set because this is membership-tested once per row on
+  // every render, and the list runs to thousands.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [removing, setRemoving] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -4476,17 +4606,81 @@ function SubscribersSection() {
     setSending(''); setTimeout(() => setNotice(''), 4500);
   };
 
-  const exportCsv = () => {
-    const csv = 'email,subscribed_at\n' + subs.map(s => `${s.email},${s.subscribed_at}`).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = '7ohyea-subscribers.csv'; a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const q = search.trim().toLowerCase();
   const shown = subs.filter(s => !q || s.email.toLowerCase().includes(q))
     .sort((a, b) => sort === 'email' ? a.email.localeCompare(b.email) : sort === 'old' ? +new Date(a.subscribed_at) - +new Date(b.subscribed_at) : +new Date(b.subscribed_at) - +new Date(a.subscribed_at));
+
+  // Selection is confined to what's on screen. Selecting rows a filter is
+  // hiding, then acting on them, is how a "remove 3" turns into a "remove 800".
+  const shownEmails = shown.map(s => s.email);
+  const selectedShown = shownEmails.filter(e => selected.has(e));
+  const allShownSelected = shown.length > 0 && selectedShown.length === shown.length;
+
+  const toggleOne = (email: string) => setSelected(prev => {
+    const next = new Set(prev);
+    if (next.has(email)) next.delete(email); else next.add(email);
+    return next;
+  });
+
+  const toggleAllShown = () => setSelected(prev => {
+    const next = new Set(prev);
+    // Clearing removes only the visible rows, so a selection made under a
+    // different filter isn't silently discarded by unticking this box.
+    if (allShownSelected) shownEmails.forEach(e => next.delete(e));
+    else shownEmails.forEach(e => next.add(e));
+    return next;
+  });
+
+  // Exports what's on screen, or just the ticked rows when there are any — the
+  // same rule as the Orders export, because the filters are how you pick a batch
+  // to work on. It used to export the whole table regardless of the search box,
+  // so "search, then export" quietly gave you everything.
+  //
+  // Built with toCsv rather than string concatenation: the old version wrote
+  // `${email},${subscribed_at}` raw, so a display name containing a comma or a
+  // quote would shift every later column. Email addresses can legitimately
+  // contain both.
+  const exportCsv = () => {
+    const rows = selectedShown.length ? shown.filter(s => selected.has(s.email)) : shown;
+    if (!rows.length) return;
+    const csv = CSV_BOM + toCsv(
+      ['Email', 'Signed up'],
+      rows.map(s => [s.email, s.subscribed_at]),
+    );
+    const scope = selectedShown.length ? 'selected' : (q ? 'filtered' : 'all');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `7ohyea-subscribers-${scope}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const removeSelected = async () => {
+    const emails = selectedShown;
+    if (!emails.length || removing) return;
+    // Names the count and warns it's permanent. Unsubscribing someone by
+    // mistake is not recoverable from this screen — the address is gone.
+    if (!confirm(`Remove ${emails.length} subscriber${emails.length === 1 ? '' : 's'} from the list? This cannot be undone.`)) return;
+    setRemoving(true);
+    setNotice('');
+    try {
+      const res = await aFetch('/api/admin/subscribers', { method: 'DELETE', body: JSON.stringify({ emails }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotice(typeof d.error === 'string' ? d.error : `Could not remove (HTTP ${res.status}).`);
+      } else {
+        setNotice(`Removed ${d.removed ?? emails.length} subscriber${(d.removed ?? emails.length) === 1 ? '' : 's'}.`);
+        setSelected(new Set());
+        await load();
+      }
+    } catch {
+      setNotice('Could not reach the server — nothing was removed.');
+    }
+    setRemoving(false);
+    setTimeout(() => setNotice(''), 4500);
+  };
 
   return (
     <div>
@@ -4494,7 +4688,12 @@ function SubscribersSection() {
         <h2 style={{ fontSize: 20 }}>Subscribers</h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {notice && <span style={{ fontSize: 13, color: 'var(--forest)' }}>{notice}</span>}
-          <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!subs.length}>↓ Export CSV</button>
+          {/* The count is in the label so the scope is never in doubt — this
+              button used to say "Export CSV" while exporting the whole table
+              regardless of the search box. */}
+          <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!shown.length}>
+            ↓ Export CSV ({selectedShown.length || shown.length})
+          </button>
           <button className="btn btn-ghost btn-sm" onClick={() => sendDigest('week')} disabled={sending === 'week'}>{sending === 'week' ? 'Sending…' : 'Send weekly digest'}</button>
           <button className="btn btn-primary btn-sm" onClick={() => sendDigest('month')} disabled={sending === 'month'}>{sending === 'month' ? 'Sending…' : 'Send monthly digest'}</button>
         </div>
@@ -4514,16 +4713,60 @@ function SubscribersSection() {
         <select value={sort} onChange={e => setSort(e.target.value as typeof sort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="old">Oldest</option><option value="email">Email A-Z</option></select>
       </div>
 
+      {/* Selection bar — only present when something is ticked, so it can't be
+          mistaken for a permanent toolbar. It states the count and the scope,
+          because "remove selected" on a filtered list is the operation most
+          likely to do more than intended. */}
+      {selectedShown.length > 0 && (
+        <div className="card" style={{ padding: '10px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: 'var(--sage-tint)' }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>
+            {selectedShown.length} selected
+            {q && <span style={{ fontWeight: 400, color: 'var(--ink-3)' }}> of {shown.length} matching “{search.trim()}”</span>}
+          </span>
+          <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', flexWrap: 'wrap' }}>
+            <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5 }} onClick={() => setSelected(new Set())}>Clear selection</button>
+            <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5, color: 'var(--warn)', borderColor: 'var(--warn-bg)' }}
+              onClick={removeSelected} disabled={removing}>
+              {removing ? 'Removing…' : `Remove from list (${selectedShown.length})`}
+            </button>
+          </div>
+        </div>
+      )}
+
       {loading && <p style={{ color: 'var(--ink-3)' }}>Loading...</p>}
       {!loading && subs.length === 0 && <div className="card" style={{ padding: 48, textAlign: 'center', color: 'var(--ink-3)' }}>No subscribers yet.</div>}
+      {!loading && subs.length > 0 && shown.length === 0 && (
+        <div className="card" style={{ padding: 48, textAlign: 'center', color: 'var(--ink-3)' }}>
+          No subscriber matches “{search.trim()}”.
+        </div>
+      )}
       {shown.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
           <div style={{ minWidth: 420 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12, alignItems: 'center' }}>
+              {/* Selects the rows currently listed, not the whole table. The
+                  label says which, and it's the accessible name too — a bare
+                  checkbox in a header announces as nothing. */}
+              <input
+                type="checkbox"
+                checked={allShownSelected}
+                onChange={toggleAllShown}
+                aria-label={allShownSelected
+                  ? `Clear selection of all ${shown.length} listed subscribers`
+                  : `Select all ${shown.length} listed subscribers`}
+                style={{ accentColor: 'var(--forest)', cursor: 'pointer' }}
+              />
               <span>Email</span><span>Signed up</span>
             </div>
             {shown.map((s, i) => (
-              <div key={s.email + i} style={{ display: 'grid', gridTemplateColumns: '1fr auto', padding: '11px 20px', borderTop: '1px solid var(--line-2)', fontSize: 13.5, alignItems: 'center', gap: 12 }}>
+              <div key={s.email + i} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', padding: '11px 20px', borderTop: '1px solid var(--line-2)', fontSize: 13.5, alignItems: 'center', gap: 12, background: selected.has(s.email) ? 'var(--sage-tint)' : undefined }}>
+                <input
+                  type="checkbox"
+                  checked={selected.has(s.email)}
+                  onChange={() => toggleOne(s.email)}
+                  aria-label={`Select ${s.email}`}
+                  style={{ accentColor: 'var(--forest)', cursor: 'pointer' }}
+                />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.email}</span>
                 <span style={{ color: 'var(--ink-3)', fontSize: 12.5 }}>{new Date(s.subscribed_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
               </div>
