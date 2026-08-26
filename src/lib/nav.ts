@@ -15,7 +15,16 @@ export const NAV_LINKS: NavLink[] = [
 ];
 
 /**
- * Secondary destinations — the desktop "More" dropdown, and the mobile sheet.
+ * Secondary destinations — the mobile menu sheet, and the footer.
+ *
+ * On DESKTOP these are reached from the footer, which lists all seven grouped
+ * under Shop / Learn / Company on every page. They used to also sit behind a
+ * "More" dropdown in the header; that's gone, so `nav.test.ts` asserts the
+ * footer still carries every href here. Dropping one from Footer.tsx would
+ * leave the page reachable only by typing the URL.
+ *
+ * On MOBILE there is no footer in reach, so the sheet (SHEET_LINKS) is the
+ * route. Both surfaces read this one list.
  *
  * Saved products are deliberately NOT here. The list lives in the account
  * (`/account` → Saved), because that's where it's actually kept: it syncs to the
@@ -52,8 +61,8 @@ export const BOTTOM_NAV_HREFS = ['/shop', '/cart', '/account'];
  * of the sheet's rows led somewhere already one tap away, pushing the pages that
  * are ONLY reachable from here (Wholesale, Shipping, Terms…) further down.
  *
- * The desktop header is unaffected: it has no tab bar, so it still renders
- * NAV_LINKS and MORE_LINKS whole.
+ * The desktop header is unaffected: it has no tab bar, and it renders only
+ * NAV_LINKS — MORE_LINKS lives in the footer there.
  */
 export const SHEET_LINKS: NavLink[] = [...NAV_LINKS, ...MORE_LINKS]
   .filter(l => !BOTTOM_NAV_HREFS.includes(l.href));

@@ -1491,6 +1491,318 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
   );
 }
 
+interface Inquiry {
+  id: string;
+  type: string;
+  name: string | null;
+  email: string;
+  subject: string | null;
+  message: string;
+  read: boolean;
+  created_at: string;
+}
+
+// Wholesale quotes, partner applications and contact-form messages — the
+// `inquiries` table, which was written by /api/contact and read by nothing.
+// Every one of those submissions depended on a notification email reaching
+// someone; the rows have been accumulating here unseen the whole time.
+//
+// It lives under the Messages tab rather than as a fifteenth sidebar item for
+// two reasons: these are customer messages arriving through a form instead of
+// the chat widget, and the sidebar's vertical budget is already spent (see the
+// admin nav note in CLAUDE.md — a fifteenth row pushes Users below the fold at
+// 800px tall).
+//
+// The list is owned by MessagesTab above, not fetched here, so its unread count
+// keeps feeding the sidebar badge while you're reading the chat thread.
+function InquiriesSection({ rows, loading, error, capped, limit, onReload }: {
+  rows: Inquiry[];
+  loading: boolean;
+  error: string;
+  capped: boolean;
+  limit: number;
+  onReload: () => void;
+}) {
+  const [type, setType] = useState('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'new' | 'old'>('new');
+  const [busy, setBusy] = useState('');
+
+  const TYPES: { id: string; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'wholesale', label: 'Wholesale' },
+    { id: 'partner', label: 'Partner' },
+    { id: 'contact', label: 'Contact' },
+  ];
+
+  // A type the table's CHECK doesn't know about can't be inserted, so anything
+  // here is one of the three — but the chips are driven off the data anyway, so
+  // adding a fourth form doesn't need a change here to stay visible.
+  const counts: Record<string, number> = {};
+  for (const r of rows) counts[r.type] = (counts[r.type] || 0) + 1;
+
+  const patch = async (id: string, read: boolean) => {
+    setBusy(id);
+    // Optimistic, then reload: the sidebar badge is computed from the parent's
+    // copy of these rows, so it has to hear about the change.
+    try {
+      await aFetch('/api/admin/inquiries', { method: 'PATCH', body: JSON.stringify({ id, read }) });
+    } catch {}
+    setBusy('');
+    onReload();
+  };
+
+  const remove = async (r: Inquiry) => {
+    if (!confirm(`Delete this ${r.type} inquiry from ${r.name || r.email}? This cannot be undone.`)) return;
+    setBusy(r.id);
+    try {
+      await aFetch(`/api/admin/inquiries?id=${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+    } catch {}
+    setBusy('');
+    onReload();
+  };
+
+  const q = search.trim().toLowerCase();
+  const visible = rows
+    .filter(r => type === 'all' || r.type === type)
+    .filter(r => !unreadOnly || !r.read)
+    .filter(r => !q || [r.name, r.email, r.subject, r.message].filter(Boolean).some(v => v!.toLowerCase().includes(q)))
+    .sort((a, b) => sort === 'old'
+      ? +new Date(a.created_at) - +new Date(b.created_at)
+      : +new Date(b.created_at) - +new Date(a.created_at));
+
+  const unread = rows.filter(r => !r.read).length;
+  const when = (t: string) => new Date(t).toLocaleString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+  // The stripe marks UNREAD, not type — same convention as the Reviews list,
+  // where it marks pending. Colouring it by type meant wholesale got a 3px bar
+  // in `--forest`, which on this site is the brand red, so every bulk enquiry
+  // looked like an error state. Type is already carried by the chip on the row,
+  // which is legible at a glance and doesn't need a second encoding.
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+        {/* No heading: the segment button above is already labelled "Form
+            inquiries", and repeating it directly underneath said the same thing
+            twice in the same two words. */}
+        <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: 0, maxWidth: 460 }}>
+          Sent from the Wholesale, Partner and Contact pages. Reply from your own mailbox — the address is on each one.
+        </p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search name, email, message…"
+            style={{ ...FBAR_SELECT, cursor: 'text', minWidth: 200 }}
+          />
+          <select value={sort} onChange={e => setSort(e.target.value as typeof sort)} style={FBAR_SELECT}>
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+          </select>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+        {TYPES.map(t => {
+          const n = t.id === 'all' ? rows.length : (counts[t.id] || 0);
+          // 'all' always shows; a type with nothing in it would be a chip that
+          // filters to an empty list.
+          if (t.id !== 'all' && n === 0) return null;
+          return (
+            <button key={t.id} onClick={() => setType(t.id)} style={fbarChip(type === t.id)}>
+              {t.label} ({n})
+            </button>
+          );
+        })}
+        {unread > 0 && (
+          <button onClick={() => setUnreadOnly(v => !v)} style={fbarChip(unreadOnly)}>
+            Unread ({unread})
+          </button>
+        )}
+      </div>
+
+      {/* Not an empty list: says so, because an inquiry list that silently reads
+          as "nobody has written in" is the exact failure this section fixes. */}
+      {error && (
+        <div className="card" style={{ padding: '14px 16px', marginBottom: 14, background: 'var(--warn-bg)', color: 'var(--warn)', fontSize: 13.5 }}>
+          {error}
+        </div>
+      )}
+
+      {capped && (
+        <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '0 0 12px' }}>
+          Showing the most recent {limit}. Older inquiries are still in the database.
+        </p>
+      )}
+
+      {loading && rows.length === 0 ? (
+        <p style={{ color: 'var(--ink-3)', fontSize: 14 }}>Loading…</p>
+      ) : visible.length === 0 ? (
+        <div className="card" style={{ padding: 36, textAlign: 'center', color: 'var(--ink-3)', fontSize: 14 }}>
+          {error
+            ? 'Nothing to show while the list is unavailable.'
+            : rows.length === 0
+              ? 'No inquiries yet. Submissions from /wholesale, /partner and /contact appear here.'
+              : <>
+                  No inquiries match the current filters.
+                  <button className="btn btn-ghost btn-sm" style={{ marginLeft: 10, fontSize: 13 }}
+                    onClick={() => { setType('all'); setUnreadOnly(false); setSearch(''); }}>Clear filters</button>
+                </>}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {visible.map(r => (
+            <div key={r.id} className="card" style={{
+              padding: '16px 18px',
+              borderLeft: `3px solid ${r.read ? 'var(--line)' : 'var(--warn)'}`,
+              background: r.read ? 'var(--card)' : 'var(--paper-2)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                {/* minWidth: 0 so the long strings below can actually shrink —
+                    without it a flex child refuses to go under its content width
+                    and pushes the buttons off the card on a phone. */}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <span className="mono" style={{
+                      fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase',
+                      padding: '2px 7px', borderRadius: 4,
+                      background: 'var(--sage-tint)', color: 'var(--forest-deep)',
+                    }}>{r.type}</span>
+                    {!r.read && (
+                      <span style={{
+                        fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase',
+                        padding: '2px 7px', borderRadius: 4, background: 'var(--warn-bg)', color: 'var(--warn)',
+                      }}>New</span>
+                    )}
+                    <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name || 'No name given'}</span>
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>{when(r.created_at)}</span>
+                  </div>
+                  {r.subject && (
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 6, overflowWrap: 'anywhere' }}>
+                      {r.subject}
+                    </div>
+                  )}
+                  {/* pre-wrap: the wholesale form posts a multi-line body
+                      (phone, volume, then the message). Collapsed to one line it
+                      reads as a run-on sentence with a phone number in it. */}
+                  <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                    {r.message}
+                  </p>
+                  <div style={{ marginTop: 8, fontSize: 12.5, overflowWrap: 'anywhere' }}>
+                    <a href={`mailto:${r.email}?subject=${encodeURIComponent('Re: ' + (r.subject || 'your inquiry'))}`}
+                      style={{ color: 'var(--forest)' }}>{r.email}</a>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
+                  <button className={'btn btn-sm' + (r.read ? ' btn-ghost' : ' btn-primary')} style={{ fontSize: 12 }}
+                    disabled={busy === r.id}
+                    onClick={() => patch(r.id, !r.read)}>
+                    {r.read ? 'Mark unread' : 'Mark read'}
+                  </button>
+                  <button className="btn btn-sm btn-ghost" style={{ fontSize: 12, color: '#c0392b', borderColor: '#fce8e8' }}
+                    disabled={busy === r.id}
+                    onClick={() => remove(r)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Owns the Messages tab's two views: the live chat widget's conversations, and
+// the form inquiries.
+//
+// Neither count here is what keeps the sidebar badge alive — the panel polls
+// both independently from whatever tab is open (see the badge effect in
+// AdminPage). These callbacks exist so that reading a chat or marking an
+// inquiry read clears the badge immediately instead of on the next poll.
+function MessagesTab({ onChatUnread, onInqUnread }: {
+  onChatUnread: (n: number) => void;
+  onInqUnread: (n: number) => void;
+}) {
+  const [view, setView] = useState<'chat' | 'inquiries'>('chat');
+  const [chatUnread, setChatUnread] = useState(0);
+  const [rows, setRows] = useState<Inquiry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [capped, setCapped] = useState(false);
+  const [limit, setLimit] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await aFetch('/api/admin/inquiries');
+      const d = await res.json().catch(() => ({}));
+      if (Array.isArray(d.inquiries) && !d.error) {
+        setRows(d.inquiries);
+        setCapped(!!d.capped);
+        setLimit(Number(d.limit) || 0);
+        setError('');
+        // Reported from here rather than from an effect on `rows`: the badge is
+        // being told what this response said, which is a fact about the fetch,
+        // not a value to re-derive on every render. It also means a failed load
+        // leaves the panel's own polled count alone instead of zeroing it.
+        onInqUnread(d.inquiries.filter((r: Inquiry) => !r.read).length);
+      } else {
+        setError(res.status === 401
+          ? 'Your account does not have the Messages permission, so inquiries cannot be shown. Ask an owner to grant it under Users.'
+          : (typeof d.error === 'string' ? d.error : `Could not load inquiries (HTTP ${res.status}).`));
+      }
+    } catch {
+      setError('Could not reach the server. Inquiries may be waiting — this list is not empty, it is unavailable.');
+    }
+    setLoading(false);
+  }, [onInqUnread]);
+
+  // 30s rather than the chat list's 8s: a form submission is answered in hours,
+  // not seconds, and this polls whichever view is open.
+  useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, [load]);
+
+  // Kept locally for the segment badge and passed straight up in the same call,
+  // so the sidebar clears the moment a conversation is read.
+  const takeChatUnread = useCallback((n: number) => { setChatUnread(n); onChatUnread(n); }, [onChatUnread]);
+
+  const inqUnread = rows.filter(r => !r.read).length;
+
+  const segment = (id: 'chat' | 'inquiries', label: string, badge: number) => (
+    <button key={id} onClick={() => setView(id)} style={{
+      ...fbarChip(view === id),
+      display: 'inline-flex', alignItems: 'center', gap: 7,
+    }}>
+      {label}
+      {badge > 0 && (
+        <span style={{
+          background: view === id ? 'rgba(255,255,255,.24)' : 'var(--forest)',
+          color: '#fff', borderRadius: 99, fontSize: 10, padding: '1px 6px', fontWeight: 700,
+        }}>{badge}</span>
+      )}
+    </button>
+  );
+
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+        {segment('chat', 'Live chat', chatUnread)}
+        {segment('inquiries', 'Form inquiries', inqUnread)}
+      </div>
+
+      {/* Both are mounted-on-demand rather than hidden with CSS: the chat view
+          polls two endpoints every few seconds, and leaving that running behind
+          an invisible panel is a request every 3s for a screen nobody is
+          looking at. */}
+      {view === 'chat'
+        ? <MessagesSection onUnread={takeChatUnread} />
+        : <InquiriesSection rows={rows} loading={loading} error={error} capped={capped} limit={limit} onReload={load} />}
+    </div>
+  );
+}
+
 function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -4127,7 +4439,12 @@ export default function AdminPage() {
   const [loggingIn, setLoggingIn] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
   const [pendingCount, setPendingCount] = useState(0);
+  // The Messages badge is these two summed: unanswered live chats, and unread
+  // form inquiries (wholesale / partner / contact). Kept apart rather than as
+  // one number so each source can update its own half without clobbering the
+  // other's.
   const [chatUnread, setChatUnread] = useState(0);
+  const [inqUnread, setInqUnread] = useState(0);
   const [perms, setPerms] = useState<string[]>([]);
   const [owner, setOwner] = useState(false);
   // Mobile nav drawer. Under 820px the sidebar collapses to a bar with a
@@ -4202,7 +4519,10 @@ export default function AdminPage() {
     }
   }, [authed, owner, perms, tab]);
 
-  // Keep the Messages badge fresh regardless of which tab is open.
+  // Keep the Messages badge fresh regardless of which tab is open — both halves
+  // of it. The inquiries call asks for `unread=1`, which returns a count rather
+  // than 300 message bodies; the two are awaited independently so a failure in
+  // one doesn't zero the other's number.
   useEffect(() => {
     if (!authed) return;
     let alive = true;
@@ -4212,6 +4532,10 @@ export default function AdminPage() {
         if (alive && Array.isArray(d.conversations)) {
           setChatUnread(d.conversations.filter((c: { admin_unread?: number }) => (c.admin_unread || 0) > 0).length);
         }
+      } catch {}
+      try {
+        const d = await aFetch('/api/admin/inquiries?unread=1').then(r => r.json());
+        if (alive && typeof d.unread === 'number') setInqUnread(d.unread);
       } catch {}
     };
     tick();
@@ -4317,7 +4641,11 @@ export default function AdminPage() {
     { group: 'Today', items: [
       { id: 'overview',   label: 'Overview' },
       { id: 'orders',     label: 'Orders', badge: pendingCount || undefined },
-      { id: 'messages',   label: 'Messages', badge: chatUnread || undefined },
+      // Unanswered live chats PLUS unread form inquiries — see MessagesTab.
+      // The two share a tab, so one badge covers both; a wholesale enquiry that
+      // only showed a count once you were already inside the tab would be no
+      // more visible than it was when nothing read the table at all.
+      { id: 'messages',   label: 'Messages', badge: (chatUnread + inqUnread) || undefined },
     ] },
     { group: 'Shop', items: [
       { id: 'products',   label: 'Products' },
@@ -4436,7 +4764,7 @@ export default function AdminPage() {
           <ErrorBoundary key={tab} fallback={<SectionError tab={tab} />}>
             {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
             {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
-            {tab === 'messages'   && <MessagesSection onUnread={setChatUnread} />}
+            {tab === 'messages'   && <MessagesTab onChatUnread={setChatUnread} onInqUnread={setInqUnread} />}
             {tab === 'customers'  && <CustomersSection />}
             {tab === 'products'   && <ProductsSection />}
             {tab === 'promotions' && <PromotionsSection />}

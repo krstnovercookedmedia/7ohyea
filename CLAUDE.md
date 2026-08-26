@@ -1608,6 +1608,50 @@ are all called with the service key; none is meant to be reachable from a browse
   for server-only tables: RLS on with no policy denies anon/authenticated
   outright, and `service_role` bypasses RLS. Don't "fix" them by adding policies.
 
+## Form inquiries (wholesale / partner / contact)
+- All three public forms — `/wholesale`, `/partner`, `/contact` — POST to the one
+  route `/api/contact` and differ only in the `type` they send. It writes a row to
+  `inquiries` **and** emails `ADMIN_EMAIL`.
+- **The table was written and read by nothing.** Nothing in `/admin` selected from
+  `inquiries`, so a wholesale quote existed only as a notification email; if that
+  bounced, was unset, or went to spam, the enquiry was gone as far as anyone could
+  see. A table with a writer and no reader fails silently by construction. Now at
+  `/admin` → Messages → **Form inquiries** (`/api/admin/inquiries`).
+- It's a **sub-view of the Messages tab, not a fifteenth sidebar item** — these are
+  customer messages arriving through a form rather than the chat widget, and the
+  nav's vertical budget is spent (see below). Gated on the existing `messages`
+  permission: perms are baked into the session token at login, so a *new* section
+  would be invisible to every signed-in admin until re-granted and re-signed-in.
+- The **Messages badge is chat unread + inquiry unread**. Both are polled from
+  `AdminPage` regardless of the open tab; the callbacks `MessagesTab` passes down
+  only make the badge clear *immediately* on read rather than at the next poll.
+  The badge poll uses `?unread=1`, which returns a count — not 300 message bodies
+  every 15 seconds.
+- `/api/contact` used to return `{ ok: true }` unconditionally, including from a
+  bare `catch`, so a customer saw "we'll be in touch" for a message that had been
+  dropped. It now reports the insert failure to `error_log` (`contact.insert`) and
+  **only** answers ok if the row stored or the email sent. Note `sendEmail` returns
+  `false` on failure, it does not throw.
+- **`src/lib/inquiries.test.ts` sweeps every `/api/admin/**/route.ts`**: each
+  exported handler must refuse with 401/403 *before* it calls
+  `createServiceClient`. These routes run with the service key and bypass RLS
+  entirely, so an unguarded one hands out customer emails and messages. The sweep
+  matches on that shape rather than on gate names — routes gate through
+  `requirePerm`, `hasPerm`, a local `auth(req)` and a local `isAdmin(req)`, and
+  widening a name list every time is how the check erodes.
+
+## Site navigation
+- **The desktop header's "More" dropdown is gone.** `NAV_LINKS` (Shop, Handling &
+  Purity, Blog, About) is the whole desktop nav; the seven `MORE_LINKS` are reached
+  from the **footer**, which shows all of them at once, grouped, on every page —
+  a better index than a menu you must open to read.
+- `MORE_LINKS` still exists and is still load-bearing: it feeds `SHEET_LINKS`, the
+  mobile menu sheet, which on a phone is the only route to those pages.
+- Because the footer is now the **only** desktop navigation to them, `nav.test.ts`
+  asserts every `MORE_LINKS` href appears in `Footer.tsx`. Deleting a footer row
+  otherwise leaves a page built, routed, in the sitemap, and unreachable by
+  clicking. It also asserts the dropdown hasn't come back.
+
 ## Admin panel layout
 - The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)
   · `Shop` · `Marketing` · `Settings`, defined as `NAV` in `src/app/admin/page.tsx`.

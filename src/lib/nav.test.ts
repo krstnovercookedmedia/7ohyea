@@ -13,6 +13,29 @@ const bottomNav = readFileSync(
   'utf8',
 );
 
+const footer = readFileSync(
+  path.join(process.cwd(), 'src', 'components', 'Footer.tsx'),
+  'utf8',
+);
+
+const header = readFileSync(
+  path.join(process.cwd(), 'src', 'components', 'Header.tsx'),
+  'utf8',
+);
+
+/**
+ * Every destination the footer links to.
+ *
+ * Two shapes, and both are needed: most rows are `{ href: '/shop', label: … }`
+ * object literals fed to a `.map()`, while the bottom bar writes
+ * `<Link href="/terms">` directly. Matching only the JSX attribute form finds
+ * three links in a footer that has twenty.
+ */
+function footerHrefs(): string[] {
+  return [...footer.matchAll(/href(?:=|:)\s*(?:"([^"]+)"|'([^']+)')/g)]
+    .map(m => m[1] ?? m[2]);
+}
+
 /** Every href on a `.bn-tab` link in BottomNav, in source order. */
 function tabHrefs(): string[] {
   // Comments first: the file explains the design at length and mentions paths in
@@ -57,6 +80,42 @@ describe('mobile navigation', () => {
     // particular must stay in the top-level nav.
     expect(NAV_LINKS.map(l => l.href)).toContain('/shop');
   });
+});
+
+describe('desktop navigation', () => {
+  // The header's "More" dropdown was removed; the footer is now the only way to
+  // reach MORE_LINKS with a mouse. That makes Footer.tsx load-bearing in a way
+  // nothing else checks: delete a row from it and the page is still built,
+  // still routed, still in the sitemap, and unreachable by clicking.
+  it('reaches every secondary page from the footer', () => {
+    const hrefs = footerHrefs();
+    for (const l of MORE_LINKS) {
+      expect(hrefs, `${l.href} is not linked from the footer`).toContain(l.href);
+    }
+  });
+
+  it('finds the footer\'s links at all', () => {
+    // Guards the regex: a Footer refactor that stopped matching would make the
+    // test above pass by comparing MORE_LINKS against an empty list — except
+    // `toContain` fails on empty, so this is really guarding the reverse, that a
+    // change in quoting style doesn't silently halve what's checked.
+    expect(footerHrefs().length).toBeGreaterThanOrEqual(14);
+  });
+
+  it('does not render the More dropdown in the header', () => {
+    // If it comes back, the two surfaces both list MORE_LINKS again and the
+    // footer test above stops being the thing keeping those pages reachable —
+    // fine in itself, but the comment in Header.tsx explaining why it went
+    // would then be describing code that exists. Fail loudly instead.
+    // Comments stripped first: Header.tsx explains at length why the dropdown
+    // went, and names MORE_LINKS in doing so. Prose about the removal is not the
+    // removal being undone.
+    const code = header.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(code).not.toMatch(/MORE_LINKS/);
+  });
+});
+
+describe('navigation link hygiene', () => {
 
   it('has no duplicate hrefs across the two lists', () => {
     const all = [...NAV_LINKS, ...MORE_LINKS].map(l => l.href);

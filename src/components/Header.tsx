@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
-import { NAV_LINKS, MORE_LINKS, SHEET_LINKS } from '@/lib/nav';
+import { NAV_LINKS, SHEET_LINKS } from '@/lib/nav';
 import { useUi } from '@/lib/ui';
 
 export default function Header() {
@@ -16,14 +16,12 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const mobileOpen = useUi(s => s.navOpen);
   const setNavOpen = useUi(s => s.setNavOpen);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   // Whether the session lookup has answered yet. `userEmail` alone can't say:
   // it starts null, which is also what "signed out" looks like, so the menu
   // would offer "Create account" to someone already signed in for as long as the
   // lookup takes. Nothing auth-dependent renders until this is true.
   const [authReady, setAuthReady] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -40,18 +38,7 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
-        setMoreOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
-  useEffect(() => {
     setNavOpen(false);
-    setMoreOpen(false);
   }, [pathname, setNavOpen]);
 
   useEffect(() => {
@@ -91,7 +78,18 @@ export default function Header() {
             />
           </Link>
 
-          {/* Desktop Nav */}
+          {/* Desktop Nav — NAV_LINKS only.
+              There used to be a "More" dropdown here listing MORE_LINKS
+              (Reviews, Legality, Wholesale, Shipping, Partner, Contact, Terms).
+              It's gone: those are all secondary pages, and a menu you have to
+              open and read to find out what's behind it is a worse index than
+              the footer, which shows all seven at once, grouped, on every page.
+              MORE_LINKS itself stays — the mobile sheet (SHEET_LINKS) is still
+              the only route to those pages on a phone, since there's no footer
+              in the thumb zone.
+              Before removing this, check the footer still carries every
+              MORE_LINKS href — nav.test.ts asserts it, because on desktop the
+              footer is now the ONLY navigation to them. */}
           <nav style={{ display: 'flex', alignItems: 'center', gap: 4 }} className="desktop-nav">
             {NAV_LINKS.map(({ href, label }) => (
               <Link key={href} href={href} style={{
@@ -107,58 +105,6 @@ export default function Header() {
                 {label}
               </Link>
             ))}
-
-            {/* More dropdown */}
-            <div ref={moreRef} style={{ position: 'relative' }}>
-              <button
-                onClick={() => setMoreOpen(o => !o)}
-                style={{
-                  padding: '8px 14px',
-                  fontSize: 14.5,
-                  fontWeight: 500,
-                  borderRadius: 'var(--r-pill)',
-                  color: 'var(--ink-2)',
-                  display: 'flex', alignItems: 'center', gap: 5,
-                  background: 'none',
-                  transition: 'background .15s, color .15s',
-                }}
-              >
-                More
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                  style={{ transform: moreOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>
-                  <path d="M6 9l6 6 6-6"/>
-                </svg>
-              </button>
-              {moreOpen && (
-                <div style={{
-                  position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-                  background: 'var(--card)',
-                  border: '1px solid var(--line)',
-                  borderRadius: 'var(--r)',
-                  boxShadow: 'var(--sh-2)',
-                  minWidth: 200,
-                  overflow: 'hidden',
-                  zIndex: 200,
-                }}>
-                  {MORE_LINKS.map(({ href, label }) => (
-                    <Link key={href} href={href} style={{
-                      display: 'block',
-                      padding: '11px 18px',
-                      fontSize: 14,
-                      color: 'var(--ink-2)',
-                      textDecoration: 'none',
-                      borderBottom: '1px solid var(--line-2)',
-                      transition: 'background .12s',
-                    }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--sage-tint)')}
-                    onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                    >
-                      {label}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
           </nav>
 
           {/* Right side */}
