@@ -2042,6 +2042,9 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [ratesError, setRatesError] = useState('');
   const [ratesLoaded, setRatesLoaded] = useState(false);
   const [buyingRate, setBuyingRate] = useState<string | null>(null);
+  // The one-click path, which spans a quote AND a purchase — so it can't be
+  // tracked by `buyingRate`, which only exists once a rate is in hand.
+  const [buyingChosen, setBuyingChosen] = useState(false);
   const [buyError, setBuyError] = useState('');
   // The customer already picked and paid for a service, so the alternatives
   // start collapsed — a menu of four Buy buttons invites shipping something
@@ -2134,7 +2137,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
 
   const openFulfill = (id: string) => {
     setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post');
-    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null); setShowAllRates(false); setManualOpen(false);
+    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null); setBuyingChosen(false); setShowAllRates(false); setManualOpen(false);
   };
 
   const fetchRates = async () => {
@@ -2147,6 +2150,58 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       else { setShipRates(d.rates || []); if (!d.rates?.length) setRatesError('No rates came back for this address yet.'); }
     } catch { setRatesError("Couldn't reach the shipping service."); }
     setRatesLoaded(true); setRatesLoading(false);
+  };
+
+  /**
+   * Quote, find the service the customer paid for, and buy it — one click.
+   *
+   * The stored choice can't be bought directly: a carrier's rate token is
+   * short-lived, so the price has to be re-quoted before a label exists to buy.
+   * That is why the modal asked for "Get rates" first and then made you pick
+   * your way back to the service that was already decided.
+   *
+   * It does its own fetch rather than calling fetchRates(): that sets state, and
+   * state set in this tick isn't readable in it, so the match has to come from
+   * the response. On any outcome other than a clean match it leaves the rate
+   * list on screen — the existing "isn't being quoted right now" note and the
+   * full list are then the way forward, rather than a dead end.
+   */
+  const buyChosen = async (chose: string, paid: number | null) => {
+    if (!fulfillModal || buyingChosen) return;
+    setBuyingChosen(true); setRatesError(''); setBuyError('');
+    try {
+      const res = await aFetch('/api/admin/shipping', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'rates', orderId: fulfillModal }),
+      });
+      const d = await res.json();
+      const rates = res.ok ? (d.rates || []) : [];
+      setShipRates(rates);
+      setRatesLoaded(true);
+
+      if (!res.ok) { setRatesError(d.error || "Couldn't get rates."); setBuyingChosen(false); return; }
+      if (!rates.length) { setRatesError('No rates came back for this address yet.'); setBuyingChosen(false); return; }
+
+      const match = rates.find((r: { carrier: string; service: string }) => `${r.carrier} · ${r.service}` === chose);
+      // No match: the list is now on screen and already explains that this
+      // service isn't being quoted, so say nothing further and let them pick.
+      if (!match) { setBuyingChosen(false); return; }
+
+      // The carrier has re-priced since the customer paid. Buying silently would
+      // move that difference onto the business with nothing on screen to show
+      // it happened — and it's the one number this shortcut skips past.
+      if (paid != null && Math.abs(match.amount - paid) >= 0.01) {
+        const diff = match.amount - paid;
+        const ok = confirm(
+          `${chose} now quotes $${match.amount.toFixed(2)}, but the customer paid $${paid.toFixed(2)}.\n\n` +
+          `${diff > 0 ? `You absorb the extra $${diff.toFixed(2)}` : `You keep the $${Math.abs(diff).toFixed(2)} difference`}. Buy it?`,
+        );
+        if (!ok) { setBuyingChosen(false); return; }
+      }
+
+      await buyRate(match);
+    } catch { setRatesError("Couldn't reach the shipping service."); }
+    setBuyingChosen(false);
   };
 
   const buyRate = async (r: { provider: 'shippo' | 'clickship'; id: string; carrier: string }) => {
@@ -2552,12 +2607,33 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
               // modal read as two competing decisions instead of one.
               const shownInRates = ratesLoaded && shipRates.some(r => `${r.carrier} · ${r.service}` === o.shipping_method);
               if (shownInRates) return null;
+              const paid = o.shipping != null ? Number(o.shipping) : null;
               return (
-                <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', padding: '10px 14px', marginBottom: 18, fontSize: 13 }}>
-                  <div style={{ color: 'var(--ink-3)', fontSize: 11.5, marginBottom: 2 }}>Customer chose and paid for</div>
-                  <div style={{ fontWeight: 700 }}>
-                    {o.shipping_method}{o.shipping != null ? ` · $${Number(o.shipping).toFixed(2)}` : ''}
+                <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', padding: '10px 14px', marginBottom: 18, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'nowrap' }}>
+                  {/* minWidth:0 + a flexible basis so the service name can wrap
+                      to two lines rather than shoving the button onto its own
+                      row — the modal is 420px and "Canada Post · Expedited
+                      Parcel · $18.98" alone is most of that. */}
+                  <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                    <div style={{ color: 'var(--ink-3)', fontSize: 11.5, marginBottom: 2 }}>Customer chose and paid for</div>
+                    <div style={{ fontWeight: 700, lineHeight: 1.35 }}>
+                      {o.shipping_method}{paid != null ? ` · $${paid.toFixed(2)}` : ''}
+                    </div>
                   </div>
+                  {/* Buys THIS service in one click. It still has to quote first
+                      — a rate token is short-lived, so there is no stored token
+                      to buy against — but that is the shortcut's job, not the
+                      operator's. Before this, shipping the thing that was already
+                      decided meant Get rates, then finding it in the list, then
+                      Buy: three steps to confirm a choice nobody was making. */}
+                  <button
+                    className="btn btn-primary btn-sm"
+                    style={{ flexShrink: 0 }}
+                    onClick={() => buyChosen(o.shipping_method!, paid)}
+                    disabled={buyingChosen || ratesLoading || buyingRate !== null}
+                  >
+                    {buyingChosen ? 'Buying…' : 'Buy label'}
+                  </button>
                 </div>
               );
             })()}
