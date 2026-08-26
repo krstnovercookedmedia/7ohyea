@@ -478,8 +478,16 @@ what the programme owed. Both halves now live in one tab.
   own production credentials, exactly like Canada Post — an allowlist entry alone
   quotes nothing. Carrier accounts are also per-mode, so one connected in test
   mode does not carry to live.
-- 🔴 **Canada Post is broken in Shippo, and Purolator isn't connected yet, so
-  live rates are still a launch blocker.** `shipping.shippo.carrier`, 13 hits, last seen
+- ✅ **RESOLVED 2026-08-27 — Canada Post quotes AND buys.** The owner shipped a
+  real order end to end: Canada Post Expedited Parcel, CA$18.98, tracking
+  `1028972140765275`, confirmed pre-transit in Kyle's Shippo account. So the
+  whole path works — rate, purchase, `orders.carrier` + `tracking_number`
+  written, fulfilment flipped. **Live rates are no longer a launch blocker.**
+  Purolator is still not connected (an allowlist entry alone quotes nothing);
+  that is now an extra-carrier task, not a blocker. History below kept because
+  the failure mode is worth recognising if it returns:
+- ~~🔴 Canada Post is broken in Shippo, and Purolator isn't connected yet, so
+  live rates are still a launch blocker.~~ `shipping.shippo.carrier`, 13 hits, last seen
   2026-08-09: *"There is a mismatch between the endpoints and the authorization.
   Please ensure production keys are used with production endpoints and
   development keys are used with development endpoints."* Test credentials
@@ -1705,6 +1713,33 @@ are all called with the service key; none is meant to be reachable from a browse
   asserts every `MORE_LINKS` href appears in `Footer.tsx`. Deleting a footer row
   otherwise leaves a page built, routed, in the sitemap, and unreachable by
   clicking. It also asserts the dropdown hasn't come back.
+
+## Orders table + shipment details
+- **Tracking lives in the FULFILMENT column, not Actions.** It was a fourth item
+  in a fixed 168px actions cell beside two or three buttons, so a shipped order's
+  row ran past the edge of the table and the buttons were clipped. It was also
+  the wrong column: a tracking number is not something you can do. The actions
+  cell now wraps (`flexWrap`, no `flexShrink: 0`) instead of pushing out.
+- **The expanded row has a SHIPMENT block** — carrier, full linked tracking
+  number with Copy, and what the customer paid for shipping. None of it was on
+  screen before: a fulfilled order still showed only what the customer *chose*,
+  and the tracking number was truncated to ten characters and unlinked in the
+  actions column. Everything else meant opening Shippo.
+- **`carrier` is what shipped; `shipping_method` is what was sold.** When they
+  disagree the block flags **NOT WHAT THEY PAID FOR** (`shippedDiffers()`,
+  compared on the carrier only — a different *service* from the same carrier is
+  a normal re-quote and not worth flagging). The customer's shipped email names
+  `carrier`, so a silent substitution is a support call nobody saw coming.
+- **The label PDF is not stored.** `buyLabel` returns a `labelUrl` and nothing
+  persists it, so the file exists only in the carrier account — the block says so
+  rather than leaving a gap where a download button should be. Worth adding a
+  `label_url` column if re-printing ever becomes routine.
+- **`trackingUrl()` is defined once**, in `src/lib/tracking.ts`. It used to exist
+  twice — in `account/page.tsx` (a page component imported as a utility by the
+  order-detail page) and privately inside `api/orders/route.ts` for the shipped
+  email — which is how one carrier gets added in one place and the email links to
+  a Google search while the account page links to the carrier. `tracking.test.ts`
+  asserts there is exactly one definition and that all three call sites import it.
 
 ## Admin panel: live data, selection, scheduling
 - **The open tab is in the URL hash** (`/admin#orders`), read lazily into

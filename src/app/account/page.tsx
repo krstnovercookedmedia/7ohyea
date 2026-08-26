@@ -1,4 +1,6 @@
 'use client';
+
+import { trackingUrl } from '@/lib/tracking';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -889,15 +891,6 @@ function StatusPill({ type, label }: { type: 'paid' | 'pending' | 'shipped' | 'p
   );
 }
 
-export function trackingUrl(carrier?: string, tracking?: string): string {
-  if (!tracking) return '#';
-  const t = encodeURIComponent(tracking);
-  switch ((carrier || '').toLowerCase()) {
-    case 'canada post': return `https://www.canadapost-postescanada.ca/cpotools/apps/track/personal/findByTrackNumber?trackingNumber=${t}`;
-    case 'ups':         return `https://www.ups.com/track?tracknum=${t}`;
-    case 'fedex':       return `https://www.fedex.com/apps/fedextrack/?tracknumbers=${t}`;
-    case 'purolator':   return `https://eshiponline.purolator.com/ShipOnline/Public/Track.aspx?piecePIN=${t}`;
-    case 'dhl':         return `https://www.dhl.com/ca-en/home/tracking.html?tracking-id=${t}`;
-    default:            return `https://www.google.com/search?q=${encodeURIComponent((carrier ? carrier + ' ' : '') + tracking + ' tracking')}`;
-  }
-}
+// Re-exported so `account/orders/[id]` keeps its existing import path while
+// the implementation lives in one place.
+export { trackingUrl };

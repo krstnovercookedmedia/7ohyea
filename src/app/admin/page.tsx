@@ -22,6 +22,7 @@ import ImageCropper from '@/components/ImageCropper';
 import type { ShippingDiagnosis } from '@/lib/shipping';
 import { SITE } from '@/config/site';
 import { mergeThread } from '@/lib/chatThread';
+import { trackingUrl } from '@/lib/tracking';
 import { promoState, promoWindowError, toLocalInput, fromLocalInput, PROMO_STATE_LABEL, type PromoState } from '@/lib/promoWindow';
 import type { ChatMsg } from '@/lib/chatThread';
 
@@ -1667,6 +1668,74 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
             Chose <strong style={{ color: 'var(--ink-2)' }}>{o.shipping_method}</strong> at checkout
           </div>
         )}
+
+        {/* SHIPMENT — what actually went out.
+            Nothing here was on screen before: once an order was fulfilled the
+            expanded row still showed only what the customer CHOSE, so the
+            carrier that shipped, the tracking number and whether it had been
+            substituted were all only visible by opening Shippo. The tracking
+            number was in the row's actions column, truncated to ten characters
+            and unlinked.
+            `carrier` is what shipped; `shipping_method` is what was sold. The
+            gap between them is the whole point of showing both. */}
+        {o.fulfillment_status === 'fulfilled' && (o.tracking_number || o.carrier) && (
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line-2)' }}>
+            <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 8 }}>
+              Shipment
+            </div>
+            <div style={{ display: 'grid', gap: 6, fontSize: 12.5 }}>
+              {o.carrier && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ color: 'var(--ink-3)', minWidth: 74 }}>Shipped by</span>
+                  <strong style={{ color: 'var(--ink-2)' }}>{o.carrier}</strong>
+                  {/* Only when it disagrees with what was sold. A substitution is
+                      invisible otherwise, and it is the case worth catching: the
+                      customer's shipped email names this carrier, not theirs. */}
+                  {shippedDiffers(o) && (
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--warn)', background: 'var(--warn-bg)', borderRadius: 4, padding: '1px 6px' }}>
+                      NOT WHAT THEY PAID FOR
+                    </span>
+                  )}
+                </div>
+              )}
+              {o.tracking_number && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                  <span style={{ color: 'var(--ink-3)', minWidth: 74 }}>Tracking</span>
+                  {/* The full number, selectable, and linked to the carrier's own
+                      page rather than shown as dead text. */}
+                  <a
+                    href={trackingUrl(o.carrier, o.tracking_number)}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    style={{ fontFamily: 'var(--mono)', color: 'var(--forest)', wordBreak: 'break-all' }}
+                  >
+                    {o.tracking_number}
+                  </a>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: 11, padding: '3px 9px' }}
+                    onClick={() => { void navigator.clipboard?.writeText(o.tracking_number!); }}
+                  >
+                    Copy
+                  </button>
+                </div>
+              )}
+              {o.shipping != null && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ color: 'var(--ink-3)', minWidth: 74 }}>Customer paid</span>
+                  <span>${Number(o.shipping).toFixed(2)} for shipping</span>
+                </div>
+              )}
+              {/* The label PDF is not stored on the order — buyLabel returns a
+                  `labelUrl` and nothing saves it — so the file lives only in the
+                  carrier account. Say where rather than leaving a gap where a
+                  download button should be. */}
+              <div style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 2 }}>
+                The label PDF is in your Shippo account under this tracking number.
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Ship to */}
@@ -2470,8 +2539,31 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     {o.medium && o.medium !== '(none)' ? ` · ${o.medium}` : ''}
                   </span>
                   <Badge s={o.payment_status} type="payment" />
-                  <Badge s={o.fulfillment_status} type="fulfillment" />
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  {/* Tracking sits with the fulfilment STATE, not in Actions.
+                      It was a fourth item in a 148px actions column alongside
+                      two or three buttons, so on a shipped order the row ran
+                      past the edge of the table and the buttons were clipped.
+                      It is also simply the wrong column: a tracking number is
+                      not something you can do, it is what happened. */}
+                  <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3 }}>
+                    <Badge s={o.fulfillment_status} type="fulfillment" />
+                    {o.fulfillment_status === 'fulfilled' && o.tracking_number && (
+                      <a
+                        href={trackingUrl(o.carrier, o.tracking_number)}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        onClick={e => e.stopPropagation()}
+                        title={`Track ${o.tracking_number}${o.carrier ? ` with ${o.carrier}` : ''}`}
+                        style={{ fontSize: 10.5, fontFamily: 'var(--mono)', color: 'var(--forest)', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      >
+                        {o.tracking_number}
+                      </a>
+                    )}
+                  </div>
+                  {/* flexWrap, and no flexShrink:0 — the cell is a fixed width and
+                      a paid+shipped order carries two buttons that would otherwise
+                      push out of it rather than stacking. */}
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
                     {o.payment_status === 'pending' && (
                       <button className="btn btn-sm" style={{ background: 'var(--forest)', color: 'var(--paper)', fontSize: 11, padding: '6px 10px' }} onClick={() => patch(o.id, { payment_status: 'paid' })} disabled={updating === o.id}>
                         {updating === o.id ? '…' : 'Mark paid'}
@@ -2481,11 +2573,6 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '6px 10px' }} onClick={() => openFulfill(o.id)} disabled={updating === o.id}>
                         {updating === o.id ? '…' : 'Ship'}
                       </button>
-                    )}
-                    {o.fulfillment_status === 'fulfilled' && o.tracking_number && (
-                      <span style={{ fontSize: 11, color: 'var(--ink-3)', fontFamily: 'var(--mono)', padding: '6px 0' }} title={`${o.carrier}: ${o.tracking_number}`}>
-                        📦 {o.tracking_number.slice(0, 10)}{o.tracking_number.length > 10 ? '…' : ''}
-                      </span>
                     )}
                     {/* The undo for a misclicked "Mark paid" — there wasn't one,
                         so one slip left an order paid forever, and Reports counts
@@ -3209,10 +3296,25 @@ function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; 
 //
 // With minmax() throughout, track sizes depend only on this template and the
 // container width, so the two grids cannot disagree.
+/**
+ * Did the order ship by something other than what the customer bought?
+ *
+ * `shipping_method` is "Carrier · Service" as sold; `carrier` is the carrier
+ * name the label was actually bought from. Compared on the carrier alone,
+ * because that is the part a substitution changes and the part the customer's
+ * shipped email names — a different service from the same carrier is a normal
+ * outcome of re-quoting and not worth flagging.
+ */
+function shippedDiffers(o: { carrier?: string; shipping_method?: string | null }): boolean {
+  if (!o.carrier || !o.shipping_method) return false;
+  const sold = o.shipping_method.split('·')[0].trim().toLowerCase();
+  return sold !== o.carrier.trim().toLowerCase();
+}
+
 const ORDER_COLS =
   'minmax(0, 1.05fr) minmax(0, 0.85fr) minmax(0, 1.6fr)'
   + ' minmax(88px, 0.7fr) minmax(88px, 0.7fr) minmax(64px, 0.5fr) minmax(92px, 0.7fr)'
-  + ' minmax(84px, 0.7fr) minmax(0, 0.95fr) minmax(92px, 0.9fr) minmax(104px, 1fr) 148px';
+  + ' minmax(84px, 0.7fr) minmax(0, 0.95fr) minmax(92px, 0.9fr) minmax(124px, 1.05fr) 168px';
 
 // Headings were the one part of the row with no overflow handling, so a long one
 // ("ORDER AMOUNT") spilled out of its column and read as misalignment.

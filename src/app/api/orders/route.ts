@@ -15,20 +15,9 @@ import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfi
 import { reportError } from '@/lib/report';
 import { statusEffects } from '@/lib/orderStatus';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
+import { trackingUrl } from '@/lib/tracking';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
-function trackingUrl(carrier?: string, tracking?: string): string {
-  if (!tracking) return '#';
-  const t = encodeURIComponent(tracking);
-  switch ((carrier || '').toLowerCase()) {
-    case 'canada post': return `https://www.canadapost-postescanada.ca/cpotools/apps/track/personal/findByTrackNumber?trackingNumber=${t}`;
-    case 'ups':         return `https://www.ups.com/track?tracknum=${t}`;
-    case 'fedex':       return `https://www.fedex.com/apps/fedextrack/?tracknumbers=${t}`;
-    case 'purolator':   return `https://eshiponline.purolator.com/ShipOnline/Public/Track.aspx?piecePIN=${t}`;
-    case 'dhl':         return `https://www.dhl.com/ca-en/home/tracking.html?tracking-id=${t}`;
-    default:            return `https://www.google.com/search?q=${encodeURIComponent((carrier ? carrier + ' ' : '') + tracking + ' tracking')}`;
-  }
-}
 
 export async function POST(req: NextRequest) {
   const limited = await enforce(req, LIMITS.order);
