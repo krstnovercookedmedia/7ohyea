@@ -2267,10 +2267,18 @@ Supabase project settings, not the owner's.
   SQL editor 2026-08-14, all 12 `loyalty_*` rows verified live (earn 0.02, redeem
   0.5, review 1, signup 10, referral 20, tiers 0). Its assertions passed, so the
   1% return is real and not a partial apply.
-- ⚠️ **`2026_08_order_label_url.sql` is NOT applied yet.** Adds `orders.label_url`.
-  Until it runs, buying a label still ships the order correctly but the URL write
-  fails and reports to `error_log` under `shipping.label.url_unsaved`, and the
-  admin keeps showing the "no label saved" line.
+- **`2026_08_order_label_url.sql` was applied by the owner** on 2026-08-27, by
+  hand in the SQL editor — MCP approval wasn't available in that session, so this
+  is recorded on the owner's word rather than read back from
+  `information_schema`. The proof that matters is behavioural and arrives on its
+  own: **the next label bought shows a ⬇ Label PDF link** in the order's SHIPMENT
+  block. If it instead shows "no label saved", the column isn't there — check
+  `error_log` for scope `shipping.label.url_unsaved`, which is where the failed
+  write reports. Confirm directly when the MCP is up:
+  ```sql
+  select column_name from information_schema.columns
+  where table_schema='public' and table_name='orders' and column_name='label_url';
+  ```
 - **`2026_08_discount_schedule.sql` was applied by the owner** on 2026-08-26,
   by hand in the SQL editor — the Supabase MCP was offline that session, so this
   is recorded on the owner's word rather than verified against
