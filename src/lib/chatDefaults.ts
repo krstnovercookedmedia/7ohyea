@@ -24,20 +24,26 @@ export const DEFAULT_CANNED: ChatCanned[] = [
   { label: 'Who can order', text: 'Products are sold for laboratory and research use only, not for human or animal consumption. You confirm the material is legal to possess where you are and that you are of legal age in your province.' },
 ];
 
-// Tolerant parse of a JSON array stored in site_content; falls back on error.
+// Tolerant parse of a JSON array stored in site_content.
+//
+// "Unset" and "deliberately empty" are different answers, and these used to give
+// the same one. An admin who removed every FAQ and saved got `[]` stored, and
+// `[]` fell back to the six defaults — so the rows came back on the next load
+// and there was no way to turn the FAQ list off at all. A stored empty array is
+// now honoured; only a missing key or unparseable JSON falls back.
 export function parseFaqs(raw?: string): ChatFaq[] {
-  if (!raw) return DEFAULT_FAQS;
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_FAQS;
   try {
     const v = JSON.parse(raw);
-    if (Array.isArray(v) && v.length) return v.filter(x => x && x.q && x.a);
+    if (Array.isArray(v)) return v.filter(x => x && x.q && x.a);
   } catch {}
   return DEFAULT_FAQS;
 }
 export function parseCanned(raw?: string): ChatCanned[] {
-  if (!raw) return DEFAULT_CANNED;
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_CANNED;
   try {
     const v = JSON.parse(raw);
-    if (Array.isArray(v) && v.length) return v.filter(x => x && x.label && x.text);
+    if (Array.isArray(v)) return v.filter(x => x && x.label && x.text);
   } catch {}
   return DEFAULT_CANNED;
 }

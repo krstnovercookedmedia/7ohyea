@@ -574,18 +574,22 @@ const EDIT_INP = { width: '100%', padding: '9px 12px', fontSize: 13, border: '1p
 
 function Collapsible({ title, subtitle, badge, defaultOpen, children }: { title: string; subtitle?: string; badge?: number; defaultOpen?: boolean; children: React.ReactNode }) {
   const [o, setO] = useState(!!defaultOpen);
+  // aria-expanded/aria-controls: the header is a real <button> that shows and
+  // hides a region, and without them a screen reader announces the title with
+  // no indication that it toggles anything, or whether it is currently open.
+  const panelId = useId();
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 12, overflow: 'hidden', background: 'var(--card)' }}>
-      <button onClick={() => setO(v => !v)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '13px 15px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+      <button onClick={() => setO(v => !v)} aria-expanded={o} aria-controls={panelId} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '13px 15px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
         <span>
           <span style={{ fontWeight: 600, fontSize: 14, display: 'block' }}>
             {title}{badge !== undefined && <span style={{ marginLeft: 7, fontSize: 11, fontWeight: 700, color: 'var(--ink-3)' }}>{badge}</span>}
           </span>
           {subtitle && <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{subtitle}</span>}
         </span>
-        <span style={{ transform: o ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: 'var(--ink-3)', fontSize: 12, flexShrink: 0 }}>▼</span>
+        <span aria-hidden="true" style={{ transform: o ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: 'var(--ink-3)', fontSize: 12, flexShrink: 0 }}>▼</span>
       </button>
-      {o && <div style={{ padding: '0 15px 15px' }}>{children}</div>}
+      {o && <div id={panelId} style={{ padding: '0 15px 15px' }}>{children}</div>}
     </div>
   );
 }
@@ -1018,32 +1022,115 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [autoSaved, setAutoSaved] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  // Saving reported nothing but success before this, in any circumstance.
+  const [saveError, setSaveError] = useState('');
+  // The settings as last loaded or last saved. Null until the load answers, so
+  // "unsaved changes" can't be claimed before there is anything to compare to.
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
 
   useEffect(() => {
     aFetch('/api/admin/content').then(r => r.json()).then(d => {
       const c = d.content || {};
-      setAutoEnabled(c['chat_autoreply_enabled'] !== '0');
-      setAutoMsg(c['chat_autoreply_message'] || DEFAULT_AUTOREPLY);
-      setOnline(c['chat_online'] === '1');
-      setExpectation(c['chat_expectation'] || 'We typically reply within a few hours.');
-      setFaqs(parseFaqs(c['chat_faqs']));
-      setCanned(parseCanned(c['chat_canned']));
+      const nextAuto = c['chat_autoreply_enabled'] !== '0';
+      const nextMsg = c['chat_autoreply_message'] || DEFAULT_AUTOREPLY;
+      const nextOnline = c['chat_online'] === '1';
+      const nextExpectation = c['chat_expectation'] || 'We typically reply within a few hours.';
+      const nextFaqs = parseFaqs(c['chat_faqs']);
+      const nextCanned = parseCanned(c['chat_canned']);
+      setAutoEnabled(nextAuto);
+      setAutoMsg(nextMsg);
+      setOnline(nextOnline);
+      setExpectation(nextExpectation);
+      setFaqs(nextFaqs);
+      setCanned(nextCanned);
+      // Built from the same values in the same order as snapshot(), so an
+      // untouched panel is never reported as modified.
+      setSavedSnapshot(JSON.stringify({
+        autoEnabled: nextAuto, autoMsg: nextMsg, online: nextOnline,
+        expectation: nextExpectation, faqs: nextFaqs, canned: nextCanned,
+      }));
     }).catch(() => setAutoMsg(DEFAULT_AUTOREPLY));
   }, []);
 
+  // What's currently in the form, as one comparable value. Used for the unsaved
+  // marker and to reset the baseline after a successful save.
+  const snapshot = () => JSON.stringify({ autoEnabled, autoMsg, online, expectation, faqs, canned });
+  const dirty = savedSnapshot !== null && snapshot() !== savedSnapshot;
+
+  // Half-filled rows. These used to be dropped silently on save — a question
+  // typed with no answer yet simply never persisted, and because the panel keeps
+  // its own state the row stayed on screen looking saved. Named and blocked
+  // instead: it takes one keystroke to fix and there is no honest way to guess.
+  const incomplete = [
+    ...faqs.map((f, i) => (f.q.trim() || f.a.trim()) && !(f.q.trim() && f.a.trim())
+      ? `FAQ ${i + 1} is missing its ${f.q.trim() ? 'answer' : 'question'}` : ''),
+    ...canned.map((c, i) => (c.label.trim() || c.text.trim()) && !(c.label.trim() && c.text.trim())
+      ? `Saved reply ${i + 1} is missing its ${c.label.trim() ? 'text' : 'label'}` : ''),
+  ].filter(Boolean) as string[];
+
   const saveAuto = async () => {
+    if (incomplete.length) { setSaveError(incomplete.join('. ') + '.'); return; }
     setAutoSaving(true);
-    try {
-      const put = (key: string, value: string) => aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key, value }) });
-      await put('chat_autoreply_enabled', autoEnabled ? '1' : '0');
-      await put('chat_autoreply_message', autoMsg.trim());
-      await put('chat_online', online ? '1' : '0');
-      await put('chat_expectation', expectation.trim());
-      await put('chat_faqs', JSON.stringify(faqs.filter(f => f.q.trim() && f.a.trim())));
-      await put('chat_canned', JSON.stringify(canned.filter(c => c.label.trim() && c.text.trim())));
-      setAutoSaved(true); setTimeout(() => setAutoSaved(false), 2000);
-    } catch {}
+    setSaveError('');
+
+    // Each PUT is checked. `aFetch` does not throw on 4xx/5xx, so the old
+    // `try { …six awaits… } catch {}` flashed "✓ Saved" whatever happened —
+    // including a 401 after the admin session expired, which is precisely when
+    // nothing saves. The route takes one key per request, so a failure partway
+    // leaves the earlier keys written: the message names which keys did not
+    // land rather than claiming the whole thing worked or failed.
+    const put = async (key: string, value: string): Promise<string | null> => {
+      try {
+        const res = await aFetch('/api/admin/content', { method: 'PUT', body: JSON.stringify({ key, value }) });
+        if (res.ok) return null;
+        return res.status === 401 ? `${key} (not permitted — sign out and back in)` : `${key} (HTTP ${res.status})`;
+      } catch {
+        return `${key} (unreachable)`;
+      }
+    };
+
+    const failures = (await Promise.all([
+      put('chat_autoreply_enabled', autoEnabled ? '1' : '0'),
+      put('chat_autoreply_message', autoMsg.trim()),
+      put('chat_online', online ? '1' : '0'),
+      put('chat_expectation', expectation.trim()),
+      put('chat_faqs', JSON.stringify(faqs.filter(f => f.q.trim() && f.a.trim()))),
+      put('chat_canned', JSON.stringify(canned.filter(c => c.label.trim() && c.text.trim()))),
+    ])).filter(Boolean) as string[];
+
+    if (failures.length) {
+      setSaveError(`Not saved: ${failures.join(', ')}. Other settings on this panel may have saved.`);
+    } else {
+      // Baseline moves only on a clean save, so the unsaved marker stays up if
+      // anything failed.
+      setSavedSnapshot(snapshot());
+      setAutoSaved(true);
+      setTimeout(() => setAutoSaved(false), 2000);
+    }
     setAutoSaving(false);
+  };
+
+  // Closing the panel with unsaved edits used to lose them without a word — the
+  // toggle just unmounted the fields. Everything here is typed by hand, and the
+  // auto-reply and the FAQ answers are paragraphs.
+  const closeSettings = () => {
+    if (showSettings && dirty && !confirm('You have unsaved changes to the chat settings. Close anyway and lose them?')) return;
+    setShowSettings(s => !s);
+    setSaveError('');
+  };
+
+  // Back to the shipped set. There was no route here at all: the defaults were
+  // reachable only by deleting every row and reloading, which relied on `[]`
+  // falling back to them — and that fallback is exactly what stopped an admin
+  // clearing the list on purpose. Now the two are separate, so both need to be
+  // possible on purpose.
+  const resetFaqs = () => {
+    if (!confirm('Replace the FAQ list with the default six? Your current questions will be discarded.')) return;
+    setFaqs(DEFAULT_FAQS.map(f => ({ ...f })));
+  };
+  const resetCanned = () => {
+    if (!confirm('Replace the saved replies with the default five? Your current replies will be discarded.')) return;
+    setCanned(DEFAULT_CANNED.map(c => ({ ...c })));
   };
 
   // FAQ + canned editors
@@ -1209,8 +1296,11 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
         <h2 style={{ fontSize: 20 }}>Messages</h2>
-        <button className="btn btn-sm btn-ghost" onClick={() => setShowSettings(s => !s)} style={{ fontSize: 13 }}>
+        <button className="btn btn-sm btn-ghost" onClick={closeSettings} style={{ fontSize: 13 }}>
           {showSettings ? 'Hide settings' : '⚙ Settings'}
+          {/* Visible from outside the panel too, so unsaved work isn't hidden
+              behind a collapsed section. */}
+          {dirty && <span style={{ color: 'var(--warn)', fontWeight: 700 }}> ·</span>}
         </button>
       </div>
 
@@ -1259,7 +1349,16 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
                     </div>
                   ))}
                 </div>
-                <button onClick={addFaq} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add question</button>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button onClick={addFaq} className="btn btn-sm btn-ghost" style={{ fontSize: 13 }}>+ Add question</button>
+                  <button onClick={resetFaqs} className="btn btn-sm btn-ghost" style={{ fontSize: 13, marginLeft: 'auto', color: 'var(--ink-3)' }}>Restore defaults</button>
+                </div>
+                {faqs.length === 0 && (
+                  <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '10px 0 0' }}>
+                    No quick questions — the chat will open straight into a message box. Saving an empty
+                    list now sticks; it used to bring the defaults back on the next load.
+                  </p>
+                )}
               </Collapsible>
 
               <Collapsible title="Saved replies" badge={canned.length} subtitle="One-click replies in a conversation">
@@ -1275,16 +1374,40 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
                     </div>
                   ))}
                 </div>
-                <button onClick={addCanned} className="btn btn-sm btn-ghost" style={{ marginTop: 10, fontSize: 13 }}>+ Add reply</button>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button onClick={addCanned} className="btn btn-sm btn-ghost" style={{ fontSize: 13 }}>+ Add reply</button>
+                  <button onClick={resetCanned} className="btn btn-sm btn-ghost" style={{ fontSize: 13, marginLeft: 'auto', color: 'var(--ink-3)' }}>Restore defaults</button>
+                </div>
+                {canned.length === 0 && (
+                  <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '10px 0 0' }}>
+                    No saved replies — the ⚡ shortcut button is hidden until there is at least one.
+                  </p>
+                )}
               </Collapsible>
             </div>
 
-          <div style={{ padding: '13px 16px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving} style={{ background: 'var(--forest)', color: '#fff' }}>
+          {/* Failures used to be swallowed whole: the save was six awaited PUTs
+              inside `try { } catch {}`, and aFetch doesn't throw on 4xx/5xx, so
+              "✓ Saved" appeared even when a 401 meant nothing was written. */}
+          {(saveError || incomplete.length > 0) && (
+            <div role="alert" style={{
+              padding: '11px 16px', borderTop: '1px solid var(--line)',
+              background: 'var(--warn-bg)', color: 'var(--warn)', fontSize: 12.5, lineHeight: 1.5,
+            }}>
+              {saveError || `${incomplete.join('. ')}.`}
+            </div>
+          )}
+
+          <div style={{ padding: '13px 16px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <button className="btn btn-sm" onClick={saveAuto} disabled={autoSaving || incomplete.length > 0} style={{ background: 'var(--forest)', color: '#fff' }}>
               {autoSaving ? 'Saving…' : 'Save all settings'}
             </button>
             {autoSaved && <span style={{ fontSize: 12.5, color: 'var(--forest)' }}>✓ Saved</span>}
-            <button className="btn btn-sm btn-ghost" onClick={() => setShowSettings(false)} style={{ marginLeft: 'auto' }}>Hide</button>
+            {/* Unsaved state has to be visible: the panel is six sections of
+                hand-typed paragraphs behind a toggle that used to discard them
+                silently. */}
+            {dirty && !autoSaved && <span style={{ fontSize: 12.5, color: 'var(--warn)' }}>Unsaved changes</span>}
+            <button className="btn btn-sm btn-ghost" onClick={closeSettings} style={{ marginLeft: 'auto' }}>Hide</button>
           </div>
         </div>
       )}
