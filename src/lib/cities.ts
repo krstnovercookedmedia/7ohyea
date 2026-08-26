@@ -23,7 +23,7 @@ export const CITIES: CityContent[] = [
     "metaDescription": "Order premium 7OH tablets with fast delivery to Toronto. Lab-tested, Canadian-owned. Same-day processing for GTA orders. Shop today.",
     "h1": "Buy 7OH Tablets in Toronto",
     "intro": "Toronto's largest selection of lab-tested 7OH tablets, shipped directly to your door. Whether you're in the downtown core, North York, Scarborough, or Etobicoke, we deliver premium 7-hydroxymitragynine tablets with same-day processing on orders placed before 2 PM PT.",
-    "body": "7OHYea is Canada's trusted source for pure 7OH tablets. Every batch is third-party lab tested for potency and purity, so you know exactly what you're getting. No fillers, no guesswork. We ship from within Canada, which means no customs delays, no seized packages, and no surprise duties. Toronto customers typically receive orders within 1-2 business days via tracked shipping. Our 30mg tablets are precisely dosed for consistency. Whether you're experienced with kratom alkaloids or exploring 7-hydroxymitragynine for the first time, our products deliver reliable results every time. Unlike overseas vendors, we're a Canadian-owned operation with local customer support. Have questions about dosing, shipping, or product selection? We're here to help, and we understand Canadian regulations. Toronto customers also enjoy shipping calculated at checkout. We process and ship Monday to Friday from our Canadian facility, with full tracking provided on every order.",
+    "body": "7OHYea is Canada's trusted source for pure 7OH tablets. Every batch is third-party lab tested for potency and purity, so you know exactly what you're getting. No fillers, no guesswork. We ship from within Canada, which means no customs delays, no seized packages, and no surprise duties. Toronto customers typically receive orders within 1-2 business days via tracked shipping. Our 30mg tablets are precisely dosed for consistency. Whether you're experienced with kratom alkaloids or exploring 7-hydroxymitragynine for the first time, our products deliver reliable results every time. Unlike overseas vendors, we're a Canadian-owned operation with local customer support. Have questions about dosing, shipping, or product selection? We're here to help, and we understand Canadian regulations. Toronto customers also get free shipping on orders over $300. We process and ship Monday to Friday from our Canadian facility, with full tracking provided on every order.",
     "faq": [
       {
         "q": "How fast is shipping to Toronto?",
@@ -79,7 +79,7 @@ export const CITIES: CityContent[] = [
     "metaDescription": "Order premium 7OH tablets in Montreal. Lab-tested, Canadian-owned, fast domestic shipping. No customs delays. Shop",
     "h1": "Buy 7OH Tablets in Montreal",
     "intro": "Montreal's trusted source for premium 7OH tablets. Fast domestic shipping across Quebec with no customs, no duties, and no delays. Whether you're in the Plateau, NDG, Laval, or the South Shore, we deliver lab-tested 7-hydroxymitragynine right to you.",
-    "body": "7OHYea proudly serves the Montreal market with the same premium, lab-tested tablets trusted by customers across Canada. Our products ship from within the country, so there's zero risk of customs seizure or international shipping complications. Each 30mg tablet is precisely dosed and third-party verified. We publish certificates of analysis because Montreal customers deserve to know exactly what they're putting in their bodies. No fillers, no mystery ingredients. Quebec orders typically arrive within 2-3 business days with full tracking. We ship Monday to Friday and offer shipping calculated at checkout anywhere in Quebec. Our website and customer support are available in English. For our francophone customers: all product information and dosing guidelines are clearly presented, and we're happy to help with any questions about your order.",
+    "body": "7OHYea proudly serves the Montreal market with the same premium, lab-tested tablets trusted by customers across Canada. Our products ship from within the country, so there's zero risk of customs seizure or international shipping complications. Each 30mg tablet is precisely dosed and third-party verified. We publish certificates of analysis because Montreal customers deserve to know exactly what they're putting in their bodies. No fillers, no mystery ingredients. Quebec orders typically arrive within 2-3 business days with full tracking. We ship Monday to Friday, with free shipping on orders over $300 anywhere in Quebec. Our website and customer support are available in English. For our francophone customers: all product information and dosing guidelines are clearly presented, and we're happy to help with any questions about your order.",
     "faq": [
       {
         "q": "How fast is shipping to Montreal?",
@@ -315,7 +315,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Do you offer student discounts?",
-        "a": "We offer competitive pricing, with shipping calculated at checkout. Check our site for current promotions."
+        "a": "We offer competitive pricing, with a flat $12 shipping rate and free shipping on orders over $300. Check our site for current promotions."
       },
       {
         "q": "How is this different from what I'd find at a head shop?",

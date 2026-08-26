@@ -8,6 +8,7 @@ import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { calcTax } from '@/lib/tax';
+import { FLAT_RATE_FALLBACK, FREE_SHIPPING_MIN, qualifiesForFreeShipping } from '@/lib/shippingRates';
 import { isCanadianPostal } from '@/lib/postal';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import DiscreetPackaging from '@/components/DiscreetPackaging';
@@ -423,10 +424,24 @@ export default function CartPage() {
 
   const subtotal = cartTotal();
   const selectedRate = liveRates.find(r => `${r.provider}:${r.id}` === selectedRateKey);
+  // Free above the threshold, and it beats a picked carrier rate too — the offer
+  // is "free shipping over $300", not "free standard shipping". Measured on the
+  // subtotal before discounts so applying a coupon can never make a shipping
+  // charge reappear. priceOrder decides this again server-side; this is only the
+  // preview, and it has to agree with it or the total moves at the last step.
+  const freeShipping = qualifiesForFreeShipping(subtotal);
   // Live carrier rate when one's been quoted and picked; otherwise the flat
   // fallback rate (unchanged behaviour whenever Shippo/ClickShip aren't
   // configured, an address isn't entered yet, or the quote comes back empty).
-  const shipping = selectedRate ? selectedRate.amount : (subtotal > 0 ? 12 : 0);
+  const shipping = freeShipping
+    ? 0
+    : (selectedRate ? selectedRate.amount : (subtotal > 0 ? FLAT_RATE_FALLBACK : 0));
+  // What's left to add to qualify. Only worth saying when they're within reach —
+  // "add $298 for free shipping" on a $2 cart isn't encouragement, it's a price
+  // tag. Half the threshold is the cut-off for being close enough to act on.
+  const toFreeShipping = subtotal > 0 && !freeShipping && subtotal >= FREE_SHIPPING_MIN / 2
+    ? FREE_SHIPPING_MIN - subtotal
+    : 0;
   const discount = promoApplied?.savings ?? 0;
   // Loyalty redemption: cap the points the shopper asked to use to their real
   // balance and to the redeemable share of the subtotal (maxRedeemPct) after the
@@ -793,7 +808,13 @@ export default function CartPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
                   </svg>
-                  <span>Ships to any Canadian address. <strong>Shipping options and tax</strong> are calculated at checkout.</span>
+                  <span>
+                    Ships to any Canadian address. <strong>Shipping options and tax</strong> are calculated at checkout.
+                    {' '}
+                    {freeShipping
+                      ? <strong style={{ color: 'var(--forest)' }}>This order ships free.</strong>
+                      : <>Free shipping on orders over ${FREE_SHIPPING_MIN}.</>}
+                  </span>
                 </div>
                 <button className="btn btn-primary continue-cta-desktop" onClick={() => setStep('checkout')}>
                   Continue to checkout →
@@ -877,6 +898,16 @@ export default function CartPage() {
                 {liveRates.length > 0 && (
                   <div className="card" style={{ padding: 28 }}>
                     <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Shipping method</h2>
+                    {/* The choice still matters above the threshold — it decides
+                        how fast the parcel moves, and priceOrder keeps the label
+                        so the warehouse ships by it. Only the prices go, because
+                        a carrier price beside a radio while the summary says
+                        "Free" is a contradiction the customer has to resolve. */}
+                    {freeShipping && (
+                      <p style={{ fontSize: 12.5, color: 'var(--forest)', fontWeight: 600, margin: '-6px 0 14px' }}>
+                        This order qualifies for free shipping — choose any service below at no charge.
+                      </p>
+                    )}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       {liveRates.map(r => {
                         const key = `${r.provider}:${r.id}`;
@@ -896,7 +927,9 @@ export default function CartPage() {
                                 {r.days != null && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>~{r.days} business day{r.days === 1 ? '' : 's'}</div>}
                               </div>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: 14, flexShrink: 0 }}>${r.amount.toFixed(2)}</div>
+                            <div style={{ fontWeight: 700, fontSize: 14, flexShrink: 0, color: freeShipping ? 'var(--forest)' : undefined }}>
+                              {freeShipping ? 'Free' : `$${r.amount.toFixed(2)}`}
+                            </div>
                           </label>
                         );
                       })}
@@ -1169,13 +1202,30 @@ export default function CartPage() {
             {step === 'checkout' ? (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
                 <span style={{ color: 'var(--ink-3)' }}>{selectedRate ? `Shipping (${selectedRate.carrier} · ${selectedRate.service})` : 'Shipping (Canada)'}</span>
-                <span>${shipping.toFixed(2)}</span>
+                {/* "Free" in words, not "$0.00". A zero in a money column reads as
+                    "not worked out yet", which is exactly what the row below it
+                    means when it says "Calculated at checkout". */}
+                {freeShipping
+                  ? <span style={{ color: 'var(--forest)', fontWeight: 700 }}>Free</span>
+                  : <span>${shipping.toFixed(2)}</span>}
+              </div>
+            ) : freeShipping ? (
+              /* Known before the address is: it depends only on the subtotal, so
+                 there's no reason to make them reach checkout to find out. */
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
+                <span style={{ color: 'var(--ink-3)' }}>Shipping</span>
+                <span style={{ color: 'var(--forest)', fontWeight: 700 }}>Free</span>
               </div>
             ) : (
               /* Same treatment as tax: no number until we can quote a real one. */
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
                 <span style={{ color: 'var(--ink-3)' }}>Shipping</span>
                 <span style={{ color: 'var(--ink-4)' }}>Calculated at checkout</span>
+              </div>
+            )}
+            {toFreeShipping > 0 && (
+              <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 8, marginTop: -2 }}>
+                Add <strong>${toFreeShipping.toFixed(2)}</strong> for free shipping.
               </div>
             )}
             {step === 'checkout' ? (

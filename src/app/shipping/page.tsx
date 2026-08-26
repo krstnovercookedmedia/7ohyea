@@ -1,18 +1,18 @@
 import Link from 'next/link';
 import { SITE } from '@/config/site';
-import { FLAT_RATE_FALLBACK } from '@/lib/shipping';
+import { FLAT_RATE_FALLBACK, FREE_SHIPPING_MIN } from '@/lib/shippingRates';
 import type { Metadata } from 'next';
 
 // Bare title: the root layout appends ' — 7OHYEA' via its template.
 export const metadata: Metadata = {
   title: 'Shipping & Returns in Canada',
   description:
-    "Flat $12 tracked shipping across Canada, dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
+    "Flat $12 tracked shipping across Canada, free over $300, dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
   alternates: { canonical: '/shipping' },
   openGraph: {
     title: 'Shipping & Returns — 7OHYEA',
     description:
-      "Flat $12 tracked shipping across Canada, dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
+      "Flat $12 tracked shipping across Canada, free over $300, dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
     url: '/shipping',
     type: 'website',
   },
@@ -34,7 +34,7 @@ const SHIPPING_FACTS = [
   {
     t: `$${FLAT_RATE_FALLBACK} flat, Canada-wide`,
     d: 'One rate to every province and territory, with no surcharge for distance.',
-    p: 'Shown before you pay',
+    p: `Free over $${FREE_SHIPPING_MIN}`,
   },
   {
     t: 'Ships from British Columbia',
@@ -51,7 +51,7 @@ const SHIPPING_FACTS = [
 const SHIPPING_FAQS = [
   // Asked first because it was the one thing the page never answered — it said
   // "calculated at checkout" three times without naming a number anywhere.
-  { q: 'How much is shipping?', a: `Shipping is a flat $${FLAT_RATE_FALLBACK} to any Canadian address, whatever the size of your order and wherever you are. The exact amount is shown in your order summary before you pay. If more than one carrier service is ever available to your postal code, you'll see the options and their prices at checkout and can choose between them.` },
+  { q: 'How much is shipping?', a: `Shipping is a flat $${FLAT_RATE_FALLBACK} to any Canadian address, wherever you are — and free on orders of $${FREE_SHIPPING_MIN} or more before tax. The exact amount is shown in your order summary before you pay. If more than one carrier service is ever available to your postal code, you'll see the options at checkout and can choose between them; above $${FREE_SHIPPING_MIN} any of them is free.` },
   { q: 'Where do you ship from and to?', a: 'All orders are processed and shipped domestically from British Columbia, within Canada. Domestic fulfillment keeps delivery fast and avoids border fees and USD exchange.' },
   { q: 'What does the package look like?', a: 'A plain black mailer with nothing on the outside but the shipping label — no branding, no product names, and nothing indicating what is inside. The batch label and an itemized receipt are inside the package, not on it.' },
   { q: 'Will anyone be able to tell what it is?', a: 'Not from the outside. The exterior carries only the delivery address and the carrier\u2019s own barcode. Nobody handling it in transit sees a product name.' },
@@ -88,7 +88,7 @@ export default function ShippingPage() {
         <div className="wrap" style={{ padding: '48px 32px 44px' }}>
           <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--forest)' }}>Shipping &amp; returns</span>
           <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
-            Ships fast from within Canada.
+            Flat ${FLAT_RATE_FALLBACK} across Canada. Free over ${FREE_SHIPPING_MIN}.
           </h1>
           <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-3)', maxWidth: 560, marginTop: 16 }}>
             All orders are processed and shipped from British Columbia for fast, dependable domestic delivery, with no border fees, no USD exchange, and no month-long customs waits.

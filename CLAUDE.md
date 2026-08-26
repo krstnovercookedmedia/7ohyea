@@ -371,23 +371,48 @@ what the programme owed. Both halves now live in one tab.
     key. Comments are stripped first, so notes like this one don't read as the bug.
 
 ## Shipping copy vs. shipping code (IMPORTANT)
-- **What the customer is actually charged today: a flat $12, with no service
-  choice.** `FLAT_RATE_FALLBACK` in `src/lib/shipping.ts` (now exported — quote
-  it from there rather than typing "$12" into a page). Carrier options appear at
-  checkout only once `SHIPPO_API_KEY` / `CLICKSHIP_API_KEY` is set, and then they
-  are the carrier's own service names ("Canada Post · Expedited Parcel").
-- **There is NO free-shipping threshold.** The SEO content package promised "free
+- **What the customer is charged: a flat $12 with no service choice, free at
+  $300+.** Both numbers live in **`src/lib/shippingRates.ts`**
+  (`FLAT_RATE_FALLBACK`, `FREE_SHIPPING_MIN`, `qualifiesForFreeShipping`), which
+  `shipping.ts` re-exports. Carrier options appear at checkout only once
+  `SHIPPO_API_KEY` / `CLICKSHIP_API_KEY` is set, and then they are the carrier's
+  own service names ("Canada Post · Expedited Parcel").
+- **`shippingRates.ts` must stay import-free.** It's read by `cart/page.tsx` and
+  the home page, both **client** components, and `shipping.ts` carries 1100 lines
+  of Shippo/ClickShip code plus `reportError` → `createServiceClient`. Importing
+  that from the cart ships the whole carrier integration to every visitor to read
+  two constants. Same split and same reason as `uploadKey.ts` vs `upload.ts`;
+  enforced by `shippingRates.test.ts`, which also fails on any `process.env` read
+  (an env-configurable threshold can't rewrite the prose that quotes it).
+- **Free shipping is measured on the subtotal BEFORE discounts and points.** The
+  cart shows shipping live, so measuring it after would show free shipping on a
+  $310 cart and take it back the moment a coupon was applied — a charge appearing
+  *because* the customer saved money. Applied as `>=`, so a $300.00 cart
+  qualifies even though the copy says "over $300"; read strictly that's a support
+  ticket every time. It also overrides a picked carrier rate (the offer is "free
+  shipping", not "free standard shipping"), while keeping `shippingMethod` so the
+  warehouse still knows which service to ship by.
+- **Waiving the charge must also take it out of the tax base.** Verified live:
+  $300.00 subtotal in BC totals $336.00 (12% of goods only), while $297.60 pays
+  tax on its $12. Charging tax on shipping the customer was told was free is the
+  bug `checkout.test.ts` guards.
+- History worth knowing: the SEO content package promised "free
   shipping on orders over $300" in 13 places and a "2 PM EST" cutoff in 10, and
   seven city entries claimed Saturday dispatch. All three were false and all were
-  stripped. Don't paste the original copy back in.
+  stripped out. The free-shipping half was then made REAL instead, on the owner's
+  decision — so that claim is now true and is advertised again on /shipping, the
+  home page, three city pages, the cart and the chat replies. The EST cutoff and
+  the Saturday dispatch stay wrong; don't paste that copy back in.
 - `/shipping` used to advertise **Standard / Express / Local BC** as three
   pickable tiers, each "calculated at checkout", and the chat widget repeated the
   first two. None has ever existed. The page now states the flat rate, the BC
   origin and the 2:00 PM PT cutoff — facts that stay true after a carrier is
   connected.
 - Enforced by **`src/lib/shippingCopy.test.ts`**, which scans every page and
-  fails on: a free-shipping claim while `checkout.ts` has no threshold (and the
-  reverse — a threshold nothing advertises), a cutoff quoted in any zone but
+  fails on: a free-shipping claim naming a figure that isn't `FREE_SHIPPING_MIN`,
+  a claim while `checkout.ts` applies no threshold at all, the reverse (a
+  threshold no page advertises — money given away that nobody was told about), a
+  cutoff quoted in any zone but
   Pacific, a Monday-to-Saturday dispatch claim, a flat rate that isn't
   `FLAT_RATE_FALLBACK`, and a named tier with a promised transit time. It strips
   comments first, so the prose describing these bugs isn't read as the bugs. Each

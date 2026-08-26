@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { FLAT_RATE_FALLBACK } from './shipping';
+import { FLAT_RATE_FALLBACK, FREE_SHIPPING_MIN } from './shippingRates';
 import { SITE } from '../config/site';
 
 // Marketing copy makes promises; only code keeps them. This file is the join.
@@ -58,21 +58,38 @@ describe('storefront shipping copy matches the code', () => {
     expect(FILES.some(f => f.rel === 'lib/cities.ts')).toBe(true);
   });
 
-  it('promises no free-shipping threshold, because the checkout applies none', () => {
-    // priceOrder charges the quoted rate on every order regardless of size. If
-    // that ever changes — a real threshold in the pricing pipeline — this test
-    // is the thing to update, deliberately, alongside it.
-    const rule = readFileSync(path.join(SRC, 'lib', 'checkout.ts'), 'utf8');
-    const hasThreshold = /free[_ ]?ship/i.test(stripComments(rule));
-    const claims = hits(/(?:free shipping|ships? free|free on orders)[^.!?\n]{0,90}?\b(?:over|above|of|at|threshold)\s*\$\d/gi);
+  // A free-shipping claim, then the figure it names — in the phrasings the copy
+  // uses: "on orders over $300", "free on orders of $300 or more", "free over
+  // $300". The threshold word is required; without it the pattern reaches past
+  // the claim to the next dollar figure and reads "free shipping … flat $12" as
+  // a threshold of 12.
+  const CLAIM = /(?:free shipping|ships? free|free on orders|free over)[^.!?\n]{0,90}?\b(?:over|above|of|at|threshold)?\s*\$(\d[\d,]*)/gi;
 
-    if (hasThreshold) {
-      // Someone implemented it. Then the copy is allowed to say so — but it has
-      // to say so somewhere, or the feature is invisible.
-      expect(claims.length, 'a free-shipping rule exists but no page advertises it').toBeGreaterThan(0);
-    } else {
-      expect(claims, `advertises free shipping the checkout will not honour:\n${claims.join('\n')}`).toEqual([]);
+  it('advertises the free-shipping threshold the checkout actually applies', () => {
+    // Both directions matter. A claim with no rule behind it is the bug the city
+    // pages shipped with for months — thirteen pages promising free shipping
+    // over $300 while priceOrder charged $12 on every order. A rule with no
+    // claim is money given away that nobody was told about, which buys nothing.
+    const rule = stripComments(readFileSync(path.join(SRC, 'lib', 'checkout.ts'), 'utf8'));
+    const hasThreshold = /qualifiesForFreeShipping/.test(rule);
+
+    const claims: string[] = [];
+    const wrong: string[] = [];
+    for (const { rel, src } of FILES) {
+      for (const m of src.matchAll(CLAIM)) {
+        const where = `${rel}: "${m[0].trim().replace(/\s+/g, ' ')}"`;
+        claims.push(where);
+        if (Number(m[1].replace(/,/g, '')) !== FREE_SHIPPING_MIN) wrong.push(where);
+      }
     }
+
+    if (!hasThreshold) {
+      expect(claims, `advertises free shipping the checkout will not honour:\n${claims.join('\n')}`).toEqual([]);
+      return;
+    }
+
+    expect(claims.length, 'a free-shipping rule exists but no page advertises it').toBeGreaterThan(0);
+    expect(wrong, `advertises a threshold that isn't FREE_SHIPPING_MIN:\n${wrong.join('\n')}`).toEqual([]);
   });
 
   it('quotes the dispatch cutoff in Pacific time', () => {

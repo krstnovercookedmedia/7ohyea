@@ -1,4 +1,5 @@
 import { reportError } from './report';
+import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
@@ -997,7 +998,14 @@ export async function buyLabel(
  * "$12" into a page that then goes stale. `shippingCopy.test.ts` fails if any
  * page names a flat rate that isn't this number.
  */
-export const FLAT_RATE_FALLBACK = 12;
+// The prices themselves live in `shippingRates.ts`, which has no imports, so the
+// client-side cart can read them without pulling this whole module (and
+// reportError, and createServiceClient) into the browser bundle. Re-exported
+// here so server code keeps importing shipping prices from the shipping module.
+// Imported, not just re-exported: validateShipping below uses FLAT_RATE_FALLBACK
+// directly, and `export … from` alone would leave it undefined in this scope.
+export { FREE_SHIPPING_MIN, qualifiesForFreeShipping } from './shippingRates';
+export { FLAT_RATE_FALLBACK };
 
 function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([p, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);

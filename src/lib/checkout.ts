@@ -4,7 +4,7 @@ import type { Product } from './products';
 import { validateDiscount } from './coupons';
 import { resolveUserId, quoteRedemption } from './loyalty';
 import { calcTax } from './tax';
-import { validateShipping } from './shipping';
+import { validateShipping, qualifiesForFreeShipping } from './shipping';
 import type { OrderLine } from './stock';
 
 // The checkout pricing pipeline, lifted out of the /api/orders route.
@@ -17,7 +17,8 @@ import type { OrderLine } from './stock';
 //
 // The ordering here is deliberate and load-bearing:
 //   subtotal (from the real catalogue, never the client)
-//   → shipping (re-quoted, client's number only accepted if it matches a rate)
+//   → shipping (re-quoted, client's number only accepted if it matches a rate,
+//               then waived entirely at or above FREE_SHIPPING_MIN)
 //   → discount (re-validated against the DB)
 //   → points  (capped to the real balance and the remaining subtotal)
 //   → tax     (computed last, on the discounted goods plus shipping)
@@ -98,12 +99,25 @@ export async function priceOrder(
   // time. The client's choice is passed in only to disambiguate equally-priced
   // services; the amount is still re-quoted server-side and the returned label
   // comes from the matched rate, never from the client.
-  const { amount: shipping, label: shippingMethod } = await validateShipping(
+  const { amount: quotedShipping, label: shippingMethod } = await validateShipping(
     Number(input.shipping) || 0,
     typeof input.shipping_method === 'string' ? input.shipping_method : undefined,
     input.address ?? {},
     itemCount,
   );
+
+  // Free above the threshold. Applied here, after the quote, rather than inside
+  // validateShipping: that function answers "is the number the browser sent a
+  // real rate", and it treats 0 as a tampered claim and returns the flat rate by
+  // design — so a client can't get free shipping by asking for it. This is the
+  // server deciding, from the subtotal it computed off its own catalogue.
+  //
+  // `shippingMethod` is kept either way. Above the threshold the customer still
+  // chose a service and the warehouse still has to ship by it; losing the label
+  // because the postage was free would leave the admin guessing at ship time,
+  // which is the bug that put it in the quote in the first place.
+  const freeShipping = qualifiesForFreeShipping(subtotal);
+  const shipping = freeShipping ? 0 : quotedShipping;
 
   const discountResult = input.discount_code
     ? await validateDiscount(sb, input.discount_code, subtotal, input.token)
