@@ -21,13 +21,13 @@ const ALLOWED = new Set([
   '#c0392b',
   // Tablet colours sampled from the actual product photographs (ProductCard).
   '#e88888', '#e8918a',
-  // Sampled off public/photos/newsletter.webp, which is supplied with a red wash
+  // Sampled off public/photos/newsletter-bc.webp, which is supplied with a red wash
   // already baked into its left quarter. Unlike every other entry here this is
   // NOT used as a colour anywhere — it appears once, in a comment in page.tsx,
   // recording why that panel's overlay stops at 14% instead of 62%. Kept as a
   // number rather than prose because the whole point is that it is close to
   // --forest without being it, and a reader has to be able to check that.
-  '#ed4e45',
+  '#ec4e45',
 ]);
 
 /** Same rule for rgb()/rgba() triplets. */

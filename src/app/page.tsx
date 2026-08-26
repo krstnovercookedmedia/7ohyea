@@ -165,15 +165,19 @@ function NewsletterSignup() {
               it claimed 0px up to 900px while .hide-mobile only hid the column
               below 768px, so between those two widths the photo was on screen and
               the browser had been told to fetch the smallest file there was. */}
-          <Image src="/photos/newsletter.webp" alt="" fill sizes="(max-width: 768px) 100vw, 42vw"
+          <Image src="/photos/newsletter-bc.webp" alt="" fill sizes="(max-width: 768px) 100vw, 42vw"
             style={{ objectFit: 'cover' }} />
           {/* Ties the photo to the red panel so the join reads as one card — but
               only just at the seam. This photo ALREADY carries a red wash baked
               into its left quarter, so a wide gradient would paint red over red
               and turn that side muddy. What the CSS still has to do is fix the
-              colour: the baked-in red is #ed4e45 and the panel is var(--forest)
+              colour: the baked-in red is ~#ec4e45 and the panel is var(--forest)
               #df413f, close enough to look like a mistake rather than a gradient
               if they butt up unblended.
+              The photo was swapped for the BC lake/pouch shot, which is supplied
+              with the same wash at the same width — so the 14% stop and the
+              mobile object-position: 78% both still hold. Check both if it is
+              ever replaced with a photo that lacks the wash.
               The direction flips on mobile, where the panel sits ABOVE the photo
               rather than beside it — see .nl-scrim in globals.css. */}
           <div className="nl-scrim" aria-hidden />
