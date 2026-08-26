@@ -2212,9 +2212,30 @@ Supabase project settings, not the owner's.
   Wix) before any of this can proceed — records added at a registrar that isn't
   the DNS host do nothing at all. Don't spend time debugging Resend or the
   Namesilo panel; this is the whole problem.
-  The domain is at **Namesilo** and held by Kyle, not the owner. Full
-  step-by-step, including the Namesilo hostname trap that silently breaks
-  verification, is **SETUP.md → Step 2c**. Don't re-derive it.
+  🔴 **CORRECTED 2026-08-27: `7ohyea.ca` is REGISTERED THROUGH WIX**, confirmed
+  by the owner. Earlier notes here said it was at Namesilo with the DNS merely
+  delegated to Wix — that was wrong, and it matters, because the nameserver
+  change happens **at the registrar**. There is nothing to change in a Namesilo
+  panel for `.ca`; it is all inside Kyle's Wix account.
+  Two ways out, and both are Kyle's account:
+  - **External nameservers in Wix** (Domains → the domain → Advanced →
+    nameservers). Fast, no transfer, gives full DNS control including the `send`
+    MX Resend needs. But Wix stops serving the site the moment it propagates
+    unless the records are recreated wherever the nameservers now point — so on
+    a Wix-registered domain this is effectively the launch.
+  - **Transfer the domain out.** Needs unlock + auth code, and `.ca` transfers
+    go through CIRA with registrant approval — days, not minutes. Cleaner
+    long-term. Start it early if it's the choice.
+  ⚠️ **Open question with real stakes: does the domain renew independently of
+  the Wix plan that expires 18 September?** A domain bundled free with a Wix
+  Premium plan can lapse with it. Confirm before the plan does.
+  `7ohyea.com` is the owner's, at Namesilo, with real DNS — so it can verify
+  Resend today and unblock email without touching `.ca` at all.
+  `RESEND_FROM_EMAIL` is a standalone env var and is NOT tied to the site
+  domain, so a `.com` sending identity works with a `.ca` site.
+  Full step-by-step, including the Namesilo hostname trap that silently breaks
+  verification, is **SETUP.md → Step 2c** — accurate for whichever domain ends
+  up hosting the DNS at Namesilo.
   ⚠️ Confirm the domain before doing anything: the code hardcodes `7ohyea.ca`
   in `robots.ts`, `cities/[city]/page.tsx` and `blog/[slug]/layout.tsx`, and
   uses it as the `NEXT_PUBLIC_SITE_URL` fallback. If the registered domain

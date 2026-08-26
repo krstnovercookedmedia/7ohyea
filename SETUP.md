@@ -125,7 +125,27 @@ nothing.
 
 This is also why a Namesilo sub-account looked empty of anything useful.
 
-**Move the nameservers to Namesilo first.** Two ways, and the choice is the
+🔴 **CORRECTED 2026-08-27: `7ohyea.ca` is registered THROUGH WIX**, confirmed by
+the owner. An earlier version of this section assumed it was registered at
+Namesilo with the DNS merely delegated — it isn't, and the difference decides
+which panel you work in. **The nameserver change happens at the registrar**, so
+for `.ca` that is Kyle's Wix account; there is nothing useful to do in a Namesilo
+panel for this domain. Either set external nameservers inside Wix (Domains → the
+domain → Advanced), or transfer the domain out — `.ca` transfers go through CIRA
+with registrant approval and take days, so start early if that's the route.
+
+⚠️ **Check whether the domain renews separately from the Wix plan that expires
+18 September.** A domain bundled free with a Premium plan can lapse with the
+plan.
+
+💡 **You do not have to solve `.ca` to unblock email.** `RESEND_FROM_EMAIL` is a
+standalone environment variable and is not tied to the site's domain, so Resend
+can be verified on **`7ohyea.com`** — the owner's, at Namesilo, with real DNS —
+and mail starts working today with `.ca` untouched. Customers see
+`orders@7ohyea.com`; `RESEND_REPLY_TO` still points at the real inbox. The
+records and the hostname trap below apply unchanged, just on the other domain.
+
+**Move the nameservers off Wix.** Two ways, and the choice is the
 owner's, not a technical one:
 
 - **A — move DNS now, keep the Wix site up.** Point the nameservers at Namesilo,
@@ -139,8 +159,9 @@ owner's, not a technical one:
   launch.
 
 **Check before moving anything:**
-- Is the domain registered at Namesilo, or somewhere else with DNS merely
-  delegated to Wix? The nameserver change happens at the registrar.
+- ~~Is the domain registered at Namesilo, or somewhere else?~~ **Answered
+  2026-08-27: `7ohyea.ca` is registered through Wix.** So the registrar is Wix
+  and the nameserver change is made there.
 - Is there existing email on `@7ohyea.ca`? Its apex `MX` records must be copied
   across or that mail stops. Resend's MX lives at `send`, so the two don't
   collide — but only if the existing one is carried over.
