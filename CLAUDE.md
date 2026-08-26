@@ -2217,12 +2217,18 @@ Supabase project settings, not the owner's.
   SQL editor 2026-08-14, all 12 `loyalty_*` rows verified live (earn 0.02, redeem
   0.5, review 1, signup 10, referral 20, tiers 0). Its assertions passed, so the
   1% return is real and not a partial apply.
-- ⚠️ **`2026_08_discount_schedule.sql` is NOT applied.** The Supabase MCP was
-  offline the session it was written, so the owner runs it by hand. Until then
-  the Promotions form's **Starts** field errors on save (`starts_at` does not
-  exist), and `min_order` stays missing — so the "works on orders over $X" check
-  in `coupons.ts` still silently never fires. Adds `starts_at` and `min_order`,
-  both nullable, and asserts at the end.
+- **`2026_08_discount_schedule.sql` was applied by the owner** on 2026-08-26,
+  by hand in the SQL editor — the Supabase MCP was offline that session, so this
+  is recorded on the owner's word rather than verified against
+  `information_schema`. Worth confirming next time the MCP is up:
+  ```sql
+  select column_name from information_schema.columns
+  where table_schema='public' and table_name='discount_codes'
+    and column_name in ('starts_at','min_order');
+  ```
+  Two rows expected. If it returns fewer, the Promotions **Starts** field errors
+  on save and the `min_order` check in `coupons.ts` silently never fires — which
+  is what it did for months before the column existed.
 - **All other migrations are applied, including `2026_08_blog_post_image.sql`.**
   `blog_posts.img` is present live — verified 2026-08-08 by reading
   `information_schema.columns`, not inferred from the migration folder. The note
