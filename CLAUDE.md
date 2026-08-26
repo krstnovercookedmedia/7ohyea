@@ -2171,11 +2171,12 @@ Supabase project settings, not the owner's.
   uses it as the `NEXT_PUBLIC_SITE_URL` fallback. If the registered domain
   differs, those change in the same pass or the sitemap and canonicals point at
   a domain nobody owns.
-- **Free shipping is NOT implemented, and no copy claims it is** (checked
-  2026-08-08). Checkout charges live carrier rates whatever the basket is worth.
-  If a threshold is ever wanted it goes in `priceOrder`, and the plan is to run
-  it as a switchable promo in the announcement banner rather than as standing
-  copy — it's a margin decision, not a design detail.
+- ~~Free shipping is NOT implemented~~ — **superseded 2026-08-26. Free shipping
+  over $300 IS implemented** and advertised. It lives in `priceOrder` via
+  `qualifiesForFreeShipping` (`src/lib/shippingRates.ts`), measured on the
+  pre-discount subtotal, and is standing copy rather than the switchable
+  announcement-banner promo this note originally proposed — the owner's call.
+  See "Shipping copy vs. shipping code".
   History: the claim was once made in 16 places in the code, all removed, plus
   two `site_content` rows (`chat_faqs` "Shipping cost?" and a `chat_canned`
   button literally labelled "Free shipping") that survived the code sweep and
