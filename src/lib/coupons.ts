@@ -34,6 +34,18 @@ export async function validateDiscount(
 
   if (error || !data) return { valid: false, error: "That code doesn't look right.", savings: 0 };
   if (!data.active) return { valid: false, error: "That code isn't active anymore.", savings: 0 };
+
+  // Scheduled but not started yet. Codes are created ahead of a sale — the
+  // whole point of a start date is that the row can exist, and be `active`,
+  // before it works. Without this check `starts_at` would be decoration: the
+  // admin would see "Scheduled" while the code already discounted orders.
+  //
+  // A null start means "live now", the same way a null expiry means "never
+  // ends", so every code created before this column existed keeps working.
+  if (data.starts_at && new Date(data.starts_at) > new Date()) {
+    return { valid: false, error: "That code isn't active yet.", savings: 0 };
+  }
+
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
     return { valid: false, error: 'That code has expired.', savings: 0 };
   }

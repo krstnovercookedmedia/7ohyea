@@ -22,6 +22,7 @@ import ImageCropper from '@/components/ImageCropper';
 import type { ShippingDiagnosis } from '@/lib/shipping';
 import { SITE } from '@/config/site';
 import { mergeThread } from '@/lib/chatThread';
+import { promoState, promoWindowError, toLocalInput, fromLocalInput, PROMO_STATE_LABEL, type PromoState } from '@/lib/promoWindow';
 import type { ChatMsg } from '@/lib/chatThread';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -3256,18 +3257,48 @@ function ShippingSection() {
 
 // ── Promotions Section ────────────────────────────────────────────────────
 
+/**
+ * A window edge for the table: date and time, or the open-ended word.
+ *
+ * The old cell printed only a date. That is exactly what concealed the bug it
+ * replaces — the stored value was midnight UTC, five hours off the operator's
+ * own evening, and with no time on screen there was nothing to contradict.
+ */
+function whenPromo(iso: string | null, blank: string): string {
+  if (!iso) return blank;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return blank;
+  return d.toLocaleString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * Five states need five treatments. A plain active/inactive Badge was fine for
+ * two, but it reported a scheduled code and a used-up one both as live — the
+ * status column agreed with the switch rather than with the checkout.
+ */
+const PROMO_STATE_STYLE: Record<PromoState, { background: string; color: string }> = {
+  active:      { background: 'var(--sage-tint)', color: 'var(--forest-deep)' },
+  scheduled:   { background: 'var(--warn-bg)',   color: 'var(--warn)' },
+  expired:     { background: 'var(--paper-2)',   color: 'var(--ink-3)' },
+  'used-up':   { background: 'var(--paper-2)',   color: 'var(--ink-3)' },
+  disabled:    { background: '#fce8e8',          color: '#c0392b' },
+};
+
 interface DiscountCode {
   id: string; code: string; type: 'percent' | 'fixed'; value: number;
-  active: boolean; max_uses: number | null; uses_count: number; expires_at: string | null; created_at: string;
+  active: boolean; max_uses: number | null; uses_count: number; created_at: string;
+  // Both ends of the live window. NULL starts_at = live now, NULL expires_at =
+  // never ends, so every code that predates the schedule column is unaffected.
+  starts_at: string | null; expires_at: string | null;
   login_required?: boolean; per_account_limit?: number | null;
 }
 
-const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, expires_at: null, login_required: true, per_account_limit: 1 };
+const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1 };
 
 function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
   const [csearch, setCsearch] = useState('');
-  const [cfilter, setCfilter] = useState<'all' | 'active' | 'expired'>('all');
+  const [cfilter, setCfilter] = useState<'all' | 'active' | 'scheduled' | 'expired'>('all');
   const [csort, setCsort] = useState<'new' | 'used'>('new');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -3291,6 +3322,11 @@ function PromotionsSection() {
 
   const save = async () => {
     if (!form.code?.trim()) { setNotice('Code is required.'); return; }
+    // Caught here rather than left to the server: a window that ends before it
+    // starts is rejected as expired for its whole life while the list shows it
+    // as Scheduled, so nothing ever tells you the code is dead.
+    const windowError = promoWindowError(form.starts_at ?? null, form.expires_at ?? null);
+    if (windowError) { setNotice('Error: ' + windowError); return; }
     setSaving(true);
     const payload = {
       code: form.code.toUpperCase().trim(),
@@ -3298,6 +3334,7 @@ function PromotionsSection() {
       value: Number(form.value),
       active: form.active ?? true,
       max_uses: form.max_uses ? Number(form.max_uses) : null,
+      starts_at: form.starts_at || null,
       expires_at: form.expires_at || null,
       login_required: form.login_required !== false,
       per_account_limit: form.login_required !== false ? 1 : null,
@@ -3321,10 +3358,14 @@ function PromotionsSection() {
   };
 
   const cq = csearch.trim().toLowerCase();
+  // One rule, shared with the status badge and with validateDiscount. The
+  // expiry test used to be recomputed inline here, so the chip and the checkout
+  // could disagree — and with a start date there are four states, not two.
   const vCodes = codes.filter(c => {
-    const expired = !!(c.expires_at && new Date(c.expires_at) < new Date());
-    if (cfilter === 'active' && (!c.active || expired)) return false;
-    if (cfilter === 'expired' && !expired) return false;
+    const state = promoState(c);
+    if (cfilter === 'active' && state !== 'active') return false;
+    if (cfilter === 'scheduled' && state !== 'scheduled') return false;
+    if (cfilter === 'expired' && state !== 'expired') return false;
     if (cq && !c.code.toLowerCase().includes(cq)) return false;
     return true;
   });
@@ -3353,12 +3394,32 @@ function PromotionsSection() {
             </label>
             <Field label={form.type === 'fixed' ? 'Discount amount ($)' : 'Discount (%)'} value={String(form.value || '')} onChange={v => setF('value', v)} placeholder={form.type === 'fixed' ? '5.00' : '10'} />
             <Field label="Max uses (blank = unlimited)" value={form.max_uses ? String(form.max_uses) : ''} onChange={v => setF('max_uses', v || null)} placeholder="e.g. 100" />
+            {/* Both ends of the window, as datetime-local rather than date.
+                The old field was a bare `type="date"`, whose YYYY-MM-DD value
+                went into a timestamptz as midnight UTC — so a code set to expire
+                on 31 August actually stopped working at 5pm on the 30th here.
+                A time you can see and set is the fix; toLocalInput /
+                fromLocalInput keep the round trip in the operator's own clock. */}
             <label style={{ display: 'block' }}>
-              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Expires at (blank = never)</span>
-              <input type="date" value={form.expires_at?.split('T')[0] || ''} onChange={e => setF('expires_at', e.target.value || null)}
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Starts (blank = right away)</span>
+              <input type="datetime-local" value={toLocalInput(form.starts_at)} onChange={e => setF('starts_at', fromLocalInput(e.target.value))}
+                style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }} />
+            </label>
+            <label style={{ display: 'block' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Ends (blank = never)</span>
+              <input type="datetime-local" value={toLocalInput(form.expires_at)} onChange={e => setF('expires_at', fromLocalInput(e.target.value))}
                 style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }} />
             </label>
           </div>
+          <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '10px 0 0' }}>
+            Times are your own local time, to the minute. A code with a start date can be created now and
+            will not work until then, so the sale can be set up in advance.
+            {promoWindowError(form.starts_at ?? null, form.expires_at ?? null) && (
+              <strong style={{ color: 'var(--warn)', display: 'block', marginTop: 4 }}>
+                {promoWindowError(form.starts_at ?? null, form.expires_at ?? null)}
+              </strong>
+            )}
+          </p>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, cursor: 'pointer', fontSize: 13.5 }}>
             <input type="checkbox" checked={form.login_required !== false} onChange={e => setF('login_required', e.target.checked)} style={{ marginTop: 3 }} />
             <span><strong>One-time use per account</strong> — customer must be signed in; blocks reuse even if they change their name or tweak their email.</span>
@@ -3379,27 +3440,41 @@ function PromotionsSection() {
         <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
           <input value={csearch} onChange={e => setCsearch(e.target.value)} placeholder="Search code…" style={FBAR_INPUT} />
           <select value={csort} onChange={e => setCsort(e.target.value as typeof csort)} style={FBAR_SELECT}><option value="new">Newest</option><option value="used">Most used</option></select>
-          {(['all', 'active', 'expired'] as const).map(f => (
-            <button key={f} onClick={() => setCfilter(f)} style={fbarChip(cfilter === f)}>{f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Expired'}</button>
-          ))}
+          {(['all', 'active', 'scheduled', 'expired'] as const).map(f => {
+            // Scheduled only appears once something is scheduled — a chip that
+            // can only ever filter to nothing is noise.
+            if (f === 'scheduled' && !codes.some(c => promoState(c) === 'scheduled')) return null;
+            return (
+              <button key={f} onClick={() => setCfilter(f)} style={fbarChip(cfilter === f)}>
+                {f === 'all' ? 'All' : f === 'active' ? 'Active' : f === 'scheduled' ? 'Scheduled' : 'Expired'}
+              </button>
+            );
+          })}
         </div>
       )}
       {vCodes.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
           <div style={{ minWidth: 700 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
-              <span>Code</span><span>Type</span><span>Value</span><span>Uses</span><span>Expires</span><span>Status</span><span>Actions</span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 1fr 0.9fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+              <span>Code</span><span>Type</span><span>Value</span><span>Uses</span><span>Starts</span><span>Ends</span><span>Status</span><span>Actions</span>
             </div>
             {[...vCodes].sort((a, b) => csort === 'used' ? b.uses_count - a.uses_count : +new Date(b.created_at) - +new Date(a.created_at)).map((c, i) => (
-              <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 0.8fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+              <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 1fr 0.9fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                 <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest-deep)' }}>{c.code}</span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
                 <span style={{ fontWeight: 600 }}>{c.type === 'percent' ? `${c.value}%` : `$${Number(c.value).toFixed(2)}`}</span>
                 <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''}</span>
-                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>
-                  {c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Never'}
-                </span>
-                <Badge s={c.active ? 'paid' : 'cancelled'} type="payment" />
+                {/* Date AND time, because the window is enforced to the
+                    minute — showing a bare date is what hid the old midnight-UTC
+                    bug, where "expires Aug 31" died at 5pm on the 30th. */}
+                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{whenPromo(c.starts_at, 'Right away')}</span>
+                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{whenPromo(c.expires_at, 'Never')}</span>
+                <span style={{
+                  fontSize: 11, fontWeight: 700, fontFamily: 'var(--mono)',
+                  letterSpacing: '.03em', textTransform: 'uppercase',
+                  padding: '3px 8px', borderRadius: 4, justifySelf: 'start',
+                  ...PROMO_STATE_STYLE[promoState(c)],
+                }}>{PROMO_STATE_LABEL[promoState(c)]}</span>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '5px 9px' }} onClick={() => toggle(c)}>
                     {c.active ? 'Disable' : 'Enable'}
