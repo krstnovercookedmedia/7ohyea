@@ -34,6 +34,10 @@ interface Order {
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   fulfillment_status: 'unfulfilled' | 'fulfilled' | 'cancelled';
   tracking_number?: string; carrier?: string;
+  /** The carrier's label PDF, saved when the label is bought. NULL on orders
+   *  shipped before 2026_08_order_label_url.sql, and on ones marked shipped by
+   *  hand — there is no label to print in either case. */
+  label_url?: string | null;
   /** What the customer chose at checkout. `carrier` is what actually shipped —
    *  the gap between the two is how a substitution becomes visible. */
   shipping_method?: string | null;
@@ -49,12 +53,17 @@ interface Order {
 
 interface DbProduct {
   id: string; name: string; sub: string; cat: string; strength: string; tone: string;
-  price: number; cost?: number; compare_at?: number; count: string; mg: string; purity: string; form: string;
-  rating: number; reviews: number; badge?: string; blurb: string; use_note: string;
+  // `| null`, not just optional. Clearing one of these has to SEND null:
+  // JSON.stringify drops undefined keys entirely, so a PATCH built from an
+  // object with `badge: undefined` carries no `badge` at all and Postgres
+  // leaves the old value in place. That is why blanking these fields silently
+  // did nothing — see the onChange handlers below.
+  price: number; cost?: number | null; compare_at?: number | null; count: string; mg: string; purity: string; form: string;
+  rating: number; reviews: number; badge?: string | null; blurb: string; use_note: string;
   serving: string; img?: string; gallery?: string[] | null;
   pack_prices?: Record<string, number> | null;
   pack_compare_at?: Record<string, number> | null;
-  active: boolean; sort_order: number; stock?: number;
+  active: boolean; sort_order: number; stock?: number | null;
 }
 
 interface DbPost {
@@ -1726,13 +1735,31 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
                   <span>${Number(o.shipping).toFixed(2)} for shipping</span>
                 </div>
               )}
-              {/* The label PDF is not stored on the order — buyLabel returns a
-                  `labelUrl` and nothing saves it — so the file lives only in the
-                  carrier account. Say where rather than leaving a gap where a
-                  download button should be. */}
-              <div style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 2 }}>
-                The label PDF is in your Shippo account under this tracking number.
-              </div>
+              {/* The label itself. Saved on purchase since
+                  2026_08_order_label_url.sql; before that the URL was returned by
+                  buyLabel and thrown away, so re-printing meant signing in to the
+                  carrier account — which is Kyle's, not the owner's — and finding
+                  the shipment by tracking number. Older orders have no URL to
+                  offer, so they still get told where the file is rather than a
+                  dead button. */}
+              {o.label_url ? (
+                <div style={{ marginTop: 4 }}>
+                  <a
+                    href={o.label_url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: 11.5, padding: '4px 12px', textDecoration: 'none' }}
+                  >
+                    ⬇ Label PDF
+                  </a>
+                </div>
+              ) : (
+                <div style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 2 }}>
+                  No label saved for this order — if one was bought, the PDF is in
+                  your Shippo account under this tracking number.
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -2955,12 +2982,19 @@ function ProductsSection() {
           <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength · flavored" />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
             <Field label="Price (CAD)" value={String(editing.price || '')} onChange={v => set('price', v)} placeholder="6.00" />
-            <Field label="Cost — your cost (for profit)" value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''} onChange={v => set('cost', v === '' ? undefined : Number(v))} placeholder="2.50" />
-            <Field label="Compare-at price (blank = hide)" value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || undefined)} placeholder="7.00" />
-            <Field label="Stock qty (blank = unlimited)" value={editing.stock !== undefined && editing.stock !== null ? String(editing.stock) : ''} onChange={v => set('stock', v === '' ? undefined : Number(v))} placeholder="e.g. 50" />
+            <Field label="Cost — your cost (for profit)" value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''} onChange={v => set('cost', v === '' ? null : Number(v))} placeholder="2.50" />
+            <Field label="Compare-at price (blank = hide)" value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || null)} placeholder="7.00" />
+            <Field label="Stock qty (blank = unlimited)" value={editing.stock !== undefined && editing.stock !== null ? String(editing.stock) : ''} onChange={v => set('stock', v === '' ? null : Number(v))} placeholder="e.g. 50" />
           </div>
           <div className="grid-2col-cart">
-            <Field label="Badge text (leave blank to hide)" value={editing.badge || ''} onChange={v => set('badge', v || undefined)} placeholder="On sale" />
+            {/* `|| null`, never `|| undefined`. JSON.stringify omits undefined
+                keys, so a PATCH built from `{ badge: undefined }` sends no badge
+                at all and the row keeps its old value — clearing the field
+                appeared to save and changed nothing. The same slip was on
+                cost, compare_at and stock above: a sale price could never be
+                removed, and a product with a stock count could never go back to
+                untracked. `gallery` already had it right. */}
+            <Field label="Badge text (leave blank to hide)" value={editing.badge || ''} onChange={v => set('badge', v || null)} placeholder="On sale" />
             <ImageField value={editing.img || ''} productId={editing.id} onChange={v => set('img', v)} />
           </div>
           <GalleryField

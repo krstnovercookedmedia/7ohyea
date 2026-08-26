@@ -1730,10 +1730,24 @@ are all called with the service key; none is meant to be reachable from a browse
   compared on the carrier only — a different *service* from the same carrier is
   a normal re-quote and not worth flagging). The customer's shipped email names
   `carrier`, so a silent substitution is a support call nobody saw coming.
-- **The label PDF is not stored.** `buyLabel` returns a `labelUrl` and nothing
-  persists it, so the file exists only in the carrier account — the block says so
-  rather than leaving a gap where a download button should be. Worth adding a
-  `label_url` column if re-printing ever becomes routine.
+- **The label PDF is stored** in `orders.label_url`
+  (`2026_08_order_label_url.sql`), written by the buy route as its own statement
+  — folding it into the fulfilment write would mean Postgres rejecting the whole
+  update over one unknown column, i.e. a bought label leaving the order
+  unfulfilled. The SHIPMENT block shows a **⬇ Label PDF** link when there is one.
+  Orders shipped before the column existed have no URL to offer and cannot be
+  backfilled, so they still get the "it's in Shippo" line — that is the honest
+  state, not a gap.
+- ⚠️ **Optional admin fields must clear to `null`, never `undefined`.** Reported
+  as "Badge text does not allow blank": the handler was
+  `set('badge', v || undefined)`, and `JSON.stringify` **omits undefined keys**,
+  so emptying the box sent a PATCH with no `badge` key at all and Postgres kept
+  the old value. The editor closed as if it had saved. The same slip was on
+  `compare_at` (a sale price could never be removed), `stock` (a tracked product
+  could never go back to untracked) and `cost`. `gallery` already had it right.
+  The interface fields carry `| null` so the fix typechecks, and
+  `clearableFields.test.ts` fails on `set('<field>', … undefined)` for any of
+  them.
 - **`trackingUrl()` is defined once**, in `src/lib/tracking.ts`. It used to exist
   twice — in `account/page.tsx` (a page component imported as a utility by the
   order-detail page) and privately inside `api/orders/route.ts` for the shipped
@@ -2253,6 +2267,10 @@ Supabase project settings, not the owner's.
   SQL editor 2026-08-14, all 12 `loyalty_*` rows verified live (earn 0.02, redeem
   0.5, review 1, signup 10, referral 20, tiers 0). Its assertions passed, so the
   1% return is real and not a partial apply.
+- ⚠️ **`2026_08_order_label_url.sql` is NOT applied yet.** Adds `orders.label_url`.
+  Until it runs, buying a label still ships the order correctly but the URL write
+  fails and reports to `error_log` under `shipping.label.url_unsaved`, and the
+  admin keeps showing the "no label saved" line.
 - **`2026_08_discount_schedule.sql` was applied by the owner** on 2026-08-26,
   by hand in the SQL editor — the Supabase MCP was offline that session, so this
   is recorded on the owner's word rather than verified against

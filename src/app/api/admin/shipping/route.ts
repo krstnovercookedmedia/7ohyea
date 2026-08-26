@@ -102,6 +102,22 @@ export async function POST(req: NextRequest) {
           });
         }
       }
+
+      // The label PDF, so it can be re-printed from the admin instead of only
+      // from the carrier account. Its own statement for the same reason as
+      // label_txn above: Postgres rejects the whole update over one unknown
+      // column, so folding it into the fulfilment write would mean a bought
+      // label leaving the order unfulfilled on any project where
+      // 2026_08_order_label_url.sql hasn't been applied yet.
+      if (label.labelUrl) {
+        const { error: urlErr } = await sb.from('orders')
+          .update({ label_url: label.labelUrl }).eq('id', orderId);
+        if (urlErr) {
+          void reportError('shipping.label.url_unsaved', urlErr.message, {
+            detail: { orderId, hint: 'Apply 2026_08_order_label_url.sql' },
+          });
+        }
+      }
       return NextResponse.json({ ok: true, ...label });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not buy the label.' }, { status: 500 });
