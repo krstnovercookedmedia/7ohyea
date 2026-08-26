@@ -32,6 +32,9 @@ export default function ReviewsPage() {
   // one that grows without bound — nothing here is scoped to a product the way
   // the product page is. Same five-a-page treatment.
   const [page, setPage] = useState(1);
+  // 0 = every rating. Filter and sort are separate axes and compose.
+  const [stars, setStars] = useState(0);
+  const [sort, setSort] = useState<'newest' | 'oldest' | 'highest' | 'lowest'>('newest');
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -81,10 +84,30 @@ export default function ReviewsPage() {
   // matched nothing, so that row silently lost its product name and link.
   const name = (id: string) => catalog.find(p => p.id === id)?.name ?? null;
 
-  // Computed from the rows actually shown, so the number on screen and the
-  // reviews under it can never disagree.
+  // The headline average and count stay OVERALL, deliberately. Recomputing them
+  // from the filtered list would make the store's rating appear to change when a
+  // reader taps "1 star" — a trust signal that moves with a filter is worse than
+  // no filter at all. The filtered number is shown beside the controls instead.
   const count = rows?.length ?? 0;
   const avg = count ? Math.round((rows!.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10 : 0;
+
+  // How many reviews sit at each star, for the chip labels. A rating nobody has
+  // given gets no chip — an always-present "2 ★ (0)" is a control that does
+  // nothing but produce an empty list.
+  const perStar = (n: number) => (rows ?? []).filter(r => Math.round(r.rating) === n).length;
+
+  const visible = (() => {
+    const list = (rows ?? []).filter(r => stars === 0 || Math.round(r.rating) === stars);
+    const time = (r: Row) => new Date(r.created_at).getTime();
+    if (sort === 'oldest')  return [...list].sort((a, b) => time(a) - time(b));
+    if (sort === 'highest') return [...list].sort((a, b) => b.rating - a.rating || time(b) - time(a));
+    if (sort === 'lowest')  return [...list].sort((a, b) => a.rating - b.rating || time(b) - time(a));
+    return [...list].sort((a, b) => time(b) - time(a));
+  })();
+
+  // Without this you can be on page 3 of a 12-review list, tap "5 star", and
+  // land on page 3 of a 4-review list — an empty page with no explanation.
+  useEffect(() => { setPage(1); }, [stars, sort]);
 
   return (
     <main style={{ maxWidth: 820, margin: '0 auto', padding: '72px 24px 96px' }}>
@@ -124,9 +147,57 @@ export default function ReviewsPage() {
 
           {rewardNote}
 
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap', marginBottom: 20 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className={'chip' + (stars === 0 ? ' active' : '')} onClick={() => setStars(0)} aria-pressed={stars === 0}>
+                All ratings
+              </button>
+              {[5, 4, 3, 2, 1].filter(n => perStar(n) > 0).map(n => (
+                <button
+                  key={n}
+                  className={'chip' + (stars === n ? ' active' : '')}
+                  onClick={() => setStars(n)}
+                  aria-pressed={stars === n}
+                  aria-label={`Show only ${n} star reviews`}
+                >
+                  {n} ★ ({perStar(n)})
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
+                {visible.length} shown
+              </span>
+              <label htmlFor="review-sort" className="sr-only">Sort reviews</label>
+              <select
+                id="review-sort"
+                value={sort}
+                onChange={e => setSort(e.target.value as typeof sort)}
+                style={{
+                  fontFamily: 'var(--sans)', fontSize: 14, padding: '9px 14px', borderRadius: 99,
+                  border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--ink)', cursor: 'pointer',
+                }}
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="highest">Highest rated</option>
+                <option value="lowest">Lowest rated</option>
+              </select>
+            </div>
+          </div>
+
+          {visible.length === 0 && (
+            <p style={{ fontSize: 15, color: 'var(--ink-3)', padding: '28px 0' }}>
+              No {stars}-star reviews yet.{' '}
+              <button onClick={() => setStars(0)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--forest)', fontWeight: 600, cursor: 'pointer', font: 'inherit' }}>
+                Show all ratings
+              </button>
+            </p>
+          )}
+
           {/* scrollMarginTop clears the sticky header on a page change. */}
           <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 14, scrollMarginTop: 76 }}>
-            {rows.slice(...pageSlice(page, count)).map(r => (
+            {visible.slice(...pageSlice(page, visible.length)).map(r => (
               <article key={r.id} className="card" style={{ padding: '18px 20px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -165,7 +236,7 @@ export default function ReviewsPage() {
               </article>
             ))}
 
-            <ReviewPager page={page} total={count} onChange={setPage} scrollTo={listRef} />
+            <ReviewPager page={page} total={visible.length} onChange={setPage} scrollTo={listRef} />
           </div>
         </>
       )}

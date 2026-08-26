@@ -504,17 +504,19 @@ export default function ProductPage() {
                   </div>
                   {qty >= MAX_QTY && <p style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4, textAlign: 'center' }}>Max {MAX_QTY} per order</p>}
                 </div>
+                {/* Beside the quantity rather than after Add to cart. It is a
+                    small secondary control, and sitting between the two it read
+                    as a third call to action; next to the stepper it groups with
+                    the other small control instead. Rendered for out-of-stock
+                    products too — saving is the only useful thing left on the
+                    page when there is nothing to buy. */}
+                <FavoriteButton id={p.id} name={p.name} variant="row" />
                 {/* minWidth 0 because a flex item defaults to min-width:auto, so
                     the label's intrinsic width would otherwise push the row wider
                     than the card instead of the button taking what's left. */}
                 <button className="btn btn-primary btn-block" style={{ flex: 1, minWidth: 0, opacity: inStock ? 1 : 0.6 }} onClick={handleAdd} disabled={!inStock}>
                   {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add to cart · $${(unitTotal * qty).toFixed(2)}`}
                 </button>
-                {/* Sits in the row rather than under the CTAs, where it read as a
-                    third, competing call to action. Rendered for out-of-stock
-                    products too — saving is the only useful thing left on the
-                    page when there's nothing to buy. */}
-                <FavoriteButton id={p.id} name={p.name} variant="row" />
               </div>
               {inStock && (
                 <button className="btn btn-dark btn-block" style={{ marginTop: 10 }} onClick={handleBuyNow}>
