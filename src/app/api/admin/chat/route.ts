@@ -45,15 +45,23 @@ export async function POST(req: NextRequest) {
   if (!conversationId || !text) return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
 
   const sb = createServiceClient();
-  const { error } = await sb.from('chat_messages')
-    .insert({ conversation_id: conversationId, sender: 'admin', body: text });
+  // .select().single() so the reply comes back with its real id and server
+  // timestamp. Without it the panel had nothing authoritative to show: it
+  // appended a placeholder keyed `tmp-<Date.now()>`, then refetched the whole
+  // thread to find out what had actually been stored — and if that refetch
+  // raced a poll holding a pre-send snapshot, the reply disappeared off screen
+  // until the page was reloaded.
+  const { data: message, error } = await sb.from('chat_messages')
+    .insert({ conversation_id: conversationId, sender: 'admin', body: text })
+    .select('id, sender, body, created_at')
+    .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const now = new Date().toISOString();
   await sb.from('chat_conversations')
     .update({ last_message_at: now, last_admin_at: now, admin_unread: 0, status: 'open' })
     .eq('id', conversationId);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, message });
 }
 
 // PATCH — open/close a conversation.

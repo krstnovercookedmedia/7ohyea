@@ -21,6 +21,8 @@ import ImageCropper from '@/components/ImageCropper';
 // which a hand-copied interface here did allow.
 import type { ShippingDiagnosis } from '@/lib/shipping';
 import { SITE } from '@/config/site';
+import { mergeThread } from '@/lib/chatThread';
+import type { ChatMsg } from '@/lib/chatThread';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -63,8 +65,18 @@ interface DbPost {
 // adminKey is the password typed by the user — sent as x-admin-key header,
 // validated server-side against process.env.ADMIN_PASSWORD. Never hardcoded.
 let _adminKey = '';
+// `cache: 'no-store'` on every admin request. These are all live operational
+// reads — order status, chat threads, unread counts — and a browser or
+// intermediary that decided to reuse a GET response would show yesterday's
+// state with no way to tell. It also has to be explicit: a bare fetch() in the
+// browser is free to serve from cache, which is why "reload the page" appeared
+// to be the only way to see a thread update.
 const aFetch = (url: string, init: RequestInit = {}) =>
-  fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'x-admin-key': _adminKey, ...(init.headers as object) } });
+  fetch(url, {
+    ...init,
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'x-admin-key': _adminKey, ...(init.headers as object) },
+  });
 
 function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
   const MAP: Record<string, { bg: string; color: string }> = {
@@ -546,7 +558,6 @@ const CARRIERS = ['Canada Post', 'UPS', 'FedEx', 'Purolator', 'DHL', 'Other'];
 
 interface ChatConvo { id: string; name?: string; email?: string; topic?: string; status: string; admin_unread: number; last_message_at: string; assigned_to?: string; }
 interface ChatConvoDetail extends ChatConvo { page?: string; context?: string; created_at?: string; }
-interface ChatMsg { id: string; sender: 'visitor' | 'admin' | 'auto'; body: string; created_at: string; }
 
 const TEAM = ['Kristine', 'Andrew', 'Jasmin'];
 function avatarColor(s: string): string {
@@ -974,6 +985,13 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
+  // A failed reply used to be indistinguishable from a sent one. This says so.
+  const [sendError, setSendError] = useState('');
+  // Mirrors `sel` for the async callbacks. `loadThread` runs from a 3-second
+  // interval and from send(); by the time a response lands the operator may
+  // have clicked a different conversation, and the closure's `sel` is whatever
+  // it was when the request went out.
+  const selRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   // Distinguishes "no conversations" from "could not load conversations".
   const [listError, setListError] = useState('');
@@ -1061,7 +1079,12 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   const loadThread = async (id: string) => {
     try {
       const d = await aFetch(`/api/admin/chat?c=${encodeURIComponent(id)}`).then(r => r.json());
-      if (Array.isArray(d.messages)) setMsgs(d.messages);
+      // Merged, not assigned — see mergeThread. Also guarded on `id` still
+      // being the open conversation: a response for a thread you have since
+      // clicked away from would otherwise paint into the new one.
+      if (Array.isArray(d.messages)) {
+        setMsgs(prev => (id === selRef.current ? mergeThread(prev, d.messages) : prev));
+      }
       if (d.conversation) setCurConv(d.conversation);
       setCurOrders(Array.isArray(d.orders) ? d.orders : []);
     } catch {}
@@ -1069,7 +1092,13 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
 
   useEffect(() => { loadList(); const t = setInterval(loadList, 8000); return () => clearInterval(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    selRef.current = sel;
     if (!sel) return;
+    // A new conversation starts with an empty thread rather than inheriting the
+    // last one's: mergeThread unions by id, so without this the previous
+    // conversation's messages would sit above the new one's until they aged out.
+    setMsgs([]);
+    setSendError('');
     loadThread(sel);
     loadList(); // clears the unread badge for this convo
     const t = setInterval(() => loadThread(sel), 3000);
@@ -1077,16 +1106,60 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
   }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { thread.current?.scrollTo({ top: 1e9 }); }, [msgs]);
 
+  // Sending a reply. Three things went wrong here before, and all three read to
+  // the operator as "sent messages don't show up until I reload":
+  //
+  //  1. `await aFetch(...)` was the whole error handling. fetch does not throw
+  //     on 401/400/500, so a rejected send ran the success path — the draft was
+  //     already cleared, the refetch wiped the placeholder, and a message that
+  //     never reached the database looked identical to one that did.
+  //  2. The refetch replaced the thread wholesale, so the 3-second poll could
+  //     land a pre-send snapshot afterwards and erase the reply.
+  //  3. The POST returned only `{ok:true}`, so there was no real row to show and
+  //     a refetch was the only way to learn what had been stored.
+  //
+  // Now: the placeholder is swapped for the row the server returns, so nothing
+  // depends on a refetch at all; and a failure says so and gives the text back.
   const send = async () => {
     const text = reply.trim();
     if (!text || !sel || sending) return;
+    const tmpId = 'tmp-' + Date.now();
     setSending(true);
-    setMsgs(prev => [...prev, { id: 'tmp-' + Date.now(), sender: 'admin', body: text, created_at: new Date().toISOString() }]);
+    setSendError('');
+    setMsgs(prev => [...prev, { id: tmpId, sender: 'admin', body: text, created_at: new Date().toISOString() }]);
     setReply('');
+
+    const failed = (why: string) => {
+      // Take the placeholder back off screen and hand the typing back, so the
+      // reply can be retried without retyping it.
+      setMsgs(prev => prev.filter(m => m.id !== tmpId));
+      setReply(r => r || text);
+      setSendError(why);
+    };
+
     try {
-      await aFetch('/api/admin/chat', { method: 'POST', body: JSON.stringify({ conversationId: sel, body: text }) });
-      loadThread(sel);
-    } catch {}
+      const res = await aFetch('/api/admin/chat', {
+        method: 'POST',
+        body: JSON.stringify({ conversationId: sel, body: text }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        failed(res.status === 401
+          ? 'Your session has expired, or this account no longer has the Messages permission. Sign out and back in.'
+          : (typeof d.error === 'string' ? d.error : `That didn't send (HTTP ${res.status}).`));
+      } else if (d.message?.id) {
+        // The confirmed row replaces the placeholder in one update — no refetch,
+        // so there is no window for a poll to race.
+        setMsgs(prev => mergeThread(prev.filter(m => m.id !== tmpId), [d.message]));
+        loadList();   // move the conversation up the list and clear its badge
+      } else {
+        // 200 with no row: shouldn't happen, but fall back to asking the server
+        // rather than leaving a placeholder that may never be confirmed.
+        loadThread(sel);
+      }
+    } catch {
+      failed("That didn't send — the server could not be reached. Your message is still in the box.");
+    }
     setSending(false);
   };
 
@@ -1365,11 +1438,25 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
                   </div>
                 )}
               </div>
+              {/* role="alert" so it's announced, not just drawn. A reply that
+                  didn't send is the one thing here worth interrupting for: the
+                  customer is waiting on it. */}
+              {sendError && (
+                <div role="alert" style={{
+                  borderTop: '1px solid var(--line)', padding: '10px 12px',
+                  background: 'var(--warn-bg)', color: 'var(--warn)',
+                  fontSize: 12.5, lineHeight: 1.5,
+                }}>
+                  {sendError}
+                </div>
+              )}
               <div style={{ borderTop: '1px solid var(--line)', padding: 12, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                <textarea value={reply} onChange={e => setReply(e.target.value)} rows={1} placeholder="Type a reply…"
+                <textarea value={reply} onChange={e => { setReply(e.target.value); if (sendError) setSendError(''); }} rows={1} placeholder="Type a reply…"
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
                   style={{ flex: 1, resize: 'none', maxHeight: 110, padding: '10px 12px', fontSize: 14, fontFamily: 'inherit', border: '1px solid var(--line)', borderRadius: 10, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' }} />
-                <button className="btn btn-sm" onClick={send} disabled={sending || !reply.trim()} style={{ background: 'var(--forest)', color: '#fff', flexShrink: 0 }}>Send</button>
+                <button className="btn btn-sm" onClick={send} disabled={sending || !reply.trim()} style={{ background: 'var(--forest)', color: '#fff', flexShrink: 0 }}>
+                  {sending ? 'Sending…' : 'Send'}
+                </button>
               </div>
             </>
           )}
@@ -3827,6 +3914,24 @@ function LoyaltySection() {
 
 type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping';
 
+const TABS: Tab[] = ['overview', 'orders', 'messages', 'customers', 'products', 'blog', 'emails', 'campaigns', 'promotions', 'reviews', 'reports', 'subscribers', 'loyalty', 'users', 'shipping'];
+
+/**
+ * The tab named by the current URL hash, or null.
+ *
+ * Validated against TABS rather than cast: the hash is user-editable, and an
+ * unrecognised value would leave `tab` set to a string no section renders for —
+ * a blank panel with a working sidebar, which reads as a broken page. Anything
+ * unknown falls through to the default.
+ *
+ * Guards `window` because this component is rendered on the server too.
+ */
+function tabFromHash(): Tab | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash.replace(/^#/, '');
+  return (TABS as string[]).includes(raw) ? raw as Tab : null;
+}
+
 // ── Reviews Section ────────────────────────────────────────────────────────
 
 interface AdminReview {
@@ -4437,7 +4542,18 @@ export default function AdminPage() {
   const [showPw, setShowPw] = useState(false);
   const [pwError, setPwError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
-  const [tab, setTab] = useState<Tab>('overview');
+  // The open tab lives in the URL hash (`/admin#orders`), not just in state.
+  //
+  // It used to be state alone, initialised to 'overview', so every reload threw
+  // you back to Overview — and reloading is exactly what you do while working a
+  // tab, because most sections only refetch on mount. Working through Orders
+  // meant re-selecting Orders after each refresh.
+  //
+  // The hash rather than sessionStorage: it survives a reload the same way, and
+  // it also makes a tab linkable and shareable, which storage can't. Read
+  // lazily so the first render is already the right tab — setting it in an
+  // effect would paint Overview for a frame first.
+  const [tab, setTab] = useState<Tab>(() => tabFromHash() ?? 'overview');
   const [pendingCount, setPendingCount] = useState(0);
   // The Messages badge is these two summed: unanswered live chats, and unread
   // form inquiries (wholesale / partner / contact). Kept apart rather than as
@@ -4510,7 +4626,26 @@ export default function AdminPage() {
     } catch {}
   }, []);
 
+  // Keep the hash in step with the tab, so a reload lands where you were.
+  //
+  // replaceState, not pushState: with push, leaving /admin after working through
+  // six tabs would take six presses of Back. The hashchange listener below still
+  // covers Back and Forward across whatever entries do exist, and someone
+  // editing the hash by hand.
+  useEffect(() => {
+    if (window.location.hash.replace(/^#/, '') === tab) return;
+    window.history.replaceState(null, '', `#${tab}`);
+  }, [tab]);
+
+  useEffect(() => {
+    const onHash = () => { const t = tabFromHash(); if (t) setTab(t); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
   // If the current tab isn't permitted (staff), jump to the first allowed one.
+  // This is also what catches a deep link to a tab the account can't see — the
+  // hash sets `tab` before perms have loaded, and this corrects it once they do.
   useEffect(() => {
     if (!authed || owner) return;
     if (!perms.includes(tab)) {
