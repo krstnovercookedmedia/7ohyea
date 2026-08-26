@@ -370,6 +370,35 @@ what the programme owed. Both halves now live in one tab.
     under `src/app/api/admin/` writes `site_content` without constraining which
     key. Comments are stripped first, so notes like this one don't read as the bug.
 
+## Shipping copy vs. shipping code (IMPORTANT)
+- **What the customer is actually charged today: a flat $12, with no service
+  choice.** `FLAT_RATE_FALLBACK` in `src/lib/shipping.ts` (now exported — quote
+  it from there rather than typing "$12" into a page). Carrier options appear at
+  checkout only once `SHIPPO_API_KEY` / `CLICKSHIP_API_KEY` is set, and then they
+  are the carrier's own service names ("Canada Post · Expedited Parcel").
+- **There is NO free-shipping threshold.** The SEO content package promised "free
+  shipping on orders over $300" in 13 places and a "2 PM EST" cutoff in 10, and
+  seven city entries claimed Saturday dispatch. All three were false and all were
+  stripped. Don't paste the original copy back in.
+- `/shipping` used to advertise **Standard / Express / Local BC** as three
+  pickable tiers, each "calculated at checkout", and the chat widget repeated the
+  first two. None has ever existed. The page now states the flat rate, the BC
+  origin and the 2:00 PM PT cutoff — facts that stay true after a carrier is
+  connected.
+- Enforced by **`src/lib/shippingCopy.test.ts`**, which scans every page and
+  fails on: a free-shipping claim while `checkout.ts` has no threshold (and the
+  reverse — a threshold nothing advertises), a cutoff quoted in any zone but
+  Pacific, a Monday-to-Saturday dispatch claim, a flat rate that isn't
+  `FLAT_RATE_FALLBACK`, and a named tier with a promised transit time. It strips
+  comments first, so the prose describing these bugs isn't read as the bugs. Each
+  guard was mutation-checked by pasting the exact original line back.
+  - Worth knowing: the tier check's character budget between the tier name and
+    its transit claim has to be generous. At 20 it silently passed against the
+    real `{ t: 'Express', d: 'Canada-wide · 1–2 business days' }` — the line it
+    exists to catch — because the two sat exactly 20 characters apart.
+- Cutoff lives in `SITE.shipping` (`cutoffHour` 14, `America/Vancouver`,
+  `cutoffLabel` "2:00 PM PT"). Pages should render `cutoffLabel`, not a literal.
+
 ## Shipping
 - **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
   case/spacing-insensitive; unset = all). It exists because **quoting and buying

@@ -989,7 +989,15 @@ export async function buyLabel(
   return { ...label, carrier: carrier || label.carrier };
 }
 
-const FLAT_RATE_FALLBACK = 12;
+/**
+ * What shipping costs when no live carrier rate is available — which is every
+ * order today, since neither SHIPPO_API_KEY nor CLICKSHIP_API_KEY is set.
+ *
+ * Exported so customer-facing copy can quote it from here rather than typing
+ * "$12" into a page that then goes stale. `shippingCopy.test.ts` fails if any
+ * page names a flat rate that isn't this number.
+ */
+export const FLAT_RATE_FALLBACK = 12;
 
 function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([p, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);

@@ -1,35 +1,65 @@
 import Link from 'next/link';
 import { SITE } from '@/config/site';
+import { FLAT_RATE_FALLBACK } from '@/lib/shipping';
 import type { Metadata } from 'next';
 
 // Bare title: the root layout appends ' — 7OHYEA' via its template.
 export const metadata: Metadata = {
   title: 'Shipping & Returns in Canada',
   description:
-    "Tracked shipping across Canada from British Columbia, with live carrier rates at checkout. Unopened items returnable within 30 days; damaged orders replaced.",
+    "Flat $12 tracked shipping across Canada, dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
   alternates: { canonical: '/shipping' },
   openGraph: {
     title: 'Shipping & Returns — 7OHYEA',
     description:
-      "Tracked shipping across Canada from British Columbia, with live carrier rates at checkout. Unopened items returnable within 30 days; damaged orders replaced.",
+      "Flat $12 tracked shipping across Canada, dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
     url: '/shipping',
     type: 'website',
   },
 };
 
 
-const SHIPPING_OPTIONS = [
-  { t: 'Standard', d: 'Canada-wide · 2–4 business days', p: 'Calculated at checkout' },
-  { t: 'Express', d: 'Canada-wide · 1–2 business days', p: 'Calculated at checkout' },
-  { t: 'Local: British Columbia', d: 'Often next-day within BC', p: 'Calculated at checkout' },
+// What checkout actually does, not a service menu.
+//
+// This block used to advertise three tiers — Standard 2–4 days, Express 1–2, and
+// a BC local rate — each "calculated at checkout". None of them has ever existed:
+// there is one flat rate (FLAT_RATE_FALLBACK), and a customer sees a single
+// "Shipping (Canada)" line with nothing to choose. Carrier services only appear
+// once SHIPPO_API_KEY or CLICKSHIP_API_KEY is set, and then they are the real
+// carrier's own names ("Canada Post · Expedited Parcel"), never these three.
+//
+// So the cards state facts that are true now and stay true after a carrier is
+// connected, and the flat rate is imported rather than typed.
+const SHIPPING_FACTS = [
+  {
+    t: `$${FLAT_RATE_FALLBACK} flat, Canada-wide`,
+    d: 'One rate to every province and territory, with no surcharge for distance.',
+    p: 'Shown before you pay',
+  },
+  {
+    t: 'Ships from British Columbia',
+    d: 'Domestic fulfillment, so no border fees, no USD exchange and no customs wait.',
+    p: 'Tracked on every order',
+  },
+  {
+    t: `Order by ${SITE.shipping.cutoffLabel}`,
+    d: 'Orders placed before the cutoff on a business day are dispatched the same day.',
+    p: 'Monday to Friday',
+  },
 ];
 
 const SHIPPING_FAQS = [
+  // Asked first because it was the one thing the page never answered — it said
+  // "calculated at checkout" three times without naming a number anywhere.
+  { q: 'How much is shipping?', a: `Shipping is a flat $${FLAT_RATE_FALLBACK} to any Canadian address, whatever the size of your order and wherever you are. The exact amount is shown in your order summary before you pay. If more than one carrier service is ever available to your postal code, you'll see the options and their prices at checkout and can choose between them.` },
   { q: 'Where do you ship from and to?', a: 'All orders are processed and shipped domestically from British Columbia, within Canada. Domestic fulfillment keeps delivery fast and avoids border fees and USD exchange.' },
   { q: 'What does the package look like?', a: 'A plain black mailer with nothing on the outside but the shipping label — no branding, no product names, and nothing indicating what is inside. The batch label and an itemized receipt are inside the package, not on it.' },
   { q: 'Will anyone be able to tell what it is?', a: 'Not from the outside. The exterior carries only the delivery address and the carrier\u2019s own barcode. Nobody handling it in transit sees a product name.' },
   { q: 'What will show up on my bank statement?', a: 'Card payments appear as \u201cEmber Peaks Inc.\u201d — never 7OHYEA or any product name. Interac e-Transfer shows the recipient address instead, and crypto payments appear only in your own wallet history.' },
-  { q: 'When does it ship, and how long does it take?', a: `Orders placed before ${SITE.shipping.cutoffLabel} on a business day are dispatched the same day; after that they go out the next business day. There is no dispatch on Saturday or Sunday, so weekend orders leave on Monday. Transit time depends on the service you pick at checkout — the estimate for each is shown beside it — and tracking is emailed as soon as the label is created.` },
+  // "Transit time depends on the service you pick at checkout — the estimate for
+  // each is shown beside it" was the old answer. There is nothing to pick: one
+  // flat rate, one line in the summary. Replaced with the estimate itself.
+  { q: 'When does it ship, and how long does it take?', a: `Orders placed before ${SITE.shipping.cutoffLabel} on a business day are dispatched the same day; after that they go out the next business day. There is no dispatch on Saturday or Sunday, so weekend orders leave on Monday. Most Canadian addresses then receive the parcel within 2–4 business days, and British Columbia is often faster. Those are carrier estimates rather than guarantees, they count business days only, and tracking is emailed as soon as the label is created.` },
   { q: 'What is your return policy?', a: "Because these are research materials, opened items can't be returned. Unopened items in original packaging may be returned within 30 days, less shipping. Damaged or incorrect orders are replaced. Contact us within 7 days." },
   { q: 'Who can order?', a: 'Products are sold for laboratory and research use only. By ordering you confirm the material is for research purposes, will be handled appropriately, and is legal to possess where you are.' },
 ];
@@ -68,7 +98,7 @@ export default function ShippingPage() {
 
       <section className="wrap" style={{ padding: '52px 32px 0' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-          {SHIPPING_OPTIONS.map((s, i) => (
+          {SHIPPING_FACTS.map((s, i) => (
             <div key={i} className="card" style={{ padding: 26 }}>
               <h3 style={{ fontSize: 18, marginBottom: 6 }}>{s.t}</h3>
               <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 14 }}>{s.d}</p>
