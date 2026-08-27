@@ -42,7 +42,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .select('id, updated_at')
       .eq('active', true)
       .order('sort_order');
-    if (data?.length) {
+    // `data` rather than `data?.length` — same rule as the blog block below.
+    // Listing the seventeen built-in products against an emptied table sends
+    // Google to seventeen 404s.
+    if (data) {
       productIds = data.map(p => p.id);
       productDates = Object.fromEntries(data.map(p => [p.id, new Date(p.updated_at)]));
     }
@@ -67,8 +70,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .order('sort_order');
     // `data` rather than `data?.length`: an empty table means there are no
     // posts, and listing the built-in six anyway points Google at six 404s.
-    // The products block above still uses `?.length` — a separate question,
-    // deliberately not changed here.
     if (data) {
       blogSlugs = data.map(p => p.id);
       blogDates = Object.fromEntries(data.map(p => [p.id, new Date(p.updated_at)]));

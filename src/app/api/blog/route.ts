@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { postsOrFallback } from '@/lib/blogFallback';
+import { rowsOrFallback } from '@/lib/dbFallback';
 
 // force-dynamic: Supabase's own client isn't tracked by Next's fetch cache,
 // so `revalidate` alone doesn't reliably invalidate this — same issue found
@@ -43,9 +43,9 @@ export async function GET() {
       .order('sort_order');
     // An empty table is an answer, not a failure. This used to fall back on
     // `!data?.length`, so deleting every post in /admin left the built-in six
-    // on the site with no way to remove them — see blogFallback.ts.
-    const posts = postsOrFallback(data?.map(dbToPost), error, STATIC_POSTS);
-    // Identity, not a length check: postsOrFallback returns the fallback array
+    // on the site with no way to remove them — see dbFallback.ts.
+    const posts = rowsOrFallback(data?.map(dbToPost), error, STATIC_POSTS);
+    // Identity, not a length check: rowsOrFallback returns the fallback array
     // itself, and an empty result from the database is 'db', not 'static'.
     return NextResponse.json({ posts, source: posts === STATIC_POSTS ? 'static' : 'db' });
   } catch {

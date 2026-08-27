@@ -230,7 +230,10 @@ export default function HomePage() {
   useEffect(() => {
     fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => { if (d.products?.length) setCatalog(d.products); })
+      // `?? []` rather than a length check: an emptied catalogue is an answer,
+      // and the featured row has to empty with it. The catch leaves the seeded
+      // PRODUCTS alone, so a dropped request still renders a homepage.
+      .then(d => setCatalog(d.products ?? []))
       .catch(() => {});
   }, []);
   const featured = catalog.filter(p => FEATURED_IDS.includes(p.id));
@@ -407,7 +410,11 @@ export default function HomePage() {
       {/* BUY IT AGAIN — only renders for signed-in customers with past orders */}
       <BuyItAgain />
 
-      {/* FEATURED PRODUCTS — the core of the page, straight after the hero */}
+      {/* FEATURED PRODUCTS — the core of the page, straight after the hero.
+          Dropped entirely when the catalogue is empty: "Top Picks" over an
+          empty row, with a "View all products" button leading to an empty
+          shop, is worse than the section not being there. */}
+      {featured.length > 0 && (
       <section className="wrap" style={{ paddingTop: 60, paddingBottom: 30 }}>
         <AnimateIn>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
@@ -426,6 +433,7 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* TESTIMONIALS — real approved reviews only; the whole section disappears
           when there are none, rather than falling back to invented quotes. An

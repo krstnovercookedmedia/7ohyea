@@ -1502,6 +1502,49 @@ testable (`wixImport.test.ts`, 69 tests, mutation-verified).
   prints a `MODULE_TYPELESS_PACKAGE_JSON` warning on stderr. Expected; adding
   `"type": "module"` to a Next project to silence it is not worth it.
 
+## "Empty" vs "broken" (IMPORTANT — src/lib/dbFallback.ts)
+Six blog posts and seventeen products ship in the codebase so a fresh project
+renders a real site. Every reader of those tables fell back to the built-in
+copies on **`!data?.length`** — which is also exactly what the table looks like
+after the owner deletes everything in `/admin`. So deletion did nothing: the
+blog kept listing, serving and sitemapping six articles that existed nowhere
+she could edit them. Reported as "I deleted all the blogs but it still shows on
+the website. It should always sync."
+
+The rule is **whether the database answered**, not whether it answered with
+rows. `rowsOrFallback(data, error, fallback)` — answered (even with zero rows)
+means use it; failed means fall back. Fixed in `getProducts`, `/api/blog`,
+`/api/blog/[slug]`, `sitemap.ts` and the client pages. The same expression was
+written out independently in each, which is why one bug was six.
+
+- `/api/blog/[slug]` uses **`.maybeSingle()`, not `.single()`** — `single()`
+  reports "no rows" as an error, so it cannot tell a deleted post from an
+  unreachable database, and that is the only distinction this route makes.
+- **The outage fallback is load-bearing and must stay.** A Supabase incident
+  emptying the shop mid-order is the failure it prevents. `catch` still returns
+  `STATIC_PRODUCTS`, and `/shop`'s client `catch` keeps the seeded catalogue and
+  raises the "Showing our standard catalogue" notice above the grid.
+- **The storefront pages keep `useState(PRODUCTS)`; the blog does not.** They
+  are client components, so the seed IS the server-rendered HTML — seeding
+  `/shop` empty strips the catalogue from the markup a crawler sees, which is
+  the regression the age-gate work existed to fix. The built-in seventeen are
+  approximately the live catalogue, so rendering them and correcting on
+  hydration is honest. The blog's six are not approximately anything: they were
+  deleted, so seeding them would server-render articles that no longer exist.
+  Verified after the change: `/` 82656 B, `/shop` 53894 B, `/product/orange-50`
+  74483 B — unchanged.
+- `/product/[id]` computes `found` and then `const p = found ?? PRODUCTS[0]`.
+  The stand-in exists **only to keep hook order stable** — every hook below
+  reads `p`, so an early return above them would change the hook count between
+  renders. `found` gates the render, past the last hook.
+- **Lookup sites are deliberately untouched**: `/cart`, `/account`,
+  `/account/orders/[id]` and `/reviews` use the catalogue to name rows that
+  already exist, and a retired product still has to render its own name in last
+  month's order. Don't "finish the job" by emptying those too.
+- Enforced by `dbFallback.test.ts`, which greps all six files **with comments
+  stripped** — each carries a comment naming the old expression, and matching
+  raw text reports the fix as the fault. Same guard as `cron.test.ts`.
+
 ## Review photo uploads (PUBLIC endpoint — read this before changing it)
 - Customers can attach up to **3 photos** to a review. `/api/reviews/upload`,
   bucket `review-images`, added 2026-08-15. Migration

@@ -1,32 +1,32 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { postsOrFallback } from './blogFallback';
+import { rowsOrFallback } from './dbFallback';
 
 const SHIPPED = [{ id: 'what-is-7oh' }, { id: 'start-low' }];
 
-describe('postsOrFallback', () => {
+describe('rowsOrFallback', () => {
   it('returns an empty list when the database says there are no posts', () => {
     // The bug this exists for: the owner deleted every post in /admin and the
     // site went on serving the six that ship in the codebase.
-    expect(postsOrFallback([], null, SHIPPED)).toEqual([]);
+    expect(rowsOrFallback([], null, SHIPPED)).toEqual([]);
   });
 
   it('returns the rows when there are some', () => {
     const rows = [{ id: 'imported' }];
-    expect(postsOrFallback(rows, null, SHIPPED)).toBe(rows);
+    expect(rowsOrFallback(rows, null, SHIPPED)).toBe(rows);
   });
 
   it('falls back when the query errored', () => {
     // An outage is not an answer. A blank blog during a Supabase incident is
     // worse than serving the copies that ship in the build.
-    expect(postsOrFallback([], { message: 'connection refused' }, SHIPPED)).toBe(SHIPPED);
-    expect(postsOrFallback(null, { message: 'no such table' }, SHIPPED)).toBe(SHIPPED);
+    expect(rowsOrFallback([], { message: 'connection refused' }, SHIPPED)).toBe(SHIPPED);
+    expect(rowsOrFallback(null, { message: 'no such table' }, SHIPPED)).toBe(SHIPPED);
   });
 
   it('falls back when data is missing without an error', () => {
-    expect(postsOrFallback(null, null, SHIPPED)).toBe(SHIPPED);
-    expect(postsOrFallback(undefined, null, SHIPPED)).toBe(SHIPPED);
+    expect(rowsOrFallback(null, null, SHIPPED)).toBe(SHIPPED);
+    expect(rowsOrFallback(undefined, null, SHIPPED)).toBe(SHIPPED);
   });
 });
 
@@ -52,7 +52,7 @@ describe('the blog routes honour a deliberately empty table', () => {
 
   it('the listing API falls back on error, not on emptiness', () => {
     const src = read('src/app/api/blog/route.ts');
-    expect(src).toContain('postsOrFallback(data?.map(dbToPost), error, STATIC_POSTS)');
+    expect(src).toContain('rowsOrFallback(data?.map(dbToPost), error, STATIC_POSTS)');
     // `!data?.length` is the exact expression that made deletion a no-op.
     expect(src).not.toContain('!data?.length');
   });
@@ -81,6 +81,40 @@ describe('the blog routes honour a deliberately empty table', () => {
     const blogBlock = src.slice(src.indexOf("from('blog_posts')"));
     expect(blogBlock).not.toMatch(/if\s*\(\s*data\?\.length\s*\)/);
     expect(blogBlock).toMatch(/if\s*\(\s*data\s*\)/);
+  });
+
+  it('getProducts honours an emptied catalogue but still survives an outage', () => {
+    const src = read('src/lib/productsServer.ts');
+    expect(src).toContain('rowsOrFallback(data?.map(dbToProduct), error, STATIC_PRODUCTS)');
+    // The expression that made "delete every product" a no-op on the storefront.
+    expect(src).not.toContain('!data?.length');
+    // The catch block must keep returning the built-in catalogue: an incident
+    // at Supabase emptying the shop mid-order is the failure this guards.
+    expect(src).toMatch(/catch\s*\{\s*return STATIC_PRODUCTS;/);
+  });
+
+  it('the storefront pages accept an empty catalogue instead of discarding it', () => {
+    // These keep PRODUCTS as their initial state on purpose — they are client
+    // components, so the seed is the server-rendered HTML and emptying it would
+    // strip the catalogue out of the markup a crawler sees. The bug was never
+    // the seed; it was throwing the response away when it came back empty.
+    for (const p of ['src/app/shop/page.tsx', 'src/app/page.tsx', 'src/app/product/[id]/page.tsx']) {
+      expect(read(p), p).not.toContain('d.products?.length');
+    }
+  });
+
+  it('the product page cannot crash on an empty catalogue', () => {
+    // `products[0]` is undefined once the catalogue is empty, and every hook
+    // below reads it. The stand-in keeps the hook order stable and `found`
+    // gates the render.
+    const src = read('src/app/product/[id]/page.tsx');
+    expect(src).toContain('const p = found ?? PRODUCTS[0]');
+    expect(src).toMatch(/if\s*\(\s*!found\s*\)\s*\{/);
+  });
+
+  it('the sitemap drops product URLs for an emptied catalogue too', () => {
+    const src = read('src/app/sitemap.ts');
+    expect(src).not.toMatch(/if\s*\(\s*data\?\.length\s*\)/);
   });
 
   it('neither blog page seeds its state with the shipped posts', () => {

@@ -25,6 +25,19 @@ export default function ShopPage() {
   const [sort, setSort] = useState('featured');
   const [likedOnly, setLikedOnly] = useState(false);
   const [search, setSearch] = useState('');
+  // Seeded with the built-in catalogue, and that is deliberate even though the
+  // blog's equivalent is not.
+  //
+  // This is a client component, so the initial state IS the server-rendered
+  // HTML — seeding it empty would strip every product out of /shop's markup for
+  // a crawler, which is the regression the age-gate work existed to fix. The
+  // built-in seventeen are approximately the real catalogue, so rendering them
+  // server-side and correcting on hydration is honest. The blog's six are not
+  // approximately anything: they were deleted, so seeding them would serve
+  // articles that no longer exist.
+  //
+  // What was actually broken is below — the response was thrown away when it
+  // came back empty, so emptying the catalogue in /admin changed nothing here.
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -39,7 +52,11 @@ export default function ShopPage() {
   useEffect(() => {
     fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => { if (d.products?.length) setProducts(d.products); })
+      // `?? []` rather than a length check: an empty catalogue is an answer.
+      // The catch leaves the seeded PRODUCTS in place and raises the notice
+      // above the grid — an empty shop is the worst failure a store has, and a
+      // dropped request must never look like one.
+      .then(d => setProducts(d.products ?? []))
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
@@ -195,17 +212,24 @@ export default function ShopPage() {
             </div>
           ) : (
             <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
-              {likedOnly && favCount === 0
-                ? "You haven't saved anything yet. Tap the heart on a product to keep it here."
-                : 'No products match those filters.'}
-              <div style={{ marginTop: 14 }}>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => { setCat('all'); setStrength('all'); setSearch(''); setLikedOnly(false); }}
-                >
-                  Clear filters
-                </button>
-              </div>
+              {/* Three different reasons for an empty grid, and offering
+                  "Clear filters" for the third is a dead end — there are no
+                  filters to clear when the catalogue itself is empty. */}
+              {products.length === 0
+                ? "Our catalogue is being updated. Nothing is available to order right now — please check back shortly."
+                : likedOnly && favCount === 0
+                  ? "You haven't saved anything yet. Tap the heart on a product to keep it here."
+                  : 'No products match those filters.'}
+              {products.length > 0 && (
+                <div style={{ marginTop: 14 }}>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => { setCat('all'); setStrength('all'); setSearch(''); setLikedOnly(false); }}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </ErrorBoundary>

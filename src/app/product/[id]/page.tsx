@@ -52,10 +52,19 @@ export default function ProductPage() {
   useEffect(() => {
     fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => { if (d.products?.length) setProducts(d.products); })
+      // `?? []` rather than a length check: a catalogue the owner emptied is an
+      // answer, and this page has to stop serving a product that was deleted.
+      // The catch leaves the seeded PRODUCTS alone so a dropped request still
+      // renders the page.
+      .then(d => setProducts(d.products ?? []))
       .catch(() => {});
   }, []);
-  const p = products.find(x => x.id === id) || products[0];
+  const found = products.find(x => x.id === id) || products[0];
+  // Every hook below reads `p`, so it can never be undefined — an early return
+  // above them would change the hook order between renders. This stand-in only
+  // holds the shape together; `found` is what decides whether the page renders
+  // at all, checked once past the last hook.
+  const p = found ?? PRODUCTS[0];
   const galleryImages = [p.img, ...(p.gallery || [])].filter((s): s is string => !!s);
 
   const [qty, setQty] = useState(1);
@@ -262,6 +271,24 @@ export default function ProductPage() {
   ];
 
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
+
+  // Past every hook, so the early return is safe. Reached only when the
+  // catalogue came back empty — the product this URL names has been removed in
+  // /admin, and rendering the stand-in above would show a different product
+  // under this one's name and price.
+  if (!found) {
+    return (
+      <div className="rise">
+        <div className="wrap" style={{ padding: '80px 32px', textAlign: 'center' }}>
+          <h1 className="display" style={{ fontSize: 28, marginBottom: 12 }}>This product isn&apos;t available.</h1>
+          <p style={{ fontSize: 15.5, color: 'var(--ink-3)', lineHeight: 1.6, maxWidth: 460, margin: '0 auto 24px' }}>
+            It may have been discontinued, or the catalogue is being updated.
+          </p>
+          <Link href="/shop" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>Browse the shop →</Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="rise">

@@ -9,6 +9,7 @@
 import { createServiceClient } from './supabase';
 import { cleanPackPrices } from './products';
 import { PRODUCTS as STATIC_PRODUCTS } from './products';
+import { rowsOrFallback } from './dbFallback';
 import type { Product } from './products';
 
 function dbToProduct(r: Record<string, unknown>): Product {
@@ -50,8 +51,11 @@ export async function getProducts(): Promise<Product[]> {
       .select('*')
       .eq('active', true)
       .order('sort_order');
-    if (error || !data?.length) return STATIC_PRODUCTS;
-    return data.map(dbToProduct);
+    // An empty catalogue is an answer, not a failure — see dbFallback.ts. This
+    // used to fall back on `!data?.length`, so deleting every product in /admin
+    // left the seventeen built-in ones on the storefront with no way to remove
+    // them. An outage still falls back, which is what keeps checkout working.
+    return rowsOrFallback(data?.map(dbToProduct), error, STATIC_PRODUCTS);
   } catch {
     return STATIC_PRODUCTS;
   }
