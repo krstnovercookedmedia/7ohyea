@@ -46,6 +46,18 @@ export interface WixPost {
   categories: string[];
   /** Raw article HTML, straight out of the feed. */
   html: string;
+  /**
+   * Whether `html` is the real article (`<content:encoded>`) or only the
+   * `<description>` — which on a Wix feed is the SEO meta description, a single
+   * marketing sentence.
+   *
+   * This is not hypothetical: the live 7ohyea.ca feed ships **no**
+   * `content:encoded` at all. Without this flag the import looks like it worked
+   * and quietly publishes twenty one-sentence stubs, each one wearing the URL
+   * and the search ranking of a real article — strictly worse than leaving the
+   * posts where they are.
+   */
+  hasFullBody: boolean;
   /** Cover image URL, or '' when the feed carries none. */
   coverImage: string;
 }
@@ -75,6 +87,11 @@ export interface ImportedPost {
   remoteImages: string[];
   /** Tags that were unwrapped and may have carried structure worth checking. */
   warnings: string[];
+  /**
+   * True when the feed carried no article text and `body` is only the meta
+   * description. The caller must not import these — see `WixPost.hasFullBody`.
+   */
+  bodyIsStub: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,27 +130,36 @@ function unwrapCdata(s: string): string {
 /**
  * Read one child element out of an `<item>` block.
  *
- * `namespaced` tags like `content:encoded` are matched literally, so the colon
- * has to be escaped for the regex. Only the FIRST occurrence is returned, which
- * is what every field here wants except `<category>` — that has its own reader.
+ * Namespaced tags like `content:encoded` are matched literally, so the colon has
+ * to be escaped for the regex. Only the FIRST occurrence is returned, which is
+ * what every field here wants except `<category>` — that has its own reader.
+ *
+ * `html` decides how CDATA is treated, and the two cases genuinely differ:
+ *
+ * - **HTML fields** (`content:encoded`) must NOT be decoded again. Inside CDATA
+ *   the markup is already literal, so a second pass would turn an article that
+ *   *shows* `&lt;script&gt;` as text into one that *runs* it.
+ * - **Plain-text fields** (`title`, `category`) must be. Wix escapes them even
+ *   inside CDATA — the real feed has
+ *   `<![CDATA[Sample Chain of Custody: Canada Lab &#38; Forensic Guide]]>` —
+ *   so skipping the decode publishes the entity as visible text in the headline.
  */
-function childText(item: string, tag: string): string {
+function childText(item: string, tag: string, html = false): string {
   const re = new RegExp(`<${tag.replace(':', '\\:')}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag.replace(':', '\\:')}\\s*>`, 'i');
   const m = item.match(re);
   if (!m) return '';
   const raw = unwrapCdata(m[1]);
-  // Only decode when there was no CDATA. Inside CDATA the content is already
-  // literal — decoding it again would turn an `&amp;` the author typed into a
-  // bare `&`, and worse, `&lt;script&gt;` into a real tag.
-  return raw === m[1] ? decodeEntities(raw).trim() : raw.trim();
+  const wasCdata = raw !== m[1];
+  return (html && wasCdata ? raw : decodeEntities(raw)).trim();
 }
 
 function childList(item: string, tag: string): string[] {
   const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}\\s*>`, 'gi');
   const out: string[] = [];
   for (const m of item.matchAll(re)) {
-    const raw = unwrapCdata(m[1]);
-    const v = (raw === m[1] ? decodeEntities(raw) : raw).trim();
+    // A category is plain text, so it decodes unconditionally — same reasoning
+    // as the title above.
+    const v = decodeEntities(unwrapCdata(m[1])).trim();
     if (v) out.push(v);
   }
   return out;
@@ -159,7 +185,8 @@ export function parseWixFeed(xml: string): WixPost[] {
   for (const m of xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item\s*>/gi)) {
     const item = m[1];
     const link = childText(item, 'link');
-    const html = childText(item, 'content:encoded') || childText(item, 'description');
+    const full = childText(item, 'content:encoded', true);
+    const html = full || childText(item, 'description', true);
     const title = childText(item, 'title');
     // A feed item with neither a title nor a body is scaffolding, not a post.
     if (!title && !html) continue;
@@ -170,6 +197,7 @@ export function parseWixFeed(xml: string): WixPost[] {
       pubDate: childText(item, 'pubDate'),
       categories: childList(item, 'category'),
       html,
+      hasFullBody: Boolean(full),
       coverImage: coverFrom(item, html),
     });
   }
@@ -501,6 +529,7 @@ export function convertPosts(posts: WixPost[], opts: ConvertOptions = {}): Impor
       coverImage: w.coverImage,
       remoteImages,
       warnings,
+      bodyIsStub: !w.hasFullBody,
     };
   });
 }

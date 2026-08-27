@@ -15,7 +15,7 @@ const FEED = `<?xml version="1.0" encoding="UTF-8"?>
   <title>7OHYEA Blog</title>
   <link>https://www.7ohyea.ca/blog</link>
   <item>
-    <title><![CDATA[Buy 7OH in Canada: what it is & why potency matters]]></title>
+    <title><![CDATA[Buy 7OH in Canada: what it is &#38; why potency matters]]></title>
     <link>https://www.7ohyea.ca/post/buy-7oh-canada-what-is-7-hydroxymitragynine</link>
     <pubDate>Mon, 12 May 2026 14:03:00 GMT</pubDate>
     <category><![CDATA[science]]></category>
@@ -39,14 +39,25 @@ describe('parseWixFeed', () => {
     expect(posts).toHaveLength(2);
   });
 
-  it('reads the title out of CDATA', () => {
+  it('decodes an entity Wix escaped inside a CDATA title', () => {
+    // Straight from the real feed: Wix belt-and-braces escapes plain-text
+    // fields even though CDATA already makes them literal. Skipping the decode
+    // publishes "Canada Lab &#38; Forensic Guide" as the visible headline.
     expect(posts[0].title).toBe('Buy 7OH in Canada: what it is & why potency matters');
+    expect(posts[0].title).not.toContain('&#38;');
   });
 
-  it('does not decode entities a second time inside CDATA', () => {
-    // CDATA contents are already literal. Decoding them again turns an article
-    // that *shows* `<script>` as text into one that *runs* it — and the escaped
-    // form is what the author wrote, so it has to survive intact.
+  it('decodes a category the same way', () => {
+    expect(parseWixFeed(
+      '<rss><channel><item><title>T</title><category><![CDATA[Lab &#38; QA]]></category>' +
+      '<description>x</description></item></channel></rss>',
+    )[0].categories).toEqual(['Lab & QA']);
+  });
+
+  it('does not decode entities a second time in an HTML body', () => {
+    // The mirror case, and the reason the two field kinds are treated
+    // differently: CDATA markup is already literal, so decoding it again turns
+    // an article that *shows* `<script>` as text into one that *runs* it.
     expect(posts[1].html).toContain('&lt;script&gt;');
   });
 
@@ -365,6 +376,14 @@ describe('convertPosts', () => {
 
   it('honours --draft', () => {
     expect(convertPosts(parseWixFeed(FEED), { published: false })[0].post.published).toBe(false);
+  });
+
+  it('flags a post whose body is only the meta description', () => {
+    // The live 7ohyea.ca feed is entirely like this: no content:encoded on any
+    // item. Unflagged, the import looks successful and publishes one-sentence
+    // stubs wearing the real articles' URLs and rankings.
+    expect(out[0].bodyIsStub).toBe(false);
+    expect(out[1].bodyIsStub).toBe(true);
   });
 
   it('lists body images still pointing at Wix', () => {
