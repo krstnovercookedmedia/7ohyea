@@ -1456,6 +1456,52 @@ stored text compares byte-identical to the source.
   and a second one would need creating, making public, and adding to
   `remotePatterns`.
 
+## Wix blog import (`scripts/import-wix-blog.mjs`)
+Moves the old Wix blog's articles into `blog_posts`, the same way
+`import-reviews.mjs` moved the reviews: parse a file the owner saves, emit SQL
+to paste into the Supabase editor. Logic is in `src/lib/wixImport.ts` so it's
+testable (`wixImport.test.ts`, 69 tests, mutation-verified).
+
+    node scripts/import-wix-blog.mjs blog-feed.xml > blog.sql
+
+- **Input is `https://www.7ohyea.ca/blog-feed.xml`**, saved from a browser — the
+  sandbox has no egress to the live site. Wix Blog generates it automatically and
+  each `<item>` carries the article's **full HTML body** in `<content:encoded>`,
+  plus its **old URL**. That URL is the reason to use the feed rather than
+  copy-pasting the visible text: it's what the redirects match on, and without it
+  each article's ranking is lost.
+- **Wix's HTML is rewritten, not copied.** `body` renders through
+  `dangerouslySetInnerHTML`, and Wix's markup is span-soup carrying inline styles
+  that reference its own CSS variables, plus `<script>`. `sanitizeBody` rewrites
+  it to the tag set the article stylesheet actually styles (the one the six
+  shipped articles use). Unknown tags are **unwrapped, never deleted** — Wix nests
+  every paragraph two or three spans deep, so dropping an element with its
+  children would drop the article. Text left loose by an unwrap gets wrapped in
+  `<p>`; bare text nodes are unstyled and read as a broken import.
+- **Slugs are clean, and every post gets an exact redirect.** Reusing Wix's own
+  keyword-stuffed slug would make the redirect unnecessary and leave
+  `/blog/buy-7oh-canada-what-is-7-hydroxymitragynine-guide` in the address bar
+  forever. The script prints `/post/<wix-slug>` → `/blog/<new-slug>` lines ready
+  to paste into `EXACT_REDIRECTS`. Without them `/post/:slug` falls through to
+  the blog index and every article's ranking lands on a listing.
+- **`img` is left NULL and the cover URL is only reported.** The picture lives on
+  `static.wixstatic.com`, which stops being ours when the old site goes, and
+  `next/image` refuses a host missing from `remotePatterns`. NULL falls back to
+  `BLOG_IMAGES` / the default photo, so the card looks right while the real image
+  is re-uploaded through /admin → Blog → Edit.
+- **Imported posts are published by default** (`--draft` to hold them). Each one
+  has a redirect pointing at it from a URL Google already indexed, and a redirect
+  landing on a 404 is worse than the 404 it replaced.
+- Upsert is `on conflict (id) do update`, so a half-finished paste is safe to
+  re-run — but `img` is **excluded from the update list**, or a second run would
+  blank a picture uploaded since the first.
+- `--taken` guards against a slug collision silently overwriting an existing post
+  through that same upsert. The six shipped ids are included automatically; pass
+  anything written in /admin since.
+- The script imports the `.ts` module directly via Node's type stripping, which
+  prints a `MODULE_TYPELESS_PACKAGE_JSON` warning on stderr. Expected; adding
+  `"type": "module"` to a Next project to silence it is not worth it.
+
 ## Review photo uploads (PUBLIC endpoint — read this before changing it)
 - Customers can attach up to **3 photos** to a review. `/api/reviews/upload`,
   bucket `review-images`, added 2026-08-15. Migration
