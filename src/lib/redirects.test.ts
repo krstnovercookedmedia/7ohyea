@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ALL_REDIRECTS, EXACT_REDIRECTS, RETIRED_ROUTES, PATTERN_REDIRECTS, HOST_REDIRECTS, CANONICAL_HOST } from './redirects';
 import { PRODUCTS } from './products';
@@ -182,6 +182,63 @@ describe('exact product mappings', () => {
     const patternAt = ALL_REDIRECTS.findIndex(r => r.source === '/product-page/:slug');
     for (const r of EXACT_REDIRECTS) {
       if (!r.source.startsWith('/product-page/')) continue;
+      expect(ALL_REDIRECTS.indexOf(r), `${r.source} is shadowed`).toBeLessThan(patternAt);
+    }
+  });
+});
+
+describe('exact blog post mappings', () => {
+  /**
+   * The post ids `api/blog/[slug]` will serve without a database.
+   *
+   * Read from that route rather than from a shared constant because that file
+   * is what actually decides whether the URL 404s — it answers from the DB
+   * first and falls back to this list. A post written in /admin would also
+   * resolve, but nothing here may depend on a row existing: redirects ship in
+   * the build and the database is edited independently of it.
+   */
+  function shippedPostIds(): Set<string> {
+    const src = readFileSync(path.join(process.cwd(), 'src/app/api/blog/[slug]/route.ts'), 'utf8');
+    const block = src.slice(src.indexOf('const STATIC_POSTS'));
+    return new Set([...block.matchAll(/\{\s*id:\s*'([^']+)'/g)].map(m => m[1]));
+  }
+
+  it('sends every /blog destination at a post that exists without a database', () => {
+    // /blog/[slug] is dynamic, so "points every destination at a route that
+    // exists" matches /blog/anything and cannot catch a typo here. The article
+    // page calls notFound() when the API 404s, so a mistyped slug 301s a
+    // ranking URL into a 404 that reads as handled.
+    const ids = shippedPostIds();
+    expect(ids.size).toBeGreaterThan(0);
+    for (const r of ALL_REDIRECTS) {
+      const m = /^\/blog\/([^/?#]+)$/.exec(r.destination);
+      if (!m) continue;
+      expect(ids.has(m[1]), `${r.source} → ${r.destination} (no such post)`).toBe(true);
+    }
+  });
+
+  it('covers the old blog posts that have a real counterpart here', () => {
+    // Named explicitly so dropping one is a deliberate edit. Without these the
+    // /post/:slug fallback sends each to the blog index, which passes far less
+    // than a redirect to the article that replaced it.
+    const sources = new Set(EXACT_REDIRECTS.map(r => r.source));
+    for (const s of [
+      '/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada',
+      '/post/how-to-read-coa',
+      '/post/custom-7oh-dosage',
+      '/post/can-you-order-7oh-online-in-canada-right-now-a-2026-legal-and-safety-guide',
+      '/post/bulk-7-hydroxymitragynine-purchasing',
+      '/post/mgm-15',
+    ]) {
+      expect(sources.has(s), `${s} is no longer redirected`).toBe(true);
+    }
+  });
+
+  it('places them ahead of the /post/:slug pattern that would swallow them', () => {
+    const patternAt = ALL_REDIRECTS.findIndex(r => r.source === '/post/:slug');
+    expect(patternAt).toBeGreaterThan(-1);
+    for (const r of EXACT_REDIRECTS) {
+      if (!r.source.startsWith('/post/')) continue;
       expect(ALL_REDIRECTS.indexOf(r), `${r.source} is shadowed`).toBeLessThan(patternAt);
     }
   });

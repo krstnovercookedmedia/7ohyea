@@ -88,6 +88,56 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/category/buy-7oh-canada-products', destination: '/shop', permanent: true },
   { source: '/about-7oh', destination: '/about', permanent: true },
   { source: '/shipping-returns-7ohyea', destination: '/shipping', permanent: true },
+
+  // ---------------------------------------------------------------------
+  // Blog posts, from `https://www.7ohyea.ca/blog-posts-sitemap.xml`
+  // (39 posts, captured 2026-08-27).
+  //
+  // Different provenance from the block above, and weaker: the sitemap is
+  // what Wix *publishes*, not what Google *indexed*, so it proves a URL
+  // exists rather than that it earns impressions. The Search Console export
+  // is still the thing that would rank these. What the sitemap does give is
+  // completeness — the RSS feed caps at the 20 most recent items and had
+  // none of the March or July posts in it at all.
+  //
+  // Only posts whose slug names its subject unambiguously are listed. The
+  // article bodies could not be read from here, so anything needing a guess
+  // about *content* is deliberately left to the `/post/:slug` → `/blog`
+  // fallback: a redirect to the wrong page is worse than one to the index,
+  // because it looks handled.
+  //
+  // The three `/blog/*` destinations are posts that ship in the codebase and
+  // resolve from `api/blog/[slug]` even against an empty database, so these
+  // do not depend on anything being imported first.
+
+  // Same subject, article for article.
+  { source: '/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada', destination: '/blog/what-is-7oh', permanent: true },
+  { source: '/post/7oh-vs-7-hydroxymitragynine', destination: '/blog/what-is-7oh', permanent: true },
+  { source: '/post/mitragynine-vs-7-hydroxymitragynine', destination: '/blog/what-is-7oh', permanent: true },
+  { source: '/post/how-to-read-coa', destination: '/blog/read-coa', permanent: true },
+  { source: '/post/custom-7oh-dosage', destination: '/blog/start-low', permanent: true },
+
+  // "Can you order 7OH online in Canada right now — a 2026 legal and safety
+  // guide" is the legality page's subject, not the shop's.
+  { source: '/post/can-you-order-7oh-online-in-canada-right-now-a-2026-legal-and-safety-guide', destination: '/legality', permanent: true },
+
+  // Buying intent. The shop is the closest equivalent — these ask which
+  // product to get, what it costs, or where to get it, and no single article
+  // answers that.
+  { source: '/post/buy-7oh-in-canada-a-complete-guide-to-research-grade7-hydroxymitragynine', destination: '/shop', permanent: true },
+  { source: '/post/best-7oh-tablets', destination: '/shop', permanent: true },
+  { source: '/post/7oh-powder-vs-tablets', destination: '/shop', permanent: true },
+  { source: '/post/7-hydroxymitragynine-cost', destination: '/shop', permanent: true },
+  { source: '/post/canadian-research-chemical-suppliers', destination: '/shop', permanent: true },
+  { source: '/post/sigma-aldrich-alternatives', destination: '/shop', permanent: true },
+  { source: '/post/mgm-15-vs-7oh', destination: '/shop', permanent: true },
+
+  // Bulk purchasing is the wholesale page's whole subject.
+  { source: '/post/bulk-7-hydroxymitragynine-purchasing', destination: '/wholesale', permanent: true },
+
+  // cherry-30 is the only MGM-15 product in the catalogue (batch MGM-2505-CH),
+  // so a search for the compound has a real destination rather than a listing.
+  { source: '/post/mgm-15', destination: '/product/cherry-30', permanent: true },
 ];
 
 /**
