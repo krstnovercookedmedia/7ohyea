@@ -28,12 +28,22 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const { slug } = await params;
   try {
     const sb = createServiceClient();
-    const { data } = await sb
+    // maybeSingle, not single: `single()` reports "no rows" as an error, which
+    // is indistinguishable here from the database being unreachable — and that
+    // is exactly the difference this route has to act on. maybeSingle returns
+    // data: null with no error when the post simply isn't there.
+    const { data, error } = await sb
       .from('blog_posts')
       .select('*')
       .eq('id', slug)
       .eq('published', true)
-      .single();
+      .maybeSingle();
+    // The query answered and the post does not exist. A deleted post has to
+    // 404; falling through to the shipped copies is what kept articles alive
+    // on the site after the owner removed them in /admin.
+    if (!error && !data) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     if (data) {
       return NextResponse.json({
         post: {

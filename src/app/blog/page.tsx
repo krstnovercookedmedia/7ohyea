@@ -25,8 +25,15 @@ const STATIC_POSTS: Post[] = [
 export default function BlogPage() {
   const [cat, setCat] = useState(ALL_CATS);
   const [sort, setSort] = useState<BlogSort>('featured');
-  const [posts, setPosts] = useState<Post[]>(STATIC_POSTS);
+  // Starts empty, not with STATIC_POSTS. Seeding the built-in six here meant a
+  // deleted post kept rendering — the length guard below then threw an empty
+  // response away, so /blog showed six articles that no longer existed and no
+  // edit in /admin could remove them. The API already substitutes the shipped
+  // copies when the database is unreachable, so this component can just believe
+  // what it is told.
+  const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [nlEmail, setNlEmail] = useState('');
   const [nlDone, setNlDone] = useState(false);
   const [nlLoading, setNlLoading] = useState(false);
@@ -34,8 +41,10 @@ export default function BlogPage() {
   useEffect(() => {
     fetch('/api/blog')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => { if (d.posts?.length) setPosts(d.posts); })
-      .catch(() => {})
+      .then(d => setPosts(d.posts ?? []))
+      // Kept apart from "no posts": a network blip must not tell the reader the
+      // blog is empty.
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
@@ -88,7 +97,10 @@ export default function BlogPage() {
         </div>
       </section>
 
-      {/* Featured */}
+      {/* Featured — absent while loading and when there are no posts at all.
+          `feat` is undefined in both cases and reading feat.id threw, which in
+          a client component takes the whole page down, not just this card. */}
+      {feat && (
       <section className="wrap" style={{ padding: '48px 32px 0' }}>
         <AnimateIn>
         <Link href={`/blog/${feat.id}`} style={{ textDecoration: 'none' }}>
@@ -121,8 +133,11 @@ export default function BlogPage() {
         </Link>
         </AnimateIn>
       </section>
+      )}
 
-      {/* Filters + grid */}
+      {/* Filters + grid. The whole block is dropped when there is nothing to
+          filter — a row of category chips above an empty grid reads as a bug. */}
+      {(loading || posts.length > 0) && (
       <section className="wrap" style={{ padding: '36px 32px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -176,6 +191,31 @@ export default function BlogPage() {
         </div>
         </ErrorBoundary>
       </section>
+      )}
+
+      {/* Nothing to show. Two different reasons, and telling them apart matters:
+          an empty blog is a state the owner chose in /admin, while a failed
+          fetch is a fault the reader can retry. The newsletter card below still
+          renders in both cases, so the page is never a dead end. */}
+      {!loading && posts.length === 0 && (
+        <section className="wrap" style={{ padding: '56px 32px 0' }}>
+          <div className="card" style={{ padding: '44px 38px', textAlign: 'center' }}>
+            <h2 className="display" style={{ fontSize: 22, marginBottom: 10 }}>
+              {failed ? "We couldn't load the articles." : 'No articles yet.'}
+            </h2>
+            <p style={{ fontSize: 15, color: 'var(--ink-3)', lineHeight: 1.6, maxWidth: 460, margin: '0 auto 22px' }}>
+              {failed
+                ? 'Something went wrong fetching them. Refresh the page to try again.'
+                : 'New writing is on the way. In the meantime, Handling & Purity covers what 7OH is, how to store it, and how to read a batch report.'}
+            </p>
+            {!failed && (
+              <Link href="/learn" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                Handling &amp; Purity →
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Newsletter */}
       <section className="wrap" style={{ padding: '56px 32px 0' }}>

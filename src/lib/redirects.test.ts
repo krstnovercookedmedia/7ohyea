@@ -203,34 +203,41 @@ describe('exact blog post mappings', () => {
     return new Set([...block.matchAll(/\{\s*id:\s*'([^']+)'/g)].map(m => m[1]));
   }
 
-  it('sends every /blog destination at a post that exists without a database', () => {
-    // /blog/[slug] is dynamic, so "points every destination at a route that
-    // exists" matches /blog/anything and cannot catch a typo here. The article
-    // page calls notFound() when the API 404s, so a mistyped slug 301s a
-    // ranking URL into a 404 that reads as handled.
+  it('never sends a redirect at an individual blog post', () => {
+    // A post exists only while its row does — /admin can delete any of them and
+    // the site now honours that, so the URL 404s. A redirect is permanent and
+    // cached hard, so its destination has to be guaranteed by the build.
+    // /blog itself is a real page and stays allowed; /blog/<slug> does not.
+    const dbBacked = ALL_REDIRECTS.filter(r => /^\/blog\/[^/?#]+$/.test(r.destination));
+    expect(dbBacked.map(r => `${r.source} → ${r.destination}`)).toEqual([]);
+  });
+
+  it('still resolves the shipped post ids, which the fallback depends on', () => {
+    // Not about redirects: `api/blog/[slug]` serves these when the database is
+    // unreachable, and blogImages.ts keys their pictures off the same ids.
+    // Renaming one silently breaks the outage fallback.
     const ids = shippedPostIds();
-    expect(ids.size).toBeGreaterThan(0);
-    for (const r of ALL_REDIRECTS) {
-      const m = /^\/blog\/([^/?#]+)$/.exec(r.destination);
-      if (!m) continue;
-      expect(ids.has(m[1]), `${r.source} → ${r.destination} (no such post)`).toBe(true);
-    }
+    expect([...ids].sort()).toEqual(
+      ['kratom-sleep', 'read-coa', 'start-low', 'storage', 'tolerance', 'what-is-7oh'],
+    );
   });
 
   it('covers the old blog posts that have a real counterpart here', () => {
-    // Named explicitly so dropping one is a deliberate edit. Without these the
-    // /post/:slug fallback sends each to the blog index, which passes far less
-    // than a redirect to the article that replaced it.
-    const sources = new Set(EXACT_REDIRECTS.map(r => r.source));
-    for (const s of [
-      '/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada',
-      '/post/how-to-read-coa',
-      '/post/custom-7oh-dosage',
-      '/post/can-you-order-7oh-online-in-canada-right-now-a-2026-legal-and-safety-guide',
-      '/post/bulk-7-hydroxymitragynine-purchasing',
-      '/post/mgm-15',
+    // Named with their destinations so a change is a deliberate edit rather
+    // than a silent regression. Without these the /post/:slug fallback sends
+    // each to the blog index, which passes far less than a page that actually
+    // answers the question the URL was ranking for.
+    const map = new Map(EXACT_REDIRECTS.map(r => [r.source, r.destination]));
+    for (const [source, destination] of [
+      ['/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada', '/learn'],
+      ['/post/how-to-read-coa', '/learn'],
+      ['/post/custom-7oh-dosage', '/learn'],
+      ['/post/can-you-order-7oh-online-in-canada-right-now-a-2026-legal-and-safety-guide', '/legality'],
+      ['/post/bulk-7-hydroxymitragynine-purchasing', '/wholesale'],
+      ['/post/mgm-15', '/product/cherry-30'],
+      ['/post/best-7oh-tablets', '/shop'],
     ]) {
-      expect(sources.has(s), `${s} is no longer redirected`).toBe(true);
+      expect(map.get(source), `${source} no longer redirects to ${destination}`).toBe(destination);
     }
   });
 

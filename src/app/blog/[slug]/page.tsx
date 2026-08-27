@@ -36,7 +36,10 @@ const ARTICLE_BODIES: Record<string, string> = {
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const [post, setPost] = useState<Post | null>(null);
-  const [allPosts, setAllPosts] = useState<Post[]>(STATIC_POSTS);
+  // Empty, not STATIC_POSTS: seeding the built-in six made "Keep reading" link
+  // to articles the owner had deleted, and the `d.posts?.length` guard below
+  // meant an empty blog never cleared them.
+  const [allPosts, setAllPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   useEffect(() => {
     fetch('/api/blog')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => { if (d.posts?.length) setAllPosts(d.posts); })
+      .then(d => setAllPosts(d.posts ?? []))
       .catch(() => {});
   }, []);
 
@@ -98,7 +101,9 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         dangerouslySetInnerHTML={{ __html: body }}
       />
 
-      {/* More articles */}
+      {/* More articles — hidden when this is the only one. A "Keep reading"
+          heading over an empty row is worse than no heading. */}
+      {more.length > 0 && (
       <section className="wrap" style={{ padding: '60px 32px 0' }}>
         <h2 className="display" style={{ fontSize: 24, marginBottom: 22 }}>Keep reading</h2>
         <div className="grid-blog-posts">
@@ -120,6 +125,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           ))}
         </div>
       </section>
+      )}
     </div>
     </ErrorBoundary>
   );

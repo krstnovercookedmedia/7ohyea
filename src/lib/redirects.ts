@@ -106,16 +106,21 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // fallback: a redirect to the wrong page is worse than one to the index,
   // because it looks handled.
   //
-  // The three `/blog/*` destinations are posts that ship in the codebase and
-  // resolve from `api/blog/[slug]` even against an empty database, so these
-  // do not depend on anything being imported first.
+  // **No `/blog/<slug>` destinations here, deliberately.** An individual
+  // article exists only while a row exists: the owner can delete any post in
+  // /admin, and since the site now honours that (see blogFallback.ts) the post
+  // 404s the moment they do. A redirect is a permanent, cached promise, so it
+  // must point at something the *build* guarantees. `/learn` is a static page
+  // covering what 7OH is, how to handle and store it, and how to read a batch
+  // report — which is the subject of all five of these — and it cannot be
+  // deleted from the admin panel.
 
-  // Same subject, article for article.
-  { source: '/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada', destination: '/blog/what-is-7oh', permanent: true },
-  { source: '/post/7oh-vs-7-hydroxymitragynine', destination: '/blog/what-is-7oh', permanent: true },
-  { source: '/post/mitragynine-vs-7-hydroxymitragynine', destination: '/blog/what-is-7oh', permanent: true },
-  { source: '/post/how-to-read-coa', destination: '/blog/read-coa', permanent: true },
-  { source: '/post/custom-7oh-dosage', destination: '/blog/start-low', permanent: true },
+  // Same subject, covered by Handling & Purity.
+  { source: '/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada', destination: '/learn', permanent: true },
+  { source: '/post/7oh-vs-7-hydroxymitragynine', destination: '/learn', permanent: true },
+  { source: '/post/mitragynine-vs-7-hydroxymitragynine', destination: '/learn', permanent: true },
+  { source: '/post/how-to-read-coa', destination: '/learn', permanent: true },
+  { source: '/post/custom-7oh-dosage', destination: '/learn', permanent: true },
 
   // "Can you order 7OH online in Canada right now — a 2026 legal and safety
   // guide" is the legality page's subject, not the shop's.
