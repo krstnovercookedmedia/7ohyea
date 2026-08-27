@@ -2301,12 +2301,29 @@ Supabase project settings, not the owner's.
   Wix) before any of this can proceed — records added at a registrar that isn't
   the DNS host do nothing at all. Don't spend time debugging Resend or the
   Namesilo panel; this is the whole problem.
-  🔴 **CORRECTED 2026-08-27: `7ohyea.ca` is REGISTERED THROUGH WIX**, confirmed
-  by the owner. Earlier notes here said it was at Namesilo with the DNS merely
-  delegated to Wix — that was wrong, and it matters, because the nameserver
-  change happens **at the registrar**. There is nothing to change in a Namesilo
-  panel for `.ca`; it is all inside Kyle's Wix account.
-  Two ways out, and both are Kyle's account:
+  🔴 **WHO REGISTERS `7ohyea.ca` IS UNRESOLVED — verify before acting.** Three
+  different answers have been recorded here, each believed at the time:
+  Namesilo (wrong), **Wix** (owner, 2026-08-27), **Namecheap** (owner, later the
+  same day, not yet checked against the account). Do not plan a launch step on
+  any of them until someone has actually looked. It matters because the
+  nameserver change happens **at the registrar**, and work in the wrong panel
+  does nothing at all.
+  **The test, one login, minutes:** Namecheap → Domain List. If `7ohyea.ca` is
+  there with an expiry date and a Manage button, Namecheap is the registrar and
+  the Wix entry is a *connected* domain. If it is absent, it is not at Namecheap.
+  What points at Wix: the Wix Domains screen showed `7ohyea.ca` with its own
+  expiry (2026-10-01) and an auto-renew toggle the owner used to extend it.
+  Registrars show expiry and renewal; a domain merely connected to Wix shows as
+  *"managed by third party, connected by DNS"*, which is exactly how `7ohyea.com`
+  appeared on that same screen. So the `.ca` entry did not look connect-only.
+  What would make both true: bought at Namecheap and later transferred to Wix,
+  or Wix reselling the registration.
+  **If it turns out to be Namecheap, that is materially better** and several
+  worries below dissolve: full DNS control means the `send.7ohyea.ca` MX Resend
+  needs becomes possible, cancelling the Wix Premium plan cannot take the domain
+  with it, and the "does the domain renew with the plan?" question is moot. Also
+  worth checking what the Wix "Extend" actually charged for in that case.
+  Two ways out **if Wix is in fact the registrar**, and both are Kyle's account:
   - **External nameservers in Wix** (Domains → the domain → Advanced →
     nameservers). Fast, no transfer, gives full DNS control including the `send`
     MX Resend needs. But Wix stops serving the site the moment it propagates
@@ -2315,9 +2332,10 @@ Supabase project settings, not the owner's.
   - **Transfer the domain out.** Needs unlock + auth code, and `.ca` transfers
     go through CIRA with registrant approval — days, not minutes. Cleaner
     long-term. Start it early if it's the choice.
-  ⚠️ **Open question with real stakes: does the domain renew independently of
-  the Wix plan that expires 18 September?** A domain bundled free with a Wix
-  Premium plan can lapse with it. Confirm before the plan does.
+  ⚠️ **Open question with real stakes, only if Wix holds it: does the domain
+  renew independently of the Wix plan that expires 18 September?** A domain
+  bundled free with a Wix Premium plan can lapse with it. Confirm before the
+  plan does.
   🔴 **`7ohyea.com` is NOT the owner's.** Corrected 2026-08-27 from the Wix
   Domains screen and the owner's Namesilo account: `.com` shows as *"managed by
   third party, connected by DNS"* in Wix and does not appear in Namesilo at all,

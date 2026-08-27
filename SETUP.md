@@ -125,18 +125,35 @@ nothing.
 
 This is also why a Namesilo sub-account looked empty of anything useful.
 
-🔴 **CORRECTED 2026-08-27: `7ohyea.ca` is registered THROUGH WIX**, confirmed by
-the owner. An earlier version of this section assumed it was registered at
-Namesilo with the DNS merely delegated — it isn't, and the difference decides
-which panel you work in. **The nameserver change happens at the registrar**, so
-for `.ca` that is Kyle's Wix account; there is nothing useful to do in a Namesilo
-panel for this domain. Either set external nameservers inside Wix (Domains → the
+🔴 **Who registers `7ohyea.ca` is UNRESOLVED. Check before doing anything here.**
+Three answers have been recorded, each believed at the time: Namesilo (wrong),
+**Wix** (owner, 2026-08-27), **Namecheap** (owner, later the same day, not yet
+checked against the account). **The nameserver change happens at the registrar**,
+so working in the wrong panel achieves nothing — and this has already cost time
+twice.
+
+**How to settle it:** log in to Namecheap → Domain List. If `7ohyea.ca` is listed
+with an expiry date and a Manage button, Namecheap is the registrar and the Wix
+entry is a *connected* domain. If it isn't listed, it isn't at Namecheap — check
+Kyle's Wix account. (Wix's Domains screen did show `.ca` with its own expiry and
+an auto-renew toggle, which is registrar behaviour; a merely connected domain
+shows as "managed by third party, connected by DNS", exactly as `7ohyea.com` did.
+Both can be true if it was bought at Namecheap and later transferred.)
+
+**If Namecheap holds it, this whole section gets easier:** full DNS control at
+Namecheap means the `send.7ohyea.ca` MX record Resend needs is simply available,
+Wix cannot take the domain when the Premium plan is cancelled, and the renewal
+worry below does not apply. Read "Namesilo" in the steps that follow as "wherever
+the DNS ends up" — the hostname trap described there applies to any registrar
+panel that appends the domain for you.
+
+**If Wix holds it:** either set external nameservers inside Wix (Domains → the
 domain → Advanced), or transfer the domain out — `.ca` transfers go through CIRA
 with registrant approval and take days, so start early if that's the route.
 
-⚠️ **Check whether the domain renews separately from the Wix plan that expires
-18 September.** A domain bundled free with a Premium plan can lapse with the
-plan.
+⚠️ **Only if Wix holds it: check whether the domain renews separately from the
+Wix plan that expires 18 September.** A domain bundled free with a Premium plan
+can lapse with the plan.
 
 💡 **You do not have to solve `.ca` to unblock email** — but mind which domain.
 `RESEND_FROM_EMAIL` is a standalone environment variable and is not tied to the
