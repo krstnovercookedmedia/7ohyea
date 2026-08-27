@@ -138,12 +138,22 @@ with registrant approval and take days, so start early if that's the route.
 18 September.** A domain bundled free with a Premium plan can lapse with the
 plan.
 
-💡 **You do not have to solve `.ca` to unblock email.** `RESEND_FROM_EMAIL` is a
-standalone environment variable and is not tied to the site's domain, so Resend
-can be verified on **`7ohyea.com`** — the owner's, at Namesilo, with real DNS —
-and mail starts working today with `.ca` untouched. Customers see
-`orders@7ohyea.com`; `RESEND_REPLY_TO` still points at the real inbox. The
-records and the hostname trap below apply unchanged, just on the other domain.
+💡 **You do not have to solve `.ca` to unblock email** — but mind which domain.
+`RESEND_FROM_EMAIL` is a standalone environment variable and is not tied to the
+site's domain, so Resend can be verified elsewhere and mail starts working with
+`.ca` untouched.
+
+🔴 **Not `7ohyea.com` — the owner does not hold it** (checked 2026-08-27: Wix
+lists it as "managed by third party", and it is absent from the owner's Namesilo
+account). And **not `7ohyeah.ca` / `7ohyeah.com`**, which the owner does hold:
+they carry a trailing **h**, and sending order confirmations from a domain one
+letter off the real one is indistinguishable from a phishing attempt, to
+customers and to spam filters alike.
+
+The one credible alternative the owner controls is **`emberpeaks.ca`** — already
+the name on customers' card statements, so it is recognisable rather than
+suspicious. Its nameservers currently point at Wix, so they would have to move to
+Namesilo first. Otherwise, do `.ca` properly and skip the interim step.
 
 **Move the nameservers off Wix.** Two ways, and the choice is the
 owner's, not a technical one:

@@ -2229,10 +2229,26 @@ Supabase project settings, not the owner's.
   ⚠️ **Open question with real stakes: does the domain renew independently of
   the Wix plan that expires 18 September?** A domain bundled free with a Wix
   Premium plan can lapse with it. Confirm before the plan does.
-  `7ohyea.com` is the owner's, at Namesilo, with real DNS — so it can verify
-  Resend today and unblock email without touching `.ca` at all.
-  `RESEND_FROM_EMAIL` is a standalone env var and is NOT tied to the site
-  domain, so a `.com` sending identity works with a `.ca` site.
+  🔴 **`7ohyea.com` is NOT the owner's.** Corrected 2026-08-27 from the Wix
+  Domains screen and the owner's Namesilo account: `.com` shows as *"managed by
+  third party, connected by DNS"* in Wix and does not appear in Namesilo at all,
+  so a third party holds it. An earlier note here claimed it was the owner's and
+  could verify Resend — it can't.
+  **What the owner actually holds at Namesilo** (all on `dnsowl.com`, i.e. real
+  DNS control, expiring 2027-07-18): **`7ohyeah.ca`** and **`7ohyeah.com`** —
+  note the trailing **h**, which makes them lookalikes of the brand rather than
+  the brand. Plus `emberpeaks.ca` (expiring 2027-06-23), currently pointed at
+  Wix's nameservers.
+  ⚠️ **Do not send transactional mail from a `7ohyeah.*` domain.** One letter
+  off the real domain is what a phishing attempt looks like, to recipients and to
+  spam filters. They are worth keeping as typo defence and redirects, nothing
+  more.
+  `RESEND_FROM_EMAIL` is still a standalone env var and NOT tied to the site
+  domain, so a different sending domain remains possible — but it has to be one
+  a customer would recognise. `emberpeaks.ca` is the only credible candidate the
+  owner controls, and it already matches what card statements read
+  ("Ember Peaks Inc."); using it means moving its nameservers off Wix to
+  Namesilo first.
   Full step-by-step, including the Namesilo hostname trap that silently breaks
   verification, is **SETUP.md → Step 2c** — accurate for whichever domain ends
   up hosting the DNS at Namesilo.
