@@ -92,12 +92,55 @@ describe('turning the loyalty program off hides all of it', () => {
     expect(callers.length).toBeGreaterThanOrEqual(4);
   });
 
-  it.each(callers)('%s gates its loyalty UI on enabled', f => {
+  // ⚠️ What this proves and what it does not. It shows each file READS the
+  // flag — not that every loyalty element in the file is behind it. That gap
+  // was not theoretical: the cart read `enabled` for its redeem box and passed
+  // this check while the "Friend's code" referral field rendered regardless,
+  // and the owner found it on the live site. A per-element rule isn't reliably
+  // greppable, so the known surfaces are named individually below.
+  it.each(callers)('%s reads enabled from /api/loyalty', f => {
     const src = readFileSync(path.join(process.cwd(), f), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/[^\n]*/g, '');
     // Either it checks the field directly, or it maps it onto a local flag
     // (`on: !!d?.enabled`) that the render is gated on.
     expect(src, `${f} never reads 'enabled' from /api/loyalty`).toMatch(/d\??\.?\??enabled|d\?\.enabled|\.enabled/);
+  });
+
+  const cart = () => readFileSync(path.join(SRC, 'app/cart/page.tsx'), 'utf8');
+
+  it("hides the cart's referral field when the program is off", () => {
+    const src = cart();
+    const gate = src.indexOf('{programOn && (');
+    const field = src.indexOf("placeholder=\"Friend's code\"");
+    expect(gate, 'the referral field is not behind a programOn gate').toBeGreaterThan(-1);
+    expect(field).toBeGreaterThan(gate);
+    // The gate has to be the one immediately around the field, not some earlier
+    // block that happens to sit above it.
+    expect(src.slice(gate, field)).not.toContain('</div>');
+  });
+
+  it('asks for the loyalty config even when nobody is signed in', () => {
+    // `loyalty.enabled` additionally requires a session, so it is the wrong flag
+    // for the referral field: that is filled in by the person being referred,
+    // usually a new customer with no account. Gating on it would hide the field
+    // from almost everyone it exists for, even with the program switched on.
+    const src = cart().replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    // Scoped to the loyalty effect. Other effects bail out for guests quite
+    // correctly — the saved-address one, for instance — so checking the whole
+    // file would fail on code that is right.
+    const fetchAt = src.indexOf("'/api/loyalty'");
+    expect(fetchAt).toBeGreaterThan(-1);
+    const effect = src.slice(src.lastIndexOf('useEffect(', fetchAt), fetchAt);
+    expect(effect, 'the loyalty effect still returns early for guests')
+      .not.toMatch(/if\s*\(\s*!session\s*\)\s*return\s*;/);
+    expect(src).toContain('setProgramOn(!!d?.enabled)');
+  });
+
+  it('does not attach a referral code to an order while the program is off', () => {
+    // A ?ref= link prefills the hidden state, so without this the order carries
+    // a code the customer never saw — and re-enabling loyalty before it is paid
+    // would pay out on an invisible input.
+    expect(cart()).toContain('(programOn && referralCode.trim()) || undefined');
   });
 });

@@ -214,6 +214,9 @@ export default function CartPage() {
   const [pointsInput, setPointsInput] = useState('');
   const [pointsApplied, setPointsApplied] = useState(0);
   const [referralCode, setReferralCode] = useState('');
+  // Is the loyalty program switched on at all? Separate from `loyalty.enabled`
+  // below, which additionally requires the shopper to be signed in.
+  const [programOn, setProgramOn] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState('');
   const [liveRates, setLiveRates] = useState<LiveRate[]>([]);
@@ -301,16 +304,24 @@ export default function CartPage() {
 
   // Loyalty: once we know the shopper is signed in, pull their live balance +
   // the admin-configured redeem rate. Guests get nothing back and see no points UI.
+  //
+  // The request goes out for guests too, which it did not used to. `programOn`
+  // answers "does the loyalty program exist at all", and that is a different
+  // question from "can this shopper redeem points" — the referral field is
+  // filled in by the person being REFERRED, who is usually a new customer with
+  // no account, while the payout lands on the referrer's account. Gating that
+  // field on `loyalty.enabled` would have hidden it from every guest even with
+  // the program switched on, which is most of the people it is for.
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) return;
       try {
         const res = await fetch('/api/loyalty', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: session.access_token }),
+          body: JSON.stringify(session ? { token: session.access_token } : {}),
         });
         const d = await res.json();
+        setProgramOn(!!d?.enabled);
         if (d?.enabled && d?.signedIn) {
           // Fallbacks matter here: `earnRate: 1` promised a point per DOLLAR, ten
           // times the real rate, and `redeemRate: 0.05` valued points at a tenth of
@@ -562,7 +573,12 @@ export default function CartPage() {
           discount_code: promoApplied?.code,
           discount_amount: discount,
           points_redeem: effectivePoints,
-          referral_code: referralCode.trim() || undefined,
+          // Not sent while the program is off. The server ignores it either way,
+          // but a ?ref= link still prefills the (now hidden) state — so without
+          // this the order would carry a code the customer never saw, and
+          // switching loyalty back on before that order is paid would pay out on
+          // an invisible input.
+          referral_code: (programOn && referralCode.trim()) || undefined,
           payment_method: form.paymentMethod,
           token,
         }),
@@ -1184,7 +1200,10 @@ export default function CartPage() {
             )}
 
             {/* Referral code — credits the friend who referred you once this
-                order is paid. Prefilled from a ?ref= link when present. */}
+                order is paid. Prefilled from a ?ref= link when present.
+                Hidden with the rest of the loyalty program: a field offering a
+                reward that cannot be paid is worse than no field. */}
+            {programOn && (
             <div style={{ marginBottom: 12 }}>
               <label style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Referral code <span style={{ color: 'var(--ink-4)' }}>· optional</span></label>
               <input
@@ -1194,6 +1213,7 @@ export default function CartPage() {
                 style={{ width: '100%', padding: '9px 12px', fontFamily: 'var(--mono)', fontSize: 13, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', outline: 'none', textTransform: 'uppercase' }}
               />
             </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>
               <span style={{ color: 'var(--ink-3)' }}>Subtotal</span>
