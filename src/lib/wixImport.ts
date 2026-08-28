@@ -675,7 +675,7 @@ export function convertPosts(posts: WixPost[], opts: ConvertOptions = {}): Impor
   const startOrder = opts.startOrder ?? 0;
   const published = opts.published !== false;
 
-  return posts.map((w, i) => {
+  const converted = posts.map((w, i) => {
     let id = opts.keepSlugs && w.slug ? slugify(w.slug, 80) : slugify(w.title || w.slug);
     // A collision here would have the second post silently overwrite the first
     // on `on conflict do update`.
@@ -721,6 +721,30 @@ export function convertPosts(posts: WixPost[], opts: ConvertOptions = {}): Impor
       bodyIsStub: !w.hasFullBody,
     };
   });
+
+  // Repoint the articles' links at each other.
+  //
+  // The posts cross-link heavily — 143 links in the real export — and Wix wrote
+  // them as absolute URLs on its own domain, which `safeHref` folds to `/post/…`
+  // paths. Left that way every in-article link takes a redirect hop to reach the
+  // very page sitting beside it in the same import, and redirects.ts is explicit
+  // that chains lose signal at each hop and must not be built deliberately.
+  //
+  // Only slugs that were actually imported are rewritten. A link to a post left
+  // behind still points at `/post/…` and is caught by the pattern rule, which is
+  // the right answer for a page that does not exist here.
+  const bySlug = new Map(posts.map((w, i) => [w.slug, converted[i].post.id]));
+  for (const item of converted) {
+    item.post.body = item.post.body.replace(
+      /href="\/post\/([^"#?]+)((?:[#?][^"]*)?)"/g,
+      (whole, slug: string, suffix: string) => {
+        const id = bySlug.get(decodeURIComponent(slug));
+        return id ? `href="/blog/${id}${suffix}"` : whole;
+      },
+    );
+  }
+
+  return converted;
 }
 
 // ---------------------------------------------------------------------------

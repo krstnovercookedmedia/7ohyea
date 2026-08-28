@@ -399,6 +399,32 @@ describe('convertPosts', () => {
     expect(convertPosts(posts)[0].redirect).toBeNull();
   });
 
+  it('repoints links between imported posts at their new paths', () => {
+    // The real export cross-links 143 times. Left as /post/… every one takes a
+    // redirect hop to reach a page sitting beside it in the same import, and
+    // redirects.ts forbids building chains on purpose.
+    const posts = parseWixFeed(FEED);
+    posts[0].html = `<p>See <a href="/post/${posts[1].slug}">the other one</a>.</p>`;
+    const out = convertPosts(posts, { keepSlugs: true });
+    expect(out[0].post.body).toContain(`href="/blog/${out[1].post.id}"`);
+    expect(out[0].post.body).not.toContain('/post/');
+  });
+
+  it('keeps a link to a post that was not imported', () => {
+    // The pattern rule is the right answer for a page that does not exist here;
+    // rewriting it would point at a /blog/ URL that 404s.
+    const posts = parseWixFeed(FEED);
+    posts[0].html = '<p><a href="/post/left-behind">gone</a></p>';
+    expect(convertPosts(posts)[0].post.body).toContain('href="/post/left-behind"');
+  });
+
+  it('preserves a fragment when repointing', () => {
+    const posts = parseWixFeed(FEED);
+    posts[0].html = `<p><a href="/post/${posts[1].slug}#section">x</a></p>`;
+    const out = convertPosts(posts, { keepSlugs: true });
+    expect(out[0].post.body).toContain(`href="/blog/${out[1].post.id}#section"`);
+  });
+
   it('honours --draft', () => {
     expect(convertPosts(parseWixFeed(FEED), { published: false })[0].post.published).toBe(false);
   });
