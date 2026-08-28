@@ -232,9 +232,26 @@ Nothing was deleted: `loyalty_points` is an append-only ledger, so setting the
 flag back to `1` restores every balance exactly as it was. Don't "clean up" the
 table or the code while it's off.
 
+⚠️ **The cart has TWO loyalty flags and they are not interchangeable.**
+`loyalty.enabled` means "this shopper can redeem points" — it additionally
+requires a session. `programOn` means "the program exists at all" and is set
+from a `/api/loyalty` call the cart now makes **for guests too**. The referral
+field must use `programOn`: a referral code is typed by the person being
+*referred*, usually a new customer with no account, while the payout lands on
+the referrer's. Gating it on `loyalty.enabled` hides it from nearly everyone it
+is for whenever the program is back on. `referral_code` is likewise not attached
+to an order while the program is off — a `?ref=` link still prefills the hidden
+state, so the order would otherwise carry a code the customer never saw.
+
 Enforced by `storeCopy.test.ts`, which finds the pages calling `/api/loyalty` and
 fails if one stops reading `enabled`. One ungated panel would make "off" mean
 "off except here", which is the same shape as the blog-deletion bug.
+**Read that test's limits before trusting it:** it proves each file *reads* the
+flag, not that every element in the file is behind it. That gap was real — the
+cart passed it while the "Friend's code" field rendered regardless, and the owner
+found it on the live site 2026-08-28. A per-element rule isn't reliably
+greppable, so the known surfaces are named individually. **Add a name to that
+list when you add a loyalty surface.**
 
 **Config as it stands (unchanged, just inert):**
 - `loyalty_enabled` = **0**
