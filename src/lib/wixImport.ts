@@ -179,6 +179,103 @@ export function postSlug(link: string): string {
   return segs.length ? decodeURIComponent(segs[segs.length - 1]) : '';
 }
 
+/**
+ * Read the balanced element that starts at `open`, including its own tags.
+ *
+ * Wix nests the same tag inside itself constantly — sections within sections,
+ * a table inside a table cell — so a lazy `[\s\S]*?</section>` stops at the
+ * first inner close and truncates the article mid-sentence. This counts depth.
+ */
+function balancedFrom(html: string, openEnd: number, tag: string): string {
+  let depth = 1;
+  for (const t of html.slice(openEnd).matchAll(new RegExp(`<(/?)${tag}\\b[^>]*>`, 'g'))) {
+    depth += t[1] ? -1 : 1;
+    if (depth === 0) return html.slice(openEnd, openEnd + t.index);
+  }
+  // Unbalanced: take the rest rather than nothing. Losing the article because
+  // its container was never closed is the worse failure.
+  return html.slice(openEnd);
+}
+
+/**
+ * The inner HTML of the element carrying a given `data-hook`.
+ *
+ * **The tag name is read off the match, never assumed.** Wix puts the same hook
+ * on more than one element — `post-title` is on both a `<div>` wrapper and the
+ * `<h1>` inside it — so hardcoding the tag meant matching the `div`'s opening
+ * tag and then counting `</h1>` from there. That never balances, so it returned
+ * the entire rest of the page as the title, and the first real run produced a
+ * 14-minute "title" containing the whole article.
+ *
+ * `prefer` picks between duplicates; without it the first is used.
+ */
+function elementByHook(html: string, hook: string, prefer?: string): string | null {
+  const re = new RegExp(`<([a-z0-9-]+)[^>]*\\sdata-hook="${hook}"[^>]*>`, 'gi');
+  let first: string | null = null;
+  for (const m of html.matchAll(re)) {
+    const tag = m[1].toLowerCase();
+    const inner = balancedFrom(html, m.index + m[0].length, tag);
+    if (!prefer || tag === prefer) return inner;
+    if (first === null) first = inner;
+  }
+  return first;
+}
+
+function metaContent(html: string, prop: string): string {
+  const m = html.match(new RegExp(`<meta[^>]*(?:property|name)="${prop}"[^>]*content="([^"]*)"`, 'i'));
+  return m ? decodeEntities(m[1]) : '';
+}
+
+/**
+ * Parse the file produced by `scripts/wix-blog-fetch.js` — the saved page HTML
+ * of every post, collected by the owner's browser.
+ *
+ * This is the path that actually works for 7ohyea.ca. The RSS feed is set to
+ * summaries, so it carries a one-sentence meta description per post and no
+ * article text at all, and it caps at the 20 most recent of 39. The pages have
+ * everything, because Wix server-renders them for Google.
+ *
+ * Wix's class names are generated and change without warning, so nothing here
+ * keys on them. `data-hook` attributes are Wix's own stable handles and are
+ * what the markup is addressed by:
+ *   - `post-title`       the headline
+ *   - `post-description` the rich-content body
+ * with the date and cover image taken from the Open Graph tags, which are
+ * standard rather than Wix-specific.
+ */
+export function parseWixPages(text: string): WixPost[] {
+  const posts: WixPost[] = [];
+  for (const m of text.matchAll(/<!--POST url="([^"]+)"([^>]*)-->([\s\S]*?)<!--\/POST-->/g)) {
+    const [, link, attrs, html] = m;
+    // The fetch script records a failure inline rather than dropping the post,
+    // so a short file explains itself. Nothing to import from those.
+    if (/\berror="/.test(attrs) || !html.trim()) continue;
+
+    const body = elementByHook(html, 'post-description');
+    // og:title first: it is a standard tag holding exactly the headline, where
+    // the on-page element is wrapped in Wix's byline and read-time furniture.
+    const title = metaContent(html, 'og:title')
+      || stripTags(elementByHook(html, 'post-title', 'h1') ?? '');
+
+    if (!body) continue;
+
+    posts.push({
+      title,
+      link,
+      slug: postSlug(link),
+      pubDate: metaContent(html, 'article:published_time'),
+      // Wix exposes no category on the post page — no article:section, no
+      // /categories/ link in the markup. Left empty so pickCategory falls back
+      // rather than inventing one from the words in the title.
+      categories: [],
+      html: body,
+      hasFullBody: true,
+      coverImage: metaContent(html, 'og:image'),
+    });
+  }
+  return posts;
+}
+
 /** Parse a Wix blog RSS feed into its posts, in feed order (newest first). */
 export function parseWixFeed(xml: string): WixPost[] {
   const posts: WixPost[] = [];
@@ -229,12 +326,22 @@ const RENAME: Record<string, string> = {
   b: 'strong', i: 'em', figcaption: 'p',
 };
 
-const ALLOWED = new Set(['p', 'h2', 'h3', 'strong', 'em', 'ul', 'ol', 'li', 'blockquote', 'br', 'a', 'img', 'hr', 'div']);
+// Tables are kept rather than unwrapped. 36 of the 39 posts in the real export
+// carry at least one — 93 in total — and unwrapping ran their cells together
+// into a paragraph of adjacent words. `wrapTables` puts each one in a scroll
+// container afterwards; see the .article-body table rules in globals.css.
+const ALLOWED = new Set(['p', 'h2', 'h3', 'strong', 'em', 'ul', 'ol', 'li', 'blockquote', 'br', 'a', 'img', 'hr', 'div',
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption']);
 const VOID = new Set(['br', 'img', 'hr']);
-const ATTRS: Record<string, string[]> = { a: ['href'], img: ['src', 'alt'], div: ['class'] };
+const ATTRS: Record<string, string[]> = {
+  a: ['href'], img: ['src', 'alt'], div: ['class'],
+  // Cells merged across columns lose their meaning without these; every other
+  // table attribute (width, bgcolor, Wix's classes) is styling and is dropped.
+  td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan', 'scope'],
+};
 
 /** Unwrapping these loses structure a reader would notice. Worth reporting. */
-const STRUCTURAL = new Set(['table', 'tr', 'td', 'th', 'thead', 'tbody', 'dl', 'dt', 'dd', 'pre', 'code']);
+const STRUCTURAL = new Set(['dl', 'dt', 'dd', 'pre', 'code']);
 
 /**
  * Hosts the old site served itself on. An in-article link to one of these is a
@@ -276,6 +383,14 @@ function renderAttrs(tag: string, raw: string): string | null {
       // The one class the stylesheet defines. Everything else is Wix's.
       if (!/\bcallout\b/.test(value)) continue;
       value = 'callout';
+    }
+    if (name === 'colspan' || name === 'rowspan') {
+      // Digits only. These reach the browser's table layout algorithm, and a
+      // junk value there does more than look wrong — it reflows the grid.
+      // A span of 1 is the default, so it is dropped rather than written out.
+      const n = parseInt(value, 10);
+      if (!Number.isFinite(n) || n < 2 || n > 100) continue;
+      value = String(n);
     }
     out.push(`${name}="${value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"`);
   }
@@ -352,7 +467,40 @@ export function sanitizeBody(html: string): { html: string; warnings: string[] }
   out += src.slice(last);
   for (let i = stack.length - 1; i >= 0; i--) if (stack[i].kept) out += `</${stack[i].kept}>`;
 
-  return { html: wrapOrphanText(tidy(out)), warnings: [...warnings] };
+  return { html: wrapTables(wrapOrphanText(tidy(out))), warnings: [...warnings] };
+}
+
+/**
+ * Put every table in its own horizontal scroller.
+ *
+ * A five-column comparison table does not fit a 360px phone. Left bare it makes
+ * the whole document scroll sideways, which is the one thing the rest of the
+ * site's layout rules forbid — wide content scrolls inside its own container.
+ *
+ * Applied as a post-pass rather than during the walk because the walk emits
+ * tags as it meets them and has nowhere to hang a wrapper, and because a table
+ * nested inside another table must not be wrapped twice.
+ */
+function wrapTables(html: string): string {
+  let out = '';
+  let last = 0;
+  let depth = 0;
+  for (const m of html.matchAll(/<(\/?)table\b[^>]*>/g)) {
+    const closing = m[1] === '/';
+    if (!closing && depth === 0) {
+      out += html.slice(last, m.index) + '<div class="table-scroll">';
+      last = m.index;
+    }
+    depth += closing ? -1 : 1;
+    if (closing && depth === 0) {
+      out += html.slice(last, m.index + m[0].length) + '</div>';
+      last = m.index + m[0].length;
+    }
+    // A stray </table> would drive depth negative and wrap the rest of the
+    // article; the walk above already balances tags, but this stays honest.
+    if (depth < 0) depth = 0;
+  }
+  return out + html.slice(last);
 }
 
 /**
@@ -396,7 +544,32 @@ function tidy(html: string): string {
 }
 
 export function stripTags(html: string): string {
-  return decodeEntities(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(html.replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    // Tags become spaces, so an inline link before a comma left "Regulations ,
+    // and" in every excerpt built from a paragraph containing one.
+    .replace(/\s+([,.;:!?%)\]])/g, '$1')
+    .replace(/([([])\s+/g, '$1')
+    .trim();
+}
+
+/**
+ * Drop a leading hero image from an imported body.
+ *
+ * 35 of the 39 real posts open with the same picture the article page already
+ * renders above the headline, so importing it verbatim showed it twice — once
+ * as the page's hero and again as the first thing in the text. Wix wraps it in
+ * line breaks, which are also stripped.
+ *
+ * Only a leading image goes. Pictures further down are part of the article and
+ * are left exactly where the author put them.
+ */
+export function dropLeadHero(html: string): string {
+  return html
+    .replace(/^(?:\s|<br\s*\/?>)*(?:<p>\s*)?<img\b[^>]*>(?:\s*<\/p>)?/i, '')
+    .replace(/^(?:\s|<br\s*\/?>)+/i, '')
+    .replace(/(?:\s|<br\s*\/?>)+$/i, '')
+    .trim();
 }
 
 // ---------------------------------------------------------------------------
@@ -468,6 +641,21 @@ export function pickCategory(categories: string[], known: readonly string[]): st
 const TONES = ['t1', 't2', 't3', 't4', 't5', 't6'];
 
 export interface ConvertOptions {
+  /**
+   * Reuse Wix's own slug as the post id instead of deriving one from the title.
+   *
+   * The original reasoning for deriving was that Wix slugs are keyword-stuffed.
+   * Against the real export that turned out to be backwards: Wix's
+   * `hazardous-materials-shipping-canada` is shorter and cleaner than the
+   * derived `hazardous-materials-shipping-in-canada-tdg-compliance-guide`,
+   * because Wix slugs come from a hand-set SEO field while the derived ones come
+   * from full titles that were themselves written for search.
+   *
+   * It also removes the redirect map entirely when every post is imported: the
+   * old and new paths differ only in `/post/` vs `/blog/`, so one pattern rule
+   * covers all of them and there is no per-post list to drift out of sync.
+   */
+  keepSlugs?: boolean;
   /** Slugs already in use — the six shipped posts, plus anything in /admin. */
   taken?: Iterable<string>;
   known?: readonly string[];
@@ -488,7 +676,7 @@ export function convertPosts(posts: WixPost[], opts: ConvertOptions = {}): Impor
   const published = opts.published !== false;
 
   return posts.map((w, i) => {
-    let id = slugify(w.title || w.slug);
+    let id = opts.keepSlugs && w.slug ? slugify(w.slug, 80) : slugify(w.title || w.slug);
     // A collision here would have the second post silently overwrite the first
     // on `on conflict do update`.
     if (taken.has(id)) {
@@ -498,7 +686,8 @@ export function convertPosts(posts: WixPost[], opts: ConvertOptions = {}): Impor
     }
     taken.add(id);
 
-    const { html, warnings } = sanitizeBody(w.html);
+    const { html: sanitized, warnings } = sanitizeBody(w.html);
+    const html = dropLeadHero(sanitized);
     const remoteImages = [...html.matchAll(/<img[^>]*>/gi)]
       .map(m => attr(m[0], 'src'))
       .filter(src => /^https?:\/\//i.test(src));

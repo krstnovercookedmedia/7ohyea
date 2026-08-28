@@ -25,6 +25,10 @@
  *
  * ## Flags
  *
+ *   --keep-slugs    reuse Wix's own slug as the post id. Recommended when
+ *                   importing everything: the old and new URLs then differ only
+ *                   in /post/ vs /blog/, so a single pattern rule replaces the
+ *                   whole exact redirect list and nothing can drift.
  *   --draft         import unpublished, so the posts can be reviewed in /admin
  *                   before they go live. Off by default: each post gets a
  *                   redirect pointing at it from a URL Google already has
@@ -47,7 +51,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { parseWixFeed, convertPosts, toSql } from '../src/lib/wixImport.ts';
+import { parseWixFeed, parseWixPages, convertPosts, toSql } from '../src/lib/wixImport.ts';
 import { KNOWN_BLOG_CATS } from '../src/lib/blogCats.ts';
 
 // The posts that ship in the codebase. Their ids are `/blog/<id>` URLs already,
@@ -58,11 +62,12 @@ const SHIPPED = ['what-is-7oh', 'start-low', 'read-coa', 'kratom-sleep', 'tolera
 // `--taken` and `--start` consume the argument after them, so the file has to be
 // found by walking the list once, not by "the first thing without a dash".
 const argv = process.argv.slice(2);
-const opts = { draft: false, taken: '', start: '100' };
+const opts = { draft: false, taken: '', start: '100', keepSlugs: false };
 let file = '';
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--draft') opts.draft = true;
+  else if (a === '--keep-slugs') opts.keepSlugs = true;
   else if (a === '--taken') opts.taken = argv[++i] ?? '';
   else if (a === '--start') opts.start = argv[++i] ?? '100';
   else if (a.startsWith('--')) { console.error(`Unknown flag: ${a}`); process.exit(1); }
@@ -75,13 +80,19 @@ if (!file) {
   process.exit(1);
 }
 
-const xml = readFileSync(file, 'utf8');
-const wix = parseWixFeed(xml);
+const raw = readFileSync(file, 'utf8');
+// Two input shapes. The saved-pages file from scripts/wix-blog-fetch.js is the
+// one that works for this site — the RSS feed is set to summaries and carries
+// no article text — but the feed reader is kept because a feed set to full
+// content is a single file with no browser step, and that is the better route
+// for anyone who has one.
+const wix = raw.includes('<!--POST url=') ? parseWixPages(raw) : parseWixFeed(raw);
 
 if (!wix.length) {
-  console.error(`No <item> elements in ${file}.`);
-  console.error('If the browser saved the page as HTML rather than XML, use "Save Page As → Page Source"');
-  console.error('or fetch it with curl: curl -sS https://www.7ohyea.ca/blog-feed.xml -o blog-feed.xml');
+  console.error(`Nothing to import from ${file} — no <item> elements and no <!--POST--> blocks.`);
+  console.error('');
+  console.error('Expected either the saved-pages file from scripts/wix-blog-fetch.js,');
+  console.error('or a blog-feed.xml whose feed is set to FULL CONTENT (summaries have no bodies).');
   process.exit(1);
 }
 
@@ -90,6 +101,7 @@ const imported = convertPosts(wix, {
   known: KNOWN_BLOG_CATS,
   startOrder: Number(opts.start),
   published: !opts.draft,
+  keepSlugs: opts.keepSlugs,
 });
 
 // A Wix feed does not always carry the article text. The live 7ohyea.ca feed

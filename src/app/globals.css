@@ -319,6 +319,28 @@ img { display: block; max-width: 100%; }
 }
 .article-body .callout strong { color: var(--warn); }
 
+/* Tags the six hand-written articles never used, but the Wix import emits:
+   h3, ol, links, images and tables. Without these an imported article renders
+   its subheadings at body size, its numbered steps unindented and its links
+   indistinguishable from the text around them. */
+.article-body h3 { font-family: var(--display); font-size: 19.5px; letter-spacing: -0.01em; color: var(--ink); margin: 30px 0 12px; }
+.article-body ol { margin: 0 0 22px; padding-left: 24px; }
+.article-body a { color: var(--forest); text-decoration: underline; text-underline-offset: 2px; }
+.article-body a:hover { color: var(--forest-deep); }
+.article-body img { max-width: 100%; height: auto; border-radius: var(--r); margin: 8px 0 24px; }
+.article-body hr { border: none; border-top: 1px solid var(--line); margin: 34px 0; }
+
+/* Tables. 36 of the 39 imported articles carry at least one — 93 in total —
+   so unwrapping them would have run whole comparison grids together into a
+   paragraph of adjacent words.
+   The wrapper scrolls rather than the page: a 5-column table at 360px would
+   otherwise make the whole document scroll sideways, which is the rule the
+   rest of the site follows for wide content. */
+.article-body .table-scroll { overflow-x: auto; margin: 0 0 24px; -webkit-overflow-scrolling: touch; }
+.article-body table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: 14.5px; line-height: 1.5; }
+.article-body th, .article-body td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+.article-body th { background: var(--card-2, var(--card)); color: var(--ink); font-weight: 700; }
+
 /* scrollbar */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; border: 3px solid var(--paper); }

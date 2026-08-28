@@ -193,12 +193,30 @@ describe('sanitizeBody', () => {
     expect(html).toBe('<p>a</p>');
   });
 
-  it('reports a table, and keeps its text in a paragraph rather than loose', () => {
-    // Unwrapping is what saves the sentences, but bare text has no styling in
-    // the article body — it would render at the wrong size with no spacing.
+  it('keeps a table as a table, in its own scroll container', () => {
+    // 36 of the 39 real posts carry one — 93 in all. Unwrapping them ran the
+    // cells together into a paragraph of adjacent words ("Lead0.5"), and the
+    // wrapper is what stops a wide grid making the whole page scroll sideways.
     const { html, warnings } = sanitizeBody('<table><tr><td>a</td><td>b</td></tr></table>');
-    expect(warnings).toContain('table');
-    expect(html).toBe('<p>ab</p>');
+    expect(html).toBe('<div class="table-scroll"><table><tr><td>a</td><td>b</td></tr></table></div>');
+    expect(warnings).not.toContain('table');
+  });
+
+  it('keeps colspan but drops the styling attributes around it', () => {
+    const { html } = sanitizeBody('<table><tr><td colspan="2" width="300" class="w">a</td></tr></table>');
+    expect(html).toContain('<td colspan="2">a</td>');
+    expect(html).not.toContain('width');
+  });
+
+  it('refuses a junk colspan rather than passing it to table layout', () => {
+    const { html } = sanitizeBody('<table><tr><td colspan="abc">a</td><td colspan="1">b</td></tr></table>');
+    // 1 is the default, so it is dropped too rather than written out.
+    expect(html).toContain('<td>a</td><td>b</td>');
+  });
+
+  it('does not wrap a nested table twice', () => {
+    const { html } = sanitizeBody('<table><tr><td><table><tr><td>x</td></tr></table></td></tr></table>');
+    expect(html.match(/table-scroll/g) ?? []).toHaveLength(1);
   });
 
   it('wraps text left loose between blocks', () => {
@@ -259,6 +277,13 @@ describe('excerptFrom', () => {
   });
   it('leaves a short excerpt unmarked', () => {
     expect(excerptFrom('<p>Short.</p>')).toBe('Short.');
+  });
+
+  it('does not leave a gap where an inline tag met punctuation', () => {
+    // Tags become spaces, so a link before a comma read "Regulations , and" in
+    // every excerpt taken from a paragraph containing one — which was most.
+    expect(excerptFrom('<p>Complying with the <a href="/x">Regulations</a>, and the rest.</p>'))
+      .toBe('Complying with the Regulations, and the rest.');
   });
 });
 
@@ -386,10 +411,27 @@ describe('convertPosts', () => {
     expect(out[1].bodyIsStub).toBe(true);
   });
 
-  it('lists body images still pointing at Wix', () => {
+  it('lists body images still hosted elsewhere', () => {
     const posts = parseWixFeed(FEED);
-    posts[0].html = '<p><img src="https://static.wixstatic.com/a.jpg"></p><p><img src="/local.png"></p>';
+    // Not first in the body — a leading image is the duplicated hero and is
+    // dropped, so it is legitimately absent from this list.
+    posts[0].html = '<p>Text.</p><p><img src="https://static.wixstatic.com/a.jpg"></p><p><img src="/local.png"></p>';
     expect(convertPosts(posts)[0].remoteImages).toEqual(['https://static.wixstatic.com/a.jpg']);
+  });
+
+  it('drops the hero image the article page already shows above the headline', () => {
+    // 35 of the 39 real posts open with the same picture the page renders as
+    // its cover, so importing verbatim showed it twice.
+    const posts = parseWixFeed(FEED);
+    posts[0].html = '<br><img src="https://x.test/hero.jpg" alt="Hero"><br><p>The article.</p>';
+    const body = convertPosts(posts)[0].post.body;
+    expect(body).toBe('<p>The article.</p>');
+  });
+
+  it('keeps an image that is part of the article', () => {
+    const posts = parseWixFeed(FEED);
+    posts[0].html = '<p>Intro.</p><img src="https://x.test/figure.jpg" alt="Figure"><p>More.</p>';
+    expect(convertPosts(posts)[0].post.body).toContain('figure.jpg');
   });
 });
 
