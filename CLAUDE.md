@@ -217,10 +217,27 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
   redirect may still point there, and a 404 for someone who just paid is worse
   than a spare page. Our flow shows payment instructions on `/cart` instead.
 
-## Loyalty points (fully built — see src/lib/loyalty.ts)
+## Loyalty points (fully built, currently SWITCHED OFF — see src/lib/loyalty.ts)
 Account-holders only. All amounts are admin-configurable in `site_content`.
-**Current live config:**
-- `loyalty_enabled` = 1
+
+🔴 **`loyalty_enabled` = 0 since 2026-08-28** (owner's call, applied by her in
+SQL). The program is **hidden, not removed**. Every customer-facing surface reads
+that one flag — the account points panel, the cart's redeem box, the "Earn N
+points" line on product pages, the review-reward note, the welcome email bonus
+and the points block in order confirmations — and the server stops awarding at
+the same time (`quoteRedemption`, `awardOrderPoints`, signup, review, referral
+all return early on `!cfg.enabled`).
+
+Nothing was deleted: `loyalty_points` is an append-only ledger, so setting the
+flag back to `1` restores every balance exactly as it was. Don't "clean up" the
+table or the code while it's off.
+
+Enforced by `storeCopy.test.ts`, which finds the pages calling `/api/loyalty` and
+fails if one stops reading `enabled`. One ungated panel would make "off" mean
+"off except here", which is the same shape as the blog-deletion bug.
+
+**Config as it stands (unchanged, just inert):**
+- `loyalty_enabled` = **0**
 - `loyalty_earn_rate` = **0.02** → 1 point per $50 net product spend (excl. shipping/tax), on paid orders
 - `loyalty_redeem_rate` = 0.5 → each point = $0.50 off
 - **The return is `earn × redeem` = 1% back** (changed 2026-08-14; was 0.1 × 0.5 =
@@ -2435,6 +2452,17 @@ Supabase project settings, not the owner's.
   Two rows expected. If it returns fewer, the Promotions **Starts** field errors
   on save and the `min_order` check in `coupons.ts` silently never fires — which
   is what it did for months before the column existed.
+- **`2026_08_products_drop_flavored.sql` was run by the owner on 2026-08-28**,
+  together with the `loyalty_enabled = 0` upsert. Recorded on her word — the
+  Supabase MCP was disconnected that session and the sandbox has no egress, so
+  neither was verified against the live database. ⚠️ **Worth confirming once**,
+  because the code copy and the live copy are different things here: `products.sub`
+  is a column edited in `/admin`, and `src/lib/products.ts` is only the outage
+  fallback. If the word is still on `/shop`, the SQL is what didn't take, not the
+  deploy.
+  Customer reviews were deliberately left untouched — several discuss taste in
+  their own words, and rewriting a review puts words in a reviewer's mouth.
+  Unpublish in `/admin` → Reviews if any have to go.
 - **All other migrations are applied, including `2026_08_blog_post_image.sql`.**
   `blog_posts.img` is present live — verified 2026-08-08 by reading
   `information_schema.columns`, not inferred from the migration folder. The note
