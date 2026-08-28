@@ -2979,7 +2979,7 @@ function ProductsSection() {
             <Field label="Product ID (slug, no spaces)" value={editing.id || ''} onChange={v => set('id', v)} placeholder="e.g. blue-razz-30" />
             <Field label="Name" value={editing.name || ''} onChange={v => set('name', v)} placeholder="30 mg 7OH Tablet - Blue Raspberry" />
           </div>
-          <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength · flavored" />
+          <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength" />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
             <Field label="Price (CAD)" value={String(editing.price || '')} onChange={v => set('price', v)} placeholder="6.00" />
             <Field label="Cost — your cost (for profit)" value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''} onChange={v => set('cost', v === '' ? null : Number(v))} placeholder="2.50" />

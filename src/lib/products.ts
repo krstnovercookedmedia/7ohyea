@@ -54,7 +54,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'berry-cherry-15', img: '/products/berry-cherry-15.webp', batch: '7OH-2501-BC',
     name: '15 mg 7OH Tablet - Berry Cherry',
-    sub: 'Lowest strength · flavored',
+    sub: 'Lowest strength',
     cat: 'tab7oh', strength: 's15', tone: 't6',
     price: 3, compareAt: 3.5, count: 'Single tablet · 15 mg 7OH',
     mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -67,7 +67,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'mojito-15', img: '/products/mojito-15.webp', batch: '7OH-2505-MJ',
     name: '15 mg 7OH Tablet - Mojito (Mint/Lime)',
-    sub: 'Lowest strength · flavored',
+    sub: 'Lowest strength',
     cat: 'tab7oh', strength: 's15', tone: 't3',
     price: 3, compareAt: 3.5, count: 'Single tablet · 15 mg 7OH',
     mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -80,7 +80,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'fullspectrum-mint-15', img: '/products/fullspectrum-mint-15.webp', batch: '7OH-2505-FM',
     name: '15 mg 7OH / 40 mg Mitragynine "Full Spectrum" Tablet - Mint',
-    sub: 'Full spectrum · flavored',
+    sub: 'Full spectrum',
     cat: 'tab7oh', strength: 's15', tone: 't5',
     price: 3.5, compareAt: 4, count: 'Single tablet · 15 mg 7OH + 40 mg MIT',
     mg: '15 mg 7OH', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -93,7 +93,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'blue-razz-30', img: '/products/blue-razz-30.webp', batch: '7OH-2502-BR',
     name: '30 mg 7OH Tablet - Blue Raspberry',
-    sub: 'Mid strength · flavored',
+    sub: 'Mid strength',
     cat: 'tab7oh', strength: 's30', tone: 't2',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -106,7 +106,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'strawberry-lime-30', img: '/products/strawberry-lime-30.webp', gallery: ['/products/strawberry-lime-30-pile.webp'], batch: '7OH-2502-SL',
     name: '30 mg 7OH Tablet - Strawberry Lime',
-    sub: 'Mid strength · flavored',
+    sub: 'Mid strength',
     cat: 'tab7oh', strength: 's30', tone: 't1',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -119,7 +119,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'lime-30', img: '/products/lime-30.webp', batch: '7OH-2503-LM',
     name: '30 mg 7OH Tablet - Lime',
-    sub: 'Mid strength · flavored',
+    sub: 'Mid strength',
     cat: 'tab7oh', strength: 's30', tone: 't4',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -132,7 +132,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'ice-berry-30', img: '/products/ice-berry-30.webp', batch: '7OH-2505-IB',
     name: '30 mg 7OH Tablet - Ice Berry',
-    sub: 'Mid strength · flavored',
+    sub: 'Mid strength',
     cat: 'tab7oh', strength: 's30', tone: 't2',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -154,7 +154,7 @@ export const PRODUCTS: Product[] = [
     // here, not this row.
     id: 'cherry-30', img: '/products/cherry-30.webp', batch: 'MGM-2505-CH',
     name: '30 mg MGM-15 Tablet - Cherry',
-    sub: 'Higher concentration · flavored',
+    sub: 'Higher concentration',
     cat: 'tab7oh', strength: 's30', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 30 mg MGM-15',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -167,7 +167,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'orange-50', img: '/products/orange-50.webp', batch: '7OH-2504-OR',
     name: '50 mg 7OH Tablet - Orange',
-    sub: 'High strength · flavored',
+    sub: 'High strength',
     cat: 'tab7oh', strength: 's50', tone: 't5',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -179,7 +179,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'fruit-punch-50', img: '/products/fruit-punch-50.webp', batch: '7OH-2504-FP',
     name: '50 mg 7OH Tablet - Fruit Punch',
-    sub: 'High strength · flavored',
+    sub: 'High strength',
     cat: 'tab7oh', strength: 's50', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -211,7 +211,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'wild-berry-50', img: 'https://gqyvpfdxczvzevughqkx.supabase.co/storage/v1/object/public/product-images/wild-berry-50-cf19b8f0e9.webp', batch: '7OH-2508-WB',
     name: '50 mg 7OH Tablet - Wild Berry',
-    sub: 'High strength · flavored',
+    sub: 'High strength',
     cat: 'tab7oh', strength: 's50', tone: 't1',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -224,7 +224,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'spearmint-80', img: 'https://gqyvpfdxczvzevughqkx.supabase.co/storage/v1/object/public/product-images/spearmint-80-1efea02b64.webp', batch: '7OH-2508-SM',
     name: '80 mg 7OH Tablet - Spearmint',
-    sub: 'Highest strength · flavored',
+    sub: 'Highest strength',
     cat: 'tab7oh', strength: 's80', tone: 't3',
     price: 14, compareAt: 16, count: 'Single tablet · 80 mg 7OH',
     mg: '80 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -237,7 +237,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'lemon-mit-100', img: '/products/lemon-mit-100.webp', batch: 'MIT-2501-LM',
     name: '100 mg Mitragynine Tablet - Lemon',
-    sub: 'Mitragynine reference · flavored',
+    sub: 'Mitragynine reference',
     cat: 'mit', strength: 'pure', tone: 't4',
     price: 2.4, compareAt: 3.5, count: 'Single tablet · 100 mg mitragynine',
     mg: '100 mg', purity: 'Lab-tested', form: 'Pressed tablet',
@@ -264,7 +264,7 @@ export const FAQ = [
   },
   {
     q: 'What strengths and formats do you offer?',
-    a: 'Calibrated 15, 30, and 50 mg 7OH tablets in several flavors, plus a 100 mg Mitragynine tablet and a full-spectrum 7OH/Mitragynine tablet.',
+    a: 'Calibrated 15, 30, and 50 mg 7OH tablets in several profiles, plus a 100 mg Mitragynine tablet and a full-spectrum 7OH/Mitragynine tablet.',
   },
   {
     q: 'Where do you ship from?',

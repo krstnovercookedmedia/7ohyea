@@ -9,7 +9,7 @@ import type { Product } from '@/lib/products';
  * Both the order list and the order detail page drew the generic "7OH"
  * placeholder tile and never looked at `product.img`, so every order looked
  * identical — which is exactly the wrong place for that, since the photo is how
- * someone recognises which flavour they bought without reading the name.
+ * someone recognises which one they bought without reading the name.
  *
  * Falls back to the placeholder when a product genuinely has no image, rather
  * than rendering a broken tile.
