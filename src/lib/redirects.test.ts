@@ -203,13 +203,22 @@ describe('exact blog post mappings', () => {
     return new Set([...block.matchAll(/\{\s*id:\s*'([^']+)'/g)].map(m => m[1]));
   }
 
-  it('never sends a redirect at an individual blog post', () => {
-    // A post exists only while its row does — /admin can delete any of them and
-    // the site now honours that, so the URL 404s. A redirect is permanent and
-    // cached hard, so its destination has to be guaranteed by the build.
-    // /blog itself is a real page and stays allowed; /blog/<slug> does not.
-    const dbBacked = ALL_REDIRECTS.filter(r => /^\/blog\/[^/?#]+$/.test(r.destination));
-    expect(dbBacked.map(r => `${r.source} → ${r.destination}`)).toEqual([]);
+  it('sends old post URLs at the article that replaced them, not the index', () => {
+    // All 39 posts were imported keeping Wix's slugs, so the pattern maps each
+    // old URL onto its own article. Pointing them at /blog instead would hand
+    // Google a listing where it expected the page that earned the ranking.
+    const post = PATTERN_REDIRECTS.find(r => r.source === '/post/:slug');
+    expect(post?.destination).toBe('/blog/:slug');
+  });
+
+  it('names no individual post outside that pattern', () => {
+    // A specific `/blog/<slug>` destination is a promise about one database
+    // row, and /admin can delete any of them. The pattern is fine — it maps a
+    // whole shape — but a hand-written entry pointing at one article is a 301
+    // into a 404 the moment that post is removed.
+    const named = ALL_REDIRECTS
+      .filter(r => /^\/blog\/[^/?#]+$/.test(r.destination) && !r.destination.includes(':'));
+    expect(named.map(r => `${r.source} → ${r.destination}`)).toEqual([]);
   });
 
   it('still resolves the shipped post ids, which the fallback depends on', () => {
@@ -222,32 +231,19 @@ describe('exact blog post mappings', () => {
     );
   });
 
-  it('covers the old blog posts that have a real counterpart here', () => {
-    // Named with their destinations so a change is a deliberate edit rather
-    // than a silent regression. Without these the /post/:slug fallback sends
-    // each to the blog index, which passes far less than a page that actually
-    // answers the question the URL was ranking for.
-    const map = new Map(EXACT_REDIRECTS.map(r => [r.source, r.destination]));
-    for (const [source, destination] of [
-      ['/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada', '/learn'],
-      ['/post/how-to-read-coa', '/learn'],
-      ['/post/custom-7oh-dosage', '/learn'],
-      ['/post/can-you-order-7oh-online-in-canada-right-now-a-2026-legal-and-safety-guide', '/legality'],
-      ['/post/bulk-7-hydroxymitragynine-purchasing', '/wholesale'],
-      ['/post/mgm-15', '/product/cherry-30'],
-      ['/post/best-7oh-tablets', '/shop'],
-    ]) {
-      expect(map.get(source), `${source} no longer redirects to ${destination}`).toBe(destination);
-    }
+  it('keeps no exact /post/ rule that the pattern already covers', () => {
+    // Fifteen used to sit in EXACT_REDIRECTS pointing the commercial slugs at
+    // /shop, /learn and friends. That was right while the articles did not
+    // exist here. Now each has its own page, and an exact rule placed above the
+    // pattern would silently win and send the visitor to a section index.
+    const stale = EXACT_REDIRECTS.filter(r => r.source.startsWith('/post/'));
+    expect(stale.map(r => `${r.source} → ${r.destination}`)).toEqual([]);
   });
 
-  it('places them ahead of the /post/:slug pattern that would swallow them', () => {
-    const patternAt = ALL_REDIRECTS.findIndex(r => r.source === '/post/:slug');
-    expect(patternAt).toBeGreaterThan(-1);
-    for (const r of EXACT_REDIRECTS) {
-      if (!r.source.startsWith('/post/')) continue;
-      expect(ALL_REDIRECTS.indexOf(r), `${r.source} is shadowed`).toBeLessThan(patternAt);
-    }
+  it('still has the pattern that carries every old post URL', () => {
+    // The single rule 39 exact entries collapsed into. Losing it drops the
+    // whole old blog into 404s at once, which is why it is asserted by name.
+    expect(ALL_REDIRECTS.some(r => r.source === '/post/:slug')).toBe(true);
   });
 });
 

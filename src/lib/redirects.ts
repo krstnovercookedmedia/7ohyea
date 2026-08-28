@@ -89,60 +89,15 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/about-7oh', destination: '/about', permanent: true },
   { source: '/shipping-returns-7ohyea', destination: '/shipping', permanent: true },
 
-  // ---------------------------------------------------------------------
-  // Blog posts, from `https://www.7ohyea.ca/blog-posts-sitemap.xml`
-  // (39 posts, captured 2026-08-27).
+  // No `/post/...` entries here on purpose. All 39 posts from the old blog were
+  // imported keeping Wix's own slugs, so every old URL maps to the new one by
+  // swapping `/post/` for `/blog/` — one pattern rule below covers the lot, and
+  // there is no per-post list that can drift out of sync with the database.
   //
-  // Different provenance from the block above, and weaker: the sitemap is
-  // what Wix *publishes*, not what Google *indexed*, so it proves a URL
-  // exists rather than that it earns impressions. The Search Console export
-  // is still the thing that would rank these. What the sitemap does give is
-  // completeness — the RSS feed caps at the 20 most recent items and had
-  // none of the March or July posts in it at all.
-  //
-  // Only posts whose slug names its subject unambiguously are listed. The
-  // article bodies could not be read from here, so anything needing a guess
-  // about *content* is deliberately left to the `/post/:slug` → `/blog`
-  // fallback: a redirect to the wrong page is worse than one to the index,
-  // because it looks handled.
-  //
-  // **No `/blog/<slug>` destinations here, deliberately.** An individual
-  // article exists only while a row exists: the owner can delete any post in
-  // /admin, and since the site now honours that (see blogFallback.ts) the post
-  // 404s the moment they do. A redirect is a permanent, cached promise, so it
-  // must point at something the *build* guarantees. `/learn` is a static page
-  // covering what 7OH is, how to handle and store it, and how to read a batch
-  // report — which is the subject of all five of these — and it cannot be
-  // deleted from the admin panel.
-
-  // Same subject, covered by Handling & Purity.
-  { source: '/post/what-is7-hydroxymitragynine-7oh-a-complete-research-guide-for-canada', destination: '/learn', permanent: true },
-  { source: '/post/7oh-vs-7-hydroxymitragynine', destination: '/learn', permanent: true },
-  { source: '/post/mitragynine-vs-7-hydroxymitragynine', destination: '/learn', permanent: true },
-  { source: '/post/how-to-read-coa', destination: '/learn', permanent: true },
-  { source: '/post/custom-7oh-dosage', destination: '/learn', permanent: true },
-
-  // "Can you order 7OH online in Canada right now — a 2026 legal and safety
-  // guide" is the legality page's subject, not the shop's.
-  { source: '/post/can-you-order-7oh-online-in-canada-right-now-a-2026-legal-and-safety-guide', destination: '/legality', permanent: true },
-
-  // Buying intent. The shop is the closest equivalent — these ask which
-  // product to get, what it costs, or where to get it, and no single article
-  // answers that.
-  { source: '/post/buy-7oh-in-canada-a-complete-guide-to-research-grade7-hydroxymitragynine', destination: '/shop', permanent: true },
-  { source: '/post/best-7oh-tablets', destination: '/shop', permanent: true },
-  { source: '/post/7oh-powder-vs-tablets', destination: '/shop', permanent: true },
-  { source: '/post/7-hydroxymitragynine-cost', destination: '/shop', permanent: true },
-  { source: '/post/canadian-research-chemical-suppliers', destination: '/shop', permanent: true },
-  { source: '/post/sigma-aldrich-alternatives', destination: '/shop', permanent: true },
-  { source: '/post/mgm-15-vs-7oh', destination: '/shop', permanent: true },
-
-  // Bulk purchasing is the wholesale page's whole subject.
-  { source: '/post/bulk-7-hydroxymitragynine-purchasing', destination: '/wholesale', permanent: true },
-
-  // cherry-30 is the only MGM-15 product in the catalogue (batch MGM-2505-CH),
-  // so a search for the compound has a real destination rather than a listing.
-  { source: '/post/mgm-15', destination: '/product/cherry-30', permanent: true },
+  // Fifteen exact rules used to sit here, pointing the more commercial slugs at
+  // /shop, /learn, /wholesale and /legality. They were right while the articles
+  // did not exist here; now that each one has its own page, sending a visitor to
+  // a section index instead would pass far less of what the URL ranks for.
 ];
 
 /**
@@ -195,8 +150,14 @@ export const PATTERN_REDIRECTS: Redirect[] = [
   { source: '/store', destination: '/shop', permanent: true },
   { source: '/store/:path*', destination: '/shop', permanent: true },
 
-  // Wix Blog
-  { source: '/post/:slug', destination: '/blog', permanent: true },
+  // Wix Blog. `:slug` on both sides — every post kept its Wix slug on import,
+  // so the article that URL earned its ranking for is the article it lands on.
+  //
+  // The trade-off, stated plainly: a `/post/` URL for something never imported
+  // now 404s where it used to reach the blog index. The sitemap listed exactly
+  // 39 posts and all 39 were imported, so there is no such URL today — but if
+  // posts are deleted in /admin, their old URLs go with them.
+  { source: '/post/:slug', destination: '/blog/:slug', permanent: true },
 
   // Wix's own scaffolding, which it exposes publicly and Google sometimes indexes
   { source: '/_partials/:path*', destination: '/', permanent: true },

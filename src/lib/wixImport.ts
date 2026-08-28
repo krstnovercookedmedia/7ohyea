@@ -741,7 +741,16 @@ export function sqlString(v: string | null): string {
  * `img` is excluded from the update list deliberately: once a picture has been
  * uploaded through /admin, re-running the import must not blank it back to null.
  */
-export function toSql(rows: DbBlogPost[]): string {
+export function toSql(rows: DbBlogPost[], batchSize = 0): string {
+  // One statement per `batchSize` rows. The real import is 39 articles at
+  // roughly 20 KB of body each — a single INSERT is 840 KB, which is painful to
+  // paste into a browser SQL editor and rolls the whole lot back if one row
+  // trips. Batched, the file can be run in pieces and a failure is contained.
+  if (batchSize > 0 && rows.length > batchSize) {
+    const out: string[] = [];
+    for (let i = 0; i < rows.length; i += batchSize) out.push(toSql(rows.slice(i, i + batchSize)));
+    return out.join('\n');
+  }
   const cols = ['id', 'title', 'cat', 'read_time', 'date_label', 'tone', 'excerpt', 'body', 'img', 'featured', 'published', 'sort_order'];
   const values = rows.map(r => '  (' + cols.map(c => {
     const v = (r as unknown as Record<string, unknown>)[c];
