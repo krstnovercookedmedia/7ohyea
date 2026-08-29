@@ -29,9 +29,24 @@
  * "couldn't get live rates" notice, the one place a customer really will pay it.
  *
  * **No customer-facing page may quote a shipping price**, because none of them
- * can know which of the two applies. `shippingCopy.test.ts` enforces that.
+ * can know which of the two applies. `shippingCopy.test.ts` enforces that — with
+ * one exception, the cart's "couldn't get live rates" notice, which must
+ * interpolate this constant rather than type a figure.
+ *
+ * ## Why 20 and not 12
+ *
+ * Raised from 12 on 2026-08-29. It fires precisely when the carrier could not be
+ * asked — a bad postal code, a Shippo outage, every quote filtered out — which is
+ * when the true cost is least knowable, so it belongs at the TOP of the observed
+ * range rather than below it. Observed: UPS Standard $15.35 to Niagara Falls, and
+ * $15–20 typical per the owner. At 12 every fallback order lost several dollars
+ * of margin silently, and the failure is invisible: the customer pays, the label
+ * costs more, and nothing reconciles the two.
+ *
+ * It is a judgement call, not a measurement, and it is one number in one file —
+ * change it here and the cart notice, the quote and the tests all follow.
  */
-export const FLAT_RATE_FALLBACK = 12;
+export const FLAT_RATE_FALLBACK = 20;
 
 /**
  * There is no free-shipping threshold, deliberately.

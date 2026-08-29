@@ -892,9 +892,13 @@ export default function CartPage() {
                 )}
                 {ratesUnavailable && !ratesLoading && (
                   <div className="card" style={{ padding: '14px 28px', fontSize: 13, color: 'var(--ink-2)', borderLeft: '3px solid var(--warn)' }}>
+                    {/* Interpolated, never typed. This is the one customer-facing
+                        place allowed to name a shipping price, and a literal here
+                        goes stale the moment the fallback changes — which is
+                        exactly what it did at $12. */}
                     We couldn&apos;t get live carrier rates for this address just now, so a
-                    flat $12 shipping rate applies. Double-check the postal code and province
-                    if that looks wrong.
+                    flat ${FLAT_RATE_FALLBACK} shipping rate applies. Double-check the postal
+                    code and province if that looks wrong.
                   </div>
                 )}
                 {liveRates.length > 0 && (

@@ -550,6 +550,19 @@ what the programme owed. Both halves now live in one tab.
   `FLAT_RATE_FALLBACK` still applies when the address is incomplete, the carrier
   call fails, or every quote is filtered out — a real path, just not the usual
   one. **ClickShip is built to spec too** — see the ClickShip section below.
+- 🔴 **The fallback is $20, raised from $12 on 2026-08-29.** It fires exactly
+  when the carrier could not be asked, which is when the true cost is least
+  knowable, so it sits at the TOP of the observed range rather than below it
+  (UPS Standard $15.35 to Niagara Falls; $15–20 typical per the owner). At $12
+  every fallback order lost margin silently — the customer pays, the label costs
+  more, and nothing reconciles the two. A judgement call, not a measurement, and
+  one number in one file: `shippingCopy.test.ts` asserts it stays ≥ 15.35.
+  The cart's "couldn't get live rates" notice is the ONLY customer-facing place
+  allowed to name a price, and it must **interpolate the constant** — it carried
+  a literal "$12" that had already gone stale, which is why the test now checks
+  the shape of that mention rather than exempting the file. The checkout and
+  shipping tests read the constant too; hardcoded `12`s in them read as verified
+  arithmetic while encoding a rate that had moved.
 - **No customer-facing page may name a shipping price** (added 2026-08-29). No
   page can know whether a live rate or the fallback will apply, so any figure is
   a coin flip. Copy says "calculated from your address at checkout" instead, and

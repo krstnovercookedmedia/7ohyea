@@ -114,13 +114,15 @@ describe('storefront shipping copy matches the code', () => {
     // so any figure is a coin flip — and quoting the flat rate is what left the
     // site advertising a $12 nobody was paying.
     //
-    // Two exemptions, both by filename rather than by pattern so that adding a
-    // third is a deliberate edit:
-    //   - the cart's "we couldn't get live rates, so $12 applies" notice, which
-    //     fires precisely when the fallback IS what gets charged;
-    //   - the admin panel, which is not customer-facing and explains the
-    //     fallback to the operator.
-    const EXEMPT = new Set(['app/cart/page.tsx', 'app/admin/page.tsx']);
+    // One exemption: the admin panel, which is not customer-facing and explains
+    // the fallback to the operator.
+    //
+    // The cart is NOT exempt. Its "we couldn't get live rates" notice is the one
+    // customer-facing place allowed to name a price — but only by interpolating
+    // the constant, which the test below requires. Exempting the whole file was
+    // the earlier approach and it hid a literal "$12" that had already gone
+    // stale, so the exemption is now on the shape of the mention, not the file.
+    const EXEMPT = new Set(['app/admin/page.tsx']);
     const wrong: string[] = [];
     for (const { rel, src } of FILES) {
       if (EXEMPT.has(rel)) continue;
@@ -131,9 +133,22 @@ describe('storefront shipping copy matches the code', () => {
     expect(wrong, `names a shipping price, which no page can know:\n${wrong.join('\n')}`).toEqual([]);
   });
 
-  it('still exports the fallback the cart notice quotes', () => {
-    // Not dead code: it is what a customer pays when the carrier call fails.
-    expect(FLAT_RATE_FALLBACK).toBeGreaterThan(0);
+  it("interpolates the cart's fallback notice instead of typing the figure", () => {
+    // The one place a customer sees a shipping price, and it read "flat $12"
+    // as literal text while the constant said 12 — so the two would have
+    // disagreed the moment either moved. They have now moved.
+    const cart = FILES.find(f => f.rel === 'app/cart/page.tsx');
+    expect(cart, 'cart page not scanned').toBeTruthy();
+    expect(cart!.src).toContain('flat ${FLAT_RATE_FALLBACK} shipping rate applies');
+    expect(cart!.src, 'cart names a literal shipping price').not.toMatch(/flat \$\d/);
+  });
+
+  it('sets the fallback at or above the rates actually observed', () => {
+    // It applies when the carrier could not be asked, which is when the true
+    // cost is least knowable — so it belongs at the top of the observed range,
+    // not below it. UPS Standard quoted $15.35 to Niagara Falls; the owner
+    // reports $15–20 typical. At 12 every fallback order lost margin silently.
+    expect(FLAT_RATE_FALLBACK).toBeGreaterThanOrEqual(15.35);
   });
 
   it('offers no delivery service the checkout cannot sell', () => {

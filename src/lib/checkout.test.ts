@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { priceOrder } from './checkout';
 import type { Product } from './products';
 
@@ -14,7 +15,9 @@ import type { Product } from './products';
 // No Shippo keys are set under test, so shipping deterministically falls back to
 // the flat $12 rate.
 
-const FLAT_SHIP = 12;
+// Read from the source, not typed: at a hardcoded 12 these tests would have
+// gone green against a fallback that had moved to 20.
+const FLAT_SHIP = FLAT_RATE_FALLBACK;
 
 function product(id: string, price: number, cat: Product['cat'] = 'tab7oh'): Product {
   return {
@@ -71,8 +74,11 @@ describe('priceOrder', () => {
     const q = r.quote;
     expect(q.subtotal).toBe(6);
     expect(q.shipping).toBe(FLAT_SHIP);
-    expect(q.taxAmount).toBe(2.16);              // 12% of (6 + 12)
-    expect(q.total).toBe(20.16);
+    // Derived from the constant rather than typed. Written out as 2.16/20.16
+    // these read as verified arithmetic while silently encoding a $12 fallback
+    // that has since moved to $20.
+    expect(q.taxAmount).toBeCloseTo((6 + FLAT_SHIP) * 0.12, 2);
+    expect(q.total).toBeCloseTo(6 + FLAT_SHIP + q.taxAmount, 2);
   });
 
   it('ignores the client-supplied total and prices from the catalogue', async () => {
@@ -85,7 +91,7 @@ describe('priceOrder', () => {
     }, CATALOG);
     if (!r.ok) throw new Error('expected ok');
     expect(r.quote.subtotal).toBe(6);
-    expect(r.quote.total).toBe(20.16);
+    expect(r.quote.total).toBeCloseTo(6 + FLAT_SHIP + r.quote.taxAmount, 2);
   });
 
   it('charges for every unit in a pack, not one unit at the pack label', async () => {
@@ -127,8 +133,8 @@ describe('priceOrder', () => {
     const on = await priceOrder(fakeSb(), { items: [{ id: 'tab-a', qty: 1 }], address: { ...BC, province: 'ON' } }, CATALOG);
     const ab = await priceOrder(fakeSb(), { items: [{ id: 'tab-a', qty: 1 }], address: { ...BC, province: 'AB' } }, CATALOG);
     if (!on.ok || !ab.ok) throw new Error('expected ok');
-    expect(on.quote.taxAmount).toBe(2.34);       // 13% of 18
-    expect(ab.quote.taxAmount).toBe(0.9);        // 5% of 18
+    expect(on.quote.taxAmount).toBeCloseTo((6 + FLAT_SHIP) * 0.13, 2);   // ON is 13%
+    expect(ab.quote.taxAmount).toBeCloseTo((6 + FLAT_SHIP) * 0.05, 2);   // AB is 5%
     expect(on.quote.total).toBeGreaterThan(ab.quote.total);
   });
 

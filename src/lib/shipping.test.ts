@@ -1,3 +1,4 @@
+import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
@@ -577,7 +578,7 @@ describe('validateShipping label', () => {
     stubShippo(201, cpRates);
     const { validateShipping } = await import('./shipping');
     const out = await validateShipping(1, 'Canada Post · Regular Parcel', addr, 1);
-    expect(out.amount).toBe(12);
+    expect(out.amount).toBe(FLAT_RATE_FALLBACK);
     expect(out.label).toBeUndefined();
   });
 
@@ -589,7 +590,7 @@ describe('validateShipping label', () => {
     const fetchMock = stubShippo(201, { rates: [] });
     const { validateShipping } = await import('./shipping');
     const out = await validateShipping(18.85, undefined, { ...addr, postal: 'L2H 2M' }, 1);
-    expect(out.amount).toBe(12);
+    expect(out.amount).toBe(FLAT_RATE_FALLBACK);
     expect(rateCalls(fetchMock)).toHaveLength(0);
   });
 });
