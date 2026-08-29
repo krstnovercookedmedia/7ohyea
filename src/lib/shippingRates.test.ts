@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { FLAT_RATE_FALLBACK, FREE_SHIPPING_MIN, qualifiesForFreeShipping } from './shippingRates';
+import { FLAT_RATE_FALLBACK } from './shippingRates';
 
 // This module exists to be importable from the CLIENT. `cart/page.tsx` and the
 // home page both read these numbers, and the natural home for them (shipping.ts)
@@ -25,30 +25,19 @@ describe('shippingRates stays importable from the browser', () => {
     expect(code).not.toMatch(/\brequire\s*\(/);
   });
 
-  it('reads nothing from the environment', () => {
-    // An env-configurable threshold would silently contradict the copy: the
-    // number is written into prose on /shipping, the home page and three city
-    // pages, and no environment variable can rewrite those.
-    expect(SRC.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/process\.env/);
+  it('still exports a usable fallback rate', () => {
+    // Not decoration. Shippo is live, so most orders pay a carrier rate, but
+    // this is what gets charged when the address is incomplete or the carrier
+    // call fails — the case the cart's "couldn't get live rates" notice names.
+    expect(FLAT_RATE_FALLBACK).toBeGreaterThan(0);
+    expect(Number.isFinite(FLAT_RATE_FALLBACK)).toBe(true);
+  });
+
+  it('no longer exports a free-shipping rule', () => {
+    // Deleted rather than set to zero (owner's instruction, 2026-08-29), so it
+    // cannot be quietly switched back on by editing a number. Asserted on the
+    // source because an absent export is not something a type can check.
+    expect(SRC).not.toMatch(/export (?:const FREE_SHIPPING_MIN|function qualifiesForFreeShipping)/);
   });
 });
 
-describe('free shipping threshold', () => {
-  it('waives at the threshold and not a cent below', () => {
-    expect(qualifiesForFreeShipping(FREE_SHIPPING_MIN)).toBe(true);
-    expect(qualifiesForFreeShipping(FREE_SHIPPING_MIN + 0.01)).toBe(true);
-    expect(qualifiesForFreeShipping(FREE_SHIPPING_MIN - 0.01)).toBe(false);
-  });
-
-  it('does not waive on an empty cart', () => {
-    // A $0 subtotal must not qualify — otherwise an empty cart shows "Free"
-    // where it should show nothing at all.
-    expect(qualifiesForFreeShipping(0)).toBe(false);
-  });
-
-  it('sits above the flat rate it waives', () => {
-    // Sanity, not pedantry: a threshold at or below the shipping charge would
-    // make the flat rate unreachable and the offer meaningless.
-    expect(FREE_SHIPPING_MIN).toBeGreaterThan(FLAT_RATE_FALLBACK);
-  });
-});

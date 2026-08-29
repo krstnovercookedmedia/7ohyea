@@ -15,7 +15,7 @@ import { CITIES } from '@/lib/cities';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 // From shippingRates, not shipping: this is a client component, and the shipping
 // module carries the whole Shippo/ClickShip stack.
-import { FLAT_RATE_FALLBACK, FREE_SHIPPING_MIN } from '@/lib/shippingRates';
+
 
 const HERO_BG = SITE.bannerImage
   ? `linear-gradient(90deg, rgba(8,8,11,.60) 0%, rgba(8,8,11,.20) 52%, rgba(8,8,11,0) 80%), url('${SITE.bannerImage}') 72% center / cover no-repeat`
@@ -491,7 +491,7 @@ export default function HomePage() {
           {/* "Live carrier rates … calculated at checkout" was the previous line,
               and there are no live carrier rates: both providers are off until
               their keys are set, so every order pays the flat rate. */}
-          Flat ${FLAT_RATE_FALLBACK} shipping to every province and territory, free on orders over ${FREE_SHIPPING_MIN}. Orders placed before 2:00 PM PT on a business day are dispatched the same day; there is no dispatch at weekends, so weekend orders leave on Monday.
+          Shipping is calculated from your address at checkout and shown before you pay. Orders placed before 2:00 PM PT on a business day are dispatched the same day; there is no dispatch at weekends, so weekend orders leave on Monday.
         </p>
       </section>
 

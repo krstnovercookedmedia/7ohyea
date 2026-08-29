@@ -542,10 +542,24 @@ what the programme owed. Both halves now live in one tab.
   FedEx, Purolator and DHL. Add a carrier to one and not the other and the
   customer's account page and their shipped email disagree about where to track,
   which nothing would catch.
-- Flat $12 fallback. Live rates via **Shippo** (`src/lib/shipping.ts`) are built
-  but **OFF until `SHIPPO_API_KEY` + `SHIP_FROM_*` env vars are set** (see SETUP/
-  the Shippo section). **ClickShip is now built to spec too** — see the ClickShip
-  section below.
+- 🔴 **Shippo is LIVE. The $12 is only a fallback.** This section used to say
+  Shippo was "OFF until the env vars are set"; that stopped being true and the
+  stale note is why `/shipping`, `/`, the chat FAQ and three city pages went on
+  advertising a flat $12 nobody paid. A real checkout to Niagara Falls quotes UPS
+  Standard $15.35, and the owner reports $15–20 typical.
+  `FLAT_RATE_FALLBACK` still applies when the address is incomplete, the carrier
+  call fails, or every quote is filtered out — a real path, just not the usual
+  one. **ClickShip is built to spec too** — see the ClickShip section below.
+- **No customer-facing page may name a shipping price** (added 2026-08-29). No
+  page can know whether a live rate or the fallback will apply, so any figure is
+  a coin flip. Copy says "calculated from your address at checkout" instead, and
+  `shippingCopy.test.ts` fails the build if a price reappears.
+- 🔴 **No free shipping, at any order value** (owner's instruction via Kyle,
+  2026-08-29). `FREE_SHIPPING_MIN` and `qualifiesForFreeShipping()` are deleted,
+  not set to zero, so nothing can quietly re-enable them. This has now moved
+  twice: the seeded SEO copy promised "free over $300" while no such rule
+  existed, that was closed by making the offer real, and it is now closed the
+  other way — rule gone and every mention with it.
 - **Turning Shippo on needs the origin address too, not just the key.** Shippo
   rejects a shipment with an incomplete `address_from`, and an empty rate list is
   indistinguishable from "Shippo is off" — so the store would just quietly serve

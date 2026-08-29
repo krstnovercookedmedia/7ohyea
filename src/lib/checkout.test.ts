@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { priceOrder } from './checkout';
-import { FREE_SHIPPING_MIN } from './shippingRates';
 import type { Product } from './products';
 
 // End-to-end tests for the checkout pricing pipeline: items in, money out.
@@ -195,65 +194,49 @@ describe('priceOrder', () => {
     expect(r.quote.total).toBeGreaterThan(0);
   });
 
-  // Shipping is waived at or above FREE_SHIPPING_MIN. Worth knowing why the
-  // constant exists: the city pages advertised "free shipping on orders over
-  // $300" in thirteen places while the pricing code applied no threshold at all,
-  // so a customer who added a third item to clear $300 was still charged $12 at
-  // the last step. The claims were stripped; this makes the offer real.
-  describe('free shipping above the threshold', () => {
-    const AT = [{ id: 'tab-a', qty: 50 }];         // 50 x $6 = $300 exactly
-    const BELOW = [{ id: 'tab-a', qty: 49 }];      // $294
-    const ABOVE = [{ id: 'powder', qty: 8 }];      // $400
+  // No free-shipping threshold — removed 2026-08-29 at the owner's instruction.
+  //
+  // This has moved twice and the tests move with it, so the history is worth
+  // stating: the city pages advertised "free shipping on orders over $300" in
+  // thirteen places while priceOrder applied no threshold at all, which was
+  // closed by making the offer real. It is now closed the other way. What used
+  // to be five tests proving shipping was waived is one proving it never is.
+  describe('shipping is charged on every order', () => {
+    const SMALL = [{ id: 'tab-a', qty: 1 }];       // $6
+    const LARGE = [{ id: 'powder', qty: 20 }];     // $1000 — far past the old $300
 
-    it('waives shipping at exactly the threshold', async () => {
-      // The edge the copy is vaguest about: it says "over $300", and a $300.00
-      // cart being charged $12 is a support ticket every time.
-      const r = await priceOrder(fakeSb(), { items: AT, address: BC }, CATALOG);
+    it('charges the rate on a large order, where it used to be waived', async () => {
+      const r = await priceOrder(fakeSb(), { items: LARGE, address: BC }, CATALOG);
       if (!r.ok) throw new Error('expected ok');
-      expect(r.quote.subtotal).toBe(FREE_SHIPPING_MIN);
-      expect(r.quote.shipping).toBe(0);
-    });
-
-    it('still charges the flat rate just below it', async () => {
-      const r = await priceOrder(fakeSb(), { items: BELOW, address: BC }, CATALOG);
-      if (!r.ok) throw new Error('expected ok');
-      expect(r.quote.subtotal).toBeLessThan(FREE_SHIPPING_MIN);
+      expect(r.quote.subtotal).toBeGreaterThan(300);
       expect(r.quote.shipping).toBe(FLAT_SHIP);
     });
 
-    it('does not tax shipping it never charged', async () => {
-      // The bug this guards: waiving the charge but leaving it in the tax base,
-      // so the customer pays 12% of a $12 they were told was free.
-      const r = await priceOrder(fakeSb(), { items: ABOVE, address: BC }, CATALOG);
+    it('charges the same rate on a small one', async () => {
+      const r = await priceOrder(fakeSb(), { items: SMALL, address: BC }, CATALOG);
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.quote.shipping).toBe(FLAT_SHIP);
+    });
+
+    it('taxes the shipping it charges', async () => {
+      // The mirror of the old test. While shipping was waived the risk was
+      // taxing a charge that never happened; now it is forgetting to tax one
+      // that did.
+      const r = await priceOrder(fakeSb(), { items: LARGE, address: BC }, CATALOG);
       if (!r.ok) throw new Error('expected ok');
       const q = r.quote;
-      expect(q.shipping).toBe(0);
-      expect(q.taxAmount).toBeCloseTo(q.subtotal * 0.12, 2);
-      expect(q.total).toBeCloseTo(q.subtotal + q.taxAmount, 6);
+      expect(q.taxAmount).toBeCloseTo((q.subtotal + q.shipping) * 0.12, 2);
+      expect(q.total).toBeCloseTo(q.subtotal + q.shipping + q.taxAmount, 6);
     });
 
-    it('decides on the subtotal, so a coupon cannot bring the charge back', async () => {
-      // Measured after discounts, a $300 cart with a code applied drops below the
-      // line and a shipping charge appears BECAUSE the customer saved money. The
-      // cart shows shipping live, so they would watch it happen.
+    it('does not let a discount code turn shipping free', async () => {
       const sb = fakeSb({
-        // login_required defaults to true in validateDiscount and there's no
-        // token here; without this the code is rejected and the test would pass
-        // on a discount that never applied.
         discountRow: { id: 'd1', code: 'SAVE50', type: 'fixed', value: 50, active: true, login_required: false },
       });
-      const r = await priceOrder(sb, { items: AT, address: BC, discount_code: 'SAVE50' }, CATALOG);
+      const r = await priceOrder(sb, { items: LARGE, address: BC, discount_code: 'SAVE50' }, CATALOG);
       if (!r.ok) throw new Error('expected ok');
       expect(r.quote.discountAmount).toBeGreaterThan(0);
-      expect(r.quote.shipping).toBe(0);
-    });
-
-    it('overrides a claimed carrier rate rather than adding to it', async () => {
-      // A qualifying order ships free even when the browser sends a real carrier
-      // price it picked before the cart crossed the threshold.
-      const r = await priceOrder(fakeSb(), { items: AT, address: BC, shipping: 24.85 }, CATALOG);
-      if (!r.ok) throw new Error('expected ok');
-      expect(r.quote.shipping).toBe(0);
+      expect(r.quote.shipping).toBe(FLAT_SHIP);
     });
   });
 

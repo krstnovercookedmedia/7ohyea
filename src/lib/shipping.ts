@@ -1004,7 +1004,6 @@ export async function buyLabel(
 // here so server code keeps importing shipping prices from the shipping module.
 // Imported, not just re-exported: validateShipping below uses FLAT_RATE_FALLBACK
 // directly, and `export … from` alone would leave it undefined in this scope.
-export { FREE_SHIPPING_MIN, qualifiesForFreeShipping } from './shippingRates';
 export { FLAT_RATE_FALLBACK };
 
 function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {

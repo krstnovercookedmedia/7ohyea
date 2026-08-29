@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { FLAT_RATE_FALLBACK, FREE_SHIPPING_MIN } from './shippingRates';
+import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { SITE } from '../config/site';
 
 // Marketing copy makes promises; only code keeps them. This file is the join.
@@ -58,38 +58,29 @@ describe('storefront shipping copy matches the code', () => {
     expect(FILES.some(f => f.rel === 'lib/cities.ts')).toBe(true);
   });
 
-  // A free-shipping claim, then the figure it names — in the phrasings the copy
-  // uses: "on orders over $300", "free on orders of $300 or more", "free over
-  // $300". The threshold word is required; without it the pattern reaches past
-  // the claim to the next dollar figure and reads "free shipping … flat $12" as
-  // a threshold of 12.
-  const CLAIM = /(?:free shipping|ships? free|free on orders|free over)[^.!?\n]{0,90}?\b(?:over|above|of|at|threshold)?\s*\$(\d[\d,]*)/gi;
+  // A free-shipping claim in any phrasing the copy has used, with or without a
+  // figure after it. Looser than the version this replaces, which required a
+  // dollar amount — "free shipping on all orders" has to fail too now.
+  const CLAIM = /(?:free shipping|ships? free|free on orders|free over|shipping is free|no shipping (?:cost|charge|fee))/gi;
 
-  it('advertises the free-shipping threshold the checkout actually applies', () => {
-    // Both directions matter. A claim with no rule behind it is the bug the city
-    // pages shipped with for months — thirteen pages promising free shipping
-    // over $300 while priceOrder charged $12 on every order. A rule with no
-    // claim is money given away that nobody was told about, which buys nothing.
+  it('never promises free shipping, because the checkout never gives it', () => {
+    // The rule is gone from the pricing code (owner's instruction, 2026-08-29),
+    // so any surviving claim is the exact failure the city pages shipped with
+    // for months: thirteen pages promising free shipping over $300 while
+    // priceOrder charged for every order. Both halves are asserted — the rule
+    // must be absent AND nothing may advertise it — so re-adding one without
+    // the other fails here rather than in a customer's cart.
     const rule = stripComments(readFileSync(path.join(SRC, 'lib', 'checkout.ts'), 'utf8'));
-    const hasThreshold = /qualifiesForFreeShipping/.test(rule);
+    expect(/qualifiesForFreeShipping|FREE_SHIPPING_MIN/.test(rule),
+      'checkout.ts applies a free-shipping rule again — update this test deliberately if that is intended').toBe(false);
 
     const claims: string[] = [];
-    const wrong: string[] = [];
     for (const { rel, src } of FILES) {
       for (const m of src.matchAll(CLAIM)) {
-        const where = `${rel}: "${m[0].trim().replace(/\s+/g, ' ')}"`;
-        claims.push(where);
-        if (Number(m[1].replace(/,/g, '')) !== FREE_SHIPPING_MIN) wrong.push(where);
+        claims.push(`${rel}: "${m[0].trim()}"`);
       }
     }
-
-    if (!hasThreshold) {
-      expect(claims, `advertises free shipping the checkout will not honour:\n${claims.join('\n')}`).toEqual([]);
-      return;
-    }
-
-    expect(claims.length, 'a free-shipping rule exists but no page advertises it').toBeGreaterThan(0);
-    expect(wrong, `advertises a threshold that isn't FREE_SHIPPING_MIN:\n${wrong.join('\n')}`).toEqual([]);
+    expect(claims, `promises free shipping the checkout will not honour:\n${claims.join('\n')}`).toEqual([]);
   });
 
   it('quotes the dispatch cutoff in Pacific time', () => {
@@ -116,17 +107,33 @@ describe('storefront shipping copy matches the code', () => {
     expect(wrong, `claims weekend dispatch:\n${wrong.join('\n')}`).toEqual([]);
   });
 
-  it('quotes the flat rate the code actually charges', () => {
-    // Copy naming a shipping price has to name this one. Typing "$12" into a
-    // page is how it goes stale the day FLAT_RATE_FALLBACK changes.
+  it('names no shipping price on any customer-facing page', () => {
+    // Shippo is live, so most orders pay a real carrier rate ($15.35 to Niagara
+    // Falls, $15–20 typical) while FLAT_RATE_FALLBACK still applies when the
+    // address is incomplete or the carrier call fails. No page can know which,
+    // so any figure is a coin flip — and quoting the flat rate is what left the
+    // site advertising a $12 nobody was paying.
+    //
+    // Two exemptions, both by filename rather than by pattern so that adding a
+    // third is a deliberate edit:
+    //   - the cart's "we couldn't get live rates, so $12 applies" notice, which
+    //     fires precisely when the fallback IS what gets charged;
+    //   - the admin panel, which is not customer-facing and explains the
+    //     fallback to the operator.
+    const EXEMPT = new Set(['app/cart/page.tsx', 'app/admin/page.tsx']);
     const wrong: string[] = [];
     for (const { rel, src } of FILES) {
-      for (const m of src.matchAll(/(?:flat(?: rate)?[^.!?\n]{0,25}?\$(\d+)|\$(\d+)[^.!?\n]{0,12}?\bflat\b)/gi)) {
-        const amount = Number(m[1] ?? m[2]);
-        if (amount !== FLAT_RATE_FALLBACK) wrong.push(`${rel}: "${m[0].trim()}"`);
+      if (EXEMPT.has(rel)) continue;
+      for (const m of src.matchAll(/(?:flat(?: rate)?[^.!?\n]{0,25}?\$(\d+)|\$(\d+)[^.!?\n]{0,20}?\b(?:flat|shipping)\b|shipping[^.!?\n]{0,20}?\$(\d+))/gi)) {
+        wrong.push(`${rel}: "${m[0].trim().replace(/\s+/g, ' ')}"`);
       }
     }
-    expect(wrong, `quotes a flat rate that isn't FLAT_RATE_FALLBACK:\n${wrong.join('\n')}`).toEqual([]);
+    expect(wrong, `names a shipping price, which no page can know:\n${wrong.join('\n')}`).toEqual([]);
+  });
+
+  it('still exports the fallback the cart notice quotes', () => {
+    // Not dead code: it is what a customer pays when the carrier call fails.
+    expect(FLAT_RATE_FALLBACK).toBeGreaterThan(0);
   });
 
   it('offers no delivery service the checkout cannot sell', () => {
