@@ -736,6 +736,31 @@ exactly one method, **Net Terms**.
 - ⚠️ **None of this has touched the real API.** The sandbox has no egress to
   Freightcom, so the 24 tests pin request/response handling to the spec; the first
   real quote is the proof. Auth is the raw token in `Authorization` — no `Bearer`.
+- 🟡 **The owner is enabling it ALONGSIDE Shippo** (her call, 2026-08-30, after
+  the risk below was put to her). `getRates()` runs both providers in parallel
+  and merges, so from the moment `CLICKSHIP_API_KEY` is set in Vercel a
+  ClickShip rate can be the cheapest — and therefore the pre-selected default —
+  on a real order, on a path nobody has ever bought a label through. That is the
+  same shape as the UPS bug. Recorded as a decision, **not** a loose end to
+  re-file: if ClickShip quotes turn out to be unbuyable, the fix is
+  `SHIP_CARRIERS` or removing the key, not re-arguing this.
+- 🔴 **`CLICKSHIP_PAYMENT_METHOD_ID` is read at BUY time only, never when
+  quoting.** Set the key without it and checkout quotes ClickShip rates
+  perfectly, the customer pays, and the label purchase then fails — money taken,
+  order stuck. Both variables have to go in together. `CLICKSHIP_API_BASE`
+  should stay **unset** for production; it already defaults to the live endpoint
+  and only needs setting for their test environment.
+- **`SHIP_CARRIERS` filters the MERGED list**, in `getRates()`, not per provider
+  — so the existing `Canada Post,Purolator` allow-list constrains ClickShip too
+  and it can't introduce a carrier nobody has bought a label from.
+- ⚠️ **`diagnoseShipping()` / admin "Run check" is Shippo-only.** It reads
+  `SHIPPO_API_KEY`, calls Shippo's `/carrier_accounts/` and sends
+  `shippoShipmentBody()`. It reports nothing at all about ClickShip, so it will
+  keep saying shipping is fine while ClickShip is misconfigured. Until that is
+  extended, the way to read ClickShip's state from our side is `error_log`:
+  `shipping.clickship.config` (incomplete origin),
+  `shipping.clickship.currency` (quoted in something other than
+  `STORE_CURRENCY`) and `shipping.clickship.rates` (API/auth failure).
 - **Which options the customer sees: `bestRateChoices()` in `src/lib/shipping.ts`**,
   called by `/api/shipping-rates`. Cheapest per carrier+service, minus any option
   beaten on both price and speed by another service **from the same carrier**, top 3.
