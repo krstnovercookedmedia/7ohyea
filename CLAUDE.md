@@ -496,9 +496,19 @@ what the programme owed. Both halves now live in one tab.
   active carriers sorted first (they're outnumbered 9:1). Don't "simplify" this
   back to one row per account.
 - **The client ships Canada Post AND Purolator** (updated 2026-08-12; was
-  Canada Post only on 2026-08-09). So `SHIP_CARRIERS=Canada Post,Purolator` in
-  Vercel, and **UPS is still not a task** — don't re-file "activate UPS in
-  Shippo" as work. It quoting rates was the problem, not the solution.
+  Canada Post only on 2026-08-09), and **UPS is still not a task** — don't
+  re-file "activate UPS in Shippo" as work. It quoting rates was the problem,
+  not the solution.
+  🔴 **What is actually in Vercel is `SHIP_CARRIERS=Canada Post` — Purolator is
+  NOT in it.** Read off the live admin's Run check 2026-08-30 (that row prints
+  the raw env value). This file claimed `Canada Post,Purolator`; it was wrong.
+  Harmless today and arguably more correct than the claim, because the Shippo
+  account has **no Purolator carrier account at all** (16 connected, none of
+  them Purolator) so it quotes nothing to exclude. It stops being harmless the
+  moment Purolator is connected: its rates would be silently dropped and it
+  would present as "Purolator doesn't quote". Add `,Purolator` in the same pass
+  as connecting the account, not before — the allow-list is meant to name
+  carriers a label has actually been bought from.
   No code change was needed for Purolator, which is worth knowing before anyone
   goes looking: `carrierAllowed()` already matches case- and spacing-insensitively,
   `trackingUrl()` already has a Purolator case, the admin fulfil dropdown already
@@ -777,8 +787,9 @@ exactly one method, **Net Terms**.
   together would put a ClickShip failure inside a banner reading "live rates are
   not working" while Shippo quotes perfectly.
 - **`SHIP_CARRIERS` filters the MERGED list**, in `getRates()`, not per provider
-  — so the existing `Canada Post,Purolator` allow-list constrains ClickShip too
-  and it can't introduce a carrier nobody has bought a label from.
+  — so the existing allow-list (live value: `Canada Post`) constrains ClickShip
+  too and it can't introduce a carrier nobody has bought a label from. Note that
+  cuts both ways: a Purolator rate from ClickShip would be dropped as well.
 - ⚠️ **`diagnoseShipping()` / admin "Run check" is Shippo-only.** It reads
   `SHIPPO_API_KEY`, calls Shippo's `/carrier_accounts/` and sends
   `shippoShipmentBody()`. It reports nothing at all about ClickShip, so it will
@@ -2818,9 +2829,12 @@ Supabase project settings, not the owner's.
     the UI flagged **HTTP 201** red (Shippo answers a shipment POST with 201, not
     200 — `shippoRates()` gates on `res.ok` so checkout was never affected), and
     every test stubbed `200`, a status Shippo never returns there.
-  - **`SHIP_FROM_PHONE` is still unset.** Rates don't need it; UPS/Purolator can
-    refuse to sell a *label* without it, so it fails at fulfillment, not checkout.
-    It prints on the label, so it's visible to every customer.
+  - ✅ **`SHIP_FROM_PHONE` is set** — `2507561234`, confirmed on the live admin's
+    Run check 2026-08-30. It was unset for a long time, which is worth knowing
+    because the symptom is delayed: rates don't need it, but UPS and Purolator
+    can refuse to sell a *label* without one, so it fails at fulfilment rather
+    than checkout. It prints on the label, so it's visible to every customer.
+    The full origin now reads `3206 Arrowsmith Rd, Nanaimo BC V9T 5V3, CA`.
   - UPS attaches `RatedShipmentAlert: your invoice may vary from the displayed
     reference rates` — these are UPS **list** rates, not negotiated ones, so UPS
     may bill more than the customer was charged. Watch the first real UPS
