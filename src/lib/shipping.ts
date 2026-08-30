@@ -434,7 +434,19 @@ function clickshipHeaders() {
   return { Authorization: process.env.CLICKSHIP_API_KEY || '', 'Content-Type': 'application/json' };
 }
 
-export interface ClickshipPaymentMethod { id: string; label: string }
+export interface ClickshipPaymentMethod {
+  id: string;
+  label: string;
+  /**
+   * Everything else the entry carries, as `key: value`.
+   *
+   * Load-bearing when two methods share a label. The production account
+   * returned two entries both typed `credit-card`, which the label alone cannot
+   * tell apart — and picking the wrong one charges the wrong card for every
+   * label bought from then on.
+   */
+  detail: string;
+}
 
 export interface ClickshipMethodsResult {
   keyPresent: boolean;
@@ -491,9 +503,52 @@ export function extractPaymentMethods(payload: unknown): ClickshipPaymentMethod[
     // An entry with no id is useless here — it is the only thing being looked
     // for — so it is dropped rather than listed as a choice that can't be used.
     if (!id) continue;
-    out.push({ id, label: str(o, ['name', 'nickname', 'description', 'label', 'type', 'payment_type']) || 'payment method' });
+    const label = str(o, ['name', 'nickname', 'description', 'label', 'type', 'payment_type']) || 'payment method';
+    out.push({ id, label, detail: describeEntry(o, id, label) });
   }
   return out;
+}
+
+/**
+ * Every other scalar the entry carries, as `key: value`.
+ *
+ * Generic on purpose — it prints what is actually there rather than reaching for
+ * field names nobody here has seen. The production account came back with two
+ * entries both typed `credit-card`, identical on screen, and choosing between
+ * them decides which card every shipping label is charged to. Whatever
+ * distinguishes them is in the payload; this shows it without having to guess
+ * what it's called.
+ *
+ * Objects and arrays are skipped: nested billing addresses would swamp the row,
+ * and the distinguishing field is a scalar in every plausible shape.
+ */
+function describeEntry(o: Record<string, unknown>, id: string, label: string): string {
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(o)) {
+    if (v === null || v === undefined) continue;
+    if (typeof v === 'object') continue;
+    const s = String(v).trim();
+    // Skip what is already on the row, and anything holding the id itself —
+    // repeating it twice per row makes the real difference harder to spot.
+    if (!s || s === id || s === label) continue;
+    parts.push(`${k}: ${redactLongDigits(s)}`);
+  }
+  return parts.join(' · ');
+}
+
+/**
+ * Mask any 12+ digit run down to its last four.
+ *
+ * Freightcom should never return a full card number and nothing suggests it
+ * does. But this renders straight into a page, and "should never" is a poor
+ * reason to be the thing that puts a PAN on screen — the cost of being wrong is
+ * far higher than the cost of the guard.
+ */
+function redactLongDigits(s: string): string {
+  return s.replace(/\d[\d\s-]{10,}\d/g, m => {
+    const d = m.replace(/\D/g, '');
+    return d.length >= 12 ? `••••${d.slice(-4)}` : m;
+  });
 }
 
 /**
@@ -547,9 +602,12 @@ export async function clickshipPaymentMethods(): Promise<ClickshipMethodsResult>
     }
 
     out.methods = extractPaymentMethods(parsed);
+    // Kept even on success, behind a toggle in the UI. Two entries came back
+    // sharing a label on the real account, and when the parsed rows aren't
+    // enough to choose between them the answer is in here.
+    out.raw = redactLongDigits(text).slice(0, 4000) || null;
     if (!out.methods.length) {
-      out.error = 'ClickShip answered, but no payment method could be read from the response. The raw reply is below — the value needed is the "id" of the Net Terms entry.';
-      out.raw = text.slice(0, 600) || null;
+      out.error = 'ClickShip answered, but no payment method could be read from the response. The raw reply is below — the value needed is an entry\'s "id".';
     }
   } catch (e) {
     out.error = `Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}`;

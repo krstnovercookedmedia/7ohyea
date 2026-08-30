@@ -692,8 +692,14 @@ what the programme owed. Both halves now live in one tab.
 
 ### ClickShip (Freightcom Customer API v2.10.0) — built, not yet run live
 Rates **and** label purchase are implemented against the published spec. Kyle's
-ClickShip account provided the credentials; `/finance/payment-methods` returned
-exactly one method, **Net Terms**.
+ClickShip account provided the credentials.
+🔴 **`/finance/payment-methods` on the LIVE account returns FOUR methods and no
+Net Terms** (read from the admin lookup 2026-08-30): two typed `credit-card`,
+plus `Walmart` and `Amazon`. This file previously said "exactly one method, Net
+Terms" — that was the **`ssd-test` sandbox**, and it is a good illustration of
+why a value read from test says nothing about production. `Walmart`/`Amazon` are
+marketplace-channel methods and are the wrong answer for this store; the choice
+is between the two cards, which only the account holder can make.
 - Env: `CLICKSHIP_API_KEY`, `CLICKSHIP_API_BASE`, `CLICKSHIP_PAYMENT_METHOD_ID`,
   optional `SHIP_SIGNATURE`. **`CLICKSHIP_API_BASE` must be set for their test
   environment** — live is `https://external-api.freightcom.com` (the spec's own

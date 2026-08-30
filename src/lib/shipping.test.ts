@@ -1359,19 +1359,19 @@ describe('extractPaymentMethods', () => {
   const NET = { id: 'pm_abc123', type: 'net-terms' };
 
   it('reads a bare array', () => {
-    expect(extractPaymentMethods([NET])).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+    expect(extractPaymentMethods([NET])).toEqual([{ id: 'pm_abc123', label: 'net-terms', detail: '' }]);
   });
 
   for (const key of ['payment-methods', 'payment_methods', 'paymentMethods', 'methods', 'data', 'items', 'results']) {
     it(`reads a "${key}" envelope`, () => {
-      expect(extractPaymentMethods({ [key]: [NET] })).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+      expect(extractPaymentMethods({ [key]: [NET] })).toEqual([{ id: 'pm_abc123', label: 'net-terms', detail: '' }]);
     });
   }
 
   it('falls back to the first array-valued property under an unknown key', () => {
     // Better a right answer from a wrong-looking key than "something went wrong"
     // for the one person who needs the value.
-    expect(extractPaymentMethods({ whatever: [NET] })).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+    expect(extractPaymentMethods({ whatever: [NET] })).toEqual([{ id: 'pm_abc123', label: 'net-terms', detail: '' }]);
   });
 
   it('prefers a human name over the type for the label', () => {
@@ -1379,7 +1379,7 @@ describe('extractPaymentMethods', () => {
   });
 
   it('still labels an entry that carries no name at all', () => {
-    expect(extractPaymentMethods([{ id: 'x' }])).toEqual([{ id: 'x', label: 'payment method' }]);
+    expect(extractPaymentMethods([{ id: 'x' }])).toEqual([{ id: 'x', label: 'payment method', detail: '' }]);
   });
 
   it('accepts the other spellings of the id field', () => {
@@ -1390,7 +1390,7 @@ describe('extractPaymentMethods', () => {
   it('drops an entry with no id', () => {
     // The id is the only thing being looked for; listing a choice that can't be
     // used is worse than listing nothing.
-    expect(extractPaymentMethods([{ name: 'Net Terms' }, NET])).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+    expect(extractPaymentMethods([{ name: 'Net Terms' }, NET])).toEqual([{ id: 'pm_abc123', label: 'net-terms', detail: '' }]);
   });
 
   it('returns nothing rather than throwing on junk', () => {
@@ -1450,5 +1450,73 @@ describe('ClickShip stays off until it can actually buy a label', () => {
     reset();
     expect(providersEnabled().shippo).toBe(true);
     delete process.env.SHIPPO_API_KEY;
+  });
+});
+
+describe('telling two look-alike payment methods apart', () => {
+  // The real production account returned FOUR methods, two of them both typed
+  // "credit-card" — identical on screen. Which one is chosen decides which card
+  // every shipping label is charged to, so the row has to carry whatever
+  // distinguishes them.
+  const TWO_CARDS = [
+    { id: 'aaa', type: 'credit-card', last4: '4242', brand: 'Visa' },
+    { id: 'bbb', type: 'credit-card', last4: '1881', brand: 'Amex' },
+  ];
+
+  it('surfaces the fields that differ', () => {
+    const [a, b] = extractPaymentMethods(TWO_CARDS);
+    expect(a.label).toBe(b.label);          // the label alone cannot separate them
+    expect(a.detail).not.toBe(b.detail);    // the detail line must
+    expect(a.detail).toContain('4242');
+    expect(b.detail).toContain('Amex');
+  });
+
+  it('prints whatever keys are actually there, without knowing their names', () => {
+    // Generic on purpose: nothing here has seen the real payload, so reaching
+    // for a guessed field name is how the distinguishing value goes missing.
+    const [m] = extractPaymentMethods([{ id: 'x', some_unforeseen_field: 'ZZ' }]);
+    expect(m.detail).toContain('some_unforeseen_field: ZZ');
+  });
+
+  it('does not repeat the id or the label in the detail line', () => {
+    const [m] = extractPaymentMethods([{ id: 'x', type: 'credit-card', last4: '9999' }]);
+    expect(m.detail).toBe('last4: 9999');
+  });
+
+  it('skips nested objects and arrays', () => {
+    // A billing address would swamp the row, and the distinguishing value is a
+    // scalar in every plausible shape.
+    const [m] = extractPaymentMethods([{ id: 'x', last4: '4242', billing: { line1: 'a' }, tags: [1, 2] }]);
+    expect(m.detail).toBe('last4: 4242');
+  });
+
+  it('skips null and undefined rather than printing them', () => {
+    const [m] = extractPaymentMethods([{ id: 'x', last4: '4242', nickname: null, expiry: undefined }]);
+    expect(m.detail).toBe('last4: 4242');
+  });
+
+  it('masks anything that looks like a full card number', () => {
+    // Freightcom should never return a PAN and nothing suggests it does — but
+    // this renders straight into a page, and "should never" is a poor reason to
+    // be the thing that puts one on screen.
+    const [m] = extractPaymentMethods([{ id: 'x', number: '4242424242424242' }]);
+    expect(m.detail).toContain('••••4242');
+    expect(m.detail).not.toContain('4242424242424242');
+  });
+
+  it('masks a spaced or hyphenated card number too', () => {
+    const [a] = extractPaymentMethods([{ id: 'x', number: '4242 4242 4242 4242' }]);
+    expect(a.detail).not.toContain('4242 4242 4242 4242');
+    expect(a.detail).toContain('••••4242');
+    const [b] = extractPaymentMethods([{ id: 'y', number: '4242-4242-4242-4242' }]);
+    expect(b.detail).toContain('••••4242');
+  });
+
+  it('leaves a short number alone', () => {
+    // last4, expiry years and postal codes must stay readable — masking them
+    // would remove the very thing the line exists to show.
+    const [m] = extractPaymentMethods([{ id: 'x', last4: '4242', exp: '2029', zip: 'V9T5V3' }]);
+    expect(m.detail).toContain('last4: 4242');
+    expect(m.detail).toContain('exp: 2029');
   });
 });

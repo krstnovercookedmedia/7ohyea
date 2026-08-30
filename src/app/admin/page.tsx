@@ -3673,18 +3673,31 @@ function ClickshipMethods() {
           )}
 
           {r.methods.map(m => (
-            <div key={m.id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '9px 0', borderBottom: '1px solid var(--line-2)' }}>
-              <span style={{ width: 150, flexShrink: 0, color: 'var(--ink-3)', fontSize: 13.5 }}>{m.label}</span>
-              <code style={{ fontSize: 13, wordBreak: 'break-all', flex: 1, minWidth: 0 }}>{m.id}</code>
-              {m.id === r.current && <span className="tag tag-lab">IN USE</span>}
-              <button className="btn btn-sm" onClick={() => copy(m.id)}>{copied === m.id ? 'Copied' : 'Copy'}</button>
+            <div key={m.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--line-2)' }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ width: 150, flexShrink: 0, color: 'var(--ink-3)', fontSize: 13.5 }}>{m.label}</span>
+                <code style={{ fontSize: 13, wordBreak: 'break-all', flex: 1, minWidth: 0 }}>{m.id}</code>
+                {m.id === r.current && <span className="tag tag-lab">IN USE</span>}
+                <button className="btn btn-sm" onClick={() => copy(m.id)}>{copied === m.id ? 'Copied' : 'Copy'}</button>
+              </div>
+              {/* The rest of the entry's fields. Two methods came back sharing
+                  the label "credit-card" on the real account, and which one is
+                  chosen decides which card every label is charged to. */}
+              {m.detail && (
+                <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '5px 0 0', paddingLeft: 162, wordBreak: 'break-word' }}>{m.detail}</p>
+              )}
             </div>
           ))}
 
           {r.raw && (
-            // Shown only when nothing parsed. Nothing here has ever seen the real
-            // response, so printing it beats guessing — the id is in there.
-            <pre style={{ fontSize: 12, background: 'var(--card-2, rgba(0,0,0,.04))', padding: 12, borderRadius: 6, overflowX: 'auto', margin: '12px 0 0' }}>{r.raw}</pre>
+            // Available even when the rows parsed, because they may not be
+            // enough to choose between two entries that look alike.
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ fontSize: 13, color: 'var(--ink-3)', cursor: 'pointer' }}>
+                {r.methods.length ? "Show ClickShip's raw reply" : 'Raw reply'}
+              </summary>
+              <pre style={{ fontSize: 12, background: 'rgba(0,0,0,.04)', padding: 12, borderRadius: 6, overflowX: 'auto', margin: '10px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{r.raw}</pre>
+            </details>
           )}
 
           {!r.error && (
