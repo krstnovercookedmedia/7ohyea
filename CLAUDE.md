@@ -1599,6 +1599,44 @@ stored text compares byte-identical to the source.
 - Below 700px the row stays a row (that's why you'd pick it); the **thumbnail**
   shrinks to 110px and the date/read-time is dropped, not the title.
 
+## Blog index: paging, 10 a page (`src/lib/blogPaging.ts`)
+- Thirty-nine posts made the index a very long scroll — thirteen rows of
+  photographs in tiles before the newsletter card at the bottom.
+- **The pager's controls are real `<Link>`s to `/blog?page=N`, and the server
+  renders that page for itself.** That is the whole SEO story: this index is the
+  main internal route to all 39 articles, and a pager built from
+  `<button onClick>` is invisible to a crawler — the 28 articles listed only on
+  pages 2–4 would lose their only internal link from here.
+- `goToPage` intercepts a **plain** click and pages in React instead, because
+  the reader's category and sort live only in client state and a real navigation
+  would throw them away. Modified clicks (⌘/ctrl/shift/alt, middle button) are
+  left alone — intercepting those is how a link stops behaving like a link.
+- The URL is rewritten (`history.replaceState`) **only when nothing is filtered
+  or re-sorted**, since only then does `/blog?page=N` describe what's on screen.
+  `replaceState` and not `pushState`: without a `popstate` handler, pushState
+  gives a Back button that changes the URL and nothing else.
+- **Every page self-canonicalises** — page 2 → `/blog?page=2`. Pointing them all
+  back at `/blog` is the well-worn way to tell Google the other pages are
+  duplicates, which is how the articles listed only there stop being crawled.
+  `pageHref(1)` is the bare `/blog`, so there's no `/blog?page=1` competing with
+  it, and an out-of-range `?page=99` clamps to the last page *and* canonicalises
+  there rather than minting a new indexable URL. Verified by calling
+  `generateMetadata` against a 39-post stub: 1→/blog · 2→?page=2 · 4→?page=4 ·
+  5, 99→?page=4 · junk→/blog.
+- **The featured post is discounted from the count on both sides**
+  (`posts.length - 1` on the server, `rest.length` in the component). It's the
+  hero above the grid on every page, not one of the ten cards; counting it puts
+  an eleventh slot on page 1 and leaves the last page one short.
+- `clampPage` runs **again in the component**, not just on the server. A
+  category chip can shrink four pages to one while the reader is on page 3, and
+  a shared `?page=4` can outlive an unpublished post.
+- `pageNumbers` never elides a *single* page — a gap costs the same width and
+  can't be clicked. The first version rendered `1 2 … 4` for four pages; a test
+  caught it.
+- All of it is pure functions in `blogPaging.ts` with no React, because the page
+  number is decided in two places that must agree, and off-by-one paging only
+  shows up on the last page with a count nobody tested.
+
 ## Wix blog import — ✅ DONE (2026-08-29)
 **All 39 posts and all 80 images are in this project. The blog no longer depends
 on Wix or on anyone else's infrastructure.** What happened, in order:

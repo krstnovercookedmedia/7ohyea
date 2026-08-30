@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getPublishedPostsResult } from '@/lib/blogPost';
 import { absoluteUrl } from '@/lib/seo';
+import { clampPage, pageHref } from '@/lib/blogPaging';
 import BlogIndex from '@/components/BlogIndex';
 
 // A SERVER component, so the article list is in the HTML a crawler receives.
@@ -17,22 +18,40 @@ import BlogIndex from '@/components/BlogIndex';
 // force-dynamic because the list is rows the owner edits in /admin.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  // Bare title: the root layout appends ' — 7OHYEA' via its template.
-  title: 'Blog',
-  description:
-    'Plain-spoken writing about kratom and 7OH: the science, responsible-use practices, lab and sourcing guidance, and the transparency the category usually skips.',
-  alternates: { canonical: absoluteUrl('/blog') },
-  openGraph: {
-    title: 'Blog — 7OHYEA',
-    description:
-      'Plain-spoken writing about kratom and 7OH: the science, responsible-use practices, lab and sourcing guidance, and the transparency the category usually skips.',
-    url: absoluteUrl('/blog'),
-    type: 'website',
-  },
-};
+type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export default async function BlogPage() {
+const DESCRIPTION =
+  'Plain-spoken writing about kratom and 7OH: the science, responsible-use practices, lab and sourcing guidance, and the transparency the category usually skips.';
+
+/**
+ * Per-page metadata, so each page of the listing describes itself.
+ *
+ * Every page **self-canonicalises** — page 2 points at page 2, not back at
+ * /blog. Pointing them all at page 1 is the well-worn way to tell Google the
+ * other pages are duplicates, which is how the articles listed only on pages
+ * 2–4 stop being crawled from here at all. `pageHref` keeps page 1 on the bare
+ * /blog so there is no /blog?page=1 competing with it.
+ */
+export async function generateMetadata({ searchParams }: Search): Promise<Metadata> {
+  const { posts } = await getPublishedPostsResult();
+  const page = clampPage((await searchParams).page, Math.max(0, posts.length - 1));
+  const url = absoluteUrl(pageHref(page));
+  // Bare title: the root layout appends ' — 7OHYEA' via its template.
+  const title = page > 1 ? `Blog (page ${page})` : 'Blog';
+
+  return {
+    title,
+    description: DESCRIPTION,
+    alternates: { canonical: url },
+    openGraph: { title: `${title} — 7OHYEA`, description: DESCRIPTION, url, type: 'website' },
+  };
+}
+
+export default async function BlogPage({ searchParams }: Search) {
   const { posts, ok } = await getPublishedPostsResult();
-  return <BlogIndex posts={posts} loadFailed={!ok} />;
+  // Minus the featured post: it is the hero above the grid, on every page, and
+  // is not one of the ten cards. Counting it here would put an eleventh slot on
+  // page 1 and leave the last page one short.
+  const page = clampPage((await searchParams).page, Math.max(0, posts.length - 1));
+  return <BlogIndex posts={posts} loadFailed={!ok} initialPage={page} />;
 }

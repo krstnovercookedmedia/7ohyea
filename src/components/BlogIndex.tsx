@@ -9,6 +9,7 @@ import { blogImage } from '@/lib/blogImages';
 import { blogCategories, ALL_CATS } from '@/lib/blogCats';
 import { sortPosts, BLOG_SORTS, type BlogSort } from '@/lib/blogSort';
 import { BLOG_VIEWS, readBlogView, writeBlogView, type BlogView } from '@/lib/blogView';
+import { POSTS_PER_PAGE, clampPage, pageCount, pageHref, pageNumbers, pageSlice } from '@/lib/blogPaging';
 
 export type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; img?: string };
 
@@ -55,9 +56,12 @@ function ViewIcon({ kind }: { kind: BlogView }) {
  * database look identical in an empty array, and they must not read the same to
  * a visitor.
  */
-export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFailed: boolean }) {
-  const [cat, setCat] = useState(ALL_CATS);
-  const [sort, setSort] = useState<BlogSort>('featured');
+export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { posts: Post[]; loadFailed: boolean; initialPage?: number }) {
+  const [cat, setCatState] = useState(ALL_CATS);
+  const [sort, setSortState] = useState<BlogSort>('featured');
+  // Seeded from `?page=`, which the server already clamped, so the page a
+  // crawler is served and the page React renders are the same one.
+  const [page, setPage] = useState(initialPage);
   // Starts at the server-rendered layout, then adopts a remembered choice after
   // mount. Reading localStorage in the initialiser instead would render one
   // layout on the server and a different one on the client, which React 19
@@ -75,6 +79,40 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
   const chooseView = (v: BlogView) => {
     setView(v);
     writeBlogView(v);
+  };
+
+  // Filtering or re-sorting rebuilds the list under the reader, so page 4 of the
+  // old list is a meaningless place to land — usually an empty grid, since most
+  // categories don't have four pages. Both setters reset to the top.
+  const setCat = (c: string) => { setCatState(c); setPage(1); };
+  const setSort = (s: BlogSort) => { setSortState(s); setPage(1); };
+
+  /**
+   * Move to a page without a navigation.
+   *
+   * The pager's buttons are real <Link>s to /blog?page=N — that is what a
+   * crawler follows to reach the articles listed on pages 2–4, and what someone
+   * gets if they open one in a new tab. For a plain click we handle it here
+   * instead: a filter or sort the reader chose lives only in React state, and a
+   * real navigation would throw it away and drop them back on the unfiltered
+   * list.
+   *
+   * The URL is only rewritten when nothing is filtered or re-sorted, because
+   * only then does /blog?page=N actually describe what is on screen. Sharing a
+   * link that shows the reader something else is worse than a stale URL.
+   */
+  const goToPage = (n: number, e?: React.MouseEvent) => {
+    // Let modified clicks (new tab, new window, middle click) do their normal
+    // thing — intercepting those is how a link stops behaving like a link.
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) return;
+    e?.preventDefault();
+    setPage(n);
+    if (cat === ALL_CATS && sort === 'featured') {
+      try { window.history.replaceState(null, '', pageHref(n)); } catch {}
+    }
+    // Paging with the grid scrolled past leaves the reader mid-list looking at
+    // ten different posts with no indication anything moved.
+    document.getElementById('blog-posts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const subscribeNewsletter = async (e: React.FormEvent) => {
@@ -104,6 +142,16 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
     posts.filter(p => !p.featured && (active === ALL_CATS || p.cat === active)),
     sort,
   );
+
+  // Clamped again here, not just on the server. A category chip can shrink the
+  // list from four pages to one while the reader is on page 3, and the reset
+  // above only covers changes made through the setters — `initialPage` arrives
+  // from a URL somebody may have shared before a post was unpublished.
+  const totalPages = pageCount(rest.length);
+  const current = clampPage(page, rest.length);
+  const shown = pageSlice(rest, current);
+  const firstOnPage = rest.length === 0 ? 0 : (current - 1) * POSTS_PER_PAGE + 1;
+  const lastOnPage = firstOnPage + shown.length - 1;
 
   return (
     <div className="rise">
@@ -167,7 +215,7 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
       {/* Filters + grid. The whole block is dropped when there is nothing to
           filter — a row of category chips above an empty grid reads as a bug. */}
       {posts.length > 0 && (
-      <section className="wrap" style={{ padding: '36px 32px 0' }}>
+      <section id="blog-posts" className="wrap" style={{ padding: '36px 32px 0', scrollMarginTop: 84 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {cats.map(c => (
@@ -176,8 +224,13 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
           </div>
           {/* Same shape as the shop's control, so the two pages behave alike. */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {/* "11–20 of 38" rather than a bare total, so the pager below has
+                something to be consistent with and the reader can tell where
+                they are in a list they can no longer see all of. */}
             <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
-              {rest.length} {rest.length === 1 ? 'post' : 'posts'}
+              {totalPages > 1
+                ? `${firstOnPage}–${lastOnPage} of ${rest.length}`
+                : `${rest.length} ${rest.length === 1 ? 'post' : 'posts'}`}
             </span>
             {/* Buttons rather than a second <select>: there are two options and
                 the current one should be visible without opening anything.
@@ -218,7 +271,7 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
             shown, never which posts exist. */}
         {view === 'list' ? (
           <div className="blog-list">
-            {rest.map(p => (
+            {shown.map(p => (
               <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
                 <article className="card product-card-hover blog-list-row">
                   <div className="blog-list-thumb">
@@ -238,7 +291,7 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
           </div>
         ) : (
         <div className="grid-blog-posts">
-          {rest.map(p => (
+          {shown.map(p => (
             <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
               <article className="card product-card-hover" style={{
                 overflow: 'hidden', cursor: 'pointer', display: 'flex', flexDirection: 'column',
@@ -263,6 +316,53 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
         </div>
         )}
         </ErrorBoundary>
+
+        {/* Pager. Every control is a real <Link> to /blog?page=N, which the
+            server renders for itself — that is how a crawler (and anyone who
+            opens one in a new tab) reaches the articles listed on pages 2–4.
+            goToPage intercepts the plain click so an active filter survives. */}
+        {totalPages > 1 && (
+          <nav className="blog-pager" aria-label="Article pages">
+            <Link
+              href={pageHref(current - 1)}
+              className="blog-pager-btn"
+              aria-label="Previous page"
+              aria-disabled={current === 1}
+              tabIndex={current === 1 ? -1 : undefined}
+              onClick={e => (current === 1 ? e.preventDefault() : goToPage(current - 1, e))}
+            >
+              ← Prev
+            </Link>
+            {pageNumbers(current, totalPages).map((n, i) =>
+              n === 0 ? (
+                // Not a button, and not announced: it stands for the pages the
+                // control isn't showing, which is nothing to navigate to.
+                <span key={`gap-${i}`} className="blog-pager-gap" aria-hidden="true">…</span>
+              ) : (
+                <Link
+                  key={n}
+                  href={pageHref(n)}
+                  className={'blog-pager-btn' + (n === current ? ' active' : '')}
+                  aria-label={`Page ${n}`}
+                  aria-current={n === current ? 'page' : undefined}
+                  onClick={e => goToPage(n, e)}
+                >
+                  {n}
+                </Link>
+              ),
+            )}
+            <Link
+              href={pageHref(current + 1)}
+              className="blog-pager-btn"
+              aria-label="Next page"
+              aria-disabled={current === totalPages}
+              tabIndex={current === totalPages ? -1 : undefined}
+              onClick={e => (current === totalPages ? e.preventDefault() : goToPage(current + 1, e))}
+            >
+              Next →
+            </Link>
+          </nav>
+        )}
       </section>
       )}
 

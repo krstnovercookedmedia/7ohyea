@@ -84,10 +84,18 @@ describe('the blog index is server-rendered and has its own metadata', () => {
   it('has a title, description and canonical of its own', () => {
     // There was no layout.tsx beside it, so /blog inherited the root title and
     // shipped with no description and no canonical at all.
+    //
+    // Now that the listing pages ten at a time, this is generateMetadata rather
+    // than a static export: each page carries its own title and canonicalises
+    // to ITSELF. Canonicalising pages 2–4 back at /blog would tell Google they
+    // are duplicates, which is how the 28 articles listed only on those pages
+    // stop being crawled from here.
     const src = read(INDEX);
-    expect(src).toMatch(/title: 'Blog'/);
-    expect(src).toContain('description:');
-    expect(src).toContain("canonical: absoluteUrl('/blog')");
+    expect(src).toContain('export async function generateMetadata');
+    expect(src).toMatch(/title = page > 1 \? `Blog \(page \$\{page\}\)` : 'Blog'/);
+    expect(src).toContain('description: DESCRIPTION');
+    expect(src).toContain('absoluteUrl(pageHref(page))');
+    expect(src).toContain('canonical: url');
   });
 
   it('tells an empty blog apart from a failed read', () => {

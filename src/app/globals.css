@@ -595,6 +595,25 @@ img { display: block; max-width: 100%; }
   overflow: hidden;
 }
 
+/* Blog pager (10 posts a page). Buttons are <a>s, so they need the link reset
+   undone — colour and underline both. */
+.blog-pager     { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 34px 0 4px; }
+.blog-pager-gap { color: var(--ink-4); padding: 0 2px; }
+.blog-pager-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 40px; min-height: 40px; padding: 0 13px;
+  font-family: var(--sans); font-size: 14px; font-weight: 500;
+  border: 1px solid var(--line); border-radius: var(--r-pill);
+  background: var(--card); color: var(--ink-2); text-decoration: none;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.blog-pager-btn:hover  { border-color: var(--forest); color: var(--ink); }
+.blog-pager-btn.active { background: var(--forest); border-color: var(--forest); color: var(--paper); }
+/* aria-disabled, not the disabled attribute — an <a> has no such attribute, and
+   removing the href would take the crawlable URL with it. The click is stopped
+   in JS; this is the visual half. */
+.blog-pager-btn[aria-disabled='true'] { opacity: .4; pointer-events: none; }
+
 /* Inline-grid layouts that need mobile collapse */
 .grid-contact           { display: grid; grid-template-columns: 1.2fr .8fr; gap: 40px; align-items: start; }
 .grid-form-2col         { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
