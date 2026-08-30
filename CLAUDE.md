@@ -528,10 +528,24 @@ what the programme owed. Both halves now live in one tab.
   a live value. Pinned by tests in `shipping.test.ts` covering a two-entry
   allowlist, the spacings a person actually types, and that neither carrier
   crowds the other out of the picker.
-- ⚠️ **Purolator needs its own carrier account connected in Shippo**, with its
-  own production credentials, exactly like Canada Post — an allowlist entry alone
-  quotes nothing. Carrier accounts are also per-mode, so one connected in test
-  mode does not carry to live.
+- 🟡 **Purolator comes from ClickShip, not Shippo** (owner, 2026-08-30). The
+  Shippo account has 16 connected carriers and **none of them is Purolator**, so
+  Shippo quotes nothing for it and never will until an account is added there.
+  ClickShip has it. An allowlist entry alone still quotes nothing — the rate has
+  to come from *somewhere* — but the somewhere is ClickShip.
+  ⚠️ **So the first Purolator order buys a label through a path nobody has ever
+  bought a label through.** ClickShip's purchase path has only ever been tested
+  against the published spec (no egress to Freightcom from here), and quoting
+  and purchasing are separate code paths — the same split that produced the UPS
+  incident. Place one real order and buy the label from `/admin` before a
+  customer can pick it.
+  Adding Purolator to `SHIP_CARRIERS` also doubles as the only clean test of
+  whether ClickShip is quoting at all: a Purolator option appearing at checkout
+  can only have come from ClickShip. Without it, both providers quote Canada
+  Post, `bestRateChoices()` keeps the cheaper per carrier+service, and nothing on
+  screen says which provider a rate came from.
+  If a Purolator account is ever added to Shippo instead, note carrier accounts
+  are per-mode there — one connected in test mode does not carry to live.
 - ✅ **RESOLVED 2026-08-27 — Canada Post quotes AND buys.** The owner shipped a
   real order end to end: Canada Post Expedited Parcel, CA$18.98, tracking
   `1028972140765275`, confirmed pre-transit in Kyle's Shippo account. So the
