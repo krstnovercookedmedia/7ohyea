@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { blogImage } from '@/lib/blogImages';
 import { getPost, getPublishedPosts } from '@/lib/blogPost';
+import { categoriesAreUseful } from '@/lib/blogCats';
 import { absoluteUrl, absoluteImageUrl } from '@/lib/seo';
 
 // A SERVER component, deliberately.
@@ -30,6 +31,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
   const all = await getPublishedPosts();
   const more = all.filter(p => p.id !== post.id).slice(0, 3);
+  // Judged against the WHOLE blog, not against `more` — otherwise three
+  // same-category neighbours would hide a badge the index is showing. All 39
+  // imported articles are "General", so the badge names nothing; it returns on
+  // its own once a post is given a real category. See blogCats.ts.
+  const showCats = categoriesAreUseful(all);
 
   const body = post.body
     || '<p>This article is coming soon. Check back for the full piece, or subscribe to our newsletter to be notified when new articles go live.</p><div class="callout"><strong>Research use only.</strong> Content on this site is for informational purposes and does not constitute medical advice.</div>';
@@ -62,7 +68,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           ← All articles
         </Link>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 18, marginTop: 16 }}>
-          <span className="tag tag-lab">{post.cat}</span>
+          {showCats && <span className="tag tag-lab">{post.cat}</span>}
           <span className="mono" style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>{post.date} · {post.read} read</span>
         </div>
         <h1 className="display" style={{ fontSize: 'clamp(30px,3.6vw,44px)', lineHeight: 1.08, marginBottom: 18 }}>{post.title}</h1>
@@ -99,7 +105,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                   <Image src={blogImage(p.id, p.img)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '18px 18px 20px' }}>
-                  <span className="tag tag-lab" style={{ marginBottom: 10, display: 'inline-flex' }}>{p.cat}</span>
+                  {showCats && <span className="tag tag-lab" style={{ marginBottom: 10, display: 'inline-flex' }}>{p.cat}</span>}
                   <h3 style={{ fontSize: 16.5, lineHeight: 1.18, marginTop: 8 }}>{p.title}</h3>
                 </div>
               </article>

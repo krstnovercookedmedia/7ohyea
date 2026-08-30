@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { blogCategories, KNOWN_BLOG_CATS, ALL_CATS } from './blogCats';
+import { readFileSync } from 'node:fs';
+import { blogCategories, categoriesAreUseful, KNOWN_BLOG_CATS, ALL_CATS } from './blogCats';
 
 const post = (cat?: string | null) => ({ cat });
 
@@ -55,5 +56,78 @@ describe('blogCategories', () => {
     for (const c of builtIn) {
       expect(KNOWN_BLOG_CATS as readonly string[], c).toContain(c);
     }
+  });
+});
+
+describe('categoriesAreUseful', () => {
+  it('is false while every post shares one category', () => {
+    // The state the blog is in today: all 39 imported Wix articles came in as
+    // "General", the admin form's default. That row was two chips selecting the
+    // same 38 posts, and a badge on every card that told the reader nothing.
+    expect(categoriesAreUseful(Array.from({ length: 39 }, () => post('General')))).toBe(false);
+    expect(categoriesAreUseful([post('Science')])).toBe(false);
+  });
+
+  it('is false when nothing is categorised at all', () => {
+    expect(categoriesAreUseful([])).toBe(false);
+    expect(categoriesAreUseful([post(null), post(undefined), post(''), post('  ')])).toBe(false);
+  });
+
+  it('turns back on as soon as one post gets a different category', () => {
+    // This is the whole design: nothing to switch on later. Setting a category
+    // in /admin brings the chips and the badges back by itself.
+    const imported = Array.from({ length: 39 }, () => post('General'));
+    expect(categoriesAreUseful([...imported, post('Science')])).toBe(true);
+  });
+
+  it('does not count a blank as a second category', () => {
+    // Otherwise clearing one post's category would light up a filter row whose
+    // only two options are "All" and "General".
+    expect(categoriesAreUseful([post('General'), post(''), post(null)])).toBe(false);
+  });
+
+  it('ignores whitespace, like the chips do', () => {
+    // A stray space must not split one category in two and switch the row on.
+    expect(categoriesAreUseful([post('General'), post(' General ')])).toBe(false);
+  });
+});
+
+describe('where the category badges are drawn', () => {
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+  it('gates every badge on the index', () => {
+    // Three of them — the featured card, the tiles and the list rows. Missing
+    // one leaves a lone "General" chip on a page that hides it everywhere else.
+    const src = read('../components/BlogIndex.tsx');
+    const badges = src.match(/<span className="tag tag-lab"/g) ?? [];
+    const gated = src.match(/\{showCats && <span className="tag tag-lab"/g) ?? [];
+    expect(badges.length).toBeGreaterThan(0);
+    expect(gated.length).toBe(badges.length);
+  });
+
+  it('gates both badges on the article page', () => {
+    const src = read('../app/blog/[slug]/page.tsx');
+    const badges = src.match(/<span className="tag tag-lab"/g) ?? [];
+    const gated = src.match(/\{showCats && <span className="tag tag-lab"/g) ?? [];
+    expect(badges.length).toBe(2);
+    expect(gated.length).toBe(badges.length);
+  });
+
+  it('judges the article page against the whole blog, not the three neighbours', () => {
+    // categoriesAreUseful(more) would hide a badge the index is showing
+    // whenever the three "Keep reading" cards happened to match.
+    expect(read('../app/blog/[slug]/page.tsx')).toContain('categoriesAreUseful(all)');
+  });
+
+  it('keeps the chip row wrapper so the controls stay right-aligned', () => {
+    // The row is space-between; dropping the first child pulls the count, the
+    // layout toggle and the sort control over to the left.
+    expect(read('../components/BlogIndex.tsx')).toContain('{showCats && cats.map(');
+  });
+
+  it('does not leave an empty meta row on a phone', () => {
+    // The mobile rule hides the date/read-time in favour of the tag. With the
+    // tag gone that emptied the row while it kept its own margin.
+    expect(read('../app/globals.css')).toContain('.blog-list-meta:has(.tag) .mono');
   });
 });

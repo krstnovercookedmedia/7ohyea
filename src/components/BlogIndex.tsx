@@ -6,7 +6,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import AnimateIn from '@/components/AnimateIn';
 import Image from 'next/image';
 import { blogImage } from '@/lib/blogImages';
-import { blogCategories, ALL_CATS } from '@/lib/blogCats';
+import { blogCategories, categoriesAreUseful, ALL_CATS } from '@/lib/blogCats';
 import { sortPosts, BLOG_SORTS, type BlogSort } from '@/lib/blogSort';
 import { BLOG_VIEWS, readBlogView, writeBlogView, type BlogView } from '@/lib/blogView';
 import { POSTS_PER_PAGE, clampPage, pageCount, pageHref, pageNumbers, pageSlice } from '@/lib/blogPaging';
@@ -130,10 +130,16 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
   // Derived from the posts, not hardcoded — see src/lib/blogCats.ts. A category
   // the admin invents gets a chip; one nobody uses doesn't.
   const cats = blogCategories(posts);
+  // Hidden entirely while every post shares one category — see blogCats.ts. All
+  // 39 imported articles are "General", so the row was two chips selecting the
+  // same 38 posts and a badge on every card that told the reader nothing. It
+  // comes back on its own the moment a post is given a real category in /admin.
+  const showCats = categoriesAreUseful(posts);
   // The chips are re-derived when the real posts land, so a selection made
   // against the placeholder list can stop existing. Falling back to All beats
-  // showing an empty grid with no lit chip to explain it.
-  const active = cats.includes(cat) ? cat : ALL_CATS;
+  // showing an empty grid with no lit chip to explain it — and with no chips on
+  // screen there is no way to have chosen anything but All.
+  const active = showCats && cats.includes(cat) ? cat : ALL_CATS;
   // Sorted after filtering, so the count beside the control describes what is
   // on screen. 'featured' is the untouched sort_order the admin set, and stays
   // the default — adding this control must not silently rearrange a page
@@ -199,7 +205,7 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
             </div>
             <div style={{ padding: '40px 38px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16 }}>
-                <span className="tag tag-lab">{feat.cat}</span>
+                {showCats && <span className="tag tag-lab">{feat.cat}</span>}
                 <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }} className="mono">{feat.date} · {feat.read}</span>
               </div>
               <h2 className="display" style={{ fontSize: 30, lineHeight: 1.1, marginBottom: 12 }}>{feat.title}</h2>
@@ -217,8 +223,11 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
       {posts.length > 0 && (
       <section id="blog-posts" className="wrap" style={{ padding: '36px 32px 0', scrollMarginTop: 84 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
+          {/* The wrapper stays even with no chips in it: the row is
+              space-between, and dropping the first child pulls the count, the
+              layout toggle and the sort control over to the left. */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {cats.map(c => (
+            {showCats && cats.map(c => (
               <button key={c} className={'chip' + (active === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
             ))}
           </div>
@@ -279,7 +288,7 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
                   </div>
                   <div className="blog-list-body">
                     <div className="blog-list-meta">
-                      <span className="tag tag-lab">{p.cat}</span>
+                      {showCats && <span className="tag tag-lab">{p.cat}</span>}
                       <span className="mono" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.date} · {p.read}</span>
                     </div>
                     <h3 className="blog-list-title">{p.title}</h3>
@@ -303,7 +312,7 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
                 </div>
                 <div style={{ padding: '20px 20px 22px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>
-                    <span className="tag tag-lab">{p.cat}</span>
+                    {showCats && <span className="tag tag-lab">{p.cat}</span>}
                     <span style={{ fontSize: 12, color: 'var(--ink-4)' }} className="mono">{p.read}</span>
                   </div>
                   <h3 style={{ fontSize: 18.5, lineHeight: 1.15, marginBottom: 8 }}>{p.title}</h3>

@@ -1599,6 +1599,34 @@ stored text compares byte-identical to the source.
 - Below 700px the row stays a row (that's why you'd pick it); the **thumbnail**
   shrinks to 110px and the date/read-time is dropped, not the title.
 
+## Blog categories hide themselves (`categoriesAreUseful` in `src/lib/blogCats.ts`)
+- **The chips and the badges are hidden while every post shares one category.**
+  All 39 imported Wix articles came in as `General` — the admin form's default,
+  since Wix's own categories weren't in the export — so the filter row was two
+  chips selecting the same 38 posts and a `General` badge sat on every card
+  telling the reader nothing. **A label every item carries is not a label.**
+- **Derived, not a setting.** The moment one post is given a different category
+  in `/admin`, the chips and every badge come back on their own. There is
+  nothing to remember to switch on later, and nothing to switch off again if the
+  categories are cleared. If you're tempted to add a `blog_categories_enabled`
+  row to `site_content`, this is why there isn't one.
+- A blank category does **not** count as a second one. Otherwise clearing a
+  single post's category would light up a row whose only options are All and
+  General. Whitespace is trimmed for the same reason the chips trim it.
+- **Five render sites, all gated**: the index's featured card, tiles and list
+  rows; the article page's header and its "Keep reading" cards. Missing one
+  leaves a lone `General` on a page that hides it everywhere else — checked by
+  `blogCats.test.ts`, which counts `tag-lab` spans against gated ones in both
+  files rather than naming line numbers.
+- The article page judges it against **the whole blog** (`categoriesAreUseful(all)`),
+  not the three neighbours it shows. Against `more`, three same-category
+  neighbours would hide a badge the index is showing.
+- Two layout details that only appear when the badge is gone: the chip row's
+  **wrapper div stays** (the row is `space-between`, and dropping the first child
+  pulls the count, layout toggle and sort control leftwards), and the mobile rule
+  hiding the date/read-time is scoped `.blog-list-meta:has(.tag) .mono`, so it
+  doesn't empty the meta row while leaving its margin behind.
+
 ## Blog index: paging, 10 a page (`src/lib/blogPaging.ts`)
 - Thirty-nine posts made the index a very long scroll — thirteen rows of
   photographs in tiles before the newsletter card at the bottom.

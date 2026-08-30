@@ -42,3 +42,29 @@ export function blogCategories(posts: { cat?: string | null }[]): string[] {
 
   return [ALL_CATS, ...known, ...extra];
 }
+
+/**
+ * Whether the categories are worth putting on screen at all.
+ *
+ * True once the posts don't all share one category.
+ *
+ * All 39 imported Wix articles came in as "General" — the admin form's default,
+ * since Wix's own categories weren't in the export. That left a filter row
+ * holding two chips that select the same 38 posts, and a "General" badge on
+ * every card that distinguished it from nothing. A label every item carries is
+ * not a label.
+ *
+ * Deliberately a **derived** answer and not a setting: the moment a post is
+ * given a real category in /admin, the chips and the badges come back on their
+ * own. Nothing to remember to switch on later, and nothing to switch off again
+ * if the categories are ever cleared.
+ */
+export function categoriesAreUseful(posts: { cat?: string | null }[]): boolean {
+  const seen = new Set<string>();
+  for (const p of posts) {
+    const c = p.cat?.trim();
+    if (c) seen.add(c);
+    if (seen.size > 1) return true;
+  }
+  return false;
+}

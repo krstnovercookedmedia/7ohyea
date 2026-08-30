@@ -808,8 +808,11 @@ img { display: block; max-width: 100%; }
   .blog-list-title     { font-size: 16px; }
   .blog-list-excerpt   { font-size: 12.5px; -webkit-line-clamp: 2; line-clamp: 2; }
   /* The date + reading time is the first thing to go when there is no room; the
-     category tag identifies the post far better than "Aug 2026 · 19 min". */
-  .blog-list-meta .mono { display: none; }
+     category tag identifies the post far better than "Aug 2026 · 19 min".
+     Scoped with :has() so it only applies when there IS a tag — the badges are
+     hidden while every post shares one category, and without this the meta row
+     would be an empty div holding its own margin. */
+  .blog-list-meta:has(.tag) .mono { display: none; }
 
   /* hide elements that don't make sense on mobile */
   .hide-mobile         { display: none !important; }
