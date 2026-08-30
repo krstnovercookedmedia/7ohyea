@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
-import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, type ShipAddress, type Shipment } from '@/lib/shipping';
+import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, diagnoseClickship, type ShipAddress, type Shipment } from '@/lib/shipping';
 
 // Both providers poll: Shippo's rate call is synchronous but ClickShip's is not
 // (submit, then poll for up to ~18s), and buying a ClickShip label polls again.
@@ -47,6 +47,12 @@ export async function POST(req: NextRequest) {
   // built for.
   if (action === 'clickship-methods') {
     return NextResponse.json({ clickship: await clickshipPaymentMethods() });
+  }
+
+  // Same reasoning: this exists to explain why ClickShip is quoting nothing,
+  // which includes the case where it is switched off.
+  if (action === 'diagnose-clickship') {
+    return NextResponse.json({ diagnosis: await diagnoseClickship() });
   }
 
   const on = providersEnabled();

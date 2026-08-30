@@ -19,7 +19,7 @@ import ImageCropper from '@/components/ImageCropper';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
 // reaches the client bundle — but the shape can't drift from what the API returns,
 // which a hand-copied interface here did allow.
-import type { ShippingDiagnosis, ClickshipMethodsResult } from '@/lib/shipping';
+import type { ShippingDiagnosis, ClickshipMethodsResult, ClickshipDiagnosis } from '@/lib/shipping';
 // Import-free by design, so the admin's client bundle doesn't pull in the 1100
 // lines of carrier code behind `shipping.ts` for one number.
 import { FLAT_RATE_FALLBACK } from '@/lib/shippingRates';
@@ -3590,7 +3590,112 @@ function ShippingSection() {
         </div>
       )}
 
+      <ClickshipCheck />
       <ClickshipMethods />
+    </div>
+  );
+}
+
+/**
+ * Is ClickShip quoting, and what does it quote?
+ *
+ * "Run check" above reads SHIPPO_API_KEY and calls Shippo, so it reports live
+ * rates as working while ClickShip is misconfigured. And the two providers merge
+ * into one list at checkout with nothing on screen naming the source — when both
+ * quote Canada Post, the cheaper wins and the other becomes invisible. So there
+ * was no way to answer this short of placing an order.
+ */
+function ClickshipCheck() {
+  const [d, setD] = useState<ClickshipDiagnosis | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const run = async () => {
+    setBusy(true); setErr(''); setD(null);
+    try {
+      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'diagnose-clickship' }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.diagnosis) { setErr(body.error || 'Could not run the check.'); return; }
+      const raw = body.diagnosis as Partial<ClickshipDiagnosis>;
+      // Normalised once, here — a missing key would throw in render and blank
+      // every tab, not just this one.
+      setD({
+        keyPresent: false, paymentMethodPresent: false, enabled: false,
+        base: '', baseIsTest: false, attempted: false, rateCount: 0, error: null,
+        ...raw,
+        missingFrom: raw.missingFrom ?? [],
+        carriers: raw.carriers ?? [],
+        offered: raw.offered ?? [],
+        blocked: raw.blocked ?? [],
+        allowlist: { raw: '', entries: [], ...raw.allowlist },
+      } as ClickshipDiagnosis);
+    } catch {
+      setErr('Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ok = !!d && d.enabled && !d.error && d.rateCount > 0;
+
+  return (
+    <div style={{ marginTop: 28, paddingTop: 22, borderTop: '1px solid var(--line-2)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
+        <h3 style={{ fontSize: 16 }}>ClickShip</h3>
+        <button className="btn btn-sm" onClick={run} disabled={busy}>
+          {busy ? 'Asking ClickShip…' : 'Check ClickShip'}
+        </button>
+      </div>
+      <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, maxWidth: 640, lineHeight: 1.6 }}>
+        Sends a real rate request through the same code path checkout uses. Run check
+        above covers Shippo only.
+      </p>
+
+      {err && <p style={{ color: 'var(--warn)', fontSize: 13.5, marginBottom: 14 }}>{err}</p>}
+
+      {d && (
+        <div className="card" style={{ padding: '18px 22px', borderLeft: `3px solid ${ok ? 'var(--forest)' : 'var(--warn)'}` }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>
+            {ok ? `ClickShip is quoting — ${d.rateCount} rate(s)`
+              : !d.enabled ? 'ClickShip is switched OFF'
+              : 'ClickShip is on, but returned nothing'}
+          </div>
+
+          {d.error && <p style={{ color: 'var(--warn)', fontSize: 13.5, lineHeight: 1.6, marginBottom: 12 }}>{d.error}</p>}
+
+          <ShipRow label="API key" value={d.keyPresent ? 'present' : 'NOT SET'} bad={!d.keyPresent} />
+          {/* Both are required to quote. With only the key set nothing is asked,
+              nothing fails, and nothing is logged — the state most likely to be
+              the reason someone is reading this screen. */}
+          <ShipRow
+            label="Payment method ID"
+            value={d.paymentMethodPresent ? 'present' : 'NOT SET — ClickShip will not quote without it'}
+            bad={!d.paymentMethodPresent}
+          />
+          <ShipRow
+            label="API base"
+            value={d.base + (d.baseIsTest ? '  ← SANDBOX, not production' : '')}
+            bad={d.baseIsTest}
+          />
+          {d.missingFrom.length > 0 && (
+            <ShipRow label="Origin missing" value={d.missingFrom.map(f => `SHIP_FROM_${f.toUpperCase()}`).join(', ')} bad />
+          )}
+          {d.attempted && (
+            <>
+              <ShipRow label="Rates returned" value={String(d.rateCount)} bad={d.rateCount === 0} />
+              {d.carriers.length > 0 && <ShipRow label="Carriers quoted" value={d.carriers.join(', ')} />}
+              {d.offered.length > 0 && <ShipRow label="Shown at checkout" value={d.offered.join(', ')} />}
+              {/* The reason a carrier can be quoting and still absent from
+                  checkout — which is exactly how "I can't see Purolator" looks. */}
+              {d.blocked.length > 0 && <ShipRow label="Excluded by SHIP_CARRIERS" value={d.blocked.join(', ')} bad />}
+            </>
+          )}
+          <ShipRow
+            label="SHIP_CARRIERS"
+            value={d.allowlist.raw || 'not set — every carrier ClickShip quotes is offered'}
+          />
+        </div>
+      )}
     </div>
   );
 }

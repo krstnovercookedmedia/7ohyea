@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
   shipFrom, defaultParcel, clickshipShipDate, extractPaymentMethods, providersEnabled,
+  diagnoseClickship,
   type ShipRate,
 } from './shipping';
 import { SITE } from '../config/site';
@@ -1518,5 +1519,101 @@ describe('telling two look-alike payment methods apart', () => {
     const [m] = extractPaymentMethods([{ id: 'x', last4: '4242', exp: '2029', zip: 'V9T5V3' }]);
     expect(m.detail).toContain('last4: 4242');
     expect(m.detail).toContain('exp: 2029');
+  });
+});
+
+describe('diagnoseClickship', () => {
+  // The Shippo check reads SHIPPO_API_KEY and calls Shippo, so it reports "live
+  // rates are working" while ClickShip is misconfigured. And at checkout the two
+  // providers merge with nothing naming the source, so when both quote Canada
+  // Post the cheaper wins and the other is invisible. This is the only way to
+  // answer "is ClickShip on?" short of placing an order.
+  beforeEach(() => { delete process.env.SHIP_CARRIERS; });
+
+  it('says so when the key is missing, without calling anything', async () => {
+    delete process.env.CLICKSHIP_API_KEY;
+    delete process.env.CLICKSHIP_PAYMENT_METHOD_ID;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const d = await diagnoseClickship();
+    expect(d.keyPresent).toBe(false);
+    expect(d.attempted).toBe(false);
+    expect(d.error).toContain('CLICKSHIP_API_KEY');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  /** ClickShip answering a rate request with `rates`. */
+  const stubQuote = (rates: unknown[] = [CS_RATE]) => stubClickship({
+    rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+    ratePoll: { status: 200, body: { status: { done: true }, rates } },
+  });
+
+  it('runs on the key alone, which is the silent-failure case', async () => {
+    // Quoting needs the payment method id too, and without it ClickShip is
+    // never asked — no failed request, nothing logged. That is the state most
+    // likely to be the reason somebody is reading this screen, so the check
+    // must still make the call and report what it finds.
+    clickshipOn();
+    delete process.env.CLICKSHIP_PAYMENT_METHOD_ID;
+    stubQuote();
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.keyPresent).toBe(true);
+    expect(d.paymentMethodPresent).toBe(false);
+    expect(d.enabled).toBe(false);
+    expect(d.attempted).toBe(true);
+  });
+
+  it('flags a sandbox base URL', async () => {
+    // A test-mode base quotes happily and means nothing in production.
+    clickshipOn();
+    process.env.CLICKSHIP_API_BASE = 'https://customer-external-api.ssd-test.freightcom.com';
+    stubQuote();
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.baseIsTest).toBe(true);
+  });
+
+  it('does not call ClickShip with an incomplete origin', async () => {
+    clickshipOn();
+    delete process.env.SHIP_FROM_STREET;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const d = await diagnoseClickship();
+    expect(d.missingFrom).toContain('street1');
+    expect(d.attempted).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('separates what is quoted from what reaches checkout', async () => {
+    // The whole "I can't see Purolator" case: quoting fine, dropped by the
+    // allow-list, and nothing at checkout able to say so.
+    clickshipOn();
+    process.env.SHIP_CARRIERS = 'Canada Post';
+    stubQuote([
+      { ...CS_RATE, carrier_name: 'Canada Post' },
+      { ...CS_RATE, service_id: 'svc_pur', carrier_name: 'Purolator' },
+    ]);
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.carriers).toEqual(expect.arrayContaining(['Canada Post', 'Purolator']));
+    expect(d.offered).toEqual(['Canada Post']);
+    expect(d.blocked).toEqual(['Purolator']);
+  });
+
+  it('reports the allow-list as typed', async () => {
+    clickshipOn();
+    process.env.SHIP_CARRIERS = 'Canada Post,Purolator';
+    stubQuote();
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.allowlist.raw).toBe('Canada Post,Purolator');
+  });
+
+  it('points at the error log when nothing comes back', async () => {
+    // clickshipRates reports the reason and returns [] — it cannot throw
+    // without changing checkout — so the check names where the detail landed
+    // rather than inventing a cause.
+    clickshipOn();
+    stubQuote([]);
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.rateCount).toBe(0);
+    expect(d.error).toContain('shipping.clickship');
   });
 });

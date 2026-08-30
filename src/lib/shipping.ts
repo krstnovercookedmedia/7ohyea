@@ -616,6 +616,103 @@ export async function clickshipPaymentMethods(): Promise<ClickshipMethodsResult>
   return out;
 }
 
+export interface ClickshipDiagnosis {
+  keyPresent: boolean;
+  paymentMethodPresent: boolean;
+  /** Both set — the condition under which ClickShip is actually asked to quote. */
+  enabled: boolean;
+  base: string;
+  /** The base points at ClickShip's sandbox, whose rates mean nothing in production. */
+  baseIsTest: boolean;
+  missingFrom: string[];
+  attempted: boolean;
+  rateCount: number;
+  carriers: string[];
+  /** Carriers that survive SHIP_CARRIERS and would reach checkout. */
+  offered: string[];
+  /** Carriers ClickShip quoted that SHIP_CARRIERS drops. */
+  blocked: string[];
+  allowlist: { raw: string; entries: string[] };
+  error: string | null;
+}
+
+/**
+ * Ask ClickShip for real rates and report what came back.
+ *
+ * The Shippo check (`diagnoseShipping`) reads `SHIPPO_API_KEY` and calls Shippo,
+ * so it will happily report "live rates are working" while ClickShip is
+ * misconfigured — the two providers merge into one list at checkout and nothing
+ * on screen says which one produced a rate. With both quoting Canada Post,
+ * `bestRateChoices()` keeps the cheaper and the other provider becomes invisible.
+ * So "is ClickShip on?" had no answer short of an order.
+ *
+ * Runs on the KEY alone, deliberately. Quoting requires the payment method id as
+ * well, and a ClickShip that is off for that reason is off *silently* — which is
+ * the state most likely to need diagnosing.
+ */
+export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
+  const key = process.env.CLICKSHIP_API_KEY || '';
+  const base = clickshipBase();
+  const allow = allowedCarriers();
+
+  const d: ClickshipDiagnosis = {
+    keyPresent: !!key,
+    paymentMethodPresent: !!(process.env.CLICKSHIP_PAYMENT_METHOD_ID || '').trim(),
+    enabled: providersEnabled().clickship,
+    base,
+    // The sandbox host differs by more than the `ssd-test` part — note the
+    // `customer-` prefix — so this matches on the distinctive fragment.
+    baseIsTest: /ssd-test/i.test(base),
+    missingFrom: missingShipFrom(),
+    attempted: false,
+    rateCount: 0,
+    carriers: [],
+    offered: [],
+    blocked: [],
+    allowlist: { raw: process.env.SHIP_CARRIERS || '', entries: allow },
+    error: null,
+  };
+
+  if (!key) {
+    d.error = 'CLICKSHIP_API_KEY is not set, so ClickShip is switched off entirely.';
+    return d;
+  }
+  if (d.missingFrom.length) {
+    d.error = `The origin address is incomplete (${d.missingFrom.join(', ')}), so every ClickShip request would be rejected.`;
+    return d;
+  }
+
+  // The same destination the Shippo check uses, so the two are comparable.
+  const shipment: Shipment = {
+    from: shipFrom(),
+    to: { name: 'Test Recipient', street1: '1055 W Georgia St', city: 'Vancouver', province: 'BC', postal: 'V6E 3P3', country: 'CA' },
+    parcel: defaultParcel(1),
+  };
+
+  try {
+    d.attempted = true;
+    // The real rate path, not a near-identical request assembled here. A
+    // diagnostic that builds its own body can pass while checkout fails, which
+    // is worse than having no diagnostic — same rule as the Shippo check.
+    const rates = await clickshipRates(shipment);
+    d.rateCount = rates.length;
+    d.carriers = [...new Set(rates.map(r => r.carrier).filter(Boolean))];
+    d.offered = d.carriers.filter(c => carrierAllowed(c, allow));
+    d.blocked = d.carriers.filter(c => !carrierAllowed(c, allow));
+
+    if (!rates.length) {
+      // clickshipRates reports the reason to error_log and returns [] — it
+      // cannot throw here without changing checkout's behaviour — so point at
+      // where the detail actually landed rather than inventing a cause.
+      d.error = 'ClickShip returned no rates. The reason is in Settings → Errors under shipping.clickship.rates (API or auth), .config (origin) or .currency.';
+    }
+  } catch (e) {
+    d.error = `Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}`;
+  }
+
+  return d;
+}
+
 /**
  * Freightcom quotes money **in cents, as a string**: `{currency:'CAD', value:'4250'}`
  * is $42.50.
@@ -1092,6 +1189,19 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   const jobs: Promise<ShipRate[]>[] = [];
   if (on.shippo) jobs.push(shippoRates(s).catch(() => []));
   if (on.clickship) jobs.push(clickshipRates(s).catch(() => []));
+
+  // Half-configured is the one state with no symptom: ClickShip is simply never
+  // asked, there is no failed request to log, and checkout looks normal because
+  // Shippo still quotes. Somebody who set the key and expected rates has nothing
+  // to look at. Deduped by fingerprint, so this is one row and one alert however
+  // many orders pass through.
+  if (!on.clickship && process.env.CLICKSHIP_API_KEY) {
+    void reportError(
+      'shipping.clickship.config',
+      'CLICKSHIP_API_KEY is set but CLICKSHIP_PAYMENT_METHOD_ID is not, so ClickShip was not asked for rates. Both are required: the payment method id is only read when a label is bought, so quoting without it would sell a rate that cannot be purchased.',
+      { alert: false },
+    );
+  }
   const results = await Promise.all(jobs);
   const all = results.flat();
 

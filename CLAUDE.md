@@ -828,14 +828,28 @@ the detail line under each row carries whatever identifies the card.
   — so the existing allow-list (live value: `Canada Post`) constrains ClickShip
   too and it can't introduce a carrier nobody has bought a label from. Note that
   cuts both ways: a Purolator rate from ClickShip would be dropped as well.
-- ⚠️ **`diagnoseShipping()` / admin "Run check" is Shippo-only.** It reads
+- ⚠️ **`diagnoseShipping()` / admin "Run check" is Shippo-only** — it reads
   `SHIPPO_API_KEY`, calls Shippo's `/carrier_accounts/` and sends
-  `shippoShipmentBody()`. It reports nothing at all about ClickShip, so it will
-  keep saying shipping is fine while ClickShip is misconfigured. Until that is
-  extended, the way to read ClickShip's state from our side is `error_log`:
-  `shipping.clickship.config` (incomplete origin),
-  `shipping.clickship.currency` (quoted in something other than
-  `STORE_CURRENCY`) and `shipping.clickship.rates` (API/auth failure).
+  `shippoShipmentBody()`, so it reports shipping as fine while ClickShip is
+  misconfigured. **`diagnoseClickship()` / "Check ClickShip"** is the other half
+  (`action: 'diagnose-clickship'`).
+  - It calls **`clickshipRates()` itself**, not a near-identical request built
+    beside it — a diagnostic with its own body can pass while checkout fails.
+  - It runs on the **key alone**, deliberately. Quoting needs the payment method
+    id too, and a ClickShip that is off for that reason is off *silently*, which
+    is the state most likely to need diagnosing.
+  - It reports **"Carriers quoted" vs "Shown at checkout" vs "Excluded by
+    `SHIP_CARRIERS`"**. That distinction is the whole point: it is exactly how
+    "I can't see Purolator" presents, and nothing at checkout can say which
+    provider produced a rate — with both quoting Canada Post,
+    `bestRateChoices()` keeps the cheaper and the other provider is invisible.
+  - It flags a **`ssd-test` base URL**, which quotes happily and means nothing.
+  - `getRates()` now also reports `shipping.clickship.config` when the key is
+    set and the payment method id isn't, because that combination otherwise
+    produces no request, no failure and no log entry at all.
+  - `error_log` remains the detail: `shipping.clickship.config` (incomplete
+    origin, or half-configured), `.currency` (quoted in something other than
+    `STORE_CURRENCY`), `.rates` (API/auth failure).
 - **Which options the customer sees: `bestRateChoices()` in `src/lib/shipping.ts`**,
   called by `/api/shipping-rates`. Cheapest per carrier+service, minus any option
   beaten on both price and speed by another service **from the same carrier**, top 3.
