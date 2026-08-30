@@ -1083,10 +1083,24 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
   const sd = await submit.json().catch(() => ({}));
   if (!submit.ok) {
     const msg = typeof sd.message === 'string' ? sd.message : `HTTP ${submit.status}`;
+    // Freightcom's rejection names no field — "bad or missing data" is the whole
+    // message — and the request body it refers to is only in error_log. A
+    // missing recipient phone is the one cause that rating cannot reveal, since
+    // quoting doesn't need it and the field is omitted rather than sent blank,
+    // so it is worth naming outright rather than making someone go and read the
+    // logged body to find an absence.
+    const noPhone = !String(shipment.to.phone || '').replace(/\D/g, '');
+    const hint = noPhone
+      ? ' This order has no recipient phone number, and couriers require one to book a shipment even though rating works without it — that is the most likely cause.'
+      : '';
     void reportError('shipping.clickship.buy', msg, {
-      detail: { status: submit.status, order: uniqueId, serviceId, body: JSON.stringify(sd).slice(0, 500) },
+      detail: {
+        status: submit.status, order: uniqueId, serviceId,
+        destPhone: noPhone ? 'MISSING' : 'present',
+        body: JSON.stringify(sd).slice(0, 500),
+      },
     });
-    throw new Error(`ClickShip refused the booking: ${msg}`);
+    throw new Error(`ClickShip refused the booking: ${msg}.${hint}`);
   }
   const shipmentId = String(sd.id || '');
   if (!shipmentId) {

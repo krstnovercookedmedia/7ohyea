@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
   shipFrom, defaultParcel, clickshipShipDate, extractPaymentMethods, providersEnabled,
-  diagnoseClickship,
+  diagnoseClickship, type Shipment,
   type ShipRate,
 } from './shipping';
 import { SITE } from '../config/site';
@@ -1615,5 +1616,58 @@ describe('diagnoseClickship', () => {
     const d = await withFakeClock(() => diagnoseClickship());
     expect(d.rateCount).toBe(0);
     expect(d.error).toContain('shipping.clickship');
+  });
+});
+
+describe('the recipient phone reaches the carrier', () => {
+  // Checkout requires a phone, validates it, normalises it and stores it on the
+  // order — and the admin ship route rebuilt the address without it, so every
+  // carrier request from /admin went out with no destination phone. Rating does
+  // not care, which is what hid it: ClickShip quoted Purolator perfectly and the
+  // booking came back "bad or missing data".
+  it('is carried into the ClickShip destination', async () => {
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const s: Shipment = CS_SHIPMENT();
+    s.to.phone = '(250) 555-0134';
+    await withFakeClock(() => getRates(s));
+    const sent = detailsSentTo(fetchMock, '/rate');
+    // Digits only — the spec says "without any special characters", and checkout
+    // collects free text.
+    expect(sent.destination.phone_number).toEqual({ number: '2505550134' });
+  });
+
+  it('is omitted, not blanked, when the order genuinely has none', async () => {
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const s: Shipment = CS_SHIPMENT();
+    s.to.phone = '';
+    await withFakeClock(() => getRates(s));
+    expect(detailsSentTo(fetchMock, '/rate').destination.phone_number).toBeUndefined();
+  });
+});
+
+describe('the admin ship route builds a complete address', () => {
+  // A grep rather than a call: the route pulls in Supabase and admin auth, and
+  // what matters is one field that was silently absent.
+  const src = readFileSync(new URL('../app/api/admin/shipping/route.ts', import.meta.url), 'utf8');
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('passes the order phone through to the carrier', () => {
+    expect(code).toContain('phone: a.phone');
+  });
+
+  it('reads phone off the order row it selects', () => {
+    // Dropping it from the interface would make the line above a type error at
+    // best and silently undefined at worst.
+    const iface = code.slice(code.indexOf('interface OrderRow'), code.indexOf('function toAddress'));
+    expect(iface).toContain('phone?: string');
+    expect(code).toContain('address,items');
   });
 });

@@ -781,9 +781,25 @@ the detail line under each row carries whatever identifies the card.
 - `/api/admin/shipping` sets **`maxDuration = 60`**. Both ClickShip calls poll,
   and the platform default (10s) would kill a purchase mid-poll — paid postage,
   nothing written to the order.
-- ⚠️ **None of this has touched the real API.** The sandbox has no egress to
-  Freightcom, so the 24 tests pin request/response handling to the spec; the first
-  real quote is the proof. Auth is the raw token in `Authorization` — no `Bearer`.
+- ✅ **ClickShip quotes live, confirmed 2026-08-30** — Purolator · Ground $23.13
+  to Niagara Falls, alongside Shippo's two Canada Post rates. Purolator is the
+  proof it was ClickShip: the Shippo account has no Purolator carrier account.
+- 🔴 **The first real BOOKING failed: `bad or missing data`.** Cause: the admin
+  ship route's `toAddress()` rebuilt the delivery address **without the phone**.
+  Checkout requires a recipient phone, validates it, normalises it and stores it
+  on the order — and this function dropped it, so every carrier request from
+  `/admin` went out with no destination phone. Fixed by passing `a.phone`.
+  Worth understanding rather than just noting, because the shape recurs:
+  **rating does not need a phone and booking does**, so the quote succeeded and
+  the failure arrived at the one moment it costs something. Freightcom **omits**
+  `phone_number` entirely when it's empty rather than sending a blank, and its
+  rejection names no field, so nothing pointed at the absent value. The buy path
+  now records `destPhone: MISSING|present` and appends the likely cause to the
+  thrown message. Pinned by tests that the phone reaches `destination` as digits
+  and that `toAddress` still carries it.
+- ⚠️ **The rest of ClickShip still hasn't touched the real API.** The sandbox has
+  no egress to Freightcom, so the tests pin request/response handling to the
+  spec. Auth is the raw token in `Authorization` — no `Bearer`.
 - 🟡 **The owner is enabling it ALONGSIDE Shippo** (her call, 2026-08-30, after
   the risk below was put to her). `getRates()` runs both providers in parallel
   and merges, so from the moment `CLICKSHIP_API_KEY` is set in Vercel a

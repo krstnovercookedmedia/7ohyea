@@ -12,10 +12,25 @@ export const maxDuration = 60;
 
 interface OrderRow {
   id: string; name?: string; email?: string; order_number?: string;
-  address?: { street?: string; city?: string; province?: string; postal?: string };
+  address?: { street?: string; city?: string; province?: string; postal?: string; phone?: string };
   items?: { qty?: number }[];
 }
 
+/**
+ * The delivery address for a rate or a label.
+ *
+ * 🔴 **`phone` is load-bearing and used to be dropped here.** Checkout requires
+ * a recipient phone, validates it, normalises it and stores it on the order —
+ * and this function then rebuilt the address without it, so every carrier
+ * request from the admin went out with no destination phone.
+ *
+ * Rating doesn't care, which is what hid it: ClickShip quoted Purolator
+ * perfectly and the booking came back `bad or missing data`. Couriers require a
+ * consignee phone to *book* a shipment, and Freightcom omits the field entirely
+ * when it's empty rather than sending a blank — so the failure arrived at the
+ * one moment it costs something, after the customer had paid, with an error
+ * naming no field.
+ */
 function toAddress(o: OrderRow): ShipAddress {
   const a = o.address || {};
   return {
@@ -25,6 +40,7 @@ function toAddress(o: OrderRow): ShipAddress {
     province: a.province || '',
     postal: a.postal || '',
     country: 'CA',
+    phone: a.phone || '',
     email: o.email || '',
   };
 }
