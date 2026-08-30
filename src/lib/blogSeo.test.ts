@@ -68,6 +68,35 @@ describe('a blog article is server-rendered', () => {
   });
 });
 
+describe('the blog index is server-rendered and has its own metadata', () => {
+  const INDEX = 'src/app/blog/page.tsx';
+
+  it('is not a client component', () => {
+    // It was, holding the list in state and fetching it in an effect, so the
+    // HTML a crawler received listed no articles and linked to none of them.
+    // This page is the main internal route to all 39, and internal links are
+    // how a crawler finds and weighs them.
+    const src = read(INDEX);
+    expect(src.trimStart().startsWith("'use client'")).toBe(false);
+    expect(src).toContain('await getPublishedPostsResult()');
+  });
+
+  it('has a title, description and canonical of its own', () => {
+    // There was no layout.tsx beside it, so /blog inherited the root title and
+    // shipped with no description and no canonical at all.
+    const src = read(INDEX);
+    expect(src).toMatch(/title: 'Blog'/);
+    expect(src).toContain('description:');
+    expect(src).toContain("canonical: absoluteUrl('/blog')");
+  });
+
+  it('tells an empty blog apart from a failed read', () => {
+    // Identical in an empty array, and they must not read the same to a
+    // visitor: one is a state the owner chose, the other a fault to retry.
+    expect(read(INDEX)).toContain('loadFailed={!ok}');
+  });
+});
+
 describe('article metadata comes from the row, not a hardcoded list', () => {
   it('looks the post up instead of consulting a map', () => {
     // The map held the six posts that shipped in the codebase. Those were

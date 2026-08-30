@@ -889,6 +889,31 @@ buy after scrolling past it, and no file in the repo used a safe-area inset.
   whole implementation rather than a starting point.
 
 ## SEO / server rendering (IMPORTANT)
+- 🔴 **Both blog pages are SERVER components (2026-08-29). Do not convert them
+  back.** `/blog` and `/blog/[slug]` each held their posts in `useState` and
+  fetched them in an effect, so the HTML a crawler received was a skeleton on the
+  article and a listing with no articles on the index — the age-gate failure
+  again, on the 39 imported posts whose entire value is search traffic, and on
+  the page that is the main internal route to all of them. Reads go through
+  `src/lib/blogPost.ts`, wrapped in React `cache()` so `generateMetadata` and the
+  render share one query. The index's interactive half (chips, sort, newsletter)
+  is `src/components/BlogIndex.tsx` and takes the posts as a **prop** — it must
+  not fetch them.
+- 🔴 **Article metadata comes from the row.** `blog/[slug]/layout.tsx` used a
+  hardcoded map of the six shipped posts; those were deleted and 39 imported, so
+  it named nothing that existed and every article resolved to `{ title: 'Blog' }`
+  with no description and no canonical. `/blog` had no `layout.tsx` at all and so
+  no metadata of its own. Both now set title, description and canonical.
+- **No `datePublished` on an imported article, deliberately.** `created_at` is
+  the import timestamp, so it would date all 39 to the same afternoon; Google
+  takes a stated date at face value and treats a missing one as unknown.
+  `date_label` holds the real month as display text only.
+- Enforced by `blogSeo.test.ts` — server component, metadata from the row,
+  canonical present, no invented date. Grep assertions on purpose: the pages read
+  Supabase and the sandbox has no credentials, so a rendered-page test would need
+  a fake database to prove something whose whole point is the real one. **The
+  rendered output has never been verified from here** — the owner checking View
+  Source on one article is what closes that.
 - **The storefront used to render nothing on the server.** `ClientWrapper` held
   `ageVerified` in state initialised to `null` and returned a splash screen while
   it was null — always the case during SSR — so `children` never rendered. A

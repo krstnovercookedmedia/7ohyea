@@ -66,17 +66,30 @@ export const getPost = cache(async (slug: string): Promise<BlogPost | null> => {
   }
 });
 
-/** Every published article, in the admin's order. Empty on failure. */
-export const getPublishedPosts = cache(async (): Promise<BlogPost[]> => {
+/**
+ * Every published article, in the admin's order, plus whether the read worked.
+ *
+ * The flag is not decoration: an empty blog and an unreachable database look
+ * identical in the returned array, and the index has to say different things —
+ * "no articles yet" is a state the owner chose, "couldn't load" is a fault the
+ * reader can retry. Same distinction as dbFallback.ts, carried to the caller
+ * because a server component cannot catch what it did not await.
+ */
+export const getPublishedPostsResult = cache(async (): Promise<{ posts: BlogPost[]; ok: boolean }> => {
   try {
     const sb = createServiceClient();
-    const { data } = await sb
+    const { data, error } = await sb
       .from('blog_posts')
       .select('id,title,cat,read_time,date_label,tone,excerpt,featured,img,updated_at')
       .eq('published', true)
       .order('sort_order');
-    return (data ?? []).map(toPost);
+    if (error || !data) return { posts: [], ok: false };
+    return { posts: data.map(toPost), ok: true };
   } catch {
-    return [];
+    return { posts: [], ok: false };
   }
 });
+
+/** Just the articles, for callers that have nothing different to say on failure. */
+export const getPublishedPosts = cache(async (): Promise<BlogPost[]> =>
+  (await getPublishedPostsResult()).posts);

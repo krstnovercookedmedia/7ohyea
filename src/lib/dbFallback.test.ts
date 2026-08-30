@@ -46,8 +46,11 @@ describe('the blog routes honour a deliberately empty table', () => {
     .replace(/\/\/[^\n]*/g, '');
 
   it('strips comments before matching, so prose about the bug is not the bug', () => {
-    expect(read('src/app/blog/page.tsx')).toContain('useState');
-    expect(read('src/app/blog/page.tsx')).not.toContain('deleted post kept rendering');
+    // Anchored on the API route rather than the blog index: the index became a
+    // server component, so `useState` is no longer there to prove the stripper
+    // left real code behind.
+    expect(read('src/app/api/blog/route.ts')).toContain('rowsOrFallback');
+    expect(read('src/app/api/blog/route.ts')).not.toContain('deleting every post in /admin');
   });
 
   it('the listing API falls back on error, not on emptiness', () => {
@@ -117,13 +120,18 @@ describe('the blog routes honour a deliberately empty table', () => {
     expect(src).not.toMatch(/if\s*\(\s*data\?\.length\s*\)/);
   });
 
-  it('neither blog page seeds its state with the shipped posts', () => {
-    // Seeding meant a deleted article still rendered — and on the listing it
-    // also rendered in the server HTML, so the first paint advertised posts
-    // that no longer existed.
-    for (const p of ['src/app/blog/page.tsx', 'src/app/blog/[slug]/page.tsx']) {
+  it('no blog surface seeds itself with the shipped posts', () => {
+    // Seeding meant a deleted article still rendered. Both pages are server
+    // components now and take their posts from the database, so the shipped
+    // six must not appear in either, nor in the client half of the index.
+    for (const p of [
+      'src/app/blog/page.tsx',
+      'src/app/blog/[slug]/page.tsx',
+      'src/components/BlogIndex.tsx',
+    ]) {
       expect(read(p), p).not.toMatch(/useState<Post\[\]>\(STATIC_POSTS\)/);
       expect(read(p), p).not.toMatch(/useState\(STATIC_POSTS\)/);
+      expect(read(p), p).not.toContain('STATIC_POSTS');
       // The other half of the same bug: an empty response thrown away.
       expect(read(p), p).not.toContain('d.posts?.length');
     }
