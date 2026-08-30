@@ -694,12 +694,20 @@ what the programme owed. Both halves now live in one tab.
 Rates **and** label purchase are implemented against the published spec. Kyle's
 ClickShip account provided the credentials.
 🔴 **`/finance/payment-methods` on the LIVE account returns FOUR methods and no
-Net Terms** (read from the admin lookup 2026-08-30): two typed `credit-card`,
-plus `Walmart` and `Amazon`. This file previously said "exactly one method, Net
+Net Terms** (read from the admin lookup 2026-08-30): `Walmart`, `Amazon`, and
+two typed `credit-card`. This file previously said "exactly one method, Net
 Terms" — that was the **`ssd-test` sandbox**, and it is a good illustration of
-why a value read from test says nothing about production. `Walmart`/`Amazon` are
-marketplace-channel methods and are the wrong answer for this store; the choice
-is between the two cards, which only the account holder can make.
+why a value read from test says nothing about production.
+⚠️ **Those names are the owner's own card NICKNAMES, not payment channels.**
+`Amazon` is the Mastercard **ending 1836**, exp 09/2029, marked **Primary** and
+listed under *Shipping Purchases* in ClickShip's Billing screen — confirmed by
+the owner against the dashboard, and it is the id now set in Vercel. The two
+`credit-card` rows are simply cards with no nickname, so the label fell back to
+their `type`. A session here first read `Walmart`/`Amazon` as marketplace-channel
+methods and told the owner to pick one of the other two; that was an inference
+from the name and it was wrong. **Don't repeat it** — the label is free text.
+To re-derive the mapping, use `/admin` → Settings → Shipping → **Look up ID**;
+the detail line under each row carries whatever identifies the card.
 - Env: `CLICKSHIP_API_KEY`, `CLICKSHIP_API_BASE`, `CLICKSHIP_PAYMENT_METHOD_ID`,
   optional `SHIP_SIGNATURE`. **`CLICKSHIP_API_BASE` must be set for their test
   environment** — live is `https://external-api.freightcom.com` (the spec's own
