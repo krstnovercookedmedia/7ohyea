@@ -468,6 +468,16 @@ what the programme owed. Both halves now live in one tab.
   inference would have let that exact order through. Set it to carriers you have
   actually bought a label with. Excluding every quoted carrier reports
   `shipping.carriers` and falls back to the flat rate.
+- 🔴 **Asked and answered 2026-08-30: "can we drop `SHIP_CARRIERS` and just use
+  what Shippo and ClickShip report?" No.** Read the reasoning below before
+  re-proposing it. The live account is the counter-example on its own — Shippo
+  returns 9 rates from Canada Post *and* UPS, and lists `ups (1 of 5 active)`,
+  so an auto-detected list contains UPS today. UPS quotes $15.35 against Canada
+  Post's $18.85, so it would be cheapest and therefore the pre-selected default
+  on every order, and its labels cannot be bought on this account. Moving the
+  list into an admin screen (editable without a redeploy) was offered as the
+  ergonomic half of the same idea and **declined by the owner** — don't build it
+  speculatively.
 - ✅ **`SHIP_CARRIERS` is set in Vercel Production and verified** (owner set it
   and redeployed 2026-08-14; confirmed on the live storefront — UPS gone, only
   Canada Post offered). Kept here because it was **unset for the whole time
