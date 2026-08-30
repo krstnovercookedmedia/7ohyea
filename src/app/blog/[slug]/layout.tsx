@@ -1,33 +1,50 @@
 import type { Metadata } from 'next';
 import { absoluteUrl } from '@/lib/seo';
+import { getPost } from '@/lib/blogPost';
 
-const POSTS: Record<string, { title: string; excerpt: string }> = {
-  'what-is-7oh': { title: 'What is 7-hydroxymitragynine, really?', excerpt: 'The alkaloid behind the name 7OHYEA: what it is, how it differs from raw leaf, and why potency demands more care, not less.' },
-  'start-low': { title: "Start low, go slow: a beginner's first week", excerpt: 'A practical, no-hype walkthrough of finding your floor before your ceiling.' },
-  'read-coa': { title: 'How to actually read a certificate of analysis', excerpt: 'Alkaloid percentages, heavy-metal limits, microbial screens, decoded line by line.' },
-  'kratom-sleep': { title: '7OH, rest, and recovery: what people report', excerpt: 'Why some reach for a low evening dose, and the honest limits of what we can claim.' },
-  'tolerance': { title: 'Tolerance and rest days, explained', excerpt: 'How tolerance builds, why daily use backfires, and how rotation keeps your baseline honest.' },
-  'storage': { title: 'Storing botanicals so they actually last', excerpt: "Light, heat, and humidity are the enemies of alkaloid content. Here's the simple fix." },
-};
+// Every article is a database row, so the metadata has to be read from one.
+//
+// This was a hardcoded map of the six posts that shipped in the codebase. Those
+// six were deleted in /admin and 39 were imported from the old Wix blog, so the
+// map named nothing that existed and missed everything that did: all 39 articles
+// fell through to `{ title: 'Blog' }` with no description and no canonical. Every
+// one of them would have appeared in Google as "Blog — 7OHYEA", which throws away
+// most of what the /post/ redirects were built to preserve.
+//
+// force-dynamic because the titles come from a table the owner edits. Statically
+// generated, an article renamed in /admin would keep its old title in search
+// until the next deploy.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   // `params` is a Promise in Next 15+. Read synchronously it is undefined, so
-  // POSTS[undefined] missed on EVERY article and each one fell back to the
-  // generic "Blog" title with no description and no og:url. TypeScript accepted
-  // it because the old signature declared the wrong shape.
+  // the lookup missed on EVERY article — the bug this file already had once.
   const { slug } = await params;
-  const post = POSTS[slug];
+  const post = await getPost(slug);
+
   // Bare titles. The root layout applies `template: '%s — 7OHYEA'`, so anything
   // carrying the brand itself renders it twice — "… — 7OHYEA Blog — 7OHYEA".
   if (!post) return { title: 'Blog' };
+
+  const url = absoluteUrl(`/blog/${slug}`);
   return {
     title: post.title,
     description: post.excerpt,
+    // Missing entirely before. Without it the /post/ redirect hands Google a
+    // page that never says which URL it wants credited.
+    alternates: { canonical: url },
     openGraph: {
       // og:title is NOT templated, so it carries the brand on purpose.
       title: `${post.title} — 7OHYEA`,
       description: post.excerpt,
-      url: absoluteUrl(`/blog/${slug}`),
+      url,
+      type: 'article',
+      // Deliberately no publishedTime. `created_at` is when the row was
+      // imported, not when the article was written, and stamping 39 articles
+      // with the same import date would be a claim we know to be false.
+      // `date_label` holds the real month as display text ("Aug 2026"), which is
+      // not precise enough for a timestamp.
+      modifiedTime: post.updatedAt,
     },
   };
 }
