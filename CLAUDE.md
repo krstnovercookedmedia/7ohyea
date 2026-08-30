@@ -1517,7 +1517,40 @@ stored text compares byte-identical to the source.
   and a second one would need creating, making public, and adding to
   `remotePatterns`.
 
-## Wix blog import (`scripts/import-wix-blog.mjs`)
+## Wix blog import — ✅ DONE (2026-08-29)
+**All 39 posts and all 80 images are in this project. The blog no longer depends
+on Wix or on anyone else's infrastructure.** What happened, in order:
+
+1. `scripts/wix-blog-fetch.js` in the owner's browser saved all 39 post pages
+   (the RSS feed is summary-only — one meta-description sentence per post and no
+   `content:encoded` — and caps at 20 items anyway).
+2. `scripts/import-wix-blog.mjs --keep-slugs` converted them; the four
+   `supabase/migrations/2026_08_blog_import_wix_*.sql` files were run by the
+   owner.
+3. `scripts/rehost-blog-images.js` moved all 80 distinct images into this
+   project's `product-images` bucket and rewrote every article link.
+
+**Posts keep their Wix slugs**, so `/post/:slug` → `/blog/:slug` in
+`PATTERN_REDIRECTS` covers all 39 with no per-post list to drift. Don't rename a
+post id without adding an exact redirect for the old one.
+
+⚠️ **Two Supabase projects look alike in these URLs.** Images were on
+`csuxjmfbwmkxiegfpljm.supabase.co` — the content agency's, not this store's
+(`gqyvpfdxczvzevughqkx`). They are now on ours. If a blog image URL ever shows
+the other ref again, something re-imported stale HTML. The re-host script tells
+them apart by BUCKET (`product-images` = ours, `blog-images` = theirs), not by
+hostname, and is safe to re-run.
+
+Also worth knowing: 105 `<img>` tags but 80 distinct files — one image appears in
+26 articles. The upload route keys objects by a hash of the bytes, so shared
+images store once.
+
+**Categories are all "General".** Wix exposes none on the post page (no
+`article:section`, no `/categories/` link), and guessing from the title would
+label a post wrongly. Set them per post in /admin → Blog, or one UPDATE from a
+mapping.
+
+### How it worked (`scripts/import-wix-blog.mjs`)
 Moves the old Wix blog's articles into `blog_posts`, the same way
 `import-reviews.mjs` moved the reviews: parse a file the owner saves, emit SQL
 to paste into the Supabase editor. Logic is in `src/lib/wixImport.ts` so it's
