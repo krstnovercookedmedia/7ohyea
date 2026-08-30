@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
-import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, type ShipAddress, type Shipment } from '@/lib/shipping';
+import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, type ShipAddress, type Shipment } from '@/lib/shipping';
 
 // Both providers poll: Shippo's rate call is synchronous but ClickShip's is not
 // (submit, then poll for up to ~18s), and buying a ClickShip label polls again.
@@ -39,6 +39,14 @@ export async function POST(req: NextRequest) {
   // shipping isn't working, including "no key set" and "no orders to test with".
   if (action === 'diagnose') {
     return NextResponse.json({ diagnosis: await diagnoseShipping() });
+  }
+
+  // Also before the provider check, and for a sharper reason than diagnose: this
+  // exists to be used while ClickShip is deliberately NOT enabled yet. Gating it
+  // on "a provider is on" would make it unreachable in the one situation it was
+  // built for.
+  if (action === 'clickship-methods') {
+    return NextResponse.json({ clickship: await clickshipPaymentMethods() });
   }
 
   const on = providersEnabled();

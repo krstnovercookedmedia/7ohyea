@@ -2,7 +2,8 @@ import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
-  shipFrom, defaultParcel, clickshipShipDate, type ShipRate,
+  shipFrom, defaultParcel, clickshipShipDate, extractPaymentMethods, providersEnabled,
+  type ShipRate,
 } from './shipping';
 import { SITE } from '../config/site';
 
@@ -1023,9 +1024,16 @@ function csCalls(fetchMock: ReturnType<typeof vi.fn>) {
   return fetchMock.mock.calls.filter(c => String(c[0]).startsWith(CS_BASE));
 }
 
-/** ClickShip on, Shippo off, complete origin — the configuration under test. */
+/**
+ * ClickShip on, Shippo off, complete origin — the configuration under test.
+ *
+ * The payment method id is part of "on" and not an extra: quoting requires it,
+ * because it is only read at buy time and the key alone would let a customer pay
+ * for a rate whose label can't then be purchased. See providersEnabled().
+ */
 function clickshipOn() {
   process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+  process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
   process.env.CLICKSHIP_API_BASE = CS_BASE;
   goodOrigin();
   delete process.env.SHIPPO_API_KEY;
@@ -1129,6 +1137,7 @@ describe('ClickShip rate request shape', () => {
 
   it('does not call ClickShip at all with an incomplete origin', async () => {
     process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
     process.env.CLICKSHIP_API_BASE = CS_BASE;
     delete process.env.SHIPPO_API_KEY;
     const fetchMock = stubClickship({});
@@ -1340,5 +1349,106 @@ describe('ClickShip cancellation', () => {
     vi.stubGlobal('fetch', fetchMock);
     expect((await refundLabel('clickship', 'shp_1')).state).toBe('error');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('extractPaymentMethods', () => {
+  // Nothing here has ever seen ClickShip's real response — the sandbox has no
+  // egress to Freightcom — so the parser is deliberately forgiving about the
+  // envelope, and these cases are every plausible shape it might arrive in.
+  const NET = { id: 'pm_abc123', type: 'net-terms' };
+
+  it('reads a bare array', () => {
+    expect(extractPaymentMethods([NET])).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+  });
+
+  for (const key of ['payment-methods', 'payment_methods', 'paymentMethods', 'methods', 'data', 'items', 'results']) {
+    it(`reads a "${key}" envelope`, () => {
+      expect(extractPaymentMethods({ [key]: [NET] })).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+    });
+  }
+
+  it('falls back to the first array-valued property under an unknown key', () => {
+    // Better a right answer from a wrong-looking key than "something went wrong"
+    // for the one person who needs the value.
+    expect(extractPaymentMethods({ whatever: [NET] })).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+  });
+
+  it('prefers a human name over the type for the label', () => {
+    expect(extractPaymentMethods([{ id: 'x', type: 'net-terms', name: 'Net Terms' }])[0].label).toBe('Net Terms');
+  });
+
+  it('still labels an entry that carries no name at all', () => {
+    expect(extractPaymentMethods([{ id: 'x' }])).toEqual([{ id: 'x', label: 'payment method' }]);
+  });
+
+  it('accepts the other spellings of the id field', () => {
+    expect(extractPaymentMethods([{ payment_method_id: 'a' }])[0].id).toBe('a');
+    expect(extractPaymentMethods([{ paymentMethodId: 'b' }])[0].id).toBe('b');
+  });
+
+  it('drops an entry with no id', () => {
+    // The id is the only thing being looked for; listing a choice that can't be
+    // used is worse than listing nothing.
+    expect(extractPaymentMethods([{ name: 'Net Terms' }, NET])).toEqual([{ id: 'pm_abc123', label: 'net-terms' }]);
+  });
+
+  it('returns nothing rather than throwing on junk', () => {
+    // The caller shows the raw body when this comes back empty, which is the
+    // honest outcome — so it must not throw and lose the body.
+    for (const junk of [null, undefined, 42, 'a string', {}, [], [null], [1, 2], { a: 1 }]) {
+      expect(() => extractPaymentMethods(junk)).not.toThrow();
+      expect(extractPaymentMethods(junk)).toEqual([]);
+    }
+  });
+
+  it('trims whitespace off the id', () => {
+    expect(extractPaymentMethods([{ id: '  pm_x  ' }])[0].id).toBe('pm_x');
+  });
+
+  it('ignores a non-string id', () => {
+    expect(extractPaymentMethods([{ id: 12345 }])).toEqual([]);
+  });
+});
+
+describe('ClickShip stays off until it can actually buy a label', () => {
+  const reset = (key?: string, pm?: string) => {
+    if (key === undefined) delete process.env.CLICKSHIP_API_KEY; else process.env.CLICKSHIP_API_KEY = key;
+    if (pm === undefined) delete process.env.CLICKSHIP_PAYMENT_METHOD_ID; else process.env.CLICKSHIP_PAYMENT_METHOD_ID = pm;
+  };
+
+  afterEach(() => reset());
+
+  it('does not quote with the key alone', () => {
+    // CLICKSHIP_PAYMENT_METHOD_ID is read only at buy time. With the key alone,
+    // checkout would quote ClickShip rates perfectly, the customer would pay,
+    // and the purchase would then fail with no account to charge — money taken,
+    // order stuck. Same shape as the UPS bug.
+    reset('live_token');
+    expect(providersEnabled().clickship).toBe(false);
+  });
+
+  it('does not quote with the payment method alone', () => {
+    reset(undefined, 'pm_abc');
+    expect(providersEnabled().clickship).toBe(false);
+  });
+
+  it('quotes once both are set', () => {
+    reset('live_token', 'pm_abc');
+    expect(providersEnabled().clickship).toBe(true);
+  });
+
+  it('treats a blank payment method as unset', () => {
+    // An empty Vercel variable is a real state, and it reaches here as ''.
+    reset('live_token', '   ');
+    expect(providersEnabled().clickship).toBe(false);
+  });
+
+  it('leaves Shippo alone', () => {
+    // Shippo has no second variable, and this must not have introduced one.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    reset();
+    expect(providersEnabled().shippo).toBe(true);
+    delete process.env.SHIPPO_API_KEY;
   });
 });
