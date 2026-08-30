@@ -570,6 +570,31 @@ img { display: block; max-width: 100%; }
 .grid-blog-featured { display: grid; grid-template-columns: 1.05fr .95fr; }
 .grid-blog-posts    { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 
+/* Blog index, list view (the toggle beside the sort control).
+   minmax(0, 1fr) on the text column, not a bare 1fr: a bare `fr` resolves its
+   minimum to min-content, so a long unbroken title makes the column wider than
+   the card, whose `overflow: hidden` then clips it with nothing to scroll. Same
+   trap the mobile blog grid and the admin tables hit — see CLAUDE.md. */
+.blog-list          { display: flex; flex-direction: column; gap: 12px; }
+.blog-list-row {
+  display: grid; grid-template-columns: 200px minmax(0, 1fr);
+  overflow: hidden; cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* The thumbnail stretches to whatever height the text needs, so rows of
+   different excerpt lengths still line up. */
+.blog-list-thumb    { position: relative; overflow: hidden; min-height: 128px; }
+.blog-list-body     { padding: 18px 22px; min-width: 0; }
+.blog-list-meta     { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.blog-list-title    { font-size: 19px; line-height: 1.2; margin: 0 0 7px; }
+/* Clamped rather than truncated at one line: two lines is enough to tell two
+   articles on the same topic apart, which is the whole reason to use this view. */
+.blog-list-excerpt {
+  font-size: 13.5px; color: var(--ink-3); line-height: 1.55; margin: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden;
+}
+
 /* Inline-grid layouts that need mobile collapse */
 .grid-contact           { display: grid; grid-template-columns: 1.2fr .8fr; gap: 40px; align-items: start; }
 .grid-form-2col         { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -753,6 +778,19 @@ img { display: block; max-width: 100%; }
      no way to scroll to it. Same failure the admin tables had; see CLAUDE.md. */
   .grid-blog-featured  { grid-template-columns: minmax(0, 1fr); }
   .grid-blog-posts     { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+
+  /* List view stays a list on a phone — that is the point of choosing it. A
+     200px thumbnail would leave ~120px for the title on a 360px screen, so the
+     picture shrinks instead of the text. */
+  .blog-list           { gap: 10px; }
+  .blog-list-row       { grid-template-columns: 110px minmax(0, 1fr); }
+  .blog-list-thumb     { min-height: 104px; }
+  .blog-list-body      { padding: 13px 15px; }
+  .blog-list-title     { font-size: 16px; }
+  .blog-list-excerpt   { font-size: 12.5px; -webkit-line-clamp: 2; line-clamp: 2; }
+  /* The date + reading time is the first thing to go when there is no room; the
+     category tag identifies the post far better than "Aug 2026 · 19 min". */
+  .blog-list-meta .mono { display: none; }
 
   /* hide elements that don't make sense on mobile */
   .hide-mobile         { display: none !important; }

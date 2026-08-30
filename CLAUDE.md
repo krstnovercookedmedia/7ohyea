@@ -1542,6 +1542,63 @@ stored text compares byte-identical to the source.
   and a second one would need creating, making public, and adding to
   `remotePatterns`.
 
+## Blog cover images for the imported posts (`2026_08_blog_cover_images.sql`)
+- **All 39 imported posts landed with `img` NULL**, deliberately — their Wix
+  covers were on `static.wixstatic.com`, which dies with that account. But NULL
+  falls through `blogImage()` to the six-entry `BLOG_IMAGES` map, none of the 39
+  ids are in it, so **every one of them rendered `DEFAULT_BLOG_IMAGE`**: the
+  index was 39 copies of the same photograph. Backfilled by
+  `2026_08_blog_cover_images.sql`.
+- The generic pass takes each post's **first in-body image**, which after the
+  rehost is an object in our own `product-images` bucket. It is matched
+  `.supabase.co/storage/v1/object/public/…` rather than any `https://` src, and
+  that narrowing is the point: **four posts carry a single 147×147 blurred
+  `static.wixstatic.com` thumbnail** (Wix's author avatar, not an illustration),
+  and stretching one across a 3:2 card looks worse than the shared default it
+  replaced. Those four are named one at a time above the generic pass, with
+  brand photography from `public/`.
+- The first body image sits 8–59% into the article, never at the top — so the
+  article page's hero is not adjacent to the same picture in the body, and
+  nothing needed removing from the body. (`dropLeadHero` already stripped the
+  real Wix hero at import time; it was never stored.)
+- Every statement guards on `coalesce(img, '') = ''`, which does two jobs: it is
+  what makes the file safe to re-run, and it stops the generic pass from
+  overwriting the four hand-written rows (and any cover the owner later picks in
+  `/admin`). `''` and not `is null` — the field's Remove button writes `''`, and
+  a row blanked on purpose should stay blank.
+- The file carries **no SQL comments**. It gets pasted into the Supabase editor,
+  and a `--` line explaining how to run it was once pasted along with it. All the
+  commentary lives here instead.
+- Checked by `src/lib/blogCovers.test.ts` — static, no DB. It replays the
+  migration's own pattern over the four import migrations and asserts 39 posts,
+  39 **distinct** images, every one on a host `remotePatterns` accepts (or a
+  local path), and that the four hand-written ids are exactly the ones with no
+  usable body image. If somebody later adds a real illustration to one of those
+  four, that last check fails and the hand-written row should go.
+
+## Blog index: Tiles / List (`src/lib/blogView.ts`)
+- The toggle beside the sort control. Thirty-nine articles is past the point
+  where a three-across photo grid is the only sensible shape.
+- **Both branches map the same `rest` array to the same hrefs.** The choice is
+  presentation only — it can't change which posts are on the page, and the
+  server-rendered HTML carries every link either way. That matters here: the
+  index is the main internal path to all 39 imported posts.
+- State starts at `'tiles'` (the server-rendered layout) and adopts the stored
+  choice **in an effect**. Reading `localStorage` in the initialiser would render
+  one layout on the server and another on the client, which React 19 reports as
+  a hydration error rather than a preference. `parseBlogView` returns **null**
+  for an absent key, so a reader who never touched the toggle causes no setState
+  and no extra render.
+- `readBlogView`/`writeBlogView` swallow everything. A browser set to block site
+  data throws on `getItem` itself, not just on write, and an exception there
+  takes the whole index down — much worse than showing tiles.
+- `.blog-list-row` uses `minmax(0, 1fr)` for the text column. A bare `1fr`
+  resolves to min-content, so a long title makes the column wider than the card,
+  whose `overflow: hidden` then clips it with nothing to scroll — the same trap
+  the mobile blog grid and the admin tables both hit.
+- Below 700px the row stays a row (that's why you'd pick it); the **thumbnail**
+  shrinks to 110px and the date/read-time is dropped, not the title.
+
 ## Wix blog import — ✅ DONE (2026-08-29)
 **All 39 posts and all 80 images are in this project. The blog no longer depends
 on Wix or on anyone else's infrastructure.** What happened, in order:

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import AnimateIn from '@/components/AnimateIn';
@@ -8,8 +8,37 @@ import Image from 'next/image';
 import { blogImage } from '@/lib/blogImages';
 import { blogCategories, ALL_CATS } from '@/lib/blogCats';
 import { sortPosts, BLOG_SORTS, type BlogSort } from '@/lib/blogSort';
+import { BLOG_VIEWS, readBlogView, writeBlogView, type BlogView } from '@/lib/blogView';
 
 export type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; img?: string };
+
+/**
+ * The little glyph inside a layout button.
+ *
+ * `aria-hidden`, and the button says "Tiles" / "List" in text beside it — the
+ * icon adds nothing a screen reader needs, and naming it would make the button
+ * announce its shape twice.
+ */
+function ViewIcon({ kind }: { kind: BlogView }) {
+  return (
+    <svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" style={{ flexShrink: 0 }}>
+      {kind === 'tiles' ? (
+        <>
+          <rect x="0" y="0" width="6" height="6" rx="1.2" />
+          <rect x="8" y="0" width="6" height="6" rx="1.2" />
+          <rect x="0" y="8" width="6" height="6" rx="1.2" />
+          <rect x="8" y="8" width="6" height="6" rx="1.2" />
+        </>
+      ) : (
+        <>
+          <rect x="0" y="1" width="14" height="2.2" rx="1.1" />
+          <rect x="0" y="5.9" width="14" height="2.2" rx="1.1" />
+          <rect x="0" y="10.8" width="14" height="2.2" rx="1.1" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 /**
  * The blog index's interactive half: category chips, the sort control and the
@@ -29,9 +58,24 @@ export type Post = { id: string; title: string; cat: string; read: string; date:
 export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFailed: boolean }) {
   const [cat, setCat] = useState(ALL_CATS);
   const [sort, setSort] = useState<BlogSort>('featured');
+  // Starts at the server-rendered layout, then adopts a remembered choice after
+  // mount. Reading localStorage in the initialiser instead would render one
+  // layout on the server and a different one on the client, which React 19
+  // treats as a hydration error rather than a preference.
+  const [view, setView] = useState<BlogView>('tiles');
   const [nlEmail, setNlEmail] = useState('');
   const [nlDone, setNlDone] = useState(false);
   const [nlLoading, setNlLoading] = useState(false);
+
+  useEffect(() => {
+    const stored = readBlogView();
+    if (stored) setView(stored);
+  }, []);
+
+  const chooseView = (v: BlogView) => {
+    setView(v);
+    writeBlogView(v);
+  };
 
   const subscribeNewsletter = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,10 +175,29 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
             ))}
           </div>
           {/* Same shape as the shop's control, so the two pages behave alike. */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
               {rest.length} {rest.length === 1 ? 'post' : 'posts'}
             </span>
+            {/* Buttons rather than a second <select>: there are two options and
+                the current one should be visible without opening anything.
+                `aria-pressed` (not `aria-current`) because this is a toggle,
+                and each button carries its label as text so the icon is purely
+                decorative. */}
+            <div role="group" aria-label="Article layout" style={{ display: 'flex', gap: 6 }}>
+              {BLOG_VIEWS.map(v => (
+                <button
+                  key={v.value}
+                  type="button"
+                  className={'chip' + (view === v.value ? ' active' : '')}
+                  aria-pressed={view === v.value}
+                  onClick={() => chooseView(v.value)}
+                >
+                  <ViewIcon kind={v.value} />
+                  {v.label}
+                </button>
+              ))}
+            </div>
             <label htmlFor="blog-sort" className="sr-only">Sort posts</label>
             <select
               id="blog-sort"
@@ -150,6 +213,30 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
           </div>
         </div>
         <ErrorBoundary>
+        {/* One list, two shapes. Both branches map the same `rest` array to the
+            same hrefs — the toggle changes CSS and how much of each post is
+            shown, never which posts exist. */}
+        {view === 'list' ? (
+          <div className="blog-list">
+            {rest.map(p => (
+              <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
+                <article className="card product-card-hover blog-list-row">
+                  <div className="blog-list-thumb">
+                    <Image src={blogImage(p.id, p.img)} alt="" fill sizes="(max-width: 640px) 110px, 200px" style={{ objectFit: 'cover' }} />
+                  </div>
+                  <div className="blog-list-body">
+                    <div className="blog-list-meta">
+                      <span className="tag tag-lab">{p.cat}</span>
+                      <span className="mono" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.date} · {p.read}</span>
+                    </div>
+                    <h3 className="blog-list-title">{p.title}</h3>
+                    <p className="blog-list-excerpt">{p.excerpt}</p>
+                  </div>
+                </article>
+              </Link>
+            ))}
+          </div>
+        ) : (
         <div className="grid-blog-posts">
           {rest.map(p => (
             <Link key={p.id} href={`/blog/${p.id}`} style={{ textDecoration: 'none' }}>
@@ -174,6 +261,7 @@ export default function BlogIndex({ posts, loadFailed }: { posts: Post[]; loadFa
             </Link>
           ))}
         </div>
+        )}
         </ErrorBoundary>
       </section>
       )}
