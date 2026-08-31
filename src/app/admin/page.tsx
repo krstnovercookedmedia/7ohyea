@@ -23,6 +23,7 @@ import type { ShippingDiagnosis, ClickshipMethodsResult, ClickshipDiagnosis } fr
 // Import-free by design, so the admin's client bundle doesn't pull in the 1100
 // lines of carrier code behind `shipping.ts` for one number.
 import { FLAT_RATE_FALLBACK } from '@/lib/shippingRates';
+import { TRACKING_LABELS, type TrackingStatus } from '@/lib/trackingStatus';
 import { SITE } from '@/config/site';
 import { mergeThread } from '@/lib/chatThread';
 import { trackingUrl } from '@/lib/tracking';
@@ -37,6 +38,12 @@ interface Order {
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   fulfillment_status: 'unfulfilled' | 'fulfilled' | 'cancelled';
   tracking_number?: string; carrier?: string;
+  /** Where the parcel is, from 2026_08_order_delivery_status.sql. Absent on
+   *  orders shipped before it, and on any database where it is unapplied — the
+   *  orders route selects '*', so these appear on their own once it is. */
+  delivery_status?: string | null;
+  delivery_detail?: string | null;
+  delivery_checked_at?: string | null;
   /** The carrier's label PDF, saved when the label is bought. NULL on orders
    *  shipped before 2026_08_order_label_url.sql, and on ones marked shipped by
    *  hand — there is no label to print in either case. */
@@ -1795,6 +1802,10 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
                   your Shippo account under this tracking number.
                 </div>
               )}
+              {/* Where the parcel actually is. Until this existed the panel knew
+                  only that the order had been dispatched, so a returned or
+                  failed delivery sat here unnoticed indefinitely. */}
+              <DeliveryStatus order={o} />
             </div>
           </div>
         )}
@@ -3374,6 +3385,75 @@ function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; 
  * shipped email names — a different service from the same carrier is a normal
  * outcome of re-quoting and not worth flagging.
  */
+/**
+ * Delivery status for one order, with a manual re-check.
+ *
+ * The daily cron keeps this current on its own; the button is for the moment
+ * someone is actually looking at an order and wants an answer now rather than
+ * tomorrow. It writes the result to the order, so a click and the cron leave the
+ * row in the same state.
+ */
+function DeliveryStatus({ order }: { order: { id: string; delivery_status?: string | null; delivery_detail?: string | null; delivery_checked_at?: string | null } }) {
+  const [status, setStatus] = useState(order.delivery_status || '');
+  const [detail, setDetail] = useState(order.delivery_detail || '');
+  const [checkedAt, setCheckedAt] = useState(order.delivery_checked_at || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const check = async () => {
+    setBusy(true); setErr('');
+    try {
+      const res = await aFetch('/api/admin/shipping', {
+        method: 'POST', body: JSON.stringify({ action: 'track', orderId: order.id }),
+      });
+      const b = await res.json().catch(() => ({}));
+      // aFetch does not throw on 4xx/5xx, so res.ok has to be checked or a
+      // rejected request renders as a successful "unknown".
+      if (!res.ok) { setErr(b.error || 'Could not check.'); return; }
+      if (b.error) setErr(b.error);
+      if (b.status) {
+        setStatus(b.status);
+        setDetail(b.detail || '');
+        setCheckedAt(new Date().toISOString());
+      }
+    } catch {
+      setErr('Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const meta = status ? TRACKING_LABELS[status as TrackingStatus] : undefined;
+
+  return (
+    <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--line-2)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
+          Delivery
+        </span>
+        <span style={{ fontSize: 12.5, fontWeight: meta?.alert ? 700 : 600, color: meta?.alert ? 'var(--warn)' : 'var(--ink)' }}>
+          {/* A status we do not have a label for still renders as itself rather
+              than as blank — a missing key here would otherwise print nothing
+              and read as "not checked". */}
+          {meta ? meta.label : status || 'Not checked yet'}
+        </span>
+        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5, padding: '3px 10px' }} onClick={check} disabled={busy}>
+          {busy ? 'Checking…' : 'Check delivery'}
+        </button>
+      </div>
+      {detail && status !== 'delivered' && (
+        <div style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 3 }}>{detail}</div>
+      )}
+      {checkedAt && (
+        <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>
+          Checked {new Date(checkedAt).toLocaleString()}
+        </div>
+      )}
+      {err && <div style={{ fontSize: 11.5, color: 'var(--warn)', marginTop: 3 }}>{err}</div>}
+    </div>
+  );
+}
+
 function shippedDiffers(o: { carrier?: string; shipping_method?: string | null }): boolean {
   if (!o.carrier || !o.shipping_method) return false;
   const sold = o.shipping_method.split('·')[0].trim().toLowerCase();

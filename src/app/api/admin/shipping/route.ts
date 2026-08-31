@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
-import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, diagnoseClickship, type ShipAddress, type Shipment } from '@/lib/shipping';
+import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, diagnoseClickship, trackShipment, type ShipAddress, type Shipment } from '@/lib/shipping';
 
 // Both providers poll: Shippo's rate call is synchronous but ClickShip's is not
 // (submit, then poll for up to ~18s), and buying a ClickShip label polls again.
@@ -69,6 +69,44 @@ export async function POST(req: NextRequest) {
   // which includes the case where it is switched off.
   if (action === 'diagnose-clickship') {
     return NextResponse.json({ diagnosis: await diagnoseClickship() });
+  }
+
+  // Tracking needs the order, so it sits after the lookup below — but it must
+  // NOT be gated on providersEnabled(): a parcel already in the post is still
+  // trackable when ClickShip has since been switched off, and a label bought
+  // months ago is exactly the one someone wants to chase.
+  if (action === 'track') {
+    if (!orderId) return NextResponse.json({ error: 'Missing order' }, { status: 400 });
+    const sb0 = createServiceClient();
+    const { data: o } = await sb0
+      .from('orders')
+      .select('id,carrier,tracking_number,label_txn,label_provider')
+      .eq('id', orderId).single();
+    if (!o) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+
+    const r = await trackShipment({
+      provider: o.label_provider,
+      carrier: o.carrier,
+      tracking: o.tracking_number,
+      txn: o.label_txn,
+    });
+
+    // Stored even when the answer is 'unknown', so the timestamp records that a
+    // check happened. Otherwise the cron re-asks the same parcel every run and
+    // nothing on screen distinguishes "never checked" from "checked, no news".
+    const { error: upErr } = await sb0.from('orders').update({
+      delivery_status: r.status,
+      delivery_detail: r.detail || null,
+      delivery_checked_at: new Date().toISOString(),
+    }).eq('id', orderId);
+    if (upErr) {
+      void reportError('shipping.track.unsaved', upErr.message, {
+        detail: { orderId, hint: 'Apply 2026_08_order_delivery_status.sql' },
+        alert: false,
+      });
+      return NextResponse.json({ ...r, saved: false, error: `Read the status (${r.status}) but could not save it: ${upErr.message}` });
+    }
+    return NextResponse.json({ ...r, saved: true });
   }
 
   const on = providersEnabled();

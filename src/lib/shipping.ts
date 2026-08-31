@@ -2,6 +2,7 @@ import { reportError } from './report';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
+import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
 // One place that talks to the shipping services. Both are OFF until their API
 // keys are set as environment variables, so this never affects a live store
@@ -1218,6 +1219,99 @@ async function clickshipCancel(shipmentId: string): Promise<RefundResult> {
     };
   } catch (e) {
     return { state: 'error', message: `Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}` };
+  }
+}
+
+export interface TrackResult {
+  status: TrackingStatus;
+  /** The provider's own word for it, kept so an 'unknown' is diagnosable. */
+  detail: string;
+  /** Set when the provider could not be asked at all, as opposed to answering "unknown". */
+  error: string | null;
+}
+
+/**
+ * Where a parcel is, according to whoever sold the label.
+ *
+ * Deliberately distinguishes three outcomes that are easy to collapse into one:
+ *   • a status came back → status + the provider's own wording in `detail`
+ *   • the provider answered but said nothing useful → 'unknown', no error
+ *   • the provider could not be asked → 'unknown' AND an error
+ * The middle case is normal for a parcel the carrier has not scanned yet. The
+ * last is a fault. Storing them the same way would make a broken integration
+ * look like a slow carrier forever.
+ */
+export async function trackShipment(opts: {
+  provider?: string | null;
+  carrier?: string | null;
+  tracking?: string | null;
+  /** ClickShip's shipment id, from orders.label_txn. */
+  txn?: string | null;
+}): Promise<TrackResult> {
+  const none = (error: string | null): TrackResult => ({ status: 'unknown', detail: '', error });
+  const tracking = String(opts.tracking || '').trim();
+  const provider = String(opts.provider || 'shippo').trim().toLowerCase();
+
+  if (!tracking) return none('This order has no tracking number.');
+
+  if (provider === 'clickship') {
+    const txn = String(opts.txn || '').trim();
+    if (!process.env.CLICKSHIP_API_KEY) return none('No CLICKSHIP_API_KEY set.');
+    // Freightcom has no tracking endpoint of its own in the spec — the shipment
+    // record carries the status — so this needs the shipment id, not the
+    // tracking number.
+    if (!txn) return none('No ClickShip shipment id stored for this order, so its status cannot be read.');
+    try {
+      const res = await fetch(`${clickshipBase()}/shipment/${encodeURIComponent(txn)}`, { headers: clickshipHeaders() });
+      const body = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) {
+        void reportError('shipping.clickship.track', `HTTP ${res.status}`, {
+          detail: { status: res.status, shipment: txn, body: JSON.stringify(body).slice(0, 500) },
+          alert: false,
+        });
+        return none(`ClickShip returned HTTP ${res.status}.`);
+      }
+      // Read defensively: nothing here has seen Freightcom's real tracking
+      // vocabulary, and the field it lives under is not certain either. An
+      // unrecognised word maps to 'unknown' rather than being guessed at, and
+      // `detail` keeps whatever came back so it is visible on screen.
+      const st = body.status as Record<string, unknown> | string | undefined;
+      const raw = typeof st === 'string'
+        ? st
+        : String((st?.name ?? st?.status ?? st?.state ?? (st?.done === true ? 'booked' : '')) || body.state || '');
+      return { status: normalizeTrackingStatus(raw), detail: raw, error: null };
+    } catch (e) {
+      return none(`Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}`);
+    }
+  }
+
+  // Shippo.
+  if (!process.env.SHIPPO_API_KEY) return none('No SHIPPO_API_KEY set.');
+  const slug = shippoCarrierSlug(opts.carrier);
+  if (!slug) {
+    // Better than asking a nonsense URL: Shippo answers an unknown carrier with
+    // a 404, which reads identically to "no tracking information yet".
+    return none(`Tracking isn't wired up for "${opts.carrier || 'unknown carrier'}" — add it to shippoCarrierSlug().`);
+  }
+  try {
+    const res = await fetch(`${SHIPPO_BASE}/tracks/${slug}/${encodeURIComponent(tracking)}`, { headers: shippoHeaders() });
+    const body = await res.json().catch(() => ({} as Record<string, unknown>));
+    if (!res.ok) {
+      // A 404 here is ordinary, not a fault: the carrier has not scanned the
+      // parcel yet. Reporting it would fill error_log with normal operation.
+      if (res.status === 404) return { status: 'pre_transit', detail: 'not yet scanned by the carrier', error: null };
+      void reportError('shipping.shippo.track', `HTTP ${res.status}`, {
+        detail: { status: res.status, carrier: slug, body: JSON.stringify(body).slice(0, 400) },
+        alert: false,
+      });
+      return none(`Shippo returned HTTP ${res.status}.`);
+    }
+    const ts = body.tracking_status as Record<string, unknown> | undefined;
+    const raw = String(ts?.status || '');
+    const detail = String(ts?.status_details || ts?.status_detail || raw || '');
+    return { status: normalizeTrackingStatus(raw), detail, error: null };
+  } catch (e) {
+    return none(`Could not reach Shippo: ${e instanceof Error ? e.message : 'unknown error'}`);
   }
 }
 

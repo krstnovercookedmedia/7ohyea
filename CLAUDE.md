@@ -2251,6 +2251,45 @@ are all called with the service key; none is meant to be reachable from a browse
   otherwise leaves a page built, routed, in the sitemap, and unreachable by
   clicking. It also asserts the dropdown hasn't come back.
 
+## Delivery tracking (`src/lib/trackingStatus.ts`)
+- Before this the store knew only that an order had been **dispatched**
+  (`fulfillment_status = 'fulfilled'` + a tracking number) and linked out to the
+  carrier. Nobody learned a parcel had arrived — or been **returned** — without
+  clicking through, so "did it get there?" had no answer on any screen.
+- `trackShipment({provider, carrier, tracking, txn})` reads it through **the
+  provider that sold the label**, from `orders.label_provider`. Shippo uses
+  `GET /tracks/{slug}/{tracking}`; ClickShip has no tracking endpoint in the spec
+  so it reads the shipment record, which needs `label_txn`, not the tracking
+  number. Hardcoding a provider here is the same bug that broke label refunds.
+- **Three outcomes, deliberately distinct**: a status; the provider answered but
+  said nothing useful (`unknown`, no error); the provider could not be asked
+  (`unknown` **and** an error). Collapsing the last two makes a broken
+  integration look like a slow carrier forever.
+- **A Shippo 404 is `pre_transit`, not a fault** — it means the carrier hasn't
+  scanned the parcel. Reporting it would fill `error_log` with normal operation.
+- ⚠️ **`normalizeTrackingStatus` checks failure/return BEFORE the delivered
+  tests**, because `delivery_failed` contains `deliver`. Telling a customer their
+  parcel arrived when the carrier said the opposite is the worst wrong answer
+  this function can give. Pinned by a test.
+- **`unknown` is NOT final.** The cron re-checks anything non-final, and treating
+  unknown as settled would strand a parcel checked before its first scan.
+- `shippoCarrierSlug()` bridges the display name (`Canada Post`, which
+  `trackingUrl()` switches on) to Shippo's token (`canada_post`). Returns null
+  for an unmapped carrier so the caller can say so, rather than asking a nonsense
+  URL and getting a 404 that reads as "no tracking yet". A test asserts every
+  carrier `trackingUrl()` knows also has a slug.
+- **`/api/cron/track-shipments`** daily at 13:00 UTC, `MAX_PER_RUN` 60 within a
+  45s budget, oldest-checked first so a backlog drains fairly. A **returned or
+  failed** parcel reports to `error_log` under `shipping.delivery.problem` **with
+  an alert** — it is the one outcome nobody finds on their own, and it needs a
+  refund or a re-ship.
+- Needs **`2026_08_order_delivery_status.sql`**. The orders route selects `*`, so
+  the columns appear on their own once applied; the cron names the migration in
+  its error rather than reporting a successful run over zero orders, which is
+  what "nothing to do" looks like.
+- Not yet done: showing it on the customer's own order page, and a
+  "your order was delivered" email (queued behind Resend).
+
 ## Orders table + shipment details
 - **Tracking lives in the FULFILMENT column, not Actions.** It was a fourth item
   in a fixed 168px actions cell beside two or three buttons, so a shipped order's
