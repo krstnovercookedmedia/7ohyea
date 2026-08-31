@@ -125,20 +125,33 @@ nothing.
 
 This is also why a Namesilo sub-account looked empty of anything useful.
 
-🔴 **Who registers `7ohyea.ca` is UNRESOLVED. Check before doing anything here.**
-Three answers have been recorded, each believed at the time: Namesilo (wrong),
-**Wix** (owner, 2026-08-27), **Namecheap** (owner, later the same day, not yet
-checked against the account). **The nameserver change happens at the registrar**,
-so working in the wrong panel achieves nothing — and this has already cost time
-twice.
+✅ **SETTLED 2026-08-31, from CIRA's WHOIS and both accounts.**
+- `7ohyea.ca` — registrar of record **`Tucows.com Co.`** (OpenSRS), resold and
+  managed through **Wix**. Nameservers `ns12/ns13.wixdns.net`, so Wix serves the
+  DNS and the MX-on-a-subdomain wall above is real. Expires **2026-09-30**.
+- `7ohyea.com` — **Namecheap, and it is the owner's.** Connected to Wix by
+  records only ("managed by third party, connected by DNS"), so the zone itself
+  is Namecheap's.
 
-**How to settle it:** log in to Namecheap → Domain List. If `7ohyea.ca` is listed
-with an expiry date and a Manage button, Namecheap is the registrar and the Wix
-entry is a *connected* domain. If it isn't listed, it isn't at Namecheap — check
-Kyle's Wix account. (Wix's Domains screen did show `.ca` with its own expiry and
-an auto-renew toggle, which is registrar behaviour; a merely connected domain
-shows as "managed by third party, connected by DNS", exactly as `7ohyea.com` did.
-Both can be true if it was bought at Namecheap and later transferred.)
+🔑 **So email does NOT have to wait for the `.ca` nameserver move.** Resend
+verifies a **subdomain**, and the records that connect `7ohyea.com` to Wix live
+on the root and `www`. Adding `send.7ohyea.com` and `resend._domainkey` at
+Namecheap touches neither, so the `.com` keeps doing exactly what it does today
+while sending starts working. `RESEND_FROM_EMAIL` is a standalone variable and
+is not tied to `NEXT_PUBLIC_SITE_URL`, so sending from `@7ohyea.com` while the
+storefront is `.ca` is purely a configuration choice — and it is the same brand,
+so a customer recognises it.
+
+**Check one thing first:** Namecheap → Domain List → `7ohyea.com` → Nameservers.
+`Namecheap BasicDNS`/`PremiumDNS` means the zone is yours and you can proceed.
+`Custom DNS: ns*.wixdns.net` would mean Wix owns that zone too, and the same
+wall applies.
+
+⚠️ **Do NOT cancel the Wix Premium plan (expires 18 September) until the
+domain's renewal is confirmed as a separate charge.** The domain expires
+**30 September**, twelve days later. A domain bundled with a Premium plan can
+lapse with the plan, and losing it takes the storefront, the email and every
+ranking with it.
 
 **If Namecheap holds it, this whole section gets easier:** full DNS control at
 Namecheap means the `send.7ohyea.ca` MX record Resend needs is simply available,
