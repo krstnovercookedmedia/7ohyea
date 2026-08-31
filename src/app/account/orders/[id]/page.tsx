@@ -37,6 +37,7 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   const addItem = useCart(s => s.addItem);
@@ -53,14 +54,21 @@ export default function OrderDetailPage() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) { router.push('/account/login'); return; }
 
+      // No `.eq('email', …)`: it is case-sensitive while the RLS policy matches
+      // on lower(email) OR user_id, so a differently-cased address made a real
+      // order 404 for its own owner. `orders_select_own` already restricts this
+      // to the signed-in customer's rows, so the id is the only filter needed.
       supabase
         .from('orders')
         .select('*')
         .eq('id', params.id)
-        .eq('email', session.user.email)
-        .single()
+        // maybeSingle, not single: single() reports "no rows" AS AN ERROR, so it
+        // cannot distinguish an order that isn't theirs from a database that
+        // could not be reached — and those want different words on screen.
+        .maybeSingle()
         .then(({ data, error }) => {
-          if (error || !data) { setNotFound(true); }
+          if (error) { setLoadFailed(true); }
+          else if (!data) { setNotFound(true); }
           else { setOrder(data); }
           setLoading(false);
         });
@@ -85,6 +93,19 @@ export default function OrderDetailPage() {
           <div key={i} style={{ height: 60 }} className="skeleton" />
         ))}
       </div>
+    </div>
+  );
+
+  // Separate from "not found" on purpose: one says the order isn't theirs, the
+  // other says we couldn't ask. Telling a customer their order does not exist
+  // when the database was merely unreachable is the wrong end of that.
+  if (loadFailed) return (
+    <div className="wrap" style={{ padding: '60px 32px', textAlign: 'center' }}>
+      <p style={{ fontWeight: 600, marginBottom: 8 }}>We couldn&apos;t load this order.</p>
+      <p style={{ color: 'var(--ink-3)', marginBottom: 20, fontSize: 14 }}>
+        Something went wrong fetching it — refreshing usually fixes it. Nothing is lost.
+      </p>
+      <button className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
     </div>
   );
 

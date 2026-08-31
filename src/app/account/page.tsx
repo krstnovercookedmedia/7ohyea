@@ -52,14 +52,36 @@ function OrdersSection({ user }: { user: User }) {
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [reordering, setReordering] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   const addItem = useCart(s => s.addItem);
   const clearCart = useCart(s => s.clearCart);
 
+  // No `.eq('email', …)` here, deliberately.
+  //
+  // Two bugs lived in that filter. `.eq` is case-SENSITIVE while the RLS policy
+  // matches `lower(email) = lower(jwt email)` — so an order stored with any
+  // different capitalisation was hidden by our own query even though the policy
+  // would have returned it. And the filter ignored `user_id`, which the policy
+  // also honours, so an order linked to the account but placed under another
+  // address never appeared either.
+  //
+  // `orders_select_own` (2026_08_rls_initplan_perf.sql) is the filter: it returns
+  // this customer's rows and nobody else's. A client-side filter on top can only
+  // ever be stricter than the policy, never safer, and drifts from it silently.
   useEffect(() => {
-    supabase.from('orders').select('*').eq('email', user.email).order('created_at', { ascending: false })
-      .then(({ data }) => { setOrders(data || []); setLoading(false); });
+    supabase.from('orders').select('*').order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        // Whether the database ANSWERED, not whether it answered with rows —
+        // the same rule as rowsOrFallback. Discarding `error` rendered a failed
+        // query as "No orders yet", which is indistinguishable from a customer
+        // who has never bought anything, and is how "my orders are missing"
+        // becomes unreportable.
+        if (error) setLoadFailed(true);
+        setOrders(data || []);
+        setLoading(false);
+      });
   }, [user.email]);
 
   useEffect(() => {
@@ -84,9 +106,29 @@ function OrdersSection({ user }: { user: User }) {
     </div>
   );
 
+  // A failed read and an empty history are the same empty array, and they must
+  // not read the same to a customer: one is a fault they can retry, the other is
+  // a fact. Telling someone "No orders yet" when their orders exist but could
+  // not be fetched is the worst version of this.
+  if (loadFailed && orders.length === 0) return (
+    <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--ink-3)' }}>
+      <p style={{ marginBottom: 8, fontWeight: 600, color: 'var(--ink)' }}>We couldn&apos;t load your orders.</p>
+      <p style={{ marginBottom: 20, fontSize: 14 }}>
+        Something went wrong fetching them — refreshing usually fixes it. Your orders are safe.
+      </p>
+      <button className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
+    </div>
+  );
+
   if (orders.length === 0) return (
     <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--ink-3)' }}>
       <p style={{ marginBottom: 20 }}>No orders yet.</p>
+      {/* Named explicitly: a guest checkout under a different address is a real
+          and confusing case, and "No orders yet" alone invites a support email. */}
+      <p style={{ marginBottom: 20, fontSize: 13.5 }}>
+        Ordered as a guest with a different email address? Those orders live under
+        that address — contact us and we&apos;ll link them up.
+      </p>
       <Link href="/shop" className="btn btn-primary">Shop now</Link>
     </div>
   );
