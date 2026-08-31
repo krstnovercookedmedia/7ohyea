@@ -2731,12 +2731,32 @@ Supabase project settings, not the owner's.
   Wix) before any of this can proceed — records added at a registrar that isn't
   the DNS host do nothing at all. Don't spend time debugging Resend or the
   Namesilo panel; this is the whole problem.
-  ✅ **RESOLVED 2026-08-31: `7ohyea.ca` is registered at WIX. `7ohyea.com` is
-  registered at NAMECHEAP and is the owner's.** Checked against both accounts by
-  the owner. Three answers had been recorded here before this, each believed at
-  the time (Namesilo, Wix, Namecheap) — the confusion was that BOTH were partly
-  true, of different domains. So:
-  - the `.ca` nameserver change happens **in Wix**, and
+  ✅ **RESOLVED 2026-08-31, from CIRA's own WHOIS.** Hard facts for `7ohyea.ca`:
+  - **Registrar of record: `Tucows.com Co.`** (registrar URL `help.opensrs.com`).
+    Wix does not register domains itself — it **resells OpenSRS/Tucows**. So the
+    management panel is Wix, the auth code for a transfer comes from Wix, but
+    the *losing registrar* on any transfer is Tucows. Both "it's at Wix" and
+    "it's at Tucows" are true statements about different layers.
+  - **Nameservers: `ns12.wixdns.net` / `ns13.wixdns.net`** — Wix is serving DNS,
+    which is why Resend cannot be verified: Wix will not create an MX on a
+    subdomain.
+  - **Created 2025-09-30. Expires 2026-09-30.** Updated 2025-11-29.
+  - `7ohyea.com` is registered at **Namecheap** and is the owner's.
+  Three answers had been recorded here before this, each believed at the time
+  (Namesilo, Wix, Namecheap) — the confusion was that two were partly true, of
+  different domains and different layers.
+  🔴 **THE DATES ARE TWELVE DAYS APART AND THAT IS THE REAL RISK.** The Wix
+  Premium plan expires **18 September**; the domain expires **30 September**. If
+  the domain's renewal is billed through the Wix plan — which is exactly how a
+  domain bundled with Premium behaves — cancelling the plan on the 18th can mean
+  the domain simply does not renew on the 30th. That does not degrade the site,
+  it **deletes the whole business**: storefront, email, and every ranking the
+  redirect map exists to protect. **Do not cancel the Wix plan until the domain
+  renewal is confirmed paid independently, or the domain has been transferred
+  out.** Confirm in Wix → Domains whether renewal is a separate charge.
+  Consequences for the launch path:
+  - the `.ca` nameserver change happens **in Wix**, and on a Wix-served domain
+    that change IS the cutover — Wix stops answering the moment it propagates;
   - the `.com` at Namecheap gives **full DNS control today**, which matters far
     more than it looks (see the Resend note below).
   **The test, one login, minutes:** Namecheap → Domain List. If `7ohyea.ca` is
