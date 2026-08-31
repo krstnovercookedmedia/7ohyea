@@ -831,11 +831,20 @@ the detail line under each row carries whatever identifies the card.
     look in Freightcom's portal, not ClickShip's. Unconfirmed but it matches the
     evidence; worth settling with the account holder, since it decides where the
     billing for these labels is visible.
-  - **`SHIP_FROM_PHONE` does not print on a ClickShip label.** The printed label
-    showed `647-914-4186` for BOTH sender and recipient — a Freightcom/ClickShip
-    account number, not ours and not the customer's. So the note under Shipping
-    saying that variable is "visible to every customer" holds for Shippo labels
-    only. It is still required: carriers refuse to *sell* a label without one.
+  - ✅ **`SHIP_FROM_PHONE` DOES print on a ClickShip label**, confirmed on the
+    printed one. It showed `647-914-4186` for both sender and recipient, which
+    a session here read as Freightcom substituting its own account number — that
+    was an inference and it was **wrong**. It is the owner's number, updated in
+    Vercel after the Run check that showed `2507561234`, and it appeared on the
+    recipient line too because she placed the test order with the same number.
+    🔑 The general lesson, twice in one day after the `Walmart`/`Amazon` card
+    nicknames: **a value that looks like it must come from the third party
+    usually came from our own configuration.** Check the env var before
+    theorising about the vendor.
+    ⚠️ So this number is **visible to every customer** who receives a parcel.
+    It should be a business line, not a personal mobile. It cannot simply be
+    removed — carriers refuse to *sell* a label without an origin phone, which
+    is why fulfilment was fragile while it was unset.
 - ⚠️ **The rest of ClickShip still hasn't touched the real API.** The sandbox has
   no egress to Freightcom, so the tests pin request/response handling to the
   spec. Auth is the raw token in `Authorization` — no `Bearer`.
