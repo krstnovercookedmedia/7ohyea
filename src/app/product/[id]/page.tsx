@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
+import { recordVisit } from '@/lib/recentlyViewed';
 import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
@@ -140,12 +141,13 @@ export default function ProductPage() {
   // White backdrop to match the product photos themselves (shot on white).
   const pc = { bg: '#ffffff' };
 
+  // recordVisit never throws — see src/lib/recentlyViewed.ts. This was three
+  // unguarded localStorage/JSON calls, and `localStorage` ITSELF throws on
+  // access in Safari private browsing, so a shopper browsing privately hit the
+  // error screen on every product page while the home and shop pages loaded
+  // fine. A convenience rail must not be able to break the page it decorates.
   useEffect(() => {
-    const key = '7oh_recently_viewed';
-    const stored = JSON.parse(localStorage.getItem(key) || '[]') as string[];
-    const updated = [id, ...stored.filter(i => i !== id)].slice(0, 6);
-    localStorage.setItem(key, JSON.stringify(updated));
-    setRecentlyViewed(stored.filter(i => i !== id).slice(0, 4));
+    setRecentlyViewed(recordVisit(id));
   }, [id]);
 
   // Navigating to another product starts its gallery from the top. The failed

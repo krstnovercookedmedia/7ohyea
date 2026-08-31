@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
@@ -854,18 +854,18 @@ export default function CartPage() {
                   )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <div className="grid-2col-cart">
-                      <FormField label="Full name" required value={form.name} onChange={v => setF('name', v)} placeholder="Your name" error={errors.name} />
-                      <FormField label="Email" required value={form.email} onChange={v => setF('email', v)} placeholder="you@email.com" type="email" error={errors.email} />
+                      <FormField label="Full name" name="name" autoComplete="name" required value={form.name} onChange={v => setF('name', v)} placeholder="Your name" error={errors.name} />
+                      <FormField label="Email" name="email" autoComplete="email" inputMode="email" required value={form.email} onChange={v => setF('email', v)} placeholder="you@email.com" type="email" error={errors.email} />
                     </div>
                     {/* type="tel" so a phone shows the number pad. The hint says
                         why it is being asked for — a required phone field with no
                         explanation reads as marketing, and this one is not. */}
-                    <FormField label="Phone" required value={form.phone} onChange={v => setF('phone', v)}
+                    <FormField label="Phone" name="tel" autoComplete="tel" inputMode="tel" required value={form.phone} onChange={v => setF('phone', v)}
                       placeholder="(250) 555-0134" type="tel" error={errors.phone}
                       hint="For the courier, in case there's a problem delivering." />
-                    <FormField label="Street address" required value={form.address} onChange={v => setF('address', v)} placeholder="123 Main Street" error={errors.address} />
+                    <FormField label="Street address" name="street-address" autoComplete="street-address" required value={form.address} onChange={v => setF('address', v)} placeholder="123 Main Street" error={errors.address} />
                     <div className="grid-3col-cart">
-                      <FormField label="City" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />
+                      <FormField label="City" name="city" autoComplete="address-level2" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />
                       <div>
                         <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Province</label>
                         <select value={form.province} onChange={e => setF('province', e.target.value)} style={{
@@ -877,7 +877,7 @@ export default function CartPage() {
                           ))}
                         </select>
                       </div>
-                      <FormField label="Postal code" required value={form.postal} onChange={v => setF('postal', v)} placeholder="V9R 1A1" error={errors.postal} />
+                      <FormField label="Postal code" name="postal-code" autoComplete="postal-code" required value={form.postal} onChange={v => setF('postal', v)} placeholder="V9R 1A1" error={errors.postal} />
                     </div>
                   </div>
                 </div>
@@ -1271,8 +1271,24 @@ export default function CartPage() {
   );
 }
 
+/**
+ * A labelled checkout input.
+ *
+ * 🔴 **`autoComplete` is the point of this component's signature.** Without it
+ * no browser will autofill a checkout field reliably — the tokens below are the
+ * WHATWG names browsers actually match on, and guessing from `name` or the
+ * placeholder does not work. On a checkout that is ~99% mobile, that is the
+ * difference between one tap and typing an address on a phone, which is exactly
+ * where carts get abandoned.
+ *
+ * `id`/`htmlFor` as well, even though the input is nested inside its `<label>`
+ * and so already implicitly associated. Explicit association is what password
+ * managers and autofill heuristics look for, `aria-describedby` needs a real id
+ * to point at, and DevTools' audit flags the implicit form regardless.
+ */
 function FormField({
   label, value, onChange, placeholder, type = 'text', required, error, hint,
+  autoComplete, inputMode, name,
 }: {
   label: string;
   value: string;
@@ -1283,18 +1299,34 @@ function FormField({
   error?: string;
   /** Why the field is being asked for. Replaced by `error` when there is one. */
   hint?: string;
+  /** A WHATWG autofill token — 'name', 'email', 'tel', 'postal-code', … */
+  autoComplete?: string;
+  /** Brings up the right phone keyboard: 'tel' for phone, 'numeric' for digits. */
+  inputMode?: 'text' | 'tel' | 'numeric' | 'email';
+  name?: string;
 }) {
+  const fieldId = useId();
+  const msgId = `${fieldId}-msg`;
   return (
     <div>
-      <label style={{ display: 'block' }}>
+      <label htmlFor={fieldId} style={{ display: 'block' }}>
         <span style={{ fontSize: 12.5, color: error ? 'var(--warn)' : 'var(--ink-3)', display: 'block', marginBottom: 5 }}>
           {label}{required && <span style={{ color: 'var(--warn)', marginLeft: 2 }}>*</span>}
         </span>
         <input
+          id={fieldId}
+          name={name}
           type={type}
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          required={required}
+          // Announces the field as invalid rather than relying on a colour, and
+          // points a screen reader at the message that says why.
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? msgId : undefined}
           style={{
             width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5,
             border: `1px solid ${error ? 'var(--warn)' : 'var(--line)'}`,
@@ -1308,7 +1340,7 @@ function FormField({
       {/* One slot for both, so a hint never sits under an error contradicting
           it, and the field never changes height when one replaces the other. */}
       {(error || hint) && (
-        <p style={{ fontSize: 12, color: error ? 'var(--warn)' : 'var(--ink-4)', marginTop: 4 }}>{error || hint}</p>
+        <p id={msgId} style={{ fontSize: 12, color: error ? 'var(--warn)' : 'var(--ink-4)', marginTop: 4 }}>{error || hint}</p>
       )}
     </div>
   );

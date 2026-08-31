@@ -165,7 +165,9 @@ export default function ShopPage() {
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{list.length} products</span>
+            <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
+              {list.length} {list.length === 1 ? 'product' : 'products'}
+            </span>
             <select
               value={sort}
               onChange={e => setSort(e.target.value)}
