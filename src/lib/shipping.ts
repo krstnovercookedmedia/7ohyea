@@ -800,6 +800,22 @@ function clickshipEstablishment(a: ShipAddress) {
   const digits = String(a.phone || '').replace(/\D/g, '');
   return {
     name: a.name,
+    // 🔴 REQUIRED to book, ignored when quoting — the third rate-vs-book
+    // asymmetry in this integration, after the destination phone and the
+    // destination address itself. Freightcom's rejection is
+    // `details.origin.contact_name: contact-name-required` inside a response
+    // whose only human-readable message is "bad or missing data", so a quote
+    // succeeds and the failure lands at the moment postage is bought.
+    //
+    // Sent on the destination too (which spreads this), because Freightcom
+    // reports one missing field at a time — the origin failing first says
+    // nothing about whether the destination would have failed next.
+    //
+    // `name` is never empty in practice: the origin falls back to '7OHYEA' in
+    // shipFrom() and the destination to 'Customer' in the admin route. The
+    // fallback here is belt-and-braces, because an empty string reproduces
+    // exactly the error this line exists to fix.
+    contact_name: a.name || 'Shipping',
     address: {
       address_line_1: a.street1,
       ...(a.street2 ? { address_line_2: a.street2 } : {}),

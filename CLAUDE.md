@@ -797,6 +797,21 @@ the detail line under each row carries whatever identifies the card.
   now records `destPhone: MISSING|present` and appends the likely cause to the
   thrown message. Pinned by tests that the phone reaches `destination` as digits
   and that `toAddress` still carries it.
+- 🔴 **Second booking failure, same message: `contact_name` is required to BOOK
+  and ignored when quoting.** Freightcom's body was
+  `{"message":"bad or missing data","data":{"details.origin.contact_name":
+  "contact-name-required"}}` — the only human-readable part is "bad or missing
+  data", and the field name sits in `data`. `clickshipEstablishment()` sent
+  `name` but not `contact_name`; it now sends both, on the destination too,
+  because **Freightcom reports one missing field at a time** so the origin
+  failing first says nothing about the destination.
+- 🔑 **That is now THREE rate-vs-book asymmetries in this integration** (the
+  destination phone, `contact_name`, and address strictness). Treat a successful
+  quote as saying **nothing** about whether a label can be bought — it is the
+  same split that produced the UPS incident, and it is clearly how Freightcom is
+  built. Any future "ClickShip refused the booking" goes straight to
+  `error_log` → `shipping.clickship.buy` → **`detail`**, which carries the
+  response body; the thrown message never names the field.
 - ⚠️ **The rest of ClickShip still hasn't touched the real API.** The sandbox has
   no egress to Freightcom, so the tests pin request/response handling to the
   spec. Auth is the raw token in `Authorization` — no `Bearer`.

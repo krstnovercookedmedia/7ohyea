@@ -1671,3 +1671,57 @@ describe('the admin ship route builds a complete address', () => {
     expect(code).toContain('address,items');
   });
 });
+
+describe('contact_name, which Freightcom requires to book but not to quote', () => {
+  // The real failure: /rate succeeded, /shipment came back 400 with
+  // {"message":"bad or missing data","data":{"details.origin.contact_name":
+  // "contact-name-required"}}. The only human-readable part is "bad or missing
+  // data" — the field name is buried in `data`, which is why error_log's detail
+  // column is what solved it.
+  const quote = async () => {
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    await withFakeClock(() => getRates(CS_SHIPMENT()));
+    return detailsSentTo(fetchMock, '/rate');
+  };
+
+  it('is sent on the origin', async () => {
+    expect((await quote()).origin.contact_name).toBeTruthy();
+  });
+
+  it('is sent on the destination too', async () => {
+    // Freightcom reports one missing field at a time, so the origin failing
+    // first says nothing about whether the destination would fail next.
+    expect((await quote()).destination.contact_name).toBeTruthy();
+  });
+
+  it('is never an empty string, which reproduces the same rejection', async () => {
+    const d = await quote();
+    expect(String(d.origin.contact_name).trim().length).toBeGreaterThan(0);
+    expect(String(d.destination.contact_name).trim().length).toBeGreaterThan(0);
+  });
+
+  it('carries the real name when there is one', async () => {
+    const d = await quote();
+    expect(d.destination.contact_name).toBe(CS_TO.name);
+  });
+
+  it('goes to the booking as well, since /rate and /shipment share the block', async () => {
+    // The shared `details` builder is what makes "quote one thing, ship
+    // another" impossible. This asserts it stayed shared.
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+      shipSubmit: { status: 200, body: { id: 'shp_1' } },
+      shipPoll: [{ status: 200, body: { status: { done: true }, labels: [{ url: 'https://x/l.pdf' }], tracking_numbers: ['1Z'] } }],
+    });
+    await withFakeClock(() => buyLabel('clickship', 'req_1:svc_expedited', 'Canada Post', {
+      shipment: CS_SHIPMENT(), reference: 'ORD-TEST',
+    }).catch(() => null));
+    expect(detailsSentTo(fetchMock, '/shipment').origin.contact_name).toBeTruthy();
+  });
+});
