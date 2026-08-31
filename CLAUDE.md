@@ -118,6 +118,24 @@ Connect these to the Claude account before working:
   `team_nfUQ2WqjGpL7g7xhF5AIX062` under the previous owner. That value is dead,
   not a fallback — anywhere it still appears is a leftover to fix.
 
+**Transactional email sends from `emberpeaks.ca`** (owner's decision,
+2026-08-31). Registered at Namesilo, expiring 2027-06-23, and its nameservers
+were moved off Wix to Namesilo's own (`ns*.dnsowl.com`) so the `send.` subdomain
+MX + DKIM Resend needs can exist. `RESEND_FROM_EMAIL` is
+`7OHYEA <orders@emberpeaks.ca>` — the display name is the store brand a customer
+recognises, the domain is the legal entity they already see on their card
+statement and, since 2026-08-31, as the sender on the shipping label. Three
+surfaces now agree.
+- **Chosen over `7ohyea.com`** only because that domain's zone is also served by
+  Wix (`ns12/ns13.wixdns.net`) and switching it breaks the `.com` → `.ca`
+  redirect, whereas **nothing at all depends on `emberpeaks.ca`** — so moving its
+  DNS carries no risk. `7ohyea.com` remains the better long-term From domain for
+  brand recognition; switching later is one env var and a redeploy.
+- 🔴 **`7ohyeah.ca` / `7ohyeah.com` were considered and REJECTED.** One letter off
+  the real domain is the shape of a phishing email — to a recipient who notices,
+  and to spam filters that score lookalike domains. They stay as typo defence and
+  redirects only. Don't revisit this to save a DNS change.
+
 **Hosting plans: Supabase Pro + Vercel Pro** (2026-08-15). Several decisions in
 this file were shaped by the old Free/Hobby limits — the leaked-password advisor
 WARN, the combined prune cron, and the risk of a free-tier Supabase project
