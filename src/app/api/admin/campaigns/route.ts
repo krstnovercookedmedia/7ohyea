@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
+import { absoluteUrl } from '@/lib/seo';
 import { campaignHtml, CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS } from '@/lib/campaign';
 
 // A campaign is sent in RESUMABLE SLICES, not in one request.
@@ -169,7 +170,13 @@ async function drain(sb: Supa, campaign: CampaignRow): Promise<NextResponse> {
     for (const row of batch as { id: string; email: string; attempts: number }[]) {
       if (Date.now() - started >= CAMPAIGN_BUDGET_MS) break;
 
-      const unsub = `${process.env.NEXT_PUBLIC_SITE_URL || ''}/api/unsubscribe`
+      // absoluteUrl, not `NEXT_PUBLIC_SITE_URL || ''`. That fallback produced a
+      // RELATIVE unsubscribe link — `/api/unsubscribe?e=…` — in an email, where
+      // there is no base URL to resolve it against, so it is simply dead. An
+      // unsubscribe link that does not work is a CASL problem, not a cosmetic
+      // one, and it fails silently: the campaign sends, the link renders, and
+      // nobody can tell until a recipient tries to use it.
+      const unsub = `${absoluteUrl('/api/unsubscribe')}`
         + `?e=${encodeURIComponent(row.email)}&t=${signUnsubscribeToken(row.email)}`;
       const html = emailWrapper(campaignHtml(campaign.body, campaign.discount_code, unsub));
 
