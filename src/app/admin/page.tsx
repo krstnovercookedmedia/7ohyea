@@ -770,6 +770,24 @@ function ReportsSection() {
 interface ErrorRow {
   fingerprint: string; scope: string; message: string;
   count: number; first_seen: string; last_seen: string; notified_at?: string | null;
+  /** Whatever reportError() was given — the third party's response body, the
+   *  field that was empty, the order it happened on. Shape varies by scope. */
+  detail?: unknown;
+}
+
+/**
+ * `detail` as readable text, without ever throwing.
+ *
+ * The column is jsonb and its shape varies by scope, so this must cope with an
+ * object, a string, a number, or something circular that JSON.stringify refuses.
+ * The admin panel is one client component: a throw in here would blank every
+ * tab, not just Reports — which would make the error viewer the thing that
+ * breaks during an incident.
+ */
+function safeJson(v: unknown): string {
+  if (typeof v === 'string') return v;
+  try { return JSON.stringify(v, null, 2) ?? String(v); }
+  catch { return String(v); }
 }
 
 // Recent failures from error_log. Several paths in this codebase swallow errors
@@ -844,7 +862,21 @@ function ErrorLogCard() {
               {rows.map(r => (
                 <tr key={r.fingerprint} style={{ borderTop: '1px solid var(--line-2)' }}>
                   <td className="mono" style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap', color: 'var(--forest)' }}>{r.scope}</td>
-                  <td style={{ padding: '8px 10px 8px 0', color: 'var(--ink-2)', maxWidth: 420 }}>{r.message}</td>
+                  <td style={{ padding: '8px 10px 8px 0', color: 'var(--ink-2)', maxWidth: 420 }}>
+                    {r.message}
+                    {/* The context that makes the failure diagnosable. Collapsed
+                        because most rows don't need it, but present — it used to
+                        be readable only from the SQL editor, which is a poor
+                        place to send someone mid-incident. */}
+                    {r.detail !== null && r.detail !== undefined && (
+                      <details style={{ marginTop: 5 }}>
+                        <summary style={{ fontSize: 12, color: 'var(--ink-4)', cursor: 'pointer' }}>detail</summary>
+                        <pre style={{ fontSize: 11.5, background: 'rgba(0,0,0,.04)', padding: 10, borderRadius: 6, margin: '7px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflowY: 'auto' }}>
+                          {safeJson(r.detail)}
+                        </pre>
+                      </details>
+                    )}
+                  </td>
                   <td className="mono" style={{ padding: '8px 10px 8px 0', textAlign: 'right', fontWeight: r.count > 1 ? 700 : 400 }}>{r.count}</td>
                   <td style={{ padding: '8px 0', color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>{ago(r.last_seen)}</td>
                 </tr>

@@ -20,9 +20,16 @@ export async function GET(req: NextRequest) {
   }
 
   const sb = createServiceClient();
+  // `detail` included deliberately. Every fail-open path in this codebase puts
+  // the context that makes a failure diagnosable in there — the third party's
+  // own response body, the field that was empty, the order it happened on — and
+  // leaving it out made the panel a list of symptoms with the causes
+  // unreachable. A ClickShip booking refused with `bad or missing data` is the
+  // whole message; the body naming the field is in `detail`, and reading it
+  // meant opening the SQL editor.
   const { data, error } = await sb
     .from('error_log')
-    .select('fingerprint, scope, message, count, first_seen, last_seen, notified_at')
+    .select('fingerprint, scope, message, count, first_seen, last_seen, notified_at, detail')
     .order('last_seen', { ascending: false })
     .limit(50);
 
