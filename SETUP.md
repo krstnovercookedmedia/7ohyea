@@ -129,9 +129,15 @@ This is also why a Namesilo sub-account looked empty of anything useful.
 - `7ohyea.ca` — registrar of record **`Tucows.com Co.`** (OpenSRS), resold and
   managed through **Wix**. Nameservers `ns12/ns13.wixdns.net`, so Wix serves the
   DNS and the MX-on-a-subdomain wall above is real. Expires **2026-09-30**.
-- `7ohyea.com` — **Namecheap, and it is the owner's.** Connected to Wix by
-  records only ("managed by third party, connected by DNS"), so the zone itself
-  is Namecheap's.
+- `7ohyea.com` — **registered at Namecheap (the owner's), but the zone is
+  served by Wix** (`ns12/ns13.wixdns.net`). Expires 2027-09-30, auto-renew on.
+  🔑 **The asymmetry that matters:** switching the `.ca` nameservers off Wix
+  takes the live storefront down the moment it propagates, so that change IS
+  the launch. Switching the `.com`'s costs almost nothing — the `.com` is not
+  the store, and `HOST_REDIRECTS` exists to fold it into `.ca` anyway. So the
+  `.com` is the cheap path to a DNS zone we control.
+  ⚠️ Check first whether any mailbox exists on `@7ohyea.com` through Wix — a
+  nameserver change would kill it.
 
 🔑 **So email does NOT have to wait for the `.ca` nameserver move.** Resend
 verifies a **subdomain**, and the records that connect `7ohyea.com` to Wix live
@@ -142,10 +148,14 @@ is not tied to `NEXT_PUBLIC_SITE_URL`, so sending from `@7ohyea.com` while the
 storefront is `.ca` is purely a configuration choice — and it is the same brand,
 so a customer recognises it.
 
-**Check one thing first:** Namecheap → Domain List → `7ohyea.com` → Nameservers.
-`Namecheap BasicDNS`/`PremiumDNS` means the zone is yours and you can proceed.
-`Custom DNS: ns*.wixdns.net` would mean Wix owns that zone too, and the same
-wall applies.
+**Checked 2026-08-31: it reads `Custom DNS: ns12/ns13.wixdns.net`** — Wix serves
+this zone as well, so Resend cannot be verified on it as things stand.
+**The fix is one dropdown, and it is the owner's to make:** Namecheap → Domain
+List → `7ohyea.com` → Nameservers → switch `Custom DNS` to `Namecheap BasicDNS`.
+Namecheap then serves the zone and the Resend records become possible. The
+`.com` going dark for a few minutes costs nothing — it is not the storefront.
+⚠️ Unless a mailbox exists on `@7ohyea.com` through Wix, which the change would
+kill. Confirm before switching.
 
 ⚠️ **Do NOT cancel the Wix Premium plan (expires 18 September) until the
 domain's renewal is confirmed as a separate charge.** The domain expires

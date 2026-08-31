@@ -2794,8 +2794,12 @@ Supabase project settings, not the owner's.
   wrong: Wix says that about any domain it doesn't register, and the account it
   is in is **Namecheap**, which nobody had looked in.
   🔑 **This unblocks email without waiting for the `.ca` DNS move.** Namecheap
-  gives full DNS control, so the `send.` subdomain MX + DKIM that Resend needs
-  can be created on `7ohyea.com` right now — the thing Wix cannot do and the
+  holds the REGISTRATION but **Wix serves the zone** (`ns12/ns13.wixdns.net`,
+  confirmed 2026-08-31 — an earlier note here assumed Namecheap's DNS because
+  Wix labelled it "connected by DNS"; that label means only that Wix did not
+  register it). The nameservers can be switched to Namecheap BasicDNS **from
+  the Namecheap panel, unilaterally**, and then the `send.` subdomain MX + DKIM
+  Resend needs can be created — the thing Wix cannot do and the
   sole reason `RESEND_FROM_EMAIL` has nowhere to point. `RESEND_FROM_EMAIL` is a
   standalone env var, not tied to `NEXT_PUBLIC_SITE_URL`, so sending from
   `@7ohyea.com` while the storefront is `.ca` is purely a configuration choice.
