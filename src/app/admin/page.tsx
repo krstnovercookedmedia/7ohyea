@@ -2211,7 +2211,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // one hides inactive products and a discontinued item still has to be named on
   // the order that bought it.
   const [names, setNames] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled'>('all');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled' | 'delivered' | 'problem'>('all');
   const [osort, setOsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
 
   // Names are cosmetic, so this never blocks or fails the orders list — an
@@ -2365,12 +2365,23 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     if (filter === 'paid' && o.payment_status !== 'paid') return false;
     if (filter === 'unfulfilled' && !(o.payment_status === 'paid' && o.fulfillment_status === 'unfulfilled')) return false;
     if (filter === 'fulfilled' && o.fulfillment_status !== 'fulfilled') return false;
+    if (filter === 'delivered' && o.delivery_status !== 'delivered') return false;
+    // The reason this chip exists: a returned or failed parcel needs a refund or
+    // a re-ship, and it is invisible in a list of otherwise-fine shipped orders.
+    if (filter === 'problem' && !(o.delivery_status === 'returned' || o.delivery_status === 'failure')) return false;
     if (q && ![o.order_number, o.name, o.email].filter(Boolean).some(v => v!.toLowerCase().includes(q))) return false;
     // Same predicate the export uses, so "export what's on screen" stays honest.
     if (!inDateRange(o.created_at, dateFrom, dateTo)) return false;
     return true;
   });
-  const FILTERS: [typeof filter, string][] = [['all', 'All'], ['pending', 'Pending payment'], ['paid', 'Paid'], ['unfulfilled', 'Needs fulfillment'], ['fulfilled', 'Fulfilled']];
+  // 'Delivery problem' is listed even when the count is zero, deliberately: a
+  // chip that appears only when something is wrong is a chip nobody knows to
+  // look for, and this is the one state that costs money to miss.
+  const FILTERS: [typeof filter, string][] = [
+    ['all', 'All'], ['pending', 'Pending payment'], ['paid', 'Paid'],
+    ['unfulfilled', 'Needs fulfillment'], ['fulfilled', 'Fulfilled'],
+    ['delivered', 'Delivered'], ['problem', 'Delivery problem'],
+  ];
 
   // Sort once here rather than inline in the table, so the export and the table
   // are guaranteed to agree on order — otherwise "export what I'm looking at"
@@ -2631,6 +2642,30 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       >
                         {o.tracking_number}
                       </a>
+                    )}
+                    {/* Where the parcel actually is, on the ROW — the expanded
+                        SHIPMENT block has the full detail, but a status you have
+                        to open each order to read answers "is this one stuck?"
+                        and not "which of these are stuck?", which is the
+                        question anyone scanning this table is asking.
+                        Only once it has been checked: 'Not checked yet' on every
+                        row would be noise, and the daily cron fills it in. */}
+                    {o.fulfillment_status === 'fulfilled' && o.delivery_status && (
+                      <span
+                        title={o.delivery_detail || undefined}
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: TRACKING_LABELS[o.delivery_status as TrackingStatus]?.alert ? 700 : 600,
+                          color: TRACKING_LABELS[o.delivery_status as TrackingStatus]?.alert
+                            ? 'var(--warn)'
+                            : o.delivery_status === 'delivered' ? '#1f9d55' : 'var(--ink-3)',
+                        }}
+                      >
+                        {o.delivery_status === 'delivered' ? '✓ ' : ''}
+                        {/* Falls back to the raw value: a status with no label
+                            would otherwise render blank and read as unchecked. */}
+                        {TRACKING_LABELS[o.delivery_status as TrackingStatus]?.label || o.delivery_status}
+                      </span>
                     )}
                   </div>
                   {/* flexWrap, and no flexShrink:0 — the cell is a fixed width and

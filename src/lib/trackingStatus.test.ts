@@ -176,3 +176,33 @@ describe('how tracking is wired up', () => {
     }
   });
 });
+
+describe('delivery status in the orders list', () => {
+  const src = require('node:fs').readFileSync(new URL('../app/admin/page.tsx', import.meta.url), 'utf8') as string;
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('shows on the row, not only in the expanded order', () => {
+    // A status you must open each order to read answers "is this one stuck?"
+    // rather than "which of these are stuck?", which is the question anyone
+    // scanning the table is actually asking.
+    expect(code).toContain('o.delivery_status &&');
+  });
+
+  it('can be filtered to the parcels that need action', () => {
+    // A returned or failed parcel needs a refund or a re-ship and is otherwise
+    // invisible among shipped orders that are fine.
+    expect(code).toContain("filter === 'problem'");
+    expect(code).toContain("o.delivery_status === 'returned' || o.delivery_status === 'failure'");
+    expect(code).toContain("['problem', 'Delivery problem']");
+  });
+
+  it('never renders a blank status for a value it has no label for', () => {
+    // A missing key would print nothing, which reads as "not checked".
+    expect(code).toMatch(/TRACKING_LABELS\[o\.delivery_status as TrackingStatus\]\?\.label \|\| o\.delivery_status/);
+  });
+
+  it('shows nothing at all until a check has happened', () => {
+    // "Not checked yet" on every row is noise; the cron fills it in.
+    expect(code).toContain("o.fulfillment_status === 'fulfilled' && o.delivery_status");
+  });
+});
