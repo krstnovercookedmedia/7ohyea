@@ -534,10 +534,21 @@ what the programme owed. Both halves now live in one tab.
   quoting live rates and read as a contradiction. Now `ups (1 of 5 active)`, with
   active carriers sorted first (they're outnumbered 9:1). Don't "simplify" this
   back to one row per account.
+- 🟡 **UPS IS BEING ADDED BACK — owner's decision, 2026-09-01.** Kyle asked for
+  UPS Standard at checkout; the incident below was put to him and the answer was
+  to add it. `SHIP_CARRIERS` becomes `Canada Post,Purolator,UPS`. **Recorded as
+  a decision, not a defect** — do not remove it as a bug.
+  ⚠️ **What to watch, because it is not hypothetical:** UPS quoted **$15.35**
+  against Canada Post's **$18.85**, so UPS is the cheapest and therefore the
+  PRE-SELECTED option on most orders. If the label purchase still fails on this
+  Shippo account, that is not one broken order, it is most of them. The agreed
+  mitigation was to buy one UPS label from `/admin` immediately after the
+  redeploy and revert the variable if it fails.
+  **Activating UPS properly in Shippo is now a real task** (it previously was
+  not): the account must be able to BUY, not merely quote.
 - **The client ships Canada Post AND Purolator** (updated 2026-08-12; was
-  Canada Post only on 2026-08-09), and **UPS is still not a task** — don't
-  re-file "activate UPS in Shippo" as work. It quoting rates was the problem,
-  not the solution.
+  Canada Post only on 2026-08-09). The history worth keeping: UPS quoting rates
+  was the original problem, not the solution — see the incident note below.
   🔴 **What is actually in Vercel is `SHIP_CARRIERS=Canada Post` — Purolator is
   NOT in it.** Read off the live admin's Run check 2026-08-30 (that row prints
   the raw env value). This file claimed `Canada Post,Purolator`; it was wrong.
