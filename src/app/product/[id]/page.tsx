@@ -97,6 +97,7 @@ export default function ProductPage() {
   // this if they're signed in.
   const [accountEmail, setAccountEmail] = useState('');
   const addItem = useCart(s => s.addItem);
+  const startBuyNow = useCart(s => s.startBuyNow);
   const router = useRouter();
 
   const [reviewsData, setReviewsData] = useState<ReviewsData | null>(null);
@@ -198,11 +199,15 @@ export default function ProductPage() {
     setTimeout(() => setAdded(false), 1400);
   };
 
-  // Buy it now: add to cart and jump straight into checkout (?checkout=1 tells
-  // the cart to skip to the shipping/payment step).
+  // Buy it now: an express purchase of THIS item only.
+  //
+  // It used to call addItem() and navigate to checkout, so it bought whatever
+  // was already in the cart too — the opposite of what the button says. It now
+  // sets a separate buy-now line, leaving the cart untouched: replacing the cart
+  // would be worse still, silently discarding a basket someone had built.
   const handleBuyNow = () => {
     if (!inStock) return;
-    addItem(p.id, qty, hasPacks ? pack : 1);
+    startBuyNow(p.id, qty, hasPacks ? pack : 1);
     funnel.addToCart(p.id, p.name, unitTotal, qty);
     router.push('/cart?checkout=1');
   };

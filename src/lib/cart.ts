@@ -16,20 +16,40 @@ const sameLine = (i: CartItem, id: string, pack: number) => i.id === id && (i.pa
 
 interface CartStore {
   items: CartItem[];
+  /**
+   * A single-item express purchase, kept OUT of `items`.
+   *
+   * "Buy it now" used to call addItem() and navigate to checkout, so it bought
+   * whatever was already in the cart as well — the opposite of what the control
+   * says. Replacing the cart instead would be worse: it would silently discard
+   * a basket someone had spent time building.
+   *
+   * So it is a separate line. The cart survives untouched, the express checkout
+   * prices and submits only this, and the header badge keeps showing the real
+   * cart because cartCount()/cartTotal() still read `items`.
+   *
+   * Persisted, so a refresh on the checkout step doesn't drop back to the cart.
+   */
+  buyNow: CartItem | null;
   catalog: Product[]; // live DB prices, kept fresh by <CatalogSync/> in the root layout
   setCatalog: (products: Product[]) => void;
   addItem: (id: string, qty?: number, pack?: number) => void;
   removeItem: (id: string, pack?: number) => void;
   setQty: (id: string, qty: number, pack?: number) => void;
   clearCart: () => void;
+  startBuyNow: (id: string, qty?: number, pack?: number) => void;
+  clearBuyNow: () => void;
   cartCount: () => number;
   cartTotal: () => number;
+  /** Priced total for any set of lines — the cart's, or the buy-now line. */
+  totalFor: (lines: CartItem[]) => number;
 }
 
 export const useCart = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
+      buyNow: null,
       catalog: PRODUCTS,
       setCatalog: (products) => set({ catalog: products }),
       addItem: (id, qty = 1, pack = 1) => set(state => {
@@ -44,12 +64,18 @@ export const useCart = create<CartStore>()(
           : state.items.map(i => sameLine(i, id, pack) ? { ...i, qty } : i),
       })),
       clearCart: () => set({ items: [] }),
+      startBuyNow: (id, qty = 1, pack = 1) => set({ buyNow: { id, qty, pack } }),
+      clearBuyNow: () => set({ buyNow: null }),
+      // Deliberately over `items` only. The header and bottom-nav badges read
+      // these, and an express purchase in flight must not make the cart badge
+      // claim an item the customer never put there.
       cartCount: () => get().items.reduce((s, i) => s + i.qty, 0),
-      cartTotal: () => get().items.reduce((s, i) => {
+      cartTotal: () => get().totalFor(get().items),
+      totalFor: (lines) => lines.reduce((s, i) => {
         const p = get().catalog.find(x => x.id === i.id);
         return s + (p ? packPrice(p, i.pack ?? 1) * i.qty : 0);
       }, 0),
     }),
-    { name: '7oh-cart', partialize: (state) => ({ items: state.items }) }
+    { name: '7oh-cart', partialize: (state) => ({ items: state.items, buyNow: state.buyNow }) }
   )
 );

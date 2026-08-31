@@ -188,7 +188,22 @@ function LineThumb({ product, size = 64 }: { product: Product; size?: number }) 
 }
 
 export default function CartPage() {
-  const { items, removeItem, setQty, clearCart, cartTotal } = useCart();
+  const {
+    items: cartItems, buyNow, removeItem, setQty, clearCart, clearBuyNow, totalFor,
+  } = useCart();
+
+  // Everything below prices, quotes, displays and submits `items`. In express
+  // mode that is the single buy-now line and the saved cart is untouched; in
+  // normal mode it is the cart. Deriving it here rather than at ~15 call sites
+  // is what keeps the two modes from drifting apart.
+  const items = buyNow ? [buyNow] : cartItems;
+  const expressMode = !!buyNow;
+
+  // Leaving the checkout ends the express purchase — otherwise the next visit
+  // to /cart would show the buy-now item in place of the customer's real cart,
+  // which looks exactly like the cart having been emptied. A refresh does not
+  // run this, and should not: the mode is meant to survive one.
+  useEffect(() => () => { useCart.getState().clearBuyNow(); }, []);
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   useEffect(() => {
     fetchWithTimeout('/api/products')
@@ -364,11 +379,11 @@ export default function CartPage() {
       fetch('/api/abandoned-cart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, items, subtotal: cartTotal() }),
+        body: JSON.stringify({ email, items, subtotal: totalFor(items) }),
       }).catch(() => {});
     }, 1500);
     return () => clearTimeout(t);
-  }, [step, form.email, items, cartTotal]);
+  }, [step, form.email, items, totalFor]);
 
   // Live shipping rates (Shippo / ClickShip): once there's enough of an
   // address to quote, fetch real carrier rates (debounced). If nothing comes
@@ -433,7 +448,9 @@ export default function CartPage() {
     setErrors({});
   };
 
-  const subtotal = cartTotal();
+  // Over `items`, not the store's cart: in express mode the cart may hold other
+  // products that are explicitly NOT being bought right now.
+  const subtotal = totalFor(items);
   const selectedRate = liveRates.find(r => `${r.provider}:${r.id}` === selectedRateKey);
   // Live carrier rate when one's been quoted and picked; otherwise the flat
   // fallback rate (which is every order while Shippo/ClickShip aren't
@@ -580,7 +597,9 @@ export default function CartPage() {
         // It previously fired only on the Stripe success page, so it stopped
         // firing at all when Stripe went and the funnel lost its final step.
         funnel.purchase(data.order.order_number, total);
-        clearCart();
+        // Express purchases clear only their own line. Calling clearCart() here
+        // would delete a basket the customer built and did not just pay for.
+        if (expressMode) clearBuyNow(); else clearCart();
         try { localStorage.removeItem('7oh_ref'); } catch {}
         const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod };
         // Persist so the payment instructions survive leaving/returning.
@@ -825,6 +844,32 @@ export default function CartPage() {
             ) : (
               /* Checkout form */
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Express purchase: say so, and say the cart is safe.
+                    Without this the customer sees one item at checkout while
+                    the header badge shows several, which reads as the cart
+                    having lost something rather than as a deliberate
+                    single-item buy. */}
+                {expressMode && (
+                  <div className="card" style={{ padding: '14px 18px', display: 'flex', gap: 10, alignItems: 'flex-start', borderLeft: '3px solid var(--forest)' }}>
+                    <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
+                      <strong>Buying this item on its own.</strong>{' '}
+                      {cartItems.length > 0 ? (
+                        <>
+                          Your cart is saved and untouched —{' '}
+                          <button
+                            type="button"
+                            onClick={() => { clearBuyNow(); setStep('cart'); }}
+                            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--forest)', textDecoration: 'underline', cursor: 'pointer' }}
+                          >
+                            check out everything instead
+                          </button>.
+                        </>
+                      ) : (
+                        <>Checking out this item only.</>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {/* Shipping card */}
                 <div className="card" style={{ padding: 28 }}>
                   <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
