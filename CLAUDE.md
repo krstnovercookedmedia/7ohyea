@@ -459,6 +459,17 @@ what the programme owed. Both halves now live in one tab.
   `cutoffLabel` "2:00 PM PT"). Pages should render `cutoffLabel`, not a literal.
 
 ## Shipping
+- **The label's sender is `Ember Peaks Inc.`, not 7OHYEA** (owner, 2026-08-31).
+  `SHIP_FROM_NAME`, and the code fallback matches so a fresh environment can't
+  quietly revert to the brand name. Three reasons it is the legal entity:
+  the card statement already reads "Ember Peaks Inc.", so the parcel on the
+  doorstep and the line on the statement agree; the checkout promises plain
+  packaging with "no branding, no product names", which a box from 7OHYEA
+  breaks; and it is what ClickShip's own Ship From block says.
+  ⚠️ **`SITE.brandName` stays `7OHYEA`** — the storefront brand and the shipping
+  entity are deliberately different, and a change to one must not be assumed to
+  follow to the other. Pinned by tests in `shipping.test.ts`.
+  It is also sent as `contact_name`, which ClickShip requires to book.
 - **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
   case/spacing-insensitive; unset = all). It exists because **quoting and buying
   are separate permissions in Shippo**: UPS quoted $15.35, a customer paid it,

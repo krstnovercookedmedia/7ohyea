@@ -54,7 +54,14 @@ export interface Shipment { from: ShipAddress; to: ShipAddress; parcel: Parcel; 
 // BC placeholder so nothing crashes, but real rates need your real address.
 export function shipFrom(): ShipAddress {
   return {
-    name: process.env.SHIP_FROM_NAME || '7OHYEA',
+    // The LEGAL entity, not the storefront brand — this prints on the shipping
+    // label and is what the card statement already reads ("Ember Peaks Inc."),
+    // so the two match on a customer's doorstep and on their statement. It also
+    // serves the plain-packaging promise on checkout: the parcel carries no
+    // product name and not the store's name either.
+    //
+    // SITE.brandName stays 7OHYEA. These are deliberately different things.
+    name: process.env.SHIP_FROM_NAME || 'Ember Peaks Inc.',
     street1: process.env.SHIP_FROM_STREET || '',
     city: process.env.SHIP_FROM_CITY || 'Vancouver',
     province: process.env.SHIP_FROM_PROVINCE || 'BC',
@@ -811,7 +818,8 @@ function clickshipEstablishment(a: ShipAddress) {
     // reports one missing field at a time — the origin failing first says
     // nothing about whether the destination would have failed next.
     //
-    // `name` is never empty in practice: the origin falls back to '7OHYEA' in
+    // `name` is never empty in practice: the origin falls back to the legal
+    // entity name in
     // shipFrom() and the destination to 'Customer' in the admin route. The
     // fallback here is belt-and-braces, because an empty string reproduces
     // exactly the error this line exists to fix.

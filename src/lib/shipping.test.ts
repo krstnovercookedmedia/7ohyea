@@ -1776,3 +1776,41 @@ describe('cancelling a label uses the provider that sold it', () => {
     expect((call![1]?.method || '').toUpperCase()).toBe('DELETE');
   });
 });
+
+describe('the shipping origin name', () => {
+  it('is the legal entity, not the storefront brand', async () => {
+    // Prints on the label and matches what the card statement already reads, so
+    // the parcel on the doorstep and the line on the statement agree. It also
+    // serves the plain-packaging promise: the box carries neither the product
+    // name nor the store's.
+    delete process.env.SHIP_FROM_NAME;
+    expect(shipFrom().name).toBe('Ember Peaks Inc.');
+  });
+
+  it('is overridable without a deploy', () => {
+    process.env.SHIP_FROM_NAME = 'Someone Else Ltd.';
+    expect(shipFrom().name).toBe('Someone Else Ltd.');
+    delete process.env.SHIP_FROM_NAME;
+  });
+
+  it('is not the storefront brand name', async () => {
+    // SITE.brandName stays 7OHYEA. These are deliberately different things, and
+    // a change to one must not be assumed to follow to the other.
+    const { SITE } = await import('../config/site');
+    delete process.env.SHIP_FROM_NAME;
+    expect(shipFrom().name).not.toBe(SITE.brandName);
+  });
+
+  it('reaches the carrier as both name and contact_name', async () => {
+    delete process.env.SHIP_FROM_NAME;
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    await withFakeClock(() => getRates(CS_SHIPMENT()));
+    const origin = detailsSentTo(fetchMock, '/rate').origin;
+    expect(origin.name).toBe('Ember Peaks Inc.');
+    expect(origin.contact_name).toBe('Ember Peaks Inc.');
+  });
+});
