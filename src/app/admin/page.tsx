@@ -99,6 +99,28 @@ const aFetch = (url: string, init: RequestInit = {}) =>
     headers: { 'Content-Type': 'application/json', 'x-admin-key': _adminKey, ...(init.headers as object) },
   });
 
+/**
+ * What a 401 from an admin section actually means.
+ *
+ * The old wording said only "ask an owner to grant it", which is wrong half the
+ * time and actively misleading the other half: **permissions are signed into the
+ * session token at login**, so a permission granted after you signed in is not
+ * in the token you are holding. The server rejects it, and the screen tells you
+ * to go and grant something you already have.
+ *
+ * It also explains why a section can work on a phone and fail on a desktop — the
+ * token lives in sessionStorage, so every browser holds its own, issued at
+ * whatever time that browser last signed in. That looks like a device bug and
+ * is not one.
+ */
+function permDeniedMessage(section: string, noun: string): string {
+  return `Your session does not carry the ${section} permission, so ${noun} cannot be shown. `
+    + 'If it was granted recently, sign out and back in — permissions are baked into your session '
+    + 'when you sign in, so a new one does not apply to a session that is already open. '
+    + '(This is also why a section can work in one browser and not another.) '
+    + 'Otherwise, ask an owner to grant it under Users.';
+}
+
 function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
   const MAP: Record<string, { bg: string; color: string }> = {
     pending:     { bg: 'var(--warn-bg)',    color: 'var(--warn)' },
@@ -1207,7 +1229,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
         onUnread?.(d.conversations.filter((c: ChatConvo) => (c.admin_unread || 0) > 0).length);
       } else {
         setListError(res.status === 401
-          ? 'Your account does not have the Messages permission, so conversations cannot be shown. Ask an owner to grant it under Users.'
+          ? permDeniedMessage('Messages', 'conversations')
           : (typeof d.error === 'string' ? d.error : `Could not load conversations (HTTP ${res.status}).`));
       }
     } catch {
@@ -2104,7 +2126,7 @@ function MessagesTab({ onChatUnread, onInqUnread }: {
         onInqUnread(d.inquiries.filter((r: Inquiry) => !r.read).length);
       } else {
         setError(res.status === 401
-          ? 'Your account does not have the Messages permission, so inquiries cannot be shown. Ask an owner to grant it under Users.'
+          ? permDeniedMessage('Messages', 'inquiries')
           : (typeof d.error === 'string' ? d.error : `Could not load inquiries (HTTP ${res.status}).`));
       }
     } catch {
