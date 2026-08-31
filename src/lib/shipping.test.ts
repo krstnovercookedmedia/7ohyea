@@ -1725,3 +1725,54 @@ describe('contact_name, which Freightcom requires to book but not to quote', () 
     expect(detailsSentTo(fetchMock, '/shipment').origin.contact_name).toBeTruthy();
   });
 });
+
+describe('cancelling a label uses the provider that sold it', () => {
+  // Shippo and ClickShip cancel through completely different endpoints —
+  // Shippo POSTs /refunds/, ClickShip does DELETE /shipment/{id}. The orders
+  // PATCH hardcoded 'shippo', so cancelling an order whose label came from
+  // ClickShip called Shippo with a Freightcom shipment id: the call fails, the
+  // postage stays paid, and nothing on screen says so.
+  const route = readFileSync(new URL('../app/api/orders/route.ts', import.meta.url), 'utf8');
+  const buyRoute = readFileSync(new URL('../app/api/admin/shipping/route.ts', import.meta.url), 'utf8');
+  const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('no longer hardcodes shippo', () => {
+    expect(strip(route)).not.toContain("refundLabel('shippo'");
+  });
+
+  it('reads the provider off the order', () => {
+    const code = strip(route);
+    expect(code).toContain('label_provider');
+    expect(code).toContain("refundLabel(labelProvider || 'shippo', labelTxn)");
+  });
+
+  it('falls back to shippo for labels bought before the column existed', () => {
+    // Every one of those came from Shippo — ClickShip had never bought a label.
+    expect(strip(route)).toContain("labelProvider || 'shippo'");
+  });
+
+  it('records the provider when the label is bought', () => {
+    // Written in the same statement as label_txn: the txn is the handle a
+    // cancellation needs and the provider decides which endpoint accepts it, so
+    // a txn stored without one is a label that cannot be refunded.
+    const code = strip(buyRoute);
+    expect(code).toMatch(/label_txn: label\.txn, label_provider: label\.provider/);
+  });
+
+  it('ships a migration for the column', () => {
+    const sql = readFileSync(new URL('../../supabase/migrations/2026_08_order_label_provider.sql', import.meta.url), 'utf8');
+    expect(sql).toContain('add column if not exists label_provider');
+  });
+
+  it('routes a clickship refund to the DELETE endpoint, not shippo', async () => {
+    // The behaviour the whole change exists for.
+    const fetchMock = stubClickship({ cancel: { status: 200 } });
+    process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+    process.env.CLICKSHIP_API_BASE = CS_BASE;
+    const r = await refundLabel('clickship', 'shp_123');
+    expect(r.state).toBe('success');
+    const call = fetchMock.mock.calls.find(c => String(c[0]).includes('/shipment/shp_123'));
+    expect(call).toBeTruthy();
+    expect((call![1]?.method || '').toUpperCase()).toBe('DELETE');
+  });
+});

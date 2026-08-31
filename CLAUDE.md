@@ -812,9 +812,32 @@ the detail line under each row carries whatever identifies the card.
   built. Any future "ClickShip refused the booking" goes straight to
   `error_log` → `shipping.clickship.buy` → **`detail`**, which carries the
   response body; the thrown message never names the field.
+- ✅ **PROVEN END TO END 2026-08-31.** A real Purolator Ground label was booked
+  and printed: PIN `520726276105`, `REF: ORD-MTH1AXLP`, Nanaimo → Niagara Falls.
+  Quote, book, label PDF and tracking all work.
+  - **The label does NOT appear in the ClickShip dashboard.** We book through the
+    *Freightcom Customer API*, and ClickShip is a front-end on Freightcom — so
+    look in Freightcom's portal, not ClickShip's. Unconfirmed but it matches the
+    evidence; worth settling with the account holder, since it decides where the
+    billing for these labels is visible.
+  - **`SHIP_FROM_PHONE` does not print on a ClickShip label.** The printed label
+    showed `647-914-4186` for BOTH sender and recipient — a Freightcom/ClickShip
+    account number, not ours and not the customer's. So the note under Shipping
+    saying that variable is "visible to every customer" holds for Shippo labels
+    only. It is still required: carriers refuse to *sell* a label without one.
 - ⚠️ **The rest of ClickShip still hasn't touched the real API.** The sandbox has
   no egress to Freightcom, so the tests pin request/response handling to the
   spec. Auth is the raw token in `Authorization` — no `Bearer`.
+- 🔴 **Cancelling a label used the wrong provider, and it cost real money
+  silently.** The orders PATCH called `refundLabel('shippo', txn)` **hardcoded**,
+  so cancelling an order whose label came from ClickShip sent a Freightcom
+  shipment id to Shippo's `/refunds/`. That can only fail, the postage stays
+  paid, and the only trace was a `shipping.label.refund` row. The provider is now
+  stored on the order (`label_provider`,
+  **`2026_08_order_label_provider.sql` — must be applied**) and written in the
+  same statement as `label_txn`, because a txn without a provider is a label
+  nothing can refund. Null falls back to `'shippo'`: every label bought before
+  the column existed came from there, ClickShip having never bought one.
 - 🟡 **The owner is enabling it ALONGSIDE Shippo** (her call, 2026-08-30, after
   the risk below was put to her). `getRates()` runs both providers in parallel
   and merges, so from the moment `CLICKSHIP_API_KEY` is set in Vercel a

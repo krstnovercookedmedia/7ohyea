@@ -275,9 +275,13 @@ export async function PATCH(req: NextRequest) {
     // entirely rather than just skipping the label refund.
     let labelTxn: string | null = null;
     let labelRefundState: string | null = null;
+    // Which provider sold the label. Shippo and ClickShip cancel through
+    // completely different endpoints, so refunding a ClickShip label through
+    // Shippo's /refunds/ simply fails and the postage stays paid.
+    let labelProvider: string | null = null;
     {
       const { data: lbl, error: lblErr } = await supabase
-        .from('orders').select('label_txn,label_refund').eq('id', id).single();
+        .from('orders').select('label_txn,label_refund,label_provider').eq('id', id).single();
       if (lblErr) {
         void reportError('orders.label_columns_missing', lblErr.message, {
           detail: { hint: 'Apply supabase/migrations/2026_08_order_cancel.sql — label refunds are skipped until then.' },
@@ -286,6 +290,7 @@ export async function PATCH(req: NextRequest) {
       } else {
         labelTxn = (lbl as { label_txn?: string | null })?.label_txn ?? null;
         labelRefundState = (lbl as { label_refund?: string | null })?.label_refund ?? null;
+        labelProvider = (lbl as { label_provider?: string | null })?.label_provider ?? null;
       }
     }
 
@@ -317,14 +322,24 @@ export async function PATCH(req: NextRequest) {
     if (releasing && labelTxn && labelRefundState !== 'success') {
       try {
         const { refundLabel } = await import('@/lib/shipping');
-        labelRefund = await refundLabel('shippo', labelTxn);
+        // 🔴 This was hardcoded to 'shippo', so cancelling an order whose label
+        // came from ClickShip called Shippo's /refunds/ with a Freightcom
+        // shipment id — which cannot succeed, so the postage stayed paid with
+        // nothing on screen saying so. The two providers cancel through
+        // different endpoints entirely (Shippo /refunds/, ClickShip
+        // DELETE /shipment/{id}).
+        //
+        // Falls back to 'shippo' when the column is null: every label bought
+        // before 2026_08_order_label_provider.sql was applied came from Shippo,
+        // since ClickShip had never bought one.
+        labelRefund = await refundLabel(labelProvider || 'shippo', labelTxn);
       } catch (e) {
         labelRefund = { state: 'error', message: e instanceof Error ? e.message : 'Refund call failed' };
       }
       await supabase.from('orders').update({ label_refund: labelRefund.state }).eq('id', id);
       if (labelRefund.state === 'error') {
         await reportError('shipping.label.refund', labelRefund.message || 'refund failed', {
-          detail: { orderId: id, txn: labelTxn },
+          detail: { orderId: id, txn: labelTxn, provider: labelProvider || 'shippo' },
         });
       }
     }

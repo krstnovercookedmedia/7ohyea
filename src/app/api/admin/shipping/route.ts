@@ -122,13 +122,22 @@ export async function POST(req: NextRequest) {
       // Keep the transaction id: it's the only handle a refund accepts, so
       // without it a cancelled order's postage can never be reclaimed.
       if (label.txn) {
+        // `label_provider` alongside it, and in the SAME statement, because the
+        // two are only useful together: the txn is the handle a cancellation
+        // needs and the provider decides which endpoint accepts it. Shippo and
+        // ClickShip cancel through completely different calls, so a txn with no
+        // provider gets refunded through whichever one is guessed — which for a
+        // ClickShip label means the postage is never released.
         const { error: txnErr } = await sb.from('orders')
-          .update({ label_txn: label.txn, label_refund: null }).eq('id', orderId);
+          .update({ label_txn: label.txn, label_provider: label.provider, label_refund: null }).eq('id', orderId);
         if (txnErr) {
           // Not fatal to the shipment, but it does mean this label can never be
           // refunded automatically — worth a durable record rather than a shrug.
           void reportError('shipping.label.txn_unsaved', txnErr.message, {
-            detail: { orderId, txn: label.txn, hint: 'Apply 2026_08_order_cancel.sql' },
+            detail: {
+              orderId, txn: label.txn, provider: label.provider,
+              hint: 'Apply 2026_08_order_cancel.sql and 2026_08_order_label_provider.sql',
+            },
           });
         }
       }
