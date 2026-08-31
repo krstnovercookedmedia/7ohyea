@@ -1,11 +1,17 @@
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, emailWrapper } from '@/lib/email';
+import { sendEmail, emailWrapper, adminEmail } from '@/lib/email';
 
 // Emails the team the new newsletter signups for the period, with a CSV to
 // import. Shared by the daily cron and the admin "Send digest now" button.
 export async function sendSubscriberDigest(period: 'week' | 'month'): Promise<{ count: number; sent: boolean }> {
   const sb = createServiceClient();
-  const to = process.env.ADMIN_EMAIL || process.env.RESEND_FROM_EMAIL || '';
+  // adminEmail(), not a chain of fallbacks. This carries the full subscriber
+  // list as a CSV, so where it lands matters more than for any other message
+  // the store sends: the old fallback to RESEND_FROM_EMAIL would have mailed it
+  // to orders@…, which nobody reads. adminEmail() returns null and reports the
+  // misconfiguration instead, which is the rule everywhere else and was worth
+  // having here most of all.
+  const to = adminEmail();
   const now = new Date();
   const cutoff = new Date(now);
   if (period === 'week') cutoff.setUTCDate(cutoff.getUTCDate() - 7);
