@@ -2731,13 +2731,14 @@ Supabase project settings, not the owner's.
   Wix) before any of this can proceed — records added at a registrar that isn't
   the DNS host do nothing at all. Don't spend time debugging Resend or the
   Namesilo panel; this is the whole problem.
-  🔴 **WHO REGISTERS `7ohyea.ca` IS UNRESOLVED — verify before acting.** Three
-  different answers have been recorded here, each believed at the time:
-  Namesilo (wrong), **Wix** (owner, 2026-08-27), **Namecheap** (owner, later the
-  same day, not yet checked against the account). Do not plan a launch step on
-  any of them until someone has actually looked. It matters because the
-  nameserver change happens **at the registrar**, and work in the wrong panel
-  does nothing at all.
+  ✅ **RESOLVED 2026-08-31: `7ohyea.ca` is registered at WIX. `7ohyea.com` is
+  registered at NAMECHEAP and is the owner's.** Checked against both accounts by
+  the owner. Three answers had been recorded here before this, each believed at
+  the time (Namesilo, Wix, Namecheap) — the confusion was that BOTH were partly
+  true, of different domains. So:
+  - the `.ca` nameserver change happens **in Wix**, and
+  - the `.com` at Namecheap gives **full DNS control today**, which matters far
+    more than it looks (see the Resend note below).
   **The test, one login, minutes:** Namecheap → Domain List. If `7ohyea.ca` is
   there with an expiry date and a Manage button, Namecheap is the registrar and
   the Wix entry is a *connected* domain. If it is absent, it is not at Namecheap.
@@ -2766,11 +2767,20 @@ Supabase project settings, not the owner's.
   renew independently of the Wix plan that expires 18 September?** A domain
   bundled free with a Wix Premium plan can lapse with it. Confirm before the
   plan does.
-  🔴 **`7ohyea.com` is NOT the owner's.** Corrected 2026-08-27 from the Wix
-  Domains screen and the owner's Namesilo account: `.com` shows as *"managed by
-  third party, connected by DNS"* in Wix and does not appear in Namesilo at all,
-  so a third party holds it. An earlier note here claimed it was the owner's and
-  could verify Resend — it can't.
+  ✅ **`7ohyea.com` IS the owner's, at Namecheap** (confirmed 2026-08-31 against
+  the account). A note here previously said a third party held it, inferred from
+  Wix showing it as *"managed by third party, connected by DNS"* and from its
+  absence in Namesilo. Both observations were correct and the conclusion was
+  wrong: Wix says that about any domain it doesn't register, and the account it
+  is in is **Namecheap**, which nobody had looked in.
+  🔑 **This unblocks email without waiting for the `.ca` DNS move.** Namecheap
+  gives full DNS control, so the `send.` subdomain MX + DKIM that Resend needs
+  can be created on `7ohyea.com` right now — the thing Wix cannot do and the
+  sole reason `RESEND_FROM_EMAIL` has nowhere to point. `RESEND_FROM_EMAIL` is a
+  standalone env var, not tied to `NEXT_PUBLIC_SITE_URL`, so sending from
+  `@7ohyea.com` while the storefront is `.ca` is purely a configuration choice.
+  It is the same brand, so a customer recognises it; `emberpeaks.ca` (Namesilo)
+  is the other credible candidate and matches the card statement.
   **What the owner actually holds at Namesilo** (all on `dnsowl.com`, i.e. real
   DNS control, expiring 2027-07-18): **`7ohyeah.ca`** and **`7ohyeah.com`** —
   note the trailing **h**, which makes them lookalikes of the brand rather than
