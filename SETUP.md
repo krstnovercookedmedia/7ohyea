@@ -234,12 +234,26 @@ subdomain only, without the domain.** Namesilo appends the domain for you. For
 name creates `resend._domainkey.7ohyea.ca.7ohyea.ca`, which resolves to
 nothing and verifies as failed with no explanation.
 
+🔴 **Read the records off Resend's own screen — do NOT use a remembered set.**
+Resend changed theirs. An account added 2026-08-31 asks for **two CNAMEs** on
+their own MTA, not the MX + SPF TXT that older accounts used:
+
 | Resend shows | Namesilo type | Hostname field | Value field |
 | --- | --- | --- | --- |
 | TXT `resend._domainkey.<domain>` | TXT | `resend._domainkey` | the whole `p=MIGf…` string |
-| MX `send.<domain>` | MX | `send` | the `feedback-smtp…` host, Distance `10` |
-| TXT `send.<domain>` | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
-| TXT `_dmarc.<domain>` | TXT | `_dmarc` | `v=DMARC1; p=none;` |
+| CNAME `rsend.<domain>` | CNAME | `rsend` | `rsend.forge.rmta.net` |
+| CNAME `send.<domain>` | CNAME | `send` | `send.forge.rmta.net` |
+| TXT `_dmarc.<domain>` (optional) | TXT | `_dmarc` | `v=DMARC1; p=none;` |
+
+⚠️ **If an MX or TXT was already added on `send`, DELETE it before adding the
+CNAME.** DNS forbids a CNAME coexisting with any other record type at the same
+name, so leaving them there breaks the zone at that name rather than merely
+being redundant. This happened for real on 2026-08-31, from following the table
+above in its previous form.
+
+**The older set, kept only so an existing verified domain isn't mistaken for
+misconfigured:** MX `send` → `feedback-smtp.<region>.amazonses.com` distance 10,
+plus TXT `send` → `v=spf1 include:amazonses.com ~all`.
 
 Notes that save a round trip:
 - **Distance** is Namesilo's word for MX priority.
