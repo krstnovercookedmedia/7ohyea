@@ -2789,7 +2789,28 @@ Supabase project settings, not the owner's.
    success while leaving no row and no trace. Wants a `reportError` like every
    other fail-open path here.
 
-- **Email does not send at all yet, and that is the biggest open item.** No
+- ✅ **EMAIL IS LIVE (2026-08-31).** This was the biggest open item on this file
+  since 2026-08-08 and it is closed. `emberpeaks.ca` is verified in Resend and
+  `RESEND_FROM_EMAIL` is `7OHYEA <orders@emberpeaks.ca>`. Proven by a real
+  contact-form submission arriving in the inbox — not spam — which exercises the
+  whole chain: the API key, the From line, `ADMIN_EMAIL`, DKIM and SPF.
+  So order confirmations, payment-received notices, shipped emails with tracking,
+  form alerts, the subscriber digest and admin campaigns all work now.
+  🔴 **Customer password reset is STILL broken**, and it is a different pipeline:
+  Supabase sends it, not us. Custom SMTP in Supabase → Authentication → SMTP
+  Settings (host `smtp.resend.com`, port 465, username the literal word
+  `resend`, password a Resend API key, sender `orders@emberpeaks.ca`) plus the
+  redirect allowlist under URL Configuration, or the link in the mail lands
+  nowhere. Attempted 2026-08-31 and blocked on Supabase's own dashboard refusing
+  to save.
+  ⚠️ **What actually went wrong on the first attempt is worth knowing**: the SMTP
+  password field was pasted with a Resend key AND a Shippo key in one string
+  (`re_… shippo: shippo_live_…`). SMTP auth fails on that with no useful message,
+  and both keys had to be treated as exposed and rotated. The password takes the
+  Resend key alone — no label, no second value.
+  **The history below is kept because the DNS reasoning still applies to
+  `7ohyea.ca`, which has not moved.**
+- ~~**Email does not send at all yet.**~~ No
   verified sending domain, so `RESEND_FROM_EMAIL` has nowhere valid to point.
   A customer can complete an order and never receive a confirmation. It fails
   *silently* by design (`sendEmail` logs and returns false when
