@@ -874,8 +874,22 @@ the detail line under each row carries whatever identifies the card.
   stored on the order (`label_provider`,
   **`2026_08_order_label_provider.sql` — must be applied**) and written in the
   same statement as `label_txn`, because a txn without a provider is a label
-  nothing can refund. Null falls back to `'shippo'`: every label bought before
-  the column existed came from there, ClickShip having never bought one.
+  nothing can refund.
+  🔴 **The null fallback to `'shippo'` was justified with a claim that was
+  already false.** The note said "every label bought before the column existed
+  came from Shippo, ClickShip having never bought one" — but the FIRST ClickShip
+  label (Purolator, `ORD-MTH1AXLP`) was bought hours before the column shipped.
+  So it defaulted to Shippo, whose account has no Purolator, and both tracking
+  and refunding went to the wrong provider: tracking returned `Shippo returned
+  HTTP 400`, and a cancellation would have failed to reclaim the postage leaving
+  only an `error_log` row.
+  **Backfilled by `2026_08_order_label_provider_backfill.sql`** — Purolator to
+  `clickship`, everything else carrying a `label_txn` to `shippo` — after which
+  no row relies on the default. The default stays for new rows, and a Shippo 4xx
+  on an order with **no** recorded provider now says so in the error rather than
+  presenting as a tracking fault.
+  🔑 The general lesson: **"X has never happened yet" stops being true the moment
+  X happens**, and a default justified by it keeps applying afterwards.
 - 🟡 **The owner is enabling it ALONGSIDE Shippo** (her call, 2026-08-30, after
   the risk below was put to her). `getRates()` runs both providers in parallel
   and merges, so from the moment `CLICKSHIP_API_KEY` is set in Vercel a

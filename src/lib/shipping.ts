@@ -1300,6 +1300,18 @@ export async function trackShipment(opts: {
       // A 404 here is ordinary, not a fault: the carrier has not scanned the
       // parcel yet. Reporting it would fill error_log with normal operation.
       if (res.status === 404) return { status: 'pre_transit', detail: 'not yet scanned by the carrier', error: null };
+      // A 4xx from Shippo for a carrier it has no account for reads as a
+      // tracking fault when the real problem is that the wrong provider was
+      // asked. `orders.label_provider` is null on every label bought before that
+      // column existed — including the first ClickShip one — so this is exactly
+      // the case where the default lands on the wrong provider.
+      if (res.status < 500 && !opts.provider) {
+        return none(
+          `Shippo returned HTTP ${res.status} for ${opts.carrier || 'this carrier'}. This order has no label_provider recorded, ` +
+          `so Shippo was assumed — if the label came from ClickShip, set orders.label_provider = 'clickship' on it ` +
+          `(see 2026_08_order_label_provider_backfill.sql).`,
+        );
+      }
       void reportError('shipping.shippo.track', `HTTP ${res.status}`, {
         detail: { status: res.status, carrier: slug, body: JSON.stringify(body).slice(0, 400) },
         alert: false,
