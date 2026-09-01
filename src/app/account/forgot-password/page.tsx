@@ -12,9 +12,37 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setLoading(true);
     const base = typeof window !== 'undefined' ? window.location.origin : 'https://7ohyea.ca';
-    await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
       redirectTo: `${base}/account/reset-password`,
     });
+
+    // 🔴 The visitor is told the same thing either way, ON PURPOSE — saying
+    // "no account with that address" turns this form into a way to test which
+    // of your customers shop here. That is correct, and it is also why this
+    // failure has been invisible: the reset mail is sent by SUPABASE, not by
+    // our code, so a broken SMTP setup never reaches reportError on the server
+    // and the only symptom is a customer who cannot get back into their
+    // account and does not tell anyone.
+    //
+    // The browser holds the only evidence there is. Send it on.
+    //
+    // Deliberately without the address: it would put a customer's email in
+    // error_log to record a fault that is not about them. The likely messages
+    // are configuration ("Error sending recovery email") or Supabase's own
+    // rate limit, and neither needs to name anyone.
+    if (error) {
+      void fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'auth-reset',
+          message: error.message || 'resetPasswordForEmail failed',
+          path: '/account/forgot-password',
+        }),
+        keepalive: true,
+      }).catch(() => { /* a report that cannot be sent must not break the form */ });
+    }
+
     setSent(true);
     setLoading(false);
   };

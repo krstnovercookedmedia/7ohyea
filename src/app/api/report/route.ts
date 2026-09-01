@@ -18,7 +18,11 @@ const MAX_REPORTS = 5;                    // per IP
 const WINDOW_MS   = 10 * 60 * 1000;       // per 10 minutes
 const LOCKOUT_MS  = 10 * 60 * 1000;
 
-const ALLOWED_SCOPES = new Set(['render', 'global']);
+// `auth-reset` is not a render crash: it is the password-reset email failing to
+// send. Supabase sends that mail, not us, so it never reaches reportError on the
+// server — the browser holds the only evidence, and without a scope here it had
+// nowhere to put it. See account/forgot-password.
+const ALLOWED_SCOPES = new Set(['render', 'global', 'auth-reset']);
 
 export async function POST(req: NextRequest) {
   const noContent = new NextResponse(null, { status: 204 });
