@@ -1593,7 +1593,37 @@ export function bestRateChoices(rates: ShipRate[], limit = 3): ShipRate[] {
     return cheaper && faster && strictly;
   }));
 
-  return kept.sort((a, b) => a.amount - b.amount).slice(0, limit);
+  const byPrice = kept.sort((a, b) => a.amount - b.amount);
+
+  // 🔴 Every carrier gets a slot before any carrier gets a second one.
+  //
+  // Straight cheapest-first spent two of three slots on Canada Post (Expedited
+  // $19.33 and Xpresspost $23.21) and pushed UPS off the list entirely, even
+  // though UPS had quoted and passed the allow-list. Reported as "Purolator
+  // shows now but UPS don't" — and from the cart it is indistinguishable from
+  // UPS not quoting at all, which is the failure this whole area keeps
+  // producing.
+  //
+  // It also gets more valuable the more providers there are: ClickShip alone
+  // returns 23 rates across seven carriers, so without this a single carrier's
+  // service list can crowd out every alternative.
+  //
+  // A SECOND service from a carrier is still worth showing — Expedited (~7d)
+  // and Xpresspost (~3d) are a real choice about speed, not noise — so the
+  // extras aren't dropped, just queued behind the first round. Which is why the
+  // route asks for four: three carriers plus the best runner-up.
+  const seen = new Set<string>();
+  const firstPerCarrier: ShipRate[] = [];
+  const extras: ShipRate[] = [];
+  for (const r of byPrice) {
+    const carrier = r.carrier.trim().toLowerCase();
+    if (seen.has(carrier)) extras.push(r);
+    else { seen.add(carrier); firstPerCarrier.push(r); }
+  }
+
+  // Re-sorted by price for display: the picker is read top to bottom and the
+  // cheapest option belongs first, whatever order the slots were filled in.
+  return [...firstPerCarrier, ...extras].slice(0, limit).sort((a, b) => a.amount - b.amount);
 }
 
 /**

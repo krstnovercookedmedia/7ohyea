@@ -82,8 +82,13 @@ export async function POST(req: NextRequest) {
     if (rates.length === 0) return NextResponse.json({ rates: [] });
 
     // Cheapest per carrier+service, minus any option beaten on both price and
-    // speed, top 3 so the picker stays short. See bestRateChoices().
-    return NextResponse.json({ rates: bestRateChoices(rates, 3) });
+    // speed, every carrier before any carrier's second service. See
+    // bestRateChoices().
+    //
+    // Four, not three: three carriers are allowed (Canada Post, Purolator, UPS)
+    // and at three slots the runner-up service could only appear by displacing
+    // a whole carrier. Four fits all three plus the best second option.
+    return NextResponse.json({ rates: bestRateChoices(rates, 4) });
   } catch {
     return NextResponse.json({ rates: [] });
   }

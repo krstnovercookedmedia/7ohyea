@@ -394,6 +394,65 @@ function rate(p: Partial<ShipRate> & { carrier: string; service: string; amount:
   return { provider: 'shippo', id: `${p.carrier}-${p.service}`, currency: 'CAD', days: null, ...p };
 }
 
+describe('bestRateChoices gives every carrier a slot first', () => {
+  // The live quote to Niagara Falls, exactly as it reached the cart: cheapest
+  // first spent two of three slots on Canada Post and dropped UPS, which had
+  // quoted and passed the allow-list. From the cart that is indistinguishable
+  // from UPS not quoting at all.
+  const LIVE = () => [
+    rate({ carrier: 'Canada Post', service: 'Expedited Parcel', amount: 19.33, days: 7 }),
+    rate({ carrier: 'Purolator', service: 'Ground', amount: 23.13, days: 6 }),
+    rate({ carrier: 'Canada Post', service: 'Xpresspost', amount: 23.21, days: 3 }),
+    rate({ carrier: 'UPS', service: 'Standard', amount: 24.90, days: 5 }),
+  ];
+
+  it('shows the third carrier ahead of a second service from the first', () => {
+    const out = bestRateChoices(LIVE(), 3);
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post', 'Purolator', 'UPS']);
+  });
+
+  it('keeps the runner-up service when there is room for it', () => {
+    // A second Canada Post service is a real choice about speed — Xpresspost is
+    // ~3 days against Expedited's ~7 — so it is queued behind the first round,
+    // not discarded. Four slots fit three carriers plus the best extra.
+    const out = bestRateChoices(LIVE(), 4);
+    expect(out.map(r => r.service)).toEqual(['Expedited Parcel', 'Ground', 'Xpresspost', 'Standard']);
+  });
+
+  it('still lists cheapest first', () => {
+    // Slots are filled carrier by carrier; the picker is read top to bottom.
+    const out = bestRateChoices(LIVE(), 4);
+    expect(out.map(r => r.amount)).toEqual([19.33, 23.13, 23.21, 24.90]);
+  });
+
+  it('does not pad the list when one carrier is all there is', () => {
+    const out = bestRateChoices([
+      rate({ carrier: 'Canada Post', service: 'Expedited', amount: 19.33, days: 7 }),
+      rate({ carrier: 'Canada Post', service: 'Xpresspost', amount: 23.21, days: 3 }),
+    ], 4);
+    expect(out).toHaveLength(2);
+  });
+
+  it('matches carriers case-insensitively when filling the first round', () => {
+    // Two providers spell the same carrier differently and would otherwise each
+    // claim a "first" slot, which is the crowding this exists to prevent.
+    const out = bestRateChoices([
+      rate({ carrier: 'Canada Post', service: 'Expedited', amount: 19.33, days: 7 }),
+      rate({ carrier: 'canada post', service: 'Xpresspost', amount: 20.00, days: 3 }),
+      rate({ carrier: 'Purolator', service: 'Ground', amount: 23.13, days: 6 }),
+    ], 2);
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post', 'Purolator']);
+  });
+
+  it('the route asks for enough slots to fit every allowed carrier', () => {
+    // Three carriers are allowed. At three slots the runner-up service could
+    // only appear by displacing a whole carrier, which is the bug above.
+    const route = readFileSync(new URL('../app/api/shipping-rates/route.ts', import.meta.url), 'utf8');
+    const limit = Number(/bestRateChoices\(rates, (\d+)\)/.exec(route)?.[1]);
+    expect(limit).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe('bestRateChoices', () => {
   it('drops an option beaten on both price and speed', () => {
     // The real quote from a BC -> Niagara Falls order: Canada Post offered

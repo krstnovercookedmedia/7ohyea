@@ -1056,7 +1056,19 @@ the detail line under each row carries whatever identifies the card.
   than no row.
 - **Which options the customer sees: `bestRateChoices()` in `src/lib/shipping.ts`**,
   called by `/api/shipping-rates`. Cheapest per carrier+service, minus any option
-  beaten on both price and speed by another service **from the same carrier**, top 3.
+  beaten on both price and speed by another service **from the same carrier**,
+  then **every carrier gets a slot before any carrier gets a second one**, top 4.
+  - 🔴 That last rule was added 2026-09-01. Straight cheapest-first spent two of
+    three slots on Canada Post (Expedited $19.33, Xpresspost $23.21) and pushed
+    UPS off the list although it had quoted and passed the allow-list — and from
+    the cart that is indistinguishable from UPS not quoting at all, which is the
+    failure this whole area keeps producing. It matters more with two providers:
+    ClickShip alone returns **23 rates across seven carriers**.
+  - A second service from one carrier is still worth showing (Xpresspost ~3d vs
+    Expedited ~7d is a real choice about speed), so extras are queued behind the
+    first round rather than dropped — hence **4** slots, not 3: three allowed
+    carriers plus the best runner-up. Raise it with the allowed-carrier count,
+    or a carrier can only appear by displacing another.
   Canada Post quoted Expedited (~7d) and Regular (~8d) at the same $18.85, so
   Regular was identical money for slower delivery while eating one of three slots.
   - **Do not compare across carriers.** UPS was cheaper *and* faster than every
