@@ -76,3 +76,54 @@ describe('chat widget tells the visitor when a message did not send', () => {
     expect(widget).toMatch(/setInput\(text\)/);
   });
 });
+
+// 🔴 A conversation id that the server no longer recognises used to be a
+// PERMANENT dead end. The widget keeps the id in localStorage, the route
+// answered 404, and nothing ever cleared it — so every subsequent message came
+// back "Not found. Your message is back in the box", forever, and the only
+// remedy was clearing site data. Seen on the live site.
+describe('a stale conversation id recovers instead of wedging chat', () => {
+  const route = read('app', 'api', 'chat', 'route.ts');
+  const widget = read('components', 'ChatWidget.tsx');
+
+  it('the route marks the 404 as recoverable', () => {
+    expect(route).toMatch(/reset:\s*true/);
+  });
+
+  it('the widget clears the stored conversation and retries', () => {
+    expect(widget).toMatch(/removeItem\(STORE_KEY\)/);
+    expect(widget).toMatch(/res\.status === 404/);
+  });
+
+  it('only retries on the server saying so, never on a 500', () => {
+    // A database blip must not abandon a live conversation and split the
+    // thread in the admin's inbox, so the retry is gated on `reset` as well as
+    // the status — and on there having been a stored id to discard at all.
+    expect(widget).toMatch(/res\.status === 404 && [^\n]*\breset\b[^\n]*&&[^\n]*conversationId/);
+  });
+
+  it('does not carry the dead thread\'s message cursor into the new one', () => {
+    // seenIds would filter the new conversation's messages out as already seen,
+    // and lastTs would ask the poll for messages after a timestamp from a
+    // conversation that no longer exists.
+    expect(widget).toMatch(/seenIds\.current = new Set\(\)/);
+    expect(widget).toMatch(/lastTs\.current = null/);
+  });
+});
+
+describe('chat distinguishes a missing conversation from an unreachable database', () => {
+  const route = read('app', 'api', 'chat', 'route.ts');
+
+  it('looks the conversation up with maybeSingle', () => {
+    // single() reports "no rows" as an error, so it cannot tell the two apart —
+    // and they need opposite answers: discard the conversation, or keep it and
+    // retry. Same rule as /api/blog/[slug].
+    expect(route).toMatch(/chat_conversations'\)[\s\S]{0,120}maybeSingle\(\)/);
+  });
+
+  it('does not tell the widget to reset over a lookup failure', () => {
+    // A 404 with `reset` on a transient error would throw away a live
+    // conversation the moment Supabase hiccuped.
+    expect(route).toMatch(/reportError\(\s*'chat\.lookup'/);
+  });
+});

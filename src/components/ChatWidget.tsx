@@ -153,16 +153,47 @@ export default function ChatWidget() {
     };
     try {
       if (!conv.current) conv.current = { conversationId: '', token: (crypto.randomUUID?.() || String(Math.random()).slice(2)) };
-      const isFirst = !conv.current.conversationId;
-      const res = await fetch('/api/chat', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          conversationId: conv.current.conversationId || undefined,
-          token: conv.current.token, body: text,
-          ...(isFirst ? { name: name.trim() || undefined, email: email.trim() || undefined, topic, page: pathname, context: cartSummary() || undefined } : {}),
-        }),
-      });
-      const d = await res.json();
+
+      const post = async (conversationId: string) => {
+        const isFirst = !conversationId;
+        const r = await fetch('/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            conversationId: conversationId || undefined,
+            token: conv.current!.token, body: text,
+            ...(isFirst ? { name: name.trim() || undefined, email: email.trim() || undefined, topic, page: pathname, context: cartSummary() || undefined } : {}),
+          }),
+        });
+        return { r, d: await r.json().catch(() => ({} as Record<string, unknown>)) };
+      };
+
+      let { r: res, d } = await post(conv.current.conversationId);
+
+      // 🔴 A stored conversation the server no longer recognises used to wedge
+      // this widget FOREVER. The id lives in localStorage, so once the row was
+      // gone every send came back 404 and the visitor saw "Not found. Your
+      // message is back in the box" on every attempt, with no way out short of
+      // clearing site data. Observed on the live site.
+      //
+      // So: drop the dead conversation and send the same text again as a new
+      // one. Retried exactly once, and only on the server's explicit `reset` —
+      // a 500 must NOT land here, or a database blip would abandon a live
+      // conversation and split the thread in the admin's inbox.
+      if (res.status === 404 && (d as { reset?: boolean }).reset && conv.current.conversationId) {
+        conv.current = { conversationId: '', token: conv.current.token };
+        try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
+        // The old thread's ids and cursor belong to a conversation that no
+        // longer exists; carrying them over would filter out the new one's
+        // messages as already seen.
+        seenIds.current = new Set();
+        lastTs.current = null;
+        // Keep the pending bubble and only the pending bubble: the rest of the
+        // thread belongs to a conversation that is gone, and dropping this one
+        // too would leave the swap below with nothing to replace — the message
+        // would send and vanish off the visitor's screen.
+        setMessages(prev => prev.filter(m => m.id === optimistic.id));
+        ({ r: res, d } = await post(''));
+      }
       if (d.conversationId) {
         conv.current = { ...conv.current, conversationId: d.conversationId, name: name.trim(), email: email.trim() };
         try { localStorage.setItem(STORE_KEY, JSON.stringify(conv.current)); } catch { /* ignore */ }

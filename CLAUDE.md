@@ -2875,6 +2875,25 @@ remaining, done}`; the admin panel calls again with `campaignId` until `done`.
   - Not yet checked: whether the same `if (Array.isArray(...))`-with-no-else
     pattern hides failures in the OTHER admin sections. Messages is fixed; the
     rest were not audited.
+  - 🔴 **A third failure, found live on 2026-09-01 and fixed: a stale
+    `conversationId` wedged the widget PERMANENTLY.** The widget keeps the id in
+    `localStorage` and the route answered `404 Not found` for a row it could not
+    match, so once the conversation was gone — deleted, or belonging to another
+    environment's database — *every* subsequent message failed with "Not found.
+    Your message is back in the box", forever. The only remedy was clearing site
+    data, which no customer will do, and to the store it looks like a visitor
+    who simply stopped writing.
+    The 404 now carries `reset: true`; the widget discards the stored
+    conversation and re-sends the same text once as a new one, clearing
+    `seenIds`/`lastTs` with it (they belong to the dead thread and would filter
+    the new conversation's own messages out as already seen) while keeping the
+    pending bubble so the message doesn't vanish off screen on success.
+    ⚠️ **The retry is gated on `reset`, not on the status alone.** The lookup
+    now uses `.maybeSingle()` and reports a real lookup failure as
+    `chat.lookup` + a 500, because `single()` cannot tell "no rows" from "the
+    database is unreachable" — and answering 404 on a blip would throw away a
+    live conversation and split the thread in the admin's inbox. Same rule as
+    `/api/blog/[slug]`; see "Empty vs broken".
 
 ### ⏸ Was deferred to the Kyle account migration — the migration is now DONE
 Both were held back because they configure Supabase/Vercel settings that a move

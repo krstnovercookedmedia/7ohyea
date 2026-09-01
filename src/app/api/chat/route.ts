@@ -42,8 +42,32 @@ export async function POST(req: NextRequest) {
     let isNew = false;
 
     if (convId) {
-      const { data } = await sb.from('chat_conversations').select('*').eq('id', convId).single();
-      if (!data || data.visitor_token !== token) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      // maybeSingle, not single: single() reports "no rows" as an error, so it
+      // cannot tell a conversation that is gone from a database that cannot be
+      // reached — and those need opposite answers. The same rule as
+      // /api/blog/[slug]; see "Empty vs broken" in CLAUDE.md.
+      const { data, error } = await sb.from('chat_conversations').select('*').eq('id', convId).maybeSingle();
+      if (error) {
+        // Answering 404 here would tell the widget to throw away a live
+        // conversation over a transient blip, losing the visitor's history and
+        // splitting the thread in the admin's inbox.
+        void reportError('chat.lookup', error.message, { detail: { conversationId: convId } });
+        return NextResponse.json({ error: SEND_FAILED }, { status: 500 });
+      }
+      // 🔴 `reset` is what makes this recoverable. The widget keeps the
+      // conversation id in localStorage forever, so a row that no longer exists
+      // — deleted, or from another environment's database — used to wedge chat
+      // permanently for that visitor: every send answered 404, and the only
+      // remedy was clearing site data, which no customer will do. Reported live
+      // as "Not found. Your message is back in the box."
+      //
+      // A token mismatch is deliberately the same answer. It means this browser
+      // cannot prove it owns the conversation, so it has no business appending
+      // to it — but it is still someone trying to talk to us, and starting them
+      // a fresh thread is the only useful thing to do with that.
+      if (!data || data.visitor_token !== token) {
+        return NextResponse.json({ error: 'Not found', reset: true }, { status: 404 });
+      }
       conv = data;
     } else {
       const { data, error } = await sb.from('chat_conversations')
