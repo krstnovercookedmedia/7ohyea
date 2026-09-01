@@ -45,11 +45,25 @@ function toAddress(o: OrderRow): ShipAddress {
   };
 }
 
-export async function POST(req: NextRequest) {
-  if (!requirePerm(req, 'orders')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+/**
+ * The diagnostics, which are developer surfaces, and nothing else.
+ *
+ * 🔴 The guard is PER ACTION and that is not tidiness. This one route serves two
+ * different jobs: the Ship modal in Orders quotes rates and buys labels, and the
+ * Shipping settings tab runs the carrier checks. Gating the whole route on
+ * `shipping` would take fulfilment away from the shop owner along with the
+ * diagnostics — they could no longer buy a label for an order they can see.
+ */
+const DEV_ACTIONS = new Set(['diagnose', 'diagnose-clickship', 'clickship-methods']);
 
+export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const { action, orderId } = body;
+
+  // Read the action first, then choose the permission it needs. `orders` covers
+  // rating, buying and tracking — the things a person fulfilling an order does.
+  const needed = DEV_ACTIONS.has(action) ? 'shipping' : 'orders';
+  if (!requirePerm(req, needed)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   // Runs BEFORE the provider and order checks — the whole point is to explain why
   // shipping isn't working, including "no key set" and "no orders to test with".

@@ -14,6 +14,7 @@ import {
   type LoyaltyFieldSpec, type LoyaltySettings,
 } from '@/lib/loyaltyAdmin';
 import { blogImage } from '@/lib/blogImages';
+import { sectionAllowed } from '@/lib/adminSections';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ImageCropper from '@/components/ImageCropper';
 // Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
@@ -791,7 +792,6 @@ function ReportsSection() {
         </div>
       )}
 
-      <ErrorLogCard />
     </div>
   );
 }
@@ -1947,6 +1947,7 @@ function InquiriesSection({ rows, loading, error, capped, limit, onReload }: {
       ? +new Date(a.created_at) - +new Date(b.created_at)
       : +new Date(b.created_at) - +new Date(a.created_at));
 
+
   const unread = rows.filter(r => !r.read).length;
   const when = (t: string) => new Date(t).toLocaleString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -2188,6 +2189,10 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [dateTo, setDateTo] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
   const [exportScope, setExportScope] = useState<ExportScopeId>('screen');
+  // Bulk selection, by order id. Held across filter changes on purpose — see
+  // toggleAllShown.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState('');
   const [exportFrom, setExportFrom] = useState('');
   const [exportTo, setExportTo] = useState('');
 
@@ -2413,6 +2418,80 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     : osort === 'low' ? a.total - b.total
     : osort === 'old' ? +new Date(a.created_at) - +new Date(b.created_at)
     : +new Date(b.created_at) - +new Date(a.created_at));
+  /**
+   * Bulk selection, scoped to the rows on screen — the same rule as Subscribers
+   * and Customers, and the reason it is safe.
+   *
+   * Select-all covers the FILTERED list. The hazard is specific: "select all"
+   * meaning the whole table, on a screen a filter has narrowed to three orders,
+   * turns "mark these three paid" into "mark the quarter paid" — and nothing
+   * about the click tells you which one it did. Every action below reads
+   * `selectedShown`, the intersection, so a row you cannot see is never acted on.
+   */
+  const shownIds = sorted.map(o => o.id);
+  const selectedShown = shownIds.filter(id => selected.has(id));
+  const allShownSelected = sorted.length > 0 && selectedShown.length === sorted.length;
+
+  const toggleOne = (id: string) => setSelected(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  // Unticking clears ONLY the visible rows, so a selection built up under
+  // another filter survives switching to a different one and back.
+  const toggleAllShown = () => setSelected(prev => {
+    const next = new Set(prev);
+    for (const id of shownIds) { if (allShownSelected) next.delete(id); else next.add(id); }
+    return next;
+  });
+
+  /**
+   * Mark every selected order paid, or back to pending.
+   *
+   * Sequential, not parallel: each PATCH writes the loyalty ledger and may send
+   * a customer email, and firing fifty at once would race the ledger's
+   * idempotency indexes and Resend's rate limit at the same time.
+   *
+   * It calls the route directly rather than `patch()`, which reloads the whole
+   * order list after every single write — fine for one button, fifty refetches
+   * for a batch of fifty.
+   *
+   * ⚠️ `aFetch` does NOT throw on a 4xx, so each response is checked. Counting a
+   * rejected write as done is how a bulk action reports success over orders it
+   * never touched.
+   */
+  const bulkPay = async (paid: boolean) => {
+    const ids = selectedShown;
+    if (!ids.length || bulkBusy) return;
+    const n = ids.length;
+    const effect = paid
+      ? 'Loyalty points are awarded on each one.'
+      : 'Loyalty points earned on each one are reversed. Stock stays reserved \u2014 the orders go back to pending, they are not cancelled.';
+    if (!confirm(`Mark ${n} order${n === 1 ? '' : 's'} as ${paid ? 'PAID' : 'NOT PAID'}?\n\n${effect}`)) return;
+
+    const failed: string[] = [];
+    for (let i = 0; i < ids.length; i++) {
+      setBulkBusy(`${i + 1} / ${n}`);
+      const res = await aFetch('/api/orders', {
+        method: 'PATCH',
+        body: JSON.stringify({ id: ids[i], payment_status: paid ? 'paid' : 'pending' }),
+      });
+      if (!res.ok) failed.push(ids[i]);
+    }
+    setBulkBusy('');
+    // Only the rows that actually changed leave the selection, so a failed batch
+    // stays selected and can be retried without picking them out again.
+    setSelected(prev => {
+      const next = new Set(prev);
+      for (const id of ids) if (!failed.includes(id)) next.delete(id);
+      return next;
+    });
+    await load();
+    if (failed.length) {
+      alert(`${n - failed.length} of ${n} updated. ${failed.length} failed and ${failed.length === 1 ? 'is' : 'are'} still selected — try again, or check Errors.`);
+    }
+  };
 
   /**
    * What the chosen scope + date range would actually export. Recomputed every
@@ -2561,15 +2640,59 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           No orders match{dateFrom || dateTo ? ' this filter and date range.' : ' this filter.'}
         </div>
       )}
+      {/* Only while something is selected, so it is never dead chrome — and it
+          sits ABOVE the table rather than in the Actions column, because it acts
+          on many rows and belongs nowhere near a single row's buttons. */}
+      {selectedShown.length > 0 && (
+        <div className="card" style={{ padding: '12px 18px', marginBottom: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <strong style={{ fontSize: 13.5 }}>
+            {selectedShown.length} order{selectedShown.length === 1 ? '' : 's'} selected
+          </strong>
+          {/* Named when it differs, because the count above is the count ON
+              SCREEN — a filter change can leave rows selected that this bar is
+              deliberately not acting on, and silently ignoring them is the bug
+              this whole scoping rule exists to prevent. */}
+          {selected.size > selectedShown.length && (
+            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+              ({selected.size - selectedShown.length} more selected under another filter, not included)
+            </span>
+          )}
+          <span style={{ flex: 1 }} />
+          {bulkBusy ? (
+            <span style={{ fontSize: 13, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }}>Updating {bulkBusy}…</span>
+          ) : (
+            <>
+              <button className="btn btn-sm btn-ghost" style={{ fontSize: 12.5 }} onClick={() => setSelected(new Set())}>Clear</button>
+              <button className="btn btn-sm btn-ghost" style={{ fontSize: 12.5 }} onClick={() => bulkPay(false)}>Mark not paid</button>
+              <button className="btn btn-sm btn-primary" style={{ fontSize: 12.5 }} onClick={() => bulkPay(true)}>Mark paid</button>
+            </>
+          )}
+        </div>
+      )}
+
       {visible.length > 0 && (
         <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 1280 }}>
+          <div style={{ minWidth: 1314 }}>
             <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
               {/* Sits in the Order column because that is where the row toggles
                   are — the eye is already there. Replaces the heading rather than
                   joining it: the column measures ~104px at the table's 1280px
                   minimum, which fits one or the other, not both. Hidden when
                   nothing is open, so it is never dead chrome. */}
+              {/* Select-all covers the FILTERED rows, never the whole table.
+                  "Select all" meaning 400 orders while the screen shows 3 is how
+                  "mark these three paid" becomes "mark the quarter paid". */}
+              <span style={{ ...ORDER_TH, overflow: 'visible' }}>
+                <input
+                  type="checkbox"
+                  checked={allShownSelected}
+                  ref={el => { if (el) el.indeterminate = selectedShown.length > 0 && !allShownSelected; }}
+                  onChange={toggleAllShown}
+                  disabled={sorted.length === 0}
+                  aria-label={allShownSelected ? 'Clear selection of these orders' : `Select all ${sorted.length} orders on screen`}
+                  style={{ width: 15, height: 15, cursor: sorted.length ? 'pointer' : 'default', accentColor: 'var(--forest)' }}
+                />
+              </span>
               <span style={ORDER_TH}>
                 {openOrders.size > 0 ? (
                   <button
@@ -2592,6 +2715,15 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
               return (
                 <div key={o.id}>
                 <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                  <span style={{ display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={selected.has(o.id)}
+                      onChange={() => toggleOne(o.id)}
+                      aria-label={`Select order ${o.order_number}`}
+                      style={{ width: 15, height: 15, cursor: 'pointer', accentColor: 'var(--forest)' }}
+                    />
+                  </span>
                   {/* The order number doubles as the disclosure. Actions is already
                       three buttons wide at 148px, and a fourth there would push the
                       row past its column budget. */}
@@ -3404,6 +3536,34 @@ function SectionError({ tab }: { tab: string }) {
   );
 }
 
+/**
+ * Shown when a tab is reached that this account is not allowed to see.
+ *
+ * Reachable only by typing or following a hash — the sidebar already hides what
+ * you can't open. It exists so that lands on an explanation rather than a blank
+ * panel, and so the *reason* is stated: Shipping and Errors are deliberately not
+ * part of the owner's admin, which otherwise reads as something being broken.
+ */
+function SectionDenied({ tab }: { tab: string }) {
+  const dev = tab === 'shipping' || tab === 'errors';
+  return (
+    <div className="card" style={{ padding: 40, textAlign: 'center', border: '1px solid var(--line)' }}>
+      <h2 style={{ fontSize: 18, marginBottom: 8 }}>Not available on this account</h2>
+      <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, maxWidth: 460, margin: '0 auto' }}>
+        {dev ? (
+          <>
+            <strong>{tab === 'shipping' ? 'Shipping' : 'Errors'}</strong> is a developer
+            section. It isn&apos;t part of the owner&apos;s admin — it has to be granted to a
+            specific account under <strong>Users</strong>, even for you.
+          </>
+        ) : (
+          <>Your account doesn&apos;t have access to <strong>{tab}</strong>. An owner can grant it under Users.</>
+        )}
+      </p>
+    </div>
+  );
+}
+
 // ── Content Section ────────────────────────────────────────────────────────
 
 
@@ -3518,7 +3678,10 @@ function shippedDiffers(o: { carrier?: string; shipping_method?: string | null }
 }
 
 const ORDER_COLS =
-  'minmax(0, 1.05fr) minmax(0, 0.85fr) minmax(0, 1.6fr)'
+  // Leading 22px track for the bulk-selection checkbox. Fixed, not fr: it holds
+  // one control of a known size, and giving it a share of the free space would
+  // steal width from the Customer column, which is the one that truncates first.
+  '22px minmax(0, 1.05fr) minmax(0, 0.85fr) minmax(0, 1.6fr)'
   + ' minmax(88px, 0.7fr) minmax(88px, 0.7fr) minmax(64px, 0.5fr) minmax(92px, 0.7fr)'
   + ' minmax(84px, 0.7fr) minmax(0, 0.95fr) minmax(92px, 0.9fr) minmax(124px, 1.05fr) 168px';
 
@@ -4847,9 +5010,9 @@ function LoyaltySection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping' | 'errors';
 
-const TABS: Tab[] = ['overview', 'orders', 'messages', 'customers', 'products', 'blog', 'emails', 'campaigns', 'promotions', 'reviews', 'reports', 'subscribers', 'loyalty', 'users', 'shipping'];
+const TABS: Tab[] = ['overview', 'orders', 'messages', 'customers', 'products', 'blog', 'emails', 'campaigns', 'promotions', 'reviews', 'reports', 'subscribers', 'loyalty', 'users', 'shipping', 'errors'];
 
 /**
  * The tab named by the current URL hash, or null.
@@ -5271,7 +5434,7 @@ function CampaignsSection() {
   );
 }
 
-const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers'],['loyalty','Loyalty']];
+const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers'],['loyalty','Loyalty'],['shipping','Shipping (dev)'],['errors','Errors (dev)']];
 interface AdminUser { id: string; email: string; name?: string; perms: string[]; active: boolean; created_at: string; }
 
 function UsersSection() {
@@ -5623,7 +5786,11 @@ export default function AdminPage() {
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
-  const can = (section: string) => owner || perms.includes(section);
+  // The SAME function the API routes decide with, not a copy of the rule. It
+  // carries the developer exception: being the owner does not imply Shipping or
+  // Errors, which have to be granted to a named account. A tab the panel shows
+  // and the route then 401s is worse than one that simply isn't there.
+  const can = (section: string) => sectionAllowed(section, perms, owner);
 
   /** Close the drawer and hand focus back to the button that opened it. */
   const closeNav = useCallback((refocus = true) => {
@@ -5696,15 +5863,25 @@ export default function AdminPage() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  // If the current tab isn't permitted (staff), jump to the first allowed one.
-  // This is also what catches a deep link to a tab the account can't see — the
-  // hash sets `tab` before perms have loaded, and this corrects it once they do.
+  // If the current tab isn't permitted, jump to the first allowed one. This is
+  // also what catches a deep link to a tab the account can't see — the hash sets
+  // `tab` before perms have loaded, and this corrects it once they do.
+  //
+  // 🔴 The owner is NO LONGER exempt from this check. They used to be, on the
+  // reasonable assumption that the owner could see everything — but Shipping and
+  // Errors are developer sections now, so `/admin#shipping` would otherwise
+  // leave the owner parked on a screen whose every request comes back 401.
+  //
+  // The fallback tries the everyday tabs first and then anything permitted at
+  // all, because a developer account holds only `shipping` and `errors` and
+  // would otherwise match nothing in that list and land nowhere.
   useEffect(() => {
-    if (!authed || owner) return;
-    if (!perms.includes(tab)) {
-      const first = ['overview','orders','messages','customers','products','promotions','reviews','blog','reports'].find(x => perms.includes(x));
-      if (first) setTab(first as Tab);
-    }
+    if (!authed) return;
+    const allowed = (t: string) => sectionAllowed(t, perms, owner);
+    if (allowed(tab)) return;
+    const preferred = ['overview','orders','messages','customers','products','promotions','reviews','blog','reports'];
+    const first = preferred.find(allowed) ?? TABS.find(allowed);
+    if (first) setTab(first as Tab);
   }, [authed, owner, perms, tab]);
 
   // Keep the Messages badge fresh regardless of which tab is open — both halves
@@ -5850,6 +6027,7 @@ export default function AdminPage() {
     ] },
     { group: 'Settings', items: [
       { id: 'shipping',   label: 'Shipping' },
+      { id: 'errors',     label: 'Errors' },
       { id: 'reports',    label: 'Reports' },
       { id: 'users',      label: 'Users' },
     ] },
@@ -5950,6 +6128,12 @@ export default function AdminPage() {
             subsequently visited tab look broken too. */}
         <div className="admin-content">
           <ErrorBoundary key={tab} fallback={<SectionError tab={tab} />}>
+            {/* Gated on can() as well as the nav, because the nav is not the
+                only way in: /admin#shipping sets `tab` directly. The effect
+                above corrects it a tick later, and rendering the section in the
+                meantime would flash a screen the account cannot use. */}
+            {!can(tab) && <SectionDenied tab={tab} />}
+            {can(tab) && <>
             {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
             {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}
             {tab === 'messages'   && <MessagesTab onChatUnread={setChatUnread} onInqUnread={setInqUnread} />}
@@ -5959,12 +6143,14 @@ export default function AdminPage() {
             {tab === 'reviews'    && <ReviewsSection />}
             {tab === 'blog'       && <BlogSection />}
             {tab === 'shipping'   && <ShippingSection />}
+            {tab === 'errors'     && <ErrorLogCard />}
             {tab === 'emails'     && <EmailsSection />}
             {tab === 'campaigns'  && <CampaignsSection />}
             {tab === 'reports'    && <ReportsSection />}
             {tab === 'subscribers' && <SubscribersSection />}
             {tab === 'loyalty'    && <LoyaltySection />}
             {tab === 'users'      && <UsersSection />}
+            </>}
           </ErrorBoundary>
         </div>
       </main>

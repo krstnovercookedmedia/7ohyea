@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import {
-  ALL_SECTIONS, GRANTABLE_SECTIONS, issueToken, getSession, isAdminKey,
+  ALL_SECTIONS, GRANTABLE_SECTIONS, DEV_SECTIONS, issueToken, getSession, isAdminKey,
   hasPerm, requirePerm, isOwner, hashPassword, verifyPassword,
   createResetToken, tokenSignature, clientIp,
   type AdminSession,
@@ -34,7 +34,11 @@ describe('sections', () => {
     // so it is owner-only by construction rather than by policy.
     expect(GRANTABLE_SECTIONS).not.toContain('users');
     expect(ALL_SECTIONS).toContain('users');
-    expect(GRANTABLE_SECTIONS.length).toBe(ALL_SECTIONS.length - 1);
+    // Everything except `users`, plus the developer sections — which are
+    // grantable precisely because they are NOT in ALL_SECTIONS, so a grant is
+    // the only route to them at all.
+    expect(GRANTABLE_SECTIONS.length).toBe(ALL_SECTIONS.length - 1 + DEV_SECTIONS.length);
+    for (const s of DEV_SECTIONS) expect(GRANTABLE_SECTIONS, s).toContain(s);
   });
 
   it('has no duplicate sections', () => {
@@ -116,6 +120,35 @@ describe('hasPerm / requirePerm / isOwner', () => {
   it('grants an owner every section', () => {
     const owner = issueToken({ ...staff, owner: true, perms: [] });
     for (const s of ALL_SECTIONS) expect(hasPerm(owner, s), s).toBe(true);
+  });
+
+  it('does NOT grant an owner a developer section', () => {
+    // 🔴 The whole mechanism. Shipping and Errors are developer surfaces the
+    // owner deliberately does not see, and `owner` is a wildcard everywhere
+    // else — so the exception has to hold here, in the function every
+    // /api/admin route trusts. Hiding the tab in the panel is cosmetic; these
+    // routes run with the service key.
+    const owner = issueToken({ ...staff, owner: true, perms: ALL_SECTIONS });
+    for (const s of DEV_SECTIONS) expect(hasPerm(owner, s), s).toBe(false);
+    // ...and the raw admin password, which is the other way to be the owner.
+    for (const s of DEV_SECTIONS) expect(hasPerm(SECRET, s), s).toBe(false);
+  });
+
+  it('grants a developer section to an account that was given it by name', () => {
+    // The way back in: an owner ticks these onto an account under Users. If this
+    // failed, the store would have no route to its own carrier diagnostics.
+    const dev = issueToken({ ...staff, owner: false, perms: [...DEV_SECTIONS] });
+    for (const s of DEV_SECTIONS) expect(hasPerm(dev, s), s).toBe(true);
+    // ...and holding them grants nothing else.
+    expect(hasPerm(dev, 'orders')).toBe(false);
+    expect(hasPerm(dev, 'users')).toBe(false);
+  });
+
+  it('keeps developer sections out of ALL_SECTIONS', () => {
+    // Not decoration: the owner's session carries `perms: ALL_SECTIONS`, so
+    // anything listed there is reachable by the owner however hasPerm is
+    // written. Adding one to that array would silently undo the exception above.
+    for (const s of DEV_SECTIONS) expect(ALL_SECTIONS, s).not.toContain(s);
   });
 
   it('grants a staff admin only their listed sections', () => {

@@ -2522,6 +2522,75 @@ are all called with the service key; none is meant to be reachable from a browse
     reload. That was also the only path to the defaults, hence the explicit
     "Restore defaults" buttons.
 
+## Admin: developer-only sections (Shipping · Errors)
+Owner's decision 2026-09-02: the carrier diagnostics and the error log are
+developer surfaces, not shop surfaces, and should not sit in the owner's daily
+admin. **`DEV_SECTIONS = ['shipping', 'errors']`.**
+- 🔴 **They are ABSENT from `ALL_SECTIONS`, and that is the mechanism.** The
+  owner's session carries `perms: ALL_SECTIONS`, so anything listed there is
+  reachable by the owner by construction. Holding a section back means keeping
+  it out of that array *and* skipping the `owner ||` shortcut. Adding one back
+  to `ALL_SECTIONS` silently undoes the whole thing; pinned by a test.
+- **`sectionAllowed(section, perms, owner)` is the one rule**, in
+  **`src/lib/adminSections.ts`** — dependency-free, because the admin panel is a
+  client component and `admin-auth.ts` imports `crypto`. Same split and same
+  reason as `uploadKey.ts` / `upload.ts`. `admin-auth.ts` re-exports it so
+  `hasPerm` and the panel's `can()` are literally the same function: two copies
+  drifting gives either a tab that 401s on every request (reads as a broken
+  admin) or a route that allows what the panel hides (a permission that only
+  looks enforced).
+- **They stay in `GRANTABLE_SECTIONS`** — the owner ticks them onto an account
+  in Users. Locking the person who pays for the store out of its diagnostics
+  with no route back is a worse failure than the one this prevents, and a
+  deliberate grant is a different thing from a screen that is always there.
+- ⚠️ **`/api/admin/shipping` gates PER ACTION, not per route.** One route serves
+  two jobs: the Ship modal quotes rates and buys labels (`rates`, `buy`,
+  `track` → `orders`), and the settings tab runs the checks (`diagnose`,
+  `diagnose-clickship`, `clickship-methods` → `shipping`). Gating the whole
+  route on `shipping` takes fulfilment away from the shop owner — they could see
+  an order and no longer buy its label. The body is therefore parsed **before**
+  the guard; a second `req.json()` would throw on a consumed stream.
+- `/api/admin/errors` now needs `errors`, not `reports`. It rode on `reports`
+  for months, which handed the full error log — response bodies, internal
+  scopes, customer context — to any staff member granted a sales screen.
+- **The content render is gated too, not just the sidebar.** `/admin#shipping`
+  sets the tab straight from the hash, so hiding the nav entry alone still
+  rendered the section. Unpermitted tabs show `SectionDenied`, and the
+  redirect effect **no longer exempts the owner** — it used to, on the
+  assumption the owner could see everything, which would now park them on a dead
+  tab. Its fallback tries the everyday tabs and then *any* permitted tab, since
+  a developer account holds only these two and matches nothing in that list.
+- Nav budget: this **removes** two items from the owner's sidebar (15 → 13) and
+  gives a developer account two. Nobody sees 16, so the exhausted-budget note
+  below is unaffected.
+- Guarded by `src/lib/adminDevSections.test.ts` and the owner cases in
+  `admin-auth.test.ts`.
+
+## Admin: bulk mark paid / not paid on Orders
+Select rows, then **Mark paid** / **Mark not paid** from a bar above the table.
+Same scoping rule as Subscribers and Customers, and for the same reason:
+- **Select-all covers the FILTERED rows** (`shownIds` from `sorted`, never
+  `orders`). "Select all" meaning the whole table while a filter shows three
+  orders turns "mark these three paid" into "mark the quarter paid", and nothing
+  about the click says which it did. Every action reads `selectedShown`.
+- **Unticking clears only the visible rows**, so a selection built under another
+  filter survives. When rows are selected off screen the bar **says so** rather
+  than silently ignoring them.
+- **Sequential, not `Promise.all`** — each PATCH writes the loyalty ledger and
+  may send email; fifty at once races the ledger's idempotency indexes and
+  Resend's rate limit together. It calls the route directly rather than
+  `patch()`, which reloads the whole table after every write.
+- ⚠️ **`aFetch` does not throw on 4xx**, so every response is checked. Counting
+  a rejected write as done is how a bulk action reports success over orders it
+  never touched — the same shape as the campaign sender and `sendEmail`.
+- **Failures stay selected** for a retry; only rows that actually changed leave
+  the selection. A partial failure is reported, not swallowed.
+- The confirm names the count and the consequence — in particular that unmarking
+  reverses points but **keeps the stock reservation**, because the order is
+  pending again rather than cancelled (`statusEffects`).
+- The grid gained a leading `22px` track; the table's `minWidth` went 1280 →
+  1314. Guarded by `src/lib/orderBulk.test.ts`.
+
 ## Admin panel layout
 - The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)
   · `Shop` · `Marketing` · `Settings`, defined as `NAV` in `src/app/admin/page.tsx`.

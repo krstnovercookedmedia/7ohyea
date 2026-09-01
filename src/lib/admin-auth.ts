@@ -10,8 +10,11 @@ function secret(): string | null {
   return s ? s : null;
 }
 
-export const ALL_SECTIONS = ['overview', 'orders', 'messages', 'customers', 'products', 'promotions', 'reviews', 'blog', 'emails', 'campaigns', 'reports', 'subscribers', 'loyalty', 'users'];
-export const GRANTABLE_SECTIONS = ALL_SECTIONS.filter(s => s !== 'users');
+// The section lists live in adminSections.ts, which is free of node: imports so
+// the admin panel (a client component) can read them too. Re-exported here so
+// existing server-side importers are unchanged and there is still one source.
+export { ALL_SECTIONS, DEV_SECTIONS, GRANTABLE_SECTIONS, sectionAllowed } from './adminSections';
+import { ALL_SECTIONS, sectionAllowed } from './adminSections';
 
 export interface AdminSession { uid: string; email: string; name: string; perms: string[]; owner: boolean; }
 
@@ -61,7 +64,10 @@ export function isAdminKey(key: string | null): boolean {
 }
 export function hasPerm(key: string | null, section: string): boolean {
   const s = getSession(key);
-  return !!s && (s.owner || s.perms.includes(section));
+  // sectionAllowed carries the developer exception: being the owner does not
+  // imply Shipping or Errors. Hiding the tab in the panel would be cosmetic —
+  // these routes run with the service key, so this is the check that decides.
+  return !!s && sectionAllowed(section, s.perms, s.owner);
 }
 export function requirePerm(req: { headers: { get(name: string): string | null } }, section: string): boolean {
   return hasPerm(req.headers.get('x-admin-key'), section);

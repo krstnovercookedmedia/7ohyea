@@ -8,14 +8,17 @@ import { requirePerm } from '@/lib/admin-auth';
 // see whether something is still happening, how often, or what else broke at the
 // same time. This is the "is anything wrong right now" list.
 //
-// Gated on the existing 'reports' permission rather than a new section, so no
-// permission plumbing changes and existing admin users keep working. error_log
-// rows can carry internal context, so this must never be public.
+// 🔴 Gated on its OWN 'errors' permission, which is a developer section (see
+// DEV_SECTIONS in admin-auth). It used to ride on 'reports' — "no permission
+// plumbing changes and existing admin users keep working" — but that quietly
+// handed the full error log to any staff member granted Reports, which is a
+// sales screen. These rows carry response bodies, internal scopes and customer
+// context, so who can read them is a real decision rather than a convenience.
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  if (!requirePerm(req, 'reports')) {
+  if (!requirePerm(req, 'errors')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
