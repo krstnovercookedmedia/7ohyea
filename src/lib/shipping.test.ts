@@ -1856,16 +1856,36 @@ describe('one slow provider cannot suppress the other', () => {
     expect(out[0].amount).toBe(19.33);
   });
 
-  it('caps each provider below the route backstop', () => {
-    // If the per-provider cap were the higher of the two, the outer race would
+  it('caps every provider below the route backstop', () => {
+    // If a per-provider cap were the higher of the two, the outer race would
     // pre-empt it and restore the all-or-nothing behaviour.
-    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
-    const cap = Number(/PROVIDER_QUOTE_TIMEOUT_MS = (\d+)/.exec(lib)?.[1]);
     const route = readFileSync(new URL('../app/api/shipping-rates/route.ts', import.meta.url), 'utf8');
     const backstop = Number(/getRates\(shipment\), (\d+),/.exec(route)?.[1]);
-    expect(cap).toBeGreaterThan(0);
-    expect(backstop).toBeGreaterThan(cap);
+    expect(caps().length).toBe(2);
+    for (const cap of caps()) {
+      expect(cap).toBeGreaterThan(0);
+      expect(backstop).toBeGreaterThan(cap);
+    }
   });
+
+  it('gives ClickShip longer than its own poll loop takes', () => {
+    // 🔴 The bug this pins: the cap was a single 6s for both providers, while
+    // ClickShip is POLLED — 8 rounds at 1.5s — so checkout cut it off while it
+    // was working normally and Purolator/UPS silently never appeared.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const rounds = Number(/for \(let i = 0; i < (\d+); i\+\+\)/.exec(lib)?.[1]);
+    const interval = Number(/setTimeout\(r, (\d+)\)/.exec(lib)?.[1]);
+    const clickship = Number(/clickship: (\d+),/.exec(lib)?.[1]);
+    expect(rounds * interval).toBeGreaterThan(0);
+    expect(clickship).toBeGreaterThan(rounds * interval);
+  });
+
+  /** Every per-provider cap, in ms. */
+  function caps(): number[] {
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const block = /PROVIDER_QUOTE_TIMEOUT_MS[^=]*= \{([^}]+)\}/.exec(lib)?.[1] || '';
+    return [...block.matchAll(/(\d+)/g)].map(m => Number(m[1]));
+  }
 
   it('gives the route longer than its own backstop to answer', () => {
     // The platform default is 10s. A backstop above that is never reached,
@@ -1876,10 +1896,63 @@ describe('one slow provider cannot suppress the other', () => {
     expect(maxDuration * 1000).toBeGreaterThan(backstop);
   });
 
-  it('reports a provider that overruns', () => {
+  it('reports a provider that overruns, under its own scope', () => {
     // Otherwise the carrier is simply missing from checkout and nothing says
-    // why — which is exactly how this went unnoticed.
-    expect(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8')).toContain('.timeout`');
+    // why — which is exactly how this went unnoticed. `.slow` and not
+    // `.timeout`: clickshipRates() already uses that scope for its own poll
+    // loop running out, and one fingerprint for two failures needing opposite
+    // fixes is barely better than no row at all.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    expect(lib).toContain('.slow`');
+    expect(lib).not.toContain('shipping.${name}.timeout');
+  });
+});
+
+describe('ClickShip completing with no rates is reported, not silent', () => {
+  // Found from the live admin: "ClickShip is on, but returned nothing — the
+  // reason is in Settings → Errors", and there was no row to find. Every other
+  // path in clickshipRates() reports; a request that COMPLETES with an empty
+  // list did not, so the one outcome the check sent you looking for was the one
+  // that left no trace. Same shape as the Shippo 200-with-no-rates bug.
+  async function quoteReporting(poll: unknown) {
+    clickshipOn();
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: poll },
+    });
+    const reports: { scope: string; msg: string }[] = [];
+    vi.resetModules();
+    vi.doMock('./report', () => ({
+      reportError: (scope: string, err: unknown) => {
+        reports.push({ scope, msg: err instanceof Error ? err.message : String(err) });
+        return Promise.resolve();
+      },
+    }));
+    const lib = await import('./shipping');
+    const out = await withFakeClock(() =>
+      lib.getRates({ from: lib.shipFrom(), to: { ...CS_TO }, parcel: lib.defaultParcel(2) }));
+    vi.doUnmock('./report');
+    return { out, reports };
+  }
+
+  it('reports an empty rate list', async () => {
+    const { out, reports } = await quoteReporting({ status: { done: true }, rates: [] });
+    expect(out).toEqual([]);
+    expect(reports.find(r => r.scope === 'shipping.clickship.norates')).toBeTruthy();
+  });
+
+  it('reports a completed response carrying no rate list at all', async () => {
+    // A renamed response field would otherwise present as "ClickShip quotes
+    // nothing", indefinitely and with nothing to read.
+    const { out, reports } = await quoteReporting({ status: { done: true } });
+    expect(out).toEqual([]);
+    expect(reports.find(r => r.scope === 'shipping.clickship.norates')).toBeTruthy();
+  });
+
+  it('says nothing when rates actually came back', async () => {
+    const { out, reports } = await quoteReporting({ status: { done: true }, rates: [CS_RATE] });
+    expect(out).toHaveLength(1);
+    expect(reports.find(r => r.scope === 'shipping.clickship.norates')).toBeUndefined();
   });
 });
 

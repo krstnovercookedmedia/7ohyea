@@ -8,7 +8,7 @@ import { shippingRatesSchema } from '@/lib/schemas';
 // slow quote was killed by the platform before the route could answer with
 // whatever it had. ClickShip polls rather than replying synchronously, which is
 // what pushed a normal quote close to that ceiling in the first place.
-export const maxDuration = 20;
+export const maxDuration = 25;
 
 // Never let a slow/hung carrier API stall checkout — race against a timeout
 // and fall back to an empty result (the cart page then uses the flat rate).
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     // individually, so this only fires if something goes wrong beneath that —
     // and it has to sit above the per-provider cap, or it would pre-empt it and
     // reinstate the all-or-nothing behaviour it exists to prevent.
-    const rates = await withTimeout(getRates(shipment), 9000, [] as ShipRate[]);
+    const rates = await withTimeout(getRates(shipment), 17000, [] as ShipRate[]);
     if (rates.length === 0) return NextResponse.json({ rates: [] });
 
     // Cheapest per carrier+service, minus any option beaten on both price and

@@ -755,7 +755,7 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
       // clickshipRates reports the reason to error_log and returns [] — it
       // cannot throw here without changing checkout's behaviour — so point at
       // where the detail actually landed rather than inventing a cause.
-      d.error = 'ClickShip returned no rates. The reason is in Settings → Errors under shipping.clickship.rates (API or auth), .config (origin) or .currency.';
+      d.error = 'ClickShip returned no rates. The reason is in Settings → Errors under shipping.clickship.norates (the request completed with an empty list — usually no carrier on the account serves this lane), .rates (API or auth), .timeout (never completed), .config (origin) or .currency.';
     }
   } catch (e) {
     d.error = `Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}`;
@@ -1065,9 +1065,28 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
             `${unbuyable} rate(s) had no service_id and were dropped as unbuyable`,
             { detail: { unbuyable, total: rates.length }, alert: false });
         }
+        // 🔴 Completing with an EMPTY list was the one silent outcome left.
+        // Every other path here reports, so "0 rates" sent whoever was looking
+        // to Settings → Errors for a row that did not exist — and a request
+        // that succeeds with nothing in it is indistinguishable from ClickShip
+        // being switched off. Same bug, and same fix, as the Shippo 200-with-no-
+        // rates case. Quotes Freightcom's own status/messages when it gives any.
+        if (!out.length && !wrongCurrency.size && !unbuyable) {
+          void reportError('shipping.clickship.norates',
+            'ClickShip completed the rate request and returned no rates at all. The usual cause is that no carrier on the account serves this origin/destination pair, or the parcel is outside their limits.',
+            { detail: { status: pd.status, messages: pd.messages, reqId: String(reqId) }, alert: false });
+        }
         return out;
       }
-      if (done) return [];
+      if (done) {
+        // Done, but `rates` was not an array — the same dead end as above, one
+        // shape further out. Reported rather than returned bare, or a renamed
+        // response field would present as "ClickShip quotes nothing", forever.
+        void reportError('shipping.clickship.norates',
+          'ClickShip reported the rate request complete but carried no rate list. Check the response shape against the spec.',
+          { detail: { keys: Object.keys(pd || {}).slice(0, 20), body: JSON.stringify(pd).slice(0, 500) } });
+        return [];
+      }
     }
     // Eight polls at 1.5s is 12s. Timing out is worth a row of its own: it means
     // the submit was accepted, so auth and the payload are probably right, and
@@ -1371,26 +1390,43 @@ export async function trackShipment(opts: {
 }
 
 /**
- * How long any single provider may take to quote before its rates are dropped.
+ * How long each provider may take to quote before its rates are dropped.
  *
  * Under the route's own budget (see /api/shipping-rates), so a provider that
- * overruns loses its own rates rather than the whole request. Deliberately
- * shorter than ClickShip's poll ceiling: a customer waiting on a shipping quote
- * will not sit through eighteen seconds, and a missing carrier is a far better
- * outcome than an empty list that falls back to the flat rate.
+ * overruns loses its own rates rather than the whole request.
+ *
+ * 🔴 **The two differ because the providers do.** Shippo answers one POST in
+ * well under a second. ClickShip does not answer at all: it accepts the request
+ * and is then POLLED, up to 8 times at 1.5s, so its own ceiling is ~12s and it
+ * routinely needs three or four rounds. A cap below that ceiling cuts ClickShip
+ * off *while it is still working normally* — every time, not just when it is
+ * slow — which silently removes Purolator and UPS from checkout and looks
+ * exactly like ClickShip being switched off.
+ *
+ * So this must stay above `clickshipRates()`'s own poll budget. If that loop's
+ * length or interval changes, this changes with it.
  */
-const PROVIDER_QUOTE_TIMEOUT_MS = 6000;
+const PROVIDER_QUOTE_TIMEOUT_MS: Record<ShipProvider, number> = {
+  shippo: 6000,
+  clickship: 14000,
+};
 
 /** A provider's rates, or none if it overruns. Reports the overrun. */
-function capProvider(name: string, p: Promise<ShipRate[]>): Promise<ShipRate[]> {
+function capProvider(name: ShipProvider, p: Promise<ShipRate[]>): Promise<ShipRate[]> {
+  const ms = PROVIDER_QUOTE_TIMEOUT_MS[name];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<ShipRate[]>(resolve => {
     timer = setTimeout(() => {
       // Reported, or this just replaces one silent failure with another: the
       // carrier is missing from checkout and nothing anywhere says why.
-      void reportError(`shipping.${name}.timeout`, `${name} did not quote within ${PROVIDER_QUOTE_TIMEOUT_MS}ms`, { alert: false });
+      //
+      // `.slow` and not `.timeout`: clickshipRates() already reports
+      // `shipping.clickship.timeout` when its OWN poll loop runs out. Sharing a
+      // scope would fingerprint two different failures into one row — "the
+      // carrier never answered" and "we stopped waiting" need opposite fixes.
+      void reportError(`shipping.${name}.slow`, `${name} did not quote within ${ms}ms, so its rates were dropped from this quote`, { alert: false });
       resolve([]);
-    }, PROVIDER_QUOTE_TIMEOUT_MS);
+    }, ms);
   });
   return Promise.race([p, limit]).finally(() => clearTimeout(timer));
 }
