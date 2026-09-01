@@ -2755,6 +2755,22 @@ remaining, done}`; the admin panel calls again with `campaignId` until `done`.
   no-try/catch rule, and the migration's idempotency.
 
 ## Open items / notes
+- **⏭️ AFTER LAUNCH — a rich text editor for the blog body.** Agreed 2026-09-01,
+  deliberately deferred out of launch week. Today `/admin` → Blog → the body is
+  a bare textarea labelled "use `<p>`, `<h2>`, `<ul>`, `<blockquote>` tags",
+  i.e. the owner hand-writes HTML.
+  **The constraint that decides the library:** `.article-body` in `globals.css`
+  styles a precise tag set — `p h2 h3 ul ol li strong a blockquote img hr`,
+  `table/th/td` inside `.table-scroll`, and the `.callout` class. A generic
+  WYSIWYG emits `<span style>`, `<div>` and `<font>`, none of which that CSS
+  matches, so articles would come out unstyled. **Use TipTap**: the allowed
+  nodes and marks are declared, so the permitted output *is* that tag list and
+  the constraint is structural rather than a filter bolted on. Quill and CKEditor
+  both emit their own class-based markup and would fight the hand-written CSS.
+  Three things to build with it: a **Source tab** (39 imported articles carry
+  hand-tuned markup and will need direct fixing), **server-side sanitising on
+  save** — `body` renders through `dangerouslySetInnerHTML`, and a rich editor
+  invites pasting from the web — and the `.callout` box as a custom block.
 - **⏭️ NEXT SESSION — live chat, unfinished.** Reported 2026-08-23 as "messages
   from customers don't reach Admin". Diagnosed to the read side; the fix is
   deployed but **unverified**, and there is **an unanswered customer conversation
