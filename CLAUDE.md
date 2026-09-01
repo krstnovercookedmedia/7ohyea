@@ -118,8 +118,18 @@ Connect these to the Claude account before working:
   `team_nfUQ2WqjGpL7g7xhF5AIX062` under the previous owner. That value is dead,
   not a fallback — anywhere it still appears is a leftover to fix.
 
+⏭️ **PLANNED: move sending to `7ohyea.ca` at the Friday cutover.** `.ca` cannot
+host the `send.` subdomain MX today only because **Wix serves its DNS** — and the
+cutover moves its nameservers off Wix, which removes that constraint. At that
+point add the same Resend records on `7ohyea.ca`, verify, set
+`RESEND_FROM_EMAIL` to `orders@7ohyea.ca`, redeploy, and `emberpeaks.ca` goes
+back to being purely a Wix site with no email role. Doing this on `7ohyea.com`
+in the meantime was considered and rejected as an hour of throwaway work, since
+`.ca` becomes available within days and is the domain the customer actually
+bought from.
+
 **Transactional email sends from `emberpeaks.ca`** (owner's decision,
-2026-08-31). Registered at Namesilo, expiring 2027-06-23, and its nameservers
+2026-08-31, and an interim arrangement — see above). Registered at Namesilo, expiring 2027-06-23, and its nameservers
 were moved off Wix to Namesilo's own (`ns*.dnsowl.com`) so the `send.` subdomain
 MX + DKIM Resend needs can exist. `RESEND_FROM_EMAIL` is
 `7OHYEA <orders@emberpeaks.ca>` — the display name is the store brand a customer
