@@ -190,6 +190,31 @@ announcement, not during it.
 **Still send to yourself first, then a handful, before the full list** — that
 advice was never about the timeout.
 
+### 🔴 Before sending: the loyalty promises in this draft are currently FALSE
+
+`loyalty_enabled` has been **0 since 2026-08-28**, and every award path returns
+early on it — `/api/welcome` gates the signup bonus behind `cfg.enabled`, so a
+new account created today gets **no points at all**. This email's central hook is
+"$5 to get you started". Sending it as written promises every past customer a
+credit that silently never arrives, in the same message that asks them to trust a
+rebuilt store.
+
+Two ways out, and it is a business decision, not a code one:
+
+1. **Switch loyalty on before the campaign** — one row:
+   `update site_content set value = '1' where key = 'loyalty_enabled';`
+   Then register a throwaway account and confirm 10 points actually land before
+   mailing anybody.
+2. **Cut the points from the email** and lead with something else. The signup
+   incentive is the reason the migration email works, so this is the weaker
+   option — but a false promise is worse than a weak one.
+
+⚠️ **The earn line below was also simply wrong**: it said "a point for every $10
+you spend". `loyalty_earn_rate` is **0.02**, which is one point per **$50** —
+five times less generous than advertised. Corrected in the draft. Restate it
+against the live config if the rates ever move, since the copy quotes numbers the
+admin can change.
+
 ### Draft — subject lines
 
 - `7OHYEA has a new home — and $5 to get you started`
@@ -214,7 +239,7 @@ advice was never about the timeout.
 >
 > **What's new**
 > - Live Canada Post rates at checkout, so you're not paying a flat guess
-> - Earn a point for every $10 you spend — 1 point = 50¢ off
+> - Earn a point for every $50 you spend — each point is 50¢ off
 > - Order tracking, and email confirmation on every order
 > - Interac e-Transfer, card, and crypto at checkout
 >
