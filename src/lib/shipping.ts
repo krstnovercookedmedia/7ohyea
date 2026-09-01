@@ -1327,12 +1327,47 @@ export async function trackShipment(opts: {
   }
 }
 
+/**
+ * How long any single provider may take to quote before its rates are dropped.
+ *
+ * Under the route's own budget (see /api/shipping-rates), so a provider that
+ * overruns loses its own rates rather than the whole request. Deliberately
+ * shorter than ClickShip's poll ceiling: a customer waiting on a shipping quote
+ * will not sit through eighteen seconds, and a missing carrier is a far better
+ * outcome than an empty list that falls back to the flat rate.
+ */
+const PROVIDER_QUOTE_TIMEOUT_MS = 6000;
+
+/** A provider's rates, or none if it overruns. Reports the overrun. */
+function capProvider(name: string, p: Promise<ShipRate[]>): Promise<ShipRate[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<ShipRate[]>(resolve => {
+    timer = setTimeout(() => {
+      // Reported, or this just replaces one silent failure with another: the
+      // carrier is missing from checkout and nothing anywhere says why.
+      void reportError(`shipping.${name}.timeout`, `${name} did not quote within ${PROVIDER_QUOTE_TIMEOUT_MS}ms`, { alert: false });
+      resolve([]);
+    }, PROVIDER_QUOTE_TIMEOUT_MS);
+  });
+  return Promise.race([p, limit]).finally(() => clearTimeout(timer));
+}
+
 // ── Unified entry points ─────────────────────────────────────────────────────
 export async function getRates(s: Shipment): Promise<ShipRate[]> {
   const on = providersEnabled();
+  // 🔴 EACH provider gets its OWN deadline, and that is the point.
+  //
+  // These run under Promise.all, and the route wraps the whole thing in a single
+  // timeout — so before this, one slow provider did not merely cost you its own
+  // rates, it returned NOTHING. ClickShip polls for up to ~18s while Shippo
+  // answers in under a second; the combined call blew the route's budget, the
+  // outer race resolved to [], and the customer silently paid the flat fallback
+  // instead of the real $19.33 Canada Post had already quoted.
+  //
+  // Capped individually, a slow provider costs only its own carriers.
   const jobs: Promise<ShipRate[]>[] = [];
-  if (on.shippo) jobs.push(shippoRates(s).catch(() => []));
-  if (on.clickship) jobs.push(clickshipRates(s).catch(() => []));
+  if (on.shippo) jobs.push(capProvider('shippo', shippoRates(s).catch(() => [])));
+  if (on.clickship) jobs.push(capProvider('clickship', clickshipRates(s).catch(() => [])));
 
   // Half-configured is the one state with no symptom: ClickShip is simply never
   // asked, there is no failed request to log, and checkout looks normal because

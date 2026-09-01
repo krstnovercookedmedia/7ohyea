@@ -4,6 +4,12 @@ import { isCanadianPostal } from '@/lib/postal';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { shippingRatesSchema } from '@/lib/schemas';
 
+// The platform default is 10s, which is UNDER this route's own backstop — so a
+// slow quote was killed by the platform before the route could answer with
+// whatever it had. ClickShip polls rather than replying synchronously, which is
+// what pushed a normal quote close to that ceiling in the first place.
+export const maxDuration = 20;
+
 // Never let a slow/hung carrier API stall checkout — race against a timeout
 // and fall back to an empty result (the cart page then uses the flat rate).
 function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -68,7 +74,11 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    const rates = await withTimeout(getRates(shipment), 7000, [] as ShipRate[]);
+    // A BACKSTOP now, not the real deadline. getRates caps each provider
+    // individually, so this only fires if something goes wrong beneath that —
+    // and it has to sit above the per-provider cap, or it would pre-empt it and
+    // reinstate the all-or-nothing behaviour it exists to prevent.
+    const rates = await withTimeout(getRates(shipment), 9000, [] as ShipRate[]);
     if (rates.length === 0) return NextResponse.json({ rates: [] });
 
     // Cheapest per carrier+service, minus any option beaten on both price and

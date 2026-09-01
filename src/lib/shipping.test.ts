@@ -1814,3 +1814,67 @@ describe('the shipping origin name', () => {
     expect(origin.contact_name).toBe('Ember Peaks Inc.');
   });
 });
+
+describe('one slow provider cannot suppress the other', () => {
+  // Reported as "I can't see Purolator on mobile". Not a device issue — rates
+  // come from one server endpoint with no device branching. The cause was that
+  // getRates ran both providers under Promise.all and the route wrapped the
+  // whole thing in a single 7s race, while ClickShip polls for up to ~18s. So a
+  // slow ClickShip did not merely cost its own carriers: the race resolved to
+  // [], and the customer silently got the flat fallback instead of the Canada
+  // Post rate Shippo had already returned.
+  it('still returns Shippo rates when ClickShip never answers', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
+    process.env.CLICKSHIP_API_BASE = CS_BASE;
+    goodOrigin();
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const u = String(url);
+      if (u.startsWith(CS_BASE)) {
+        // Accepts the rate request and then never finishes polling.
+        if (u.endsWith('/rate')) return Promise.resolve(reply(202, { request_id: 'req_1' }));
+        return Promise.resolve(reply(200, { status: { done: false } }));
+      }
+      if (u.includes('/shipments')) {
+        return Promise.resolve(reply(201, {
+          rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Expedited Parcel' }, amount: '19.33', currency: 'CAD', estimated_days: 7 }],
+        }));
+      }
+      return Promise.resolve(reply(500, {}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const out = await withFakeClock(() => getRates(CS_SHIPMENT()));
+    // The whole point: Canada Post survives ClickShip hanging.
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post']);
+    expect(out[0].amount).toBe(19.33);
+  });
+
+  it('caps each provider below the route backstop', () => {
+    // If the per-provider cap were the higher of the two, the outer race would
+    // pre-empt it and restore the all-or-nothing behaviour.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const cap = Number(/PROVIDER_QUOTE_TIMEOUT_MS = (\d+)/.exec(lib)?.[1]);
+    const route = readFileSync(new URL('../app/api/shipping-rates/route.ts', import.meta.url), 'utf8');
+    const backstop = Number(/getRates\(shipment\), (\d+),/.exec(route)?.[1]);
+    expect(cap).toBeGreaterThan(0);
+    expect(backstop).toBeGreaterThan(cap);
+  });
+
+  it('gives the route longer than its own backstop to answer', () => {
+    // The platform default is 10s. A backstop above that is never reached,
+    // because the function is killed first.
+    const route = readFileSync(new URL('../app/api/shipping-rates/route.ts', import.meta.url), 'utf8');
+    const maxDuration = Number(/maxDuration = (\d+)/.exec(route)?.[1]);
+    const backstop = Number(/getRates\(shipment\), (\d+),/.exec(route)?.[1]);
+    expect(maxDuration * 1000).toBeGreaterThan(backstop);
+  });
+
+  it('reports a provider that overruns', () => {
+    // Otherwise the carrier is simply missing from checkout and nothing says
+    // why — which is exactly how this went unnoticed.
+    expect(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8')).toContain('.timeout`');
+  });
+});
