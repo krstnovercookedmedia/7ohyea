@@ -858,6 +858,26 @@ the detail line under each row carries whatever identifies the card.
   now records `destPhone: MISSING|present` and appends the likely cause to the
   thrown message. Pinned by tests that the phone reaches `destination` as digits
   and that `toAddress` still carries it.
+- 🔴 **`email_addresses` is REQUIRED on both parties, and its absence is why
+  ClickShip quoted nothing at all** (found 2026-09-01, from the live account's
+  own `error_log`). It was sent only when the address happened to carry an
+  email — and a *quote* never does: checkout rates a street address, and
+  `diagnoseClickship()`'s test destination has no email either. So Freightcom
+  400'd **every single rate request**, ClickShip contributed nothing to any
+  quote, and the admin check reported "ClickShip is on, but returned nothing".
+  The rejection:
+  `details.destination.email_addresses: "at least one email address is required
+  for **international** shipments"` — on a Nanaimo BC → Vancouver BC shipment.
+  🔑 **The wording is what kept the field unsent.** It names a condition this
+  store never meets, so the requirement read as inapplicable. Take Freightcom's
+  validation at face value and ignore the reason it gives for it.
+  `clickshipEmails()` now always sends one, falling back to `SHIP_FROM_EMAIL` →
+  `ADMIN_EMAIL` → `SITE.contactEmail` — a real monitored mailbox, and the store
+  is genuinely a party to the shipment. At booking the customer's own address is
+  already on the order (`toAddress()` passes it, as it now does the phone), so
+  the fallback is effectively quote-only; `buyLabel` records
+  `destEmail: SUBSTITUTED` when it wasn't, because a booking whose delivery
+  notifications go to the store instead of the customer should not be silent.
 - 🔴 **Second booking failure, same message: `contact_name` is required to BOOK
   and ignored when quoting.** Freightcom's body was
   `{"message":"bad or missing data","data":{"details.origin.contact_name":
@@ -873,6 +893,11 @@ the detail line under each row carries whatever identifies the card.
   built. Any future "ClickShip refused the booking" goes straight to
   `error_log` → `shipping.clickship.buy` → **`detail`**, which carries the
   response body; the thrown message never names the field.
+  ⚠️ **The email requirement runs the other way** — required to RATE, and a
+  booking would have carried it from the order regardless. So the asymmetry cuts
+  both directions: a working *booking* says nothing about quoting either. The
+  general rule is just that every Freightcom endpoint validates its own field
+  set, and the only reliable way to learn one is to read `error_log`.
 - ✅ **PROVEN END TO END 2026-08-31.** A real Purolator Ground label was booked
   and printed: PIN `520726276105`, `REF: ORD-MTH1AXLP`, Nanaimo → Niagara Falls.
   Quote, book, label PDF and tracking all work.

@@ -877,8 +877,45 @@ function clickshipEstablishment(a: ShipAddress) {
       postal_code: a.postal,
     },
     ...(digits ? { phone_number: { number: digits } } : {}),
-    ...(a.email ? { email_addresses: [a.email] } : {}),
+    email_addresses: clickshipEmails(a),
   };
+}
+
+/**
+ * An email address for a shipment party — **never an empty list**.
+ *
+ * 🔴 This is why ClickShip quoted nothing at all. Sent only when the address
+ * happened to carry an email, and a quote never does: checkout asks for a rate
+ * from a street address, and neither `diagnoseClickship()`'s test destination
+ * nor the storefront has an email to give. Freightcom answered every single
+ * rate request with a 400:
+ *
+ *     details.destination.email_addresses:
+ *     "at least one email address is required for international shipments"
+ *
+ * The message is misleading — the shipment was Nanaimo BC to Vancouver BC, as
+ * domestic as it gets — so the field reads as one that cannot apply to this
+ * store, which is exactly how it stayed unsent. Take the requirement at face
+ * value and ignore the reason it gives for it.
+ *
+ * The fallback is the store's own address. It is a real, monitored mailbox and
+ * the store is genuinely a party to the shipment, so it is a truthful value
+ * rather than a placeholder to satisfy a validator. At booking the customer's
+ * own address is already on the order (`toAddress()` passes it), so the
+ * fallback is effectively quote-only — and `buyLabel` records when it wasn't,
+ * because a booking that notifies the store instead of the customer should not
+ * be silent.
+ */
+function clickshipEmails(a: ShipAddress): string[] {
+  const own = String(a.email || '').trim();
+  return [own || storeShippingEmail()];
+}
+
+/** The store's shipment contact. Falls back through the one configured address. */
+function storeShippingEmail(): string {
+  return (process.env.SHIP_FROM_EMAIL || '').trim()
+    || (process.env.ADMIN_EMAIL || '').trim()
+    || SITE.contactEmail;
 }
 
 /**
@@ -1184,6 +1221,10 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
       detail: {
         status: submit.status, order: uniqueId, serviceId,
         destPhone: noPhone ? 'MISSING' : 'present',
+        // Substituted with the store's address when the order carries none, so
+        // the carrier's delivery notifications would go to us instead of the
+        // customer. Not a booking failure, but not something to leave unsaid.
+        destEmail: String(shipment.to.email || '').trim() ? 'present' : 'SUBSTITUTED',
         body: JSON.stringify(sd).slice(0, 500),
       },
     });

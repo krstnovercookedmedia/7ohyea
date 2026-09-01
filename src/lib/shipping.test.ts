@@ -17,6 +17,7 @@ const ENV_KEYS = [
   'SHIPPO_API_KEY', 'SHIP_FROM_STREET', 'SHIP_FROM_CITY', 'SHIP_FROM_PROVINCE',
   'SHIP_FROM_POSTAL', 'SHIP_FROM_COUNTRY', 'STORE_CURRENCY',
   'CLICKSHIP_API_KEY', 'CLICKSHIP_API_BASE', 'CLICKSHIP_PAYMENT_METHOD_ID', 'SHIP_SIGNATURE',
+  'SHIP_FROM_EMAIL', 'ADMIN_EMAIL',
   // SHIP_CARRIERS belongs here for the same reason as the rest: a test that
   // sets it would otherwise leak into every test after it, and since an unset
   // allow-list means "allow everything", the leak would silently narrow later
@@ -1905,6 +1906,61 @@ describe('one slow provider cannot suppress the other', () => {
     const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
     expect(lib).toContain('.slow`');
     expect(lib).not.toContain('shipping.${name}.timeout');
+  });
+});
+
+describe('every ClickShip party carries an email address', () => {
+  // 🔴 The reason ClickShip quoted nothing on the live account. email_addresses
+  // was sent only when the address happened to carry one, and a QUOTE never
+  // does — checkout rates a street address, and the diagnostic's own test
+  // destination has no email either. Freightcom 400'd every rate request with
+  //   details.destination.email_addresses:
+  //   "at least one email address is required for international shipments"
+  // on a Nanaimo BC → Vancouver BC shipment. The "international" wording is
+  // what kept the field looking inapplicable; the requirement is real anyway.
+  it('sends one on the destination even when nobody supplied it', async () => {
+    process.env.SHIP_FROM_EMAIL = 'ship@example.com';
+    const { fetchMock } = await csQuote();
+    const dest = detailsSentTo(fetchMock, '/rate').destination;
+    expect(dest.email_addresses).toEqual(['ship@example.com']);
+  });
+
+  it('sends one on the origin too', async () => {
+    // Freightcom reports one missing field at a time, so the destination
+    // failing first says nothing about whether the origin would fail next —
+    // the same reasoning that put contact_name on both.
+    process.env.SHIP_FROM_EMAIL = 'ship@example.com';
+    const { fetchMock } = await csQuote();
+    expect(detailsSentTo(fetchMock, '/rate').origin.email_addresses).toEqual(['ship@example.com']);
+  });
+
+  it('never sends an empty list', async () => {
+    // With no address configured at all it must still fall back to something
+    // real, or the 400 comes straight back.
+    const { fetchMock } = await csQuote();
+    for (const party of ['origin', 'destination'] as const) {
+      const emails = detailsSentTo(fetchMock, '/rate')[party].email_addresses;
+      expect(Array.isArray(emails), party).toBe(true);
+      expect(emails.length, party).toBeGreaterThan(0);
+      expect(String(emails[0]), party).toContain('@');
+    }
+  });
+
+  it('prefers the customer\'s own address when the order has one', async () => {
+    // At booking time toAddress() carries it, and the carrier's delivery
+    // notifications should reach the customer, not the store.
+    clickshipOn();
+    process.env.SHIP_FROM_EMAIL = 'ship@example.com';
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    await withFakeClock(() => getRates({
+      from: shipFrom(),
+      to: { ...CS_TO, email: 'buyer@example.com' },
+      parcel: defaultParcel(2),
+    }));
+    expect(detailsSentTo(fetchMock, '/rate').destination.email_addresses).toEqual(['buyer@example.com']);
   });
 });
 
