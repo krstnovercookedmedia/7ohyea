@@ -177,13 +177,18 @@ customer-visible history is genuinely wanted, build it deliberately later.
 Send from `/admin` → **Campaigns**, which pulls `subscribers`, wraps the body in
 the brand template, and appends a signed unsubscribe link per recipient.
 
-🔴 **Check the send limit before using it on a real list.** The route loops
-recipients sequentially with an `await` per email and has no `maxDuration`
-export, so it runs under Vercel's default function timeout. A list of any size
-will be cut off mid-loop: the request dies, the `campaigns` row is never
-written, and individual send failures are swallowed by a bare `catch`. The
-result is an unknown subset of customers emailed with no record of who.
-**Send to yourself first, then a handful, before the full list** — or batch it.
+✅ **The send-limit problem described here is FIXED** — don't re-plan around it.
+A campaign is now sent in resumable **slices**: every recipient is a row in
+`campaign_recipients`, the route sends what fits in `CAMPAIGN_BUDGET_MS` (45s of
+its `maxDuration = 60`) and returns `remaining`, and the panel calls again until
+`done`. Failures are counted from the rows rather than tallied in the loop, so a
+killed request cannot leave the summary disagreeing with reality, and a second
+click on a `sending` campaign returns 409 instead of queueing the list twice.
+⚠️ **`2026_08_campaign_recipients.sql` must be applied**, or starting a campaign
+returns a 500 naming the migration rather than sending. Check that before the
+announcement, not during it.
+**Still send to yourself first, then a handful, before the full list** — that
+advice was never about the timeout.
 
 ### Draft — subject lines
 

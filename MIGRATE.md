@@ -72,8 +72,20 @@ record on a subdomain**, and Resend needs one at `send.7ohyea.ca`.
 domain verification for exactly the same reason yours did. Whose account it is
 was never the problem.
 
-**The fix:** point `7ohyea.ca`'s nameservers at Namesilo (where the domain is
-registered), so Namesilo becomes the DNS host instead of Wix.
+🔴 **`7ohyea.ca` IS NOT AT NAMESILO.** Corrected 2026-08-31 from CIRA's WHOIS:
+the registrar of record is **Tucows** (Wix resells OpenSRS/Tucows), and the
+management panel is **Wix**. Namesilo holds `emberpeaks.ca` and the `7ohyeah.*`
+pair — different domains. Looking for `7ohyea.ca` in Namesilo on cutover day
+will waste the first twenty minutes of it.
+
+**The fix:** change `7ohyea.ca`'s nameservers **in Wix** (Domains → the domain →
+Advanced → nameservers) to a DNS host that can create TXT and CNAME records on
+subdomains — Vercel's own DNS is the simplest, since the site is going there
+anyway. Wix cannot host Resend's records, which is the entire blocker.
+
+⚠️ On a Wix-managed domain that nameserver change **is the cutover**: Wix stops
+answering for the domain the moment it propagates. So it is a launch-day action,
+not a preparatory one. See `RUNBOOK` in `LAUNCH.md` §0 for the ordered sequence.
 
 ⚠️ Adding records at a registrar that isn't the DNS host does nothing at all.
 This is the single most common way this step appears to work and doesn't.
