@@ -140,6 +140,10 @@ surfaces now agree.
   (`ns12/ns13.wixdns.net`) and switching it breaks the `.com` → `.ca` redirect.
   `7ohyea.com` remains the better long-term From domain for brand recognition;
   switching later is one env var and a redeploy.
+  ✅ **RESOLVED 2026-09-02** (owner's word — the sandbox cannot load the site).
+  The Wix site is back up and the Resend records still verify, so one domain is
+  serving both. Keep the history below: the failure mode is easy to recreate,
+  and the fix is the non-obvious one.
   🔴 **`emberpeaks.ca` HAS a live Wix site on it, and moving its nameservers to
   Namesilo took that site offline** (2026-09-01). This file previously said
   "nothing at all depends on `emberpeaks.ca` — so moving its DNS carries no
@@ -555,31 +559,34 @@ what the programme owed. Both halves now live in one tab.
   quoting live rates and read as a contradiction. Now `ups (1 of 5 active)`, with
   active carriers sorted first (they're outnumbered 9:1). Don't "simplify" this
   back to one row per account.
-- 🟡 **UPS IS BEING ADDED BACK — owner's decision, 2026-09-01.** Kyle asked for
-  UPS Standard at checkout; the incident below was put to him and the answer was
-  to add it. `SHIP_CARRIERS` becomes `Canada Post,Purolator,UPS`. **Recorded as
-  a decision, not a defect** — do not remove it as a bug.
-  ⚠️ **What to watch, because it is not hypothetical:** UPS quoted **$15.35**
-  against Canada Post's **$18.85**, so UPS is the cheapest and therefore the
-  PRE-SELECTED option on most orders. If the label purchase still fails on this
-  Shippo account, that is not one broken order, it is most of them. The agreed
-  mitigation was to buy one UPS label from `/admin` immediately after the
-  redeploy and revert the variable if it fails.
-  **Activating UPS properly in Shippo is now a real task** (it previously was
-  not): the account must be able to BUY, not merely quote.
+- ✅ **UPS IS LIVE AT CHECKOUT, AND ITS LABEL PURCHASE IS PROVEN** (owner
+  confirmed 2026-09-02, having bought one from `/admin` before letting a
+  customer near it). Owner's decision 2026-09-01 after Kyle asked for UPS
+  Standard; **recorded as a decision, not a defect** — do not remove it as a bug.
+  🔑 **It comes from ClickShip, NOT Shippo** — `CLICKSHIP_CARRIERS=Purolator,UPS`
+  while `SHIPPO_CARRIERS=Canada Post`. That distinction is the whole point of
+  the per-provider allow-lists: the UPS incident below is about **Shippo's** UPS,
+  which quotes and still cannot buy on that account. Nothing here retracts it.
+  Adding `UPS` to `SHIPPO_CARRIERS` would reinstate the original bug.
+  ⚠️ Watch it anyway, because the exposure is not hypothetical: UPS quoted
+  **$15.35** against Canada Post's **$18.85**, so where it is cheapest it is the
+  PRE-SELECTED option, and a broken purchase would be most orders rather than
+  one. The mitigation that was actually used — buy one label immediately after
+  the redeploy, revert the variable if it fails — is the right move for any
+  future carrier too.
 - **The client ships Canada Post AND Purolator** (updated 2026-08-12; was
   Canada Post only on 2026-08-09). The history worth keeping: UPS quoting rates
   was the original problem, not the solution — see the incident note below.
-  🔴 **What is actually in Vercel is `SHIP_CARRIERS=Canada Post` — Purolator is
-  NOT in it.** Read off the live admin's Run check 2026-08-30 (that row prints
-  the raw env value). This file claimed `Canada Post,Purolator`; it was wrong.
-  Harmless today and arguably more correct than the claim, because the Shippo
-  account has **no Purolator carrier account at all** (16 connected, none of
-  them Purolator) so it quotes nothing to exclude. It stops being harmless the
-  moment Purolator is connected: its rates would be silently dropped and it
-  would present as "Purolator doesn't quote". Add `,Purolator` in the same pass
-  as connecting the account, not before — the allow-list is meant to name
-  carriers a label has actually been bought from.
+  ✅ **What is actually in Vercel, verified off the live admin 2026-09-02** (both
+  rows print the raw env value): `SHIPPO_CARRIERS=Canada Post` and
+  `CLICKSHIP_CARRIERS=Purolator,UPS`. All three carriers reach checkout, and
+  each is served by the provider that can actually buy its label.
+  ⚠️ **Purolator must stay out of the SHIPPO list**, and not as a style
+  preference: that account has **no Purolator carrier account at all** (16
+  connected, none of them Purolator), so listing it there advertises a carrier
+  Shippo cannot quote or buy. If one is ever connected in Shippo, add it in the
+  same pass as buying a test label — the allow-list is meant to name carriers a
+  label has actually been bought from, per provider.
   No code change was needed for Purolator, which is worth knowing before anyone
   goes looking: `carrierAllowed()` already matches case- and spacing-insensitively,
   `trackingUrl()` already has a Purolator case, the admin fulfil dropdown already
@@ -2951,8 +2958,12 @@ Supabase project settings, not the owner's.
   ⚠️ **What actually went wrong on the first attempt is worth knowing**: the SMTP
   password field was pasted with a Resend key AND a Shippo key in one string
   (`re_… shippo: shippo_live_…`). SMTP auth fails on that with no useful message,
-  and both keys had to be treated as exposed and rotated. The password takes the
+  and both keys had to be treated as exposed. The password takes the
   Resend key alone — no label, no second value.
+  ✅ **Both keys were rotated 2026-09-02** (owner confirmed). If either the
+  Resend or the Shippo key is ever pasted into a chat, a screenshot or a
+  dashboard field again, rotating is not optional and not a formality — a live
+  Shippo key buys postage on the account's own money.
   **The history below is kept because the DNS reasoning still applies to
   `7ohyea.ca`, which has not moved.**
 - ~~**Email does not send at all yet.**~~ No
@@ -2982,7 +2993,12 @@ Supabase project settings, not the owner's.
   Three answers had been recorded here before this, each believed at the time
   (Namesilo, Wix, Namecheap) — the confusion was that two were partly true, of
   different domains and different layers.
-  🔴 **THE DATES ARE TWELVE DAYS APART AND THAT IS THE REAL RISK.** The Wix
+  ✅ **CLEARED 2026-09-02 — the domain renewal is independent of the Wix plan**
+  (owner checked and confirmed). So cancelling Premium on 18 September does not
+  put the domain at risk on the 30th. The reasoning below is kept because it is
+  the right check to run against *any* domain bundled with a hosting plan, and
+  because getting it wrong is unrecoverable.
+  🔴 **THE DATES ARE TWELVE DAYS APART AND THAT WAS THE REAL RISK.** The Wix
   Premium plan expires **18 September**; the domain expires **30 September**. If
   the domain's renewal is billed through the Wix plan — which is exactly how a
   domain bundled with Premium behaves — cancelling the plan on the 18th can mean
