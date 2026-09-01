@@ -126,11 +126,22 @@ MX + DKIM Resend needs can exist. `RESEND_FROM_EMAIL` is
 recognises, the domain is the legal entity they already see on their card
 statement and, since 2026-08-31, as the sender on the shipping label. Three
 surfaces now agree.
-- **Chosen over `7ohyea.com`** only because that domain's zone is also served by
-  Wix (`ns12/ns13.wixdns.net`) and switching it breaks the `.com` → `.ca`
-  redirect, whereas **nothing at all depends on `emberpeaks.ca`** — so moving its
-  DNS carries no risk. `7ohyea.com` remains the better long-term From domain for
-  brand recognition; switching later is one env var and a redeploy.
+- **Chosen over `7ohyea.com`** because that domain's zone is also served by Wix
+  (`ns12/ns13.wixdns.net`) and switching it breaks the `.com` → `.ca` redirect.
+  `7ohyea.com` remains the better long-term From domain for brand recognition;
+  switching later is one env var and a redeploy.
+  🔴 **`emberpeaks.ca` HAS a live Wix site on it, and moving its nameservers to
+  Namesilo took that site offline** (2026-09-01). This file previously said
+  "nothing at all depends on `emberpeaks.ca` — so moving its DNS carries no
+  risk", and the advice to move it was given on that basis. That was wrong.
+  **The fix is Wix's POINTING method, not reverting the nameservers.** Reverting
+  restores the site and destroys the email, since Wix cannot create the `send.`
+  subdomain MX that Resend needs. Instead take the A record and the `www` CNAME
+  from Wix's own "connect via pointing" screen and add them at Namesilo beside
+  the Resend records — different names, no conflict, so one domain serves both.
+  🔑 **The reusable lesson: load a domain in a browser before touching its DNS.**
+  Ten seconds, and it is the only reliable way to learn what a domain is actually
+  doing. A note saying nothing depends on it is not evidence.
 - 🔴 **`7ohyeah.ca` / `7ohyeah.com` were considered and REJECTED.** One letter off
   the real domain is the shape of a phishing email — to a recipient who notices,
   and to spam filters that score lookalike domains. They stay as typo defence and
