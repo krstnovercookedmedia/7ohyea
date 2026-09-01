@@ -2539,10 +2539,25 @@ admin. **`DEV_SECTIONS = ['shipping', 'errors']`.**
   drifting gives either a tab that 401s on every request (reads as a broken
   admin) or a route that allows what the panel hides (a permission that only
   looks enforced).
-- **They stay in `GRANTABLE_SECTIONS`** — the owner ticks them onto an account
-  in Users. Locking the person who pays for the store out of its diagnostics
-  with no route back is a worse failure than the one this prevents, and a
-  deliberate grant is a different thing from a screen that is always there.
+- 🔴 **They are NOT grantable, and there is no tickbox for them.** The only way
+  to hold them is a **separate login**: `DEVELOPER_PASSWORD` (Vercel env),
+  entered in the ordinary admin password box with the email field left blank.
+  It yields `perms: DEV_SECTIONS`, `owner: false` — Shipping and Errors, nothing
+  else, and specifically **not Users**, or the developer login would be a way to
+  mint owner-level accounts.
+  - Kept out of `GRANTABLE_SECTIONS` deliberately: a tickbox would put the
+    store's diagnostics one mis-click away from a staff account, and would let
+    whoever holds Users hand them out.
+  - Checked **after** the owner password in both `getSession` and the auth
+    route, so setting both variables to the same value can only widen access,
+    never take the owner's own admin away.
+  - Compared with `safeEqual`, and behind the same IP + identity rate limiting
+    as every other login. The failure message is identical to the owner's —
+    "Incorrect developer password" would tell a prober a second login exists.
+  - ⚠️ **Unset means nobody can reach Shipping or Errors at all**, including the
+    owner. That is the right closed default for a variable that grants
+    something, but it has to be set in Vercel and deployed before the check
+    screens are usable — including for the Friday cutover, which needs both.
 - ⚠️ **`/api/admin/shipping` gates PER ACTION, not per route.** One route serves
   two jobs: the Ship modal quotes rates and buys labels (`rates`, `buy`,
   `track` → `orders`), and the settings tab runs the checks (`diagnose`,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { createServiceClient } from '@/lib/supabase';
-import { issueToken, verifyPassword, ALL_SECTIONS, clientIp, checkRateLimit, clearRateLimit } from '@/lib/admin-auth';
+import { issueToken, verifyPassword, ALL_SECTIONS, DEV_SECTIONS, clientIp, checkRateLimit, clearRateLimit } from '@/lib/admin-auth';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -69,13 +69,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, token, perms, name: user.name || user.email, owner: false });
     }
 
-    if (!safeEqual(password ?? '', adminPassword)) {
-      await new Promise(r => setTimeout(r, 500));
-      return NextResponse.json({ error: 'Incorrect password' }, { status: 401 });
+    if (safeEqual(password ?? '', adminPassword)) {
+      await Promise.all([clearRateLimit(rl, `ip:${ip}`), clearRateLimit(rl, `id:${identity}`)]);
+      const token = issueToken({ uid: 'owner', email: 'owner', name: 'Owner', perms: ALL_SECTIONS, owner: true });
+      return NextResponse.json({ ok: true, token, perms: ALL_SECTIONS, name: 'Owner', owner: true });
     }
-    await Promise.all([clearRateLimit(rl, `ip:${ip}`), clearRateLimit(rl, `id:${identity}`)]);
-    const token = issueToken({ uid: 'owner', email: 'owner', name: 'Owner', perms: ALL_SECTIONS, owner: true });
-    return NextResponse.json({ ok: true, token, perms: ALL_SECTIONS, name: 'Owner', owner: true });
+
+    // The developer login. Same form, same rate limiting, different credential —
+    // and it yields DEV_SECTIONS and nothing else, with owner false, so it can
+    // reach Shipping and Errors and no other part of the panel.
+    //
+    // Checked after the owner so that setting both variables to the same string
+    // can only widen access, never take the owner's away. Unset means there is
+    // no developer login at all, which is the right closed default but does mean
+    // the diagnostics are unreachable until DEVELOPER_PASSWORD is deployed.
+    const devPassword = process.env.DEVELOPER_PASSWORD;
+    if (devPassword && safeEqual(password ?? '', devPassword)) {
+      await Promise.all([clearRateLimit(rl, `ip:${ip}`), clearRateLimit(rl, `id:${identity}`)]);
+      const perms = [...DEV_SECTIONS];
+      const token = issueToken({ uid: 'dev', email: 'developer', name: 'Developer', perms, owner: false });
+      return NextResponse.json({ ok: true, token, perms, name: 'Developer', owner: false });
+    }
+
+    // One message for both, on purpose: saying which credential was wrong tells
+    // a prober that a developer login exists and is worth attacking separately.
+    await new Promise(r => setTimeout(r, 500));
+    return NextResponse.json({ error: 'Incorrect password' }, { status: 401 });
   } catch {
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }

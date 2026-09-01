@@ -14,7 +14,7 @@ function secret(): string | null {
 // the admin panel (a client component) can read them too. Re-exported here so
 // existing server-side importers are unchanged and there is still one source.
 export { ALL_SECTIONS, DEV_SECTIONS, GRANTABLE_SECTIONS, sectionAllowed } from './adminSections';
-import { ALL_SECTIONS, sectionAllowed } from './adminSections';
+import { ALL_SECTIONS, DEV_SECTIONS, sectionAllowed } from './adminSections';
 
 export interface AdminSession { uid: string; email: string; name: string; perms: string[]; owner: boolean; }
 
@@ -46,10 +46,37 @@ export function issueToken(s: AdminSession, ttlMs = 7 * 24 * 60 * 60 * 1000): st
   return sign({ uid: s.uid, email: s.email, name: s.name, perms: s.perms, owner: s.owner, exp: Date.now() + ttlMs });
 }
 
+/**
+ * The developer login, separate from the owner's.
+ *
+ * Deliberately its own credential rather than a permission on an account: the
+ * developer sections are not grantable, so there is no row in `admin_users` that
+ * could carry them and nothing the Users tab can hand out. It lives in the
+ * hosting environment, which is exactly where a credential that unlocks
+ * diagnostics belongs.
+ *
+ * Unset means **no developer access at all** — nobody sees Shipping or Errors.
+ * That is the correct closed default for a variable that grants something, but
+ * it does mean the check screens are unreachable until it is set and deployed.
+ */
+function devSecret(): string | null {
+  const s = process.env.DEVELOPER_PASSWORD;
+  return s ? s : null;
+}
+
 export function getSession(key: string | null): AdminSession | null {
   if (!key) return null;
   if (secret() && key === secret()) {
     return { uid: 'owner', email: 'owner', name: 'Owner', perms: ALL_SECTIONS, owner: true };
+  }
+  // Checked AFTER the owner, so setting both variables to the same value can
+  // only ever widen access, never narrow the owner's.
+  //
+  // `owner: false` matters: the developer is not a superset of the owner but a
+  // disjoint role. It also keeps them out of Users, which is what stops the
+  // developer login from being a way to mint owner-level accounts.
+  if (devSecret() && key === devSecret()) {
+    return { uid: 'dev', email: 'developer', name: 'Developer', perms: [...DEV_SECTIONS], owner: false };
   }
   const data = readSigned(key);
   if (!data) return null;

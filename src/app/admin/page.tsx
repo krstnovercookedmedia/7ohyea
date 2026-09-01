@@ -3553,8 +3553,8 @@ function SectionDenied({ tab }: { tab: string }) {
         {dev ? (
           <>
             <strong>{tab === 'shipping' ? 'Shipping' : 'Errors'}</strong> is a developer
-            section. It isn&apos;t part of the owner&apos;s admin — it has to be granted to a
-            specific account under <strong>Users</strong>, even for you.
+            section. It isn&apos;t part of the owner&apos;s admin and it can&apos;t be granted
+            to an account &mdash; sign in with the <strong>developer password</strong> to reach it.
           </>
         ) : (
           <>Your account doesn&apos;t have access to <strong>{tab}</strong>. An owner can grant it under Users.</>
@@ -5434,7 +5434,7 @@ function CampaignsSection() {
   );
 }
 
-const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers'],['loyalty','Loyalty'],['shipping','Shipping (dev)'],['errors','Errors (dev)']];
+const USER_SECTIONS: [string, string][] = [['overview','Overview'],['orders','Orders'],['messages','Messages'],['customers','Customers'],['products','Products'],['promotions','Promotions'],['reviews','Reviews'],['blog','Blog'],['emails','Emails'],['campaigns','Campaigns'],['reports','Reports'],['subscribers','Subscribers'],['loyalty','Loyalty']];
 interface AdminUser { id: string; email: string; name?: string; perms: string[]; active: boolean; created_at: string; }
 
 function UsersSection() {

@@ -33,11 +33,9 @@ export const ALL_SECTIONS = [
  * construction. Holding a section back means keeping it out of that list *and*
  * skipping the `owner ||` shortcut wherever permission is checked.
  *
- * They remain grantable on purpose: the owner can tick them onto an account in
- * Users. Locking the person who pays for the store out of its diagnostics with
- * no route back would be a worse failure than the one this prevents, and a
- * deliberate grant is a different thing from a screen that is simply always
- * there.
+ * They are not grantable either — see GRANTABLE_SECTIONS. The single way in is
+ * the separate `DEVELOPER_PASSWORD` login, which yields a session holding
+ * exactly this list and nothing else.
  */
 export const DEV_SECTIONS = ['shipping', 'errors'];
 
@@ -46,11 +44,15 @@ export const DEV_SECTIONS = ['shipping', 'errors'];
  *
  * `users` is excluded — an account that can edit permissions can grant itself
  * everything, which makes every other restriction decorative.
+ *
+ * 🔴 The DEVELOPER sections are excluded too, and deliberately: they are not
+ * grantable to anybody. The only way to hold them is to sign in with
+ * `DEVELOPER_PASSWORD`, which lives in the hosting environment rather than in a
+ * row anyone with the Users tab could edit. A tickbox would put the store's
+ * diagnostics one mis-click away from a staff account, and would let whoever
+ * holds Users hand them out.
  */
-export const GRANTABLE_SECTIONS = [
-  ...ALL_SECTIONS.filter(s => s !== 'users'),
-  ...DEV_SECTIONS,
-];
+export const GRANTABLE_SECTIONS = ALL_SECTIONS.filter(s => s !== 'users');
 
 /** True when `owner` alone is not enough to reach this section. */
 export function isDevSection(section: string): boolean {

@@ -63,11 +63,14 @@ describe('the panel uses the shared rule rather than its own copy', () => {
     expect(CODE).not.toMatch(/if \(!authed \|\| owner\) return;/);
   });
 
-  it('offers both sections in the Users grant list', () => {
-    // Without this there is no route to them at all, for anyone, ever.
+  it('offers neither section in the Users grant list', () => {
+    // They are not grantable at all — the separate DEVELOPER_PASSWORD login is
+    // the only way to hold them. A tickbox would put the store's diagnostics one
+    // mis-click away from a staff account, and would let whoever holds Users
+    // hand them out.
     for (const s of DEV_SECTIONS) {
-      expect(GRANTABLE_SECTIONS, s).toContain(s);
-      expect(CODE, `${s} missing from USER_SECTIONS`).toMatch(new RegExp(`\\['${s}','[^']+'\\]`));
+      expect(GRANTABLE_SECTIONS, s).not.toContain(s);
+      expect(CODE, `${s} should not be tickable in USER_SECTIONS`).not.toMatch(new RegExp(`\\['${s}','[^']+'\\]`));
     }
   });
 });
@@ -116,5 +119,45 @@ describe('adminSections stays importable by a client component', () => {
     expect(src).not.toMatch(/from ['"]node:/);
     expect(src).not.toMatch(/require\(['"]node:/);
     expect(src).not.toMatch(/from ['"]crypto['"]/);
+  });
+});
+
+describe('the developer login is its own credential', () => {
+  const read = (...p: string[]) =>
+    readFileSync(path.join(process.cwd(), 'src', ...p), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('the auth route accepts DEVELOPER_PASSWORD', () => {
+    const route = read('app', 'api', 'admin', 'auth', 'route.ts');
+    expect(route).toMatch(/process\.env\.DEVELOPER_PASSWORD/);
+    expect(route).toMatch(/name: 'Developer'/);
+  });
+
+  it('compares it in constant time, like the owner password', () => {
+    // A plain === leaks the password a character at a time to anyone who can
+    // measure the response. It is a bearer credential on a public endpoint.
+    const route = read('app', 'api', 'admin', 'auth', 'route.ts');
+    expect(route).toMatch(/safeEqual\(password \?\? '', devPassword\)/);
+  });
+
+  it('issues only the developer sections, never a wildcard', () => {
+    const route = read('app', 'api', 'admin', 'auth', 'route.ts');
+    expect(route).toMatch(/const perms = \[\.\.\.DEV_SECTIONS\];/);
+    expect(route).toMatch(/uid: 'dev'[^}]*owner: false/);
+  });
+
+  it('goes through the same rate limiting as every other login', () => {
+    // The limiter runs before any password is compared, so this is structural —
+    // but a developer branch placed above it would be an unthrottled oracle.
+    const route = read('app', 'api', 'admin', 'auth', 'route.ts');
+    expect(route.indexOf('checkRateLimit')).toBeLessThan(route.indexOf('DEVELOPER_PASSWORD'));
+  });
+
+  it('does not say which credential was wrong', () => {
+    // One message for owner and developer alike. "Incorrect developer password"
+    // would tell a prober that a second login exists and is worth attacking.
+    const route = read('app', 'api', 'admin', 'auth', 'route.ts');
+    expect(route).not.toMatch(/Incorrect developer/i);
+    expect(route.match(/error: 'Incorrect password'/g)?.length).toBe(1);
   });
 });

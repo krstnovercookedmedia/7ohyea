@@ -34,11 +34,11 @@ describe('sections', () => {
     // so it is owner-only by construction rather than by policy.
     expect(GRANTABLE_SECTIONS).not.toContain('users');
     expect(ALL_SECTIONS).toContain('users');
-    // Everything except `users`, plus the developer sections — which are
-    // grantable precisely because they are NOT in ALL_SECTIONS, so a grant is
-    // the only route to them at all.
-    expect(GRANTABLE_SECTIONS.length).toBe(ALL_SECTIONS.length - 1 + DEV_SECTIONS.length);
-    for (const s of DEV_SECTIONS) expect(GRANTABLE_SECTIONS, s).toContain(s);
+    expect(GRANTABLE_SECTIONS.length).toBe(ALL_SECTIONS.length - 1);
+    // The developer sections are not grantable to anyone. The only way to hold
+    // them is the separate DEVELOPER_PASSWORD login — a tickbox would put the
+    // store's diagnostics one mis-click away from a staff account.
+    for (const s of DEV_SECTIONS) expect(GRANTABLE_SECTIONS, s).not.toContain(s);
   });
 
   it('has no duplicate sections', () => {
@@ -58,6 +58,48 @@ describe('issueToken / getSession', () => {
     const s = getSession(SECRET);
     expect(s?.owner).toBe(true);
     expect(s?.perms).toEqual(ALL_SECTIONS);
+  });
+
+  it('treats the raw developer password as the developer', () => {
+    process.env.DEVELOPER_PASSWORD = 'dev-password';
+    const s = getSession('dev-password');
+    expect(s?.owner).toBe(false);
+    expect(s?.perms).toEqual(DEV_SECTIONS);
+    expect(s?.name).toBe('Developer');
+    delete process.env.DEVELOPER_PASSWORD;
+  });
+
+  it('gives the developer NOTHING beyond those two sections', () => {
+    // Not a superset of the owner — a disjoint role. In particular it must not
+    // reach Users, or the developer login becomes a way to mint owner-level
+    // accounts and the separation is decorative.
+    process.env.DEVELOPER_PASSWORD = 'dev-password';
+    for (const s of ALL_SECTIONS) expect(hasPerm('dev-password', s), s).toBe(false);
+    expect(isOwner(headers({ 'x-admin-key': 'dev-password' }))).toBe(false);
+    delete process.env.DEVELOPER_PASSWORD;
+  });
+
+  it('is closed when DEVELOPER_PASSWORD is unset', () => {
+    // A variable that grants something must default to granting nothing. The
+    // empty string in particular: an unset var read as '' would otherwise make
+    // an empty password a valid developer login.
+    delete process.env.DEVELOPER_PASSWORD;
+    for (const k of ['', 'undefined', 'null', 'dev-password']) {
+      const s = getSession(k);
+      expect(s?.name, k).not.toBe('Developer');
+    }
+    process.env.DEVELOPER_PASSWORD = '';
+    expect(getSession('')).toBeNull();
+    delete process.env.DEVELOPER_PASSWORD;
+  });
+
+  it('lets the owner password win if both are set to the same value', () => {
+    // Checked owner-first, so a misconfiguration can only widen access, never
+    // take the owner's own admin away from them.
+    process.env.DEVELOPER_PASSWORD = SECRET;
+    const s = getSession(SECRET);
+    expect(s?.owner).toBe(true);
+    delete process.env.DEVELOPER_PASSWORD;
   });
 
   it('rejects an empty or missing key', () => {
@@ -134,9 +176,8 @@ describe('hasPerm / requirePerm / isOwner', () => {
     for (const s of DEV_SECTIONS) expect(hasPerm(SECRET, s), s).toBe(false);
   });
 
-  it('grants a developer section to an account that was given it by name', () => {
-    // The way back in: an owner ticks these onto an account under Users. If this
-    // failed, the store would have no route to its own carrier diagnostics.
+  it('grants a developer section to the developer session', () => {
+    // The way in: the DEVELOPER_PASSWORD login issues exactly this session.
     const dev = issueToken({ ...staff, owner: false, perms: [...DEV_SECTIONS] });
     for (const s of DEV_SECTIONS) expect(hasPerm(dev, s), s).toBe(true);
     // ...and holding them grants nothing else.
