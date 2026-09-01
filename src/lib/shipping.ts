@@ -160,10 +160,48 @@ export function providersEnabled() {
  * the person who tried. So this is a deliberate switch, not an inference.
  */
 export function allowedCarriers(): string[] {
-  return (process.env.SHIP_CARRIERS || '')
-    .split(',')
-    .map(c => c.trim().toLowerCase())
-    .filter(Boolean);
+  return parseCarrierList(process.env.SHIP_CARRIERS || '');
+}
+
+function parseCarrierList(raw: string): string[] {
+  return raw.split(',').map(c => c.trim().toLowerCase()).filter(Boolean);
+}
+
+export type ShipProvider = 'shippo' | 'clickship';
+
+const PROVIDER_CARRIER_ENV: Record<ShipProvider, string> = {
+  shippo: 'SHIPPO_CARRIERS',
+  clickship: 'CLICKSHIP_CARRIERS',
+};
+
+/**
+ * The allow-list that applies to ONE provider, and where it came from.
+ *
+ * 🔴 The same carrier can be reachable through both providers, and which one
+ * sells the label is not a detail — it decides whether the label can be bought
+ * at all. Purolator quotes from ClickShip and from nowhere in Shippo (that
+ * account has no Purolator contract); UPS quotes from Shippo and cannot be
+ * *bought* there. A single `SHIP_CARRIERS` filters the MERGED list by carrier
+ * name only, so it cannot say "Purolator, but only from ClickShip" — the rule
+ * the store actually needs.
+ *
+ * `SHIPPO_CARRIERS` / `CLICKSHIP_CARRIERS` express it. Each **overrides**
+ * `SHIP_CARRIERS` for its own provider; unset (or blank) falls back to it, so a
+ * deployment that sets neither behaves exactly as before.
+ *
+ * Note the consequence of that fallback: to allow everything from one provider
+ * while `SHIP_CARRIERS` is set, name the carriers explicitly rather than
+ * blanking the variable — blank means "no override", not "no filter".
+ */
+export function carrierAllowlistFor(provider: ShipProvider): { source: string; raw: string; entries: string[] } {
+  const name = PROVIDER_CARRIER_ENV[provider];
+  const own = (process.env[name] || '').trim();
+  const raw = own || (process.env.SHIP_CARRIERS || '');
+  return { source: own ? name : 'SHIP_CARRIERS', raw, entries: parseCarrierList(raw) };
+}
+
+export function allowedCarriersFor(provider: ShipProvider): string[] {
+  return carrierAllowlistFor(provider).entries;
 }
 
 /** Case- and spacing-insensitive, so "canada post" matches "Canada Post". */
@@ -636,11 +674,12 @@ export interface ClickshipDiagnosis {
   attempted: boolean;
   rateCount: number;
   carriers: string[];
-  /** Carriers that survive SHIP_CARRIERS and would reach checkout. */
+  /** Carriers that survive the allow-list and would reach checkout. */
   offered: string[];
-  /** Carriers ClickShip quoted that SHIP_CARRIERS drops. */
+  /** Carriers ClickShip quoted that the allow-list drops. */
   blocked: string[];
-  allowlist: { raw: string; entries: string[] };
+  /** `source` names which variable is in force: CLICKSHIP_CARRIERS or SHIP_CARRIERS. */
+  allowlist: { source: string; raw: string; entries: string[] };
   error: string | null;
 }
 
@@ -661,7 +700,11 @@ export interface ClickshipDiagnosis {
 export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
   const key = process.env.CLICKSHIP_API_KEY || '';
   const base = clickshipBase();
-  const allow = allowedCarriers();
+  // ClickShip's own allow-list, not the global one — the whole point of the
+  // per-provider split is that these two can differ, and a check that reads the
+  // other provider's filter reports carriers this one never offers.
+  const list = carrierAllowlistFor('clickship');
+  const allow = list.entries;
 
   const d: ClickshipDiagnosis = {
     keyPresent: !!key,
@@ -677,7 +720,7 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     carriers: [],
     offered: [],
     blocked: [],
-    allowlist: { raw: process.env.SHIP_CARRIERS || '', entries: allow },
+    allowlist: list,
     error: null,
   };
 
@@ -1365,9 +1408,9 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   // instead of the real $19.33 Canada Post had already quoted.
   //
   // Capped individually, a slow provider costs only its own carriers.
-  const jobs: Promise<ShipRate[]>[] = [];
-  if (on.shippo) jobs.push(capProvider('shippo', shippoRates(s).catch(() => [])));
-  if (on.clickship) jobs.push(capProvider('clickship', clickshipRates(s).catch(() => [])));
+  const jobs: { provider: ShipProvider; rates: Promise<ShipRate[]> }[] = [];
+  if (on.shippo) jobs.push({ provider: 'shippo', rates: capProvider('shippo', shippoRates(s).catch(() => [])) });
+  if (on.clickship) jobs.push({ provider: 'clickship', rates: capProvider('clickship', clickshipRates(s).catch(() => [])) });
 
   // Half-configured is the one state with no symptom: ClickShip is simply never
   // asked, there is no failed request to log, and checkout looks normal because
@@ -1381,26 +1424,50 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
       { alert: false },
     );
   }
-  const results = await Promise.all(jobs);
-  const all = results.flat();
+  const results = await Promise.all(jobs.map(async j => ({ provider: j.provider, rates: await j.rates })));
+  const all = results.flatMap(r => r.rates);
 
   // Never offer a carrier we can't actually ship with. A quote the customer
   // pays for and we then can't buy a label against is worse than one fewer
   // option: the money is taken, the order can't move, and the only ways out are
   // eating the difference on another carrier or refunding.
-  const allow = allowedCarriers();
-  const rates = all.filter(r => carrierAllowed(r.carrier, allow));
+  //
+  // 🔴 Filtered PER PROVIDER, before the merge, not on the merged list. The
+  // merged list has no provider on it — a Purolator rate from ClickShip and one
+  // from Shippo are the same string — so filtering there can only ever say
+  // "Purolator anywhere" or "Purolator nowhere". Which provider quoted it is
+  // exactly what decides whether the label is buyable.
+  const rates = results.flatMap(({ provider, rates }) => {
+    const allow = allowedCarriersFor(provider);
+    return rates.filter(r => carrierAllowed(r.carrier, allow));
+  });
 
   // Filtering everything away leaves the flat rate, which looks identical to
   // Shippo being switched off. Same reasoning as the currency filter above.
   if (all.length > 0 && rates.length === 0) {
-    void reportError(
-      'shipping.carriers',
+    const byProvider = results
       // Echoes the raw env value, not the normalised one. Someone reading this
       // is looking for their own typo, and showing them a lowercased version of
       // what they typed makes it harder to spot, not easier.
-      `SHIP_CARRIERS excluded every quoted carrier: got ${[...new Set(all.map(r => r.carrier))].join(', ')}, allow-list is "${process.env.SHIP_CARRIERS || ''}"`,
-      { detail: { quoted: [...new Set(all.map(r => r.carrier))], allow }, alert: false },
+      .map(({ provider, rates }) => {
+        const list = carrierAllowlistFor(provider);
+        return `${provider} quoted ${[...new Set(rates.map(r => r.carrier))].join(', ') || 'nothing'} against ${list.source}="${list.raw}"`;
+      })
+      .join('; ');
+    void reportError(
+      'shipping.carriers',
+      `The carrier allow-list excluded every quoted rate. ${byProvider}`,
+      {
+        detail: {
+          quoted: [...new Set(all.map(r => r.carrier))],
+          providers: results.map(({ provider, rates }) => ({
+            provider,
+            carriers: [...new Set(rates.map(r => r.carrier))],
+            ...carrierAllowlistFor(provider),
+          })),
+        },
+        alert: false,
+      },
     );
   }
 
@@ -1599,6 +1666,8 @@ export interface ShippingDiagnosis {
    * it.
    */
   allowlist: {
+    /** Which variable is in force: SHIPPO_CARRIERS if set, otherwise SHIP_CARRIERS. */
+    source: string;
     /** The raw env value, so a typo is visible as typed. */
     raw: string;
     entries: string[];
@@ -1648,7 +1717,7 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
       postal: a.postal, country: a.country, phone: a.phone || '',
     },
     carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null },
-    allowlist: { raw: process.env.SHIP_CARRIERS || '', entries: allowedCarriers() },
+    allowlist: carrierAllowlistFor('shippo'),
     test: {
       attempted: false, httpStatus: null, rateCount: 0, carriers: [],
       offered: [], blocked: [], currencies: [], messages: [], error: null, warning: null,
@@ -1776,12 +1845,12 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
     // can't be bought.
     if (rates.length && !diagnosis.allowlist.entries.length && diagnosis.keyKind === 'live') {
       diagnosis.test.warning =
-        `SHIP_CARRIERS is not set, so all ${diagnosis.test.carriers.length} quoted ` +
+        `${diagnosis.allowlist.source} is not set, so all ${diagnosis.test.carriers.length} quoted ` +
         `carrier(s) are offered at checkout: ${diagnosis.test.carriers.join(', ')}. ` +
         `Quoting and label-buying are separate permissions in Shippo — a carrier ` +
         `can quote a price the customer pays and then refuse the label ` +
         `("the UPS account is not yet registered"), leaving the order stuck with ` +
-        `the money taken. Set SHIP_CARRIERS to the carriers you have actually ` +
+        `the money taken. Set SHIPPO_CARRIERS to the carriers you have actually ` +
         `bought a label from, then redeploy.`;
     }
   } catch (e) {

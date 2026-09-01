@@ -3660,7 +3660,9 @@ function ShippingSection() {
                 here while UPS was being offered at checkout. */}
             <ShipRow
               label="Carriers offered"
-              value={d.allowlist.raw || 'SHIP_CARRIERS not set — every carrier Shippo quotes is offered'}
+              value={d.allowlist.raw
+                ? `${d.allowlist.raw}  (from ${d.allowlist.source})`
+                : 'SHIPPO_CARRIERS / SHIP_CARRIERS not set — every carrier Shippo quotes is offered'}
               bad={!d.allowlist.entries.length}
             />
             <ShipRow label="Ships from" value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`} bad={d.missingFrom.length > 0} />
@@ -3725,7 +3727,7 @@ function ShippingSection() {
                   bad={!d.test.offered.length}
                 />
                 {d.test.blocked.length > 0 && (
-                  <ShipRow label="Excluded by SHIP_CARRIERS" value={d.test.blocked.join(', ')} />
+                  <ShipRow label={`Excluded by ${d.allowlist.source}`} value={d.test.blocked.join(', ')} />
                 )}
                 <ShipRow label="Currencies" value={d.test.currencies.length ? d.test.currencies.join(', ') : 'none'} bad={d.test.currencies.length > 0 && !d.test.currencies.includes(d.storeCurrency)} />
                 {d.test.messages.length > 0 && (
@@ -3856,11 +3858,11 @@ function ClickshipCheck() {
               {d.offered.length > 0 && <ShipRow label="Shown at checkout" value={d.offered.join(', ')} />}
               {/* The reason a carrier can be quoting and still absent from
                   checkout — which is exactly how "I can't see Purolator" looks. */}
-              {d.blocked.length > 0 && <ShipRow label="Excluded by SHIP_CARRIERS" value={d.blocked.join(', ')} bad />}
+              {d.blocked.length > 0 && <ShipRow label={`Excluded by ${d.allowlist.source}`} value={d.blocked.join(', ')} bad />}
             </>
           )}
           <ShipRow
-            label="SHIP_CARRIERS"
+            label={d.allowlist.source}
             value={d.allowlist.raw || 'not set — every carrier ClickShip quotes is offered'}
           />
         </div>

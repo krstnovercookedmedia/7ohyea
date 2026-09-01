@@ -21,7 +21,7 @@ const ENV_KEYS = [
   // sets it would otherwise leak into every test after it, and since an unset
   // allow-list means "allow everything", the leak would silently narrow later
   // tests instead of failing them.
-  'SHIP_CARRIERS',
+  'SHIP_CARRIERS', 'SHIPPO_CARRIERS', 'CLICKSHIP_CARRIERS',
 ] as const;
 const saved: Record<string, string | undefined> = {};
 
@@ -752,9 +752,13 @@ describe('SHIP_CARRIERS allowlist', () => {
     const { out, reports } = await quote('Purolator', BOTH);
     expect(out).toEqual([]);
     const hit = reports.find(r => r.scope === 'shipping.carriers');
-    expect(hit?.msg).toMatch(/excluded every quoted carrier/);
+    expect(hit?.msg).toMatch(/excluded every quoted rate/);
     expect(hit?.msg).toMatch(/UPS/);
     expect(hit?.msg).toMatch(/Purolator/);
+    // Names the provider and the variable in force, because with two
+    // allow-lists "Purolator was excluded" no longer says which one did it.
+    expect(hit?.msg).toMatch(/shippo/);
+    expect(hit?.msg).toMatch(/SHIP_CARRIERS/);
   });
 
   it('does not report when the carriers simply quoted nothing', async () => {
@@ -1876,5 +1880,128 @@ describe('one slow provider cannot suppress the other', () => {
     // Otherwise the carrier is simply missing from checkout and nothing says
     // why — which is exactly how this went unnoticed.
     expect(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8')).toContain('.timeout`');
+  });
+});
+
+describe('per-provider carrier allow-lists', () => {
+  // The store's real rule: Canada Post from Shippo, Purolator and UPS from
+  // ClickShip. A single SHIP_CARRIERS cannot express it — it filters the merged
+  // list by carrier NAME, and the merged list has no provider on it, so
+  // "Purolator" either passes from both providers or from neither. Which one
+  // quoted it is the part that decides whether the label can be bought:
+  // Purolator has no carrier account in Shippo at all, and UPS quotes there but
+  // refuses to sell a label on this account.
+
+  /** Both providers on, each answering with the carriers named. */
+  function bothProviders(shippo: string[], clickship: string[]) {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
+    process.env.CLICKSHIP_API_BASE = CS_BASE;
+    goodOrigin();
+
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+      const u = String(url);
+      if (u.startsWith(CS_BASE)) {
+        if (u.endsWith('/rate')) return Promise.resolve(reply(202, { request_id: 'req_1' }));
+        return Promise.resolve(reply(200, {
+          status: { done: true },
+          rates: clickship.map((c, i) => ({
+            carrier_name: c, service_name: 'Ground', service_id: `svc_${i}`,
+            total: { currency: 'CAD', value: String(2000 + i * 100) }, transit_time_days: 4,
+          })),
+        }));
+      }
+      if (u.includes('/shipments')) {
+        return Promise.resolve(reply(201, {
+          rates: shippo.map((c, i) => ({
+            object_id: `r${i}`, provider: c, servicelevel: { name: 'Expedited Parcel' },
+            amount: String(18 + i), currency: 'CAD', estimated_days: 7,
+          })),
+        }));
+      }
+      return Promise.resolve(reply(500, {}));
+    }));
+  }
+
+  const carriersOf = async () =>
+    [...new Set((await withFakeClock(() => getRates(CS_SHIPMENT()))).map(r => r.carrier))].sort();
+
+  it('lets the same carrier through from one provider and not the other', async () => {
+    // The reported problem, stated exactly: Shippo was returning Purolator.
+    process.env.SHIPPO_CARRIERS = 'Canada Post';
+    process.env.CLICKSHIP_CARRIERS = 'Purolator,UPS';
+    bothProviders(['Canada Post', 'Purolator'], ['Purolator', 'UPS']);
+    expect(await carriersOf()).toEqual(['Canada Post', 'Purolator', 'UPS']);
+  });
+
+  it('drops a carrier the provider is not allowed to sell', async () => {
+    // UPS quotes cheapest in Shippo and cannot be bought there, so it must not
+    // survive from that provider even while it is allowed from ClickShip.
+    process.env.SHIPPO_CARRIERS = 'Canada Post';
+    process.env.CLICKSHIP_CARRIERS = 'Purolator,UPS';
+    bothProviders(['Canada Post', 'UPS'], ['Purolator']);
+    expect(await carriersOf()).toEqual(['Canada Post', 'Purolator']);
+  });
+
+  it('falls back to SHIP_CARRIERS for a provider with no list of its own', async () => {
+    // Backwards compatibility is the safety property here: a deployment that
+    // sets neither new variable must behave exactly as it did before.
+    process.env.SHIP_CARRIERS = 'Canada Post';
+    bothProviders(['Canada Post', 'UPS'], ['Purolator']);
+    expect(await carriersOf()).toEqual(['Canada Post']);
+  });
+
+  it('a provider list overrides SHIP_CARRIERS rather than narrowing it', async () => {
+    // Intersecting the two would make Purolator unreachable, since the global
+    // list names only Canada Post — and the override would silently do nothing.
+    process.env.SHIP_CARRIERS = 'Canada Post';
+    process.env.CLICKSHIP_CARRIERS = 'Purolator';
+    bothProviders(['Canada Post'], ['Purolator']);
+    expect(await carriersOf()).toEqual(['Canada Post', 'Purolator']);
+  });
+
+  it('reads the list in force, and says which variable it came from', async () => {
+    const { carrierAllowlistFor } = await import('./shipping');
+    process.env.SHIP_CARRIERS = 'Canada Post';
+    expect(carrierAllowlistFor('clickship')).toEqual({
+      source: 'SHIP_CARRIERS', raw: 'Canada Post', entries: ['canada post'],
+    });
+    process.env.CLICKSHIP_CARRIERS = ' Purolator , UPS ';
+    expect(carrierAllowlistFor('clickship')).toEqual({
+      source: 'CLICKSHIP_CARRIERS', raw: 'Purolator , UPS', entries: ['purolator', 'ups'],
+    });
+    // Shippo is unaffected by ClickShip's override.
+    expect(carrierAllowlistFor('shippo').source).toBe('SHIP_CARRIERS');
+  });
+
+  it('the diagnostics read their own provider\'s list', async () => {
+    // A check that reports the other provider's filter names carriers this one
+    // never offers — the same class of mistake as diagnoseShipping describing
+    // Shippo's response while checkout offered an unbuyable carrier.
+    process.env.SHIPPO_CARRIERS = 'Canada Post';
+    process.env.CLICKSHIP_CARRIERS = 'Purolator,UPS';
+    goodOrigin();
+
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    stubShippo(201, { rates: [], messages: [] });
+    expect((await diagnoseShipping()).allowlist).toEqual({
+      source: 'SHIPPO_CARRIERS', raw: 'Canada Post', entries: ['canada post'],
+    });
+
+    process.env.CLICKSHIP_API_KEY = 'cs_test_key';
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
+    process.env.CLICKSHIP_API_BASE = CS_BASE;
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [
+        { carrier_name: 'Purolator', service_name: 'Ground', service_id: 's1', total: { currency: 'CAD', value: '2313' } },
+        { carrier_name: 'Canada Post', service_name: 'Expedited', service_id: 's2', total: { currency: 'CAD', value: '1885' } },
+      ] } },
+    });
+    const cs = await withFakeClock(() => diagnoseClickship());
+    expect(cs.allowlist.source).toBe('CLICKSHIP_CARRIERS');
+    expect(cs.offered).toEqual(['Purolator']);
+    expect(cs.blocked).toEqual(['Canada Post']);
   });
 });

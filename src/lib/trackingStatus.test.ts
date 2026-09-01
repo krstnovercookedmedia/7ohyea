@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   normalizeTrackingStatus, shippoCarrierSlug, isFinalStatus, TRACKING_LABELS,
@@ -108,8 +109,7 @@ describe('shippoCarrierSlug', () => {
   it('covers every carrier trackingUrl() knows about', async () => {
     // The two switch on the same value. A carrier the customer can get a
     // tracking link for should also be one we can read a status for.
-    const src = await import('node:fs').then(fs =>
-      fs.readFileSync(new URL('./tracking.ts', import.meta.url), 'utf8'));
+    const src = readFileSync(new URL('./tracking.ts', import.meta.url), 'utf8');
     const cases = [...src.matchAll(/case '([a-z ]+)':/g)].map(m => m[1]);
     expect(cases.length).toBeGreaterThan(3);
     for (const c of cases) {
@@ -119,9 +119,7 @@ describe('shippoCarrierSlug', () => {
 });
 
 describe('how tracking is wired up', () => {
-  const read = (p: string) =>
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('node:fs').readFileSync(new URL(p, import.meta.url), 'utf8') as string;
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('reads the status through the provider that sold the label', () => {
@@ -178,7 +176,7 @@ describe('how tracking is wired up', () => {
 });
 
 describe('delivery status in the orders list', () => {
-  const src = require('node:fs').readFileSync(new URL('../app/admin/page.tsx', import.meta.url), 'utf8') as string;
+  const src = readFileSync(new URL('../app/admin/page.tsx', import.meta.url), 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('shows on the row, not only in the expanded order', () => {

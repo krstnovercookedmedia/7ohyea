@@ -962,10 +962,24 @@ the detail line under each row carries whatever identifies the card.
   check is about whether rates work, this is one-time setup, and folding them
   together would put a ClickShip failure inside a banner reading "live rates are
   not working" while Shippo quotes perfectly.
-- **`SHIP_CARRIERS` filters the MERGED list**, in `getRates()`, not per provider
-  — so the existing allow-list (live value: `Canada Post`) constrains ClickShip
-  too and it can't introduce a carrier nobody has bought a label from. Note that
-  cuts both ways: a Purolator rate from ClickShip would be dropped as well.
+- 🔴 **Carriers are allow-listed PER PROVIDER, filtered inside `getRates()`
+  before the merge** (changed 2026-09-01). `SHIPPO_CARRIERS` and
+  `CLICKSHIP_CARRIERS` each override `SHIP_CARRIERS` for their own provider;
+  unset or blank falls back to it, so a deployment setting neither behaves
+  exactly as before. `carrierAllowlistFor(provider)` resolves it and reports
+  which variable is in force.
+  **Why it can't be one list:** the merged list has no provider on it — a
+  Purolator rate from ClickShip and one from Shippo are the same string — so a
+  single `SHIP_CARRIERS` can only say "Purolator everywhere" or "Purolator
+  nowhere". Which provider quoted it is precisely what decides whether the label
+  can be bought: Shippo's account has **no Purolator contract**, and UPS quotes
+  in Shippo but cannot be *bought* there, while ClickShip sells both.
+  Intended live values: `SHIPPO_CARRIERS=Canada Post`,
+  `CLICKSHIP_CARRIERS=Purolator,UPS`.
+  ⚠️ **Blank means "no override", not "no filter."** To allow everything from
+  one provider while `SHIP_CARRIERS` is set, name the carriers explicitly.
+  The `shipping.carriers` report now names the provider and the variable, since
+  "Purolator was excluded" no longer says which list did it.
 - ⚠️ **`diagnoseShipping()` / admin "Run check" is Shippo-only** — it reads
   `SHIPPO_API_KEY`, calls Shippo's `/carrier_accounts/` and sends
   `shippoShipmentBody()`, so it reports shipping as fine while ClickShip is
