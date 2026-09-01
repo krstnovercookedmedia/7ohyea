@@ -1001,7 +1001,34 @@ the detail line under each row carries whatever identifies the card.
     produces no request, no failure and no log entry at all.
   - `error_log` remains the detail: `shipping.clickship.config` (incomplete
     origin, or half-configured), `.currency` (quoted in something other than
-    `STORE_CURRENCY`), `.rates` (API/auth failure).
+    `STORE_CURRENCY`), `.rates` (API/auth failure), `.timeout` (accepted but
+    never completed within its own poll budget), `.norates` (below), and
+    `.slow` (getRates stopped waiting — see the cap below).
+- 🔴 **A ClickShip request that COMPLETES with an empty rate list now reports
+  `shipping.clickship.norates`.** It used to report nothing, so the admin check
+  said "ClickShip is on, but returned nothing — the reason is in Settings →
+  Errors" and there was no row to find. Every other path in `clickshipRates()`
+  reported; the one outcome the check sent you looking for was the one that left
+  no trace. Covers both an empty `rates: []` and a completed response carrying
+  no rate list at all (a renamed field would otherwise present as "ClickShip
+  quotes nothing", indefinitely). Exactly the same bug, and fix, as the Shippo
+  200-with-no-rates case above.
+- 🔴 **The per-provider quote cap MUST stay above ClickShip's poll budget.**
+  `PROVIDER_QUOTE_TIMEOUT_MS` is per provider — `shippo: 6000`,
+  `clickship: 14000` — and the difference is not tuning. Shippo answers one POST
+  in well under a second; ClickShip *accepts* the request and is then polled 8
+  times at 1.5s, so its own ceiling is ~12s and three or four rounds is normal.
+  A single 6s cap for both (shipped 2026-09-01, fixed hours later) cut ClickShip
+  off **while it was working normally, every time** — Purolator and UPS silently
+  never reached checkout, and it presented as ClickShip being switched off.
+  If that poll loop's length or interval changes, this changes with it; pinned
+  by a test that reads both out of the source. The route backstop (17s) and
+  `maxDuration` (25) sit above the slowest cap for the same reason.
+  ⚠️ The overrun scope is `shipping.<provider>.slow`, deliberately **not**
+  `.timeout` — `clickshipRates()` already owns `shipping.clickship.timeout` for
+  its own poll loop running out. "The carrier never answered" and "we stopped
+  waiting" need opposite fixes, and one fingerprint for both is barely better
+  than no row.
 - **Which options the customer sees: `bestRateChoices()` in `src/lib/shipping.ts`**,
   called by `/api/shipping-rates`. Cheapest per carrier+service, minus any option
   beaten on both price and speed by another service **from the same carrier**, top 3.
