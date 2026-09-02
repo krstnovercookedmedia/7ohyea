@@ -548,26 +548,71 @@ function ClickshipCheck() {
 
           {d.error && <p style={{ color: 'var(--warn)', fontSize: 13.5, lineHeight: 1.6, marginBottom: 12 }}>{d.error}</p>}
 
+          {/* Working, but wrong somewhere — kept apart from `error` because a
+              setup that still returns rates is the dangerous one: nothing looks
+              broken until a label purchase fails. Same split as Run check. */}
+          {d.warning && (
+            <p style={{ color: 'var(--warn)', fontSize: 13.5, lineHeight: 1.6, marginBottom: 12 }}>{d.warning}</p>
+          )}
+
           <ShipRow label="API key" value={d.keyPresent ? 'present' : 'NOT SET'} bad={!d.keyPresent} />
-          {/* Both are required to quote. With only the key set nothing is asked,
-              nothing fails, and nothing is logged — the state most likely to be
-              the reason someone is reading this screen. */}
+          {/* 🔴 Asked of the account, not inferred from the variable. "present"
+              only ever meant "not empty" and read as far more — and the id is
+              read at BUY time only, so a wrong one quotes perfectly and refuses
+              every booking. This is the ClickShip analogue of Run check asking
+              Shippo for its carrier accounts. */}
           <ShipRow
             label="Payment method ID"
-            value={d.paymentMethodPresent ? 'present' : 'NOT SET — ClickShip will not quote without it'}
-            bad={!d.paymentMethodPresent}
+            value={
+              !d.paymentMethod.id ? 'NOT SET — ClickShip will not quote without it'
+              : d.paymentMethod.error ? `${d.paymentMethod.id} — could not verify against the account`
+              : d.paymentMethod.found ? `${d.paymentMethod.id} — found on the account (${d.paymentMethod.count} total)`
+              : `${d.paymentMethod.id} — NOT on this account (${d.paymentMethod.count} found). Labels will be refused.`
+            }
+            bad={!d.paymentMethod.id || (d.paymentMethod.checked && !d.paymentMethod.found)}
           />
+          <ShipRow label="Store currency" value={d.storeCurrency} />
           <ShipRow
             label="API base"
             value={d.base + (d.baseIsTest ? '  ← SANDBOX, not production' : '')}
             bad={d.baseIsTest}
           />
+          {/* 🔴 The WHOLE origin, not just which fields are empty. "Origin
+              missing" cannot tell you the country says Canada instead of CA,
+              and that is exactly the class of value Freightcom accepts when
+              rating and rejects when booking. */}
+          <ShipRow
+            label="Ships from"
+            value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`}
+            bad={d.missingFrom.length > 0}
+          />
+          <ShipRow label="Origin name" value={d.from.name || 'not set'} bad={!d.from.name} />
+          <ShipRow
+            label="Origin phone"
+            value={d.from.phone || 'not set — carriers can refuse to SELL a label without one'}
+            bad={!d.from.phone}
+          />
+          <ShipRow label="Origin email" value={d.from.email || 'not set — falls back to the store contact address'} />
           {d.missingFrom.length > 0 && (
             <ShipRow label="Origin missing" value={d.missingFrom.map(f => `SHIP_FROM_${f.toUpperCase()}`).join(', ')} bad />
           )}
           {d.attempted && (
             <>
+              {/* 202 is the normal answer here: Freightcom accepts the request
+                  and is then polled, so a 200 is not what success looks like. */}
+              <ShipRow
+                label="Rate request"
+                value={d.httpStatus === null ? 'no response' : `HTTP ${d.httpStatus}${d.polls ? ` · ${d.polls} poll${d.polls === 1 ? '' : 's'}` : ''}`}
+                bad={d.httpStatus === null || d.httpStatus >= 400}
+              />
               <ShipRow label="Rates returned" value={String(d.rateCount)} bad={d.rateCount === 0} />
+              {d.currencies.length > 0 && (
+                <ShipRow
+                  label="Currencies"
+                  value={d.currencies.join(', ')}
+                  bad={!d.currencies.includes(d.storeCurrency)}
+                />
+              )}
               {d.carriers.length > 0 && <ShipRow label="Carriers quoted" value={d.carriers.join(', ')} />}
               {d.offered.length > 0 && <ShipRow label="Shown at checkout" value={d.offered.join(', ')} />}
               {/* The reason a carrier can be quoting and still absent from
@@ -579,6 +624,17 @@ function ClickshipCheck() {
             label={d.allowlist.source}
             value={d.allowlist.raw || 'not set — every carrier ClickShip quotes is offered'}
           />
+          {/* Freightcom's own words. Its rejections name the offending field as a
+              KEY inside `data` and put nothing readable in `message`, so these
+              are usually the only useful thing in the response. */}
+          {d.messages.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>ClickShip said:</div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
+                {d.messages.map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

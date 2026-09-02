@@ -670,10 +670,52 @@ export interface ClickshipDiagnosis {
   base: string;
   /** The base points at ClickShip's sandbox, whose rates mean nothing in production. */
   baseIsTest: boolean;
+  storeCurrency: string;
   missingFrom: string[];
+  /**
+   * The whole resolved origin, exactly as the Shippo check prints it.
+   *
+   * 🔴 `missingFrom` says which SHIP_FROM_* fields are EMPTY and nothing about
+   * what the rest contain, which is the difference between "the postal code is
+   * missing" and "the country says Canada instead of CA". The second is
+   * invisible to an empty-field check and is the kind of value Freightcom
+   * rejects at BOOK time while rating shrugs — it demanded a customs invoice on
+   * a domestic parcel on 2026-09-02 and there was no way to read the country
+   * back from this screen.
+   */
+  from: {
+    name: string; street1: string; city: string; province: string;
+    postal: string; country: string; phone: string; email: string;
+  };
+  /**
+   * Whether the configured payment method id actually exists on the account.
+   *
+   * The direct analogue of Shippo's `/carrier_accounts/` lookup: it turns
+   * "present" — which only ever meant "the variable is not empty" and read as
+   * far more than that — into a fact from ClickShip. It matters because the id
+   * is read at BUY time only, so a wrong one quotes perfectly and then refuses
+   * every booking.
+   */
+  paymentMethod: {
+    checked: boolean;
+    /** The configured id, so the screen can be compared against the account. */
+    id: string;
+    /** Present in the account's own list. */
+    found: boolean;
+    count: number;
+    error: string | null;
+  };
   attempted: boolean;
+  /** The rate submit's HTTP status. 202 is the accepted-and-polling case. */
+  httpStatus: number | null;
+  /** Poll rounds spent. Its own ceiling is 8 at 1.5s, so 7-8 means it ran out. */
+  polls: number;
   rateCount: number;
   carriers: string[];
+  /** Every currency quoted, before STORE_CURRENCY drops the rest. */
+  currencies: string[];
+  /** Freightcom's own messages, including the field-error map. */
+  messages: string[];
   /** Carriers that survive the allow-list and would reach checkout. */
   offered: string[];
   /** Carriers ClickShip quoted that the allow-list drops. */
@@ -681,6 +723,13 @@ export interface ClickshipDiagnosis {
   /** `source` names which variable is in force: CLICKSHIP_CARRIERS or SHIP_CARRIERS. */
   allowlist: { source: string; raw: string; entries: string[] };
   error: string | null;
+  /**
+   * Working, but the setup is unsafe — kept separate from `error` for the same
+   * reason the Shippo check does it: a misconfiguration that still returns
+   * rates is the dangerous one, because nothing looks wrong until a purchase
+   * fails.
+   */
+  warning: string | null;
 }
 
 /**
@@ -705,6 +754,8 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
   // other provider's filter reports carriers this one never offers.
   const list = carrierAllowlistFor('clickship');
   const allow = list.entries;
+  const a = shipFrom();
+  const pmId = (process.env.CLICKSHIP_PAYMENT_METHOD_ID || '').trim();
 
   const d: ClickshipDiagnosis = {
     keyPresent: !!key,
@@ -714,14 +765,25 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     // The sandbox host differs by more than the `ssd-test` part — note the
     // `customer-` prefix — so this matches on the distinctive fragment.
     baseIsTest: /ssd-test/i.test(base),
+    storeCurrency: STORE_CURRENCY,
     missingFrom: missingShipFrom(),
+    from: {
+      name: a.name, street1: a.street1, city: a.city, province: a.province,
+      postal: a.postal, country: a.country, phone: a.phone || '', email: a.email || '',
+    },
+    paymentMethod: { checked: false, id: pmId, found: false, count: 0, error: null },
     attempted: false,
+    httpStatus: null,
+    polls: 0,
     rateCount: 0,
     carriers: [],
+    currencies: [],
+    messages: [],
     offered: [],
     blocked: [],
     allowlist: list,
     error: null,
+    warning: null,
   };
 
   if (!key) {
@@ -740,26 +802,84 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     parcel: defaultParcel(1),
   };
 
+  // Ask the account which payment methods it actually has, the way the Shippo
+  // check asks for carrier accounts. This is what turns "present" — which only
+  // ever meant "the variable is not empty" — into a fact, and it matters
+  // because the id is read at BUY time only: a wrong one quotes perfectly and
+  // then refuses every single booking.
+  //
+  // Runs before the rate call and independently of it, so a rating problem and
+  // a billing problem are two separate lines rather than one round trip each.
+  try {
+    const pm = await clickshipPaymentMethods();
+    d.paymentMethod.checked = !pm.error;
+    d.paymentMethod.count = pm.methods.length;
+    d.paymentMethod.error = pm.error;
+    // Compared case-insensitively and trimmed: these ids get copied by hand out
+    // of a dashboard and into Vercel.
+    const norm = (x: string) => x.trim().toLowerCase();
+    d.paymentMethod.found = !!pmId && pm.methods.some(m => norm(m.id) === norm(pmId));
+  } catch (e) {
+    d.paymentMethod.error = `Could not read the account's payment methods: ${e instanceof Error ? e.message : 'unknown error'}`;
+  }
+
+  const trace = newClickshipTrace();
   try {
     d.attempted = true;
     // The real rate path, not a near-identical request assembled here. A
     // diagnostic that builds its own body can pass while checkout fails, which
-    // is worse than having no diagnostic — same rule as the Shippo check.
-    const rates = await clickshipRates(shipment);
+    // is worse than having no diagnostic — same rule as the Shippo check. The
+    // trace is how the internals reach this report without a second request.
+    const rates = await clickshipRates(shipment, trace);
+    d.httpStatus = trace.httpStatus;
+    d.polls = trace.polls;
+    d.currencies = trace.currencies;
+    d.messages = trace.messages;
     d.rateCount = rates.length;
     d.carriers = [...new Set(rates.map(r => r.carrier).filter(Boolean))];
     d.offered = d.carriers.filter(c => carrierAllowed(c, allow));
     d.blocked = d.carriers.filter(c => !carrierAllowed(c, allow));
 
     if (!rates.length) {
-      // clickshipRates reports the reason to error_log and returns [] — it
-      // cannot throw here without changing checkout's behaviour — so point at
-      // where the detail actually landed rather than inventing a cause.
-      d.error = 'ClickShip returned no rates. The reason is in Settings → Errors under shipping.clickship.norates (the request completed with an empty list — usually no carrier on the account serves this lane), .rates (API or auth), .timeout (never completed), .config (origin) or .currency.';
+      // Prefer a fact over the generic pointer, the way the Shippo check
+      // prefers its carrier-account answer to a hypothesis.
+      d.error =
+        trace.httpStatus && trace.httpStatus >= 400
+          ? `Freightcom rejected the rate request with HTTP ${trace.httpStatus}.${trace.messages.length ? ` It said: ${trace.messages.join('; ')}` : ''}`
+        : trace.currencies.length && !trace.currencies.includes(STORE_CURRENCY)
+          ? `ClickShip quoted in ${trace.currencies.join(', ')} but the store charges ${STORE_CURRENCY}, so every rate was discarded. The ClickShip account needs to be set up in ${STORE_CURRENCY}.`
+        : trace.polls >= 8
+          ? 'Freightcom accepted the rate request and never finished within its poll budget (~12s). That usually means a slow carrier rather than a misconfiguration — try again.'
+        : trace.messages.length
+          ? `ClickShip returned no rates. It said: ${trace.messages.join('; ')}`
+          : 'ClickShip completed the request and returned no rates at all, with no reason given. The usual cause is that no carrier on the account serves this origin/destination pair. More in Errors under shipping.clickship.norates.';
     }
   } catch (e) {
     d.error = `Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}`;
   }
+
+  // Warnings are things that are wrong while everything still looks fine, which
+  // is the state that costs money. Separate branches, not else-if: more than one
+  // can be true, and the quiet one is usually the expensive one.
+  const warnings: string[] = [];
+  if (d.paymentMethod.checked && pmId && !d.paymentMethod.found) {
+    warnings.push(
+      `CLICKSHIP_PAYMENT_METHOD_ID is set to "${pmId}", which is not one of the ` +
+      `${d.paymentMethod.count} payment method(s) on this account. Rating does not use it, so ` +
+      `quotes look perfect — but every label purchase will be refused. Use "Look up ID" and ` +
+      `copy the value from there.`,
+    );
+  }
+  if (!pmId && key) {
+    warnings.push('CLICKSHIP_API_KEY is set but CLICKSHIP_PAYMENT_METHOD_ID is not, so ClickShip is not asked for rates at all. Both are required — quoting without the id would sell a rate whose label cannot be bought.');
+  }
+  if (d.baseIsTest) {
+    warnings.push('CLICKSHIP_API_BASE points at the ssd-test sandbox. It quotes happily and means nothing about production. Leave it unset for live.');
+  }
+  if (d.rateCount > 0 && !allow.length) {
+    warnings.push(`${d.allowlist.source} is not set, so every carrier ClickShip quotes reaches checkout: ${d.carriers.join(', ')}. Quoting and label-buying are separate permissions — name the carriers you have actually bought a label from.`);
+  }
+  d.warning = warnings.length ? warnings.join(' ') : null;
 
   return d;
 }
@@ -1013,7 +1133,46 @@ function clickshipDetails(s: Shipment, reference?: string) {
 function clickshipShipment(s: Shipment) {
   return { details: clickshipDetails(s) };
 }
-async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
+/**
+ * Somewhere for `clickshipRates()` to record what it saw, for the diagnostic.
+ *
+ * 🔴 Why a sink rather than a second request. The Shippo check reports the HTTP
+ * status, the currencies and the provider's own messages, and the ClickShip one
+ * could not — those live inside the rate call. The tempting fix is to let the
+ * diagnostic build its own request so it can watch the response, and that is
+ * precisely the mistake this file warns about twice: a diagnostic that assembles
+ * a near-identical body can pass while checkout fails, which is worse than
+ * having no diagnostic. So the real path fills this in and the diagnostic reads
+ * it. One request, one code path, nothing to drift.
+ */
+export interface ClickshipTrace {
+  httpStatus: number | null;
+  /** Poll rounds spent before it completed or gave up — its own budget is ~12s. */
+  polls: number;
+  currencies: string[];
+  /** Whatever Freightcom said about the request, if it said anything. */
+  messages: string[];
+  requestId: string | null;
+}
+
+export function newClickshipTrace(): ClickshipTrace {
+  return { httpStatus: null, polls: 0, currencies: [], messages: [], requestId: null };
+}
+
+/** Freightcom puts messages in several places depending on the failure. */
+function clickshipMessages(body: unknown): string[] {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const out: string[] = [];
+  for (const v of [b.messages, b.message, b.errors, b.error]) {
+    if (typeof v === 'string' && v.trim()) out.push(v.trim());
+    else if (Array.isArray(v)) out.push(...v.map(x => (typeof x === 'string' ? x : JSON.stringify(x))));
+  }
+  // The field-error map is the most useful of the lot — see clickshipFieldErrors.
+  out.push(...clickshipFieldErrors(b));
+  return [...new Set(out)].slice(0, 8);
+}
+
+async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<ShipRate[]> {
   // Same guard as the Shippo path. Freightcom's Address has five required
   // fields, so an incomplete origin is a 400 on every request — and the useful
   // version of that news is "SHIP_FROM_STREET is empty", not a rejected request
@@ -1029,6 +1188,11 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
       method: 'POST', headers: clickshipHeaders(), body: JSON.stringify(clickshipShipment(s)),
     });
     const sd = await submit.json().catch(() => ({}));
+    if (trace) {
+      trace.httpStatus = submit.status;
+      trace.messages = clickshipMessages(sd);
+      trace.requestId = String(sd.request_id || sd.id || '') || null;
+    }
     // Report rather than swallow. Every field name below is still marked
     // CLICKSHIP: verify, so the likely first failure is a 401 on the auth header
     // format or a 400 on a renamed field — and `return []` is indistinguishable
@@ -1054,6 +1218,11 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
       await new Promise((r) => setTimeout(r, 1500));
       const poll = await fetch(`${clickshipBase()}/rate/${reqId}`, { headers: clickshipHeaders() });
       const pd = await poll.json().catch(() => ({}));
+      if (trace) {
+        trace.polls = i + 1;
+        const m = clickshipMessages(pd);
+        if (m.length) trace.messages = [...new Set([...trace.messages, ...m])].slice(0, 8);
+      }
       const rates = pd.rates || pd.data?.rates;
       const done = pd.status?.done === true || pd.complete === true || Array.isArray(rates);
       if (done && Array.isArray(rates)) {
@@ -1062,6 +1231,9 @@ async function clickshipRates(s: Shipment): Promise<ShipRate[]> {
         let unbuyable = 0;
         for (const r of rates as Record<string, unknown>[]) {
           const { amount, currency } = clickshipMoney(r.total);
+          // Recorded BEFORE the currency filter, so the diagnostic can say "it
+          // quoted in USD" rather than the useless "it returned no rates".
+          if (trace && currency && !trace.currencies.includes(currency)) trace.currencies.push(currency);
           // Same rule as the Shippo path, and for the same reason: Freightcom
           // quotes in the ClickShip account's currency, so a USD account hands
           // back a smaller number that we would charge as dollars-Canadian and

@@ -1043,6 +1043,33 @@ the detail line under each row carries whatever identifies the card.
   one provider while `SHIP_CARRIERS` is set, name the carriers explicitly.
   The `shipping.carriers` report now names the provider and the variable, since
   "Purolator was excluded" no longer says which list did it.
+- **The ClickShip check reports what the Shippo one does** (brought to parity
+  2026-09-02, after the booking failure: the screen said "Payment method ID:
+  present" and "ClickShip is quoting" while every label purchase was refused —
+  neither statement wrong, and between them unable to describe the fault).
+  It now prints the **whole resolved origin** (`missingFrom` says which fields
+  are *empty* and nothing about what the rest contain — it cannot tell you the
+  country reads `Canada` instead of `CA`, which is exactly the class of value
+  Freightcom accepts when rating and rejects when booking), the rate request's
+  **HTTP status and poll count** (202 is what success looks like here), the
+  **currencies quoted before the `STORE_CURRENCY` filter drops them**,
+  Freightcom's **own messages including its field-error map**, and a `warning`
+  separate from `error` on the Shippo model.
+  - 🔴 **`CLICKSHIP_PAYMENT_METHOD_ID` is now VERIFIED against the account**, via
+    the same `/finance/payment-methods` call behind "Look up ID". This is the
+    analogue of Shippo's `/carrier_accounts/` lookup: it turns "present" —
+    which only ever meant "the variable is not empty" and read as far more —
+    into a fact. It matters because the id is read at **buy time only**, so a
+    wrong one quotes perfectly and then refuses every booking. A mismatch is a
+    **warning, not an error**: rating genuinely works, which is the dangerous
+    state.
+  - 🔴 **The internals reach the report through a TRACE the real rate path
+    fills in** (`ClickshipTrace`), not through a second request. The tempting
+    fix was to let the diagnostic build its own body so it could watch the
+    response, which is the mistake this file warns about twice — a diagnostic
+    that assembles a near-identical request can pass while checkout fails.
+    Pinned by a test that `clickshipRates(shipment, trace)` is what it calls and
+    that only one place in the file POSTs to `/rate`.
 - ⚠️ **`diagnoseShipping()` / admin "Run check" is Shippo-only** — it reads
   `SHIPPO_API_KEY`, calls Shippo's `/carrier_accounts/` and sends
   `shippoShipmentBody()`, so it reports shipping as fine while ClickShip is

@@ -46,7 +46,16 @@ function goodOrigin() {
 
 /** Shippo response shaped like fetch's, for either endpoint. */
 function reply(status: number, body: unknown) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body };
+  // `text()` as well as `json()`: clickshipPaymentMethods() reads the body as
+  // text so it can show the raw response when nothing parses. A stub with only
+  // json() made that path throw, which the diagnostic then reported as "could
+  // not verify" — a harness gap that looked exactly like a real failure.
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
+  };
 }
 
 /**
@@ -1057,6 +1066,8 @@ function stubClickship(handlers: {
   /** Answered in order, so a 202-then-200 sequence can be tested. */
   shipPoll?: { status: number; body: unknown }[];
   cancel?: { status: number; body?: unknown };
+  /** GET /finance/payment-methods — the diagnostic now verifies the id here. */
+  methods?: { status: number; body: unknown };
 }) {
   let pollIndex = 0;
   const fetchMock = vi.fn().mockImplementation((url: string, init?: { method?: string }) => {
@@ -1071,6 +1082,7 @@ function stubClickship(handlers: {
     // out of any assertion about what ClickShip was sent.
     if (!u.startsWith(CS_BASE)) return pick({ status: 500, body: {} });
 
+    if (u.includes('/finance/payment-methods')) return pick(handlers.methods ?? { status: 200, body: { 'payment-methods': [] } });
     if (u.endsWith('/rate') && method === 'POST') return pick(handlers.rateSubmit);
     if (u.includes('/rate/')) return pick(handlers.ratePoll);
     if (u.endsWith('/shipment') && method === 'POST') return pick(handlers.shipSubmit);
@@ -2237,5 +2249,132 @@ describe('clickshipFieldErrors names what Freightcom complained about', () => {
     const { clickshipFieldErrors } = await import('./shipping');
     const many = Object.fromEntries([...Array(30)].map((_, i) => [`f${i}`, 'required']));
     expect(clickshipFieldErrors({ data: many }).length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('the ClickShip check reports what the Shippo one does', () => {
+  // Asked for after the Purolator/UPS booking failure, when the screen said
+  // "Payment method ID: present" and "ClickShip is quoting" while every label
+  // purchase was being refused. Neither statement was wrong; between them they
+  // just could not describe the fault.
+
+  it('prints the whole resolved origin, not only which fields are empty', async () => {
+    // 🔴 The check this exists for: `missingFrom` cannot tell you the country
+    // says "Canada" instead of "CA", and that is the class of value Freightcom
+    // accepts when rating and rejects when booking.
+    clickshipOn();
+    process.env.SHIP_FROM_COUNTRY = 'Canada';
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.from.country).toBe('Canada');
+    expect(d.from.street1).toBe('3206 Arrowsmith Rd');
+    expect(d.missingFrom).toEqual([]);
+  });
+
+  it('verifies the payment method id against the account, not against itself', async () => {
+    // "present" only ever meant "the variable is not empty". The id is read at
+    // BUY time only, so a wrong one quotes perfectly and refuses every booking —
+    // which is exactly how this presented.
+    clickshipOn();
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_does_not_exist';
+    stubClickship({
+      methods: { status: 200, body: { 'payment-methods': [{ id: 'pm_real', nickname: 'Amazon' }] } },
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.paymentMethod.checked).toBe(true);
+    expect(d.paymentMethod.found).toBe(false);
+    expect(d.paymentMethod.count).toBe(1);
+    // And it must WARN rather than error: rating genuinely works, which is the
+    // dangerous state — nothing looks broken until a purchase fails.
+    expect(d.error).toBeNull();
+    expect(d.warning).toMatch(/not one of the 1 payment method/);
+  });
+
+  it('says the id is fine when the account confirms it', async () => {
+    clickshipOn();
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_real';
+    stubClickship({
+      methods: { status: 200, body: { 'payment-methods': [{ id: 'pm_real' }] } },
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.paymentMethod.found).toBe(true);
+    // Not `warning === null`: with no CLICKSHIP_CARRIERS set the allow-everything
+    // warning fires, and legitimately. What must be absent is the billing one.
+    expect(d.warning ?? '').not.toMatch(/payment method/i);
+  });
+
+  it('reports the HTTP status and poll count', async () => {
+    // 202 is what success looks like here — Freightcom accepts and is then
+    // polled — so a check that expected 200 would call a healthy setup broken.
+    const { out: _o, ...rest } = await csQuote();
+    void _o; void rest;
+    clickshipOn();
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.httpStatus).toBe(202);
+    expect(d.polls).toBeGreaterThan(0);
+  });
+
+  it('names the currency when the account quotes the wrong one', async () => {
+    // Recorded before the STORE_CURRENCY filter drops them, or this reports the
+    // useless "no rates" for a fully working account set up in USD.
+    clickshipOn();
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [
+        { ...CS_RATE, total: { currency: 'USD', value: '1885' } },
+      ] } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.currencies).toEqual(['USD']);
+    expect(d.rateCount).toBe(0);
+    expect(d.error).toMatch(/quoted in USD/);
+  });
+
+  it('quotes Freightcom\'s own field-error map back', async () => {
+    // Its rejections put the offending field in `data` as a key and nothing
+    // readable in `message`, so this is the only useful part of the response.
+    clickshipOn();
+    stubClickship({
+      rateSubmit: { status: 400, body: { message: 'bad or missing data', data: { 'details.origin.postal_code': 'required' } } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.httpStatus).toBe(400);
+    expect(d.messages.join(' ')).toMatch(/details\.origin\.postal_code/);
+    expect(d.error).toMatch(/HTTP 400/);
+  });
+
+  it('flags the sandbox base, which quotes happily and means nothing', async () => {
+    clickshipOn();
+    // The real sandbox host. Note the `customer-` prefix — it differs from live
+    // by more than the ssd-test part, which is why this is matched on the
+    // distinctive fragment rather than reconstructed.
+    process.env.CLICKSHIP_API_BASE = 'https://customer-external-api.ssd-test.freightcom.com';
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    expect(d.baseIsTest).toBe(true);
+    expect(d.warning).toMatch(/sandbox/i);
+  });
+
+  it('still uses the real rate path rather than its own request', async () => {
+    // The rule this file states twice: a diagnostic that assembles a
+    // near-identical body can pass while checkout fails. The trace is how the
+    // internals are reported without a second request.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    expect(lib).toMatch(/await clickshipRates\(shipment, trace\)/);
+    expect(lib.match(/fetch\(`\$\{clickshipBase\(\)\}\/rate`/g)?.length ?? 0).toBe(1);
   });
 });
