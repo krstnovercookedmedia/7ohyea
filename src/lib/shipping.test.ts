@@ -2378,3 +2378,41 @@ describe('the ClickShip check reports what the Shippo one does', () => {
     expect(lib.match(/fetch\(`\$\{clickshipBase\(\)\}\/rate`/g)?.length ?? 0).toBe(1);
   });
 });
+
+describe('the two carrier checks read the same way', () => {
+  // Asked for directly: "make the design identical". Two diagnostics answering
+  // the same question about different providers should not need to be read
+  // differently — and the asymmetry was not cosmetic, it was why the ClickShip
+  // screen could not describe a booking failure.
+  const PANEL = readFileSync(new URL('../app/admin/dev/DevPanel.tsx', import.meta.url), 'utf8');
+
+  it('both offer a button labelled Run check', () => {
+    expect(PANEL.match(/'Run check'/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    // The old label is gone, so neither check reads as the lesser of the two.
+    expect(PANEL).not.toMatch(/Check ClickShip/);
+    // Both busy states say the same thing too.
+    expect(PANEL.match(/'Checking…'/g)?.length ?? 0).toBe(2);
+  });
+
+  it('both use the same three-card layout', () => {
+    // Configuration, an account lookup, then the test request — in that order,
+    // twice.
+    const headings = [...PANEL.matchAll(/<h3 style=\{\{ fontSize: 14[^>]*>([^<]+)</g)].map(m => m[1].trim());
+    expect(headings.filter(h => h === 'Configuration')).toHaveLength(2);
+    expect(headings.filter(h => h === 'Test rate request')).toHaveLength(2);
+    // The account-lookup card differs by provider: carrier accounts for Shippo,
+    // the payment method for ClickShip. Both turn "present" into a fact.
+    expect(headings).toContain('Carriers connected to Shippo');
+    expect(headings).toContain('Payment method');
+  });
+
+  it('both prompt the same way before they have run', () => {
+    expect(PANEL.match(/Press <strong>Run check<\/strong>/g)?.length ?? 0).toBe(2);
+  });
+
+  it('both separate a warning from an error in the summary banner', () => {
+    // `live && !warn` is the three-state banner: working, working-but-wrong,
+    // not working. The middle one is the dangerous state.
+    expect(PANEL.match(/live && !warn \? 'var\(--forest\)' : 'var\(--warn\)'/g)?.length ?? 0).toBe(2);
+  });
+});

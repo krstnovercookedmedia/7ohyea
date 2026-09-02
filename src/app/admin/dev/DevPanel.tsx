@@ -521,120 +521,166 @@ function ClickshipCheck() {
     }
   };
 
-  const ok = !!d && d.enabled && !d.error && d.rateCount > 0;
+  // Same three states the Shippo banner distinguishes: working, working but
+  // misconfigured, not working. `warn` is the middle one and it is the dangerous
+  // one — rates look perfect while a label purchase would be refused.
+  const live = !!d && d.enabled && !d.error && d.rateCount > 0;
+  const warn = !!d?.warning;
 
   return (
-    <div style={{ marginTop: 28, paddingTop: 22, borderTop: '1px solid var(--line-2)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
-        <h3 style={{ fontSize: 16 }}>ClickShip</h3>
-        <button className="btn btn-sm" onClick={run} disabled={busy}>
-          {busy ? 'Asking ClickShip…' : 'Check ClickShip'}
+    <div style={{ marginTop: 32, paddingTop: 26, borderTop: '1px solid var(--line-2)' }}>
+      {/* Deliberately identical in structure to the Shippo block above: same
+          header shape, same "Run check" label, same summary banner, same three
+          cards. Two diagnostics that answer the same question about different
+          providers should not need to be read differently. */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <h2 style={{ fontSize: 20 }}>ClickShip</h2>
+        <button className="btn btn-primary btn-sm" onClick={run} disabled={busy}>
+          {busy ? 'Checking…' : 'Run check'}
         </button>
       </div>
-      <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, maxWidth: 640, lineHeight: 1.6 }}>
-        Sends a real rate request through the same code path checkout uses. Run check
-        above covers Shippo only.
+      <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 20, maxWidth: 640, lineHeight: 1.6 }}>
+        Asks ClickShip for real rates using the same request the checkout sends, and
+        verifies the payment method against the account. This check covers ClickShip
+        only — it reports nothing about Shippo.
       </p>
 
-      {err && <p style={{ color: 'var(--warn)', fontSize: 13.5, marginBottom: 14 }}>{err}</p>}
+      {err && <p style={{ color: 'var(--warn)', fontSize: 13.5, marginBottom: 16 }}>{err}</p>}
 
       {d && (
-        <div className="card" style={{ padding: '18px 22px', borderLeft: `3px solid ${ok ? 'var(--forest)' : 'var(--warn)'}` }}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>
-            {ok ? `ClickShip is quoting — ${d.rateCount} rate(s)`
-              : !d.enabled ? 'ClickShip is switched OFF'
-              : 'ClickShip is on, but returned nothing'}
+        <>
+          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live && !warn ? 'var(--forest)' : 'var(--warn)'}` }}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
+              {!d.enabled ? 'ClickShip is switched OFF'
+                : !live ? 'Live rates are NOT working'
+                : warn ? 'Live rates are working, but the setup is wrong'
+                : 'Live rates are working'}
+            </div>
+            <div style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.6 }}>
+              {live
+                ? `${d.rateCount} rate(s) from ${d.carriers.length} carrier(s).`
+                : 'Customers are being charged the flat fallback for anything ClickShip would have quoted.'}
+            </div>
+            {d.error && <div style={{ fontSize: 13.5, color: 'var(--warn)', lineHeight: 1.6, marginTop: 8 }}>{d.error}</div>}
+            {/* Kept apart from `error` for the reason the Shippo card does it: a
+                setup that still returns rates is the one that costs money,
+                because nothing looks broken until a purchase fails. */}
+            {d.warning && <div style={{ fontSize: 13.5, color: 'var(--warn)', lineHeight: 1.6, marginTop: 8 }}>{d.warning}</div>}
           </div>
 
-          {d.error && <p style={{ color: 'var(--warn)', fontSize: 13.5, lineHeight: 1.6, marginBottom: 12 }}>{d.error}</p>}
+          <div className="card" style={{ padding: '10px 22px 18px', marginBottom: 16 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Configuration</h3>
+            <ShipRow label="API key" value={d.keyPresent ? 'present' : 'not set'} bad={!d.keyPresent} />
+            <ShipRow label="Store currency" value={d.storeCurrency} />
+            <ShipRow
+              label="Carriers offered"
+              value={d.allowlist.raw
+                ? `${d.allowlist.raw}  (from ${d.allowlist.source})`
+                : 'CLICKSHIP_CARRIERS / SHIP_CARRIERS not set — every carrier ClickShip quotes is offered'}
+              bad={!d.allowlist.entries.length}
+            />
+            {/* 🔴 The WHOLE origin, not just which fields are empty. "Origin
+                missing" cannot tell you the country reads Canada instead of CA,
+                and that is exactly the class of value Freightcom accepts when
+                rating and rejects when booking. */}
+            <ShipRow
+              label="Ships from"
+              value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`}
+              bad={d.missingFrom.length > 0}
+            />
+            <ShipRow label="Sender name" value={d.from.name || 'not set'} bad={!d.from.name} />
+            <ShipRow label="Origin phone" value={d.from.phone || 'not set — some carriers require one to buy a label'} bad={!d.from.phone} />
+            <ShipRow label="Origin email" value={d.from.email || 'not set — falls back to the store contact address'} />
+            <ShipRow
+              label="API base"
+              value={d.base + (d.baseIsTest ? '  ← SANDBOX, not production' : '')}
+              bad={d.baseIsTest}
+            />
+            {d.missingFrom.length > 0 && (
+              <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>
+                Missing: {d.missingFrom.map(f => `SHIP_FROM_${f.toUpperCase()}`).join(', ')}. Set them in the hosting environment, then redeploy.
+              </p>
+            )}
+          </div>
 
-          {/* Working, but wrong somewhere — kept apart from `error` because a
-              setup that still returns rates is the dangerous one: nothing looks
-              broken until a label purchase fails. Same split as Run check. */}
-          {d.warning && (
-            <p style={{ color: 'var(--warn)', fontSize: 13.5, lineHeight: 1.6, marginBottom: 12 }}>{d.warning}</p>
-          )}
+          {/* The analogue of Shippo's carrier-accounts card: asked of the
+              account, so a wrong id is a fact rather than an inference. The id
+              is read at BUY time only, which is why a bad one quotes perfectly
+              and then refuses every booking. */}
+          <div className="card" style={{ padding: '10px 22px 18px', marginBottom: 16 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Payment method</h3>
+            {!d.paymentMethod.id ? (
+              <p style={{ fontSize: 13.5, color: 'var(--warn)', margin: '6px 0' }}>
+                CLICKSHIP_PAYMENT_METHOD_ID is not set, so ClickShip is not asked for rates
+                at all. Use <strong>Look up ID</strong> below to get it.
+              </p>
+            ) : d.paymentMethod.error ? (
+              <p style={{ fontSize: 13.5, color: 'var(--warn)', margin: '6px 0' }}>{d.paymentMethod.error}</p>
+            ) : (
+              <>
+                <ShipRow label="Configured ID" value={d.paymentMethod.id} />
+                <ShipRow
+                  label="On the account"
+                  value={d.paymentMethod.found
+                    ? `yes — 1 of ${d.paymentMethod.count}`
+                    : `NO — ${d.paymentMethod.count} method(s) found, none matching. Every label purchase will be refused.`}
+                  bad={!d.paymentMethod.found}
+                />
+              </>
+            )}
+          </div>
 
-          <ShipRow label="API key" value={d.keyPresent ? 'present' : 'NOT SET'} bad={!d.keyPresent} />
-          {/* 🔴 Asked of the account, not inferred from the variable. "present"
-              only ever meant "not empty" and read as far more — and the id is
-              read at BUY time only, so a wrong one quotes perfectly and refuses
-              every booking. This is the ClickShip analogue of Run check asking
-              Shippo for its carrier accounts. */}
-          <ShipRow
-            label="Payment method ID"
-            value={
-              !d.paymentMethod.id ? 'NOT SET — ClickShip will not quote without it'
-              : d.paymentMethod.error ? `${d.paymentMethod.id} — could not verify against the account`
-              : d.paymentMethod.found ? `${d.paymentMethod.id} — found on the account (${d.paymentMethod.count} total)`
-              : `${d.paymentMethod.id} — NOT on this account (${d.paymentMethod.count} found). Labels will be refused.`
-            }
-            bad={!d.paymentMethod.id || (d.paymentMethod.checked && !d.paymentMethod.found)}
-          />
-          <ShipRow label="Store currency" value={d.storeCurrency} />
-          <ShipRow
-            label="API base"
-            value={d.base + (d.baseIsTest ? '  ← SANDBOX, not production' : '')}
-            bad={d.baseIsTest}
-          />
-          {/* 🔴 The WHOLE origin, not just which fields are empty. "Origin
-              missing" cannot tell you the country says Canada instead of CA,
-              and that is exactly the class of value Freightcom accepts when
-              rating and rejects when booking. */}
-          <ShipRow
-            label="Ships from"
-            value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`}
-            bad={d.missingFrom.length > 0}
-          />
-          <ShipRow label="Origin name" value={d.from.name || 'not set'} bad={!d.from.name} />
-          <ShipRow
-            label="Origin phone"
-            value={d.from.phone || 'not set — carriers can refuse to SELL a label without one'}
-            bad={!d.from.phone}
-          />
-          <ShipRow label="Origin email" value={d.from.email || 'not set — falls back to the store contact address'} />
-          {d.missingFrom.length > 0 && (
-            <ShipRow label="Origin missing" value={d.missingFrom.map(f => `SHIP_FROM_${f.toUpperCase()}`).join(', ')} bad />
-          )}
-          {d.attempted && (
-            <>
-              {/* 202 is the normal answer here: Freightcom accepts the request
-                  and is then polled, so a 200 is not what success looks like. */}
-              <ShipRow
-                label="Rate request"
-                value={d.httpStatus === null ? 'no response' : `HTTP ${d.httpStatus}${d.polls ? ` · ${d.polls} poll${d.polls === 1 ? '' : 's'}` : ''}`}
-                bad={d.httpStatus === null || d.httpStatus >= 400}
-              />
-              <ShipRow label="Rates returned" value={String(d.rateCount)} bad={d.rateCount === 0} />
-              {d.currencies.length > 0 && (
+          <div className="card" style={{ padding: '10px 22px 18px' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Test rate request</h3>
+            {!d.attempted ? (
+              <p style={{ fontSize: 13.5, color: 'var(--ink-3)', margin: '6px 0' }}>Not attempted — see above.</p>
+            ) : (
+              <>
+                {/* 202 is what success looks like here: Freightcom accepts the
+                    request and is then polled, so a check expecting 200 would
+                    call a healthy setup broken. */}
+                <ShipRow
+                  label="HTTP status"
+                  value={d.httpStatus === null ? '—' : String(d.httpStatus)}
+                  bad={d.httpStatus === null || d.httpStatus >= 400}
+                />
+                <ShipRow label="Poll rounds" value={d.polls ? `${d.polls} of 8` : '—'} bad={d.polls >= 8} />
+                <ShipRow label="Rates returned" value={String(d.rateCount)} bad={d.rateCount === 0} />
+                <ShipRow label="Carriers" value={d.carriers.length ? d.carriers.join(', ') : 'none'} bad={!d.carriers.length} />
+                {/* Quoted ≠ offered — exactly how "I can't see Purolator" looks. */}
+                <ShipRow
+                  label="Shown at checkout"
+                  value={d.offered.length ? d.offered.join(', ') : 'none — every quoted carrier is excluded'}
+                  bad={!d.offered.length}
+                />
+                {d.blocked.length > 0 && (
+                  <ShipRow label={`Excluded by ${d.allowlist.source}`} value={d.blocked.join(', ')} />
+                )}
                 <ShipRow
                   label="Currencies"
-                  value={d.currencies.join(', ')}
-                  bad={!d.currencies.includes(d.storeCurrency)}
+                  value={d.currencies.length ? d.currencies.join(', ') : 'none'}
+                  bad={d.currencies.length > 0 && !d.currencies.includes(d.storeCurrency)}
                 />
-              )}
-              {d.carriers.length > 0 && <ShipRow label="Carriers quoted" value={d.carriers.join(', ')} />}
-              {d.offered.length > 0 && <ShipRow label="Shown at checkout" value={d.offered.join(', ')} />}
-              {/* The reason a carrier can be quoting and still absent from
-                  checkout — which is exactly how "I can't see Purolator" looks. */}
-              {d.blocked.length > 0 && <ShipRow label={`Excluded by ${d.allowlist.source}`} value={d.blocked.join(', ')} bad />}
-            </>
-          )}
-          <ShipRow
-            label={d.allowlist.source}
-            value={d.allowlist.raw || 'not set — every carrier ClickShip quotes is offered'}
-          />
-          {/* Freightcom's own words. Its rejections name the offending field as a
-              KEY inside `data` and put nothing readable in `message`, so these
-              are usually the only useful thing in the response. */}
-          {d.messages.length > 0 && (
-            <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>ClickShip said:</div>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
-                {d.messages.map((m, i) => <li key={i}>{m}</li>)}
-              </ul>
-            </div>
-          )}
+                {/* Freightcom names the offending field as a KEY inside `data`
+                    and puts nothing readable in `message`, so these are usually
+                    the only useful part of a rejection. */}
+                {d.messages.length > 0 && (
+                  <div style={{ marginTop: 12 }}>
+                    <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>ClickShip said:</div>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
+                      {d.messages.map((m, i) => <li key={i}>{m}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {!d && !busy && !err && (
+        <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)', fontSize: 13.5 }}>
+          Press <strong>Run check</strong> to test the ClickShip setup.
         </div>
       )}
     </div>
@@ -700,7 +746,7 @@ function ClickshipMethods() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
         <h3 style={{ fontSize: 16 }}>ClickShip payment method</h3>
         <button className="btn btn-sm" onClick={run} disabled={busy}>
-          {busy ? 'Asking ClickShip…' : 'Look up ID'}
+          {busy ? 'Looking up…' : 'Look up ID'}
         </button>
       </div>
       <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, maxWidth: 640, lineHeight: 1.6 }}>
