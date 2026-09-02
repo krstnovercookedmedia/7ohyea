@@ -5779,6 +5779,11 @@ export default function AdminPage() {
   const [inqUnread, setInqUnread] = useState(0);
   const [perms, setPerms] = useState<string[]>([]);
   const [owner, setOwner] = useState(false);
+  // Who is signed in, shown in the sidebar. The panel never said — which was
+  // survivable with one login and isn't with three: owner and developer are both
+  // "leave the email blank", so without this the only way to tell which one you
+  // got is to notice which tabs are missing.
+  const [who, setWho] = useState('');
   // Mobile nav drawer. Under 820px the sidebar collapses to a bar with a
   // hamburger; above it the drawer markup is just the normal sidebar column and
   // this flag is inert.
@@ -5841,6 +5846,7 @@ export default function AdminPage() {
         _adminKey = saved;
         setPerms(JSON.parse(sessionStorage.getItem('7oh_admin_perms') || '[]'));
         setOwner(sessionStorage.getItem('7oh_admin_owner') === '1');
+        setWho(sessionStorage.getItem('7oh_admin_name') || '');
         setAuthed(true);
       }
     } catch {}
@@ -5926,8 +5932,9 @@ export default function AdminPage() {
           sessionStorage.setItem('7oh_admin_key', body.token);
           sessionStorage.setItem('7oh_admin_perms', JSON.stringify(p));
           sessionStorage.setItem('7oh_admin_owner', body.owner ? '1' : '0');
+          sessionStorage.setItem('7oh_admin_name', String(body.name || ''));
         } catch {}
-        setPerms(p); setOwner(!!body.owner);
+        setPerms(p); setOwner(!!body.owner); setWho(String(body.name || ''));
         if (!body.owner && p.length && !p.includes('overview')) setTab(p[0] as Tab);
         setAuthed(true);
       } else {
@@ -5951,13 +5958,25 @@ export default function AdminPage() {
             <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-4)', fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 4 }}>Admin panel</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* 🔴 Blank email is a REAL, supported way to sign in — it is how
+                both the owner and the developer get in — and nothing on this
+                screen used to say so. One box that looks required, three roles
+                behind it, and a placeholder showing an address: the only way to
+                learn that leaving it empty works was to be told. That was
+                survivable with one login and stopped being so at three. */}
             <div>
-              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Email</span>
-              <input type="email" value={email} onChange={e => { setEmail(e.target.value); setPwError(''); }} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="you@example.com"
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
+                <span>Email</span>
+                <span style={{ color: 'var(--ink-4)' }}>Staff only</span>
+              </span>
+              <input type="email" value={email} onChange={e => { setEmail(e.target.value); setPwError(''); }} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="Leave blank for owner or developer"
+                autoComplete="username"
                 style={{ width: '100%', padding: '12px 16px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
             </div>
             <div>
-              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Password</span>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>
+                {email.trim() ? 'Password' : 'Owner or developer password'}
+              </span>
               <div style={{ position: 'relative' }}>
                 <input
                   type={showPw ? 'text' : 'password'}
@@ -5965,6 +5984,7 @@ export default function AdminPage() {
                   onChange={e => { setPw(e.target.value); setPwError(''); }}
                   onKeyDown={e => e.key === 'Enter' && handleLogin()}
                   placeholder="Password"
+                  autoComplete="current-password"
                   autoFocus
                   style={{ width: '100%', padding: '12px 52px 12px 16px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
                 />
@@ -6041,7 +6061,9 @@ export default function AdminPage() {
           <span className="display" style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>
             <span style={{ color: '#df413f' }}>7OH</span>YEA
           </span>
-          <div className="admin-brand-sub" style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>Admin</div>
+          <div className="admin-brand-sub" style={{ fontSize: 10.5, color: 'var(--sage)', marginTop: 3, letterSpacing: '.1em', textTransform: 'uppercase' }}>
+            {who || 'Admin'}
+          </div>
         </div>
 
         {/* Hidden above 820px, where the sidebar is always visible. Icon-only, so
@@ -6096,7 +6118,7 @@ export default function AdminPage() {
         <div className="admin-foot">
           <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}>View site ↗</a>
           <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}
-            onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); sessionStorage.removeItem('7oh_admin_perms'); sessionStorage.removeItem('7oh_admin_owner'); } catch {} setPerms([]); setOwner(false); setAuthed(false); }}>
+            onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); sessionStorage.removeItem('7oh_admin_perms'); sessionStorage.removeItem('7oh_admin_owner'); sessionStorage.removeItem('7oh_admin_name'); } catch {} setPerms([]); setOwner(false); setWho(''); setAuthed(false); }}>
             Sign out
           </button>
         </div>
