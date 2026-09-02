@@ -129,6 +129,33 @@ describe('the developer page stands alone', () => {
   });
 });
 
+describe('the developer page names its own tab', () => {
+  const LAYOUT = readFileSync(path.join(process.cwd(), 'src', 'app', 'admin', 'dev', 'layout.tsx'), 'utf8');
+
+  it('is titled Developer, not Admin', () => {
+    // The two tabs are otherwise identical and are the two most likely to be
+    // open side by side while something is being diagnosed.
+    expect(LAYOUT).toMatch(/Developer — 7OHYEA/);
+  });
+
+  it('states the whole title with `absolute`', () => {
+    // ⚠️ A bare string is normally right here — the root layout sets
+    // `template: '%s — 7OHYEA'` — but the admin layout above sets a
+    // plain-string title, which leaves nothing for this depth to inherit.
+    // Verified in a browser: bare 'Developer' rendered with no suffix at all.
+    // `absolute` is correct whether or not a template reaches this segment, and
+    // cannot produce the "X — 7OHYEA — 7OHYEA" doubling that once shipped on
+    // all 17 product pages.
+    expect(LAYOUT).toMatch(/title: \{ absolute: 'Developer — 7OHYEA' \}/);
+  });
+
+  it('refuses indexing rather than inheriting it', () => {
+    // This page carries live account detail. Relying on a parent layout for
+    // noindex is one refactor away from being wrong.
+    expect(LAYOUT).toMatch(/robots: \{ index: false, follow: false \}/);
+  });
+});
+
 describe('the developer panel keeps the diagnostics out of the shop bundle', () => {
   const PANEL = readFileSync(path.join(process.cwd(), 'src', 'app', 'admin', 'dev', 'DevPanel.tsx'), 'utf8');
 
