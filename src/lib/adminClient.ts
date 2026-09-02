@@ -74,12 +74,15 @@ export interface AdminLogin {
  * identical-for-every-failure error message, and the same token handling as the
  * shop panel rather than a second implementation of all three.
  */
-export async function adminLogin(password: string, email = ''): Promise<AdminLogin> {
+export async function adminLogin(password: string, email = '', scope?: 'dev'): Promise<AdminLogin> {
   try {
     const res = await fetch('/api/admin/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), password }),
+      // `scope` only picks which rate-limit bucket a failure counts against.
+      // Without it the developer login shares the owner's, so a few fumbled
+      // developer passwords lock the shop owner out of the shop.
+      body: JSON.stringify({ email: email.trim(), password, ...(scope ? { scope } : {}) }),
     });
     const body = (await res.json().catch(() => ({}))) as AdminLogin;
     if (res.ok && body.token) return body;

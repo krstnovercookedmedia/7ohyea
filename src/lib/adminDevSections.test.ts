@@ -93,10 +93,32 @@ describe('the developer page stands alone', () => {
     expect(DEV_CODE).not.toMatch(/owner password/i);
   });
 
+  it('counts its failures against its own rate-limit bucket', () => {
+    // 🔴 Both logins are entered with a blank email, so they shared `id:owner` —
+    // and fumbling the developer password locked the OWNER out of her own store
+    // for fifteen minutes, two days before launch, on the screens the launch
+    // depends on. Reported live 2026-09-02.
+    expect(DEV_CODE).toMatch(/adminLogin\(pw, '', 'dev'\)/);
+  });
+
+  it('the route uses scope only to pick a bucket, never a credential', () => {
+    // `scope` comes from the client and is untrusted. That is safe here because
+    // it cannot make a password work or skip a check — and the one thing it
+    // could buy, a second identity bucket, gains nothing: the `ip:` bucket is
+    // shared, capped the same, and binds first.
+    const route = readFileSync(path.join(process.cwd(), 'src', 'app', 'api', 'admin', 'auth', 'route.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(route).toMatch(/String\(scope \|\| ''\) === 'dev'/);
+    // It must only ever reach the identity, not the password comparison.
+    expect(route).not.toMatch(/scope[^\n]*safeEqual/);
+    expect(route).not.toMatch(/safeEqual[^\n]*scope/);
+    expect(route).toMatch(/checkRateLimit\(rl, `ip:\$\{ip\}`/);
+  });
+
   it('signs in through the shared helper, not its own fetch', () => {
     // So it inherits the rate limiting and the identical-failure message rather
     // than reimplementing both.
-    expect(DEV_CODE).toMatch(/adminLogin\(pw\)/);
+    expect(DEV_CODE).toMatch(/adminLogin\(pw, '', 'dev'\)/);
     expect(DEV_CODE).not.toMatch(/fetch\('\/api\/admin\/auth'/);
   });
 

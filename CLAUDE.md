@@ -2623,6 +2623,18 @@ hash matches no tab and hits the ordinary unknown-hash fallback.
   - An owner password on `/admin/dev` is refused with the **same message as a
     wrong one** — "that credential works, but not here" confirms to a prober
     that they have found a real password. Verified in a browser.
+  - 🔴 **The developer login has its OWN rate-limit bucket.** Both it and the
+    owner login are entered with a blank email, so they shared `id:owner` — and
+    fumbling the developer password **locked the owner out of her own store**
+    for fifteen minutes, two days before launch (reported 2026-09-02). The dev
+    page sends `scope: 'dev'`, which the auth route uses **only** to choose the
+    bucket, never to select a credential. That `scope` is client-supplied and
+    untrusted, which is fine: it cannot make a password work or skip a check,
+    and the second identity bucket it could buy an attacker gains nothing
+    because the shared `ip:` bucket is capped the same and binds first.
+    ⚠️ The symptom reads as a wrong password unless you actually read the amber
+    line — it says "Too many failed attempts", which is a different problem
+    with a different fix (wait, or clear the row in `rate_limits`).
   - 🔴 **The stored value is TRIMMED, and that is load-bearing.** Vercel's
     environment-variable field keeps a trailing newline if you paste one, and
     the UI does not show it — so an exact byte comparison made the *correct*

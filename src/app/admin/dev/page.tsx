@@ -73,7 +73,7 @@ export default function DevPage() {
     if (!pw || busy) return;
     setBusy(true);
     setError('');
-    const body = await adminLogin(pw);
+    const body = await adminLogin(pw, '', 'dev');
     if (body.token && isDevSession(body.perms || [])) {
       setAdminKey(body.token);
       try {

@@ -26,12 +26,27 @@ export async function POST(req: NextRequest) {
   const ip = clientIp(req);
 
   try {
-    const { password, email } = await req.json();
+    const { password, email, scope } = await req.json();
     // Locked out if EITHER this IP or this specific account has too many
     // recent failures — spoofing away the IP signal alone doesn't help an
     // attacker focused on one account, and a botnet spread across many IPs
     // still trips the per-account limit.
-    const identity = (email && String(email).trim().toLowerCase()) || 'owner';
+    //
+    // 🔴 The developer login gets its OWN identity bucket. Both it and the
+    // owner login are entered with a blank email, so they used to share
+    // `id:owner` — and fumbling the developer password locked the owner out of
+    // her own store for fifteen minutes. Reported live 2026-09-02, two days
+    // before launch, on the screens the launch depends on.
+    //
+    // `scope` comes from the client and is therefore untrusted, which is fine
+    // here because it only chooses a bucket, never a credential: sending
+    // `scope: 'dev'` cannot make the owner password work or skip a check. The
+    // one thing it could buy an attacker is a second identity bucket, and that
+    // gains nothing — the `ip:` bucket is shared, capped at the same
+    // MAX_ATTEMPTS, and binds first.
+    const identity = String(scope || '') === 'dev'
+      ? 'dev'
+      : (email && String(email).trim().toLowerCase()) || 'owner';
     const rl = createServiceClient();
     const [ipLimit, idLimit] = await Promise.all([
       checkRateLimit(rl, `ip:${ip}`, MAX_ATTEMPTS, WINDOW_MS, LOCKOUT_MS),
