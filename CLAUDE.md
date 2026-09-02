@@ -2632,9 +2632,20 @@ hash matches no tab and hits the ordinary unknown-hash fallback.
     untrusted, which is fine: it cannot make a password work or skip a check,
     and the second identity bucket it could buy an attacker gains nothing
     because the shared `ip:` bucket is capped the same and binds first.
+    ⚠️ **It only separates the IDENTITY bucket. The `ip:` bucket is shared and
+    cannot sensibly be split** — that one is the actual brute-force protection.
+    So fumbling the developer password from the same machine still consumes the
+    owner's allowance and still locks both logins, which is exactly what
+    happened on 2026-09-02. The scope fix helps when the two credentials are
+    used from different addresses; it does not help one person at one desk.
+    Do not record this as "solved".
     ⚠️ The symptom reads as a wrong password unless you actually read the amber
     line — it says "Too many failed attempts", which is a different problem
-    with a different fix (wait, or clear the row in `rate_limits`).
+    with a different fix.
+    ✅ **Clicking Sign in while locked does NOT extend the lockout.**
+    `check_rate_limit` returns early on a live `locked_until` without touching
+    it, so the countdown really counts down. To clear it now:
+    `delete from public.rate_limits where key like 'id:%' or key like 'ip:%';`
   - 🔴 **The stored value is TRIMMED, and that is load-bearing.** Vercel's
     environment-variable field keeps a trailing newline if you paste one, and
     the UI does not show it — so an exact byte comparison made the *correct*
