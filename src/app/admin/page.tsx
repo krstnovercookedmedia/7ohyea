@@ -14,16 +14,9 @@ import {
   type LoyaltyFieldSpec, type LoyaltySettings,
 } from '@/lib/loyaltyAdmin';
 import { blogImage } from '@/lib/blogImages';
-import { sectionAllowed } from '@/lib/adminSections';
+import { aFetch, setAdminKey, clearAdminKey, getAdminKey } from '@/lib/adminClient';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ImageCropper from '@/components/ImageCropper';
-// Type-only, so nothing from shipping.ts (which pulls in server-side reporting)
-// reaches the client bundle — but the shape can't drift from what the API returns,
-// which a hand-copied interface here did allow.
-import type { ShippingDiagnosis, ClickshipMethodsResult, ClickshipDiagnosis } from '@/lib/shipping';
-// Import-free by design, so the admin's client bundle doesn't pull in the 1100
-// lines of carrier code behind `shipping.ts` for one number.
-import { FLAT_RATE_FALLBACK } from '@/lib/shippingRates';
 import { TRACKING_LABELS, type TrackingStatus } from '@/lib/trackingStatus';
 import { SITE } from '@/config/site';
 import { mergeThread } from '@/lib/chatThread';
@@ -84,21 +77,9 @@ interface DbPost {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-// adminKey is the password typed by the user — sent as x-admin-key header,
-// validated server-side against process.env.ADMIN_PASSWORD. Never hardcoded.
-let _adminKey = '';
-// `cache: 'no-store'` on every admin request. These are all live operational
-// reads — order status, chat threads, unread counts — and a browser or
-// intermediary that decided to reuse a GET response would show yesterday's
-// state with no way to tell. It also has to be explicit: a bare fetch() in the
-// browser is free to serve from cache, which is why "reload the page" appeared
-// to be the only way to see a thread update.
-const aFetch = (url: string, init: RequestInit = {}) =>
-  fetch(url, {
-    ...init,
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', 'x-admin-key': _adminKey, ...(init.headers as object) },
-  });
+// The session key and the no-store fetch wrapper now live in adminClient, so
+// this page and /admin/dev read the same signed session. Two module-level copies
+// would mean signing in on one and being anonymous on the other.
 
 /**
  * What a 401 from an admin section actually means.
@@ -197,7 +178,7 @@ function GalleryField({
       if (productId) body.append('productId', productId);
       body.append('scope', 'products');
       const res = await fetch('/api/admin/upload', {
-        method: 'POST', headers: { 'x-admin-key': _adminKey }, body,
+        method: 'POST', headers: { 'x-admin-key': getAdminKey() }, body,
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErr(d.error || 'Upload failed.'); return; }
@@ -502,7 +483,7 @@ function ImageField({
       // Not aFetch: it forces Content-Type: application/json, which would stop the
       // browser setting the multipart boundary and the body would be unparseable.
       const res = await fetch('/api/admin/upload', {
-        method: 'POST', headers: { 'x-admin-key': _adminKey }, body,
+        method: 'POST', headers: { 'x-admin-key': getAdminKey() }, body,
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErr(d.error || 'Upload failed.'); return; }
@@ -792,253 +773,6 @@ function ReportsSection() {
         </div>
       )}
 
-    </div>
-  );
-}
-
-interface ErrorRow {
-  fingerprint: string; scope: string; message: string;
-  count: number; first_seen: string; last_seen: string; notified_at?: string | null;
-  /** Whatever reportError() was given — the third party's response body, the
-   *  field that was empty, the order it happened on. Shape varies by scope. */
-  detail?: unknown;
-}
-
-/**
- * `detail` as readable text, without ever throwing.
- *
- * The column is jsonb and its shape varies by scope, so this must cope with an
- * object, a string, a number, or something circular that JSON.stringify refuses.
- * The admin panel is one client component: a throw in here would blank every
- * tab, not just Reports — which would make the error viewer the thing that
- * breaks during an incident.
- */
-function safeJson(v: unknown): string {
-  if (typeof v === 'string') return v;
-  try { return JSON.stringify(v, null, 2) ?? String(v); }
-  catch { return String(v); }
-}
-
-// Recent failures from error_log. Several paths in this codebase swallow errors
-// on purpose so an outage can't break checkout, which means email alerts are the
-// only signal — and email is a poor place to judge whether something is STILL
-// happening. This is the standing "is anything wrong" list.
-/**
- * The developer's landing view.
- *
- * A developer session holds only these three sections, so without this they land
- * on Shipping — a screen for answering one specific question ("are the carriers
- * quoting?") rather than the one you actually arrive with, which is "is anything
- * wrong right now?".
- *
- * It reads the SAME endpoint the Errors tab does and derives everything from
- * that one response: no second source to disagree with it, and no live carrier
- * calls on load. The carrier checks stay behind a click on the Shipping tab,
- * because each one spends a real request against a real account.
- */
-function DevOverview({ onNavigate }: { onNavigate: (t: Tab) => void }) {
-  const [rows, setRows] = useState<ErrorRow[]>([]);
-  const [err, setErr] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadedAt, setLoadedAt] = useState(0);
-
-  useEffect(() => {
-    aFetch('/api/admin/errors')
-      .then(r => r.json())
-      .then(d => {
-        // Reported rather than rendered as "all clear". An unreachable error log
-        // and an empty one look identical on screen and mean opposite things —
-        // the same "empty vs broken" rule the storefront follows.
-        if (d.error) setErr(d.error);
-        setRows(Array.isArray(d.errors) ? d.errors : []);
-        setLoadedAt(Date.now());
-      })
-      .catch(() => setErr('Could not load the error log.'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const DAY = 24 * 60 * 60 * 1000;
-  const recent = rows.filter(r => loadedAt - new Date(r.last_seen).getTime() < DAY);
-  const occurrences = recent.reduce((n, r) => n + (r.count || 0), 0);
-
-  // Grouped by the first segment of the scope — `shipping.clickship.norates`
-  // counts as `shipping`. Which AREA is unhappy is the question you arrive with;
-  // the exact fingerprint is what the Errors tab is for.
-  const byArea = Object.entries(
-    recent.reduce<Record<string, number>>((acc, r) => {
-      const area = String(r.scope || '').split('.')[0] || 'other';
-      acc[area] = (acc[area] || 0) + (r.count || 0);
-      return acc;
-    }, {}),
-  ).sort((a, b) => b[1] - a[1]);
-
-  const newest = recent[0];
-  const ago = (iso: string) => {
-    const mins = Math.max(0, Math.round((loadedAt - new Date(iso).getTime()) / 60000));
-    if (mins < 60) return `${mins}m ago`;
-    if (mins < 1440) return `${Math.round(mins / 60)}h ago`;
-    return `${Math.round(mins / 1440)}d ago`;
-  };
-
-  const card: React.CSSProperties = { padding: '18px 22px 20px' };
-  const h3: React.CSSProperties = { fontSize: 15, fontWeight: 700, margin: '0 0 10px' };
-
-  return (
-    <div>
-      <div style={{ marginBottom: 18 }}>
-        <h2 style={{ fontSize: 20, marginBottom: 6 }}>Developer</h2>
-        <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: 0 }}>
-          Carrier diagnostics and the error log. This account can&apos;t reach the shop
-          sections, and nothing here changes customer-facing data.
-        </p>
-      </div>
-
-      <div className="card" style={{ ...card, marginBottom: 14 }}>
-        <h3 style={h3}>Last 24 hours</h3>
-        {loading ? (
-          <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: 0 }}>Loading…</p>
-        ) : err ? (
-          <p style={{ fontSize: 14, color: 'var(--warn)', margin: 0 }}>{err}</p>
-        ) : recent.length === 0 ? (
-          <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: 0 }}>
-            Nothing in the error log. Most failure paths here are deliberately fail-open,
-            so this is the screen that would show them — quiet means quiet.
-          </p>
-        ) : (
-          <>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 26px', alignItems: 'baseline', marginBottom: 12 }}>
-              <span style={{ fontSize: 28, fontWeight: 700, fontFamily: 'var(--mono)' }}>{recent.length}</span>
-              <span style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>
-                distinct {recent.length === 1 ? 'failure' : 'failures'}, {occurrences} occurrence{occurrences === 1 ? '' : 's'}
-                {newest && <> · newest {ago(newest.last_seen)}</>}
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {byArea.map(([area, n]) => (
-                <span key={area} style={{
-                  fontFamily: 'var(--mono)', fontSize: 12, padding: '4px 10px', borderRadius: 999,
-                  border: '1px solid var(--line)', background: 'var(--paper-2)', color: 'var(--ink-2)',
-                }}>
-                  {area} · {n}
-                </span>
-              ))}
-            </div>
-          </>
-        )}
-        <div style={{ marginTop: 14 }}>
-          <button className="btn btn-sm btn-ghost" style={{ fontSize: 12.5 }} onClick={() => onNavigate('errors')}>
-            Open the error log →
-          </button>
-        </div>
-      </div>
-
-      <div className="card" style={card}>
-        <h3 style={h3}>Carrier checks</h3>
-        <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: '0 0 12px', maxWidth: '62ch' }}>
-          Each check sends a real rate request to a real account, so they run on demand
-          rather than on load. <strong>Run check</strong> covers Shippo; <strong>Check
-          ClickShip</strong> is the other half — the two are separate because one can be
-          quoting perfectly while the other is switched off.
-        </p>
-        <button className="btn btn-sm btn-primary" style={{ fontSize: 12.5 }} onClick={() => onNavigate('shipping')}>
-          Go to Shipping →
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function ErrorLogCard() {
-  const [rows, setRows] = useState<ErrorRow[]>([]);
-  const [err, setErr] = useState('');
-  const [loading, setLoading] = useState(true);
-  // Stamped alongside the fetch rather than read during render: Date.now() in a
-  // render body is impure and would differ on every pass.
-  const [loadedAt, setLoadedAt] = useState(0);
-
-  useEffect(() => {
-    aFetch('/api/admin/errors')
-      .then(r => r.json())
-      .then(d => {
-        if (d.error) setErr(d.error);
-        setRows(Array.isArray(d.errors) ? d.errors : []);
-        setLoadedAt(Date.now());
-      })
-      .catch(() => setErr('Could not load the error log.'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const ago = (iso: string) => {
-    const mins = Math.max(0, Math.round((loadedAt - new Date(iso).getTime()) / 60000));
-    if (mins < 60) return `${mins}m ago`;
-    if (mins < 1440) return `${Math.round(mins / 60)}h ago`;
-    return `${Math.round(mins / 1440)}d ago`;
-  };
-
-  return (
-    <div className="card" style={{ padding: '20px 24px', marginTop: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Recent errors</h3>
-        {rows.length > 0 && (
-          <span className="mono" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{rows.length} distinct</span>
-        )}
-      </div>
-      <p style={{ fontSize: 12.5, color: 'var(--ink-4)', margin: '0 0 14px' }}>
-        Failures the store recovered from silently. Grouped by cause, newest first.
-      </p>
-
-      {loading && <p style={{ fontSize: 13, color: 'var(--ink-4)', margin: 0 }}>Loading…</p>}
-
-      {!loading && err && (
-        <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>
-          Couldn&apos;t read the error log: {err}
-        </p>
-      )}
-
-      {!loading && !err && rows.length === 0 && (
-        <p style={{ fontSize: 13, color: 'var(--forest)', margin: 0 }}>
-          Nothing logged — no silent failures recorded.
-        </p>
-      )}
-
-      {!loading && rows.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', color: 'var(--ink-4)' }}>
-                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Scope</th>
-                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Message</th>
-                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600, textAlign: 'right' }}>Count</th>
-                <th style={{ padding: '6px 0', fontWeight: 600, whiteSpace: 'nowrap' }}>Last seen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => (
-                <tr key={r.fingerprint} style={{ borderTop: '1px solid var(--line-2)' }}>
-                  <td className="mono" style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap', color: 'var(--forest)' }}>{r.scope}</td>
-                  <td style={{ padding: '8px 10px 8px 0', color: 'var(--ink-2)', maxWidth: 420 }}>
-                    {r.message}
-                    {/* The context that makes the failure diagnosable. Collapsed
-                        because most rows don't need it, but present — it used to
-                        be readable only from the SQL editor, which is a poor
-                        place to send someone mid-incident. */}
-                    {r.detail !== null && r.detail !== undefined && (
-                      <details style={{ marginTop: 5 }}>
-                        <summary style={{ fontSize: 12, color: 'var(--ink-4)', cursor: 'pointer' }}>detail</summary>
-                        <pre style={{ fontSize: 11.5, background: 'rgba(0,0,0,.04)', padding: 10, borderRadius: 6, margin: '7px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflowY: 'auto' }}>
-                          {safeJson(r.detail)}
-                        </pre>
-                      </details>
-                    )}
-                  </td>
-                  <td className="mono" style={{ padding: '8px 10px 8px 0', textAlign: 'right', fontWeight: r.count > 1 ? 700 : 400 }}>{r.count}</td>
-                  <td style={{ padding: '8px 0', color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>{ago(r.last_seen)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }
@@ -3696,7 +3430,6 @@ function SectionDenied({ tab }: { tab: string }) {
 // came back.
 
 /** Shippo returns 201 for a shipment POST, so "success" is any 2xx, not just 200. */
-function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; }
 
 // Header and body MUST share this. Two copies of a grid template is how a table
 // silently ends up with its headings over the wrong columns.
@@ -3841,447 +3574,6 @@ function orderSumLabel(o: {
   return `Order amount ${m(o.subtotal)} + shipping ${m(o.shipping)} + tax ${m(o.tax)}${less} = ${m(o.total)}`;
 }
 
-function ShipRow({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
-  return (
-    <div style={{ display: 'flex', gap: 12, padding: '9px 0', borderBottom: '1px solid var(--line-2)', fontSize: 13.5 }}>
-      <span style={{ width: 150, flexShrink: 0, color: 'var(--ink-3)' }}>{label}</span>
-      <span style={{ fontWeight: bad ? 700 : 500, color: bad ? 'var(--warn)' : 'var(--ink)' }}>{value}</span>
-    </div>
-  );
-}
-
-function ShippingSection() {
-  const [d, setD] = useState<ShippingDiagnosis | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-
-  const run = async () => {
-    setBusy(true); setErr(''); setD(null);
-    try {
-      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'diagnose' }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.diagnosis) { setErr(body.error || 'Could not run the check.'); return; }
-      // Normalise the nested objects once, here, rather than guarding every read
-      // site below. The admin panel is a single client component, so one missing
-      // key in this payload would throw during render and blank every tab — not
-      // just this one. Reachable in practice while a deploy is mid-rollout and an
-      // older server still answers without the newer fields.
-      const raw = body.diagnosis as Partial<ShippingDiagnosis>;
-      setD({
-        ...raw,
-        missingFrom: raw.missingFrom ?? [],
-        carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null, ...raw.carrierAccounts },
-        allowlist: { raw: '', entries: [], ...raw.allowlist },
-        test: {
-          attempted: false, httpStatus: null, rateCount: 0,
-          carriers: [], offered: [], blocked: [], currencies: [],
-          messages: [], error: null, warning: null, ...raw.test,
-        },
-      } as ShippingDiagnosis);
-    } catch {
-      setErr('Could not reach the server.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const live = !!d && !d.test.error && d.test.rateCount > 0;
-  // Rates working and a warning are not mutually exclusive, and the warning is
-  // the more expensive of the two to miss — so it colours the banner even when
-  // the rates themselves are fine.
-  const warn = !!d && !!d.test.warning;
-
-  return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <h2 style={{ fontSize: 20 }}>Shipping</h2>
-        <button className="btn btn-primary btn-sm" onClick={run} disabled={busy}>
-          {busy ? 'Checking…' : 'Run check'}
-        </button>
-      </div>
-      <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 20, maxWidth: 640, lineHeight: 1.6 }}>
-        Asks Shippo for real rates using the same request the checkout sends. Until this
-        reports live rates, customers are charged the flat ${FLAT_RATE_FALLBACK.toFixed(2)} fallback.
-        This check covers Shippo only — it reports nothing about ClickShip.
-      </p>
-
-      {err && <p style={{ color: 'var(--warn)', fontSize: 13.5, marginBottom: 16 }}>{err}</p>}
-
-      {d && (
-        <>
-          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live && !warn ? 'var(--forest)' : 'var(--warn)'}` }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
-              {!live ? 'Live rates are NOT working'
-                : warn ? 'Live rates are working, but the wrong carriers are offered'
-                : 'Live rates are working'}
-            </div>
-            <div style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.6 }}>
-              {live
-                ? `Shippo returned ${d.test.rateCount} rate${d.test.rateCount === 1 ? '' : 's'} in ${d.storeCurrency} from ${d.test.carriers.join(', ')}.`
-                : (d.test.error || (!d.keyPresent
-                    ? 'No SHIPPO_API_KEY is set, so the flat rate is used.'
-                    : `Origin address incomplete — missing: ${d.missingFrom.join(', ')}.`))}
-            </div>
-            {d.test.warning && (
-              <div style={{ fontSize: 13, color: 'var(--warn)', lineHeight: 1.6, marginTop: 8 }}>
-                {d.test.warning}
-              </div>
-            )}
-          </div>
-
-          <div className="card" style={{ padding: '10px 22px 18px', marginBottom: 16 }}>
-            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Configuration</h3>
-            <ShipRow label="API key" value={d.keyPresent ? `present (${d.keyKind})` : 'not set'} bad={!d.keyPresent || d.keyKind === 'test'} />
-            {d.keyKind === 'test' && (
-              <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>
-                This is a Shippo <strong>test</strong> key. It returns fake carriers that look real — swap it for a live key before taking orders.
-              </p>
-            )}
-            <ShipRow label="Store currency" value={d.storeCurrency} />
-            {/* The setting that decides what the customer sees. It was missing
-                from this panel, which is why an empty allow-list was invisible
-                here while UPS was being offered at checkout. */}
-            <ShipRow
-              label="Carriers offered"
-              value={d.allowlist.raw
-                ? `${d.allowlist.raw}  (from ${d.allowlist.source})`
-                : 'SHIPPO_CARRIERS / SHIP_CARRIERS not set — every carrier Shippo quotes is offered'}
-              bad={!d.allowlist.entries.length}
-            />
-            <ShipRow label="Ships from" value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`} bad={d.missingFrom.length > 0} />
-            <ShipRow label="Origin phone" value={d.from.phone || 'not set — some carriers require one to buy a label'} bad={!d.from.phone} />
-            {d.missingFrom.length > 0 && (
-              <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>
-                Missing: {d.missingFrom.join(', ')}. Set SHIP_FROM_STREET / _CITY / _POSTAL in the hosting environment, then redeploy.
-              </p>
-            )}
-          </div>
-
-          {/* Asked directly, so "no carriers" is a fact rather than an inference
-              from an empty rate list — and an inactive account is distinguishable
-              from a missing one, which needs a different fix. */}
-          <div className="card" style={{ padding: '10px 22px 18px', marginBottom: 16 }}>
-            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Carriers connected to Shippo</h3>
-            {d.carrierAccounts.error ? (
-              <p style={{ fontSize: 13.5, color: 'var(--warn)', margin: '6px 0' }}>{d.carrierAccounts.error}</p>
-            ) : !d.carrierAccounts.checked ? (
-              <p style={{ fontSize: 13.5, color: 'var(--ink-3)', margin: '6px 0' }}>Not checked — no API key set.</p>
-            ) : (
-              <>
-                <ShipRow label="Accounts" value={`${d.carrierAccounts.total} total, ${d.carrierAccounts.active} active`} bad={d.carrierAccounts.active === 0} />
-                <ShipRow label="Carriers" value={d.carrierAccounts.list.length ? d.carrierAccounts.list.join(', ') : 'none'} bad={!d.carrierAccounts.list.length} />
-                {d.carrierAccounts.total === 0 && (
-                  <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '10px 0 0', lineHeight: 1.6 }}>
-                    <strong>This is the problem.</strong> The Shippo account has no carriers
-                    connected, so there is nothing to quote — a live API key on its own
-                    connects none. Add one in Shippo → Carriers (their own Canada Post
-                    account is quickest; no separate contract needed).
-                  </p>
-                )}
-                {d.carrierAccounts.total > 0 && d.carrierAccounts.active === 0 && (
-                  <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '10px 0 0', lineHeight: 1.6 }}>
-                    <strong>This is the problem.</strong> The carrier account(s) exist but none
-                    is active, so none of them quotes. Enable one in Shippo → Carriers.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="card" style={{ padding: '10px 22px 18px' }}>
-            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '12px 0 6px' }}>Test rate request</h3>
-            {!d.test.attempted ? (
-              <p style={{ fontSize: 13.5, color: 'var(--ink-3)', margin: '6px 0' }}>
-                Not attempted — fix the configuration above first.
-              </p>
-            ) : (
-              <>
-                {/* Any 2xx is fine — Shippo answers a shipment POST with 201
-                    Created, which this flagged red as a failure. The rate path
-                    itself uses res.ok, so only this display was ever wrong. */}
-                <ShipRow label="HTTP status" value={String(d.test.httpStatus ?? '—')} bad={!okStatus(d.test.httpStatus)} />
-                <ShipRow label="Rates returned" value={String(d.test.rateCount)} bad={d.test.rateCount === 0} />
-                <ShipRow label="Carriers" value={d.test.carriers.length ? d.test.carriers.join(', ') : 'none'} bad={!d.test.carriers.length} />
-                {/* Quoted ≠ offered. Showing only the first hid the allow-list
-                    doing nothing. */}
-                <ShipRow
-                  label="Shown at checkout"
-                  value={d.test.offered.length ? d.test.offered.join(', ') : 'none — every quoted carrier is excluded'}
-                  bad={!d.test.offered.length}
-                />
-                {d.test.blocked.length > 0 && (
-                  <ShipRow label={`Excluded by ${d.allowlist.source}`} value={d.test.blocked.join(', ')} />
-                )}
-                <ShipRow label="Currencies" value={d.test.currencies.length ? d.test.currencies.join(', ') : 'none'} bad={d.test.currencies.length > 0 && !d.test.currencies.includes(d.storeCurrency)} />
-                {d.test.messages.length > 0 && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>Shippo said:</div>
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6 }}>
-                      {d.test.messages.map((m, i) => <li key={i}>{m}</li>)}
-                    </ul>
-                  </div>
-                )}
-                {/* Don't repeat the carrier-account guess when the card above already
-                    answered it — that would send the owner to a screen that's fine. */}
-                {d.test.rateCount === 0 && !d.test.messages.length && okStatus(d.test.httpStatus) && d.carrierAccounts.active > 0 && (
-                  <p style={{ fontSize: 12.5, color: 'var(--ink-2)', margin: '10px 0 0', lineHeight: 1.6 }}>
-                    Shippo accepted everything and returned nothing, without saying why —
-                    and {d.carrierAccounts.active === 1 ? 'a carrier is' : 'carriers are'} connected
-                    and active, so that isn&apos;t the cause. The remaining candidates are that the
-                    carrier doesn&apos;t serve this origin, the origin postal code isn&apos;t in
-                    its coverage, or the parcel exceeds its size/weight limits.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        </>
-      )}
-
-      {!d && !busy && !err && (
-        <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)', fontSize: 13.5 }}>
-          Press <strong>Run check</strong> to test the shipping setup.
-        </div>
-      )}
-
-      <ClickshipCheck />
-      <ClickshipMethods />
-    </div>
-  );
-}
-
-/**
- * Is ClickShip quoting, and what does it quote?
- *
- * "Run check" above reads SHIPPO_API_KEY and calls Shippo, so it reports live
- * rates as working while ClickShip is misconfigured. And the two providers merge
- * into one list at checkout with nothing on screen naming the source — when both
- * quote Canada Post, the cheaper wins and the other becomes invisible. So there
- * was no way to answer this short of placing an order.
- */
-function ClickshipCheck() {
-  const [d, setD] = useState<ClickshipDiagnosis | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-
-  const run = async () => {
-    setBusy(true); setErr(''); setD(null);
-    try {
-      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'diagnose-clickship' }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.diagnosis) { setErr(body.error || 'Could not run the check.'); return; }
-      const raw = body.diagnosis as Partial<ClickshipDiagnosis>;
-      // Normalised once, here — a missing key would throw in render and blank
-      // every tab, not just this one.
-      setD({
-        keyPresent: false, paymentMethodPresent: false, enabled: false,
-        base: '', baseIsTest: false, attempted: false, rateCount: 0, error: null,
-        ...raw,
-        missingFrom: raw.missingFrom ?? [],
-        carriers: raw.carriers ?? [],
-        offered: raw.offered ?? [],
-        blocked: raw.blocked ?? [],
-        allowlist: { raw: '', entries: [], ...raw.allowlist },
-      } as ClickshipDiagnosis);
-    } catch {
-      setErr('Could not reach the server.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const ok = !!d && d.enabled && !d.error && d.rateCount > 0;
-
-  return (
-    <div style={{ marginTop: 28, paddingTop: 22, borderTop: '1px solid var(--line-2)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
-        <h3 style={{ fontSize: 16 }}>ClickShip</h3>
-        <button className="btn btn-sm" onClick={run} disabled={busy}>
-          {busy ? 'Asking ClickShip…' : 'Check ClickShip'}
-        </button>
-      </div>
-      <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, maxWidth: 640, lineHeight: 1.6 }}>
-        Sends a real rate request through the same code path checkout uses. Run check
-        above covers Shippo only.
-      </p>
-
-      {err && <p style={{ color: 'var(--warn)', fontSize: 13.5, marginBottom: 14 }}>{err}</p>}
-
-      {d && (
-        <div className="card" style={{ padding: '18px 22px', borderLeft: `3px solid ${ok ? 'var(--forest)' : 'var(--warn)'}` }}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>
-            {ok ? `ClickShip is quoting — ${d.rateCount} rate(s)`
-              : !d.enabled ? 'ClickShip is switched OFF'
-              : 'ClickShip is on, but returned nothing'}
-          </div>
-
-          {d.error && <p style={{ color: 'var(--warn)', fontSize: 13.5, lineHeight: 1.6, marginBottom: 12 }}>{d.error}</p>}
-
-          <ShipRow label="API key" value={d.keyPresent ? 'present' : 'NOT SET'} bad={!d.keyPresent} />
-          {/* Both are required to quote. With only the key set nothing is asked,
-              nothing fails, and nothing is logged — the state most likely to be
-              the reason someone is reading this screen. */}
-          <ShipRow
-            label="Payment method ID"
-            value={d.paymentMethodPresent ? 'present' : 'NOT SET — ClickShip will not quote without it'}
-            bad={!d.paymentMethodPresent}
-          />
-          <ShipRow
-            label="API base"
-            value={d.base + (d.baseIsTest ? '  ← SANDBOX, not production' : '')}
-            bad={d.baseIsTest}
-          />
-          {d.missingFrom.length > 0 && (
-            <ShipRow label="Origin missing" value={d.missingFrom.map(f => `SHIP_FROM_${f.toUpperCase()}`).join(', ')} bad />
-          )}
-          {d.attempted && (
-            <>
-              <ShipRow label="Rates returned" value={String(d.rateCount)} bad={d.rateCount === 0} />
-              {d.carriers.length > 0 && <ShipRow label="Carriers quoted" value={d.carriers.join(', ')} />}
-              {d.offered.length > 0 && <ShipRow label="Shown at checkout" value={d.offered.join(', ')} />}
-              {/* The reason a carrier can be quoting and still absent from
-                  checkout — which is exactly how "I can't see Purolator" looks. */}
-              {d.blocked.length > 0 && <ShipRow label={`Excluded by ${d.allowlist.source}`} value={d.blocked.join(', ')} bad />}
-            </>
-          )}
-          <ShipRow
-            label={d.allowlist.source}
-            value={d.allowlist.raw || 'not set — every carrier ClickShip quotes is offered'}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Reads the ClickShip payment method id off ClickShip, so it can be copied into
- * Vercel without a terminal.
- *
- * `CLICKSHIP_PAYMENT_METHOD_ID` is generated by ClickShip and appears nowhere in
- * this codebase, so the only way to learn it is to ask them — which previously
- * meant running a curl with the production token in it.
- *
- * Deliberately its own component and its own request rather than part of Run
- * check: that check is about whether rates work, this is a one-time setup
- * lookup, and folding them together would put a ClickShip failure in a banner
- * that says "live rates are not working" when Shippo is quoting perfectly well.
- */
-function ClickshipMethods() {
-  const [r, setR] = useState<ClickshipMethodsResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [copied, setCopied] = useState('');
-
-  const run = async () => {
-    setBusy(true); setErr(''); setR(null);
-    try {
-      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'clickship-methods' }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.clickship) { setErr(body.error || 'Could not reach the server.'); return; }
-      // Normalised where the state is set, like the diagnosis above: one missing
-      // key would throw in render and blank every tab, not just this one.
-      const raw = body.clickship as Partial<ClickshipMethodsResult>;
-      setR({
-        keyPresent: false, configured: false, current: '', raw: null, error: null,
-        ...raw,
-        methods: raw.methods ?? [],
-      });
-    } catch {
-      setErr('Could not reach the server.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // "Copied" only after the write actually resolved — the clipboard call fails
-  // in an insecure context and in some webviews, and claiming success anyway is
-  // worse than saying nothing, because the value pasted is whatever was already
-  // there. Same rule as the customer-facing CopyField.
-  const copy = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(id);
-      setCopied(id);
-      setTimeout(() => setCopied(c => (c === id ? '' : c)), 1800);
-    } catch {
-      setErr('Could not copy — select the value and copy it by hand.');
-    }
-  };
-
-  return (
-    <div style={{ marginTop: 28, paddingTop: 22, borderTop: '1px solid var(--line-2)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
-        <h3 style={{ fontSize: 16 }}>ClickShip payment method</h3>
-        <button className="btn btn-sm" onClick={run} disabled={busy}>
-          {busy ? 'Asking ClickShip…' : 'Look up ID'}
-        </button>
-      </div>
-      <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, maxWidth: 640, lineHeight: 1.6 }}>
-        Needed once, as <code>CLICKSHIP_PAYMENT_METHOD_ID</code> in Vercel. ClickShip
-        generates it, so it can only come from them. Set <code>CLICKSHIP_API_KEY</code>{' '}
-        first — ClickShip stays switched off for customers until both are set, so
-        the key on its own is safe.
-      </p>
-
-      {err && <p style={{ color: 'var(--warn)', fontSize: 13.5, marginBottom: 14 }}>{err}</p>}
-
-      {r && (
-        <div className="card" style={{ padding: '16px 20px' }}>
-          {r.error && (
-            <p style={{ color: 'var(--warn)', fontSize: 13.5, lineHeight: 1.6, margin: r.raw ? '0 0 12px' : 0 }}>{r.error}</p>
-          )}
-
-          {r.methods.map(m => (
-            <div key={m.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--line-2)' }}>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ width: 150, flexShrink: 0, color: 'var(--ink-3)', fontSize: 13.5 }}>{m.label}</span>
-                <code style={{ fontSize: 13, wordBreak: 'break-all', flex: 1, minWidth: 0 }}>{m.id}</code>
-                {m.id === r.current && <span className="tag tag-lab">IN USE</span>}
-                <button className="btn btn-sm" onClick={() => copy(m.id)}>{copied === m.id ? 'Copied' : 'Copy'}</button>
-              </div>
-              {/* The rest of the entry's fields. Two methods came back sharing
-                  the label "credit-card" on the real account, and which one is
-                  chosen decides which card every label is charged to. */}
-              {m.detail && (
-                <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '5px 0 0', paddingLeft: 162, wordBreak: 'break-word' }}>{m.detail}</p>
-              )}
-            </div>
-          ))}
-
-          {r.raw && (
-            // Available even when the rows parsed, because they may not be
-            // enough to choose between two entries that look alike.
-            <details style={{ marginTop: 12 }}>
-              <summary style={{ fontSize: 13, color: 'var(--ink-3)', cursor: 'pointer' }}>
-                {r.methods.length ? "Show ClickShip's raw reply" : 'Raw reply'}
-              </summary>
-              <pre style={{ fontSize: 12, background: 'rgba(0,0,0,.04)', padding: 12, borderRadius: 6, overflowX: 'auto', margin: '10px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{r.raw}</pre>
-            </details>
-          )}
-
-          {!r.error && (
-            <p style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 12, lineHeight: 1.6 }}>
-              {r.configured
-                ? 'Already set in Vercel. If the value above is not tagged IN USE, the variable is pointing at something else.'
-                : 'Copy the ID into CLICKSHIP_PAYMENT_METHOD_ID in Vercel, then redeploy.'}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-// ── Promotions Section ────────────────────────────────────────────────────
-
-/**
- * A window edge for the table: date and time, or the open-ended word.
- *
- * The old cell printed only a date. That is exactly what concealed the bug it
- * replaces — the stored value was midnight UTC, five hours off the operator's
- * own evening, and with no time on screen there was nothing to contradict.
- */
 function whenPromo(iso: string | null, blank: string): string {
   if (!iso) return blank;
   const d = new Date(iso);
@@ -5130,9 +4422,9 @@ function LoyaltySection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping' | 'errors' | 'devhome';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users';
 
-const TABS: Tab[] = ['overview', 'orders', 'messages', 'customers', 'products', 'blog', 'emails', 'campaigns', 'promotions', 'reviews', 'reports', 'subscribers', 'loyalty', 'users', 'devhome', 'shipping', 'errors'];
+const TABS: Tab[] = ['overview', 'orders', 'messages', 'customers', 'products', 'blog', 'emails', 'campaigns', 'promotions', 'reviews', 'reports', 'subscribers', 'loyalty', 'users'];
 
 /**
  * The tab named by the current URL hash, or null.
@@ -5911,11 +5203,11 @@ export default function AdminPage() {
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
-  // The SAME function the API routes decide with, not a copy of the rule. It
-  // carries the developer exception: being the owner does not imply Shipping or
-  // Errors, which have to be granted to a named account. A tab the panel shows
-  // and the route then 401s is worse than one that simply isn't there.
-  const can = (section: string) => sectionAllowed(section, perms, owner);
+  // Every section this page renders is an ordinary one, so the plain rule is the
+  // whole rule here. The developer sections are not in `Tab` at all any more —
+  // they live on /admin/dev, which is what makes them invisible from here
+  // without any gating to maintain.
+  const can = (section: string) => owner || perms.includes(section);
 
   /** Close the drawer and hand focus back to the button that opened it. */
   const closeNav = useCallback((refocus = true) => {
@@ -5961,9 +5253,8 @@ export default function AdminPage() {
 
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem('7oh_admin_key');
+      const saved = getAdminKey();
       if (saved) {
-        _adminKey = saved;
         setPerms(JSON.parse(sessionStorage.getItem('7oh_admin_perms') || '[]'));
         setOwner(sessionStorage.getItem('7oh_admin_owner') === '1');
         setWho(sessionStorage.getItem('7oh_admin_name') || '');
@@ -6003,7 +5294,7 @@ export default function AdminPage() {
   // would otherwise match nothing in that list and land nowhere.
   useEffect(() => {
     if (!authed) return;
-    const allowed = (t: string) => sectionAllowed(t, perms, owner);
+    const allowed = (t: string) => owner || perms.includes(t);
     if (allowed(tab)) return;
     const preferred = ['overview','orders','messages','customers','products','promotions','reviews','blog','reports'];
     const first = preferred.find(allowed) ?? TABS.find(allowed);
@@ -6046,10 +5337,9 @@ export default function AdminPage() {
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.token) {
-        _adminKey = body.token;
+        setAdminKey(body.token);
         const p = Array.isArray(body.perms) ? body.perms : [];
         try {
-          sessionStorage.setItem('7oh_admin_key', body.token);
           sessionStorage.setItem('7oh_admin_perms', JSON.stringify(p));
           sessionStorage.setItem('7oh_admin_owner', body.owner ? '1' : '0');
           sessionStorage.setItem('7oh_admin_name', String(body.name || ''));
@@ -6170,17 +5460,6 @@ export default function AdminPage() {
       { id: 'reports',    label: 'Reports' },
       { id: 'users',      label: 'Users' },
     ] },
-    // Every item here is a developer section, so an empty-group drop removes the
-    // whole heading for the owner and for staff — they never see it at all.
-    //
-    // Named for what it contains rather than for the role: the sidebar already
-    // carries "Developer" under the logo, and a group heading repeating it read
-    // as a rendering fault.
-    { group: 'Diagnostics', items: [
-      { id: 'devhome',    label: 'Overview' },
-      { id: 'shipping',   label: 'Shipping' },
-      { id: 'errors',     label: 'Errors' },
-    ] },
   ];
 
   return (
@@ -6248,7 +5527,7 @@ export default function AdminPage() {
         <div className="admin-foot">
           <a href="/" target="_blank" rel="noreferrer" className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}>View site ↗</a>
           <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,.08)', color: 'var(--paper)', border: 'none', fontSize: 13, justifyContent: 'center' }}
-            onClick={() => { _adminKey = ''; try { sessionStorage.removeItem('7oh_admin_key'); sessionStorage.removeItem('7oh_admin_perms'); sessionStorage.removeItem('7oh_admin_owner'); sessionStorage.removeItem('7oh_admin_name'); } catch {} setPerms([]); setOwner(false); setWho(''); setAuthed(false); }}>
+            onClick={() => { clearAdminKey(); setPerms([]); setOwner(false); setWho(''); setAuthed(false); }}>
             Sign out
           </button>
         </div>
@@ -6294,9 +5573,6 @@ export default function AdminPage() {
             {tab === 'promotions' && <PromotionsSection />}
             {tab === 'reviews'    && <ReviewsSection />}
             {tab === 'blog'       && <BlogSection />}
-            {tab === 'devhome'    && <DevOverview onNavigate={setTab} />}
-            {tab === 'shipping'   && <ShippingSection />}
-            {tab === 'errors'     && <ErrorLogCard />}
             {tab === 'emails'     && <EmailsSection />}
             {tab === 'campaigns'  && <CampaignsSection />}
             {tab === 'reports'    && <ReportsSection />}

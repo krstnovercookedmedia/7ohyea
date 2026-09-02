@@ -11,7 +11,9 @@ import { readFileSync } from 'node:fs';
  */
 describe('the admin error log surfaces detail', () => {
   const route = readFileSync(new URL('../app/api/admin/errors/route.ts', import.meta.url), 'utf8');
-  const page = readFileSync(new URL('../app/admin/page.tsx', import.meta.url), 'utf8');
+  // The viewer moved to its own page on 2026-09-02 — the error log is a
+  // developer surface and no longer part of the shop panel.
+  const page = readFileSync(new URL('../app/admin/dev/DevPanel.tsx', import.meta.url), 'utf8');
 
   it('selects detail from the table', () => {
     expect(route).toContain('detail');
@@ -33,9 +35,10 @@ describe('the admin error log surfaces detail', () => {
     expect(page).toContain('safeJson(r.detail)');
   });
 
-  it('stringifies defensively, because a throw here blanks every tab', () => {
-    // The admin panel is one client component. An error viewer that crashes
-    // during an incident is worse than no error viewer.
+  it('stringifies defensively, because a throw here blanks the view', () => {
+    // An error viewer that crashes during an incident is worse than no error
+    // viewer. The page wraps each view in an ErrorBoundary as a second layer,
+    // but the point is not to need it.
     expect(page).toMatch(/function safeJson[\s\S]{0,400}catch/);
   });
 });

@@ -2522,81 +2522,77 @@ are all called with the service key; none is meant to be reachable from a browse
     reload. That was also the only path to the defaults, hence the explicit
     "Restore defaults" buttons.
 
-## Admin: developer-only sections (Shipping · Errors)
-Owner's decision 2026-09-02: the carrier diagnostics and the error log are
-developer surfaces, not shop surfaces, and should not sit in the owner's daily
-admin. **`DEV_SECTIONS = ['shipping', 'errors']`.**
-- 🔴 **They are ABSENT from `ALL_SECTIONS`, and that is the mechanism.** The
-  owner's session carries `perms: ALL_SECTIONS`, so anything listed there is
-  reachable by the owner by construction. Holding a section back means keeping
-  it out of that array *and* skipping the `owner ||` shortcut. Adding one back
-  to `ALL_SECTIONS` silently undoes the whole thing; pinned by a test.
-- **`sectionAllowed(section, perms, owner)` is the one rule**, in
-  **`src/lib/adminSections.ts`** — dependency-free, because the admin panel is a
-  client component and `admin-auth.ts` imports `crypto`. Same split and same
-  reason as `uploadKey.ts` / `upload.ts`. `admin-auth.ts` re-exports it so
-  `hasPerm` and the panel's `can()` are literally the same function: two copies
-  drifting gives either a tab that 401s on every request (reads as a broken
-  admin) or a route that allows what the panel hides (a permission that only
-  looks enforced).
-- 🔴 **The owner must not learn from the panel that this role exists** (owner's
-  instruction, 2026-09-02). No login hint, no "ask the developer" empty state,
-  no tickbox. Three specific places: the login screen says "owner" and stops
-  there, `SectionDenied` reads "Nothing here" without explaining why, and the
-  nav group is called **Diagnostics** rather than Developer. Every item in that
-  group is dev-only, so the empty-group drop removes the heading entirely for
-  everyone else. Pinned by a test that greps the login and denied-section markup
-  for the word.
-- **`devhome` is the developer's own landing view** (`DevOverview`). Without it
-  they land on Shipping, which answers "are the carriers quoting?" rather than
-  "is anything wrong?", which is the question you actually arrive with. It reads
-  the same `/api/admin/errors` the Errors tab does and groups the last 24 hours
-  by scope prefix; the carrier checks stay one click away because each spends a
-  real request against a real account. It cannot reuse `overview` — that belongs
-  to the owner and the developer must not hold it.
-- 🔴 **They are NOT grantable, and there is no tickbox for them.** The only way
-  to hold them is a **separate login**: `DEVELOPER_PASSWORD` (Vercel env),
-  entered in the ordinary admin password box with the email field left blank.
-  It yields `perms: DEV_SECTIONS`, `owner: false` — Shipping and Errors, nothing
-  else, and specifically **not Users**, or the developer login would be a way to
-  mint owner-level accounts.
-  - Kept out of `GRANTABLE_SECTIONS` deliberately: a tickbox would put the
-    store's diagnostics one mis-click away from a staff account, and would let
-    whoever holds Users hand them out.
-  - Checked **after** the owner password in both `getSession` and the auth
-    route, so setting both variables to the same value can only widen access,
-    never take the owner's own admin away.
-  - Compared with `safeEqual`, and behind the same IP + identity rate limiting
-    as every other login. The failure message is identical to the owner's —
-    "Incorrect developer password" would tell a prober a second login exists.
-  - ⚠️ **Unset means nobody can reach Shipping or Errors at all**, including the
-    owner. That is the right closed default for a variable that grants
-    something, but it has to be set in Vercel and deployed before the check
-    screens are usable — including for the Friday cutover, which needs both.
+## Admin: the developer panel is its own page (`/admin/dev`)
+Owner's decision 2026-09-02, in two steps: the carrier diagnostics and the error
+log are developer surfaces and should not be in the owner's daily admin — and
+then, having seen them as hidden tabs, that they should be **a separate page**.
+
+🔴 **Why the separate route is the better shape.** As tabs inside `/admin`,
+keeping them from the owner took three mechanisms: gate the nav, gate the
+render, and answer `/admin#shipping` with a deliberately vague "Nothing here" —
+a screen that misled the owner by design. On their own route the tabs do not
+exist in the shop panel, so there is nothing to conceal and nothing to explain
+away. Verified: an owner at `/admin#shipping` now lands on Overview, because the
+hash matches no tab and hits the ordinary unknown-hash fallback.
+
+- **`src/app/admin/dev/page.tsx`** is the page (login + header + view switcher);
+  **`DevPanel.tsx`** holds the three views. They **moved** out of
+  `src/app/admin/page.tsx` rather than being shared — the shop panel renders
+  none of them, so there is one copy and no risk of the two drifting on what a
+  carrier check reports. Pinned by tests that the shop panel neither renders nor
+  imports them.
+- **`src/lib/adminClient.ts`** holds the session key, `aFetch` and `adminLogin`,
+  because there are now two admin pages and both must read the *same* signed
+  session. Two module-level copies of the key would mean signing in on one page
+  and being anonymous on the other. Also keeps the login on one implementation,
+  so the dev page inherits the rate limiting and the identical-for-every-failure
+  error message instead of reimplementing both.
+- 🔴 **The permission model is what actually enforces this, not the page.**
+  `DEV_SECTIONS = ['devhome','shipping','errors']` is **absent from
+  `ALL_SECTIONS`**, and that absence is the mechanism: the owner's session
+  carries `perms: ALL_SECTIONS`, so anything listed there is reachable by them by
+  construction. `sectionAllowed()` in `src/lib/adminSections.ts` skips the
+  `owner ||` shortcut for these, and every route they call checks it server-side.
+  A page hiding a button would be cosmetic.
+- **Not grantable.** They are excluded from `GRANTABLE_SECTIONS`, so no tickbox
+  exists and whoever holds Users cannot hand them out. The only way in is
+  **`DEVELOPER_PASSWORD`** (Vercel env), entered on `/admin/dev` with no email.
+  - Checked **after** the owner password in `getSession` and the auth route, so
+    setting both to the same value can only widen access, never take the
+    owner's own admin away.
+  - The dev page requires **every** `DEV_SECTIONS` entry (`.every`, not
+    `.some`) before it renders anything.
+  - An owner password on `/admin/dev` is refused with the **same message as a
+    wrong one** — "that credential works, but not here" confirms to a prober
+    that they have found a real password. Verified in a browser.
+  - ⚠️ **Unset means nobody can reach the diagnostics**, including the owner.
+    Correct closed default, but it must be set in Vercel and deployed before the
+    check screens are usable — including for the Friday cutover, which needs
+    them at four gates.
+- ⚠️ **Nothing an owner or staff member can reach may mention that this role
+  exists** (owner's instruction). The shop panel's whole source is grepped for
+  the word by `adminDevSections.test.ts`, and the dev login screen says only
+  "Diagnostics" — anyone landing on the route should learn that there is a
+  password and nothing else.
 - ⚠️ **`/api/admin/shipping` gates PER ACTION, not per route.** One route serves
   two jobs: the Ship modal quotes rates and buys labels (`rates`, `buy`,
-  `track` → `orders`), and the settings tab runs the checks (`diagnose`,
+  `track` → `orders`), and the dev page runs the checks (`diagnose`,
   `diagnose-clickship`, `clickship-methods` → `shipping`). Gating the whole
-  route on `shipping` takes fulfilment away from the shop owner — they could see
-  an order and no longer buy its label. The body is therefore parsed **before**
-  the guard; a second `req.json()` would throw on a consumed stream.
-- `/api/admin/errors` now needs `errors`, not `reports`. It rode on `reports`
-  for months, which handed the full error log — response bodies, internal
-  scopes, customer context — to any staff member granted a sales screen.
-- **The content render is gated too, not just the sidebar.** `/admin#shipping`
-  sets the tab straight from the hash, so hiding the nav entry alone still
-  rendered the section. Unpermitted tabs show `SectionDenied`, and the
-  redirect effect **no longer exempts the owner** — it used to, on the
-  assumption the owner could see everything, which would now park them on a dead
-  tab. Its fallback tries the everyday tabs and then *any* permitted tab, since
-  a developer account holds only these two and matches nothing in that list.
-- Nav budget: this **removes** two items from the owner's sidebar (15 → 14, one
-  group lighter) and gives a developer account three. Verified in a browser:
-  owner sees Today/Shop/Marketing/Settings and 14 items; the developer sees
-  Diagnostics → Overview · Shipping · Errors. Nobody sees 16, so the
-  exhausted-budget note below is unaffected.
-- Guarded by `src/lib/adminDevSections.test.ts` and the owner cases in
-  `admin-auth.test.ts`.
+  route on `shipping` would take fulfilment away from the shop owner — they
+  could see an order and no longer buy its label. The body is therefore parsed
+  **before** the guard; a second `req.json()` would throw on a consumed stream.
+- `/api/admin/errors` needs `errors`, not `reports`. It rode on `reports` for
+  months, which handed the full error log — response bodies, internal scopes,
+  customer context — to any staff member granted a sales screen.
+- **`devhome`** is the developer's landing view (`DevOverview`): the last 24
+  hours of `error_log` grouped by scope prefix, from the same endpoint the
+  Errors view reads. Without it they land on Shipping, which answers "are the
+  carriers quoting?" rather than "is anything wrong?", which is the question you
+  arrive with. The carrier checks stay one click away because each spends a real
+  request against a real account.
+- Nav budget: this **removes** two items from the owner's sidebar (15 → 14) and
+  a whole group with them. Verified in a browser: the owner sees 14 items across
+  Today/Shop/Marketing/Settings; the developer page has three views.
 
 ## Admin: bulk mark paid / not paid on Orders
 Select rows, then **Mark paid** / **Mark not paid** from a bar above the table.

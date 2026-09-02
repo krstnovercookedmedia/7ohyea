@@ -38,77 +38,95 @@ describe('sectionAllowed is the one rule', () => {
   });
 });
 
-describe('the panel uses the shared rule rather than its own copy', () => {
-  it('can() calls sectionAllowed', () => {
-    expect(CODE).toMatch(/const can = \(section: string\) => sectionAllowed\(/);
+describe('the shop panel does not carry the developer sections at all', () => {
+  // 🔴 This is what replaced three separate concealment mechanisms. As tabs, the
+  // developer views needed the nav gated, the render gated, and /admin#shipping
+  // answered with a deliberately vague "Nothing here" — a screen that misled the
+  // owner by design. On their own route they simply are not part of this page,
+  // so there is nothing to hide and nothing to explain away.
+
+  it('keeps them out of the Tab union and TABS list', () => {
+    const tabType = CODE.slice(CODE.indexOf('type Tab ='), CODE.indexOf('type Tab =') + 400);
+    const tabs = CODE.slice(CODE.indexOf('const TABS:'), CODE.indexOf('const TABS:') + 400);
+    for (const s of DEV_SECTIONS) {
+      expect(tabType, `${s} should not be a shop tab`).not.toContain(`'${s}'`);
+      expect(tabs, `${s} should not be in TABS`).not.toContain(`'${s}'`);
+    }
   });
 
-  it('never falls back to the bare owner shortcut', () => {
-    // `owner || perms.includes(...)` is the rule WITHOUT the exception. If it
-    // reappears anywhere in the panel, the owner sees the developer tabs again.
-    expect(CODE).not.toMatch(/owner \|\| perms\.includes/);
+  it('renders none of the developer views', () => {
+    expect(CODE).not.toMatch(/<ShippingSection\b/);
+    expect(CODE).not.toMatch(/<ErrorLogCard\b/);
+    expect(CODE).not.toMatch(/<DevOverview\b/);
+  });
+
+  it('does not import the developer panel', () => {
+    // Importing it would put the carrier diagnostics in the owner's bundle even
+    // though nothing renders them.
+    expect(SRC).not.toMatch(/from '\.\/dev\/DevPanel'/);
   });
 
   it('never names the developer role anywhere an owner can read it', () => {
-    // 🔴 Owner's instruction: the owner must not learn from the panel that a
-    // second login exists. The login screen, the denied-section page and the
-    // Users tab are all reachable by them, so none of that copy may mention it.
-    // The only permitted appearance is the sidebar label on the developer's OWN
-    // session, which comes from the server as the session name.
-    const login = CODE.slice(CODE.indexOf('if (!authed)'), CODE.indexOf('const NAV'));
-    expect(login).not.toMatch(/developer/i);
-    const denied = CODE.slice(CODE.indexOf('function SectionDenied'), CODE.indexOf('function SectionDenied') + 900);
-    expect(denied).not.toMatch(/developer/i);
+    // Owner's instruction: the owner must not learn from the panel that a
+    // second login exists. The whole shop panel is theirs to read.
+    expect(CODE).not.toMatch(/developer/i);
+  });
+});
+
+describe('the developer page stands alone', () => {
+  const DEV_PAGE = readFileSync(path.join(process.cwd(), 'src', 'app', 'admin', 'dev', 'page.tsx'), 'utf8');
+  const DEV_CODE = DEV_PAGE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('requires EVERY developer section before it shows anything', () => {
+    // `.every`, not `.some`: an owner session holds none of them, and a partial
+    // match would be a way in for a session that should not have one.
+    expect(DEV_CODE).toMatch(/DEV_SECTIONS\.every\(s => perms\.includes\(s\)\)/);
+    expect(DEV_CODE).toMatch(/if \(!authed\)/);
   });
 
-  it('gates the rendered section, not only the sidebar', () => {
-    // The sidebar is not the only way in: /admin#shipping sets the tab directly
-    // from the hash, so hiding the nav entry alone would still render it.
-    expect(CODE).toMatch(/\{!can\(tab\) && <SectionDenied/);
-    expect(CODE).toMatch(/\{can\(tab\) && </);
+  it('refuses the owner password with the same message as a wrong one', () => {
+    // The owner's credential authenticates fine and simply lacks these perms.
+    // Saying "that works, but not here" confirms to a prober that they have
+    // found a real password.
+    expect(DEV_CODE).toMatch(/setError\(body\.error \|\| 'Incorrect password\.'\)/);
+    expect(DEV_CODE).not.toMatch(/not (?:a )?developer/i);
+    expect(DEV_CODE).not.toMatch(/owner password/i);
   });
 
-  it('sends the owner somewhere real when their tab is not allowed', () => {
-    // The redirect effect used to exempt the owner entirely, on the assumption
-    // they could see everything. With that no longer true, an owner on
-    // /admin#shipping would sit on a dead tab.
-    expect(CODE).not.toMatch(/if \(!authed \|\| owner\) return;/);
+  it('signs in through the shared helper, not its own fetch', () => {
+    // So it inherits the rate limiting and the identical-failure message rather
+    // than reimplementing both.
+    expect(DEV_CODE).toMatch(/adminLogin\(pw\)/);
+    expect(DEV_CODE).not.toMatch(/fetch\('\/api\/admin\/auth'/);
   });
 
-  it('gives the developer a landing view of its own', () => {
-    // Without it they land on Shipping, which answers "are the carriers
-    // quoting?" rather than "is anything wrong?", which is the question you
-    // actually arrive with. It cannot reuse `overview` — that belongs to the
-    // owner, and the developer must not hold it.
-    expect(DEV_SECTIONS).toContain('devhome');
-    expect(ALL_SECTIONS).not.toContain('devhome');
-    expect(CODE).toMatch(/tab === 'devhome'\s+&& <DevOverview/);
+  it('says nothing about what the password opens', () => {
+    // Anyone who lands on the route should learn only that there is a password.
+    const login = DEV_CODE.slice(DEV_CODE.indexOf('if (!authed)'), DEV_CODE.indexOf('return ('));
+    expect(login).not.toMatch(/shipping|error log|carrier/i);
+  });
+});
+
+describe('the developer panel keeps the diagnostics out of the shop bundle', () => {
+  const PANEL = readFileSync(path.join(process.cwd(), 'src', 'app', 'admin', 'dev', 'DevPanel.tsx'), 'utf8');
+
+  it('holds all three views', () => {
+    expect(PANEL).toMatch(/export function DevOverview/);
+    expect(PANEL).toMatch(/export function ShippingSection/);
+    expect(PANEL).toMatch(/export function ErrorLogCard/);
   });
 
-  it('puts every developer item in one group, so the group vanishes for others', () => {
-    // An empty-group drop is what removes the heading entirely for the owner. A
-    // developer item left in Settings would leave the group visible with the
-    // item missing, which says less but still says something.
-    const nav = CODE.slice(CODE.indexOf('const NAV'), CODE.indexOf('const NAV') + 1800);
-    const devGroup = nav.slice(nav.indexOf("group: 'Diagnostics'"));
-    for (const s of DEV_SECTIONS) {
-      expect(devGroup, `${s} should be in the Developer group`).toContain(`id: '${s}'`);
-    }
-    const settings = nav.slice(nav.indexOf("group: 'Settings'"), nav.indexOf("group: 'Diagnostics'"));
-    for (const s of DEV_SECTIONS) {
-      expect(settings, `${s} should not remain in Settings`).not.toContain(`id: '${s}'`);
-    }
+  it('imports shipping types only, never the module itself', () => {
+    // shipping.ts is 1100 lines of carrier code plus server-side reporting. An
+    // `import type` is erased at compile time; a value import would ship it.
+    expect(PANEL).toMatch(/import type \{[^}]*\} from '@\/lib\/shipping'/);
+    expect(PANEL).not.toMatch(/^import \{[^}]*\} from '@\/lib\/shipping'/m);
   });
 
-  it('offers neither section in the Users grant list', () => {
-    // They are not grantable at all — the separate DEVELOPER_PASSWORD login is
-    // the only way to hold them. A tickbox would put the store's diagnostics one
-    // mis-click away from a staff account, and would let whoever holds Users
-    // hand them out.
-    for (const s of DEV_SECTIONS) {
-      expect(GRANTABLE_SECTIONS, s).not.toContain(s);
-      expect(CODE, `${s} should not be tickable in USER_SECTIONS`).not.toMatch(new RegExp(`\\['${s}','[^']+'\\]`));
-    }
+  it('shares one session with the shop panel', () => {
+    // Two module-level copies of the key would mean signing in on one page and
+    // being anonymous on the other.
+    expect(PANEL).toMatch(/from '@\/lib\/adminClient'/);
   });
 });
 
