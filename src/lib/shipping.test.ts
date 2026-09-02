@@ -2193,3 +2193,49 @@ describe('per-provider carrier allow-lists', () => {
     expect(cs.blocked).toEqual(['Canada Post']);
   });
 });
+
+describe('clickshipFieldErrors names what Freightcom complained about', () => {
+  // 🔴 Its rejection body carries the field name as a KEY inside `data`, and the
+  // only human-readable part is "bad or missing data". Four separate failures in
+  // this integration have needed a trip to error_log to read that key — the
+  // destination phone, contact_name, the rate-time email_addresses, and a UPS
+  // booking. Surfacing it puts the cause in front of whoever hit the failure.
+  it('reads the real rejection shape', async () => {
+    const { clickshipFieldErrors } = await import('./shipping');
+    expect(clickshipFieldErrors({
+      message: 'bad or missing data',
+      data: { 'details.origin.contact_name': 'contact-name-required' },
+    })).toEqual(['details.origin.contact_name (contact-name-required)']);
+  });
+
+  it('handles several fields at once', async () => {
+    const { clickshipFieldErrors } = await import('./shipping');
+    const out = clickshipFieldErrors({
+      data: { 'details.destination.phone_number': 'required', 'details.origin.name': 'required' },
+    });
+    expect(out).toHaveLength(2);
+    expect(out[0]).toContain('phone_number');
+  });
+
+  it('degrades quietly on any shape it does not recognise', async () => {
+    // This runs inside an error path. Throwing here would replace a useful
+    // message with a stack trace, and nothing in this repo has ever seen the
+    // real API — so an unexpected envelope must mean "no extra detail".
+    const { clickshipFieldErrors } = await import('./shipping');
+    for (const junk of [null, undefined, {}, { data: null }, { data: 'nope' }, { data: [1, 2] }, 'string', 42]) {
+      expect(clickshipFieldErrors(junk), JSON.stringify(junk)).toEqual([]);
+    }
+  });
+
+  it('names a field even when the reason is empty', async () => {
+    const { clickshipFieldErrors } = await import('./shipping');
+    expect(clickshipFieldErrors({ data: { 'details.origin.postal_code': '' } }))
+      .toEqual(['details.origin.postal_code']);
+  });
+
+  it('is bounded, so one rejection cannot fill the message', async () => {
+    const { clickshipFieldErrors } = await import('./shipping');
+    const many = Object.fromEntries([...Array(30)].map((_, i) => [`f${i}`, 'required']));
+    expect(clickshipFieldErrors({ data: many }).length).toBeLessThanOrEqual(6);
+  });
+});

@@ -1151,6 +1151,33 @@ function clickshipServiceId(rateId: string): string {
 }
 
 /**
+ * The fields Freightcom actually complained about.
+ *
+ * 🔴 Its rejection body is
+ * `{"message":"bad or missing data","data":{"details.origin.contact_name":"contact-name-required"}}`
+ * — the only human-readable part is "bad or missing data", and the field name is
+ * a KEY inside `data`. So the thrown message named nothing and every failure
+ * meant a trip to `error_log` to read the logged body.
+ *
+ * That has now happened four times in this integration (the destination phone,
+ * `contact_name`, the rate-time `email_addresses`, and a booking that refuses
+ * for every carrier) — often enough to stop treating it as a one-off. Surfacing
+ * the keys puts the cause on the screen of whoever hit the failure, instead of
+ * sending them to the SQL editor to read a logged response body.
+ *
+ * Deliberately forgiving about the envelope: nothing here has ever seen the real
+ * API, so a shape we do not recognise must degrade to "no extra detail" rather
+ * than throwing inside an error path.
+ */
+export function clickshipFieldErrors(body: unknown): string[] {
+  const data = (body as { data?: unknown } | null)?.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return [];
+  return Object.entries(data as Record<string, unknown>)
+    .map(([field, why]) => (typeof why === 'string' && why ? `${field} (${why})` : field))
+    .slice(0, 6);
+}
+
+/**
  * Book a shipment and wait for its label.
  *
  * Freightcom needs the WHOLE shipment again here — the rate id is not a token
@@ -1214,12 +1241,19 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
     // so it is worth naming outright rather than making someone go and read the
     // logged body to find an absence.
     const noPhone = !String(shipment.to.phone || '').replace(/\D/g, '');
-    const hint = noPhone
-      ? ' This order has no recipient phone number, and couriers require one to book a shipment even though rating works without it — that is the most likely cause.'
-      : '';
+    // Freightcom names the offending field, so say so. It beats every guess we
+    // could make from here, and it is right even when the cause is one nobody
+    // has seen before — which in this integration is the usual case.
+    const fields = clickshipFieldErrors(sd);
+    const hint = fields.length
+      ? ` It named: ${fields.join('; ')}.`
+      : noPhone
+        ? ' This order has no recipient phone number, and couriers require one to book a shipment even though rating works without it — that is the most likely cause.'
+        : ' It named no field. The full response is in the error log under shipping.clickship.buy → detail.';
     void reportError('shipping.clickship.buy', msg, {
       detail: {
         status: submit.status, order: uniqueId, serviceId,
+        fields,
         destPhone: noPhone ? 'MISSING' : 'present',
         // Substituted with the store's address when the order carries none, so
         // the carrier's delivery notifications would go to us instead of the
