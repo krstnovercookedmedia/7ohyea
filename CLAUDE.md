@@ -926,12 +926,25 @@ the detail line under each row carries whatever identifies the card.
     at checkout) and `CLICKSHIP_PAYMENT_METHOD_ID` is set. Worth stating because
     "every booking fails, every rate works" looks exactly like a bad payment
     method id, and that was the first hypothesis.
-  - **Worth ruling out before writing code**: whether `SHIP_FROM_COUNTRY`
-    resolves to exactly `CA`. A country Freightcom does not recognise would make
-    the shipment international, which is precisely what it is complaining
-    about — and rating is lenient about the origin where booking is not, which
-    is this integration's recurring split. The Run check prints the resolved
-    origin.
+  - ✅ **SOLVED 2026-09-02: `SHIP_FROM_COUNTRY` was set to `Canada`, not `CA`.**
+    Freightcom stopped recognising the origin as Canadian, decided the shipment
+    was international, and refused every booking with
+    `{"customs_invoice":"required"}`.
+    🔑 **Why it took a day.** Every signal pointed away from it. Rating returned
+    **23 rates across 7 carriers** and the ClickShip check said "Live rates are
+    working"; Shippo tolerated the same value, so Canada Post kept buying labels
+    perfectly; and the one screen that could have shown it printed only which
+    `SHIP_FROM_*` fields were **empty** — never what the non-empty ones
+    contained. The first two hypotheses were the payment method id (ruled out:
+    `1 of 4`, found on the account) and the `email_addresses` change.
+  - **Now normalised, not trusted.** `normalizeCountry()` in `shipping.ts` maps
+    the long forms and uppercases a bare code, so a label can be bought whatever
+    the variable says; anything unrecognised passes through unchanged, because
+    inventing a code would be worse than a carrier rejecting it and saying so.
+    **Both checks still warn while the raw value is wrong** — the report shows
+    what the carrier receives and the warning quotes what is configured, so the
+    fix works without hiding the misconfiguration. Pinned by
+    `shipping.test.ts`, including that the origin reaches `/rate` as `CA`.
   - **Fulfilment meanwhile: use Canada Post via Shippo**, which is proven end to
     end (see below), or buy the label in Freightcom's own portal and use
     "Enter tracking by hand".

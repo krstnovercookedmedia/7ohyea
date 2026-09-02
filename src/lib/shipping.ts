@@ -53,6 +53,44 @@ export interface Shipment { from: ShipAddress; to: ShipAddress; parcel: Parcel; 
 
 // Where your orders ship from — set these in the environment. Falls back to a
 // BC placeholder so nothing crashes, but real rates need your real address.
+/**
+ * A country as the carriers want it: an ISO 3166-1 alpha-2 code.
+ *
+ * 🔴 This cost most of a day. `SHIP_FROM_COUNTRY` was set to `Canada` in Vercel
+ * instead of `CA`, and the consequence was not "an error somewhere obvious" —
+ * Freightcom stopped recognising the origin as Canadian, decided the shipment
+ * was international, and refused every booking with
+ * `{"customs_invoice":"required"}` on a Nanaimo-to-Ontario parcel. Rating was
+ * perfectly happy throughout (23 rates across 7 carriers), and Shippo tolerated
+ * it too, so Canada Post kept working. The one screen that could have shown it
+ * printed only which fields were EMPTY.
+ *
+ * So: normalise rather than trust. A two-letter value is passed through
+ * uppercased; a handful of long forms people actually type are mapped; anything
+ * else is passed through unchanged, because inventing a code for a country we
+ * do not recognise would be worse than letting the carrier reject it and say so.
+ *
+ * The raw env value is still reported by both checks and still warned about, so
+ * this makes the store work without hiding the misconfiguration.
+ */
+const COUNTRY_ALIASES: Record<string, string> = {
+  canada: 'CA', ca: 'CA',
+  'united states': 'US', 'united states of america': 'US', usa: 'US', us: 'US',
+};
+
+export function normalizeCountry(raw: string): string {
+  const v = String(raw || '').trim();
+  if (!v) return '';
+  if (/^[A-Za-z]{2}$/.test(v)) return v.toUpperCase();
+  return COUNTRY_ALIASES[v.toLowerCase()] ?? v;
+}
+
+/** True when the configured value was not already a bare ISO-2 code. */
+export function countryNeedsFixing(raw: string): boolean {
+  const v = String(raw || '').trim();
+  return !!v && !/^[A-Z]{2}$/.test(v);
+}
+
 export function shipFrom(): ShipAddress {
   return {
     // The LEGAL entity, not the storefront brand — this prints on the shipping
@@ -67,7 +105,7 @@ export function shipFrom(): ShipAddress {
     city: process.env.SHIP_FROM_CITY || 'Vancouver',
     province: process.env.SHIP_FROM_PROVINCE || 'BC',
     postal: process.env.SHIP_FROM_POSTAL || '',
-    country: process.env.SHIP_FROM_COUNTRY || 'CA',
+    country: normalizeCountry(process.env.SHIP_FROM_COUNTRY || '') || 'CA',
     phone: process.env.SHIP_FROM_PHONE || '',
     email: process.env.SHIP_FROM_EMAIL || process.env.ADMIN_EMAIL || '',
   };
@@ -875,6 +913,17 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
   }
   if (d.baseIsTest) {
     warnings.push('CLICKSHIP_API_BASE points at the ssd-test sandbox. It quotes happily and means nothing about production. Leave it unset for live.');
+  }
+  // The value is normalised before it reaches a carrier, so the store works —
+  // but the variable is still wrong, and this is the only place that says so.
+  if (countryNeedsFixing(process.env.SHIP_FROM_COUNTRY || '')) {
+    warnings.push(
+      `SHIP_FROM_COUNTRY is set to "${(process.env.SHIP_FROM_COUNTRY || '').trim()}" instead of a ` +
+      `two-letter code. Freightcom stops treating the shipment as domestic and refuses every ` +
+      `booking with customs_invoice: required, while rating carries on working. It is being ` +
+      `normalised to "${normalizeCountry(process.env.SHIP_FROM_COUNTRY || '')}" so labels can be ` +
+      `bought — set it to that in the hosting environment and redeploy.`,
+    );
   }
   if (d.rateCount > 0 && !allow.length) {
     warnings.push(`${d.allowlist.source} is not set, so every carrier ClickShip quotes reaches checkout: ${d.carriers.join(', ')}. Quoting and label-buying are separate permissions — name the carriers you have actually bought a label from.`);
@@ -2156,6 +2205,13 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
     // an `else if` — an empty allow-list is worth saying even alongside another
     // problem, and it is the one that silently takes money for a label that
     // can't be bought.
+    if (countryNeedsFixing(process.env.SHIP_FROM_COUNTRY || '')) {
+      diagnosis.test.warning =
+        `SHIP_FROM_COUNTRY is set to "${(process.env.SHIP_FROM_COUNTRY || '').trim()}" instead of a ` +
+        `two-letter code. Shippo tolerates it, which is why rates still work — Freightcom does not, ` +
+        `and refuses every ClickShip booking as an international shipment. Set it to ` +
+        `"${normalizeCountry(process.env.SHIP_FROM_COUNTRY || '')}" and redeploy.`;
+    }
     if (rates.length && !diagnosis.allowlist.entries.length && diagnosis.keyKind === 'live') {
       diagnosis.test.warning =
         `${diagnosis.allowlist.source} is not set, so all ${diagnosis.test.carriers.length} quoted ` +

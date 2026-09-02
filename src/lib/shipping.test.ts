@@ -2269,7 +2269,11 @@ describe('the ClickShip check reports what the Shippo one does', () => {
       ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
     });
     const d = await withFakeClock(() => diagnoseClickship());
-    expect(d.from.country).toBe('Canada');
+    // Shows what the CARRIER receives, which is the normalised code — and the
+    // warning names the raw variable, so the misconfiguration is still visible
+    // without the report lying about what was sent.
+    expect(d.from.country).toBe('CA');
+    expect(d.warning).toMatch(/"Canada"/);
     expect(d.from.street1).toBe('3206 Arrowsmith Rd');
     expect(d.missingFrom).toEqual([]);
   });
@@ -2414,5 +2418,69 @@ describe('the two carrier checks read the same way', () => {
     // `live && !warn` is the three-state banner: working, working-but-wrong,
     // not working. The middle one is the dangerous state.
     expect(PANEL.match(/live && !warn \? 'var\(--forest\)' : 'var\(--warn\)'/g)?.length ?? 0).toBe(2);
+  });
+});
+
+describe('SHIP_FROM_COUNTRY is normalised to an ISO-2 code', () => {
+  // 🔴 The bug this exists for, and it cost most of a day. The variable was set
+  // to "Canada" instead of "CA". Freightcom stopped treating the origin as
+  // Canadian, decided the shipment was international, and refused EVERY booking
+  // with {"customs_invoice":"required"} on a Nanaimo-to-Ontario parcel — while
+  // rating carried on returning 23 rates across 7 carriers, and Shippo
+  // tolerated it too so Canada Post kept working. Nothing on any screen said
+  // the country was the problem.
+
+  it('maps the long forms people actually type', async () => {
+    const { normalizeCountry } = await import('./shipping');
+    expect(normalizeCountry('Canada')).toBe('CA');
+    expect(normalizeCountry('canada')).toBe('CA');
+    expect(normalizeCountry('  CANADA  ')).toBe('CA');
+    expect(normalizeCountry('United States')).toBe('US');
+    expect(normalizeCountry('USA')).toBe('US');
+  });
+
+  it('passes a real code through, uppercased', async () => {
+    const { normalizeCountry } = await import('./shipping');
+    expect(normalizeCountry('CA')).toBe('CA');
+    expect(normalizeCountry('ca')).toBe('CA');
+    expect(normalizeCountry(' gb ')).toBe('GB');
+  });
+
+  it('does not invent a code for something it does not recognise', async () => {
+    // Guessing would be worse than letting the carrier reject it and say so.
+    const { normalizeCountry } = await import('./shipping');
+    expect(normalizeCountry('Freedonia')).toBe('Freedonia');
+    expect(normalizeCountry('')).toBe('');
+  });
+
+  it('reaches the ClickShip request as a code, whatever the variable says', async () => {
+    // The end that matters: what Freightcom is actually sent.
+    clickshipOn();
+    process.env.SHIP_FROM_COUNTRY = 'Canada';
+    const { fetchMock } = await csQuote();
+    expect(detailsSentTo(fetchMock, '/rate').origin.address.country).toBe('CA');
+  });
+
+  it('still flags the variable, so the misconfiguration is not just hidden', async () => {
+    const { countryNeedsFixing } = await import('./shipping');
+    expect(countryNeedsFixing('Canada')).toBe(true);
+    expect(countryNeedsFixing('ca')).toBe(true);
+    expect(countryNeedsFixing('CA')).toBe(false);
+    expect(countryNeedsFixing('')).toBe(false);
+  });
+
+  it('the ClickShip check warns while the value is still long', async () => {
+    clickshipOn();
+    process.env.SHIP_FROM_COUNTRY = 'Canada';
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    const d = await withFakeClock(() => diagnoseClickship());
+    // Working, and wrong — a warning rather than an error, because rating is
+    // genuinely fine and that is what made this so hard to see.
+    expect(d.rateCount).toBe(1);
+    expect(d.warning).toMatch(/SHIP_FROM_COUNTRY/);
+    expect(d.warning).toMatch(/customs_invoice/);
   });
 });
