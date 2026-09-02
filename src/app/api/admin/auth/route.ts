@@ -83,8 +83,20 @@ export async function POST(req: NextRequest) {
     // can only widen access, never take the owner's away. Unset means there is
     // no developer login at all, which is the right closed default but does mean
     // the diagnostics are unreachable until DEVELOPER_PASSWORD is deployed.
-    const devPassword = process.env.DEVELOPER_PASSWORD;
-    if (devPassword && safeEqual(password ?? '', devPassword)) {
+    // 🔴 TRIMMED, and that is not cosmetic. Vercel's environment-variable field
+    // keeps a trailing newline if you paste one in, and the UI does not show it.
+    // safeEqual is an exact byte comparison, so the CORRECT password then comes
+    // back "Incorrect password" with nothing anywhere to explain why — reported
+    // live on 2026-09-02 and reproduced by setting the value with a trailing
+    // newline. The typed side is trimmed too: this is a pasted ops credential,
+    // and leading or trailing whitespace in one is always an accident.
+    //
+    // ADMIN_PASSWORD is deliberately NOT trimmed here. It doubles as the HMAC
+    // signing key for every admin token, so changing what it resolves to would
+    // invalidate live sessions — and it is a working credential, which is not a
+    // thing to adjust while chasing a different one.
+    const devPassword = (process.env.DEVELOPER_PASSWORD || '').trim();
+    if (devPassword && safeEqual((password ?? '').trim(), devPassword)) {
       await Promise.all([clearRateLimit(rl, `ip:${ip}`), clearRateLimit(rl, `id:${identity}`)]);
       const perms = [...DEV_SECTIONS];
       const token = issueToken({ uid: 'dev', email: 'developer', name: 'Developer', perms, owner: false });

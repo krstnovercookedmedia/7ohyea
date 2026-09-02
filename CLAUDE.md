@@ -2565,6 +2565,17 @@ hash matches no tab and hits the ordinary unknown-hash fallback.
   - An owner password on `/admin/dev` is refused with the **same message as a
     wrong one** — "that credential works, but not here" confirms to a prober
     that they have found a real password. Verified in a browser.
+  - 🔴 **The stored value is TRIMMED, and that is load-bearing.** Vercel's
+    environment-variable field keeps a trailing newline if you paste one, and
+    the UI does not show it — so an exact byte comparison made the *correct*
+    password answer "Incorrect password", with nothing anywhere to explain it.
+    Reported live 2026-09-02, reproduced by setting the value with a trailing
+    newline, and pinned by tests (including one that whitespace alone still
+    grants nothing, or an unset variable would become a way in).
+    ⚠️ **`ADMIN_PASSWORD` is deliberately NOT trimmed** — it doubles as the HMAC
+    signing key for every admin token, so changing what it resolves to would
+    invalidate live sessions. If the owner login ever fails the same way, that
+    is the reason, and it needs its own decision rather than a matching trim.
   - ⚠️ **Unset means nobody can reach the diagnostics**, including the owner.
     Correct closed default, but it must be set in Vercel and deployed before the
     check screens are usable — including for the Friday cutover, which needs

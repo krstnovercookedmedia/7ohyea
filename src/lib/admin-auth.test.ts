@@ -79,6 +79,29 @@ describe('issueToken / getSession', () => {
     delete process.env.DEVELOPER_PASSWORD;
   });
 
+  it('tolerates whitespace around the stored developer password', () => {
+    // 🔴 Reported live: the correct password came back "Incorrect password".
+    // Vercel's environment-variable field keeps a trailing newline if you paste
+    // one, and the UI does not show it — so an exact byte comparison fails on a
+    // value that looks right everywhere you can look at it.
+    for (const stored of ['dev-password\n', ' dev-password', 'dev-password  ', '\tdev-password\n']) {
+      process.env.DEVELOPER_PASSWORD = stored;
+      expect(getSession('dev-password')?.name, JSON.stringify(stored)).toBe('Developer');
+    }
+    delete process.env.DEVELOPER_PASSWORD;
+  });
+
+  it('does not turn whitespace alone into a valid developer password', () => {
+    // Trimming must not make a blank variable openable — that would be an
+    // unset var granting access, the exact inversion of the closed default.
+    for (const blank of [' ', '\n', '\t\t', '   \n ']) {
+      process.env.DEVELOPER_PASSWORD = blank;
+      expect(getSession(blank), JSON.stringify(blank)).toBeNull();
+      expect(getSession(''), JSON.stringify(blank)).toBeNull();
+    }
+    delete process.env.DEVELOPER_PASSWORD;
+  });
+
   it('is closed when DEVELOPER_PASSWORD is unset', () => {
     // A variable that grants something must default to granting nothing. The
     // empty string in particular: an unset var read as '' would otherwise make

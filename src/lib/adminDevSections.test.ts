@@ -191,8 +191,10 @@ describe('the developer login is its own credential', () => {
   it('compares it in constant time, like the owner password', () => {
     // A plain === leaks the password a character at a time to anyone who can
     // measure the response. It is a bearer credential on a public endpoint.
+    // Trimmed on both sides — a pasted Vercel value keeps its trailing newline
+    // and made the correct password fail with "Incorrect password".
     const route = read('app', 'api', 'admin', 'auth', 'route.ts');
-    expect(route).toMatch(/safeEqual\(password \?\? '', devPassword\)/);
+    expect(route).toMatch(/safeEqual\(\(password \?\? ''\)\.trim\(\), devPassword\)/);
   });
 
   it('issues only the developer sections, never a wildcard', () => {

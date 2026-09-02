@@ -60,7 +60,9 @@ export function issueToken(s: AdminSession, ttlMs = 7 * 24 * 60 * 60 * 1000): st
  * it does mean the check screens are unreachable until it is set and deployed.
  */
 function devSecret(): string | null {
-  const s = process.env.DEVELOPER_PASSWORD;
+  // Trimmed for the same reason as the auth route: a trailing newline from a
+  // pasted Vercel value is invisible and makes the correct password fail.
+  const s = (process.env.DEVELOPER_PASSWORD || '').trim();
   return s ? s : null;
 }
 
