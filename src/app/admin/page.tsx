@@ -823,6 +823,131 @@ function safeJson(v: unknown): string {
 // on purpose so an outage can't break checkout, which means email alerts are the
 // only signal — and email is a poor place to judge whether something is STILL
 // happening. This is the standing "is anything wrong" list.
+/**
+ * The developer's landing view.
+ *
+ * A developer session holds only these three sections, so without this they land
+ * on Shipping — a screen for answering one specific question ("are the carriers
+ * quoting?") rather than the one you actually arrive with, which is "is anything
+ * wrong right now?".
+ *
+ * It reads the SAME endpoint the Errors tab does and derives everything from
+ * that one response: no second source to disagree with it, and no live carrier
+ * calls on load. The carrier checks stay behind a click on the Shipping tab,
+ * because each one spends a real request against a real account.
+ */
+function DevOverview({ onNavigate }: { onNavigate: (t: Tab) => void }) {
+  const [rows, setRows] = useState<ErrorRow[]>([]);
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadedAt, setLoadedAt] = useState(0);
+
+  useEffect(() => {
+    aFetch('/api/admin/errors')
+      .then(r => r.json())
+      .then(d => {
+        // Reported rather than rendered as "all clear". An unreachable error log
+        // and an empty one look identical on screen and mean opposite things —
+        // the same "empty vs broken" rule the storefront follows.
+        if (d.error) setErr(d.error);
+        setRows(Array.isArray(d.errors) ? d.errors : []);
+        setLoadedAt(Date.now());
+      })
+      .catch(() => setErr('Could not load the error log.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const recent = rows.filter(r => loadedAt - new Date(r.last_seen).getTime() < DAY);
+  const occurrences = recent.reduce((n, r) => n + (r.count || 0), 0);
+
+  // Grouped by the first segment of the scope — `shipping.clickship.norates`
+  // counts as `shipping`. Which AREA is unhappy is the question you arrive with;
+  // the exact fingerprint is what the Errors tab is for.
+  const byArea = Object.entries(
+    recent.reduce<Record<string, number>>((acc, r) => {
+      const area = String(r.scope || '').split('.')[0] || 'other';
+      acc[area] = (acc[area] || 0) + (r.count || 0);
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+
+  const newest = recent[0];
+  const ago = (iso: string) => {
+    const mins = Math.max(0, Math.round((loadedAt - new Date(iso).getTime()) / 60000));
+    if (mins < 60) return `${mins}m ago`;
+    if (mins < 1440) return `${Math.round(mins / 60)}h ago`;
+    return `${Math.round(mins / 1440)}d ago`;
+  };
+
+  const card: React.CSSProperties = { padding: '18px 22px 20px' };
+  const h3: React.CSSProperties = { fontSize: 15, fontWeight: 700, margin: '0 0 10px' };
+
+  return (
+    <div>
+      <div style={{ marginBottom: 18 }}>
+        <h2 style={{ fontSize: 20, marginBottom: 6 }}>Developer</h2>
+        <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: 0 }}>
+          Carrier diagnostics and the error log. This account can&apos;t reach the shop
+          sections, and nothing here changes customer-facing data.
+        </p>
+      </div>
+
+      <div className="card" style={{ ...card, marginBottom: 14 }}>
+        <h3 style={h3}>Last 24 hours</h3>
+        {loading ? (
+          <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: 0 }}>Loading…</p>
+        ) : err ? (
+          <p style={{ fontSize: 14, color: 'var(--warn)', margin: 0 }}>{err}</p>
+        ) : recent.length === 0 ? (
+          <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: 0 }}>
+            Nothing in the error log. Most failure paths here are deliberately fail-open,
+            so this is the screen that would show them — quiet means quiet.
+          </p>
+        ) : (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 26px', alignItems: 'baseline', marginBottom: 12 }}>
+              <span style={{ fontSize: 28, fontWeight: 700, fontFamily: 'var(--mono)' }}>{recent.length}</span>
+              <span style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>
+                distinct {recent.length === 1 ? 'failure' : 'failures'}, {occurrences} occurrence{occurrences === 1 ? '' : 's'}
+                {newest && <> · newest {ago(newest.last_seen)}</>}
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {byArea.map(([area, n]) => (
+                <span key={area} style={{
+                  fontFamily: 'var(--mono)', fontSize: 12, padding: '4px 10px', borderRadius: 999,
+                  border: '1px solid var(--line)', background: 'var(--paper-2)', color: 'var(--ink-2)',
+                }}>
+                  {area} · {n}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        <div style={{ marginTop: 14 }}>
+          <button className="btn btn-sm btn-ghost" style={{ fontSize: 12.5 }} onClick={() => onNavigate('errors')}>
+            Open the error log →
+          </button>
+        </div>
+      </div>
+
+      <div className="card" style={card}>
+        <h3 style={h3}>Carrier checks</h3>
+        <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: '0 0 12px', maxWidth: '62ch' }}>
+          Each check sends a real rate request to a real account, so they run on demand
+          rather than on load. <strong>Run check</strong> covers Shippo; <strong>Check
+          ClickShip</strong> is the other half — the two are separate because one can be
+          quoting perfectly while the other is switched off.
+        </p>
+        <button className="btn btn-sm btn-primary" style={{ fontSize: 12.5 }} onClick={() => onNavigate('shipping')}>
+          Go to Shipping →
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ErrorLogCard() {
   const [rows, setRows] = useState<ErrorRow[]>([]);
   const [err, setErr] = useState('');
@@ -3545,20 +3670,15 @@ function SectionError({ tab }: { tab: string }) {
  * part of the owner's admin, which otherwise reads as something being broken.
  */
 function SectionDenied({ tab }: { tab: string }) {
-  const dev = tab === 'shipping' || tab === 'errors';
+  // ⚠️ Deliberately says nothing about WHY, and nothing about a developer role.
+  // The owner reaches this by typing /admin#shipping, and an explanation naming
+  // a second login is exactly the thing that must not appear on a screen they
+  // can open. A section they cannot use should read as one that isn't there.
   return (
     <div className="card" style={{ padding: 40, textAlign: 'center', border: '1px solid var(--line)' }}>
-      <h2 style={{ fontSize: 18, marginBottom: 8 }}>Not available on this account</h2>
+      <h2 style={{ fontSize: 18, marginBottom: 8 }}>Nothing here</h2>
       <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, maxWidth: 460, margin: '0 auto' }}>
-        {dev ? (
-          <>
-            <strong>{tab === 'shipping' ? 'Shipping' : 'Errors'}</strong> is a developer
-            section. It isn&apos;t part of the owner&apos;s admin and it can&apos;t be granted
-            to an account &mdash; sign in with the <strong>developer password</strong> to reach it.
-          </>
-        ) : (
-          <>Your account doesn&apos;t have access to <strong>{tab}</strong>. An owner can grant it under Users.</>
-        )}
+        This account has no <strong>{tab}</strong> section. Pick one from the sidebar.
       </p>
     </div>
   );
@@ -5010,9 +5130,9 @@ function LoyaltySection() {
 
 // ── Main Admin Page ────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping' | 'errors';
+type Tab = 'overview' | 'orders' | 'messages' | 'customers' | 'products' | 'blog' | 'emails' | 'campaigns' | 'promotions' | 'reviews' | 'reports' | 'subscribers' | 'loyalty' | 'users' | 'shipping' | 'errors' | 'devhome';
 
-const TABS: Tab[] = ['overview', 'orders', 'messages', 'customers', 'products', 'blog', 'emails', 'campaigns', 'promotions', 'reviews', 'reports', 'subscribers', 'loyalty', 'users', 'shipping', 'errors'];
+const TABS: Tab[] = ['overview', 'orders', 'messages', 'customers', 'products', 'blog', 'emails', 'campaigns', 'promotions', 'reviews', 'reports', 'subscribers', 'loyalty', 'users', 'devhome', 'shipping', 'errors'];
 
 /**
  * The tab named by the current URL hash, or null.
@@ -5958,24 +6078,25 @@ export default function AdminPage() {
             <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-4)', fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 4 }}>Admin panel</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {/* 🔴 Blank email is a REAL, supported way to sign in — it is how
-                both the owner and the developer get in — and nothing on this
-                screen used to say so. One box that looks required, three roles
-                behind it, and a placeholder showing an address: the only way to
-                learn that leaving it empty works was to be told. That was
-                survivable with one login and stopped being so at three. */}
+            {/* Blank email is a REAL, supported way to sign in, and nothing on
+                this screen used to say so: a box that looks required, with a
+                placeholder showing an address. The only way to learn that
+                leaving it empty works was to be told.
+                ⚠️ The wording stops at "owner" on purpose. The developer login
+                goes through this same box, and the owner must not learn from
+                this screen that a second role exists. */}
             <div>
               <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
                 <span>Email</span>
                 <span style={{ color: 'var(--ink-4)' }}>Staff only</span>
               </span>
-              <input type="email" value={email} onChange={e => { setEmail(e.target.value); setPwError(''); }} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="Leave blank for owner or developer"
+              <input type="email" value={email} onChange={e => { setEmail(e.target.value); setPwError(''); }} onKeyDown={e => e.key === 'Enter' && handleLogin()} placeholder="Leave blank for owner sign-in"
                 autoComplete="username"
                 style={{ width: '100%', padding: '12px 16px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
             </div>
             <div>
               <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>
-                {email.trim() ? 'Password' : 'Owner or developer password'}
+                {email.trim() ? 'Password' : 'Owner password'}
               </span>
               <div style={{ position: 'relative' }}>
                 <input
@@ -6046,10 +6167,19 @@ export default function AdminPage() {
       { id: 'blog',       label: 'Blog' },
     ] },
     { group: 'Settings', items: [
-      { id: 'shipping',   label: 'Shipping' },
-      { id: 'errors',     label: 'Errors' },
       { id: 'reports',    label: 'Reports' },
       { id: 'users',      label: 'Users' },
+    ] },
+    // Every item here is a developer section, so an empty-group drop removes the
+    // whole heading for the owner and for staff — they never see it at all.
+    //
+    // Named for what it contains rather than for the role: the sidebar already
+    // carries "Developer" under the logo, and a group heading repeating it read
+    // as a rendering fault.
+    { group: 'Diagnostics', items: [
+      { id: 'devhome',    label: 'Overview' },
+      { id: 'shipping',   label: 'Shipping' },
+      { id: 'errors',     label: 'Errors' },
     ] },
   ];
 
@@ -6164,6 +6294,7 @@ export default function AdminPage() {
             {tab === 'promotions' && <PromotionsSection />}
             {tab === 'reviews'    && <ReviewsSection />}
             {tab === 'blog'       && <BlogSection />}
+            {tab === 'devhome'    && <DevOverview onNavigate={setTab} />}
             {tab === 'shipping'   && <ShippingSection />}
             {tab === 'errors'     && <ErrorLogCard />}
             {tab === 'emails'     && <EmailsSection />}

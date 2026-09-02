@@ -49,6 +49,18 @@ describe('the panel uses the shared rule rather than its own copy', () => {
     expect(CODE).not.toMatch(/owner \|\| perms\.includes/);
   });
 
+  it('never names the developer role anywhere an owner can read it', () => {
+    // 🔴 Owner's instruction: the owner must not learn from the panel that a
+    // second login exists. The login screen, the denied-section page and the
+    // Users tab are all reachable by them, so none of that copy may mention it.
+    // The only permitted appearance is the sidebar label on the developer's OWN
+    // session, which comes from the server as the session name.
+    const login = CODE.slice(CODE.indexOf('if (!authed)'), CODE.indexOf('const NAV'));
+    expect(login).not.toMatch(/developer/i);
+    const denied = CODE.slice(CODE.indexOf('function SectionDenied'), CODE.indexOf('function SectionDenied') + 900);
+    expect(denied).not.toMatch(/developer/i);
+  });
+
   it('gates the rendered section, not only the sidebar', () => {
     // The sidebar is not the only way in: /admin#shipping sets the tab directly
     // from the hash, so hiding the nav entry alone would still render it.
@@ -61,6 +73,31 @@ describe('the panel uses the shared rule rather than its own copy', () => {
     // they could see everything. With that no longer true, an owner on
     // /admin#shipping would sit on a dead tab.
     expect(CODE).not.toMatch(/if \(!authed \|\| owner\) return;/);
+  });
+
+  it('gives the developer a landing view of its own', () => {
+    // Without it they land on Shipping, which answers "are the carriers
+    // quoting?" rather than "is anything wrong?", which is the question you
+    // actually arrive with. It cannot reuse `overview` — that belongs to the
+    // owner, and the developer must not hold it.
+    expect(DEV_SECTIONS).toContain('devhome');
+    expect(ALL_SECTIONS).not.toContain('devhome');
+    expect(CODE).toMatch(/tab === 'devhome'\s+&& <DevOverview/);
+  });
+
+  it('puts every developer item in one group, so the group vanishes for others', () => {
+    // An empty-group drop is what removes the heading entirely for the owner. A
+    // developer item left in Settings would leave the group visible with the
+    // item missing, which says less but still says something.
+    const nav = CODE.slice(CODE.indexOf('const NAV'), CODE.indexOf('const NAV') + 1800);
+    const devGroup = nav.slice(nav.indexOf("group: 'Diagnostics'"));
+    for (const s of DEV_SECTIONS) {
+      expect(devGroup, `${s} should be in the Developer group`).toContain(`id: '${s}'`);
+    }
+    const settings = nav.slice(nav.indexOf("group: 'Settings'"), nav.indexOf("group: 'Diagnostics'"));
+    for (const s of DEV_SECTIONS) {
+      expect(settings, `${s} should not remain in Settings`).not.toContain(`id: '${s}'`);
+    }
   });
 
   it('offers neither section in the Users grant list', () => {

@@ -36,8 +36,14 @@ export const ALL_SECTIONS = [
  * They are not grantable either — see GRANTABLE_SECTIONS. The single way in is
  * the separate `DEVELOPER_PASSWORD` login, which yields a session holding
  * exactly this list and nothing else.
+ *
+ * ⚠️ **Nothing an owner or staff member can reach may mention that this role
+ * exists** (owner's instruction, 2026-09-02). No login hint, no "ask the
+ * developer" empty state, no tickbox. `devhome` is the developer's own landing
+ * view, which is why it lives here rather than reusing `overview` — that one
+ * belongs to the owner and the developer must not hold it.
  */
-export const DEV_SECTIONS = ['shipping', 'errors'];
+export const DEV_SECTIONS = ['devhome', 'shipping', 'errors'];
 
 /**
  * What the Users tab may tick on for a staff account.

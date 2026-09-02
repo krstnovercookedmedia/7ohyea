@@ -2539,6 +2539,21 @@ admin. **`DEV_SECTIONS = ['shipping', 'errors']`.**
   drifting gives either a tab that 401s on every request (reads as a broken
   admin) or a route that allows what the panel hides (a permission that only
   looks enforced).
+- 🔴 **The owner must not learn from the panel that this role exists** (owner's
+  instruction, 2026-09-02). No login hint, no "ask the developer" empty state,
+  no tickbox. Three specific places: the login screen says "owner" and stops
+  there, `SectionDenied` reads "Nothing here" without explaining why, and the
+  nav group is called **Diagnostics** rather than Developer. Every item in that
+  group is dev-only, so the empty-group drop removes the heading entirely for
+  everyone else. Pinned by a test that greps the login and denied-section markup
+  for the word.
+- **`devhome` is the developer's own landing view** (`DevOverview`). Without it
+  they land on Shipping, which answers "are the carriers quoting?" rather than
+  "is anything wrong?", which is the question you actually arrive with. It reads
+  the same `/api/admin/errors` the Errors tab does and groups the last 24 hours
+  by scope prefix; the carrier checks stay one click away because each spends a
+  real request against a real account. It cannot reuse `overview` — that belongs
+  to the owner and the developer must not hold it.
 - 🔴 **They are NOT grantable, and there is no tickbox for them.** The only way
   to hold them is a **separate login**: `DEVELOPER_PASSWORD` (Vercel env),
   entered in the ordinary admin password box with the email field left blank.
@@ -2575,9 +2590,11 @@ admin. **`DEV_SECTIONS = ['shipping', 'errors']`.**
   assumption the owner could see everything, which would now park them on a dead
   tab. Its fallback tries the everyday tabs and then *any* permitted tab, since
   a developer account holds only these two and matches nothing in that list.
-- Nav budget: this **removes** two items from the owner's sidebar (15 → 13) and
-  gives a developer account two. Nobody sees 16, so the exhausted-budget note
-  below is unaffected.
+- Nav budget: this **removes** two items from the owner's sidebar (15 → 14, one
+  group lighter) and gives a developer account three. Verified in a browser:
+  owner sees Today/Shop/Marketing/Settings and 14 items; the developer sees
+  Diagnostics → Overview · Shipping · Errors. Nobody sees 16, so the
+  exhausted-budget note below is unaffected.
 - Guarded by `src/lib/adminDevSections.test.ts` and the owner cases in
   `admin-auth.test.ts`.
 
