@@ -559,9 +559,15 @@ what the programme owed. Both halves now live in one tab.
   quoting live rates and read as a contradiction. Now `ups (1 of 5 active)`, with
   active carriers sorted first (they're outnumbered 9:1). Don't "simplify" this
   back to one row per account.
-- ✅ **UPS IS LIVE AT CHECKOUT, AND ITS LABEL PURCHASE IS PROVEN** (owner
-  confirmed 2026-09-02, having bought one from `/admin` before letting a
-  customer near it). Owner's decision 2026-09-01 after Kyle asked for UPS
+- 🔴 **UPS IS LIVE AT CHECKOUT AND ITS LABEL PURCHASE IS NOT PROVEN.** This
+  file said "PROVEN" on 2026-09-02, recorded on the owner's word that a batch of
+  four items was "all clear". It was not: hours later **every** ClickShip
+  booking was refusing, UPS and Purolator alike, with
+  `data: {"customs_invoice":"required"}` on a domestic shipment. Corrected the
+  same day. 🔑 The lesson is about the record, not the API: a blanket "all clear"
+  covering several items is not evidence for any one of them, and writing ✅
+  against a specific claim on that basis put a false statement in the file
+  going into launch week. Owner's decision 2026-09-01 after Kyle asked for UPS
   Standard; **recorded as a decision, not a defect** — do not remove it as a bug.
   🔑 **It comes from ClickShip, NOT Shippo** — `CLICKSHIP_CARRIERS=Purolator,UPS`
   while `SHIPPO_CARRIERS=Canada Post`. That distinction is the whole point of
@@ -905,9 +911,34 @@ the detail line under each row carries whatever identifies the card.
   both directions: a working *booking* says nothing about quoting either. The
   general rule is just that every Freightcom endpoint validates its own field
   set, and the only reliable way to learn one is to read `error_log`.
-- ✅ **PROVEN END TO END 2026-08-31.** A real Purolator Ground label was booked
-  and printed: PIN `520726276105`, `REF: ORD-MTH1AXLP`, Nanaimo → Niagara Falls.
-  Quote, book, label PDF and tracking all work.
+- 🔴 **BOOKING IS BROKEN FOR EVERY CARRIER as of 2026-09-02**, and it worked on
+  08-31, so something changed. Freightcom refuses with
+  `{"message":"bad or missing data","data":{"customs_invoice":"required"}}` on
+  `purolatorcourier.ground`, Nanaimo BC → a Canadian address. A **customs
+  invoice on a domestic parcel** — the same shape as the `email_addresses`
+  rejection that cited "international shipments" on an intra-BC shipment, so
+  again: take the validation at face value and ignore the reason it gives.
+  - **Nothing in this repo has ever sent a `customs_invoice`**, and it is not in
+    the notes taken from the spec, so its shape is unknown here. Guessing a
+    nested shape blind produces another 400 naming a different field, one
+    deploy per attempt.
+  - ⚠️ **What is NOT the cause**: rating is healthy (23 rates, Purolator + UPS
+    at checkout) and `CLICKSHIP_PAYMENT_METHOD_ID` is set. Worth stating because
+    "every booking fails, every rate works" looks exactly like a bad payment
+    method id, and that was the first hypothesis.
+  - **Worth ruling out before writing code**: whether `SHIP_FROM_COUNTRY`
+    resolves to exactly `CA`. A country Freightcom does not recognise would make
+    the shipment international, which is precisely what it is complaining
+    about — and rating is lenient about the origin where booking is not, which
+    is this integration's recurring split. The Run check prints the resolved
+    origin.
+  - **Fulfilment meanwhile: use Canada Post via Shippo**, which is proven end to
+    end (see below), or buy the label in Freightcom's own portal and use
+    "Enter tracking by hand".
+- ✅ **Purolator was PROVEN END TO END 2026-08-31.** A real Purolator Ground
+  label was booked and printed: PIN `520726276105`, `REF: ORD-MTH1AXLP`,
+  Nanaimo → Niagara Falls. Quote, book, label PDF and tracking all worked —
+  which is what makes the current failure a regression rather than a gap.
   - **The label does NOT appear in the ClickShip dashboard.** We book through the
     *Freightcom Customer API*, and ClickShip is a front-end on Freightcom — so
     look in Freightcom's portal, not ClickShip's. Unconfirmed but it matches the
