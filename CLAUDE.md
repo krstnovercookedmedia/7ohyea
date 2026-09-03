@@ -348,12 +348,17 @@ list when you add a loyalty surface.**
 - `loyalty_signup_bonus` = 10 ($5) · `loyalty_referral_points` = 20 ($10) · `loyalty_review_points` = **1** ($0.50, was 5)
 - ⚠️ **Bonuses are stored as point counts, so any `redeem_rate` change silently
   revalues all of them.** At $0.10 a point these had to become 50 / 100 / 1 to
-  hold the same dollars; back at $0.50 they are 10 / 20 / 1 again. The migration
-  email in `LAUNCH.md` promises new accounts "$5 off" in as many words, so the
-  signup bonus in particular is load-bearing copy.
+  hold the same dollars; back at $0.50 they are 10 / 20 / 1 again.
   **Whenever `redeem_rate` moves, restate every point-denominated bonus in the
   same edit** — the migration now raises if `redeem_rate` isn't 0.5, as a prompt
   to do exactly that.
+  ⚠️ **The migration email no longer quotes a dollar figure** — every loyalty
+  promise was cut from the `LAUNCH.md` draft on 2026-09-03 (owner's call, since
+  `loyalty_enabled` is 0 and the email would have promised a credit that never
+  arrives). This note used to say the "$5 off" copy made the signup bonus
+  load-bearing; it doesn't any more. **But if loyalty is switched back on and
+  that copy returns, the coupling returns with it**, so restate the draft in the
+  same edit as any rate change rather than assuming prose is safe.
 - 🔴 **The migration seeds were stale and would have been dangerous on a replay.**
   `2026_07_loyalty_points_v2.sql` inserts with `on conflict do nothing`, so its
   values only ever applied on first run; everything since was changed through

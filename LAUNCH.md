@@ -33,9 +33,16 @@ Supabase Auth accounts.** Three reasons, and the second is the expensive one:
 2. **The loyalty signup bonus fires on registration** (`/api/welcome`, 10 points
    = $5). Pre-creating accounts either awards it to people who never signed up,
    or denies it to them when they do — and the ledger's idempotency index means
-   the wrong outcome is not simply re-runnable.
-3. Letting them register themselves means the $5 signup bonus becomes the
-   *incentive* to come back, which is the migration email's whole hook.
+   the wrong outcome is not simply re-runnable. Inert while
+   `loyalty_enabled` is 0, but this reason returns the moment it is switched
+   back on, and a pre-created account cannot be un-created cleanly.
+3. Registering themselves is the only way we learn the address is still live and
+   still wanted. A ghost account proves nothing about either.
+   ⚠️ This point used to read "the $5 signup bonus becomes the *incentive* to
+   come back, which is the migration email's whole hook". That stopped being
+   true on 2026-09-03, when every loyalty promise was cut from the draft in §4 —
+   the email now stands on the account's own features. Restore the original
+   reasoning only alongside the copy.
 
 ### CASL (this is a Canadian business emailing Canadians)
 
@@ -190,57 +197,70 @@ announcement, not during it.
 **Still send to yourself first, then a handful, before the full list** — that
 advice was never about the timeout.
 
-### 🔴 Before sending: the loyalty promises in this draft are currently FALSE
+### ✅ The loyalty promises are CUT from this draft (owner's decision, 2026-09-03)
 
-`loyalty_enabled` has been **0 since 2026-08-28**, and every award path returns
-early on it — `/api/welcome` gates the signup bonus behind `cfg.enabled`, so a
-new account created today gets **no points at all**. This email's central hook is
-"$5 to get you started". Sending it as written promises every past customer a
-credit that silently never arrives, in the same message that asks them to trust a
-rebuilt store.
+`loyalty_enabled` has been **0 since 2026-08-28** and every award path returns
+early on it — `/api/welcome` gates the signup bonus behind `cfg.enabled`, so an
+account created today earns **no points at all**. The draft's original hook was
+"$5 to get you started". Sending that would have promised every past customer a
+credit that silently never arrives, in the same message asking them to trust a
+rebuilt store. The owner's call was to cut the points rather than switch the
+programme on for the campaign.
 
-Two ways out, and it is a business decision, not a code one:
+🔴 **Three separate promises had to go, not one.** Cutting only the "$5" line
+leaves the same false claim in weaker words, which is the failure mode worth
+naming here:
+1. the subject line's `— and $5 to get you started`;
+2. "a rewards program that actually pays you back" in the opening paragraph;
+3. the bullet "Earn a point for every $50 you spend — each point is 50¢ off".
+**If loyalty is ever switched back on, all three come back together**, and the
+earn line must be restated from the live config rather than from this file.
 
-1. **Switch loyalty on before the campaign** — one row:
-   `update site_content set value = '1' where key = 'loyalty_enabled';`
-   Then register a throwaway account and confirm 10 points actually land before
-   mailing anybody.
-2. **Cut the points from the email** and lead with something else. The signup
-   incentive is the reason the migration email works, so this is the weaker
-   option — but a false promise is worse than a weak one.
+⚠️ **That earn line was also wrong on its own numbers** before it was cut: it
+read "a point for every $10 you spend", while `loyalty_earn_rate` is **0.02**,
+i.e. one point per **$50** — five times less generous than advertised. Worth
+remembering as the reason not to hand-write these figures: the admin can change
+them, and prose quoting a rate goes stale silently.
 
-⚠️ **The earn line below was also simply wrong**: it said "a point for every $10
-you spend". `loyalty_earn_rate` is **0.02**, which is one point per **$50** —
-five times less generous than advertised. Corrected in the draft. Restate it
-against the live config if the rates ever move, since the copy quotes numbers the
-admin can change.
+**What replaces the incentive.** Nothing free — there is **no free shipping at
+any order value** (owner's instruction 2026-08-29, and `FREE_SHIPPING_MIN` is
+deleted rather than zeroed), so that is not available as a substitute either.
+The ask now stands on real account benefits, every one of which is a built and
+working feature: order history and tracking, saved addresses, and saved products
+that follow you between devices. A weaker hook than $5, which the owner accepted
+— **a false promise is worse than a weak one.**
+⏭️ If a real incentive is wanted for this send, the honest form is a **discount
+code** created in `/admin` → Promotions (it supports a start date, an expiry, a
+`min_order` and a usage cap) and quoted in the body. That is a pricing decision
+nobody has made, so it is not in the draft.
 
 ### Draft — subject lines
 
-- `7OHYEA has a new home — and $5 to get you started`
-- `We rebuilt 7ohyea.ca. Here's what changed.`
+- `We rebuilt 7ohyea.ca — here's what changed`
+- `7OHYEA has a new home`
 
 ### Draft — body
 
 > **We've rebuilt 7OHYEA from the ground up.**
 >
 > Same products, same batch testing, same people — on a faster site with live
-> shipping rates, order tracking, and a rewards program that actually pays you
-> back.
+> carrier rates, order tracking, and a checkout that tells you the real cost
+> before you pay.
 >
 > **One thing we need you to do:** create your account again. We couldn't bring
 > passwords across from the old site — they're stored one-way and can't be moved,
 > which is exactly what you'd want from anyone holding your password.
 >
-> It takes about a minute, and **we've credited new accounts with 10 points ($5
-> off)** to make up for the trouble.
+> It takes about a minute, and it's worth doing: your orders, your addresses and
+> anything you've saved all live in your account, so reordering is a couple of
+> taps.
 >
 > [Create your account →]
 >
 > **What's new**
-> - Live Canada Post rates at checkout, so you're not paying a flat guess
-> - Earn a point for every $50 you spend — each point is 50¢ off
-> - Order tracking, and email confirmation on every order
+> - Live rates from Canada Post, Purolator and UPS at checkout — no flat guess
+> - Order tracking, and an email confirmation on every order
+> - Save products to your account and find them on any device
 > - Interac e-Transfer, card, and crypto at checkout
 >
 > Questions, or an old order you need looked up? Just reply to this email.
@@ -249,6 +269,14 @@ admin can change.
 
 Keep the body free of an unsubscribe line — the sender appends one, and the
 footer now carries the mailing address (§1) on every email.
+
+⚠️ **Every claim in that body is checkable, and two were corrected in this
+pass.** "Live Canada Post rates" became all three carriers, because Purolator
+and UPS now quote and have each had a label bought. "A rewards program that
+actually pays you back" is gone with the rest of the loyalty copy. Before
+sending, re-read the four bullets against the live site the way
+`shippingCopy.test.ts` reads the storefront — this file is prose and no test
+guards it.
 
 ---
 
