@@ -118,28 +118,61 @@ Connect these to the Claude account before working:
   `team_nfUQ2WqjGpL7g7xhF5AIX062` under the previous owner. That value is dead,
   not a fallback — anywhere it still appears is a leftover to fix.
 
-⏭️ **PLANNED: move sending to `7ohyea.ca` at the Friday cutover.** `.ca` cannot
-host the `send.` subdomain MX today only because **Wix serves its DNS** — and the
-cutover moves its nameservers off Wix, which removes that constraint. At that
-point add the same Resend records on `7ohyea.ca`, verify, set
-`RESEND_FROM_EMAIL` to `orders@7ohyea.ca`, redeploy, and `emberpeaks.ca` goes
-back to being purely a Wix site with no email role. Doing this on `7ohyea.com`
-in the meantime was considered and rejected as an hour of throwaway work, since
-`.ca` becomes available within days and is the domain the customer actually
-bought from.
+## Transactional sending domain: `7ohyea.com` (owner's decision, 2026-09-03)
 
-**Transactional email sends from `emberpeaks.ca`** (owner's decision,
-2026-08-31, and an interim arrangement — see above). Registered at Namesilo, expiring 2027-06-23, and its nameservers
-were moved off Wix to Namesilo's own (`ns*.dnsowl.com`) so the `send.` subdomain
-MX + DKIM Resend needs can exist. `RESEND_FROM_EMAIL` is
-`7OHYEA <orders@emberpeaks.ca>` — the display name is the store brand a customer
-recognises, the domain is the legal entity they already see on their card
-statement and, since 2026-08-31, as the sender on the shipping label. Three
-surfaces now agree.
-- **Chosen over `7ohyea.com`** because that domain's zone is also served by Wix
-  (`ns12/ns13.wixdns.net`) and switching it breaks the `.com` → `.ca` redirect.
-  `7ohyea.com` remains the better long-term From domain for brand recognition;
-  switching later is one env var and a redeploy.
+🔴 **`RESEND_FROM_EMAIL` = `7OHYEA <orders@7ohyea.com>`.** This supersedes both
+`emberpeaks.ca` (which the owner has removed from Resend) and the plan to move
+sending to `7ohyea.ca` at the cutover. It is a **permanent** answer, not an
+interim one, so nothing about email depends on the `.ca` cutover any more —
+which is the main reason it is the right call two days out.
+
+**Why `.com` works today when `.ca` does not.** `7ohyea.com` is registered at
+**Namecheap** and the owner controls it, so its nameservers can be moved to
+Namecheap BasicDNS **unilaterally, right now** — no Wix involvement and no
+waiting for propagation on the storefront domain. `7ohyea.ca` is the opposite:
+Wix serves its zone (`ns12/ns13.wixdns.net`) and Wix cannot create the `send.`
+subdomain MX Resend requires, so `.ca` email is gated on the cutover itself.
+⚠️ Registrar and DNS host are different layers, and this domain is the example:
+Namecheap holds the registration while **Wix serves the zone**. Wix labelling it
+"managed by third party, connected by DNS" means only that Wix did not register
+it — it says nothing about who answers queries. An earlier note here assumed
+Namecheap's DNS from that label and was wrong.
+
+🔴 **Moving `.com`'s nameservers kills the Wix-managed `.com` → `.ca` redirect,
+and the replacement must go in the SAME pass.** `7ohyea.com` currently forwards
+to `.ca` through Wix. Point its nameservers at Namecheap and add only the Resend
+records, and the domain resolves to **nothing**: no redirect, no site, and the
+`.com`'s indexed pages plus anyone typing it are simply lost. This is the
+`emberpeaks.ca` mistake in a new place — see the browser lesson below.
+**The fix is to point `.com` at Vercel in the same sitting**, after which
+`HOST_REDIRECTS` in `src/lib/redirects.ts` performs the redirect itself, and does
+it *better* than Wix did: `:path*` on both sides means `7ohyea.com/product/lime-30`
+reaches the product, where a Wix domain-forward typically dumps everything on the
+homepage and Google reads that as a soft 404.
+✅ No conflict between the two jobs: the Vercel records sit on the apex and
+`www`, the Resend records on `send.` and `resend._domainkey`. Different names,
+one domain serving both — the same shape as the Wix POINTING fix below.
+
+**Trade-off accepted:** `emberpeaks.ca` matched the card statement and the
+shipping label ("Ember Peaks Inc." on both). `7ohyea.com` matches the **brand in
+the inbox** instead, which is the surface a customer actually judges an order
+confirmation by, and the display name is `7OHYEA` either way. `replyTo` already
+carries `SITE.contactEmail`, so replies reach the Gmail inbox regardless of the
+From line.
+⚠️ **Nothing receives mail at `@7ohyea.com`.** Resend needs an MX only on the
+`send.` subdomain (for bounce feedback), not on the apex, so a message sent *to*
+`orders@7ohyea.com` bounces. Reply-To covers the common case; if the address is
+ever typed by hand, Namecheap's free email forwarding (`orders@` →
+`7ohyea@gmail.com`) closes it. Worth doing eventually, not before launch.
+
+### History: `emberpeaks.ca` (the previous sending domain)
+Kept because the failure mode below is easy to recreate on any domain, including
+`7ohyea.com` tonight. Registered at Namesilo, expiring 2027-06-23; its
+nameservers were moved off Wix to Namesilo's own (`ns*.dnsowl.com`) so the
+`send.` subdomain MX + DKIM could exist. It was chosen over `7ohyea.com` on
+2026-08-31 on the grounds that switching `.com` would break the `.com` → `.ca`
+redirect — true, and now handled in code by `HOST_REDIRECTS` rather than by Wix,
+which is what makes the `.com` switch safe where it previously wasn't.
   ✅ **RESOLVED 2026-09-02** (owner's word — the sandbox cannot load the site).
   The Wix site is back up and the Resend records still verify, so one domain is
   serving both. Keep the history below: the failure mode is easy to recreate,
@@ -3215,17 +3248,29 @@ Supabase project settings, not the owner's.
    success while leaving no row and no trace. Wants a `reportError` like every
    other fail-open path here.
 
-- ✅ **EMAIL IS LIVE (2026-08-31).** This was the biggest open item on this file
-  since 2026-08-08 and it is closed. `emberpeaks.ca` is verified in Resend and
-  `RESEND_FROM_EMAIL` is `7OHYEA <orders@emberpeaks.ca>`. Proven by a real
-  contact-form submission arriving in the inbox — not spam — which exercises the
-  whole chain: the API key, the From line, `ADMIN_EMAIL`, DKIM and SPF.
-  So order confirmations, payment-received notices, shipped emails with tracking,
-  form alerts, the subscriber digest and admin campaigns all work now.
-  🔴 **Customer password reset is STILL broken**, and it is a different pipeline:
-  Supabase sends it, not us. Custom SMTP in Supabase → Authentication → SMTP
-  Settings (host `smtp.resend.com`, port 465, username the literal word
-  `resend`, password a Resend API key, sender `orders@emberpeaks.ca`) plus the
+- 🔴 **EMAIL IS DOWN AGAIN AS OF 2026-09-02, and it is the launch blocker.**
+  The owner removed `emberpeaks.ca` from Resend while attempting the Supabase
+  SMTP setup, so there is **no verified sending domain**. `error_log` shows
+  `email.rejected` **403 "The emberpeaks.ca domain is not verified"**, 14
+  occurrences, including a payment-received notice for a real order
+  (`ORD-MTK7KTKJ`) that the customer never got. It fails silently by design —
+  `sendEmail` returns `false` rather than throwing, so a Resend outage cannot
+  500 a checkout — which is exactly why nobody notices.
+  **The fix is `7ohyea.com`** (owner's decision 2026-09-03; see the sending-domain
+  section near the top of this file for why `.com` and not `.ca` or
+  `emberpeaks.ca`). Until that domain verifies, every customer-facing email is
+  dead: order confirmations, payment-received notices, shipped mail with
+  tracking, form alerts, the subscriber digest and admin campaigns.
+  ⚠️ **Do not read the 2026-08-31 proof below as current state.** It was true
+  when written and the whole chain — API key, From line, `ADMIN_EMAIL`, DKIM,
+  SPF — was exercised by a real contact-form submission landing in the inbox,
+  not in spam. What broke is only the domain verification, so once `.com`
+  verifies the rest of the chain is known-good rather than untested.
+  🔴 **Customer password reset is a different pipeline and is ALSO broken**:
+  Supabase sends it, not us, so verifying a Resend domain does not fix it.
+  Custom SMTP in Supabase → Authentication → SMTP Settings (host
+  `smtp.resend.com`, port 465, username the literal word `resend`, password a
+  Resend API key, sender `orders@7ohyea.com` once verified) plus the
   redirect allowlist under URL Configuration, or the link in the mail lands
   nowhere. Attempted 2026-08-31 and blocked on Supabase's own dashboard refusing
   to save.

@@ -183,17 +183,38 @@ can lapse with the plan.
 site's domain, so Resend can be verified elsewhere and mail starts working with
 `.ca` untouched.
 
-🔴 **Not `7ohyea.com` — the owner does not hold it** (checked 2026-08-27: Wix
-lists it as "managed by third party", and it is absent from the owner's Namesilo
-account). And **not `7ohyeah.ca` / `7ohyeah.com`**, which the owner does hold:
-they carry a trailing **h**, and sending order confirmations from a domain one
-letter off the real one is indistinguishable from a phishing attempt, to
-customers and to spam filters alike.
+✅ **USE `7ohyea.com`** (owner's decision 2026-09-03). She holds it at
+**Namecheap**, so its nameservers can be moved to Namecheap BasicDNS
+unilaterally — no Wix involvement and no waiting on the `.ca` cutover, which is
+the whole point. Same brand, so a customer recognises the sender.
 
-The one credible alternative the owner controls is **`emberpeaks.ca`** — already
-the name on customers' card statements, so it is recognisable rather than
-suspicious. Its nameservers currently point at Wix, so they would have to move to
-Namesilo first. Otherwise, do `.ca` properly and skip the interim step.
+⚠️ **An earlier version of this section said "not `7ohyea.com` — the owner does
+not hold it", and that was wrong.** It was inferred on 2026-08-27 from Wix
+listing the domain as "managed by third party" and from its absence in the
+owner's *Namesilo* account. Both observations were accurate; the conclusion was
+not, because nobody had looked in **Namecheap**. Corrected 2026-08-31 against
+the account itself. 🔑 The lesson: "it is not in this account" is not "it is not
+theirs", and a registrar you have not checked is not a registrar you have ruled
+out.
+
+🔴 **Moving `.com`'s nameservers breaks the Wix-managed `.com` → `.ca` redirect,
+so point `.com` at Vercel in the same sitting.** `HOST_REDIRECTS` in
+`src/lib/redirects.ts` then serves that redirect from the app, preserving the
+path (`:path*`) where a Wix domain-forward dumps everything on the homepage. Add
+only the Resend records and the domain resolves to nothing at all. The Vercel
+records live on the apex and `www`, Resend's on `send.` and
+`resend._domainkey` — different names, no conflict.
+
+**Not `7ohyeah.ca` / `7ohyeah.com`**, which the owner also holds: they carry a
+trailing **h**, and sending order confirmations from a domain one letter off the
+real one is indistinguishable from a phishing attempt, to customers and to spam
+filters alike.
+
+`emberpeaks.ca` was the sending domain from 2026-08-31 to 2026-09-02 — already
+the name on customers' card statements, so recognisable rather than suspicious.
+It was removed from Resend during the Supabase SMTP attempt and superseded by
+`.com`. Its nameservers are at Namesilo (`ns*.dnsowl.com`), so it remains a
+working fallback if `.com` ever has to be given up.
 
 **Move the nameservers off Wix.** Two ways, and the choice is the
 owner's, not a technical one:
