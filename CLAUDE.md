@@ -996,6 +996,16 @@ the detail line under each row carries whatever identifies the card.
     what the carrier receives and the warning quotes what is configured, so the
     fix works without hiding the misconfiguration. Pinned by
     `shipping.test.ts`, including that the origin reaches `/rate` as `CA`.
+    ✅ **`SHIP_FROM_COUNTRY` was corrected to `CA` in Vercel 2026-09-03**
+    (owner's word), so the raw value and the normalised one now agree and
+    neither check should warn about it. If that warning ever reappears, the
+    variable was edited or a fresh environment was created without it — read the
+    check's "Ship from" line, which prints what the carrier actually receives.
+    ⚠️ **`normalizeCountry()` stays regardless.** It is what made the labels
+    buyable before the variable was fixed, and it is the guard against the next
+    person typing a country name into that box. Do not remove it as now-dead
+    code: the correct value in Vercel today is a fact about one deployment, not
+    a property of the system.
   - **The workaround while it was broken, kept for the next outage rather than
     because it is needed now:** ship Canada Post via Shippo, which was unaffected
     (Shippo tolerates the long country name), or buy the label in Freightcom's
@@ -2775,6 +2785,20 @@ hash matches no tab and hits the ordinary unknown-hash fallback.
     signing key for every admin token, so changing what it resolves to would
     invalidate live sessions. If the owner login ever fails the same way, that
     is the reason, and it needs its own decision rather than a matching trim.
+    ✅ **`ADMIN_PASSWORD` was ROTATED 2026-09-03** (owner's word). The previous
+    value appeared in two screenshots pasted into chat on 2026-09-02, so it had
+    to go before the store was public. What rotating it does and does not break,
+    since it is the HMAC key and not just a password:
+    - **Invalidates every live admin session** and any outstanding admin
+      password-reset link (`createResetToken` signs with the same key). Everyone
+      signs in again. A staff member reporting "I got logged out" on 09-03 is
+      this, not a fault.
+    - **Does NOT touch staff logins themselves.** `admin_users` passwords are
+      scrypt-hashed with their own per-row salt (`hashPassword`), completely
+      independent of this variable — so rotating cannot lock a staff member out
+      permanently, only end their current session.
+    - **Does NOT affect `DEVELOPER_PASSWORD`**, which is a separate credential
+      checked after this one.
   - ⚠️ **Unset means nobody can reach the diagnostics**, including the owner.
     Correct closed default, but it must be set in Vercel and deployed before the
     check screens are usable — including for the Friday cutover, which needs
