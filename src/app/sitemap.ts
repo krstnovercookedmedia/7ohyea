@@ -24,6 +24,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/about`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: now },
     { url: `${BASE}/learn`, priority: 0.8, changeFrequency: 'monthly' as const, lastModified: now },
     { url: `${BASE}/blog`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: now },
+    // /legality exists purely to own the "is this legal?" doubt — the
+    // first-timer's biggest hesitation and a real search intent — and /reviews
+    // is the only page collecting the 53 imported reviews in one place. Both
+    // set their own canonical and both were simply missing from this list, so
+    // the only route to either was a footer link. Reached by crawling
+    // eventually; listed here, on the first pass.
+    { url: `${BASE}/legality`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: now },
+    { url: `${BASE}/reviews`, priority: 0.6, changeFrequency: 'weekly' as const, lastModified: now },
     { url: `${BASE}/contact`, priority: 0.6, changeFrequency: 'yearly' as const, lastModified: now },
     { url: `${BASE}/shipping`, priority: 0.5, changeFrequency: 'monthly' as const, lastModified: now },
     { url: `${BASE}/terms`, priority: 0.4, changeFrequency: 'yearly' as const, lastModified: now },

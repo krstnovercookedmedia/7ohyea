@@ -12,7 +12,6 @@
  */
 import { useState, useEffect } from 'react';
 import { aFetch } from '@/lib/adminClient';
-import CopyField from '@/components/CopyField';
 // Type-only: shipping.ts pulls in server-side reporting and the whole carrier
 // integration, and an `import type` is erased at compile time. It was a
 // hand-copied interface once and drifted within a single change.

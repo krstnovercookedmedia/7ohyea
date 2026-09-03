@@ -324,7 +324,16 @@ describe('exact blog post mappings', () => {
 describe('host consolidation', () => {
   it('folds both .com hosts into the canonical domain', () => {
     expect(HOST_REDIRECTS.map(r => r.has[0].value).sort())
-      .toEqual(['7ohyea.com', 'www.7ohyea.com']);
+      .toEqual(['7ohyea.com', 'www.7ohyea.ca', 'www.7ohyea.com']);
+  });
+
+  it('folds the www of the canonical domain, where every ranking URL lives', () => {
+    // Asserted separately and by name because it is the entry with real traffic
+    // behind it: all 132 rows of the Search Console exports are on
+    // `www.7ohyea.ca`, the homepage alone carrying 4,857 clicks. Without this,
+    // whether the store serves one indexed copy or two depends entirely on a
+    // Vercel domain setting rather than on anything in this repo.
+    expect(HOST_REDIRECTS.some(r => r.has[0].value === `www.${CANONICAL_HOST}`)).toBe(true);
   });
 
   it('never redirects the canonical host, which would loop forever', () => {

@@ -1249,12 +1249,38 @@ manager is irrelevant because Wix no longer answers for the domain.
 - `/post/:slug` → `/blog`, not `/blog/:slug`: Wix post slugs aren't ours, so
   one-to-one forwarding 301s into a 404 — which passes any checker that only
   reads the first hop.
-- **`HOST_REDIRECTS` folds `7ohyea.com` + `www.7ohyea.com` into `.ca`.**
+- **`HOST_REDIRECTS` folds `7ohyea.com`, `www.7ohyea.com` and `www.7ohyea.ca`
+  into the apex `.ca`.**
   `.com` is a *second indexed copy of the store* competing with the real one.
   Kept separate from `ALL_REDIRECTS` because cross-host destinations are absolute
   URLs, and the path-shape assertions in the test apply to the same-host map.
   Host rules run **first** in `next.config.ts`. A `.com` legacy URL therefore
-  takes two hops (host, then path); the `.ca` URLs that matter take one.
+  takes two hops (host, then path); the apex `.ca` URLs take one.
+  🔴 **`www.7ohyea.ca` is the entry with the traffic behind it, and it was
+  missing until 2026-09-03.** Every URL in Andrew's Search Console exports —
+  **all 132 rows across both reports**, the homepage alone carrying 4,857 clicks
+  — is on `www`, because that is the host the old Wix site served. So `www` is
+  where every ranking this migration exists to protect actually lives, and the
+  apex is the host with none of it.
+  ⚠️ **Two ways that breaks at cutover, and only one of them is fixable in
+  code.** If `www.7ohyea.ca` is not configured in Vercel at all, every ranking
+  URL fails to resolve and no redirect can help — **the host has to exist in
+  Vercel, check it before Friday.** If it is added as an ordinary production
+  domain rather than a redirect, the whole store serves on two hosts at once,
+  which is exactly the second-indexed-copy problem the `.com` rules close.
+  Vercel normally handles it at the edge (add the domain, set it to redirect to
+  the apex), in which case this rule never fires; it is in the map so the
+  canonical host doesn't depend on a dashboard setting nobody verified.
+  ⚠️ **Do not invert it to apex → `www`.** `SITE_URL`, `sitemap.ts` and every
+  canonical tag commit to the apex, so inverting would point every canonical at
+  a host that redirects away — and combined with this rule it is a redirect
+  loop. `isCanonicalHost()` normalises `www` off both sides deliberately, so
+  `robots.txt` still serves `Allow: /` on `www` while it resolves.
+  🔑 **Consequence for Search Console: use a Domain property, not a URL-prefix
+  one.** The exports came from the `www.7ohyea.ca` prefix property, and the
+  sitemap lists apex URLs — which that property treats as outside itself. A
+  Domain property (`7ohyea.ca`) covers both hosts, so post-cutover data isn't
+  split across two properties at the moment it matters most.
 - `redirects.test.ts` additionally asserts every `/product/<id>` destination is a
   **real product**. The pre-existing "route exists" check can't catch this —
   `/product/[id]` is dynamic, so it matches any id, and a mistyped one 301s a

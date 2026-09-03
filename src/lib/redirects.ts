@@ -188,12 +188,37 @@ export const EXACT_REDIRECTS: Redirect[] = [
  *
  * Deliberately excludes `*.vercel.app` — preview deploys must stay reachable to
  * be verifiable. robots.ts noindexes those instead, which is the right tool.
+ *
+ * 🔴 **`www.7ohyea.ca` is in this list, and it is the most load-bearing entry.**
+ * Every single URL in the Search Console exports — all 132 rows across both
+ * reports, including the homepage's 4,857 clicks — is on `www`, not the apex.
+ * The old Wix site simply served the `www` host, so that is where every ranking
+ * this migration exists to protect actually lives.
+ *
+ * Two ways that goes wrong at cutover, and this rule is the second line of
+ * defence against both:
+ *   - `www` not configured at all → every ranking URL fails to resolve. Nothing
+ *     in code can fix that; the host has to exist in Vercel. Check it.
+ *   - `www` added as an ordinary production domain rather than a redirect →
+ *     the whole store is served on two hosts at once, which is precisely the
+ *     second-indexed-copy problem the `.com` entries above exist to close.
+ * Vercel normally handles this at the edge (add the domain, set it to redirect
+ * to the apex), in which case this rule never fires. It is here so that the
+ * canonical host does not depend on a dashboard setting nobody has verified —
+ * `SITE_URL`, the sitemap and every canonical tag already commit to the apex,
+ * and this makes the redirect agree with them by default rather than by luck.
+ *
+ * ⚠️ A legacy `www` URL therefore takes **two hops** (host, then path) where
+ * the Vercel-level redirect is absent. That is fine — Google follows up to five
+ * — but do not "optimise" it by pointing the apex at `www` instead: that would
+ * contradict `SITE_URL` and make every canonical tag point at a host that
+ * redirects away, and combined with this rule it is a redirect loop.
  */
 export type HostRedirect = Redirect & { has: { type: 'host'; value: string }[] };
 
 export const CANONICAL_HOST = new URL(SITE_URL).host;
 
-export const HOST_REDIRECTS: HostRedirect[] = ['7ohyea.com', 'www.7ohyea.com'].map(host => ({
+export const HOST_REDIRECTS: HostRedirect[] = ['7ohyea.com', 'www.7ohyea.com', 'www.7ohyea.ca'].map(host => ({
   source: '/:path*',
   has: [{ type: 'host' as const, value: host }],
   destination: `${SITE_URL}/:path*`,
