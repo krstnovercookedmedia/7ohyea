@@ -74,7 +74,18 @@ The instinct is to send everyone a reset link. It fails twice over:
 - An unexpected "reset your password" from a site someone never registered for
   reads as phishing, which is a bad first impression from a rebuilt store.
 
-**Send an invitation to create an account instead** (§4).
+**Send a plain "we've rebuilt the store, come and look" instead** (§4). It does
+not ask them to register at all — see the note there.
+
+🔴 **Related dead end, and the reason §4 still mentions logging in.** A customer
+who had a Wix Stores account will try their old login, fail, and reach for
+"Forgot password" — which sends nothing, because there is no account and
+Supabase answers success for an unknown address by design. They then wait for an
+email that will never arrive. **Customer password reset is additionally broken
+outright** right now (Supabase sends that mail, not us, and custom SMTP is not
+configured), so the dead end is doubly silent. One sentence in the email —
+"your old login won't work, and you don't need an account to order" — is what
+turns it into an understood fact instead of a support ticket.
 
 ### If real resets are needed later
 
@@ -234,10 +245,33 @@ code** created in `/admin` → Promotions (it supports a start date, an expiry, 
 `min_order` and a usage cap) and quoted in the body. That is a pricing decision
 nobody has made, so it is not in the draft.
 
+### 🔴 It does NOT ask them to create an account (owner's decision, 2026-09-03)
+
+The draft's single call to action was "create your account again", inherited
+from when the signup bonus was worth $5 and paid for the friction. With loyalty
+off there is **no payoff for the customer at all**, so the ask became "do a
+minute of admin for us, for nothing" — in the first message a rebuilt store
+sends. The owner cut it.
+
+✅ **They do not need one. Guest checkout works** — verified in the code, not
+assumed: `/api/orders` writes `user_id` conditionally
+(`...(loyaltyUserId ? { user_id: loyaltyUserId } : {})`), and every test order
+placed on this store so far was a guest checkout. An account buys order history,
+saved addresses and cross-device saved products; none of it is required to buy,
+and none of it is worth an email's only CTA.
+
+**So the CTA is `/shop`.** One link, no homework. Registering stays available
+for anyone who wants it, mentioned once and not sold.
+⚠️ **Keep the login sentence anyway.** It is not an ask — it is closing the dead
+end in §2: a customer with an old Wix Stores login will try it, fail, hit
+"Forgot password", and wait forever for mail that is never sent. Saying plainly
+that the old login is gone and isn't needed costs one line and prevents that.
+
 ### Draft — subject lines
 
 - `We rebuilt 7ohyea.ca — here's what changed`
 - `7OHYEA has a new home`
+- `The new 7OHYEA is live`
 
 ### Draft — body
 
@@ -247,21 +281,17 @@ nobody has made, so it is not in the draft.
 > carrier rates, order tracking, and a checkout that tells you the real cost
 > before you pay.
 >
-> **One thing we need you to do:** create your account again. We couldn't bring
-> passwords across from the old site — they're stored one-way and can't be moved,
-> which is exactly what you'd want from anyone holding your password.
->
-> It takes about a minute, and it's worth doing: your orders, your addresses and
-> anything you've saved all live in your account, so reordering is a couple of
-> taps.
->
-> [Create your account →]
+> [Shop the range →]
 >
 > **What's new**
 > - Live rates from Canada Post, Purolator and UPS at checkout — no flat guess
 > - Order tracking, and an email confirmation on every order
-> - Save products to your account and find them on any device
 > - Interac e-Transfer, card, and crypto at checkout
+> - The batch number on every product, and the full COA on request
+>
+> **You can order as a guest** — no account needed. If you had a login on the old
+> site it won't work here, and you don't need it. Want order history and saved
+> addresses? You can create an account any time; it isn't required to check out.
 >
 > Questions, or an old order you need looked up? Just reply to this email.
 >
@@ -270,13 +300,22 @@ nobody has made, so it is not in the draft.
 Keep the body free of an unsubscribe line — the sender appends one, and the
 footer now carries the mailing address (§1) on every email.
 
-⚠️ **Every claim in that body is checkable, and two were corrected in this
-pass.** "Live Canada Post rates" became all three carriers, because Purolator
+⚠️ **Every claim in that body is checkable, and three were corrected in this
+pass — one of them written *by this file's own author* while removing the
+others.** "Live Canada Post rates" became all three carriers, because Purolator
 and UPS now quote and have each had a label bought. "A rewards program that
-actually pays you back" is gone with the rest of the loyalty copy. Before
-sending, re-read the four bullets against the live site the way
+actually pays you back" went with the rest of the loyalty copy. And a bullet
+reading "batch documents on every product page" was **false**: the product page
+shows `Batch #<n> · COA` as a *badge* and offers the PDF through a
+`mailto:` "Request PDF" link, with exactly one product carrying a `coa` array in
+`products.ts`. Corrected to "the batch number on every product, and the full COA
+on request".
+🔑 **That is the lesson worth keeping, more than any of the individual fixes:**
+marketing copy invents plausible-sounding capability by default, including in
+the same edit that is busy deleting someone else's false claims. **Open the page
+and look.** Before sending, re-read every bullet against the live site the way
 `shippingCopy.test.ts` reads the storefront — this file is prose and no test
-guards it.
+guards a word of it.
 
 ---
 
