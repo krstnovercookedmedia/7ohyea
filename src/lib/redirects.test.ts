@@ -28,6 +28,24 @@ function realRoutes(): string[] {
   return out;
 }
 
+/**
+ * The 39 posts the Wix import actually created, read from the migrations.
+ *
+ * Static, so it runs in CI with no database — and the migration folder is the
+ * source of truth anyway: a slug that isn't in there was never imported, so a
+ * redirect naming it is a 301 into a 404 from the day it ships.
+ */
+function importedPostIds(): Set<string> {
+  const dir = path.join(process.cwd(), 'supabase', 'migrations');
+  const ids = new Set<string>();
+  for (const f of readdirSync(dir)) {
+    if (!/^2026_08_blog_import_wix_.*\.sql$/.test(f)) continue;
+    const sql = readFileSync(path.join(dir, f), 'utf8');
+    for (const m of sql.matchAll(/^\s*\('([a-z0-9-]+)'/gm)) ids.add(m[1]);
+  }
+  return ids;
+}
+
 /** `/product/[id]` → matches `/product/anything`. */
 function routeMatches(route: string, target: string): boolean {
   const rx = new RegExp('^' + route.replace(/\[\.\.\.[^\]]+\]/g, '.+').replace(/\[[^\]]+\]/g, '[^/]+') + '$');
@@ -170,8 +188,45 @@ describe('exact product mappings', () => {
       '/category/buy-7oh-canada-products',
       '/about-7oh',
       '/shipping-returns-7ohyea',
+      // Added from the real Search Console export, 2026-09-02. The five below
+      // had NO rule of any kind and would have 404'd on cutover — no Wix
+      // pattern covers them, because they are not products, categories or
+      // posts, just pages with hand-made slugs.
+      '/contact-7ohyea',        // 1176 impressions at position 2.26
+      '/7oh-canada-blog',       // 940 impressions
+      '/affilate-program',      // Wix's own typo — kept verbatim, it is the URL that ranks
+      '/store-policy',
+      '/blank',
+      // The largest single product loss in the map, and it goes to /shop
+      // because Grape no longer exists. Named so that restocking Grape is a
+      // one-line change someone can find.
+      '/product-page/buy-7oh-canada-15mg-tablet-grape',   // 2402 impressions, 73 clicks
+      '/product-page/buy-7oh-canada-30mg-blue-raspberry-tablet', // 1700 impressions, 37 clicks
     ]) {
       expect(sources.has(s), `${s} is no longer redirected`).toBe(true);
+    }
+  });
+
+  it('leaves no ranking URL from the export without a rule', () => {
+    // 🔴 The whole point of the export. Every URL below was read off Search
+    // Console (Performance → Pages, 12 months) and must resolve to something
+    // real — either an exact rule, or a pattern whose destination genuinely
+    // exists. A `/post/` slug that was never imported does NOT count: the
+    // pattern would 301 it into a 404, which passes any checker that only
+    // reads the first hop.
+    const exact = new Set(EXACT_REDIRECTS.map(r => r.source));
+    const imported = importedPostIds();
+    const rankingButUncovered = [
+      '/contact-7ohyea', '/7oh-canada-blog', '/affilate-program', '/store-policy', '/blank',
+      '/post/mgm-15-vs-7-oh',
+      '/post/navigating-pain-relief-the-key-differences-between-7-hydroxymitragynine-7oh-and-raw-kratom-powder',
+      '/post/7-hydroxymitragynine-vs-traditional-opiates-a-deep-dive-into-pain-relief-effectiveness',
+    ];
+    for (const u of rankingButUncovered) {
+      const slug = u.startsWith('/post/') ? u.replace('/post/', '') : null;
+      const carriedByPattern = slug !== null && imported.has(slug);
+      expect(exact.has(u) || carriedByPattern,
+        `${u} ranks and nothing resolves it`).toBe(true);
     }
   });
 
@@ -211,14 +266,24 @@ describe('exact blog post mappings', () => {
     expect(post?.destination).toBe('/blog/:slug');
   });
 
-  it('names no individual post outside that pattern', () => {
-    // A specific `/blog/<slug>` destination is a promise about one database
-    // row, and /admin can delete any of them. The pattern is fine — it maps a
-    // whole shape — but a hand-written entry pointing at one article is a 301
-    // into a 404 the moment that post is removed.
+  it('names an individual post only when it points at one that was imported', () => {
+    // A specific `/blog/<slug>` destination is a promise about one database row,
+    // and /admin can delete any of them.
+    //
+    // This used to ban them outright. That was too absolute, and it forbade the
+    // wrong thing: the `/post/:slug` pattern carries exactly the same exposure
+    // for all 35 imported posts — delete one and its pattern redirect 404s too.
+    // What the ban did prevent was naming a slug that never existed, which is
+    // a 301 into a 404 from the day it ships. So assert THAT instead: every
+    // named destination has to be a post the import migrations actually created.
     const named = ALL_REDIRECTS
       .filter(r => /^\/blog\/[^/?#]+$/.test(r.destination) && !r.destination.includes(':'));
-    expect(named.map(r => `${r.source} → ${r.destination}`)).toEqual([]);
+    const imported = importedPostIds();
+    expect(imported.size).toBeGreaterThan(30);
+    for (const r of named) {
+      const slug = r.destination.replace('/blog/', '');
+      expect(imported.has(slug), `${r.source} → ${r.destination} names a post that was never imported`).toBe(true);
+    }
   });
 
   it('still resolves the shipped post ids, which the fallback depends on', () => {
@@ -231,13 +296,22 @@ describe('exact blog post mappings', () => {
     );
   });
 
-  it('keeps no exact /post/ rule that the pattern already covers', () => {
+  it('keeps an exact /post/ rule only where the pattern would 404', () => {
     // Fifteen used to sit in EXACT_REDIRECTS pointing the commercial slugs at
-    // /shop, /learn and friends. That was right while the articles did not
-    // exist here. Now each has its own page, and an exact rule placed above the
+    // /shop, /learn and friends. That was right while the articles did not exist
+    // here. Now each has its own page, and an exact rule placed above the
     // pattern would silently win and send the visitor to a section index.
-    const stale = EXACT_REDIRECTS.filter(r => r.source.startsWith('/post/'));
-    expect(stale.map(r => `${r.source} → ${r.destination}`)).toEqual([]);
+    //
+    // The exception, found in the Search Console export on 2026-09-02: three
+    // ranking `/post/` URLs were never imported, so the pattern would 301 them
+    // into a 404 — which passes any checker that only reads the first hop. Those
+    // need naming. So the rule is not "none", it is "only where the pattern
+    // cannot work": the source slug must NOT be an imported post.
+    const imported = importedPostIds();
+    for (const r of EXACT_REDIRECTS.filter(r => r.source.startsWith('/post/'))) {
+      const slug = r.source.replace('/post/', '');
+      expect(imported.has(slug), `${r.source} is already carried by /post/:slug — an exact rule above it only loses relevance`).toBe(false);
+    }
   });
 
   it('still has the pattern that carries every old post URL', () => {

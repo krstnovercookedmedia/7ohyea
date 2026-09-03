@@ -75,11 +75,54 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // confirming against the live Wix product before cutover.
   { source: '/product-page/7oh-30mg-single-tablet-assorted-fruit-flavors', destination: '/product/ice-berry-30', permanent: true },
 
-  // Discontinued products whose pages still rank. These cannot 404, and there
-  // is no equivalent product to point at, so the shop is the honest answer —
-  // it's the section index, which is the fallback the rules above call for.
-  { source: '/product-page/buy-7oh-canada-93-pure-powder', destination: '/shop', permanent: true },
-  { source: '/product-page/buy-7oh-canada-83-pure-powder', destination: '/shop', permanent: true },
+  // ── From Search Console, 2026-09-02 ──────────────────────────────────────
+  //
+  // Everything below was read off the real exports (Performance → Pages, 12
+  // months, plus Indexing → Pages) rather than guessed. Numbers in the comments
+  // are impressions/clicks from that export, so a future reader can judge what
+  // an entry is worth without re-exporting.
+  //
+  // Products that still exist here. Each of these was landing on /shop via the
+  // /product-page/:slug pattern, which is a redirect to a *listing* — it passes
+  // far less than one to the actual replacement page, and a visitor who searched
+  // for Blue Raspberry got a grid to search again.
+  { source: '/product-page/buy-7oh-canada-30mg-blue-raspberry-tablet', destination: '/product/blue-razz-30', permanent: true },   // 1700 impr, 37 clicks
+  { source: '/product-page/buy-7oh-canada-15mg-tablet-berry-cherry-tablet', destination: '/product/berry-cherry-15', permanent: true }, // 926 impr
+  { source: '/product-page/buy-100mg-mitragynine-lemon-kratom-extract-tablet-canada', destination: '/product/lemon-mit-100', permanent: true }, // 186 impr, 26 clicks
+  { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/product/ice-berry-30', permanent: true },                   // 82 impr
+  { source: '/product-page/80mg-7oh-tablet-spearmint', destination: '/product/spearmint-80', permanent: true },                   // 42 impr
+  { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/product/mojito-15', permanent: true },               // 39 impr
+  { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/product/fullspectrum-mint-15', permanent: true }, // 35 impr
+  { source: '/product-page/50mg-7oh-tablet-wild-berry', destination: '/product/wild-berry-50', permanent: true },                 // indexed, no impressions yet
+
+  // ⚠️ Inferred, like the assorted-fruit one above: Wix had both an "assorted
+  // fruit flavors" and a "mixed berry" 30mg page, and Ice Berry is the only
+  // mixed-berry 30mg tablet here. Worth confirming against the old product
+  // before anyone treats it as verified.
+  { source: '/product-page/buy-7oh-canada-30mg-tablet-mixed-berry', destination: '/product/ice-berry-30', permanent: true },      // 78 impr
+
+  // Discontinued products whose pages still rank. These cannot 404, and there is
+  // no equivalent product to point at, so the shop is the honest answer — it's
+  // the section index, which is the fallback the rules above call for. Listed
+  // explicitly rather than left to the pattern because each one is a decision
+  // that a retired product has no replacement, and because the numbers are worth
+  // keeping next to it.
+  //
+  // 🔴 Grape is the largest single loss in this whole map — 2402 impressions and
+  // 73 clicks — and it goes to /shop because there is no grape product any more.
+  // If Grape is ever restocked, this is the first line to change.
+  { source: '/product-page/buy-7oh-canada-15mg-tablet-grape', destination: '/shop', permanent: true },                            // 2402 impr, 73 clicks
+  { source: '/product-page/buy-7oh-canada-93-pure-powder', destination: '/shop', permanent: true },                               // 946 impr, 25 clicks
+  { source: '/product-page/buy-7oh-canada-83-pure-powder', destination: '/shop', permanent: true },                               // 727 impr, 20 clicks
+  { source: '/product-page/buy-7oh-canada-77-pure-powder', destination: '/shop', permanent: true },                               // 546 impr
+  { source: '/product-page/buy-95-pure-mitragynine-kratom-extract-powder-canada', destination: '/shop', permanent: true },        // 228 impr, 27 clicks
+  { source: '/product-page/65-pure-7oh-powder', destination: '/shop', permanent: true },                                          // 175 impr
+  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/shop', permanent: true }, // 57 impr
+  { source: '/product-page/buy-43-pure-mitragynine-full-spectrum-powder-canada', destination: '/shop', permanent: true },         // 27 impr
+  // ⚠️ SR17018 is a DIFFERENT compound, not the 50mg Orange 7OH tablet. Sending
+  // it to /product/orange-50 on the strength of the word "orange" would put a
+  // visitor on the wrong chemical.
+  { source: '/product-page/50mg-sr17018-tablet-orange', destination: '/shop', permanent: true },
 
   // Content pages. `/category/buy-7oh-canada-products` is the old shop index and
   // ranks in its own right, so it gets an exact entry rather than falling to the
@@ -89,15 +132,41 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/about-7oh', destination: '/about', permanent: true },
   { source: '/shipping-returns-7ohyea', destination: '/shipping', permanent: true },
 
-  // No `/post/...` entries here on purpose. All 39 posts from the old blog were
-  // imported keeping Wix's own slugs, so every old URL maps to the new one by
-  // swapping `/post/` for `/blog/` — one pattern rule below covers the lot, and
-  // there is no per-post list that can drift out of sync with the database.
+  // 🔴 These five had NO rule of any kind and would have 404'd on cutover —
+  // 2231 impressions and 28 clicks between them. No Wix pattern covers them
+  // because they are not products, categories or posts, just pages with
+  // hand-made slugs, so nothing but an exact entry can catch them.
   //
-  // Fifteen exact rules used to sit here, pointing the more commercial slugs at
-  // /shop, /learn, /wholesale and /legality. They were right while the articles
-  // did not exist here; now that each one has its own page, sending a visitor to
-  // a section index instead would pass far less of what the URL ranks for.
+  // /contact-7ohyea is the one that matters: 1176 impressions at position 2.26.
+  { source: '/contact-7ohyea', destination: '/contact', permanent: true },        // 1176 impr, 16 clicks, pos 2.26
+  { source: '/7oh-canada-blog', destination: '/blog', permanent: true },          // 940 impr, 12 clicks
+  { source: '/affilate-program', destination: '/partner', permanent: true },      // 75 impr — Wix's own typo, kept verbatim
+  { source: '/store-policy', destination: '/terms', permanent: true },            // 36 impr
+  { source: '/blank', destination: '/', permanent: true },                        // 4 impr — a Wix stub with no equivalent
+
+  // ── Blog posts ───────────────────────────────────────────────────────────
+  //
+  // All 39 imported posts kept Wix's own slugs, so `/post/:slug` → `/blog/:slug`
+  // below covers them with no per-post list to drift. Checked against the
+  // import migrations: 35 of the 38 ranking /post/ URLs resolve that way.
+  //
+  // 🔴 The other three are exactly the failure this file warns about — the
+  // pattern would 301 them into a 404, which passes any checker that only reads
+  // the first hop. They rank and were never imported, so they need naming.
+  //
+  // A typo variant of an article that DOES exist (/post/mgm-15-vs-7oh, 1410
+  // impressions), so it goes to the real thing rather than the index.
+  { source: '/post/mgm-15-vs-7-oh', destination: '/blog/mgm-15-vs-7oh', permanent: true },
+  // Never imported. `mitragynine-vs-7-hydroxymitragynine` looked like the
+  // closest match on title alone — but the old article's content cannot be read
+  // from here, and pointing a ranking URL at an article that turns out to answer
+  // a different question is the "wrong 301 is worse than none" case. The index
+  // until someone can compare them.
+  { source: '/post/navigating-pain-relief-the-key-differences-between-7-hydroxymitragynine-7oh-and-raw-kratom-powder', destination: '/blog', permanent: true }, // 376 impr
+  // Never imported, and nothing here compares 7OH to opiates — that is a
+  // clinical claim this site deliberately does not make. So the blog index is
+  // the honest destination rather than a topically-adjacent article.
+  { source: '/post/7-hydroxymitragynine-vs-traditional-opiates-a-deep-dive-into-pain-relief-effectiveness', destination: '/blog', permanent: true }, // 114 impr
 ];
 
 /**

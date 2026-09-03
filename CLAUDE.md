@@ -1211,10 +1211,36 @@ entire risk of the cutover is whether the URLs that rank today still resolve
 afterwards. The redirects must be **deployed before DNS moves** — the moment DNS
 points at Vercel those URLs are served by this app, and Wix's own redirect
 manager is irrelevant because Wix no longer answers for the domain.
-- `EXACT_REDIRECTS` **is no longer empty.** It now holds the real Wix slugs,
-  recovered from Google's index by searching for them (the sandbox has no egress
-  to the live site, so it couldn't be crawled). Real, but **not provably
-  complete** — Search Console → Pages is still the job that finishes it.
+- ✅ **`EXACT_REDIRECTS` is now built from the real Search Console exports**
+  (Performance → Pages, 12 months, plus Indexing → Pages; Andrew sent them
+  2026-09-02). 35 exact rules, 15 of which land on a real product. Verified
+  against the exports: **zero ranking URLs left unresolved.** Impressions and
+  clicks are written beside each entry so a later reader can judge what one is
+  worth without re-exporting.
+  - 🔴 **Five ranking pages had NO rule of any kind** and would have 404'd on
+    cutover — 2231 impressions between them, no Wix pattern covering them
+    because they are not products, categories or posts, just pages with
+    hand-made slugs: `/contact-7ohyea` (1176 impressions at **position 2.26**),
+    `/7oh-canada-blog`, `/affilate-program` (Wix's own typo — that is the URL
+    that ranks, so it is kept verbatim), `/store-policy`, `/blank`.
+  - 🔴 **Three ranking `/post/` URLs were never imported**, so `/post/:slug` →
+    `/blog/:slug` would have 301'd them into a 404 — the exact failure this file
+    warns about, and one that passes any checker reading only the first hop.
+    `/post/mgm-15-vs-7-oh` is a typo variant of a real article and points at it;
+    the other two go to `/blog`, because their originals cannot be read from
+    here and a wrong 301 is worse than none.
+  - **The largest single loss is Grape** — `/product-page/buy-7oh-canada-15mg-tablet-grape`,
+    2402 impressions and 73 clicks, sent to `/shop` because no grape product
+    exists any more. Named in `redirects.test.ts` so restocking it is a one-line
+    change someone can find.
+  - ⚠️ **SR17018 is a different compound.** `/product-page/50mg-sr17018-tablet-orange`
+    goes to `/shop`, not `/product/orange-50` — matching on the word "orange"
+    would put a visitor on the wrong chemical.
+  - `redirects.test.ts` now reads the **import migrations** for the 39 post ids,
+    so a redirect naming a post that was never imported fails the build. That
+    replaced a blanket ban on naming individual posts, which forbade the wrong
+    thing: the pattern rule carries identical exposure for all 35 imported
+    posts, so what actually matters is whether the named slug exists.
 - Wix slugs are keyword-stuffed and unguessable
   (`/product-page/buy-7oh-canada-50mg-tablet-orange` → `/product/orange-50`), so
   every one not listed falls to `/shop` and loses page-level relevance.
