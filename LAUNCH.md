@@ -20,29 +20,95 @@ the contact list includes people who never bought.
 | Product reviews | ✅ Worth doing, see §3 |
 | **Passwords** | ❌ **Impossible.** Wix does not export password hashes, and no platform does — they're one-way. |
 
-That last row is what shapes the whole migration: **there are no accounts to
-transfer, only people to invite back.**
+That last row shapes the whole migration, and it is worth stating without
+softening: **whatever else is done, every customer must perform exactly one
+action to get into their account.** No amount of migration work removes it,
+because no export contains a usable password. The only question is how small
+that action is — and the smallest available is "click a link in an email".
 
-### Import into `subscribers`, not into Auth
+### 🔑 The account already follows the EMAIL, not the registration
 
-Import the email addresses into the `subscribers` table. **Do not pre-create
-Supabase Auth accounts.** Three reasons, and the second is the expensive one:
+Read this before planning any account migration, because it is the thing most
+of the work would otherwise be trying to buy — and it is already built.
 
-1. An account with no password is indistinguishable from a real one, so the
-   customer's "create an account" attempt collides with a ghost.
-2. **The loyalty signup bonus fires on registration** (`/api/welcome`, 10 points
-   = $5). Pre-creating accounts either awards it to people who never signed up,
-   or denies it to them when they do — and the ledger's idempotency index means
-   the wrong outcome is not simply re-runnable. Inert while
-   `loyalty_enabled` is 0, but this reason returns the moment it is switched
+`orders_select_own` (`2026_08_rls_initplan_perf.sql`) is:
+
+```sql
+using ( user_id = (select auth.uid())
+        or lower(email) = lower((select auth.jwt() ->> 'email')) )
+```
+
+**The `or` is the important half.** A signed-in customer sees every order
+carrying their email address, whether or not it was placed while they had an
+account. So:
+
+- A customer who checks out **as a guest** today and registers next month finds
+  that order waiting in `/account` → Orders. Nothing has to be linked up.
+- The account a returning customer creates is therefore **not empty**, and
+  pre-creating an Auth row is not what makes it populated.
+- Any legacy order loaded into `orders` with the right `email` would appear in
+  their history automatically, with **no code change** — which is a reason to be
+  careful, not a reason to do it. See §3: it also lands in Reports and AOV,
+  where it is indistinguishable from real revenue.
+
+The same pattern applies to saved products: the device list merges into the
+account on first sign-in exactly once (see CLAUDE.md, Saved products), so a
+guest's saves survive registering.
+
+### Two paths, and the owner has asked for the second
+
+**Path A — invite them back (the default, and what §4's email does).** Import
+the addresses into `subscribers` only, mail them, let anyone who wants an
+account create one. Zero prerequisites beyond working Resend email.
+
+**Path B — pre-create Supabase Auth accounts so every old customer *has* one**
+(owner's request, 2026-09-03). Achievable, and the mechanics are below, but it
+is gated on infrastructure that is not in place yet — see the prerequisites.
+
+#### Path B prerequisites — 🔴 none of this can happen on cutover day
+
+1. **Supabase custom SMTP must be configured** (§2 "If real resets are needed
+   later"). Every invite, magic link and password reset is sent by **Supabase**,
+   not by our Resend code, so verifying the Resend domain does **not** unblock
+   this. Supabase's built-in sender is documented as testing-only and
+   rate-limited to a handful of emails per hour: a bulk invite through it
+   **silently drops most of the batch**, and nothing reports which.
+2. **The redirect allowlist** must include the site URL (Supabase → Auth → URL
+   Configuration), or the link in every invite lands on an error.
+3. Send to yourself, then a handful, then the list — the same rule as §4.
+
+#### Path B mechanics
+
+Use the Auth admin API (`admin.inviteUserByEmail`, or
+`admin.generateLink({ type: 'invite' })` if the mail is to go out through Resend
+with our own template instead of Supabase's). It creates the user and sends a
+link on which they set a password. Batch it with a delay; treat the rate limit
+as real.
+
+#### What Path B costs, stated honestly
+
+1. **The ghost-account collision.** An account with no password is
+   indistinguishable from a real one. A customer who ignores the invite and
+   later clicks "Create account" is told the address is taken, with no way in
+   except the invite they ignored — a *worse* dead end than having no account at
+   all. The recovery path is "Forgot password", which does work on a
+   pre-created account, but only once custom SMTP is configured. **So
+   prerequisite 1 is not a nicety: without it, Path B can strand people.**
+2. **Supabase invite links expire** (24h by default). Anyone opening the email
+   late needs the reset path, i.e. prerequisite 1 again.
+3. **The loyalty signup bonus fires on registration** (`/api/welcome`, 10 points
+   = $5). Pre-creating either awards it to people who never signed up or denies
+   it to them when they do, and the ledger's idempotency index means the wrong
+   outcome is not simply re-runnable. Inert while `loyalty_enabled` is 0 — so
+   this cost is currently zero — but it returns the moment loyalty is switched
    back on, and a pre-created account cannot be un-created cleanly.
-3. Registering themselves is the only way we learn the address is still live and
-   still wanted. A ghost account proves nothing about either.
+4. **A pre-created account proves nothing about the address.** Registration is
+   the only signal that an address is still live and still wanted; CASL consent
+   rests on the purchase history, not on the account.
    ⚠️ This point used to read "the $5 signup bonus becomes the *incentive* to
    come back, which is the migration email's whole hook". That stopped being
-   true on 2026-09-03, when every loyalty promise was cut from the draft in §4 —
-   the email now stands on the account's own features. Restore the original
-   reasoning only alongside the copy.
+   true on 2026-09-03, when every loyalty promise was cut from the draft in §4.
+   Restore the original reasoning only alongside the copy.
 
 ### CASL (this is a Canadian business emailing Canadians)
 
