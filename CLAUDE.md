@@ -559,27 +559,38 @@ what the programme owed. Both halves now live in one tab.
   quoting live rates and read as a contradiction. Now `ups (1 of 5 active)`, with
   active carriers sorted first (they're outnumbered 9:1). Don't "simplify" this
   back to one row per account.
-- 🔴 **UPS IS LIVE AT CHECKOUT AND ITS LABEL PURCHASE IS NOT PROVEN.** This
-  file said "PROVEN" on 2026-09-02, recorded on the owner's word that a batch of
-  four items was "all clear". It was not: hours later **every** ClickShip
-  booking was refusing, UPS and Purolator alike, with
-  `data: {"customs_invoice":"required"}` on a domestic shipment. Corrected the
-  same day. 🔑 The lesson is about the record, not the API: a blanket "all clear"
-  covering several items is not evidence for any one of them, and writing ✅
-  against a specific claim on that basis put a false statement in the file
-  going into launch week. Owner's decision 2026-09-01 after Kyle asked for UPS
-  Standard; **recorded as a decision, not a defect** — do not remove it as a bug.
+- ✅ **UPS via ClickShip IS PROVEN — a real label was bought 2026-09-03**
+  (owner's word, in answer to the specific question, which is what makes it
+  evidence this time). That was the last unproven fulfilment path: **all three
+  carriers have now had a label actually purchased** — Canada Post via Shippo
+  (2026-08-27), Purolator via ClickShip (2026-08-31), UPS via ClickShip
+  (2026-09-03). It is also the second independent confirmation that the
+  `SHIP_FROM_COUNTRY` fix below took, on a different carrier from the first.
+  Owner's decision 2026-09-01 after Kyle asked for UPS Standard; **recorded as a
+  decision, not a defect** — do not remove it as a bug.
+  🔑 **The record-keeping lesson from how this went wrong first is worth keeping.**
+  This file said "PROVEN" on 2026-09-02 on the strength of a blanket "1-4 is all
+  clear" covering four unrelated items. It was not proven: hours later **every**
+  ClickShip booking was refusing, UPS and Purolator alike, with
+  `data: {"customs_invoice":"required"}` on a domestic shipment. A blanket
+  all-clear covering several items is not evidence for any one of them, and
+  writing ✅ against a specific claim on that basis put a false statement in the
+  file going into launch week. An answer to a named question is a different kind
+  of fact from an answer to a list.
   🔑 **It comes from ClickShip, NOT Shippo** — `CLICKSHIP_CARRIERS=Purolator,UPS`
   while `SHIPPO_CARRIERS=Canada Post`. That distinction is the whole point of
   the per-provider allow-lists: the UPS incident below is about **Shippo's** UPS,
   which quotes and still cannot buy on that account. Nothing here retracts it.
   Adding `UPS` to `SHIPPO_CARRIERS` would reinstate the original bug.
-  ⚠️ Watch it anyway, because the exposure is not hypothetical: UPS quoted
-  **$15.35** against Canada Post's **$18.85**, so where it is cheapest it is the
-  PRE-SELECTED option, and a broken purchase would be most orders rather than
-  one. The mitigation that was actually used — buy one label immediately after
-  the redeploy, revert the variable if it fails — is the right move for any
-  future carrier too.
+  ⚠️ **Why proving this one mattered more than the others**: UPS quoted
+  **$15.35** against Canada Post's **$18.85**, so wherever it is cheapest it is
+  the PRE-SELECTED option — a broken purchase would have been most orders rather
+  than one. **Buy one label immediately after adding a carrier, and revert the
+  allow-list entry if it fails.** That is the procedure that caught the country
+  bug and then confirmed its fix, and it is the right move for any future
+  carrier: quoting and buying are separate code paths against separate carrier
+  permissions, and this integration has produced five rate-vs-book asymmetries
+  so far.
 - **The client ships Canada Post AND Purolator** (updated 2026-08-12; was
   Canada Post only on 2026-08-09). The history worth keeping: UPS quoting rates
   was the original problem, not the solution — see the incident note below.
@@ -911,8 +922,15 @@ the detail line under each row carries whatever identifies the card.
   both directions: a working *booking* says nothing about quoting either. The
   general rule is just that every Freightcom endpoint validates its own field
   set, and the only reliable way to learn one is to read `error_log`.
-- 🔴 **BOOKING IS BROKEN FOR EVERY CARRIER as of 2026-09-02**, and it worked on
-  08-31, so something changed. Freightcom refuses with
+- ✅ **BOOKING WORKS AGAIN — fixed 2026-09-02, confirmed by two real labels.**
+  Purolator bought on 08-31 before the regression, and **UPS bought 2026-09-03
+  after the fix**, which is what turns "the code no longer sends `Canada`" into
+  "Freightcom accepts what we send". Keep the whole history below: the cause was
+  a value nothing on screen would show you, and the diagnosis is the reusable
+  part.
+  🔴 **The failure, as it presented: BOOKING BROKEN FOR EVERY CARRIER on
+  2026-09-02**, having worked on 08-31 — so something changed. Freightcom refused
+  with
   `{"message":"bad or missing data","data":{"customs_invoice":"required"}}` on
   `purolatorcourier.ground`, Nanaimo BC → a Canadian address. A **customs
   invoice on a domestic parcel** — the same shape as the `email_addresses`
@@ -945,9 +963,11 @@ the detail line under each row carries whatever identifies the card.
     what the carrier receives and the warning quotes what is configured, so the
     fix works without hiding the misconfiguration. Pinned by
     `shipping.test.ts`, including that the origin reaches `/rate` as `CA`.
-  - **Fulfilment meanwhile: use Canada Post via Shippo**, which is proven end to
-    end (see below), or buy the label in Freightcom's own portal and use
-    "Enter tracking by hand".
+  - **The workaround while it was broken, kept for the next outage rather than
+    because it is needed now:** ship Canada Post via Shippo, which was unaffected
+    (Shippo tolerates the long country name), or buy the label in Freightcom's
+    own portal and use "Enter tracking by hand". Both remain the fallback if
+    ClickShip booking ever refuses again.
 - ✅ **Purolator was PROVEN END TO END 2026-08-31.** A real Purolator Ground
   label was booked and printed: PIN `520726276105`, `REF: ORD-MTH1AXLP`,
   Nanaimo → Niagara Falls. Quote, book, label PDF and tracking all worked —
