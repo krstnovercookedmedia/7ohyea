@@ -58,7 +58,7 @@ site, so the following are *unknown* rather than *working*:
    returns null on a database failure rather than inventing an article from a
    hardcoded copy, which is what once left deleted posts on the site. Correct
    behaviour, and it means the 39 imported articles' body HTML has **never been
-   seen rendered**. Gate 6.
+   seen rendered**. Gate 6a check 7.
 3. **Anything reading the live database** — real stock, real orders, the loyalty
    config, the admin panel's own data.
 4. **A real payment**, a real label purchase, a real customer journey end to end.
@@ -156,19 +156,80 @@ host still has to *exist*.
 canonical tag commit to the apex, so inverting points every canonical at a host
 that redirects away, and combined with the code rule it is a redirect loop.
 
+### 4a — Step by step, because this is the highest-stakes screen of the launch
+
+Do all of this **before** touching `7ohyea.ca`'s nameservers. Adding a domain in
+Vercel while it still points at Wix changes nothing for visitors — Vercel simply
+waits for the DNS. That is exactly why it is safe to set up first, and why there
+is no reason to do it under time pressure with the site half-moved.
+
+1. **vercel.com** → the **7ohyea** project (team: Kyle's). If you land on a list
+   of projects, pick that one — the project id is
+   `prj_9hxmq3nsSPKTphmEKZqDTOz0PQ5A` if you ever need to be certain.
+2. **Settings** (top nav) → **Domains** (left sidebar).
+3. In the **Add Domain** box type **`7ohyea.ca`** → Add.
+   - Vercel will offer options for how to handle `www`. Choose the one that
+     **adds `www.7ohyea.ca` as a redirect to `7ohyea.ca`** — usually phrased
+     *"Redirect www.7ohyea.ca to 7ohyea.ca"*. If it instead offers the reverse
+     (apex → www), **do not take it**; see the warning above.
+   - If Vercel adds both as plain domains, fix it after: click **`www.7ohyea.ca`**
+     → **Edit** → set it to **Redirect** → destination **`7ohyea.ca`** → 307/308,
+     whichever it offers.
+4. **Repeat for `7ohyea.com` and `www.7ohyea.com`**, both as **Redirect to
+   `7ohyea.ca`**. (If you already did this in §1, they are here — check they say
+   Redirect and not Valid Configuration as a serving domain.)
+5. Vercel now shows, for each domain, either **"Valid Configuration"** or a
+   panel of DNS records to create. **Read that panel — it tells you exactly what
+   the next step needs.** Two ways to satisfy it, and the choice matters:
+
+   **▸ Recommended: give Vercel the nameservers.** Vercel then serves the whole
+   `7ohyea.ca` zone and every record is managed in one place — including the TXT
+   record Search Console needs in §6a. Vercel prints its own nameservers on this
+   screen (they look like `ns1.vercel-dns.com` / `ns2.vercel-dns.com`).
+   **Copy them off the screen rather than from this file** — they are per-account
+   in some setups and the screen is authoritative.
+
+   **▸ Alternative: keep DNS at Wix and point records at Vercel.** Vercel gives
+   an **A record** for the apex and a **CNAME** for `www`. This works, but leaves
+   the zone at Wix, which is the thing that has blocked every DNS job in this
+   project so far. Only take this path if something forces it.
+
+**✅ Gate: the Domains screen lists four entries** — `7ohyea.ca` as the primary
+serving domain, and `www.7ohyea.ca`, `7ohyea.com`, `www.7ohyea.com` all marked
+as **redirecting to `7ohyea.ca`**. Nothing else. If a second domain is *serving*
+rather than redirecting, stop and fix it: that is the two-indexed-copies problem,
+and Google will find it.
+
 ---
 
 ## 5 · The cutover
 
 Only once §1 and §4 are green.
 
-1. **Confirm the live deployment is current** — Vercel → Deployments, newest
-   commit on `clean-main`, status Ready. The redirect map only works if it is
-   deployed *before* DNS moves; the moment DNS points here, Wix's own redirect
-   manager is irrelevant because Wix no longer answers for the domain.
-2. **Move the `7ohyea.ca` nameservers off Wix** (in Wix → Domains → Advanced, or
-   at the registrar). **This is the launch.** Wix stops serving as it propagates.
-3. Watch propagation. Minutes to a couple of hours.
+1. **Confirm the live deployment is current.** Vercel → **Deployments** → the top
+   entry should be the newest commit on `clean-main` with status **Ready** and
+   the **Production** label. The redirect map only works if it is deployed
+   *before* DNS moves: the moment DNS points here, Wix's own redirect manager is
+   irrelevant because Wix no longer answers for the domain.
+   ⚠️ **Do not push code between here and §6.** If you do, wait for it to go
+   Ready before continuing — a build that fails mid-cutover means the redirects
+   in flight are the *previous* deploy's.
+2. **Point `7ohyea.ca` at Vercel.** In **Wix → Domains → `7ohyea.ca` → Advanced
+   → Nameservers**, choose the option to use **custom / external nameservers**
+   and enter the two Vercel gave you in §4a step 5. Save.
+   - **This is the launch.** Wix stops answering for the domain as it propagates,
+     so the old site goes down and this one comes up. There is no half state to
+     preview; the switch is the event.
+   - If you took the *alternative* path in §4a, you instead edit the A record and
+     the `www` CNAME in Wix's DNS screen to the values Vercel gave, and leave the
+     nameservers alone.
+3. **Wait.** Usually minutes; can be a couple of hours. Check with
+   `https://dnschecker.org` on `7ohyea.ca` — you are looking for the nameservers
+   to read Vercel's rather than `wixdns.net`.
+   ⚠️ **Your own browser and phone will be the last to notice**, because they
+   cache DNS aggressively. A site that looks unchanged to you for an hour is
+   normal and is not a reason to start changing settings. Check in a private
+   window, or on mobile data with wifi off, before concluding anything is wrong.
 
 ⚠️ **`7ohyea.ca`'s registrar of record is Tucows/OpenSRS** (Wix resells them),
 so the management panel is Wix but a transfer's losing registrar is Tucows. Both
@@ -181,28 +242,120 @@ so the management panel is Wix but a transfer's losing registrar is Tucows. Both
 Each of these is a thing the sandbox could not check. Do them on the real
 domain.
 
-1. **`https://7ohyea.ca/robots.txt` says `Allow: /`.** It is keyed on the request
-   host against a hardcoded `https://7ohyea.ca` with `www` normalised off both
-   sides, so it flips on its own — but confirm. It serves `Disallow: /` on
-   `*.vercel.app` by design.
-2. **`https://www.7ohyea.ca/` redirects to the apex.**
-3. **`https://7ohyea.com/product/lime-30`** lands on the `.ca` **product page**,
-   not the homepage. Path-preserving is the improvement over the Wix forward,
-   which dumped everything on `/` and read to Google as a soft 404.
-4. **Two or three legacy URLs from the exports**, e.g.
-   `/product-page/buy-7oh-canada-50mg-tablet-orange` → `/product/orange-50`, and
-   `/contact-7ohyea` → `/contact` (1,176 impressions, position 2.26).
-5. 🔴 **View Source on one blog article** and confirm the article body is in the
-   HTML — not just the title. Never verified from anywhere. Those 39 imported
-   posts exist entirely for search traffic.
-6. **Place one real order** and take it through to a payment screen. Then, from
+### 6a — The SEO checks, step by step
+
+Six URLs and one View Source. Do them in a **private/incognito window** so no
+cached redirect or logged-in state confuses the result, and do them in order —
+each one assumes the last passed.
+
+**1 · `https://7ohyea.ca/robots.txt`**
+
+- ✅ Right: starts `User-Agent: *` then **`Allow: /`**, and ends with a `Sitemap:`
+  line pointing at `https://7ohyea.ca/sitemap.xml`.
+- ❌ Wrong: **`Disallow: /`**. That tells Google to crawl nothing and is the one
+  mistake here that can undo everything else on this page.
+- If wrong: it means the request did not arrive on the canonical host. Check the
+  address bar actually reads `7ohyea.ca` and that DNS has finished moving. It is
+  keyed on the request host against a hardcoded `https://7ohyea.ca` with `www`
+  normalised off both sides, so there is no setting to change — it flips on its
+  own once the host is right. It serves `Disallow: /` on `*.vercel.app` by design.
+
+**2 · `https://7ohyea.ca/sitemap.xml`**
+
+- ✅ Right: XML listing roughly **47 URLs**, every `<loc>` beginning
+  `https://7ohyea.ca/` — **no `www`**, no `vercel.app`.
+- ❌ Wrong: a `www` or `vercel.app` origin in there. Stop and say so; it means
+  the canonical origin has drifted from the code.
+
+**3 · `https://www.7ohyea.ca/`** ← *the one that matters most*
+
+- ✅ Right: the address bar **changes to `https://7ohyea.ca/`** and the store
+  loads.
+- ❌ Wrong, two ways:
+  - **The page fails to load / DNS error** → `www` is not configured. **Every
+    ranking URL you have is dead.** Go back to §4a and add it. This is the
+    expensive failure.
+  - **It loads and the address bar STAYS on `www`** → `www` is serving as a
+    second copy of the store rather than redirecting. Fix it in §4a step 3;
+    Google will otherwise index both and split your rankings.
+
+**4 · `https://www.7ohyea.ca/product-page/buy-7oh-canada-50mg-tablet-orange`**
+
+This is a real ranking URL — the `www` host *and* an old Wix path, i.e. exactly
+what a visitor from Google will click.
+
+- ✅ Right: ends on **`https://7ohyea.ca/product/orange-50`**, the Orange 50 mg
+  product page. Two hops (host, then path) is expected and fine.
+- ❌ Wrong: lands on `/shop`, or a 404. Tell me the URL and it is a one-line fix.
+
+**5 · `https://7ohyea.ca/contact-7ohyea`**
+
+Your best-placed non-product URL — 1,176 impressions at position **2.26**.
+
+- ✅ Right: lands on **`/contact`**.
+
+**6 · `https://7ohyea.com/product/lime-30`**
+
+- ✅ Right: ends on **`https://7ohyea.ca/product/lime-30`** — the *product page*.
+- ❌ Wrong: lands on the `.ca` **homepage**. That means something is forwarding
+  without preserving the path, which Google reads as a soft 404 and passes
+  nothing. Path-preserving is the whole improvement over the old Wix forward.
+
+**7 · 🔴 View Source on one blog article**
+
+Never verified from anywhere, and those 39 imported posts exist entirely for
+search traffic. Open **`https://7ohyea.ca/blog/`** → click any article → then:
+
+- **Desktop:** `Ctrl+U` (Windows) or `⌥⌘U` (Mac). Or right-click → *View Page
+  Source*. **Not** "Inspect" — Inspect shows the page *after* JavaScript has run,
+  which is precisely the thing this check has to see past.
+- **Phone:** put `view-source:` in front of the URL in the address bar.
+
+Then `Ctrl+F` / `⌘F` inside that source view and search for **a distinctive
+sentence you can see in the middle of the article body** — not the title, which
+is in the tab and would be there either way.
+
+- ✅ Right: the sentence is found in the source. The article is server-rendered
+  and Google can read it.
+- ❌ Wrong: not found, or the source is a short skeleton. That means the body
+  arrives only after JavaScript, and those 39 articles are invisible to search.
+  **Tell me** — it is a code fix, not a setting.
+
+### 6b — Search Console, after the checks pass
+
+🔑 **Add a Domain property, not a URL-prefix one.** Your exports came from the
+`www.7ohyea.ca` prefix property, and the sitemap lists **apex** URLs — which that
+property treats as outside itself. A Domain property covers both hosts, so your
+data does not split at the moment you most need to read it.
+
+1. **search.google.com/search-console** → the property dropdown (top left) →
+   **Add property**.
+2. Choose the **Domain** box (the left one) → enter **`7ohyea.ca`** → Continue.
+3. It gives you a **TXT record** to add to DNS. If you gave Vercel the
+   nameservers in §4a, add it at **Vercel → Settings → Domains → `7ohyea.ca` →
+   DNS Records**: Type `TXT`, Name `@`, Value the string Google gave. Otherwise
+   add it wherever the zone lives.
+4. Back in Search Console → **Verify**. It can take a few minutes.
+5. **Sitemaps** (left sidebar) → enter `sitemap.xml` → Submit. Expect it to read
+   ~47 discovered URLs within a day.
+6. **URL Inspection** (top search bar) → paste `https://7ohyea.ca/` → **Request
+   indexing**. Repeat for `/shop` and `/contact`. Three is enough — Google rate
+   limits this and the sitemap covers the rest.
+
+⚠️ **Keep the old `www` prefix property.** Do not delete it: it holds the
+historical data you would want to compare against, and it will keep showing the
+`www` URLs redirecting, which is useful evidence the migration worked.
+
+### 6c — Then the rest of the live checks
+
+1. **Place one real order** and take it through to a payment screen. Then, from
    `/admin`, **buy its label**. All three carriers have had a real label bought
    (Canada Post 08-27, Purolator 08-31, UPS 09-03) but not since the last deploy.
-7. **`/admin/dev` → Shipping → Run check and Check ClickShip.** Both should
+2. **`/admin/dev` → Shipping → Run check and Check ClickShip.** Both should
    report rates and **neither should warn about `SHIP_FROM_COUNTRY`** now it is
    `CA`. If that warning is back, the variable was edited or a fresh environment
    was made without it.
-8. **`/admin/dev` → Errors.** Anything new since the cutover is a real fault —
+3. **`/admin/dev` → Errors.** Anything new since the cutover is a real fault —
    these paths all fail open and were invisible before that log existed.
 
 ---
