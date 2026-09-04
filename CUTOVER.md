@@ -58,10 +58,15 @@ site, so the following are *unknown* rather than *working*:
    returns null on a database failure rather than inventing an article from a
    hardcoded copy, which is what once left deleted posts on the site. Correct
    behaviour, and it means the 39 imported articles' body HTML has **never been
-   seen rendered**. Gate 6a check 7.
+   seen rendered**.
 3. **Anything reading the live database** — real stock, real orders, the loyalty
    config, the admin panel's own data.
 4. **A real payment**, a real label purchase, a real customer journey end to end.
+
+🔑 **Every one of 2–4 can be checked TODAY on `7ohyea.vercel.app`** — same code,
+same database, no domain required. See §0b. Only three things genuinely have to
+wait for DNS, and they are all in §6a: `robots.txt` flipping to `Allow: /`, and
+the two host redirects.
 
 ### Known and accepted, not launch blockers
 
@@ -74,6 +79,65 @@ site, so the following are *unknown* rather than *working*:
   11px. `html { overflow-x: clip }` clips it, so there is no scrollbar and
   nothing visible. Cosmetic.
 - 43 eslint warnings, all one deliberately-`warn` rule. See CLAUDE.md.
+
+---
+
+## 0b · 🔑 Dress rehearsal on `7ohyea.vercel.app` — do this FIRST
+
+**The store is already live at `https://7ohyea.vercel.app`.** Same code, same
+database, same Vercel project — only the domain differs. So most of what looks
+like launch-day work can be done today, calmly, with the old Wix site still
+serving customers and nothing at stake.
+
+**This is the single best way to not mess up the launch.** Everything you rehearse
+here is something that cannot surprise you on the day.
+
+Two properties make it safe:
+
+- 🔴 **`robots.txt` serves `Disallow: /` on `*.vercel.app`** — deliberately, so a
+  second copy of the store can never be indexed while you test. Do **not** "fix"
+  that; it flips to `Allow: /` on its own once the request arrives on
+  `7ohyea.ca`.
+- **Path redirects work here; host redirects do not.** `EXACT_REDIRECTS` and
+  `PATTERN_REDIRECTS` match on the path alone, so they fire on any host.
+  `HOST_REDIRECTS` carry a `has: host` condition, so `www.7ohyea.ca` and
+  `7ohyea.com` can only be tested after DNS.
+
+### Can be fully tested today
+
+1. 🔴 **View Source on a blog article.** The check from §6a, and it needs **no
+   domain at all** — the database is the same one production uses. Open
+   `https://7ohyea.vercel.app/blog`, click any article, View Source, and search
+   for a sentence from the middle of the body. **This is the highest-value thing
+   on this page**: those 39 imported posts exist entirely for search traffic and
+   their rendered output has never been looked at by anyone.
+2. **The legacy redirects**, e.g.
+   `https://7ohyea.vercel.app/product-page/buy-7oh-canada-50mg-tablet-orange`
+   → should land on `/product/orange-50`. Same for `/contact-7ohyea`,
+   `/store-policy`, `/affilate-program`, `/blank`, `/7oh-canada-blog`.
+3. **A complete real order** — add to cart, real address, place it, reach the
+   payment screen. Then `/admin` → the order → **buy its label**. This exercises
+   live stock reservation, the carrier quote, the purchase and the tracking
+   write, none of which the sandbox can reach.
+4. **Email**, the moment §1 is done. The contact form here sends through the same
+   Resend configuration production will use.
+5. **`/admin` and `/admin/dev`** — sign in, Run check, Check ClickShip, read the
+   error log. Confirms `ADMIN_PASSWORD` and `DEVELOPER_PASSWORD` after the
+   rotation.
+6. **The storefront on your own phone.** ~99% of traffic is mobile and no
+   emulator substitutes for the real thing.
+
+### Cannot be tested until DNS moves — these stay in §6
+
+- `robots.txt` reading `Allow: /` (correctly `Disallow` here).
+- `www.7ohyea.ca` → apex, and `7ohyea.com` → `.ca`: host rules, so they need the
+  real hosts.
+- Search Console.
+
+**✅ Gate: get 1–3 above passing on the preview URL before you touch any DNS.**
+If a blog article is a skeleton, or a label will not buy, that is a problem to
+solve with the old site still up and no clock running — which is worth far more
+than finding it at 9am on cutover day.
 
 ---
 
@@ -341,6 +405,12 @@ domain.
 Six URLs and one View Source. Do them in a **private/incognito window** so no
 cached redirect or logged-in state confuses the result, and do them in order —
 each one assumes the last passed.
+
+⚠️ **Checks 4, 5 and 7 should already have passed on `7ohyea.vercel.app` in
+§0b** — path redirects and the blog View Source need no particular domain. Doing
+them again here confirms nothing regressed, but they should not be the *first*
+time you look. If one of them fails here having passed there, the cause is DNS
+or the deployment, not the code.
 
 **1 · `https://7ohyea.ca/robots.txt`**
 
