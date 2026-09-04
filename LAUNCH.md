@@ -61,6 +61,30 @@ guest's saves survive registering.
 the addresses into `subscribers` only, mail them, let anyone who wants an
 account create one. Zero prerequisites beyond working Resend email.
 
+#### The import itself: `scripts/import-wix-customers.mjs`
+
+    node scripts/import-wix-customers.mjs contacts.csv customers.csv > subscribers.sql
+
+Pass **both** exports. Wix → Contacts carries the subscriber status and no order
+dates; Wix → Stores → Customers carries the order dates and no status. Neither
+file alone can decide consent, and the script merges a person's rows across them
+before judging.
+
+It prints who was kept and why to stderr and the SQL to stdout, does the CASL
+filtering (§1 below), and writes `--invites out.json` for Path B. Logic is in
+`src/lib/wixCustomers.ts` with 52 tests. It **creates no accounts and sends
+nothing** — both need SMTP first.
+
+🔴 **The bug it was written to prevent, found by running it rather than by a
+test.** Consent was originally decided per row, and duplicates collapsed
+afterwards. A contact who was `Not Subscribed` in Contacts *and* had ordered
+last month in Stores had their opt-out set aside, then their second row judged
+fresh — status unknown, recent purchase — and was **kept**. The refusal was
+defeated purely by appearing in a second file. Rows are now merged first, a
+stated refusal beats everything including a contradicting "Subscribed", and
+`--include-unknown` cannot override it. Every unit test had given each person
+one row and sailed straight past it.
+
 **Path B — pre-create Supabase Auth accounts so every old customer *has* one**
 (owner's request, 2026-09-03). Achievable, and the mechanics are below, but it
 is gated on infrastructure that is not in place yet — see the prerequisites.
