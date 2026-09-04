@@ -1,9 +1,10 @@
 # 7OHYEA — context for Claude Code sessions
 
 Read this first. It's the working context for continuing development on this
-storefront (for the go-live plan see `LAUNCH.md`; for sale-transfer/ownership
-steps see `HANDOFF.md`; first-time service setup is in `SETUP.md`; branch and
-deploy mechanics are in `DEPLOY.md`).
+storefront (**for launch day itself see `CUTOVER.md`** — the ordered runbook with
+its go/no-go gates; for migrating the old Wix customers see `LAUNCH.md`; for
+sale-transfer/ownership steps see `HANDOFF.md`; first-time service setup is in
+`SETUP.md`; branch and deploy mechanics are in `DEPLOY.md`).
 
 ## Stack
 - Next.js 16 (App Router) · React 19 · TypeScript · plain CSS (no framework)
