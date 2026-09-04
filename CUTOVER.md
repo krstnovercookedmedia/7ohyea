@@ -90,21 +90,115 @@ no redirect, no site, and the `.com`'s indexed pages and anyone typing it are
 lost. The two jobs do not conflict: Vercel's records sit on the apex and `www`,
 Resend's on `send.` and `resend._domainkey`.
 
-1. **Namecheap → Domain List → `7ohyea.com` → Nameservers → Namecheap BasicDNS.**
-2. **Vercel → Settings → Domains.** Add `7ohyea.com`, `www.7ohyea.com`, and
-   **`www.7ohyea.ca`** — that last one set to **Redirect** to the apex (see §4).
-   Vercel prints the DNS records to create.
-3. **Namecheap → Advanced DNS** → add the Vercel records.
-4. **Resend → Domains → Add `7ohyea.com`** → add its records at Namecheap
-   alongside. Copy them exactly; they are generated per account.
-5. Wait for Resend to report **Verified**.
-6. **Vercel → Environment Variables → `RESEND_FROM_EMAIL` =
-   `7OHYEA <orders@7ohyea.com>`** → **redeploy.** Env vars do not reach an
-   existing deployment.
-7. **Also set `BUSINESS_ADDRESS`** — see §2, decide it now while you are here.
+### 1a — Gather both record lists BEFORE switching anything
+
+🔑 **The order below exists to keep `.com` down for minutes rather than hours.**
+The instant the nameservers move, Wix stops answering and the `.com` → `.ca`
+redirect is gone; it comes back only once the Vercel records exist at the new
+host. So collect every record *first*, while the old setup is still serving, and
+paste them all in one sitting.
+
+1. **Vercel → the 7ohyea project → Settings → Domains.**
+   - **Add `7ohyea.ca` FIRST**, even though it still points at Wix and you are
+     not moving it today. A redirect's destination generally has to be a domain
+     the project already knows, so without it the next step may not offer
+     `7ohyea.ca` as a target at all. Adding it changes nothing for visitors while
+     its DNS is elsewhere — see §4a, which is the same step done properly.
+   - Then add **`7ohyea.com`** and **`www.7ohyea.com`**, both as **Redirect** to
+     `7ohyea.ca`.
+   - Each will show **"Invalid Configuration"** with a panel of DNS records.
+     **That is expected** — the domains still point elsewhere. Nothing is broken,
+     and it is not a reason to change any setting.
+   - **Write down the records** for the two `.com` entries. Typically an **A**
+     record for the apex and a **CNAME** for `www`. Copy the exact values off
+     the screen; do not use values remembered from anywhere else.
+2. **Resend → Domains → Add Domain → `7ohyea.com`** → region **North America**
+   if asked. It shows **3–4 records**, generated per account:
+   - an **MX** on the `send` subdomain,
+   - a **TXT** (SPF) on `send`,
+   - a **TXT** (DKIM) on `resend._domainkey`,
+   - optionally a **TXT** DMARC on `_dmarc`.
+   **Leave this tab open.** You will paste from it and come back to press Verify.
+
+✅ No conflict between the two sets: Vercel's sit on the apex and `www`,
+Resend's on `send` and `resend._domainkey`. Different names, one domain serving
+both jobs.
+
+### 1b — Switch, then paste everything
+
+3. **Namecheap → Domain List → `7ohyea.com` → Manage → Nameservers** → change
+   from **Custom DNS** (currently Wix's) to **Namecheap BasicDNS** → save (the
+   green tick).
+   - **The `.com` redirect is now dead until step 5 finishes.** This is the few
+     minutes of downtime; nothing on `7ohyea.ca` is affected.
+4. Same page → **Advanced DNS** tab.
+   🔴 **Delete Namecheap's default parking records first.** BasicDNS creates a
+   `CNAME` on `www` pointing at `parkingpage.namecheap.com` and often a
+   **URL Redirect** record on `@`. Both will fight the Vercel records and the
+   domain will keep landing on a parking page — which reads exactly like "the
+   DNS hasn't propagated yet", so it can waste an hour. Remove them.
+5. **Add the Vercel records from step 1**, then **the Resend records from
+   step 2.**
+
+   🔴 **The Host field takes the SUBDOMAIN ONLY, never the full domain.** This
+   is the single most common way this fails, and it fails *silently* — the
+   record is created, it just answers for the wrong name:
+
+   | Record is for | Host field | NOT |
+   |---|---|---|
+   | `7ohyea.com` (apex) | `@` | `7ohyea.com` |
+   | `www.7ohyea.com` | `www` | `www.7ohyea.com` |
+   | `send.7ohyea.com` | `send` | `send.7ohyea.com` |
+   | `resend._domainkey.7ohyea.com` | `resend._domainkey` | the full name |
+
+   Typing the full domain creates `send.7ohyea.com.7ohyea.com`, which nothing
+   will ever find. Namecheap shows the resolved name after saving — **read it
+   back** and confirm it is what Resend asked for.
+
+   - The **MX** record needs a **Priority** as well (Resend states it, usually
+     `10`).
+   - Leave **TTL** on **Automatic**.
+   - DKIM values are long. Paste, don't retype, and check nothing was truncated
+     or had a space added at either end.
+
+### 1c — Verify and switch the store over to it
+
+6. **Back in Resend → Verify.** Usually a few minutes; can be up to an hour. It
+   is fine to press Verify repeatedly. Wait for every record to read
+   **Verified**, not just some.
+7. **Vercel → Settings → Environment Variables** → add / edit
+   **`RESEND_FROM_EMAIL`** with the value:
+
+   ```
+   7OHYEA <orders@7ohyea.com>
+   ```
+
+   - The **angle brackets matter** — that shape is what puts `7OHYEA` in the
+     inbox as the sender name rather than showing the raw address.
+   - ⚠️ **No trailing space or newline.** Vercel keeps whatever you paste and
+     does not show it. A stray newline here breaks the mail header, and the same
+     invisible-whitespace problem already cost a day on `DEVELOPER_PASSWORD`.
+   - Environment: **Production** (tick Preview too if offered; harmless).
+8. **Redeploy.** Vercel → Deployments → the top deployment → **⋯ → Redeploy**.
+   🔴 **Environment variables do not reach an existing deployment.** Skipping
+   this is why a correct value can look like it did nothing.
+9. **While you are on the Environment Variables screen, set `BUSINESS_ADDRESS`**
+   — see §2. Doing it now saves a second redeploy.
 
 **✅ Gate: submit the contact form on the live site and confirm the email
 arrives, in the inbox and not in spam.** If it does not, stop. Do not move DNS.
+
+- Check the **spam folder** as well as the inbox. Arriving in spam is not a pass
+  — it means SPF/DKIM are not doing their job and every order confirmation will
+  land there too.
+- **If nothing arrives at all:** `/admin/dev` → **Errors**, scope
+  `email.rejected`. Resend's own refusal is quoted there verbatim, and it names
+  the reason — an unverified domain, a bad From address, a bad key. Email fails
+  *silently* by design so a Resend outage cannot 500 a checkout, so this log is
+  the only place the failure is visible.
+- Also confirm **`https://7ohyea.com/product/lime-30`** now redirects to the
+  `.ca` product page. That proves step 5's Vercel records took, and that the
+  redirect you replaced is genuinely back.
 
 ⚠️ **Nothing receives mail at `@7ohyea.com`** — Resend needs an MX only on
 `send.`, so a message sent *to* `orders@7ohyea.com` bounces. `replyTo` carries
