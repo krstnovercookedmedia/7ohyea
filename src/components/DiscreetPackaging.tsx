@@ -45,12 +45,18 @@ export default function DiscreetPackaging() {
         <path d="M32 27 L38 29 L38 50 L32 48 Z" fill="#333338" opacity="0.85" />
       </svg>
 
+      {/* Headline only. The sub-line — "No branding, no product names, nothing
+          readable from the outside." — was removed at the owner's request
+          (2026-09-03, via Andrew).
+          ⚠️ **The promise is narrowed, not withdrawn**, and the distinction
+          matters downstream: `SHIP_FROM_NAME` is `Ember Peaks Inc.` rather than
+          the brand *because* checkout promises plain packaging, and a parcel
+          from "7OHYEA" would contradict it. That reasoning rests on the
+          headline, which stays — so do not read this removal as licence to put
+          the brand back on the label. See CLAUDE.md → Shipping. */}
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 700 }}>
           Arrives in plain packaging
-        </div>
-        <div style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.45 }}>
-          No branding, no product names, nothing readable from the outside.
         </div>
       </div>
     </div>
