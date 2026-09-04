@@ -119,6 +119,21 @@ Two properties make it safe:
    payment screen. Then `/admin` → the order → **buy its label**. This exercises
    live stock reservation, the carrier quote, the purchase and the tracking
    write, none of which the sandbox can reach.
+   🔴 **This is the same database production uses, so a test order here is a
+   REAL order.** It occupies a real row, holds a **real stock reservation**, and
+   a label bought against it is **real postage on the account's own money**.
+   That is not a reason to skip it — it is a launch gate — but it is a reason to
+   clean up afterwards:
+   - **Cancel the label first** (`/admin` → the order → cancel), *then* run
+     `scripts/clear-test-data.sql`. Deleting the order row destroys the
+     `label_txn` a postage refund needs, and a scanned label cannot be refunded
+     by anyone.
+   - That script releases the stock properly rather than stranding the
+     reservation, cleans the coupon rows that reference orders by number, and
+     refuses to commit if the review count moves. Read its header before running.
+   - ⚠️ **Tell anyone else you hand the URL to.** Someone poking around helpfully
+     can leave a dozen phantom orders in Reports and a dozen stock holds behind
+     them, and nothing on screen marks them as tests.
 4. **Email**, the moment §1 is done. The contact form here sends through the same
    Resend configuration production will use.
 5. **`/admin` and `/admin/dev`** — sign in, Run check, Check ClickShip, read the
@@ -133,6 +148,33 @@ Two properties make it safe:
 - `www.7ohyea.ca` → apex, and `7ohyea.com` → `.ca`: host rules, so they need the
   real hosts.
 - Search Console.
+
+### 🔴 Asked and answered: do NOT buy a domain to test with
+
+Raised 2026-09-04 (Andrew) and declined. The reasoning, so it is not re-proposed
+under time pressure:
+
+- **A test domain is not a sandbox.** Point any domain at this Vercel project and
+  it serves the same code against the same database, so it is a second doorway
+  into production rather than an isolated copy. Every caveat under check 3 above
+  still applies to it.
+- **It would rehearse the easy half.** The risky step is moving a domain *off
+  Wix*, where Wix stops answering the moment it propagates. A freshly-bought
+  domain has no Wix site to break.
+- **The real rehearsal is already scheduled: `7ohyea.com` in §1.** Same
+  registrar mechanics, same Vercel screens, same propagation wait, and it is
+  Wix-served today exactly as `.ca` is — but the worst case is a redirect being
+  down for an hour instead of the store. If `.com` goes smoothly, `.ca` will.
+- **Nothing needs buying anyway.** `7ohyeah.ca` and `7ohyeah.com` (trailing
+  **h**) are already owned, at Namesilo with real DNS control, paid to
+  2027-07-18. ⚠️ DNS sandbox only — never send mail from them or point customers
+  at them; one letter off the real domain is the shape of a phishing lookalike.
+
+**What would actually give a safe place to poke is a separate database, not a
+separate domain** — and that is the staging split, which is **already built and
+deliberately switched off** until after the client handoff (`promote.yml` is
+dormant; `DEPLOY.md` has the two steps to enable it). Turn it on then, not hours
+before a launch.
 
 **✅ Gate: get 1–3 above passing on the preview URL before you touch any DNS.**
 If a blog article is a skeleton, or a label will not buy, that is a problem to
