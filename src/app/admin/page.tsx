@@ -2040,6 +2040,10 @@ function MessagesTab({ onChatUnread, onInqUnread }: {
 
 function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  // Is the loyalty programme running? Comes back with the orders payload (see
+  // /api/orders GET). Starts false so the cancel dialog never claims points are
+  // reversed before the answer has arrived.
+  const [loyaltyOn, setLoyaltyOn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState<string | null>(null);
@@ -2118,6 +2122,11 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       const res = await aFetch('/api/orders'); const d = await res.json();
       if (d.orders) {
         setOrders(d.orders);
+        // Served alongside the orders so the cancel dialog can tell the truth
+        // about points without needing the `loyalty` permission. Defaults to
+        // false, which is the safe reading: it omits a line rather than
+        // promising a consequence that cannot happen.
+        setLoyaltyOn(!!d.loyaltyEnabled);
         onPendingCount?.(d.orders.filter((o: Order) => o.payment_status === 'pending').length);
       } else setError('Could not load orders.');
     } catch { setError('Network error.'); }
@@ -2140,7 +2149,11 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // names the specific consequences for THIS order rather than a generic warning.
   const cancelOrder = async (o: Order) => {
     const effects = ['Stock goes back on the shelf'];
-    if (o.payment_status === 'paid') effects.push('Loyalty points earned on it are reversed');
+    // Only while the programme is actually running. With `loyalty_enabled` at 0
+    // nothing was awarded on this order, so nothing is reversed, and listing a
+    // consequence that cannot happen teaches the reader to skim the ones that
+    // can — which here includes an irreversible label refund.
+    if (o.payment_status === 'paid' && loyaltyOn) effects.push('Loyalty points earned on it are reversed');
     if (o.fulfillment_status === 'fulfilled') effects.push('A refund is requested for the shipping label');
     const money = o.payment_status === 'paid'
       ? `\n\nThis order is marked PAID. Cancelling does NOT move any money — if the customer actually paid, refund them separately in Square or by e-Transfer.`

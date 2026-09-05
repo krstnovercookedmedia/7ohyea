@@ -245,7 +245,23 @@ export async function GET(req: NextRequest) {
       .order('created_at', { ascending: false });
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ orders: data });
+
+    // Whether the loyalty programme is running, so the admin's cancel dialog can
+    // stop claiming "points are reversed" while `loyalty_enabled` is 0 — nothing
+    // was ever awarded, so nothing comes back, and a confirm dialog that lists a
+    // consequence which cannot happen teaches the reader to skim the ones that
+    // can.
+    //
+    // Served from HERE rather than `/api/admin/loyalty` deliberately: that route
+    // requires the `loyalty` permission, so a staff member holding only `orders`
+    // would 401 and the dialog would silently fall back to the wrong wording.
+    // This is already behind the `orders` guard and costs one cached read.
+    //
+    // Failure is not fatal: `getLoyaltyConfig` already treats an unreadable
+    // `site_content` as "off", which is the safe reading here too — the dialog
+    // simply omits a line rather than blocking a cancellation.
+    const loyalty = await getLoyaltyConfig(supabase).catch(() => null);
+    return NextResponse.json({ orders: data, loyaltyEnabled: !!loyalty?.enabled });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });
