@@ -49,7 +49,7 @@ select * from (values
     'A calibrated 15 mg 7-hydroxymitragynine reference tablet in a Grape profile. Research-grade and lab-tested for consistent, reproducible alkaloid content batch to batch.',
     'Analytical & research use only',
     'Not for human consumption',
-    '/products/grape-15.webp',
+    null,
     '7OH-2501-GR',
     true, 15,
     '{"1":3,"3":8.5,"5":14,"10":27.5,"20":52.5,"30":77.5,"50":128,"100":250,"200":450}'::jsonb
@@ -66,7 +66,7 @@ select * from (values
     'A 15 mg "Full Spectrum" tablet in a Strawberry Lemonade profile, pressed from our 65% full-spectrum powder for a higher secondary-alkaloid content than the isolate tablets.',
     'Analytical & research use only',
     'Not for human consumption',
-    '/products/fullspectrum-mint-15.webp',
+    null,
     '7OH-2505-SL',
     true, 16,
     '{"1":3,"3":8.5,"5":14,"10":27.5,"20":52.5,"30":77.5,"50":128,"100":250,"200":450}'::jsonb
@@ -83,7 +83,7 @@ select * from (values
     'A 30 mg 7-hydroxymitragynine reference tablet in a Mixed Berry profile, pressed from our 93% 7OH powder. Lab-tested for reproducible alkaloid content batch to batch.',
     'Analytical & research use only',
     'Not for human consumption',
-    '/products/ice-berry-30.webp',
+    null,
     '7OH-2505-MB',
     true, 17,
     '{"1":6,"3":17,"5":28,"10":55,"20":105,"30":155,"50":250,"100":450}'::jsonb
@@ -100,7 +100,7 @@ select * from (values
     'A 50 mg SR17018 reference tablet in an Orange profile. SR17018 is a distinct compound from 7-hydroxymitragynine and from mitragynine — it is not a 7OH product and should not be treated as one.',
     'Analytical & research use only',
     'Not for human consumption',
-    '/products/orange-50.webp',
+    null,
     'SR-2505-OR',
     true, 18,
     '{"1":6,"3":17,"5":28,"10":55,"20":105,"30":155,"50":250,"100":450}'::jsonb
@@ -124,13 +124,13 @@ commit;
 
 -- ── After running this ────────────────────────────────────────────────────────
 --
--- 1. **Upload real photos** in /admin → Products → Edit → Product image. Three
---    of these reuse an existing photograph as a placeholder because the repo has
---    no image for them: Strawberry Lemonade borrows the Mint full-spectrum shot,
---    Mixed Berry borrows Ice Berry's, and the SR17018 tablet borrows Orange's.
---    ⚠️ That last one is the one to fix first — an SR17018 tablet showing a 7OH
---    tablet's photograph is exactly the compound confusion this file is careful
---    about everywhere else.
+-- 1. **Upload real photos** in /admin → Products → Edit → Product image. All
+--    four insert with **img = NULL**, which renders the neutral placeholder tile.
+--    🔴 That is deliberate, and better than the alternative: an earlier draft
+--    pointed them at existing photographs of *other* products — the SR17018
+--    tablet at the 7OH Orange tablet's picture, Mixed Berry at Ice Berry's. A
+--    missing photo says "no photo"; a borrowed one asserts something false, and
+--    for SR17018 it is the exact compound confusion redirects.ts refuses to make.
 -- 2. **Set stock** if any of these are tracked. They insert with no `stock`,
 --    which means untracked/unlimited.
 -- 3. Check the ladders on the product pages against the old site before

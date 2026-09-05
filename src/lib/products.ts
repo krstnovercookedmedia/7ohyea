@@ -80,7 +80,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'grape-15', img: '/products/grape-15.webp', batch: '7OH-2501-GR',
+    id: 'grape-15', batch: '7OH-2501-GR',
     name: '15 mg 7OH Tablet - Grape',
     sub: 'Lowest strength',
     cat: 'tab7oh', strength: 's15', tone: 't3',
@@ -118,7 +118,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'fullspectrum-lemonade-15', img: '/products/fullspectrum-mint-15.webp', batch: '7OH-2505-SL',
+    id: 'fullspectrum-lemonade-15', batch: '7OH-2505-SL',
     name: '15 mg 7OH "Full Spectrum" Tablet - Strawberry Lemonade',
     sub: 'Full spectrum',
     cat: 'tab7oh', strength: 's15', tone: 't6',
@@ -186,7 +186,7 @@ export const PRODUCTS: Product[] = [
     // catalogue export carries both as distinct products, which settles the
     // open question in redirects.ts about whether the old "assorted fruit"
     // URL pointing at Ice Berry was a safe inference: there were two.
-    id: 'mixed-berry-30', img: '/products/ice-berry-30.webp', batch: '7OH-2505-MB',
+    id: 'mixed-berry-30', batch: '7OH-2505-MB',
     name: '30 mg 7OH Tablet - Mixed Berry',
     sub: 'Mid strength',
     cat: 'tab7oh', strength: 's30', tone: 't2',
@@ -232,7 +232,7 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
-    id: 'sr17018-orange-50', img: '/products/orange-50.webp', batch: 'SR-2505-OR',
+    id: 'sr17018-orange-50', batch: 'SR-2505-OR',
     name: '50 mg SR17018 Tablet - Orange',
     sub: 'Different compound',
     cat: 'sr17018', strength: 's50', tone: 't4',
@@ -317,7 +317,7 @@ export const PRODUCTS: Product[] = [
     packPrices: { 5: 65, 10: 120, 20: 235, 30: 340, 50: 550, 100: 1050 },
   },
   {
-    id: 'powder-7oh-90', img: '/products/powder-7oh-93.webp', batch: '7OH-P-90',
+    id: 'powder-7oh-90', batch: '7OH-P-90',
     name: '90% pure 7OH powder',
     sub: 'High purity',
     cat: 'powder', strength: 'powder', tone: 't5',
@@ -332,7 +332,7 @@ export const PRODUCTS: Product[] = [
     packPrices: { 1: 12, 5: 60, 10: 115, 20: 225, 30: 330, 50: 530, 100: 1000 },
   },
   {
-    id: 'powder-7oh-83', img: '/products/powder-7oh-83.webp', batch: '7OH-P-83',
+    id: 'powder-7oh-83', batch: '7OH-P-83',
     name: '83% pure 7OH powder',
     sub: 'Currently unavailable',
     cat: 'powder', strength: 'powder', tone: 't5',
@@ -348,7 +348,7 @@ export const PRODUCTS: Product[] = [
     stock: 0,
   },
   {
-    id: 'powder-7oh-81', img: '/products/powder-7oh-77.webp', batch: '7OH-P-81',
+    id: 'powder-7oh-81', batch: '7OH-P-81',
     name: '81% pure 7OH powder',
     sub: 'Research grade',
     cat: 'powder', strength: 'powder', tone: 't5',
@@ -363,7 +363,7 @@ export const PRODUCTS: Product[] = [
     packPrices: { 5: 50, 10: 97, 20: 190, 30: 275, 50: 445, 100: 850 },
   },
   {
-    id: 'powder-7oh-fullspectrum-65', img: '/products/powder-7oh-77.webp', batch: '7OH-P-FS65',
+    id: 'powder-7oh-fullspectrum-65', batch: '7OH-P-FS65',
     name: '65% pure 7OH "Full Spectrum" powder',
     sub: 'Full spectrum',
     cat: 'powder', strength: 'powder', tone: 't5',
@@ -378,7 +378,7 @@ export const PRODUCTS: Product[] = [
     packPrices: { 1: 9, 5: 45, 10: 85, 20: 165, 30: 240, 50: 385, 100: 735 },
   },
   {
-    id: 'powder-mit-95', img: '/products/mit-95.webp', batch: 'MIT-P-95',
+    id: 'powder-mit-95', batch: 'MIT-P-95',
     name: '95% pure Mitragynine powder',
     sub: 'Highest purity',
     cat: 'mit', strength: 'powder', tone: 't5',
@@ -393,7 +393,7 @@ export const PRODUCTS: Product[] = [
     packPrices: { 5: 13.5, 10: 24, 20: 46, 30: 67, 50: 103, 100: 195 },
   },
   {
-    id: 'powder-mit-fullspectrum-43', img: '/products/mit-fullspectrum-43.webp', batch: 'MIT-P-FS43',
+    id: 'powder-mit-fullspectrum-43', batch: 'MIT-P-FS43',
     name: '43% pure Mitragynine "Full Spectrum" powder',
     sub: 'Full spectrum',
     cat: 'mit', strength: 'powder', tone: 't5',
@@ -408,7 +408,7 @@ export const PRODUCTS: Product[] = [
     packPrices: { 5: 6.75, 10: 12, 20: 23, 30: 33.5, 50: 51.5, 100: 97.5, 200: 190, 500: 420 },
   },
   {
-    id: 'powder-sr17018-99', img: '/products/powder-7oh-93.webp', batch: 'SR-P-99',
+    id: 'powder-sr17018-99', batch: 'SR-P-99',
     name: '99% Pure SR17018 Powder',
     sub: 'Different compound',
     cat: 'sr17018', strength: 'powder', tone: 't5',

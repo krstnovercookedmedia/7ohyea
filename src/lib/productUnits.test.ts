@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import {
   PRODUCTS, packPrice, packTierLabel, packTiersFor, smallestPackFor,
   cleanPackPrices, productSupportsPacks, type Product,
@@ -205,5 +207,39 @@ describe('catalogue integrity', () => {
 
   it('gives every product a price above zero', () => {
     for (const p of PRODUCTS) expect(p.price, `${p.id}`).toBeGreaterThan(0);
+  });
+});
+
+describe('product images point at files that exist', () => {
+  it('🔴 every local img path resolves on disk', () => {
+    // Caught a real bug: five newly added products referenced /products/*.webp
+    // files the repo does not ship — grape-15.webp among them — which renders a
+    // broken image on the product page and the shop grid. Nothing type-checks a
+    // string against the filesystem, so it is checked here.
+    //
+    // Absent `img` is fine and is the right answer when there is no photograph:
+    // ProductCard guards on `p.img &&` and the gallery filters falsy entries, so
+    // the placeholder tile shows. A path to a missing file does not degrade —
+    // it 404s.
+    const missing = PRODUCTS
+      .filter(p => p.img?.startsWith('/'))
+      .filter(p => !existsSync(path.join(process.cwd(), 'public', p.img!)))
+      .map(p => `${p.id} -> ${p.img}`);
+    expect(missing, `img paths with no file:\n${missing.join('\n')}`).toEqual([]);
+  });
+
+  it('never borrows another product\'s photograph', () => {
+    // An earlier draft pointed the SR17018 tablet at the 7OH Orange tablet's
+    // picture and Mixed Berry at Ice Berry's. A missing photo says "no photo";
+    // a borrowed one asserts something false, and for SR17018 it is the same
+    // compound confusion redirects.ts refuses to make.
+    const byImg = new Map<string, string[]>();
+    for (const p of PRODUCTS) {
+      if (!p.img) continue;
+      byImg.set(p.img, [...(byImg.get(p.img) ?? []), p.id]);
+    }
+    const shared = [...byImg.entries()].filter(([, ids]) => ids.length > 1)
+      .map(([img, ids]) => `${img} used by ${ids.join(', ')}`);
+    expect(shared, `products sharing one photograph:\n${shared.join('\n')}`).toEqual([]);
   });
 });
