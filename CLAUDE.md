@@ -1612,6 +1612,11 @@ inside the 1000 cap both the order schema and `cleanPackPrices` enforce.
   exercise the static fallback which carries `unit` inline. The powders would
   have read "5-pack" instead of "0.5 g" in production and nowhere else. Guarded
   now by a test that greps that mapping for each column.
+  ✅ **Confirmed live 2026-09-05**: with the migrations applied, the owner loaded
+  `/product/powder-7oh-81` and it renders **0.5 g**, from a database row rather
+  than the fallback. Worth recording because that is the one check the sandbox
+  cannot make — with no Supabase credentials here, every local run reads the
+  static catalogue, which is precisely why the bug was invisible to CI.
 - 🔴 **The DB column is `use_note`, not `use`.** The insert was written from the
   TypeScript interface and failed on Run. `productUnits.test.ts` now asserts the
   migration names the columns the mapping reads — the SQL and the mapping are in
