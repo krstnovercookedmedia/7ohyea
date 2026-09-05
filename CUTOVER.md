@@ -183,6 +183,53 @@ than finding it at 9am on cutover day.
 
 ---
 
+## 0c · Crawl the OLD site before it goes — and do it before the cutover
+
+Raised by Andrew 2026-09-04, and he is right. An earlier version of this file
+said a crawl would mostly duplicate the Search Console exports. **That was
+wrong**, and the distinction matters:
+
+| Source | What it contains | What it misses |
+|---|---|---|
+| **Search Console exports** | URLs that earned impressions in 12 months, with clicks and positions | Any page that exists but earned **nothing** — and anything Google has not recrawled lately |
+| **A crawl of the live site** | **Every URL that actually exists**, with status, title, H1 | No traffic data, so no way to prioritise |
+
+The redirect map is built from the first and is **complete against all 132
+ranking URLs**. The gap is the second: if the Wix site has, say, 200 URLs, the
+~70 that never earned an impression have **no rule and will 404**. They carry no
+traffic today, but they can carry backlinks, and they will appear in Coverage as
+errors either way.
+
+🔴 **Sequencing: this has to happen BEFORE the nameservers move, for two
+reasons.** The old site is only crawlable while Wix is still serving it — once
+DNS moves it is gone for good and the inventory can never be taken. And anything
+the crawl adds is a **code change to `EXACT_REDIRECTS` that must be deployed
+before the cutover**, or the rules do not exist when the traffic arrives.
+
+### Do this
+
+1. **Save the old sitemap.** Open `https://www.7ohyea.ca/sitemap.xml` and save
+   the file. Costs nothing, and it is the one artefact that cannot be recovered
+   afterwards.
+2. **Crawl `https://www.7ohyea.ca`** — **Screaming Frog** free tier does 500
+   URLs, which is comfortably more than this site has. Crawl the **`www`** host:
+   that is what Wix serves and what every ranking URL uses.
+3. **Export** the Internal → HTML list with URL, status code, title and H1.
+4. **Send me the export.** I will diff it against the 35 exact rules and the
+   pattern rules, and write entries for anything unresolved. Fast — the same
+   analysis that produced the current map.
+5. **After launch, crawl `https://7ohyea.ca` again** and compare. Anything on the
+   old list missing from the new one is the fix list.
+
+⚠️ **The sandbox cannot do the crawl** — egress to `7ohyea.ca` is blocked at the
+proxy (verified 2026-09-04, `curl` returns nothing at all). It has to be run
+from a real machine.
+
+⚠️ **Crawl the old site, not `7ohyea.vercel.app`.** The preview URL is the *new*
+site; crawling it tells you what you already have, not what you are replacing.
+
+---
+
 ## 1 · GATE — email works (do this first, and before DNS)
 
 Sending domain is **`7ohyea.com`** (owner's decision 2026-09-03). It is
@@ -601,6 +648,26 @@ data does not split at the moment you most need to read it.
 ⚠️ **Keep the old `www` prefix property.** Do not delete it: it holds the
 historical data you would want to compare against, and it will keep showing the
 `www` URLs redirecting, which is useful evidence the migration worked.
+
+### 6b-2 — Getting a signal FASTER than the Pages report
+
+🔴 **Search Console's Pages report lags 2–3 days and nothing shortens it.** That
+is the gap between "the site is live" and "Google agrees the site is fine", and
+waiting it out blind is how a `Disallow: /` survives a weekend. Two ways to see
+sooner, both free, both from Andrew (2026-09-04):
+
+1. **URL Inspection → TEST LIVE URL.** This is the important one and it is a
+   *different button* from the default view: the default shows Google's **cached
+   last-crawl**, which for the first days after a cutover is the **Wix site**
+   and tells you nothing. **Test Live URL** fetches the page **right now**.
+   Run it **within minutes of the switch** on the homepage and three or four key
+   product pages. It reports whether Google can fetch it, whether crawling is
+   allowed, and the canonical it sees — i.e. exactly checks 1, 8 and 9 of §6a,
+   confirmed from Google's side rather than yours.
+2. **Bing Webmaster Tools + IndexNow.** Bing responds far faster than Google and
+   costs nothing to add. Useful as an early-warning signal even though Bing is
+   not where the traffic is: if Bing reports the new URLs fine within hours,
+   the migration mechanics are sound.
 
 ### 6c — Then the rest of the live checks
 
