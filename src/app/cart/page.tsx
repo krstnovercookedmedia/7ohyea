@@ -800,7 +800,7 @@ export default function CartPage() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <h3 style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 3 }}>{product.name}</h3>
                         <p style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>
-                          {(pack ?? 1) > 1 ? `${packTierLabel(pack ?? 1)} · $${packPrice(product, pack ?? 1).toFixed(2)} ea` : product.sub}
+                          {(pack ?? 1) > 1 ? `${packTierLabel(pack ?? 1, product.unit)} · $${packPrice(product, pack ?? 1).toFixed(2)} ea` : product.sub}
                         </p>
                       </div>
                       <div className="cart-item-controls">
@@ -1094,7 +1094,7 @@ export default function CartPage() {
                   <LineThumb product={product} size={34} />
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                      <span style={{ color: 'var(--ink-2)' }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1)})` : ''}</span>
+                      <span style={{ color: 'var(--ink-2)' }}>{product.name}{(pack ?? 1) > 1 ? ` (${packTierLabel(pack ?? 1, product.unit)})` : ''}</span>
                       <span style={{ fontWeight: 600, flexShrink: 0 }}>${(packPrice(product, pack ?? 1) * qty).toFixed(2)}</span>
                     </div>
                     {/* Editable only on step 2. There, the summary is the ONLY

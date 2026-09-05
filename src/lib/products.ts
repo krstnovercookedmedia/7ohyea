@@ -8,7 +8,7 @@ export interface Product {
   name: string;
   sub: string;
   cat: 'tab7oh' | 'mit' | 'powder' | 'sr17018';
-  strength: 's15' | 's30' | 's50' | 's80' | 'pure';
+  strength: 's15' | 's30' | 's50' | 's80' | 'pure' | 'powder';
   tone: string;
   price: number;
   compareAt?: number;
@@ -32,6 +32,20 @@ export interface Product {
   packPrices?: PackPrices | null;
   /** The "was" price per pack size, for the strikethrough. Same keys. */
   packCompareAt?: PackPrices | null;
+  /**
+   * How to *display* a quantity for a product that is not sold by the item.
+   *
+   * The powders are sold by weight, in sizes including 0.1 g and 0.5 g — and
+   * `cleanPackPrices()` requires a whole quantity, for good reason: `pack` feeds
+   * `unitsFor()` and the stock reservation, where a fraction would corrupt the
+   * arithmetic. So the quantity stays an integer in a **scaled base unit** and
+   * only the label divides: `{ label: 'g', per: 10 }` means the ladder is keyed
+   * in tenths of a gram, so `5` is 0.5 g and `100` is 10 g.
+   *
+   * Absent means the product is sold by the item and quantities read as packs,
+   * which is every tablet.
+   */
+  unit?: { label: string; per: number } | null;
   batch: string;
   stock?: number; // undefined = unlimited, 0 = out of stock
 }
@@ -48,6 +62,7 @@ export const STRENGTHS: Record<string, { label: string; mg: number; dot: string;
   s50:  { label: '50 mg', mg: 50, dot: 'vein-red',   note: 'high' },
   s80:  { label: '80 mg', mg: 80, dot: 'vein-red',   note: 'highest' },
   pure: { label: 'Mitragynine', mg: 0, dot: 'vein-gold',  note: 'research grade' },
+  powder: { label: 'Powder', mg: 0, dot: 'vein-gold', note: 'sold by weight' },
 };
 
 export const PRODUCTS: Product[] = [
@@ -287,6 +302,127 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
+    id: 'powder-7oh-93', img: '/products/powder-7oh-93.webp', batch: '7OH-P-93',
+    name: '93% pure 7OH powder',
+    sub: 'Highest purity',
+    cat: 'powder', strength: 'powder', tone: 't5',
+    price: 13, count: 'Sold by weight · from 0.5 g',
+    mg: 'By weight', purity: '93% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'Research-grade 7-hydroxymitragynine powder testing at roughly 93% purity across two samples (90.2-96.5% 7OH content). Lab reports available on request.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 5: 65, 10: 120, 20: 235, 30: 340, 50: 550, 100: 1050 },
+  },
+  {
+    id: 'powder-7oh-90', img: '/products/powder-7oh-93.webp', batch: '7OH-P-90',
+    name: '90% pure 7OH powder',
+    sub: 'High purity',
+    cat: 'powder', strength: 'powder', tone: 't5',
+    price: 12, count: 'Sold by weight · from 0.1 g',
+    mg: 'By weight', purity: '90% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'Research-grade 7-hydroxymitragynine powder at 90% purity. Similar in appearance to the 93% but an entirely separate batch, with its own lab report.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 1: 12, 5: 60, 10: 115, 20: 225, 30: 330, 50: 530, 100: 1000 },
+  },
+  {
+    id: 'powder-7oh-83', img: '/products/powder-7oh-83.webp', batch: '7OH-P-83',
+    name: '83% pure 7OH powder',
+    sub: 'Currently unavailable',
+    cat: 'powder', strength: 'powder', tone: 't5',
+    price: 11, count: 'Sold by weight · from 0.5 g',
+    mg: 'By weight', purity: '83% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'Research-grade 7-hydroxymitragynine powder at 83% purity. Lab reports available on request.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 5: 55, 10: 106, 20: 210, 30: 305, 50: 490, 100: 935 },
+    stock: 0,
+  },
+  {
+    id: 'powder-7oh-81', img: '/products/powder-7oh-77.webp', batch: '7OH-P-81',
+    name: '81% pure 7OH powder',
+    sub: 'Research grade',
+    cat: 'powder', strength: 'powder', tone: 't5',
+    price: 10, count: 'Sold by weight · from 0.5 g',
+    mg: 'By weight', purity: '81% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'A fresh batch of 7-hydroxymitragynine powder from the same supplier as the previous 77%, testing at 81% pure and noticeably less bitter than that batch.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 5: 50, 10: 97, 20: 190, 30: 275, 50: 445, 100: 850 },
+  },
+  {
+    id: 'powder-7oh-fullspectrum-65', img: '/products/powder-7oh-77.webp', batch: '7OH-P-FS65',
+    name: '65% pure 7OH "Full Spectrum" powder',
+    sub: 'Full spectrum',
+    cat: 'powder', strength: 'powder', tone: 't5',
+    price: 9, count: 'Sold by weight · from 0.1 g',
+    mg: 'By weight', purity: '65% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'A 65% pure 7-hydroxymitragynine "Full Spectrum" powder with high secondary-alkaloid content, for a broader alkaloid profile than the isolates.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 1: 9, 5: 45, 10: 85, 20: 165, 30: 240, 50: 385, 100: 735 },
+  },
+  {
+    id: 'powder-mit-95', img: '/products/mit-95.webp', batch: 'MIT-P-95',
+    name: '95% pure Mitragynine powder',
+    sub: 'Highest purity',
+    cat: 'mit', strength: 'powder', tone: 't5',
+    price: 2.7, count: 'Sold by weight · from 0.5 g',
+    mg: 'By weight', purity: '95% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'Mitragynine powder at 95% purity with 99% total alkaloid content. Lab report available on request. Not a beginner product — an accurate analytical balance is required to work with it.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 5: 13.5, 10: 24, 20: 46, 30: 67, 50: 103, 100: 195 },
+  },
+  {
+    id: 'powder-mit-fullspectrum-43', img: '/products/mit-fullspectrum-43.webp', batch: 'MIT-P-FS43',
+    name: '43% pure Mitragynine "Full Spectrum" powder',
+    sub: 'Full spectrum',
+    cat: 'mit', strength: 'powder', tone: 't5',
+    price: 1.35, count: 'Sold by weight · from 0.5 g',
+    mg: 'By weight', purity: '43.5% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'Mitragynine powder at 43.5% purity with 85.9% total alkaloid content, blended from three separate batches. Lab reports available on request.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 5: 6.75, 10: 12, 20: 23, 30: 33.5, 50: 51.5, 100: 97.5, 200: 190, 500: 420 },
+  },
+  {
+    id: 'powder-sr17018-99', img: '/products/powder-7oh-93.webp', batch: 'SR-P-99',
+    name: '99% Pure SR17018 Powder',
+    sub: 'Different compound',
+    cat: 'sr17018', strength: 'powder', tone: 't5',
+    price: 9.6, count: 'Sold by weight · from 0.5 g',
+    mg: 'By weight', purity: '99% pure', form: 'Loose powder',
+    rating: 0, reviews: 0,
+    blurb: 'SR17018 powder at 99% purity. SR17018 is a distinct compound from 7-hydroxymitragynine and from mitragynine, and is not a 7OH product.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+    // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
+    unit: { label: 'g', per: 10 },
+    packPrices: { 5: 48, 10: 93, 20: 180, 30: 260, 50: 420, 100: 780 },
+  },
+  {
     id: 'lemon-mit-100', img: '/products/lemon-mit-100.webp', batch: 'MIT-2501-LM',
     name: '100 mg Mitragynine Tablet - Lemon',
     sub: 'Mitragynine reference',
@@ -430,13 +566,27 @@ export function productSupportsPacks(p: Product): boolean {
  * Driven by the product's own ladder when it has one, so a product with no
  * 200-pack does not advertise one. Falls back to PACK_TIERS.
  */
+/**
+ * The smallest quantity this product is actually sold in.
+ *
+ * 🔴 Not always 1. A powder's ladder starts at 5 (0.5 g) or 1 (0.1 g) depending
+ * on whether it has a sample size, so defaulting a picker to 1 would select a
+ * size that is not offered — `packPrice()` would fall through to `qty x price`
+ * and quote an amount no tier button matches. Every caller that needs a starting
+ * quantity should use this rather than assuming 1.
+ */
+export function smallestPackFor(p: Product): number {
+  const tiers = packTiersFor(p);
+  return tiers.length ? tiers[0].qty : 1;
+}
+
 export function packTiersFor(p: Product): PackTier[] {
   const ladder = cleanPackPrices(p.packPrices);
   if (!ladder) return PACK_TIERS;
   return Object.keys(ladder)
     .map(Number)
     .sort((a, b) => a - b)
-    .map(qty => ({ qty, label: packTierLabel(qty), off: 0 }));
+    .map(qty => ({ qty, label: packTierLabel(qty, p.unit), off: 0 }));
 }
 
 /**
@@ -492,7 +642,16 @@ export function packSavingPct(p: Product, tierQty: number): number {
   return Math.round(((was - now) / was) * 100);
 }
 
-export function packTierLabel(tierQty: number): string {
+export function packTierLabel(tierQty: number, unit?: Product['unit']): string {
+  // A product sold by weight labels the amount, not a pack count: 5 tenths of a
+  // gram is "0.5 g", never "5-pack". `per` is checked for sanity because this
+  // value can come from a database row.
+  if (unit && Number.isFinite(unit.per) && unit.per > 0) {
+    const amount = tierQty / unit.per;
+    // Trim a trailing .0 so 1 g is not "1.0 g", but keep 0.5 and 0.1.
+    const shown = Number.isInteger(amount) ? String(amount) : String(Number(amount.toFixed(2)));
+    return `${shown} ${unit.label}`;
+  }
   return PACK_TIERS.find(t => t.qty === tierQty)?.label
     ?? (tierQty === 1 ? 'Single' : `${tierQty}-pack`);
 }

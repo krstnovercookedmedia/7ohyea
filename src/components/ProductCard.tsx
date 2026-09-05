@@ -10,6 +10,7 @@ import FavoriteButton from './FavoriteButton';
 import Stars from './Stars';
 import { useReviewSummary } from '@/lib/reviewSummary';
 import type { Product } from '@/lib/products';
+import { smallestPackFor } from '@/lib/products';
 
 interface ProductCardProps {
   p: Product;
@@ -69,7 +70,10 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   // more once Buy it now landed here, because the grid became a place people
   // buy from rather than only browse.
   const add = () => {
-    addItem(p.id, 1, 1);
+    // The smallest size sold, not literally 1: for a powder, pack 1 is 0.1 g,
+    // which is a quantity most of them do not even offer. Tablets are unchanged
+    // because their smallest tier IS 1.
+    addItem(p.id, 1, smallestPackFor(p));
     funnel.addToCart(p.id, p.name, p.price, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1600);
@@ -96,7 +100,10 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   const buyNow = () => {
     const inCart = useCart.getState().items.some(i => i.id === p.id && (i.pack ?? 1) === 1);
     if (!inCart) {
-      addItem(p.id, 1, 1);
+      // The smallest size sold, not literally 1: for a powder, pack 1 is 0.1 g,
+    // which is a quantity most of them do not even offer. Tablets are unchanged
+    // because their smallest tier IS 1.
+    addItem(p.id, 1, smallestPackFor(p));
       // Only when something was actually added — firing on a no-op would
       // double-count the item against the add that already recorded it.
       funnel.addToCart(p.id, p.name, p.price, 1);

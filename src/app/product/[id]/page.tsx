@@ -9,7 +9,7 @@ import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -72,7 +72,11 @@ export default function ProductPage() {
   // Watched by <StickyBuyBar/>: while this row is off screen the bar stands in
   // for it, so the buy action is reachable from anywhere on the page.
   const buyRowRef = useRef<HTMLDivElement>(null);
-  const [pack, setPack] = useState(1);
+  // 🔴 The smallest size actually offered, not 1. A powder's ladder starts at
+  // 0.5 g (5 tenths) or 0.1 g (1), so hardcoding 1 would preselect a quantity
+  // with no tier button — packPrice() falls through to qty x price and quotes a
+  // figure nothing on screen matches. Lazy initialiser so it is computed once.
+  const [pack, setPack] = useState(() => smallestPackFor(p));
   const [tab, setTab] = useState('about');
   const [added, setAdded] = useState(false);
   // Which image URLs failed to load, keyed by src rather than a single boolean.
@@ -498,7 +502,7 @@ export default function ProductPage() {
                           {save > 0 && (
                             <span style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', background: 'var(--forest)', color: '#fff', fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 99, whiteSpace: 'nowrap' }}>save {save}%</span>
                           )}
-                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{t.qty === 1 ? 'Single' : `${t.qty}-pack`}</div>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{t.label}</div>
                           <div className="display" style={{ fontSize: 14.5, fontWeight: 700, color: active ? 'var(--forest)' : 'var(--ink)', marginTop: 2, whiteSpace: 'nowrap' }}>${total.toFixed(2)}</div>
                           {wasTotal && (
                             <div style={{ fontSize: 9.5, color: 'var(--ink-4)', textDecoration: 'line-through', whiteSpace: 'nowrap' }}>${wasTotal.toFixed(2)}</div>
@@ -524,7 +528,7 @@ export default function ProductPage() {
                     </>
                   )}
                 </span>
-                <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{hasPacks && pack > 1 ? packTierLabel(pack) : p.serving}</span>
+                <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{hasPacks && pack > 1 ? packTierLabel(pack, p.unit) : p.serving}</span>
               </div>
               {/* .buy-row rather than an inline style: the row now holds three
                   controls, and at 390px it only fits if the media query can trim
