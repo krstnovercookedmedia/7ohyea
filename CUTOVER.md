@@ -435,6 +435,30 @@ Only once §1 and §4 are green.
 so the management panel is Wix but a transfer's losing registrar is Tucows. Both
 "it's at Wix" and "it's at Tucows" are true statements about different layers.
 
+### 5a — Two pieces of standard migration advice, and why they do not apply here
+
+Raised by an outside reviewer 2026-09-04. Both are sound in general; recording
+what was done with them so neither is re-argued mid-cutover.
+
+**"Lower the DNS TTL to 300s a day before you switch."** Correct advice when you
+are editing **records inside a zone you control** — and largely moot here,
+because step 2 changes **nameservers**, not records. Which nameservers answer for
+`7ohyea.ca` is published by the `.ca` registry with its own TTL (typically a
+day), and nothing in Wix or Vercel can shorten it. Wix's DNS editor does not
+expose per-record TTL either. So: not something to chase, and **not a reason to
+delay** — the practical consequence is only that some resolvers see the old
+site for a while, which §5 step 3 already warns about.
+✅ It *does* apply if you take the alternative path in §4a and edit the A/CNAME
+records in place instead. In that case lower the TTL the day before.
+
+**"Redirect the `.vercel.app` URL to your domain."** Declined, deliberately.
+The concern behind it — a second indexable copy of the store — is already closed
+a different way: `robots.ts` serves **`Disallow: /`** to any host that is not
+`7ohyea.ca`, and every canonical tag is a hardcoded `https://7ohyea.ca` origin
+rather than the request host. Redirecting it would additionally destroy the
+preview URL as a testing surface, which §0b depends on and which stays useful
+long after launch. **Keep it reachable and noindexed.**
+
 ---
 
 ## 6 · GATE — verify the live site, in this order
@@ -526,6 +550,32 @@ is in the tab and would be there either way.
 - ❌ Wrong: not found, or the source is a short skeleton. That means the body
   arrives only after JavaScript, and those 39 articles are invisible to search.
   **Tell me** — it is a code fix, not a setting.
+
+**8 · Canonicals resolve to `7ohyea.ca`, not `vercel.app`**
+
+View Source on any product page and find `rel="canonical"`.
+
+- ✅ Right: `https://7ohyea.ca/product/…`.
+- ❌ Wrong: any `vercel.app` origin. That would tell Google the real page is a
+  copy of a preview URL and hand it the ranking.
+- **This one is structurally safe** — `metadataBase` in `src/app/layout.tsx` and
+  `SITE_URL` in `src/lib/seo.ts` are hardcoded `https://7ohyea.ca` constants,
+  not derived from the request host, so a canonical *cannot* come out as
+  `vercel.app`. Checked anyway because it is cheap and the failure is invisible.
+
+**9 · Product structured data survived**
+
+On a product page, View Source and search for `application/ld+json`.
+
+- ✅ Right: a block containing `"@type": "Product"` with an `Offer` carrying
+  price and availability, and — only where the product genuinely has approved
+  reviews — an `AggregateRating`.
+- It lives in `src/app/product/[id]/layout.tsx`, so it is in the server-rendered
+  HTML rather than added by script.
+- ⚠️ **A product with no reviews must show NO `AggregateRating` at all.** It must
+  never fall back to `products.rating` / `products.reviews`, which are seeded
+  marketing numbers; publishing those as review markup is snippet spam and the
+  penalty is the whole site's rich results.
 
 ### 6b — Search Console, after the checks pass
 
