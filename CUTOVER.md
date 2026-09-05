@@ -53,12 +53,18 @@ Not pessimism; there are no Supabase credentials here and no egress to the live
 site, so the following are *unknown* rather than *working*:
 
 1. **Any email actually arriving.** Gate 1.
-2. **Blog articles' server-rendered HTML.** With no database, `/blog` correctly
-   shows "couldn't load" and `/blog/<slug>` correctly **404s** — `getPost`
+2. ✅ **Blog articles' server-rendered HTML — VERIFIED 2026-09-04.** The owner
+   ran View Source on a live article at `7ohyea.vercel.app` and found the body
+   text in the raw HTML. So the 39 imported posts are genuinely
+   server-rendered and Google can read them. **This was the last unknown with
+   real value behind it** — those articles exist entirely for search traffic,
+   and nothing before this had ever looked at their rendered output.
+   Why it could not be checked here: with no database, `/blog` correctly shows
+   "couldn't load" and `/blog/<slug>` correctly **404s**, because `getPost`
    returns null on a database failure rather than inventing an article from a
-   hardcoded copy, which is what once left deleted posts on the site. Correct
-   behaviour, and it means the 39 imported articles' body HTML has **never been
-   seen rendered**.
+   hardcoded copy — which is what once left deleted posts on the site. Correct
+   behaviour, and indistinguishable from the bug, which is why it took a real
+   database to settle.
 3. **Anything reading the live database** — real stock, real orders, the loyalty
    config, the admin panel's own data.
 4. **A real payment**, a real label purchase, a real customer journey end to end.
@@ -105,12 +111,16 @@ Two properties make it safe:
 
 ### Can be fully tested today
 
-1. 🔴 **View Source on a blog article.** The check from §6a, and it needs **no
-   domain at all** — the database is the same one production uses. Open
-   `https://7ohyea.vercel.app/blog`, click any article, View Source, and search
-   for a sentence from the middle of the body. **This is the highest-value thing
-   on this page**: those 39 imported posts exist entirely for search traffic and
-   their rendered output has never been looked at by anyone.
+1. ✅ **View Source on a blog article — DONE 2026-09-04, body found in the raw
+   HTML.** Kept because it is worth re-running if the blog pages are ever
+   touched: they were converted from client components to server components
+   precisely because a crawler was receiving a skeleton, and the regression
+   would be silent. The check needs **no domain at all**, because the database
+   is the same one production uses: open `https://7ohyea.vercel.app/blog`, click
+   any article, **View Source** (not Inspect — Inspect shows the page after
+   JavaScript, which is exactly what this has to see past), and search for a
+   sentence from the **middle of the body**, never the title, which is in the
+   tab either way.
 2. **The legacy redirects**, e.g.
    `https://7ohyea.vercel.app/product-page/buy-7oh-canada-50mg-tablet-orange`
    → should land on `/product/orange-50`. Same for `/contact-7ohyea`,
