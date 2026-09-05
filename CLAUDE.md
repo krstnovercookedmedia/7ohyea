@@ -1233,8 +1233,36 @@ the detail line under each row carries whatever identifies the card.
   cost is near-fixed regardless of how many tablets are inside. **A pricing
   decision the owner has deferred** — free-shipping threshold, flat subsidised
   rate, order minimum, or live rates as-is. Not a bug; don't "fix" it in code.
-- Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-aware**:
-  after Friday 2pm PT and all weekend it targets Monday (no Sat/Sun dispatch).
+- Ship-cutoff countdown (`src/components/ShippingCountdown.tsx`) is **weekend-
+  AND holiday-aware**: after Friday 2pm PT and all weekend it targets Monday (no
+  Sat/Sun dispatch), and it steps over statutory holidays too.
+  🔴 **The holiday half was added 2026-09-04, two days before it mattered.** On
+  the Friday before Labour Day the countdown said "ships Monday" for a day the
+  post office is shut — while the old Wix site was carrying a banner saying
+  exactly the opposite. Noticed only because Kyle's partner screenshotted that
+  banner for an unrelated reason.
+  - Dates live in **`src/lib/shippingHolidays.ts`**, which like `shippingRates.ts`
+    **must stay import-free** — a client component reads it, so anything
+    reachable from there ships to every visitor. Pinned by a test.
+  - Scope is **British Columbia**, because that is where parcels are handed over.
+    BC Family Day and BC Day are in; provincial days BC doesn't keep are not.
+  - **Holidays already past are deliberately absent.** They cannot affect a
+    future dispatch, and adding them breaks `shipCutoff.test.ts`, which uses the
+    week of BC Day 2026 as an ordinary one.
+  - ⚠️ **The list is hand-maintained and WILL run out**, failing silently —
+    holidays would just stop being skipped. `shippingHolidays.test.ts` fails the
+    build once coverage drops below **120 days**. That is a deliberate alarm with
+    four months of warning: **add the next year, don't raise the threshold.**
+  - `computeCutoff()` returns `holidayName`, so the copy can say *why* dispatch
+    slipped. "We don't ship weekends" on the Friday before Labour Day is true and
+    is not the reason. It is seeded with **today's** holiday, not just the days
+    ahead — someone browsing *on* Labour Day is delayed by a holiday the
+    look-ahead loop never examines, and fell back to the weekend wording on a
+    Monday. Found by a test, not by reading it.
+  - The search runs **9 days, not 7**: Christmas 2026 closes Fri 25, the weekend,
+    and Mon 28 (Boxing Day observed), and a 7-day window can miss the far side of
+    a cluster and fall through to the "ships today" fallback — promising same-day
+    dispatch on a closed day.
 
 ## CSS: no framework, and the reset is layered (IMPORTANT)
 - **Tailwind was removed.** It was in `package.json` but the site never used a

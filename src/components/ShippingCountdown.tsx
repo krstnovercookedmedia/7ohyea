@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { SITE } from '@/config/site';
+import { isShippingDay, holidayOn } from '@/lib/shippingHolidays';
 
 // Wall-clock time in a timezone → absolute UTC ms (DST-safe).
 function zonedWallToUtcMs(y: number, mo: number, d: number, h: number, mi: number, tz: string) {
@@ -32,36 +33,54 @@ function partsInTz(ms: number, tz: string) {
 function dowOf(y: number, mo: number, d: number) {
   return new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
 }
-const isBusinessDay = (dow: number) => dow >= 1 && dow <= 5; // Mon–Fri
 
-// Next shipping dispatch: the cutoff instant of the next *business* day we can
-// actually hand a parcel to Canada Post. We don't ship weekends (post office
-// closed Sat/Sun), so after Friday's cutoff — and all through the weekend — the
-// next dispatch rolls to Monday.
-// Exported for tests: the weekend/cutoff rollover is fiddly date logic and the
-// easiest thing in this file to get subtly wrong.
+// Next shipping dispatch: the cutoff instant of the next day we can actually
+// hand a parcel over. Weekends are out (post office shut Sat/Sun) and so are
+// statutory holidays — see shippingHolidays.ts, which is why this takes the
+// whole date rather than just the weekday.
+//
+// 🔴 `holidayName` is the holiday that caused the roll-forward, when one did.
+// It exists so the copy can say *why* dispatch is Tuesday instead of repeating
+// "we don't ship weekends", which on the Friday before Labour Day is both
+// unhelpful and not the actual reason.
+//
+// Exported for tests: the weekend/holiday/cutoff rollover is fiddly date logic
+// and the easiest thing in this file to get subtly wrong.
 export function computeCutoff() {
   const { cutoffHour, cutoffMinute, timeZone } = SITE.shipping;
   const now = Date.now();
   const t = partsInTz(now, timeZone);
   const todayCutoff = zonedWallToUtcMs(t.y, t.mo, t.d, cutoffHour, cutoffMinute, timeZone);
 
-  // Ships today only on a weekday, before the cutoff.
-  if (isBusinessDay(dowOf(t.y, t.mo, t.d)) && now < todayCutoff) {
-    return { target: todayCutoff, shipsToday: true, daysAhead: 0, shipDow: dowOf(t.y, t.mo, t.d) };
+  // Ships today only on a shipping day, before the cutoff.
+  if (isShippingDay(t.y, t.mo, t.d) && now < todayCutoff) {
+    return { target: todayCutoff, shipsToday: true, daysAhead: 0, shipDow: dowOf(t.y, t.mo, t.d), holidayName: null as string | null };
   }
 
-  // Otherwise advance to the next business day and target its cutoff. Anchor on
+  // Otherwise advance to the next shipping day and target its cutoff. Anchor on
   // noon so adding whole days can't land on a DST-shifted instant.
   const noonToday = zonedWallToUtcMs(t.y, t.mo, t.d, 12, 0, timeZone);
-  for (let i = 1; i <= 7; i++) {
+  // Remember the first holiday stepped over, so the copy can name it. A weekend
+  // needs no explaining; a closed Monday does.
+  //
+  // 🔴 Seeded with TODAY's holiday, not just the days ahead. Someone browsing on
+  // Labour Day itself is delayed by a holiday the loop below never looks at — it
+  // starts at tomorrow, finds an ordinary Tuesday, and returns immediately. The
+  // reason line then fell back to "we don't ship weekends" on a Monday, which is
+  // both wrong and the least useful thing it could say. Caught by a test rather
+  // than by reading it.
+  let skipped: string | null = holidayOn(t.y, t.mo, t.d);
+  // 9 days, not 7: a holiday adjacent to a weekend can push dispatch further
+  // out than a week from a Saturday, and returning "today" as a fallback would
+  // promise same-day dispatch on a closed day.
+  for (let i = 1; i <= 9; i++) {
     const p = partsInTz(noonToday + i * 86_400_000, timeZone);
-    const dow = dowOf(p.y, p.mo, p.d);
-    if (isBusinessDay(dow)) {
-      return { target: zonedWallToUtcMs(p.y, p.mo, p.d, cutoffHour, cutoffMinute, timeZone), shipsToday: false, daysAhead: i, shipDow: dow };
+    if (isShippingDay(p.y, p.mo, p.d)) {
+      return { target: zonedWallToUtcMs(p.y, p.mo, p.d, cutoffHour, cutoffMinute, timeZone), shipsToday: false, daysAhead: i, shipDow: dowOf(p.y, p.mo, p.d), holidayName: skipped };
     }
+    skipped ??= holidayOn(p.y, p.mo, p.d);
   }
-  return { target: todayCutoff, shipsToday: true, daysAhead: 0, shipDow: dowOf(t.y, t.mo, t.d) };
+  return { target: todayCutoff, shipsToday: true, daysAhead: 0, shipDow: dowOf(t.y, t.mo, t.d), holidayName: null as string | null };
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -76,11 +95,11 @@ function Unit({ value, label }: { value: string; label: string }) {
 }
 
 export default function ShippingCountdown() {
-  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; shipLabel: string; localTime: string } | null>(null);
+  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; shipLabel: string; localTime: string; holidayName: string | null } | null>(null);
 
   useEffect(() => {
     const tick = () => {
-      const { target, shipsToday, daysAhead, shipDow } = computeCutoff();
+      const { target, shipsToday, daysAhead, shipDow, holidayName } = computeCutoff();
       const rem = Math.max(0, target - Date.now());
       const total = Math.floor(rem / 1000);
       const pad = (n: number) => String(n).padStart(2, '0');
@@ -96,6 +115,7 @@ export default function ShippingCountdown() {
         shipsToday,
         shipLabel,
         localTime,
+        holidayName,
       });
     };
     tick();
@@ -134,7 +154,10 @@ export default function ShippingCountdown() {
           {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) for {SITE.shipping.promise} · ships from {SITE.region.split(',')[0]}</>
         ) : (
           <>Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong> {state.shipLabel}
-          {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) to ship <strong style={{ color: '#fff' }}>{state.shipLabel}</strong> · we don&apos;t ship weekends · from {SITE.region.split(',')[0]}</>
+          {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) to ship <strong style={{ color: '#fff' }}>{state.shipLabel}</strong>
+          {/* Name the holiday when one is the reason. "We don't ship weekends"
+              on the Friday before Labour Day is true and not the answer. */}
+          {' · '}{state.holidayName ? <>closed {state.holidayName}</> : <>we don&apos;t ship weekends</>} · from {SITE.region.split(',')[0]}</>
         )}
       </div>
     </div>
