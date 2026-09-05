@@ -71,9 +71,12 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // renamed. Still indexed, so both have to be honoured.
   { source: '/product-page/buy-7oh-tablets-canada', destination: '/product/lime-30', permanent: true },
   { source: '/product-page/buy-30mg-mgm15-tablet-cherry', destination: '/product/cherry-30', permanent: true },
-  // "Mixed Berry" on the old site. Mapped by inference from the name — worth
-  // confirming against the live Wix product before cutover.
-  { source: '/product-page/7oh-30mg-single-tablet-assorted-fruit-flavors', destination: '/product/ice-berry-30', permanent: true },
+  // ✅ "Mixed Berry" on the old site. This pointed at Ice Berry by inference from
+  // the name, flagged as needing confirmation — and the Wix catalogue export
+  // (2026-09-05) settled it the other way: **Mixed Berry and Ice Berry are two
+  // distinct products**, both in the export. Mixed Berry was added here, so this
+  // now goes to the actual product rather than to its nearest-sounding neighbour.
+  { source: '/product-page/7oh-30mg-single-tablet-assorted-fruit-flavors', destination: '/product/mixed-berry-30', permanent: true },
 
   // ── From Search Console, 2026-09-02 ──────────────────────────────────────
   //
@@ -107,11 +110,13 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // be taken at all.
   { source: '/product-page/buy-7oh-canada-50mg-tablet-fruit-punch', destination: '/product/fruit-punch-50', permanent: true },    // sitemap only, no impressions
 
-  // ⚠️ Inferred, like the assorted-fruit one above: Wix had both an "assorted
-  // fruit flavors" and a "mixed berry" 30mg page, and Ice Berry is the only
-  // mixed-berry 30mg tablet here. Worth confirming against the old product
-  // before anyone treats it as verified.
-  { source: '/product-page/buy-7oh-canada-30mg-tablet-mixed-berry', destination: '/product/ice-berry-30', permanent: true },      // 78 impr
+  // ✅ The same correction as the assorted-fruit rule above. The reasoning here
+  // was that "Ice Berry is the only mixed-berry 30mg tablet here" — true at the
+  // time, and no longer: the catalogue export carries Mixed Berry as its own
+  // product and it has been added. 🔑 Both of these were honest inferences that
+  // happened to be wrong, and only the real catalogue could say so — a reminder
+  // that "closest match by name" is a guess even when it reads as obvious.
+  { source: '/product-page/buy-7oh-canada-30mg-tablet-mixed-berry', destination: '/product/mixed-berry-30', permanent: true },    // 78 impr
 
   // Discontinued products whose pages still rank. These cannot 404, and there is
   // no equivalent product to point at, so the shop is the honest answer — it's
@@ -120,21 +125,29 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // that a retired product has no replacement, and because the numbers are worth
   // keeping next to it.
   //
-  // 🔴 Grape is the largest single loss in this whole map — 2402 impressions and
-  // 73 clicks — and it goes to /shop because there is no grape product any more.
-  // If Grape is ever restocked, this is the first line to change.
-  { source: '/product-page/buy-7oh-canada-15mg-tablet-grape', destination: '/shop', permanent: true },                            // 2402 impr, 73 clicks
+  // ✅ Grape was the largest single loss in this whole map — 2402 impressions
+  // and 73 clicks — and it pointed at /shop because no grape product existed.
+  // **The product was added 2026-09-05** from the Wix catalogue export, so this
+  // now lands on the page the URL actually earned its ranking for. A redirect to
+  // a listing passes far less than one to the replacement page, which is why
+  // this line was flagged as the first to change if Grape ever came back.
+  { source: '/product-page/buy-7oh-canada-15mg-tablet-grape', destination: '/product/grape-15', permanent: true },                // 2402 impr, 73 clicks
   { source: '/product-page/buy-7oh-canada-93-pure-powder', destination: '/shop', permanent: true },                               // 946 impr, 25 clicks
   { source: '/product-page/buy-7oh-canada-83-pure-powder', destination: '/shop', permanent: true },                               // 727 impr, 20 clicks
   { source: '/product-page/buy-7oh-canada-77-pure-powder', destination: '/shop', permanent: true },                               // 546 impr
   { source: '/product-page/buy-95-pure-mitragynine-kratom-extract-powder-canada', destination: '/shop', permanent: true },        // 228 impr, 27 clicks
   { source: '/product-page/65-pure-7oh-powder', destination: '/shop', permanent: true },                                          // 175 impr
-  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/shop', permanent: true }, // 57 impr
+  // Added 2026-09-05 alongside Grape, same reason.
+  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/product/fullspectrum-lemonade-15', permanent: true }, // 57 impr
   { source: '/product-page/buy-43-pure-mitragynine-full-spectrum-powder-canada', destination: '/shop', permanent: true },         // 27 impr
   // ⚠️ SR17018 is a DIFFERENT compound, not the 50mg Orange 7OH tablet. Sending
   // it to /product/orange-50 on the strength of the word "orange" would put a
-  // visitor on the wrong chemical.
-  { source: '/product-page/50mg-sr17018-tablet-orange', destination: '/shop', permanent: true },
+  // visitor on the wrong chemical — which is why it went to /shop while no
+  // SR17018 product existed.
+  // ✅ **The real SR17018 tablet was added 2026-09-05**, so this can finally go
+  // to the right page. Note the destination: `sr17018-orange-50`, NOT
+  // `orange-50`. Those two ids differ by a prefix and are different compounds.
+  { source: '/product-page/50mg-sr17018-tablet-orange', destination: '/product/sr17018-orange-50', permanent: true },
 
   // Content pages. `/category/buy-7oh-canada-products` is the old shop index and
   // ranks in its own right, so it gets an exact entry rather than falling to the

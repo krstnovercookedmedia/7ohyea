@@ -7,7 +7,7 @@ export interface Product {
   id: string;
   name: string;
   sub: string;
-  cat: 'tab7oh' | 'mit' | 'powder';
+  cat: 'tab7oh' | 'mit' | 'powder' | 'sr17018';
   strength: 's15' | 's30' | 's50' | 's80' | 'pure';
   tone: string;
   price: number;
@@ -65,6 +65,18 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
+    id: 'grape-15', img: '/products/grape-15.webp', batch: '7OH-2501-GR',
+    name: '15 mg 7OH Tablet - Grape',
+    sub: 'Lowest strength',
+    cat: 'tab7oh', strength: 's15', tone: 't3',
+    price: 3, count: 'Single tablet · 15 mg 7OH',
+    mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 0, reviews: 0,
+    blurb: 'A calibrated 15 mg 7-hydroxymitragynine reference tablet in a Grape profile. Research-grade and lab-tested for consistent, reproducible alkaloid content batch to batch.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
     id: 'mojito-15', img: '/products/mojito-15.webp', batch: '7OH-2505-MJ',
     name: '15 mg 7OH Tablet - Mojito (Mint/Lime)',
     sub: 'Lowest strength',
@@ -87,6 +99,18 @@ export const PRODUCTS: Product[] = [
     rating: 4.8, reviews: 4,
     badge: 'Full spectrum',
     blurb: 'A full-spectrum reference tablet in a Mint profile, combining 15 mg 7-hydroxymitragynine, 40 mg mitragynine, and 40 mg of minor alkaloids (7 mg paynantheine, 29 mg speciociliatine, 4 mg speciogynine) — roughly 95 mg total alkaloid content. Made from a blend of our 77% 7OH powder and full-spectrum mitragynine powder, and lab-tested for consistent, reproducible alkaloid content batch to batch.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
+    id: 'fullspectrum-lemonade-15', img: '/products/fullspectrum-mint-15.webp', batch: '7OH-2505-SL',
+    name: '15 mg 7OH "Full Spectrum" Tablet - Strawberry Lemonade',
+    sub: 'Full spectrum',
+    cat: 'tab7oh', strength: 's15', tone: 't6',
+    price: 3, count: 'Single tablet · 15 mg 7OH',
+    mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 0, reviews: 0,
+    blurb: 'A 15 mg "Full Spectrum" tablet in a Strawberry Lemonade profile, pressed from our 65% full-spectrum powder for a higher secondary-alkaloid content than the isolate tablets.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
@@ -143,6 +167,22 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
+    // ⚠️ A SEPARATE product from Ice Berry above, not a rename of it. The Wix
+    // catalogue export carries both as distinct products, which settles the
+    // open question in redirects.ts about whether the old "assorted fruit"
+    // URL pointing at Ice Berry was a safe inference: there were two.
+    id: 'mixed-berry-30', img: '/products/ice-berry-30.webp', batch: '7OH-2505-MB',
+    name: '30 mg 7OH Tablet - Mixed Berry',
+    sub: 'Mid strength',
+    cat: 'tab7oh', strength: 's30', tone: 't2',
+    price: 6, count: 'Single tablet · 30 mg 7OH',
+    mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
+    rating: 0, reviews: 0,
+    blurb: 'A 30 mg 7-hydroxymitragynine reference tablet in a Mixed Berry profile, pressed from our 93% 7OH powder. Lab-tested for reproducible alkaloid content batch to batch.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
     // NOT a 7OH tablet — this is MGM-15, confirmed by the owner 2026-08-12. It
     // had been described and priced as 30 mg 7OH at $6, which was both the wrong
     // compound and a 33% underprice against the live $9.
@@ -173,6 +213,18 @@ export const PRODUCTS: Product[] = [
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 47,
     blurb: 'A 50 mg 7OH reference tablet in an Orange profile. Calibrated for protocols that require a larger, consistent reference dose.',
+    use: 'Analytical & research use only',
+    serving: 'Not for human consumption',
+  },
+  {
+    id: 'sr17018-orange-50', img: '/products/orange-50.webp', batch: 'SR-2505-OR',
+    name: '50 mg SR17018 Tablet - Orange',
+    sub: 'Different compound',
+    cat: 'sr17018', strength: 's50', tone: 't4',
+    price: 6, count: 'Single tablet · 50 mg SR17018',
+    mg: '50 mg', purity: '99% pure', form: 'Pressed tablet',
+    rating: 0, reviews: 0,
+    blurb: 'A 50 mg SR17018 reference tablet in an Orange profile. SR17018 is a distinct compound from 7-hydroxymitragynine and from mitragynine — it is not a 7OH product and should not be treated as one.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
