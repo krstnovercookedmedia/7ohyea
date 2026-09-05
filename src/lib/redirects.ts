@@ -94,6 +94,18 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/product/mojito-15', permanent: true },               // 39 impr
   { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/product/fullspectrum-mint-15', permanent: true }, // 35 impr
   { source: '/product-page/50mg-7oh-tablet-wild-berry', destination: '/product/wild-berry-50', permanent: true },                 // indexed, no impressions yet
+  // 🔴 Found by crawling the old site's sitemaps (2026-09-04), NOT by the Search
+  // Console exports — it has earned no impressions, so it never appeared in the
+  // Performance report the rest of this list was built from. It is nonetheless a
+  // live, indexable page on the old store for a product we still sell, so
+  // without this it fell to the `/product-page/:slug` pattern and landed on
+  // `/shop`. That is the exact failure this map exists to prevent: a redirect to
+  // a listing passes far less than one to the replacement page.
+  // 🔑 The general lesson: GSC lists URLs that earned traffic; only a crawl (or
+  // the sitemap) lists URLs that EXIST. A migration needs both, and the second
+  // one has to be taken before the old site goes, because afterwards it cannot
+  // be taken at all.
+  { source: '/product-page/buy-7oh-canada-50mg-tablet-fruit-punch', destination: '/product/fruit-punch-50', permanent: true },    // sitemap only, no impressions
 
   // ⚠️ Inferred, like the assorted-fruit one above: Wix had both an "assorted
   // fruit flavors" and a "mixed berry" 30mg page, and Ice Berry is the only

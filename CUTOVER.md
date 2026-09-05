@@ -183,7 +183,56 @@ than finding it at 9am on cutover day.
 
 ---
 
-## 0c · Crawl the OLD site before it goes — and do it before the cutover
+## 0c · ✅ DONE 2026-09-04 — the old site's inventory, and what it found
+
+**Complete: all six Wix sub-sitemaps plus a Screaming Frog crawl of
+`www.7ohyea.ca`. 67 unique URLs. Diffed against the redirect map — zero would
+404.**
+
+| Set | Count | Unresolved |
+|---|---|---|
+| Blog posts `/post/*` | 39 | 0 |
+| Products `/product-page/*` | 14 | 0 |
+| Static pages | 7 | 0 |
+| Store category | 1 | 0 |
+
+🔴 **It found one real gap, and it is exactly the class GSC cannot show.**
+`/product-page/buy-7oh-canada-50mg-tablet-fruit-punch` is a live indexable page
+for a product still sold (`fruit-punch-50`) that has earned **no impressions**,
+so it never appeared in the Performance export the other 35 rules were built
+from. It was falling to the `/product-page/:slug` pattern and landing on
+`/shop`. Fixed with an exact rule.
+🔑 **The lesson, worth keeping: GSC lists URLs that earned traffic; a crawl or
+sitemap lists URLs that EXIST.** A migration needs both, and the second can only
+be taken while the old site is still serving.
+
+Two pages the exports never showed — `/about-7oh` and `/shipping-returns-7ohyea`
+— already resolved correctly, so the map's coverage was better than its source.
+
+**Also learned from the crawl, and only obtainable from it:**
+- **Six URLs already 404 on the old site**, including
+  `buy-7oh-canada-50mg-tablet-orange` and the 83% / 93% powders. Dead already,
+  so not this migration's problem; our rules still cover them, correctly, since
+  they were once indexed.
+- **The old site 301s apex → `www`.** So `www` is its canonical host and the
+  cutover **inverts** that (`www` → apex). Right call and already decided, but it
+  is a canonical-host change on top of a platform change, not just a platform
+  change.
+- **`/category/all-products` 301s to `/category/buy-7oh-canada-products`**
+  internally. Both are covered by `/category/:slug` → `/shop`.
+- **Wix member-profile URLs (`/profile/…`) exist but are deliberately NOT
+  mapped.** They are absent from Wix's own sitemap, carry no traffic, and a
+  `/profile/:path*` rule would sit in the codebase waiting to shadow a real
+  route if customer profiles are ever added. A 404 on a URL with no traffic and
+  no links is the honest answer.
+
+**After launch, crawl `https://7ohyea.ca` and compare against the 67** — anything
+on the old list missing from the new one is the fix list.
+
+<details>
+<summary>The original instructions, kept for the after-launch crawl</summary>
+
+## 0c-orig · Crawl the OLD site before it goes — and do it before the cutover
 
 Raised by Andrew 2026-09-04, and he is right. An earlier version of this file
 said a crawl would mostly duplicate the Search Console exports. **That was
@@ -227,6 +276,8 @@ from a real machine.
 
 ⚠️ **Crawl the old site, not `7ohyea.vercel.app`.** The preview URL is the *new*
 site; crawling it tells you what you already have, not what you are replacing.
+
+</details>
 
 ---
 
