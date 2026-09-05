@@ -1573,6 +1573,61 @@ from it at 900 dpi and cut to transparency.
   **green and orange** palette. Now near-black with the hero's red radial, the
   dark lockup, and type set in the real fonts (Hanken Grotesk + Space Mono).
 
+## Catalogue: 25 products, and the powders are sold BY WEIGHT
+
+✅ **The full Wix catalogue was imported 2026-09-05** — twelve products were
+missing and all twelve are now live. `2026_09_product_unit.sql`,
+`2026_09_products_from_wix_tablets.sql` and
+`2026_09_products_from_wix_powders.sql` were **run by the owner and confirmed
+working**. Four tablets (Grape, Strawberry Lemonade full-spectrum, Mixed Berry,
+SR17018 Orange) and eight powders.
+
+🔴 **Powder quantities are in TENTHS OF A GRAM.** `pack_prices` is keyed `5` for
+0.5 g, `10` for 1 g, `500` for 50 g, and `products.unit` —
+`{"label":"g","per":10}` — tells the storefront to divide when labelling. NULL
+means sold by the item, which is every tablet, so nothing about them changed.
+
+**Why scaled rather than storing 0.5 directly:** `pack` is not only a display
+value. It feeds `unitsFor()` and the stock reservation RPC, and
+`cleanPackPrices()` requires a whole quantity for exactly that reason — a
+fractional pack corrupts inventory arithmetic. Scaling keeps every quantity an
+integer while still selling a half gram. The largest size, 50 g, is `500`,
+inside the 1000 cap both the order schema and `cleanPackPrices` enforce.
+
+- ⚠️ **`smallestPackFor(p)`, never a hardcoded 1.** A powder's ladder starts at 5
+  (0.5 g) or 1 (0.1 g). The product page's picker and `ProductCard`'s add-button
+  both used a literal 1, which on a powder preselects a quantity with no tier
+  button — `packPrice()` falls through to `qty × price` and quotes a figure
+  nothing on screen matches. Correct for tablets too, whose smallest tier *is* 1.
+- ⚠️ **Tablets carry no ladder in `products.ts`; powders MUST.** The tablet
+  ladders live only in the database (`2026_08_pack_prices.sql`) because the file
+  is an outage stand-in, and its fallback `qty × price` can only *over*charge.
+  A powder without its ladder falls back to `PACK_TIERS` and offers
+  "0.1 g, 0.3 g, 0.5 g" at tablet prices. A tablet degrades to a dearer price; a
+  powder degrades to nonsense. Both behaviours are pinned by
+  `productUnits.test.ts`.
+- 🔴 **`dbToProduct` must read every column the storefront needs.** `unit` was
+  written by the migration and silently dropped on the way back out, because
+  `productsServer.ts` never read it — and **every test passed**, since they
+  exercise the static fallback which carries `unit` inline. The powders would
+  have read "5-pack" instead of "0.5 g" in production and nowhere else. Guarded
+  now by a test that greps that mapping for each column.
+- 🔴 **The DB column is `use_note`, not `use`.** The insert was written from the
+  TypeScript interface and failed on Run. `productUnits.test.ts` now asserts the
+  migration names the columns the mapping reads — the SQL and the mapping are in
+  different languages in different files and nothing else connects them.
+- ⚠️ **SR17018 is its own `cat`,** not `tab7oh` or `mit`. It is a different
+  compound, the same care `redirects.ts` takes in refusing to send the
+  `50mg-sr17018-tablet-orange` slug to `/product/orange-50` on the strength of
+  the word "orange". The two ids differ only by a prefix.
+- ⚠️ **`powder-7oh-83` is stocked 0 on purpose** — its own Wix description reads
+  "*Out of stock*, restock date unknown".
+- ⚠️ **11 of the 12 have NO photograph** (`img` NULL → placeholder tile). An
+  earlier draft pointed them at *other products'* pictures — the SR17018 tablet
+  at the 7OH Orange tablet's — which is the same compound confusion. A missing
+  photo says "no photo"; a borrowed one asserts something false. Two tests now
+  fail on an `img` path with no file, and on two products sharing one image.
+
 ## Pack quantities and pack pricing
 - Tiers are **1 / 3 / 5 / 10 / 20 / 30 / 50 / 100 / 200**, matching the old Wix
   dropdown so a returning customer finds the size they used to buy. Was
