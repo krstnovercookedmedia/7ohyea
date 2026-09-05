@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   PRODUCTS, packPrice, packTierLabel, packTiersFor, smallestPackFor,
-  cleanPackPrices, productSupportsPacks, type Product,
+  cleanPackPrices, productSupportsPacks, cleanUnit, type Product,
 } from './products';
 
 // The powders are sold by weight, and the quantity that reaches the cart, the
@@ -241,5 +241,42 @@ describe('product images point at files that exist', () => {
     const shared = [...byImg.entries()].filter(([, ids]) => ids.length > 1)
       .map(([img, ids]) => `${img} used by ${ids.join(', ')}`);
     expect(shared, `products sharing one photograph:\n${shared.join('\n')}`).toEqual([]);
+  });
+});
+
+describe('a database row keeps its unit', () => {
+  it('🔴 dbToProduct maps every field the storefront needs', () => {
+    // The bug this exists for: `unit` was written to the database by the
+    // migration and then silently dropped on the way out, because
+    // productsServer.ts never read the column. Every test still passed — they
+    // exercise the static PRODUCTS fallback, which carries `unit` inline — so
+    // the powders would have rendered as "5-pack" in production and nowhere
+    // else. Asserted on the source because dbToProduct needs a live client.
+    const src = readFileSync(path.join(process.cwd(), 'src', 'lib', 'productsServer.ts'), 'utf8');
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const col of ['r.pack_prices', 'r.unit', 'r.stock', 'r.gallery', 'r.use_note']) {
+      expect(code, `productsServer.ts never reads ${col}`).toContain(col);
+    }
+  });
+
+  it('cleanUnit refuses anything that would break the label maths', () => {
+    expect(cleanUnit({ label: 'g', per: 10 })).toEqual({ label: 'g', per: 10 });
+    // packTierLabel divides by `per`, so zero, negative and missing all have to
+    // fall back to pack labelling rather than yield Infinity or NaN on screen.
+    for (const bad of [null, undefined, 'g', [], { label: 'g' }, { label: 'g', per: 0 },
+                       { label: 'g', per: -1 }, { label: '', per: 10 }, { label: 'g', per: 'x' }]) {
+      expect(cleanUnit(bad), JSON.stringify(bad)).toBeUndefined();
+    }
+  });
+
+  it('the migration writes the column the mapping reads', () => {
+    // Both halves have to agree, and they are in different languages in
+    // different files — the SQL said `use` where the column is `use_note`,
+    // which is exactly this class of mismatch and only showed up on Run.
+    const sql = readFileSync(path.join(process.cwd(), 'supabase', 'migrations',
+      '2026_09_products_from_wix_powders.sql'), 'utf8');
+    expect(sql).toContain('unit');
+    expect(sql).toContain('use_note');
+    expect(sql).not.toMatch(/\buse,\s/);
   });
 });

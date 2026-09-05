@@ -7,7 +7,7 @@
 // Falls back to the static PRODUCTS array only if the DB is unreachable or
 // genuinely empty, so a Supabase hiccup can't take the whole storefront down.
 import { createServiceClient } from './supabase';
-import { cleanPackPrices } from './products';
+import { cleanPackPrices, cleanUnit } from './products';
 import { PRODUCTS as STATIC_PRODUCTS } from './products';
 import { rowsOrFallback } from './dbFallback';
 import type { Product } from './products';
@@ -38,6 +38,12 @@ function dbToProduct(r: Record<string, unknown>): Product {
     // any further than the row it came from.
     packPrices:   cleanPackPrices(r.pack_prices),
     packCompareAt: cleanPackPrices(r.pack_compare_at),
+    // 🔴 Without this the powders render as "5-pack" instead of "0.5 g", but
+    // ONLY when served from the database — the static fallback carries `unit`
+    // inline, so every test passed and the bug would have appeared in
+    // production alone. Validated here rather than trusted: `per` comes from a
+    // jsonb column, and packTierLabel divides by it.
+    unit:      cleanUnit(r.unit),
     batch:     (r.batch as string) || '',
     stock:     r.stock !== undefined && r.stock !== null ? Number(r.stock) : undefined,
   };

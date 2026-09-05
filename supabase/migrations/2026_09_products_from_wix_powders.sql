@@ -35,7 +35,7 @@ begin;
 
 insert into public.products
   (id, name, sub, cat, strength, tone, price, count, mg, purity, form,
-   rating, reviews, blurb, use, serving, img, batch, active, sort_order,
+   rating, reviews, blurb, use_note, serving, img, batch, active, sort_order,
    pack_prices, unit, stock)
 select * from (values
   (
@@ -135,7 +135,7 @@ select * from (values
     null::int
   )
 ) as v(id, name, sub, cat, strength, tone, price, count, mg, purity, form,
-       rating, reviews, blurb, use, serving, img, batch, active, sort_order,
+       rating, reviews, blurb, use_note, serving, img, batch, active, sort_order,
        pack_prices, unit, stock)
 where not exists (select 1 from public.products p where p.id = v.id);
 

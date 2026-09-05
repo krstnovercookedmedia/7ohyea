@@ -655,3 +655,20 @@ export function packTierLabel(tierQty: number, unit?: Product['unit']): string {
   return PACK_TIERS.find(t => t.qty === tierQty)?.label
     ?? (tierQty === 1 ? 'Single' : `${tierQty}-pack`);
 }
+
+/**
+ * Validate a `unit` value arriving from a database row.
+ *
+ * Returns undefined for anything unusable, which makes the product fall back to
+ * pack labelling — "5-pack" is wrong for a powder but it is at least a coherent
+ * quantity, where dividing by a missing or zero `per` yields Infinity or NaN on
+ * a price picker.
+ */
+export function cleanUnit(raw: unknown): Product['unit'] {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const { label, per } = raw as { label?: unknown; per?: unknown };
+  const n = Number(per);
+  if (typeof label !== 'string' || !label.trim()) return undefined;
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return { label: label.trim(), per: n };
+}

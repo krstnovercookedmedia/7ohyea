@@ -35,7 +35,7 @@ begin;
 
 insert into public.products
   (id, name, sub, cat, strength, tone, price, count, mg, purity, form,
-   rating, reviews, blurb, use, serving, img, batch, active, sort_order, pack_prices)
+   rating, reviews, blurb, use_note, serving, img, batch, active, sort_order, pack_prices)
 select * from (values
   (
     'grape-15',
@@ -106,7 +106,7 @@ select * from (values
     '{"1":6,"3":17,"5":28,"10":55,"20":105,"30":155,"50":250,"100":450}'::jsonb
   )
 ) as v(id, name, sub, cat, strength, tone, price, count, mg, purity, form,
-       rating, reviews, blurb, use, serving, img, batch, active, sort_order, pack_prices)
+       rating, reviews, blurb, use_note, serving, img, batch, active, sort_order, pack_prices)
 where not exists (select 1 from public.products p where p.id = v.id);
 
 do $$
