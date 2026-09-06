@@ -754,28 +754,56 @@ img { display: block; max-width: 100%; }
 .product-sub     { font-size: 15px; }
 .shop-hero-title { font-size: 25px; }
 
-/* Shop filter controls. Three native selects on one line at desktop width; on a
-   phone they share a row two-up and the third wraps, which is one or two rows
-   against the five the chips wrapped to. */
-.shop-filter-row  { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
-.shop-filter      { display: flex; flex-direction: column; gap: 5px; flex: 1 1 170px; min-width: 0; }
-.shop-filter-label{ font-size: 11.5px; font-family: var(--mono); letter-spacing: .07em;
-                    text-transform: uppercase; color: var(--ink-4); }
-.shop-select      { font-family: var(--sans); font-size: 14.5px; padding: 11px 14px;
-                    border-radius: var(--r-sm); border: 1px solid var(--line);
-                    background: var(--card); color: var(--ink); cursor: pointer;
-                    /* min-width: 0 with the flex basis above, or a long option
-                       name ("7OH tablets (16)") sets the control's min-content
-                       width and pushes the row past the viewport — the same trap
-                       as the cart's grid columns. */
-                    width: 100%; min-width: 0; }
-.shop-select:focus{ outline: none; border-color: var(--forest); }
+/* ── Shop filter controls ───────────────────────────────────────────────────
+   Each filter is a bordered field with its label inside it, rather than a bare
+   <select> under a floating caption: three unlabelled dropdowns in a row read
+   as a form to fill in, and the label sitting outside meant the eye had to
+   pair them up. Inside, each one is a single object.
+
+   The <select> stays native — it opens the OS picker on a phone and is
+   keyboard- and screen-reader-correct for free — but loses its own chrome so
+   the field around it is what you see. `appearance: none` removes the platform
+   arrow; the chevron below is drawn once, in CSS, so it matches on every OS
+   instead of being three different shapes on three different devices. */
+.shop-filter-row  { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin-bottom: 12px; }
+.shop-filter      { position: relative; display: flex; flex-direction: column; gap: 1px;
+                    flex: 1 1 190px; min-width: 0;
+                    padding: 9px 38px 9px 14px;
+                    border: 1px solid var(--line); border-radius: 12px;
+                    background: var(--card);
+                    transition: border-color .15s, box-shadow .15s; }
+.shop-filter:hover { border-color: var(--ink-4); }
+/* The whole field lights up when the select inside it takes focus — otherwise
+   the focus ring lands on an invisible control and nothing appears to happen. */
+.shop-filter:focus-within { border-color: var(--forest);
+                            box-shadow: 0 0 0 3px rgba(223,65,63,.13); }
+.shop-filter-label{ font-size: 10.5px; font-family: var(--mono); letter-spacing: .09em;
+                    text-transform: uppercase; color: var(--ink-4); line-height: 1.4; }
+.shop-select      { font-family: var(--sans); font-size: 15px; font-weight: 600;
+                    color: var(--ink); cursor: pointer;
+                    appearance: none; -webkit-appearance: none;
+                    border: none; background: transparent; padding: 0;
+                    /* width:100% with min-width:0 against the flex basis above.
+                       Without it a long option name ("7OH tablets (14)") sets
+                       the field's min-content width and pushes the row past the
+                       viewport — the same trap as the cart's grid columns. */
+                    width: 100%; min-width: 0;
+                    text-overflow: ellipsis; }
+.shop-select:focus{ outline: none; }
+/* One chevron, drawn here, so all three match regardless of platform. */
+.shop-filter::after { content: ''; position: absolute; right: 15px; top: 50%;
+                      width: 8px; height: 8px; margin-top: -5px;
+                      border-right: 1.8px solid var(--ink-3);
+                      border-bottom: 1.8px solid var(--ink-3);
+                      transform: rotate(45deg); pointer-events: none; }
 .shop-filter-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
 
 @media (max-width: 560px) {
-  /* Two per row rather than three: at 390px a third control leaves each about
-     110px, which truncates the option text inside the closed select. */
-  .shop-filter { flex: 1 1 calc(50% - 5px); }
+  /* Two per row rather than three: at 390px a third field leaves each about
+     110px, which truncates the option text inside the closed control. */
+  .shop-filter { flex: 1 1 calc(50% - 5px); padding: 8px 32px 8px 12px; }
+  .shop-select { font-size: 14.5px; }
+  .shop-filter::after { right: 12px; }
 }
 
 @media (max-width: 768px) {
