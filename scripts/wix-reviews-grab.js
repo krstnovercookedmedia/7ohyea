@@ -4,8 +4,9 @@
  *   1. Open a product page on www.7ohyea.ca and scroll to the reviews.
  *   2. Open DevTools → Console (F12, or ⌥⌘J on a Mac).
  *   3. Paste this whole file, press Enter.
- *   4. It clicks through every page of reviews, then copies JSON to the
- *      clipboard and prints it. Paste that back to Claude.
+ *   4. It clicks through every page of reviews, DOWNLOADS any customer photos
+ *      attached to them, then copies JSON to the clipboard. Paste that back to
+ *      Claude and send the downloaded images too.
  *   5. Repeat per product.
  *
  * Runs in YOUR browser because the sandbox has no egress to the live site —
@@ -28,6 +29,23 @@
  *      batches landed a year out by guessing.
  *   3. **`verified` is per review**, not a blanket true. It is a claim about a
  *      real purchase, so it is read per row.
+ *
+ * ── Review photos ────────────────────────────────────────────────────────────
+ *
+ * Customer photos attached to a review are downloaded too, because a URL alone
+ * is useless — static.wixstatic.com dies with the old account, and the sandbox
+ * cannot fetch it either.
+ *
+ * 🔴 **Filenames deliberately contain NO HYPHENS.** Uploading
+ * `berry-cherry-15-riv-1.webp` to the review-images bucket last time arrived as
+ * `berrycherry15riv1.webp` — something between the chat client and Storage
+ * stripped them — so every URL 404'd while the bucket looked correct and public.
+ * Naming them without hyphens in the first place removes the failure mode
+ * entirely, and they still satisfy isOwnReviewImage()'s
+ * `^[a-z0-9][a-z0-9-]*\.webp$`.
+ *
+ * The JSON records each review's filenames, so a photo can be matched back to
+ * the review it belongs to rather than guessed at by order.
  */
 (async () => {
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -43,14 +61,6 @@
       if (n > bestN && n >= 2) { best = el; bestN = n; }
     }
     return best;
-  };
-
-  const textOf = (el, sels) => {
-    for (const s of sels) {
-      const t = el.querySelector(s)?.textContent?.trim();
-      if (t) return t;
-    }
-    return '';
   };
 
   const readPage = (root) => {
@@ -87,6 +97,11 @@
     return out;
   };
 
+  // A hyphen-free stem for filenames, from the Wix product slug. See the note
+  // above: hyphens do not survive the trip into the storage bucket.
+  const stem = (location.pathname.split('/').pop() || 'review')
+    .toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'review';
+
   const root = findList();
   if (!root) { console.error('Could not find the review list. Scroll to the reviews and re-run.'); return; }
 
@@ -109,12 +124,38 @@
     console.log(`page ${page} done — ${all.length} reviews so far`);
   }
 
+  // Download the review photos. Wix serves them at a thumbnail size by default;
+  // strip its transform segment to get the original.
+  let shot = 0;
+  for (const r of all) {
+    r.files = [];
+    for (const src of r.images) {
+      const full = src.replace(/\/v1\/(fill|fit|crop)\/[^/]+\//, '/');
+      const file = `${stem}riv${++shot}.jpg`;
+      try {
+        const res = await fetch(full);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = file;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(a.href);
+        r.files.push(file);
+        await sleep(350);   // browsers throttle rapid downloads
+      } catch (err) {
+        console.warn('could not save ' + file, err.message);
+      }
+    }
+  }
+  if (shot) console.log(`📷 saved ${shot} review photo(s) — send those along with the JSON`);
+
   const payload = {
     product: location.pathname,
     title: document.title,
     grabbedAt: new Date().toISOString(),
     // 🔴 Read the note above about the missing year before interpreting dateRaw.
     count: all.length,
+    photos: all.reduce((n, r) => n + (r.files?.length || 0), 0),
     reviews: all,
   };
   const json = JSON.stringify(payload, null, 2);
