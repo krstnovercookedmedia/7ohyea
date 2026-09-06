@@ -9,7 +9,7 @@ import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourceFor } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -88,6 +88,20 @@ export default function ProductPage() {
   // a first review landed. A product with none shows the empty state, which
   // says "Be the first to review" and is a better invitation than a paragraph.
   const [tab, setTab] = useState('reviews');
+  // A `#lab` (or `#reviews`, `#about`, `#dosing`) fragment opens that tab.
+  // /learn's COA buttons link to `/product/<powder>#lab`, and landing on the
+  // Reviews tab after clicking a button labelled COA would look like the link
+  // was wrong.
+  //
+  // ⚠️ Read in an EFFECT, not in the useState initialiser. The initialiser also
+  // runs on the server, where there is no hash, so the server would render
+  // Reviews and the client's first render would render Lab — a hydration
+  // mismatch. /account can get away with the initialiser because it renders no
+  // tab until the user loads; this page renders one immediately.
+  useEffect(() => {
+    const want = window.location.hash.replace('#', '');
+    if (['about', 'lab', 'dosing', 'reviews'].includes(want)) setTab(want);
+  }, []);
   const [added, setAdded] = useState(false);
   // Which image URLs failed to load, keyed by src rather than a single boolean.
   // As one flag it was sticky across the whole gallery: one bad image turned it
@@ -211,6 +225,11 @@ export default function ProductPage() {
   // to know a sale is on. `salePercentFor` clamps and rejects junk, so this can
   // never be NaN or above the cap — see products.ts.
   const salePct = salePercentFor(p);
+  // The powder whose certificate covers this product, resolved against the LIVE
+  // catalogue rather than the static one — a powder switched off in /admin must
+  // not be linked to, or the button lands on "This product isn't available".
+  const coaSourceId = coaSourceFor(p.id);
+  const coaSource = coaSourceId ? products.find(x => x.id === coaSourceId) : undefined;
   const unitWas = unitCompareAt(p);
 
   const handleAdd = () => {
@@ -710,6 +729,22 @@ export default function ProductPage() {
                 <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 14, lineHeight: 1.55 }}>
                   These are the lab results for the powder this product is pressed from, tested
                   before production. The pressed tablets are not separately tested.
+                  {/* 🔴 Names the powder and links to it (Kyle, 2026-09-06). The
+                      sentence above already says the results belong to the input
+                      material; without this, that is a claim the reader has no
+                      way to check. The powder is sold here, so the certificate,
+                      the purity and the price of the exact material this tablet
+                      is made from are one click away. Rendered only when the
+                      product has a mapped source — a powder linking to itself
+                      would be a loop, which coaSourceFor() already refuses. */}
+                  {coaSource && (
+                    <>
+                      {' '}
+                      <Link href={`/product/${coaSource.id}#lab`} style={{ color: 'var(--forest)', fontWeight: 600 }}>
+                        See the {coaSource.name} it is pressed from →
+                      </Link>
+                    </>
+                  )}
                 </p>
                 {[
                   ['7-hydroxymitragynine', p.mg + ' per tablet, as formulated'],

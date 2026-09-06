@@ -527,15 +527,28 @@ export const EDU = {
     { t: 'Effects remain under study',  d: "7OH's full range of effects is still being investigated. Findings are relevant only in controlled research, not as evidence of safety for consumption." },
   ],
   alkaloids: [
-    { name: '7-hydroxymitragynine', pct: 'up to 50 mg', role: 'The primary research compound. Available as calibrated 15, 30, and 50 mg reference tablets.' },
+    // 🔴 MGM-15 and SR17018 are listed SEPARATELY, not folded in beside 7OH
+    // (Kyle, 2026-09-06: "needs 80mg 7oh added as well as 30mg MGM, could add
+    // 50mg SR17018 in there as well"). They are different compounds, and this
+    // is the page whose job is telling people what is what — the same care
+    // redirects.ts takes in refusing to send the `50mg-sr17018-tablet-orange`
+    // slug to /product/orange-50 on the strength of the word "orange".
+    { name: '7-hydroxymitragynine', pct: 'up to 80 mg', role: 'The primary research compound. Calibrated 15, 30, 50 and 80 mg reference tablets.' },
+    { name: 'MGM-15',               pct: '30 mg',       role: 'A higher-concentration material than the 7OH tablets, offered as a 30 mg reference tablet.' },
+    { name: 'SR17018',              pct: '50 mg',       role: 'A distinct compound from both 7OH and mitragynine — not a 7OH product. A 50 mg reference tablet, and a 99% powder.' },
     { name: 'Mitragynine',          pct: '100 mg',      role: 'Offered as a 100 mg reference tablet, plus a full-spectrum tablet alongside 7OH, for comparative work.' },
     { name: 'Tested before pressing', pct: '100%',   role: 'The powders are third-party lab-tested for purity and alkaloid content before a tablet is made from them.' },
   ],
+  // `id` is what the COA button routes on — see coaSourceFor(). A row without
+  // one still renders and falls back to requesting the certificate by email.
   coa: [
-    { batch: '50mg-OR', product: '50 mg 7OH Tablet - Orange',        mit: '50 mg', metals: 'Pass', micro: 'Pass' },
-    { batch: '30mg-BR', product: '30 mg 7OH Tablet - Blue Raspberry', mit: '30 mg', metals: 'Pass', micro: 'Pass' },
-    { batch: '15mg-BC', product: '15 mg 7OH Tablet - Berry Cherry',    mit: '15 mg', metals: 'Pass', micro: 'Pass' },
-    { batch: 'MIT100',  product: '100 mg Mitragynine Tablet - Lemon',  mit: '100 mg', metals: 'Pass', micro: 'Pass' },
+    { id: 'spearmint-80',      batch: '80mg-SM', product: '80 mg 7OH Tablet - Spearmint',      mit: '80 mg', metals: 'Pass', micro: 'Pass' },
+    { id: 'orange-50',         batch: '50mg-OR', product: '50 mg 7OH Tablet - Orange',         mit: '50 mg', metals: 'Pass', micro: 'Pass' },
+    { id: 'blue-razz-30',      batch: '30mg-BR', product: '30 mg 7OH Tablet - Blue Raspberry', mit: '30 mg', metals: 'Pass', micro: 'Pass' },
+    { id: 'berry-cherry-15',   batch: '15mg-BC', product: '15 mg 7OH Tablet - Berry Cherry',   mit: '15 mg', metals: 'Pass', micro: 'Pass' },
+    { id: 'cherry-30',         batch: 'MGM30',   product: '30 mg MGM-15 Tablet - Cherry',      mit: '30 mg', metals: 'Pass', micro: 'Pass' },
+    { id: 'sr17018-orange-50', batch: 'SR50',    product: '50 mg SR17018 Tablet - Orange',     mit: '50 mg', metals: 'Pass', micro: 'Pass' },
+    { id: 'lemon-mit-100',     batch: 'MIT100',  product: '100 mg Mitragynine Tablet - Lemon', mit: '100 mg', metals: 'Pass', micro: 'Pass' },
   ],
 };
 
@@ -576,6 +589,56 @@ export function featuredProducts(catalog: Product[]): Product[] {
     ? catalog.filter(p => p.featured)
     : catalog.filter(p => FEATURED_IDS.includes(p.id));
   return picked.slice(0, FEATURED_LIMIT);
+}
+
+// ── Which powder's certificate covers which product ──────────────────
+//
+// Kyle, 2026-09-06: "All COA's for 7oh tabs can link to the COA images for the
+// 81% powder. SR17018 tablet can link to COA posted for that powder etc."
+//
+// 🔴 This is the same fact the testing correction rests on: the lab work is
+// done on the POWDER, before pressing, so a tablet's certificate is its input
+// powder's certificate. Wiring the links this way is not a convenience — it is
+// what makes the COA button honest. See the note at the top of src/app/page.tsx.
+//
+// ⚠️ MAPPED BY ID, DELIBERATELY, NOT BY CATEGORY. A rule like "every `tab7oh`
+// product uses the 7OH powder" would silently swallow a future product added
+// to that category from a different source, and this table decides which
+// certificate a customer is shown. A product that is missing here keeps the
+// existing "request the COA by email" behaviour, which is correct rather than
+// broken — better than pointing at a certificate that does not describe it.
+//
+// ⚠️ The full-spectrum tablets are the loose end. They carry mitragynine
+// alongside 7OH, so the 7OH powder's certificate covers only part of what is
+// in them. They are mapped because they are 7OH tablets and Kyle named those,
+// but if a mitragynine COA is posted they should probably link to both.
+export const COA_SOURCE: Record<string, string> = {
+  'berry-cherry-15': 'powder-7oh-81',
+  'grape-15': 'powder-7oh-81',
+  'mojito-15': 'powder-7oh-81',
+  'fullspectrum-mint-15': 'powder-7oh-81',
+  'fullspectrum-lemonade-15': 'powder-7oh-81',
+  'blue-razz-30': 'powder-7oh-81',
+  'strawberry-lime-30': 'powder-7oh-81',
+  'lime-30': 'powder-7oh-81',
+  'ice-berry-30': 'powder-7oh-81',
+  'mixed-berry-30': 'powder-7oh-81',
+  'orange-50': 'powder-7oh-81',
+  'fruit-punch-50': 'powder-7oh-81',
+  'wild-berry-50': 'powder-7oh-81',
+  'spearmint-80': 'powder-7oh-81',
+  'sr17018-orange-50': 'powder-sr17018-99',
+};
+
+/**
+ * The product whose certificate of analysis covers `id`, or undefined.
+ *
+ * Returns undefined for a powder pointing at itself — a certificate that links
+ * to the page it is already on is a loop, and reads as a broken button.
+ */
+export function coaSourceFor(id: string): string | undefined {
+  const src = COA_SOURCE[id];
+  return src && src !== id ? src : undefined;
 }
 
 // ── Multi-pack pricing ───────────────────────────────────────────────

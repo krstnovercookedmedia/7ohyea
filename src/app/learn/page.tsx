@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import AnimateIn from '@/components/AnimateIn';
-import { EDU, FAQ } from '@/lib/products';
+import { EDU, FAQ, coaSourceFor } from '@/lib/products';
 import { SITE } from '@/config/site';
 
 const SECTIONS = [
@@ -14,6 +14,25 @@ const SECTIONS = [
   { id: 'labs', label: 'Lab Results' },
   { id: 'faq', label: 'FAQ' },
 ];
+
+/**
+ * Where a row's COA button goes.
+ *
+ * 🔴 The certificate belongs to the POWDER a product is pressed from, not to
+ * the finished tablet — see the note at the top of src/app/page.tsx. So the
+ * button opens that powder's Lab report rather than asking for a certificate
+ * that does not describe the tablet.
+ *
+ * Falls back to the email request when a product has no mapped source. That is
+ * the honest outcome, not a broken one: pointing at a certificate for material
+ * a product is not made from would be worse than asking someone to write in.
+ */
+function coaHref(id?: string): { href: string; title: string; external: boolean } {
+  const src = id ? coaSourceFor(id) : undefined;
+  return src
+    ? { href: `/product/${src}#lab`, title: 'Lab report for the powder this is pressed from', external: false }
+    : { href: `mailto:${SITE.contactEmail}?subject=COA Request`, title: 'Request COA by email', external: true };
+}
 
 export default function LearnPage() {
   const [openFaq, setOpenFaq] = useState<number>(-1);
@@ -272,7 +291,7 @@ export default function LearnPage() {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.micro}
                   </span>
-                  <a href={`mailto:${SITE.contactEmail}?subject=COA Request`} className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }} title="Request COA by email">COA</a>
+                  <a href={coaHref(row.id).href} className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }} title={coaHref(row.id).title}>COA</a>
                 </div>
               ))}
             </div>
@@ -284,7 +303,7 @@ export default function LearnPage() {
               <div key={i} className="coa-card">
                 <div className="coa-card-top">
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)', fontSize: 14 }}>#{row.batch}</span>
-                  <a href={`mailto:${SITE.contactEmail}?subject=COA Request`} className="btn btn-ghost btn-sm" title="Request COA by email">COA</a>
+                  <a href={coaHref(row.id).href} className="btn btn-ghost btn-sm" title={coaHref(row.id).title}>COA</a>
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', marginBottom: 12 }}>{row.product}</div>
                 <div className="coa-card-facts">
