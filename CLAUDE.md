@@ -1824,6 +1824,87 @@ inside the 1000 cap both the order schema and `cleanPackPrices` enforce.
   photo says "no photo"; a borrowed one asserts something false. Two tests now
   fail on an `img` path with no file, and on two products sharing one image.
 
+## Percentage sales (`products.sale_percent`)
+Owner's request via the client, 2026-09-06: *"a way of applying a percentage
+discount to any product easily, so if I just want to put something on 15% sale
+I can just punch that in and it would automatically change all the pack prices
+without anyone having to apply a discount code"*. `/admin` → Products → Edit →
+**Sale % off**; blank or 0 ends it. `2026_09_product_sale_percent.sql`.
+
+🔴 **It does NOT rewrite a single price, and every property below depends on
+that.** The percentage is stored on its own and taken off inside `packPrice()`,
+which is the same function checkout recomputes every order from — so:
+- **ending a sale restores every price to the cent**, because nothing moved.
+  The obvious alternative — multiply the stored ladder and save it back — is a
+  one-way door: the regular prices are gone, "end the sale" has to divide by
+  0.85, and that lands a cent out on about half the tiers with no original left
+  to check against. A store on and off sale four times a year drifts its own
+  price list.
+- **the strikethrough is the real regular price**, not a number typed in beside
+  the sale. `packCompareAt()` takes the **higher** of the stored compare-at and
+  the undiscounted ladder — a $70 pack marked to $65 and then put on 15% was
+  genuinely $70. Mutation-checked: `Math.min` there passed every other test.
+- **the discount is server-authoritative for free.** `priceOrder` already
+  prices through `packPrice`, so a client cannot ask for a sale that is not on.
+  A `salePercent` in the order body is worth nothing; the catalogue decides.
+
+**Capped at `MAX_SALE_PCT` = 90, in the app AND as a DB check constraint.** 100
+means free — the order goes through at $0, stock is reserved, a label is bought
+and the parcel ships for nothing. It is also exactly what a slipped decimal or a
+pasted "100" produces, and a $0.00 tile reads as a rendering fault rather than a
+price, so nobody reports it.
+
+- ⚠️ **`validateSalePercent` does not use `parseFloat`**, for the reason
+  `validateLoyaltySettings` doesn't. The strict regex is a *second* guard, not
+  the same one twice, and mutation testing is what showed which job each does:
+  `Number()` already rejects trailing junk like `1.5x`, so the regex earns its
+  place on the literals JavaScript honours and a person never means —
+  `Number('0x10')` is 16 and `Number('1e1')` is 10, both finite, both inside the
+  cap, both a real sale from a value nobody typed.
+- **The admin field previews before it saves** — "0.5 g $65.00 → $55.25" for
+  every tier. One number silently reprices up to nine tiers at once and there is
+  no other screen in the panel where a typo is worth as much money. The input is
+  held as **typed text, not a number**: bound to a number, "1" on the way to
+  "12.5" is a valid 1% sale and the preview would lurch on every keystroke.
+- **The product list shows the sale price with the regular one struck through,
+  and a one-click `N% off · end`.** Ending a sale is the time-critical action —
+  a sale left running is money going out the door — and it should not need
+  opening the editor. It checks `res.ok`: `aFetch` does not throw on a 4xx, so a
+  rejected write would otherwise reload the table with the sale still on and
+  read as the button not working.
+- 🔴 **`dbToProduct` must read `sale_percent`.** There is no rewritten ladder to
+  fall back on, so a dropped column means every sale silently stops applying —
+  customers charged full price while the tile still says 15% off. Same silent
+  shape as the `unit` column, which was written by a migration and never read
+  back: the static fallback carries these inline, so every test passed.
+- 🔴 **The JSON-LD offer price must be the sale price** (`unitPrice(p)` in
+  `product/[id]/layout.tsx`). Structured data that disagrees with the page is
+  how a rich result gets pulled and a Merchant listing suspended, and it
+  validates perfectly while being wrong.
+- ⚠️ **Order history deliberately does NOT reprice.** `/account` and the order
+  detail page render `product.price` raw, so a parcel bought last month is not
+  restated at today's sale price. That reading is already approximate (it
+  ignores the pack ladder too), but it is approximate in the honest direction.
+- The card badge falls back to `N% off` when there is no manual `badge`. A
+  strikethrough alone is easy to scroll past on a grid.
+- Rounding happens **once, on the pack total**, never per unit — per unit a
+  100-pack rounds a hundred times and drifts from the figure on the tile.
+- Checked by `src/lib/sale.test.ts` (32 tests, five mutations verified) and
+  `scratchpad/verify-sale.js` / `verify-sale-admin.js`, which drive a real
+  browser. ⚠️ Two sandbox traps are baked into those scripts and will bite any
+  similar check: `/api/products` takes ~7s here, longer than the page's own
+  `fetchWithTimeout`, so a Playwright route handler that `await route.fetch()`es
+  makes the page abort and keep its **seeded** catalogue — fetch the payload
+  once up front and serve it instantly instead. And `route.fulfill({ response,
+  body })` carries the original `Content-Length` over, truncating a body that
+  grew. Both present exactly as "the feature doesn't work".
+- 🔑 **The migration's `RAISE` bug is worth knowing.** `%%` is a literal percent
+  in PL/pgSQL, not a placeholder, so `raise notice '... (largest %%)', worst`
+  swallowed the argument and failed with *"too many parameters specified for
+  RAISE"* — a compile error for the whole `DO` block, which would have aborted
+  the migration on its first run, inside the transaction, with nothing applied.
+  Found by replaying against a scratch Postgres; reading it twice did not.
+
 ## Pack quantities and pack pricing
 - Tiers are **1 / 3 / 5 / 10 / 20 / 30 / 50 / 100 / 200**, matching the old Wix
   dropdown so a returning customer finds the size they used to buy. Was

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import FavoriteButton from './FavoriteButton';
 import Stars from './Stars';
 import { useReviewSummary } from '@/lib/reviewSummary';
+import { salePercentFor, unitPrice, unitCompareAt } from '@/lib/products';
 import type { Product } from '@/lib/products';
 
 interface ProductCardProps {
@@ -44,6 +45,18 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   const fg = (PRODUCT_COLORS[p.id] ?? { fg: 'var(--platinum)' }).fg;
   const colors = { bg: '#ffffff', fg };
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
+
+  // A percentage sale prices the whole product down — the single-unit figure
+  // here and every pack tier on the product page — so the card has to read it
+  // rather than `p.price`, or the tile advertises a price the buy screen does
+  // not honour.
+  const salePct = salePercentFor(p);
+  const price = unitPrice(p);
+  const was = unitCompareAt(p);
+  // A manual badge still wins: it is the one somebody chose. Otherwise a sale
+  // announces itself, because a strikethrough alone is easy to scroll past on a
+  // grid and the whole point of a sale is being noticed.
+  const badge = p.badge || (salePct > 0 ? `${salePct}% off` : '');
 
   // No cart state here any more — see the note on the View details button. The
   // card holds no component state at all now, which also removes the last thing
@@ -107,7 +120,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               <span style={{ background: 'rgba(0,0,0,.7)', color: '#fff', fontWeight: 700, fontSize: 12, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', padding: '6px 12px', borderRadius: 4 }}>Out of stock</span>
             </div>
           )}
-          {p.badge && inStock && (
+          {badge && inStock && (
             <span style={{
               position: 'absolute', top: 10, left: 10,
               background: 'var(--forest)',
@@ -121,7 +134,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               textTransform: 'uppercase',
               zIndex: 2,
             }}>
-              {p.badge}
+              {badge}
             </span>
           )}
         </Link>
@@ -168,21 +181,21 @@ export default function ProductCard({ p, href }: ProductCardProps) {
 
           <div style={{ marginTop: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12 }}>
-              {p.compareAt && (
+              {was !== undefined && (
                 <span style={{
                   fontSize: 14.5,
                   color: 'var(--ink-4)',
                   textDecoration: 'line-through',
                 }}>
-                  C${p.compareAt.toFixed(2)}
+                  C${was.toFixed(2)}
                 </span>
               )}
               <span className="display" style={{
                 fontSize: 20,
                 fontWeight: 700,
-                color: p.compareAt ? 'var(--forest)' : 'var(--ink)',
+                color: was !== undefined ? 'var(--forest)' : 'var(--ink)',
               }}>
-                C${p.price.toFixed(2)}
+                C${price.toFixed(2)}
               </span>
             </div>
 

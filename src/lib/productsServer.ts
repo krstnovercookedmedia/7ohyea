@@ -7,7 +7,7 @@
 // Falls back to the static PRODUCTS array only if the DB is unreachable or
 // genuinely empty, so a Supabase hiccup can't take the whole storefront down.
 import { createServiceClient } from './supabase';
-import { cleanPackPrices, cleanUnit } from './products';
+import { cleanPackPrices, cleanUnit, salePercentFor } from './products';
 import { PRODUCTS as STATIC_PRODUCTS } from './products';
 import { rowsOrFallback } from './dbFallback';
 import type { Product } from './products';
@@ -44,6 +44,13 @@ function dbToProduct(r: Record<string, unknown>): Product {
     // production alone. Validated here rather than trusted: `per` comes from a
     // jsonb column, and packTierLabel divides by it.
     unit:      cleanUnit(r.unit),
+    // 🔴 This is what a sale IS — there is no rewritten ladder to fall back on,
+    // so a column dropped here means every sale on the store silently stops
+    // applying and every customer is charged full price with the tile still
+    // saying 15% off. Same shape as `unit`, which was written by a migration
+    // and never read back: the static fallback carries it inline, so nothing
+    // in the test suite would have noticed.
+    salePercent: salePercentFor({ salePercent: Number(r.sale_percent) }),
     // 🔴 undefined when the column does not exist, NOT false — see the note on
     // Product.featured. `r.featured === undefined` is what tells the home page
     // to fall back to FEATURED_IDS rather than render an empty Top Picks. A

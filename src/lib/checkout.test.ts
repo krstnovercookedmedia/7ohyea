@@ -113,6 +113,28 @@ describe('priceOrder', () => {
     expect(r.quote.subtotal).toBe(5994);         // 999 x $6, not $6
   });
 
+  it('🔴 charges the sale price when a product is on a percentage sale', async () => {
+    // The whole point of storing a percentage instead of rewriting the ladder
+    // is that the discount rides the SAME path checkout already recomputes
+    // every order from. If it only reached the tile, the customer would see
+    // 15% off and be billed in full — the failure nobody notices until a
+    // chargeback, because the order confirmation and the invoice agree with
+    // each other and only the page disagreed.
+    const onSale = [{ ...product('tab-a', 6), salePercent: 15 }, ...CATALOG.slice(1)];
+    const r = await priceOrder(fakeSb(), { items: [{ id: 'tab-a', qty: 1, pack: 10 }], address: BC }, onSale);
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.quote.subtotal).toBe(51);           // 10 x $6 = $60, less 15%
+  });
+
+  it('🔴 a sale cannot be claimed by the client, only by the catalogue', async () => {
+    // The order body is attacker-controlled; the catalogue passed to priceOrder
+    // is not. A `salePercent` in the request must be worth nothing.
+    const hostile = { id: 'tab-a', qty: 1, pack: 10, salePercent: 90 } as unknown as { id: string; qty: number; pack: number };
+    const r = await priceOrder(fakeSb(), { items: [hostile], address: BC }, CATALOG);
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.quote.subtotal).toBe(60);           // full price, sale ignored
+  });
+
   it('sums multiple lines including different pack sizes', async () => {
     const r = await priceOrder(fakeSb(), {
       items: [{ id: 'tab-a', qty: 2 }, { id: 'tab-b', qty: 1, pack: 10 }],

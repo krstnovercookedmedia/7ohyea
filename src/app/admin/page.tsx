@@ -23,7 +23,11 @@ import { mergeThread } from '@/lib/chatThread';
 import { trackingUrl } from '@/lib/tracking';
 import { promoState, promoWindowError, toLocalInput, fromLocalInput, PROMO_STATE_LABEL, type PromoState } from '@/lib/promoWindow';
 import type { ChatMsg } from '@/lib/chatThread';
-import { FEATURED_LIMIT } from '@/lib/products';
+import {
+  FEATURED_LIMIT, validateSalePercent, parseSalePercent,
+  applySale, packListPrice, packTierLabel, salePercentFor,
+} from '@/lib/products';
+import type { Product } from '@/lib/products';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -69,6 +73,8 @@ interface DbProduct {
   pack_prices?: Record<string, number> | null;
   pack_compare_at?: Record<string, number> | null;
   active: boolean; sort_order: number; stock?: number | null; featured?: boolean;
+  /** Percent off every price this product sells at. 0 or null = no sale. */
+  sale_percent?: number | null;
 }
 
 interface DbPost {
@@ -331,6 +337,106 @@ function GalleryField({
   );
 }
 
+
+/**
+ * Put a whole product on a percentage sale.
+ *
+ * 🔴 IT PREVIEWS BEFORE IT SAVES, and that is the feature rather than a
+ * flourish. The owner types one number and it silently reprices up to nine pack
+ * tiers at once — the thing being changed is what customers are charged, and
+ * there is no other screen in the panel where a typo is worth as much money.
+ * "15% off, so the 0.5 g goes $65.00 → $55.25" is checkable at a glance;
+ * "sale_percent: 15" is not.
+ *
+ * Nothing here writes a price. The percentage is stored on its own and applied
+ * at read time by packPrice(), so clearing this box restores every figure below
+ * exactly — see 2026_09_product_sale_percent.sql.
+ */
+function SaleField({
+  value, price, packPrices, unit, onChange,
+}: {
+  value: number | null | undefined;
+  price: number;
+  packPrices: Record<string, number> | null | undefined;
+  unit?: { label: string; per: number } | null;
+  onChange: (pct: number) => void;
+}) {
+  // Held as typed text, not as a number. Bound to a number, "1" on the way to
+  // "12.5" is a valid 1% sale, so a keystroke mid-word would reprice the
+  // product in the preview and read as the box fighting the typist.
+  const [raw, setRaw] = useState(value ? String(value) : '');
+  const err = validateSalePercent(raw);
+  const pct = err ? 0 : parseSalePercent(raw);
+
+  const commit = (next: string) => {
+    setRaw(next);
+    // An invalid entry is shown and explained but never stored, so a
+    // half-typed or nonsense value cannot reach a price. Same rule as the
+    // loyalty editor: refuse on the way in.
+    if (!validateSalePercent(next)) onChange(parseSalePercent(next));
+  };
+
+  const shape = { id: '', price, packPrices } as unknown as Product;
+  const tiers = Object.keys(packPrices || {}).map(Number)
+    .filter(n => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
+  const rows: { label: string; was: number; now: number }[] = tiers.length
+    ? tiers.map(q => ({
+        label: packTierLabel(q, unit),
+        was: packListPrice(shape, q),
+        now: applySale(packListPrice(shape, q), pct),
+      }))
+    : [{ label: 'Each', was: price, now: applySale(price, pct) }];
+
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: 14, marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
+        <label style={{ display: 'block' }}>
+          <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 6 }}>
+            Sale % off (blank = no sale)
+          </span>
+          <input
+            value={raw}
+            onChange={e => commit(e.target.value)}
+            inputMode="decimal"
+            placeholder="15"
+            aria-invalid={!!err}
+            style={{
+              width: 120, padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14,
+              border: '1px solid ' + (err ? 'var(--warn)' : 'var(--line)'),
+              borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)',
+            }}
+          />
+        </label>
+        <p style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.5, flex: '1 1 260px', minWidth: 0 }}>
+          Takes this much off <strong>every</strong> pack size, at checkout as well as on
+          the page. The regular prices below are not changed — clear this box and
+          they come straight back.
+        </p>
+      </div>
+
+      {err && (
+        <p role="alert" style={{ fontSize: 12.5, color: 'var(--warn)', marginTop: 8 }}>{err}</p>
+      )}
+
+      {!err && pct > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 6 }}>
+            What customers will pay
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
+            {rows.map(r => (
+              <span key={r.label} style={{ fontSize: 13, whiteSpace: 'nowrap' }}>
+                <span style={{ color: 'var(--ink-3)' }}>{r.label} </span>
+                <span style={{ color: 'var(--ink-4)', textDecoration: 'line-through' }}>${r.was.toFixed(2)}</span>
+                <span style={{ color: 'var(--forest)', fontWeight: 700 }}> ${r.now.toFixed(2)}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function PackPriceField({
   prices, compareAt, singlePrice, onChange,
@@ -3053,7 +3159,11 @@ function ProductsSection() {
     if (!editing) return;
     setSaving(true);
     try {
-      const payload = { ...editing, price: Number(editing.price), cost: editing.cost !== undefined && editing.cost !== null && String(editing.cost) !== '' ? Number(editing.cost) : 0, compare_at: editing.compare_at ? Number(editing.compare_at) : null, sort_order: Number(editing.sort_order) || 0 };
+      // sale_percent is coerced through the same reader the storefront uses, so
+      // it is always a number in range — 0 rather than null, because "no sale"
+      // is a real value here and the column is NOT NULL. It cannot hit the
+      // undefined-key trap the fields above document: JSON.stringify keeps 0.
+      const payload = { ...editing, price: Number(editing.price), cost: editing.cost !== undefined && editing.cost !== null && String(editing.cost) !== '' ? Number(editing.cost) : 0, compare_at: editing.compare_at ? Number(editing.compare_at) : null, sale_percent: salePercentFor({ salePercent: Number(editing.sale_percent) }), sort_order: Number(editing.sort_order) || 0 };
       const res = await aFetch('/api/admin/products', { method: isNew ? 'POST' : 'PATCH', body: JSON.stringify(payload) });
       const d = await res.json();
       if (d.error) { setNotice('Error: ' + d.error); } else { setNotice('Saved!'); setEditing(null); setIsNew(false); await load(); }
@@ -3064,6 +3174,21 @@ function ProductsSection() {
 
   const toggleActive = async (p: DbProduct) => {
     await aFetch('/api/admin/products', { method: 'PATCH', body: JSON.stringify({ id: p.id, active: !p.active }) });
+    await load();
+  };
+
+  // Take a product off sale from the list. Confirmed because it changes what
+  // customers are charged, and named in the prompt because the list can be long
+  // and filtered — "End the sale?" with no product in it is how the wrong row
+  // gets clicked.
+  const endSale = async (p: DbProduct) => {
+    const pct = salePercentFor({ salePercent: p.sale_percent });
+    if (!confirm(`End the ${pct}% sale on ${p.name}? Prices go back to normal straight away.`)) return;
+    const res = await aFetch('/api/admin/products', { method: 'PATCH', body: JSON.stringify({ id: p.id, sale_percent: 0 }) });
+    // 🔴 aFetch does not throw on a 4xx, so a rejected write would otherwise
+    // reload the table, show the sale still running, and read as the button not
+    // working — the same shape as the campaign sender counting refused sends.
+    if (!res.ok) { setNotice('Could not end the sale. Try again.'); setTimeout(() => setNotice(''), 3000); return; }
     await load();
   };
 
@@ -3115,6 +3240,16 @@ function ProductsSection() {
             compareAt={editing.pack_compare_at}
             singlePrice={Number(editing.price) || 0}
             onChange={(p, c) => { set('pack_prices', p); set('pack_compare_at', c); }}
+          />
+          {/* Below the ladder on purpose: it is a percentage OF those numbers,
+              and its preview restates them, so reading downwards is the order
+              the arithmetic happens in. */}
+          <SaleField
+            value={editing.sale_percent}
+            price={Number(editing.price) || 0}
+            packPrices={editing.pack_prices}
+            unit={(editing as { unit?: { label: string; per: number } | null }).unit}
+            onChange={pct => set('sale_percent', pct)}
           />
           <div className="grid-2col-cart">
             <label style={{ display: 'block' }}>
@@ -3237,8 +3372,33 @@ function ProductsSection() {
                     zero-width flex parent and paints over the price. */}
                 <div className="admin-prod-sub">{p.sub}</div>
               </div>
-              <span className="display admin-prod-price">${p.price.toFixed(2)}</span>
+              {/* The price a customer sees, so a sale is reflected here rather
+                  than being visible only inside the editor. The regular price
+                  is struck through beside it — otherwise the list is the one
+                  screen that disagrees with the storefront. */}
+              <span className="display admin-prod-price">
+                {salePercentFor({ salePercent: p.sale_percent }) > 0 && (
+                  <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--ink-4)', textDecoration: 'line-through', marginRight: 5 }}>
+                    ${p.price.toFixed(2)}
+                  </span>
+                )}
+                ${applySale(p.price, salePercentFor({ salePercent: p.sale_percent })).toFixed(2)}
+              </span>
               <div className="admin-prod-actions">
+                {/* Its own chip, not folded into the badge: ending a sale is the
+                    time-critical action on this screen (a sale left running is
+                    money going out the door), and it should not need opening the
+                    editor, scrolling to a field and saving. One click, with a
+                    confirm because it changes prices. */}
+                {salePercentFor({ salePercent: p.sale_percent }) > 0 && (
+                  <button
+                    onClick={() => endSale(p)}
+                    title={`End the ${salePercentFor({ salePercent: p.sale_percent })}% sale on ${p.name}`}
+                    style={{ fontSize: 11, padding: '3px 8px', background: 'var(--forest)', color: '#fff', borderRadius: 4, fontFamily: 'var(--mono)', whiteSpace: 'nowrap', cursor: 'pointer', border: 'none' }}
+                  >
+                    {salePercentFor({ salePercent: p.sale_percent })}% off · end
+                  </button>
+                )}
                 {p.badge && <span style={{ fontSize: 11, padding: '3px 8px', background: 'var(--warn-bg)', color: 'var(--warn)', borderRadius: 4, fontFamily: 'var(--mono)', whiteSpace: 'nowrap' }}>{p.badge}</span>}
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                   <input type="checkbox" checked={p.active} onChange={() => toggleActive(p)} style={{ width: 15, height: 15, accentColor: 'var(--forest)' }} />

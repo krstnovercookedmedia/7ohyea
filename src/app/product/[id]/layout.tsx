@@ -2,6 +2,7 @@ import { getProductById } from '@/lib/productsServer';
 import type { Metadata } from 'next';
 import { absoluteImageUrl, absoluteUrl } from '@/lib/seo';
 import { getReviewAggregate } from '@/lib/reviewsServer';
+import { unitPrice } from '@/lib/products';
 
 // Module scope, not per render: react-hooks flags reading the clock inside a
 // render body even in a server component. Computed once when the module loads,
@@ -100,7 +101,11 @@ export default async function ProductLayout(
     offers: {
       '@type': 'Offer',
       priceCurrency: 'CAD',
-      price: p.price.toFixed(2),
+      // 🔴 The price a customer will actually be charged, so a percentage sale
+      // has to be in it. A structured-data price that disagrees with the page is
+      // how a rich result gets pulled and a Merchant listing suspended — and it
+      // is silent: the markup validates perfectly, it is just wrong.
+      price: unitPrice(p).toFixed(2),
       availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       // Google wants an expiry on an Offer or it may treat the price as stale.
       priceValidUntil: PRICE_VALID_UNTIL,

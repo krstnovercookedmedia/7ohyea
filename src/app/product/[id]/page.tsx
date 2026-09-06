@@ -9,7 +9,7 @@ import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -193,7 +193,11 @@ export default function ProductPage() {
   }, [id]);
 
   const hasPacks = productSupportsPacks(p);
-  const unitTotal = hasPacks ? packPrice(p, pack) : p.price;
+  // packPrice() already takes a percentage sale off; unitPrice() is the same
+  // arithmetic for a product sold as a single item, so the two branches cannot
+  // disagree about whether a sale is on.
+  const unitTotal = hasPacks ? packPrice(p, pack) : unitPrice(p);
+  const unitWas = unitCompareAt(p);
 
   const handleAdd = () => {
     if (!inStock) return;
@@ -526,15 +530,20 @@ export default function ProductPage() {
               )}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                  <span className="display" style={{ fontSize: 30, fontWeight: 700, color: (p.compareAt || (hasPacks && pack > 1)) ? 'var(--warn)' : 'inherit' }}>
+                  <span className="display" style={{ fontSize: 30, fontWeight: 700, color: (unitWas !== undefined || (hasPacks && pack > 1)) ? 'var(--warn)' : 'inherit' }}>
                     ${unitTotal.toFixed(2)}
                   </span>
                   {hasPacks && pack > 1 ? (
                     <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>${(unitTotal / pack).toFixed(2)}/ea</span>
-                  ) : p.compareAt && (
+                  ) : unitWas !== undefined && (
                     <>
-                      <span style={{ fontSize: 18, color: 'var(--ink-3)', textDecoration: 'line-through' }}>${p.compareAt.toFixed(2)}</span>
-                      <span className="tag tag-lab" style={{ fontSize: 11 }}>Save ${(p.compareAt - p.price).toFixed(2)}</span>
+                      {/* The saving is measured against what is CHARGED, not
+                          against `p.price` — with a percentage sale on, those
+                          are different numbers, and subtracting the wrong one
+                          understates the saving on a product that also carries
+                          a compare-at. */}
+                      <span style={{ fontSize: 18, color: 'var(--ink-3)', textDecoration: 'line-through' }}>${unitWas.toFixed(2)}</span>
+                      <span className="tag tag-lab" style={{ fontSize: 11 }}>Save ${(unitWas - unitTotal).toFixed(2)}</span>
                     </>
                   )}
                 </span>

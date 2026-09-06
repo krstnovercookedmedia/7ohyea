@@ -57,6 +57,27 @@ export interface Product {
    * which is every tablet.
    */
   unit?: { label: string; per: number } | null;
+  /**
+   * A percentage off everything this product sells for — every pack tier and
+   * the single-unit price alike. 0 or absent means no sale.
+   *
+   * 🔴 IT IS APPLIED AT READ TIME AND NOTHING IS OVERWRITTEN. Put a product on
+   * 15% and `packPrices` still holds the regular ladder; take the sale off and
+   * every price is exactly what it was, to the cent. The alternative — the
+   * obvious one — is to multiply the stored ladder and save it back, and that
+   * is a one-way door: the regular prices are gone, so "end the sale" has to
+   * divide by 0.85 and lands a cent out on half the tiers, with no copy of the
+   * original to check against. A store on and off sale four times a year would
+   * drift its own price list.
+   *
+   * It also gives the strikethrough for free and honestly: the "was" price is
+   * the real ladder rather than a number somebody typed.
+   *
+   * Everything that charges money goes through `packPrice()`, which applies
+   * this — so the sale is server-authoritative in the same way the ladder is,
+   * and a client cannot ask for a discount that is not on.
+   */
+  salePercent?: number;
   batch: string;
   stock?: number; // undefined = unlimited, 0 = out of stock
 }
@@ -567,6 +588,110 @@ export interface PackTier { qty: number; label: string; off: number; }
 /** Pack quantity → price in dollars. Keys are stringified integers. */
 export type PackPrices = Record<string, number>;
 
+// ── Percentage sales ─────────────────────────────────────────────────
+// "A way of applying a percentage discount to any product easily, so if I just
+// want to put something on 15% sale I can punch that in and it would
+// automatically change all the pack prices without anyone having to apply a
+// discount code" — the owner, via the client, 2026-09-06.
+
+/**
+ * 🔴 The most a sale may take off, and it is a safety limit rather than a
+ * preference.
+ *
+ * 100 means free: the order goes through at $0, stock is reserved, a label is
+ * bought and the parcel ships for nothing. It is also exactly what a slipped
+ * decimal point or a pasted "100" produces, and unlike a wrong price it does
+ * not look wrong on the page — a $0.00 tile reads as a rendering bug, so
+ * nobody reports it as a price. 90% is past any real sale and still leaves the
+ * arithmetic visibly wrong if it was a mistake.
+ */
+export const MAX_SALE_PCT = 90;
+
+/**
+ * Read a sale percentage off a product, or 0.
+ *
+ * The value comes from a database column edited in /admin, so it is treated
+ * like the ladder: anything that is not a finite number inside the allowed
+ * range is dropped rather than trusted, and dropping it means "no sale", which
+ * charges full price. A bad value can therefore never undercharge.
+ */
+export function salePercentFor(p: { salePercent?: number | null }): number {
+  const pct = Number(p?.salePercent);
+  if (!Number.isFinite(pct) || pct <= 0) return 0;
+  return Math.min(pct, MAX_SALE_PCT);
+}
+
+/** Take a sale off an amount, to the cent. `pct` is a percentage, not a ratio. */
+export function applySale(amount: number, pct: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  if (!(pct > 0)) return Math.round(amount * 100) / 100;
+  const off = Math.min(pct, MAX_SALE_PCT);
+  return Math.round(amount * (1 - off / 100) * 100) / 100;
+}
+
+/**
+ * The single-unit price after any sale — what a card or a heading shows.
+ *
+ * ⚠️ Order history deliberately does NOT use this. `/account` and the order
+ * detail page render `product.price` raw, so a parcel bought last month is not
+ * restated at today's sale price. That reading is already approximate (it
+ * ignores the pack ladder too) but it is approximate in the honest direction;
+ * repricing a past order to a sale the customer never had would not be.
+ */
+export function unitPrice(p: Pick<Product, 'price' | 'salePercent'>): number {
+  return applySale(Number(p.price), salePercentFor(p));
+}
+
+/**
+ * The struck-through "was" for a single unit, or undefined when there is none.
+ *
+ * A product can carry both a `compareAt` and a sale — a $3.50 tablet already
+ * marked down to $3.00, then put on 15%. The higher of the two is the truthful
+ * "was": $3.50 is a price this store really did advertise, and it is the one
+ * the customer would have paid before either markdown.
+ */
+export function unitCompareAt(p: Pick<Product, 'price' | 'compareAt' | 'salePercent'>): number | undefined {
+  const now = unitPrice(p);
+  const candidates = [Number(p.compareAt), Number(p.price)].filter(n => Number.isFinite(n) && n > now);
+  if (!candidates.length) return undefined;
+  return Math.max(...candidates);
+}
+
+/**
+ * Validate a sale percentage typed into /admin. Returns an error message, or
+ * null when the value is usable. Blank is valid and means "no sale".
+ *
+ * 🔴 It does NOT use parseFloat, for the reason `validateLoyaltySettings`
+ * doesn't: `parseFloat('1.5x')` is 1.5 — it reads a leading number and silently
+ * discards the rest. That is how `2%` got into `loyalty_earn_rate` and had the
+ * store paying a 100% return with nothing on screen saying so.
+ *
+ * The regex is a second guard rather than the same one twice, and mutation
+ * testing is what showed which job each does. `Number()` below already rejects
+ * trailing junk, so the regex earns its place on the numeric literals
+ * JavaScript honours and a person never means: `Number('0x10')` is 16 and
+ * `Number('1e1')` is 10 — both finite, both inside the cap, both a real sale
+ * from a value nobody typed.
+ */
+export function validateSalePercent(raw: string): string | null {
+  const s = String(raw ?? '').trim().replace(/%$/, '').trim();
+  if (s === '') return null;
+  if (!/^\d*\.?\d+$/.test(s)) return 'Sale must be a number, like 15 or 12.5.';
+  const pct = Number(s);
+  if (!Number.isFinite(pct)) return 'Sale must be a number, like 15 or 12.5.';
+  if (pct < 0) return 'A sale cannot be negative.';
+  if (pct > MAX_SALE_PCT) return `A sale cannot be more than ${MAX_SALE_PCT}% — that would give the product away.`;
+  if (Math.round(pct * 10) !== pct * 10) return 'Use at most one decimal place, like 12.5.';
+  return null;
+}
+
+/** The stored value for a typed sale percentage. 0 for blank or unusable. */
+export function parseSalePercent(raw: string): number {
+  if (validateSalePercent(raw)) return 0;
+  const s = String(raw ?? '').trim().replace(/%$/, '').trim();
+  return s === '' ? 0 : Number(s);
+}
+
 // The pack sizes offered when a product has no ladder of its own. Quantities
 // match the old site's dropdown so a returning customer finds the size they
 // used to buy.
@@ -670,8 +795,24 @@ export function packTiersFor(p: Product): PackTier[] {
  * Falling back to the quantity requested is safe in both directions: it can
  * never undercharge, and a quantity that isn't an offered tier simply doesn't
  * get a discount.
+ *
+ * A percentage sale is taken off LAST, on the pack total rather than per unit.
+ * Per unit it would round nine times over a 100-pack and drift by up to a
+ * nickel from the figure on the tile; on the total it rounds once, so the
+ * price shown and the price charged are the same arithmetic.
  */
-export function packPrice(p: Pick<Product, 'price' | 'packPrices'>, tierQty: number): number {
+export function packPrice(p: Pick<Product, 'price' | 'packPrices' | 'salePercent'>, tierQty: number): number {
+  return applySale(packListPrice(p, tierQty), salePercentFor(p));
+}
+
+/**
+ * The pack price BEFORE any sale — the regular ladder.
+ *
+ * Kept separate and exported because it is the honest "was": the strikethrough
+ * on a sale tile is this number, not something typed in beside the sale. It is
+ * also what makes the sale reversible — nothing here is ever rewritten.
+ */
+export function packListPrice(p: Pick<Product, 'price' | 'packPrices'>, tierQty: number): number {
   const qty = Math.max(1, Math.floor(Number(tierQty) || 1));
   const ladder = cleanPackPrices(p.packPrices);
   const listed = ladder?.[String(qty)];
@@ -693,8 +834,16 @@ export function packCompareAt(p: Product, tierQty: number): number | undefined {
   const ladder = cleanPackPrices(p.packCompareAt);
   const listed = ladder?.[String(qty)]
     ?? (Number.isFinite(Number(p.compareAt)) && p.compareAt ? Math.round(Number(p.compareAt) * qty * 100) / 100 : undefined);
-  if (typeof listed !== 'number') return undefined;
-  return listed > packPrice(p, qty) ? listed : undefined;
+  // A percentage sale makes the regular ladder itself a "was", so a product
+  // with no compare-at still gets a strikethrough — which is the whole point of
+  // running a sale. Where both exist the higher one wins: a $3.50 tablet marked
+  // down to $3.00 and then put on 15% was genuinely $3.50 before either
+  // markdown, and that is the number a customer would recognise.
+  const candidates = [listed, salePercentFor(p) > 0 ? packListPrice(p, qty) : undefined]
+    .filter((n): n is number => typeof n === 'number' && Number.isFinite(n));
+  if (!candidates.length) return undefined;
+  const was = Math.max(...candidates);
+  return was > packPrice(p, qty) ? was : undefined;
 }
 
 /** Whole-percent saving against the "was" price, or 0 when there is none. */
