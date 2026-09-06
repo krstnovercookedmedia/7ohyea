@@ -738,6 +738,7 @@ img { display: block; max-width: 100%; }
 /* The catalogue link is the one thing on this screen that should be unmissable.
    Its partner dropped from btn-lg to btn in page.tsx for the same reason. */
 .hero-cta      { font-size: 16px; padding: 15px 30px; font-weight: 700; }
+.hero-cta-2    { font-size: 13px; }
 
 @media (max-width: 768px) {
   .wrap { padding-left: 16px !important; padding-right: 16px !important; }
@@ -775,7 +776,16 @@ img { display: block; max-width: 100%; }
      gives up more size here than the desktop clamp allows. */
   .hero-headline { font-size: 1.45rem; margin-top: 18px; }
   .hero-subtext  { font-size: 12.5px; }
+  /* 🔴 Both hero buttons go full width and stack. A full-width red button with a
+     small left-aligned pill underneath read as a mistake on a real phone — the
+     two were different widths, different heights and different alignments while
+     sitting 10px apart, so they looked like one finished control and one
+     unfinished one rather than a primary and a secondary.
+     Same width, same alignment; the difference between them is carried by
+     colour and weight, which is what was intended all along. */
+  .hero-cta-row  { flex-direction: column; align-items: stretch; gap: 8px; }
   .hero-cta      { width: 100%; text-align: center; font-size: 16.5px; padding: 16px 24px; }
+  .hero-cta-2    { width: 100%; text-align: center; font-size: 14px; padding: 12px 24px; }
   .grid-2col           { grid-template-columns: 1fr; gap: 28px; }
   .grid-2col-pos       { grid-template-columns: 1fr; }
   .grid-2col-about     { grid-template-columns: 1fr; gap: 28px; }

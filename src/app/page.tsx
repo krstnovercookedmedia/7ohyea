@@ -322,9 +322,9 @@ export default function HomePage() {
                   where the whole complaint is time-to-product, the catalogue link
                   should win by a mile. */}
               <AnimateIn delay={3}>
-                <div style={{ display: 'flex', gap: 10, marginBottom: 22, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="hero-cta-row" style={{ display: 'flex', gap: 10, marginBottom: 22, flexWrap: 'wrap', alignItems: 'center' }}>
                   <Link href="/shop" className="btn btn-primary btn-lg hero-cta">Shop the catalog</Link>
-                  <Link href="/learn" className="btn btn-ghost" style={{ color: 'var(--platinum-2)', borderColor: 'rgba(255,255,255,.2)', fontSize: 13 }}>About our 7OH</Link>
+                  <Link href="/learn" className="btn btn-ghost hero-cta-2" style={{ color: 'var(--platinum-2)', borderColor: 'rgba(255,255,255,.2)' }}>About our 7OH</Link>
                 </div>
               </AnimateIn>
               {/* Mobile-only framed banner photo. On desktop the photo bleeds
