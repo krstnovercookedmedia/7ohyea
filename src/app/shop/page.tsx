@@ -107,7 +107,12 @@ export default function ShopPage() {
           </AnimateIn>
           <AnimateIn delay={1}>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-              <h1 className="display shop-hero-title" style={{ fontSize: 40, maxWidth: 520 }}>
+              {/* 40px was a three-line headline on a phone before a single
+                  product was visible. The client quoted this exact sentence as
+                  the thing nobody reads. It is KEPT -- it is the research-use
+                  framing the age gate and /legality rest on -- and sized as the
+                  standing statement it is rather than as a page title. */}
+              <h1 className="display shop-hero-title" style={{ maxWidth: 520 }}>
                 Lab-tested, research-grade 7OH, calibrated for your studies.
               </h1>
               <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>

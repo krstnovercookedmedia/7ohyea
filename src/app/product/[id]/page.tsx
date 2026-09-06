@@ -446,8 +446,15 @@ export default function ProductPage() {
               {p.badge && <span className="tag tag-clay">{p.badge}</span>}
             </div>
 
-            <h1 className="display" style={{ fontSize: 38, marginBottom: 8 }}>{p.name}</h1>
-            <p style={{ fontSize: 16, color: 'var(--ink-3)', marginBottom: 16 }}>{p.sub}</p>
+            {/* 🔴 Sized down on both breakpoints (owner's instruction via the
+                client, 2026-09-06): "make the headings on the home page and
+                product pages much smaller on both PC and mobile". It was a flat
+                38px, which on a 390px phone is a third of the first screen spent
+                on a product name that is also in the browser tab and the
+                breadcrumb directly above it. The pack picker and the price are
+                what someone is here for. */}
+            <h1 className="display product-title" style={{ marginBottom: 6 }}>{p.name}</h1>
+            <p className="product-sub" style={{ color: 'var(--ink-3)', marginBottom: 14 }}>{p.sub}</p>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 22 }}>
               {STRENGTHS[p.strength] && (

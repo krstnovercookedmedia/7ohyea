@@ -747,6 +747,13 @@ img { display: block; max-width: 100%; }
 .hero-cta      { font-size: 16px; padding: 15px 30px; font-weight: 700; }
 .hero-cta-2    { font-size: 13px; }
 
+/* Product page title and subtitle, and the /shop heading. In classes rather
+   than inline styles so the phone breakpoint can go further — an inline style
+   outranks a media query, which is why these had one size for both. */
+.product-title   { font-size: 27px; }
+.product-sub     { font-size: 15px; }
+.shop-hero-title { font-size: 25px; }
+
 @media (max-width: 768px) {
   .wrap { padding-left: 16px !important; padding-right: 16px !important; }
 
@@ -901,7 +908,9 @@ img { display: block; max-width: 100%; }
 
   /* Shop hero: the 40px headline eats the whole first screen on a phone and
      pushes products far below the fold — scale it down and tighten padding. */
-  .shop-hero-title { font-size: 27px !important; }
+  .shop-hero-title { font-size: 20px !important; }
+  .product-title   { font-size: 21px; }
+  .product-sub     { font-size: 14px; }
   .shop-hero-wrap  { padding-top: 28px !important; padding-bottom: 26px !important; }
 
   /* Home hero repeats the logo + wordmark that's already in the sticky header;
