@@ -725,6 +725,20 @@ img { display: block; max-width: 100%; }
    the hero background instead. */
 .hero-photo-mobile { display: none; }
 
+/* 🔴 The hero headline and its disclaimer paragraph, sized for time-to-product
+   rather than for impact (owner's instruction via the client, 2026-09-06):
+   "people have no attention span, they want product and price right there".
+   The headline was clamp(2.1rem, 6.2vw, 5.4rem) — 86px at 1440px wide — and the
+   paragraph was 18px. Between them they were most of the reason the first
+   product sat below the fold on a desktop and about a screen down on a phone.
+   Changed here rather than inline so the phone breakpoint below can go further
+   without fighting an inline style, which always wins over a media query. */
+.hero-headline { font-size: clamp(1.7rem, 3.1vw, 2.85rem); }
+.hero-subtext  { font-size: 13.5px; }
+/* The catalogue link is the one thing on this screen that should be unmissable.
+   Its partner dropped from btn-lg to btn in page.tsx for the same reason. */
+.hero-cta      { font-size: 16px; padding: 15px 30px; font-weight: 700; }
+
 @media (max-width: 768px) {
   .wrap { padding-left: 16px !important; padding-right: 16px !important; }
 
@@ -732,11 +746,36 @@ img { display: block; max-width: 100%; }
      dark, muddy blur. Instead: give the hero a clean dark background so the
      text is crisp, and show the photo as a framed band (.hero-photo-mobile). */
   .hero-bg { background: radial-gradient(120% 75% at 12% 8%, rgba(223,65,63,.28), transparent 55%), linear-gradient(180deg, #121215 0%, #17171c 58%, #1d1d23 100%); }
-  .hero-banner { min-height: auto !important; justify-content: flex-start !important; padding-top: 22px !important; padding-bottom: 28px !important; }
+  .hero-banner { min-height: auto !important; justify-content: flex-start !important; padding-top: 14px !important; padding-bottom: 18px !important; }
   .grid-hero           { grid-template-columns: 1fr; gap: 20px; }
   .grid-hero > [aria-hidden] { display: none; }
   /* give the copy some breathing room over the photo */
   .hero-banner .grid-hero > div:first-child { max-width: 560px; }
+
+  /* 🔴 MOBILE RUNNING ORDER: countdown → photo → catalogue button, with the
+     headline, the disclaimer and the stats pushed underneath. Asked for in
+     exactly those terms — "it should be the timer, the girl picture, top picks,
+     then all the other stuff below that hardly anyone is ever going to read".
+     ~99% of traffic is a phone, so this is the order that matters.
+
+     `order` works because the column is a flex container here; the photo was
+     moved inside it in page.tsx precisely so it could take part. Each child is
+     an <AnimateIn> wrapper, so the selectors address positions rather than
+     element types — renumber them together if anything is inserted. */
+  .hero-banner .grid-hero > div:first-child { display: flex; flex-direction: column; }
+  .hero-banner .grid-hero > div:first-child > *:nth-child(1) { order: 1; }  /* logo (hidden) */
+  .hero-banner .grid-hero > div:first-child > *:nth-child(2) { order: 2; }  /* eyebrow */
+  .hero-banner .grid-hero > div:first-child > *:nth-child(3) { order: 3; }  /* countdown */
+  .hero-photo-mobile                                          { order: 4; }
+  .hero-banner .grid-hero > div:first-child > *:nth-child(6) { order: 5; }  /* buttons */
+  .hero-banner .grid-hero > div:first-child > *:nth-child(4) { order: 6; }  /* headline */
+  .hero-banner .grid-hero > div:first-child > *:nth-child(5) { order: 7; }  /* disclaimer */
+  .hero-stats                                                 { order: 8; }
+  /* The headline is decoration once it is below the fold-line content, so it
+     gives up more size here than the desktop clamp allows. */
+  .hero-headline { font-size: 1.45rem; margin-top: 18px; }
+  .hero-subtext  { font-size: 12.5px; }
+  .hero-cta      { width: 100%; text-align: center; font-size: 16.5px; padding: 16px 24px; }
   .grid-2col           { grid-template-columns: 1fr; gap: 28px; }
   .grid-2col-pos       { grid-template-columns: 1fr; }
   .grid-2col-about     { grid-template-columns: 1fr; gap: 28px; }

@@ -290,8 +290,14 @@ export default function HomePage() {
               <AnimateIn delay={1}>
                 <div style={{ marginBottom: 20 }}><ShippingCountdown /></div>
               </AnimateIn>
+              {/* 🔴 Sized DOWN hard, on both breakpoints (owner's instruction via
+                  the client, 2026-09-06): "people have no attention span, they
+                  want product and price right there". It was
+                  `clamp(2.1rem, 6.2vw, 5.4rem)` — at 1440px that is an 86px
+                  headline, which on its own pushed the first product below the
+                  fold on desktop and roughly a screen down on a phone. */}
               <AnimateIn delay={1}>
-                <h1 className="display" style={{ fontSize: 'clamp(2.1rem, 6.2vw, 5.4rem)', fontWeight: 800, lineHeight: 1.02, letterSpacing: '-0.03em', marginBottom: 22, color: '#fff' }}>
+                <h1 className="display hero-headline" style={{ fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.02em', marginBottom: 14, color: '#fff' }}>
                   {headline.split('\n').map((line, i) =>
                     i === 1 ? (
                       <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: 'var(--platinum)' }}>{line}</span>
@@ -301,17 +307,43 @@ export default function HomePage() {
                   )}
                 </h1>
               </AnimateIn>
+              {/* Kept, not deleted, and deliberately quiet. This paragraph is the
+                  research-use framing the whole storefront depends on — it is why
+                  /legality and the age gate are defensible — so removing it to
+                  save 40px would trade a legal position for a scroll. Shrunk to
+                  the weight of a disclaimer instead, which is what it is. */}
               <AnimateIn delay={2}>
-                <p style={{ fontSize: 18, lineHeight: 1.6, color: 'var(--sage-soft)', maxWidth: 500, marginBottom: 24 }}>
+                <p className="hero-subtext" style={{ lineHeight: 1.5, color: 'var(--platinum-2)', maxWidth: 460, marginBottom: 18 }}>
                   {subtext}
                 </p>
               </AnimateIn>
+              {/* One loud button, one quiet one. They were both `btn-lg` and read
+                  as an even choice between buying and reading — on a storefront
+                  where the whole complaint is time-to-product, the catalogue link
+                  should win by a mile. */}
               <AnimateIn delay={3}>
-                <div style={{ display: 'flex', gap: 12, marginBottom: 30, flexWrap: 'wrap' }}>
-                  <Link href="/shop" className="btn btn-primary btn-lg">Shop the catalog</Link>
-                  <Link href="/learn" className="btn btn-ghost btn-lg" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.28)' }}>About our 7OH</Link>
+                <div style={{ display: 'flex', gap: 10, marginBottom: 22, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Link href="/shop" className="btn btn-primary btn-lg hero-cta">Shop the catalog</Link>
+                  <Link href="/learn" className="btn btn-ghost" style={{ color: 'var(--platinum-2)', borderColor: 'rgba(255,255,255,.2)', fontSize: 13 }}>About our 7OH</Link>
                 </div>
               </AnimateIn>
+              {/* Mobile-only framed banner photo. On desktop the photo bleeds
+                  through the hero background; on phones that stretches it into a
+                  dark blur, so here it's a clean framed band instead.
+
+                  🔴 It lives INSIDE the copy column now, and that is what makes
+                  the mobile running order possible. The requested order is
+                  timer → photo → product, and the photo used to be a sibling of
+                  `.grid-hero`, so no amount of CSS `order` could interleave it
+                  between two of the column's own children. On desktop this
+                  element is `display: none`, so where it sits in the DOM makes
+                  no difference there. */}
+              <div className="hero-photo-mobile">
+                <div className="hero-photo-frame">
+                  <HeroCarousel slides={HERO_SLIDES_MOBILE} />
+                </div>
+              </div>
+
               <div className="hero-stats" style={{ display: 'flex', gap: 26, flexWrap: 'wrap' }}>
                 {[
                   { n: '100%', l: 'batches lab-tested' },
@@ -332,15 +364,6 @@ export default function HomePage() {
             <div aria-hidden />
           </div>
 
-          {/* Mobile-only framed banner photo. On desktop the photo bleeds through
-              the hero background; on phones that stretches it into a dark blur, so
-              here it's shown as a clean, well-framed band instead. */}
-          <div className="hero-photo-mobile">
-            <div className="hero-photo-frame">
-              <HeroCarousel slides={HERO_SLIDES_MOBILE} />
-            </div>
-          </div>
-
           <AnimateIn delay={5}>
             <div className="hero-scroll-cue" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 52 }}>
               <span className="mono" style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--platinum-2)' }}>Scroll to shop</span>
@@ -349,20 +372,47 @@ export default function HomePage() {
           </AnimateIn>
         </div>
 
-        {/* Reassurance strip */}
-        <div style={{ position: 'relative', zIndex: 2, borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
-          <div className="wrap grid-reassurance">
-            {REASSURANCE.map((r, i) => (
-              <div key={i} style={{ padding: '20px 22px 20px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{r.k}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.45 }}>{r.v}</div>
-              </div>
-            ))}
-          </div>
-        </div>
       </section>
 
-      {/* HOW IT'S MADE — leads the page, straight after the hero.
+      {/* 🔴 PRODUCTS COME FIRST, BEFORE "HOW IT'S MADE" (owner's instruction
+          via the client, 2026-09-06): "here's the product right in your face".
+          They used to be separated by the whole How it's made block, which put
+          the first product 2834px down on a 390px phone — 3.4 screens, on the
+          breakpoint carrying ~99% of traffic.
+
+          How it's made keeps every word; it just sits below the thing people
+          came for. It is still above testimonials and the FAQ, so the
+          purity/BC-production claims are not buried. */}
+      {/* BUY IT AGAIN — only renders for signed-in customers with past orders */}
+      <BuyItAgain />
+
+      {/* FEATURED PRODUCTS — the core of the page, and now genuinely straight
+          after the hero rather than behind a block of prose.
+          Dropped entirely when the catalogue is empty: "Top Picks" over an
+          empty row, with a "View all products" button leading to an empty
+          shop, is worse than the section not being there. */}
+      {featured.length > 0 && (
+      <section className="wrap" style={{ paddingTop: 60, paddingBottom: 30 }}>
+        <AnimateIn>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
+            <div>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
+              <h2 className="display" style={{ fontSize: 32 }}>Top Picks</h2>
+            </div>
+            <Link href="/shop" className="btn btn-ghost">View all products →</Link>
+          </div>
+        </AnimateIn>
+        <div className="grid-4col">
+          {featured.map((p, i) => (
+            <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
+              <ProductCard p={p} href={`/product/${p.id}`} />
+            </AnimateIn>
+          ))}
+        </div>
+      </section>
+      )}
+
+      {/* HOW IT'S MADE — sits BELOW the products, deliberately (see above).
           Deliberately conservative wording. Everything here is a claim the site
           already makes elsewhere (BC production, fixed calibrated strengths,
           independent per-batch testing, batch numbers matching the certificate).
@@ -407,33 +457,26 @@ export default function HomePage() {
         </p>
       </section>
 
-      {/* BUY IT AGAIN — only renders for signed-in customers with past orders */}
-      <BuyItAgain />
-
-      {/* FEATURED PRODUCTS — the core of the page, straight after the hero.
-          Dropped entirely when the catalogue is empty: "Top Picks" over an
-          empty row, with a "View all products" button leading to an empty
-          shop, is worse than the section not being there. */}
-      {featured.length > 0 && (
-      <section className="wrap" style={{ paddingTop: 60, paddingBottom: 30 }}>
-        <AnimateIn>
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
-            <div>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
-              <h2 className="display" style={{ fontSize: 32 }}>Top Picks</h2>
-            </div>
-            <Link href="/shop" className="btn btn-ghost">View all products →</Link>
+      {/* 🔴 REASSURANCE STRIP — moved BELOW the products (owner's instruction
+          via the client, 2026-09-06). It is 387px tall on a 390px phone, and it
+          sat between the hero and the first product, which is most of the reason
+          the grid started 2834px down. It is a trust signal, not a reason to
+          visit, so it now reassures someone who has already seen the range.
+          Moved on desktop too: the same complaint was made about that
+          breakpoint, and one running order is easier to reason about than two.
+          It was inside the hero <section> — hence the stray closing tag above
+          this in the diff. */}
+        {/* Reassurance strip */}
+        <div style={{ position: 'relative', zIndex: 2, borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: 'var(--card)' }}>
+          <div className="wrap grid-reassurance">
+            {REASSURANCE.map((r, i) => (
+              <div key={i} style={{ padding: '20px 22px 20px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{r.k}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.45 }}>{r.v}</div>
+              </div>
+            ))}
           </div>
-        </AnimateIn>
-        <div className="grid-4col">
-          {featured.map((p, i) => (
-            <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
-              <ProductCard p={p} href={`/product/${p.id}`} />
-            </AnimateIn>
-          ))}
         </div>
-      </section>
-      )}
 
       {/* TESTIMONIALS — real approved reviews only; the whole section disappears
           when there are none, rather than falling back to invented quotes. An

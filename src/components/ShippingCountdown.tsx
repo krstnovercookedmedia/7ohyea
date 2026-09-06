@@ -88,8 +88,8 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 function Unit({ value, label }: { value: string; label: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <span className="display tnum" style={{ fontSize: 'clamp(2.2rem, 6vw, 3.2rem)', fontWeight: 800, color: '#fff', lineHeight: 1 }}>{value}</span>
-      <span className="mono" style={{ fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--platinum-2)', marginTop: 6 }}>{label}</span>
+      <span className="display tnum" style={{ fontSize: 'clamp(2.7rem, 8vw, 3.9rem)', fontWeight: 800, color: '#fff', lineHeight: 1 }}>{value}</span>
+      <span className="mono" style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--platinum-2)', marginTop: 7 }}>{label}</span>
     </div>
   );
 }
@@ -127,7 +127,7 @@ export default function ShippingCountdown() {
   if (!state) return <div style={{ minHeight: 118, marginBottom: 26 }} aria-hidden />;
 
   const sep = (
-    <span className="display" style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', fontWeight: 700, color: 'var(--platinum-2)', alignSelf: 'flex-start', lineHeight: 1.1 }}>:</span>
+    <span className="display" style={{ fontSize: 'clamp(2.2rem, 6.5vw, 3.1rem)', fontWeight: 700, color: 'var(--platinum-2)', alignSelf: 'flex-start', lineHeight: 1.1 }}>:</span>
   );
 
   return (
@@ -137,7 +137,7 @@ export default function ShippingCountdown() {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
         <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#df413f', boxShadow: '0 0 0 4px rgba(223,65,63,.2)' }} />
-        <span className="mono" style={{ fontSize: 11.5, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--platinum)', fontWeight: 600 }}>
+        <span className="mono" style={{ fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--platinum)', fontWeight: 700 }}>
           {state.shipsToday ? 'Order within: ships today' : `Next dispatch: order now, ships ${state.shipLabel}`}
         </span>
       </div>
@@ -148,7 +148,7 @@ export default function ShippingCountdown() {
         {sep}
         <Unit value={state.s} label="sec" />
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--sage-soft)', marginTop: 12 }}>
+      <div style={{ fontSize: 14, color: 'var(--sage-soft)', marginTop: 12 }}>
         {state.shipsToday ? (
           <>Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong>
           {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) for {SITE.shipping.promise} · ships from {SITE.region.split(',')[0]}</>
