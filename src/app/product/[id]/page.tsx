@@ -461,15 +461,18 @@ export default function ProductPage() {
 
             <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--ink-2)', marginBottom: 24 }}>{p.blurb}</p>
 
-            {/* Spec strip */}
-            <div className="grid-spec-strip">
-              {[['7OH / tablet', p.mg], ['Purity', p.purity], ['Count', p.count]].map(([k, val], i) => (
-                <div key={k} style={{ padding: '14px 16px', borderLeft: i ? '1px solid var(--line)' : 'none', background: 'var(--card)' }}>
-                  <div className="mono" style={{ fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 4 }}>{k}</div>
-                  <div style={{ fontSize: 14, fontWeight: 600 }}>{val}</div>
-                </div>
-              ))}
-            </div>
+            {/* 🔴 The three-panel spec strip that sat here — "7OH / tablet",
+                "Purity", "Count" — was REMOVED (owner's instruction,
+                2026-09-06). It pushed the pack picker a whole panel further down
+                on a screen where ~99% of traffic is a phone, and it restated
+                things already on the page: the mg is in the product name and the
+                strength line above, and `p.count` on a powder read as "single
+                tablet" regardless.
+
+                Nothing is lost. All three figures are still in the **Lab
+                results** tab below, which quotes `p.mg` and `p.purity` beside the
+                COA batch number — the place a customer checking a spec would
+                actually look. Don't re-add it above the buy box. */}
 
             {/* Purchase */}
             <div className="card" style={{ padding: 22, marginBottom: 22 }}>

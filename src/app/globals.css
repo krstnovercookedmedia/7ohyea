@@ -898,7 +898,6 @@ img { display: block; max-width: 100%; }
 
 /* Product page: thumbnail strip and spec grid */
 .grid-product-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
-.grid-spec-strip     { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin-bottom: 26px; }
 
 /* Cart item layout */
 .cart-item-row      { display: flex; align-items: center; gap: 18px; }
@@ -910,9 +909,6 @@ img { display: block; max-width: 100%; }
   .cart-item-controls { width: 100%; justify-content: space-between; }
 
   /* Spec strip collapses to 1 column */
-  .grid-spec-strip                { grid-template-columns: 1fr; }
-  .grid-spec-strip > div          { border-left: none !important; border-top: 1px solid var(--line); }
-  .grid-spec-strip > div:first-child { border-top: none; }
 }
 
 /* ================================================================
