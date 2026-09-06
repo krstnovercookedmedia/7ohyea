@@ -4,18 +4,25 @@
  *   1. Open  manage.wix.com → Customers & Leads → Reviews  (the Published tab).
  *   2. Open DevTools → Console (F12, or ⌥⌘J on a Mac).
  *   3. Paste this whole file, press Enter.
- *   4. **Click through the pages yourself**, at your own pace. It watches while
- *      you do, and prints a running count. Take as long as you like.
- *   5. When you have reached the last page, run  `__saveRows()`  in the console
- *      and send me the file. It also saves itself after five minutes.
+ *   4. Leave the tab alone. The list is infinite-scroll, so it scrolls itself,
+ *      half a screen at a time, printing a running count of review rows.
+ *   5. It saves `wix-review-products.json` when the count stops rising. If it
+ *      finished short, scroll to the very bottom yourself and run
+ *      `__saveRows()` — that re-reads the page before saving.
  *
- * 🔴 **You drive the paging, on purpose.** The first version clicked Next
- * itself and captured only page one — the table did not advance, and the run
- * still reported a confident "48 row blocks" because it was counting what it
- * had, not what existed. Rather than guess at another selector for a control I
- * cannot see from here, this watches the DOM and lets you do the part a person
- * can do reliably. It reads whatever is on screen whenever it changes, so it
- * cannot get out of step with where you actually are.
+ * 🔴 **Half a viewport per step, and never a jump to the bottom.** This list is
+ * virtualised: rows are removed from the DOM once scrolled past. Anything not
+ * read while it was on screen is gone, and gone *silently* — as a shorter list,
+ * not an error. Overlapping steps guarantee every row is present for at least
+ * one read.
+ *
+ * 🔴 **It counts REVIEW ROWS, not elements.** The first version clicked a Next
+ * button, the table never moved, and it reported a confident "48 row blocks" —
+ * counting what it held rather than what existed. The dashboard's own nav menus
+ * were most of that number. Same shape as a campaign counting a send the
+ * provider refused. `productish` below is what separates the two, and it was
+ * checked against a real capture: 30 of 48 blocks match, and none of the 18 nav
+ * menus do.
  *
  * ── Why this exists ──────────────────────────────────────────────────────────
  *
@@ -95,27 +102,51 @@
     return payload.withProduct;
   };
 
-  // Watch rather than drive. Re-reading on a timer means a page change, a
-  // scroll and a filter all look the same to it, so nothing has to be taught
-  // how this table paginates.
+  // The list is infinite-scroll, not paged. Find whatever is actually
+  // scrolling: the window on some layouts, an inner pane on others.
+  const scroller = () => {
+    const inner = [...document.querySelectorAll('div,main,section')]
+      .filter(d => d.scrollHeight > d.clientHeight + 400 && d.clientHeight > 200)
+      .sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+    return inner || document.scrollingElement || document.documentElement;
+  };
+
+  // 🔴 Half a viewport at a time, never a jump to the bottom. A virtualised
+  // table drops rows from the DOM once they are scrolled past, so anything
+  // skipped between two reads is gone for good — and it is gone silently, as a
+  // shorter list rather than an error. Overlapping steps mean every row is on
+  // screen for at least one read.
+  const step = () => {
+    const el = scroller();
+    const before = el.scrollTop;
+    el.scrollTop = Math.min(el.scrollTop + el.clientHeight * 0.5,
+                            el.scrollHeight - el.clientHeight);
+    const moved = el.scrollTop !== before;
+    if (!moved) window.scrollBy(0, Math.round(window.innerHeight * 0.5));
+    return moved;
+  };
+
   collect();
-  console.log(`watching — ${useful()} review rows so far. Click through the pages.`);
-  let last = useful();
-  const tick = setInterval(() => {
+  console.log(`scrolling — ${useful()} review rows so far.`);
+  console.log('Leave the tab alone. Scrolling by hand as well is harmless.');
+
+  let last = useful(), quiet = 0;
+  for (let i = 0; i < 600 && quiet < 12; i++) {
     collect();
     const n = useful();
-    if (n !== last) { last = n; console.log(`  ${n} review rows`); }
-  }, 700);
+    if (n !== last) { last = n; quiet = 0; console.log(`  ${n} review rows`); }
+    else quiet++;
+    step();
+    await sleep(700);          // long enough for a lazy-loaded batch to render
+  }
 
-  // Five minutes, then save whatever there is. A run that ends with nothing
-  // saved because the person was still reading is worse than one saved early —
-  // `__saveRows()` can always be called again afterwards and overwrites nothing.
-  await sleep(5 * 60 * 1000);
-  clearInterval(tick);
   collect();
-  console.log('\n⏱  five minutes up — saving.');
   const n = window.__saveRows();
-  console.log(`\n✅ ${n} review rows. There are 135 in total, but only 11 products`);
-  console.log('   are still unidentified — send this as soon as the count stops');
-  console.log('   climbing. Run __saveRows() again any time to re-save.');
+  console.log(`\n✅ ${n} review rows of 135.`);
+  if (n < 135) {
+    console.log('   Short of the full list — scroll to the very bottom yourself and');
+    console.log('   run  __saveRows()  again. It re-reads before saving.');
+  }
+  console.log('   Only 11 products are still unidentified, so this may already be');
+  console.log('   enough. Send the file either way.');
 })();
