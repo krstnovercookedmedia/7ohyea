@@ -4,9 +4,15 @@
  *   1. Open  manage.wix.com → Customers & Leads → Reviews  (the Published tab).
  *   2. Open DevTools → Console (F12, or ⌥⌘J on a Mac).
  *   3. Paste this whole file, press Enter.
- *   4. Leave the tab alone. It pages through the whole list, downloads any
- *      customer photos, then downloads `wix-reviews.json`.
+ *   4. Leave the tab alone. It pages through the whole list, downloads
+ *      `wix-reviews.json`, and then the customer photos.
  *   5. Send me that JSON file and the photos.
+ *
+ * 🔴 The JSON is saved BEFORE the photos on purpose. A browser permits one
+ * automatic download and blocks the rest behind a prompt, so with the photos
+ * first the 33rd download — the only irreplaceable file — was the one refused.
+ * It is also left on `window.__wixReviews`, so a blocked save is recovered with
+ * `__saveReviews()` rather than another run.
  *
  * Runs in YOUR browser because the sandbox has no egress to Wix — the same
  * reason scripts/wix-blog-fetch.js and scripts/wix-reviews-grab.js exist.
@@ -200,7 +206,47 @@
     };
   });
 
-  // ── 5. Photos ──────────────────────────────────────────────────────────────
+  // ── 5. Hand over the JSON FIRST ────────────────────────────────────────────
+  // 🔴 Before the photos, and that ordering is the whole point. A browser
+  // allows one automatic download and then blocks the rest behind a permission
+  // prompt. With the photos going first, 32 of them spent that allowance and
+  // the JSON — the only irreplaceable part, and the only one that cannot be
+  // re-derived — was the file that got blocked. The console still reported
+  // success, because a download is counted when the click fires, not when the
+  // file lands.
+  //
+  // It is also stashed on `window` and re-downloadable by hand, so a blocked
+  // save costs a one-line command rather than another run through the list.
+  const payload = {
+    grabbedAt: new Date().toISOString(),
+    count: rows.length,
+    byStatus: rows.reduce((m, r) => (m[r.status ?? 'unknown'] = (m[r.status ?? 'unknown'] || 0) + 1, m), {}),
+    reviews: rows,
+  };
+
+  const save = (name, blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+
+  window.__wixReviews = payload;
+  window.__saveReviews = () =>
+    save('wix-reviews.json', new Blob([JSON.stringify(window.__wixReviews, null, 2)],
+                                      { type: 'application/json' }));
+  window.__saveReviews();
+
+  console.log(`\n✅ ${rows.length} reviews. wix-reviews.json should be downloading.`);
+  console.log('   If the browser blocked it, allow downloads for this site and run:');
+  console.log('       __saveReviews()');
+  console.log('   The data stays in memory as __wixReviews until you leave the page.');
+  console.log(payload.byStatus);
+
+  // ── 6. Photos ──────────────────────────────────────────────────────────────
+  // After the JSON, deliberately. These are the downloads a browser is most
+  // likely to refuse, and losing one costs a photo rather than the batch.
   let shot = 0;
   for (const r of rows) {
     for (const src of r.images) {
@@ -210,12 +256,7 @@
       try {
         const res = await origFetch(full);
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        const blob = await res.blob();
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = file;
-        document.body.appendChild(a); a.click(); a.remove();
-        URL.revokeObjectURL(a.href);
+        save(file, await res.blob());
         r.files.push(file);
         await sleep(350);            // browsers throttle rapid downloads
       } catch (err) {
@@ -224,25 +265,12 @@
     }
   }
 
-  // ── 6. Hand it over ────────────────────────────────────────────────────────
-  // Downloaded as a file rather than copied to the clipboard: with `raw` kept
-  // for every row this runs to hundreds of KB, and a clipboard write that size
-  // fails in some browsers with no error worth reading.
-  const payload = {
-    grabbedAt: new Date().toISOString(),
-    count: rows.length,
-    photos: shot,
-    byStatus: rows.reduce((m, r) => (m[r.status ?? 'unknown'] = (m[r.status ?? 'unknown'] || 0) + 1, m), {}),
-    reviews: rows,
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'wix-reviews.json';
-  document.body.appendChild(a); a.click(); a.remove();
-
-  console.log(`\n✅ ${rows.length} reviews, ${shot} photo(s). Check the count against`);
-  console.log('   the "Published (135)" tab before sending — if it is short, some');
-  console.log('   pages did not load and it is worth re-running.');
-  console.log(payload.byStatus);
+  // The filenames are only known after the photos are named, so the JSON is
+  // refreshed and re-offered. Nothing is lost if this second save is blocked —
+  // the first copy already carries the review text, and the photo URLs are in
+  // it either way.
+  payload.photos = shot;
+  console.log(`\n📷 ${shot} photo(s). Re-saving the JSON with the filenames in it.`);
+  window.__saveReviews();
+  console.log('   If either download was blocked, allow downloads and run __saveReviews().');
 })();
