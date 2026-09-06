@@ -120,16 +120,27 @@ function NewsletterSignup() {
   };
 
   return (
-    <section className="wrap" style={{ padding: '76px 32px' }}>
+    /* 40px, not 76: this used to end the page, where a big cushion made sense.
+       It now sits between Top Picks and How it's made, and 76px of air on each
+       side of it re-introduces exactly the scrolling the rest of this page was
+       just cut down to remove. */
+    <section className="wrap" style={{ padding: '40px 32px' }}>
       <div className="card grid-2col-newsletter" style={{
         padding: 0, overflow: 'hidden', border: 'none',
         background: 'var(--forest)', color: 'var(--on-accent)',
       }}>
         <div style={{ padding: '48px 48px 50px' }}>
-          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Exclusive offers</span>
-          <h2 className="display" style={{ fontSize: 32, margin: '16px 0 12px', maxWidth: 420 }}>Stay in the loop</h2>
-          <p style={{ fontSize: 15.5, lineHeight: 1.6, opacity: .82, maxWidth: 440, marginBottom: 28 }}>
-            Get updates on new drops, product news, exclusive offers, and important announcements from 7ohyea.
+          {/* 🔴 Says what you get, in the words the client used: "make the header
+              clear like Get promos/discounts, that's all people care about".
+              "Stay in the loop" is a description of the mechanism — signing up
+              for a mailing list — not of the benefit, and nobody wants the
+              mechanism. The paragraph is shorter for the same reason: it listed
+              four things ("new drops, product news, exclusive offers, important
+              announcements") of which one is the actual draw. */}
+          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Subscribers only</span>
+          <h2 className="display" style={{ fontSize: 30, margin: '14px 0 10px', maxWidth: 420 }}>Get promos &amp; discounts</h2>
+          <p style={{ fontSize: 15.5, lineHeight: 1.6, opacity: .82, maxWidth: 440, marginBottom: 22 }}>
+            Discount codes, restock alerts and new drops, straight to your inbox.
           </p>
           {done ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 600 }}>
@@ -412,6 +423,15 @@ export default function HomePage() {
       </section>
       )}
 
+      {/* 🔴 EMAIL SIGN-UP, directly under Top Picks (owner's instruction via the
+          client, 2026-09-06). It used to be the last thing on the page, below
+          the fifteen city links — after everything, which on a page people were
+          already leaving too early meant almost nobody reached it. Someone who
+          has just looked at the products is exactly who is worth asking. */}
+      <AnimateIn>
+        <NewsletterSignup />
+      </AnimateIn>
+
       {/* HOW IT'S MADE — sits BELOW the products, deliberately (see above).
           Deliberately conservative wording. Everything here is a claim the site
           already makes elsewhere (BC production, fixed calibrated strengths,
@@ -538,9 +558,6 @@ export default function HomePage() {
         </p>
       </section>
 
-      <AnimateIn>
-        <NewsletterSignup />
-      </AnimateIn>
       </div>
     </>
   );
