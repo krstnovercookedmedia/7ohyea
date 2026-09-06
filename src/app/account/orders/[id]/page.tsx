@@ -180,6 +180,26 @@ export default function OrderDetailPage() {
             <CopyField label="Amount" value={`$${order.total.toFixed(2)} CAD`} />
             <CopyField label="Message / reference" value={order.order_number} mono />
           </div>
+          {/* 🔴 This screen carried the copyable values and NO instruction about
+              what may go in the message — and it is the screen a customer comes
+              back to when they pay later, so it is where the field actually gets
+              filled in. Someone paying a day after ordering never sees the
+              checkout copy again. Same wording as /cart deliberately: two
+              phrasings of one rule invites the reader to work out which applies.
+              Both halves are real — the order number is the only thing tying an
+              incoming e-Transfer to an order, and the message travels through
+              the customer's own bank, so naming the product there can get their
+              transfer held. */}
+          <p style={{
+            marginTop: 12, padding: '10px 12px', borderRadius: 'var(--r-sm)',
+            background: '#fff', border: '2px solid var(--warn)',
+            fontSize: 13, lineHeight: 1.55, color: 'var(--ink)',
+          }}>
+            <strong style={{ color: 'var(--warn)' }}>Put ONLY your order number in the message.</strong>{' '}
+            Nothing else — no product names, not &ldquo;7OH&rdquo;, &ldquo;mitragynine&rdquo; or
+            &ldquo;kratom&rdquo;. It&apos;s the only thing that matches your payment to your order,
+            and the message goes through your own bank.
+          </p>
         </div>
       )}
 

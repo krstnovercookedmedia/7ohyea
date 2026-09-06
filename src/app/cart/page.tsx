@@ -690,11 +690,40 @@ export default function CartPage() {
               <CopyField label="Amount" value={`$${etransferOrder.total.toFixed(2)} CAD`} tone="dark" />
               <CopyField label="Message / reference" value={etransferOrder.orderNumber} tone="dark" mono />
             </div>
+
+            {/* 🔴 Directly under the field it is about, and in a panel that
+                actually contrasts. This instruction used to be the last of two
+                12.5px paragraphs at 65% white on a dark green card — present,
+                and unreadable in the sense that matters, which is that nobody
+                read it. Reported as needing to be clearer.
+
+                Both halves are real:
+                  • Only the order number, because that string is the ONLY thing
+                    tying an incoming e-Transfer to an order. Two orders can
+                    share a total; nothing else in an Interac message is ours.
+                  • Nothing else in the field, because the message travels
+                    through the customer's own bank. Naming the product there
+                    puts it on their banking record and can get a transfer held
+                    or reversed — which costs them the order, not just us.
+                Stated as what to do first, then why, because a rule without a
+                reason is the kind people decide is optional. */}
+            <div style={{
+              marginTop: 14, padding: '12px 14px', borderRadius: 'var(--r-sm)',
+              background: '#fff', color: 'var(--ink)',
+              border: '2px solid var(--warn)', fontSize: 13.5, lineHeight: 1.55,
+            }}>
+              <strong style={{ color: 'var(--warn)', display: 'block', marginBottom: 4 }}>
+                Put ONLY your order number in the message.
+              </strong>
+              Nothing else — no product names, not &ldquo;7OH&rdquo;, &ldquo;mitragynine&rdquo; or
+              &ldquo;kratom&rdquo;, no notes. It&apos;s the only thing that matches your payment to
+              your order, and the message goes through your own bank.
+            </div>
+
             <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.65)', marginTop: 14, lineHeight: 1.6 }}>
-              Your order is processed once we receive your e-Transfer. Typically fulfilled within 1–2 business days of payment.
-            </p>
-            <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.65)', marginTop: 8, lineHeight: 1.6 }}>
-              No security question needed, as this account is set to auto-deposit. Please include <strong>only your order number</strong> in the message, and avoid mentioning 7OH, mitragynine, or kratom by name.
+              No security question needed, as this account is set to auto-deposit. Your order is
+              processed once we receive your e-Transfer, typically fulfilled within 1–2 business
+              days of payment.
             </p>
           </div>
           )}
@@ -1101,7 +1130,9 @@ export default function CartPage() {
                     )}
                     {form.paymentMethod === 'etransfer' && (
                       <p style={{ margin: '8px 0 0' }}>
-                        Your e-Transfer is set to auto-deposit, so no security answer is needed. Include <strong>only your order number</strong>{' '}in the message, and please don&apos;t mention 7OH, mitragynine, or kratom by name.
+                        Your e-Transfer is set to auto-deposit, so no security answer is needed.
+                        You&apos;ll get the details after ordering — the message field must contain{' '}
+                        <strong>only your order number</strong>, nothing else.
                       </p>
                     )}
                     {form.paymentMethod === 'crypto' && (
