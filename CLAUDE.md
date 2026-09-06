@@ -1302,6 +1302,137 @@ the detail line under each row carries whatever identifies the card.
   **assert the served `/_next/static/chunks/*.css` returns 200** before trusting
   a single screenshot.
 
+## Which carrier SERVICES are sold (`src/lib/shipServices.ts`)
+Owner's instruction via the client, 2026-09-06. **Canada Post: Xpresspost only.
+Purolator: Express only.** Expedited, Regular, Priority and Ground are no longer
+offered. Expedited mattered most — it was usually the cheapest Canada Post rate
+and therefore the pre-selected default on most orders.
+- **Applied inside `getRates()`, not in the cart's display.** Filtering only what
+  is shown would leave the service purchasable: `validateShipping()` matches
+  against what `getRates()` returns, so a crafted request could still buy
+  Purolator Ground at its own price.
+- 🔴 **`applyServiceRules()` NEVER drops a carrier entirely, and that is the
+  point.** Canada Post is the only carrier here that delivers to a PO box —
+  which is why its option carries **"Must use for PO Boxes"**. A strict filter
+  removed it from any address where Xpresspost was not quoted, leaving a PO-box
+  customer choosing between Purolator and UPS, neither of which can deliver to
+  them; they pay and find out days later. So: prefer the allowed services
+  wherever the carrier quotes any, and fall back to that carrier's **cheapest**
+  quoted service when it quotes none. Cheapest rather than first — arrival order
+  is the provider's, and charging more on account of our own preference is the
+  wrong way to round it off. **That hole was created by combining the PO box
+  note with the Xpresspost-only rule in one change.**
+- A fallback reports `shipping.services` with what was quoted. It is the store
+  selling a service it chose not to sell: right in the moment, wrong if it stops
+  being rare.
+- 🔴 **The rules are CODE, not an env var.** An unset variable means "allow
+  everything", which is the right default for `SHIPPO_CARRIERS` /
+  `CLICKSHIP_CARRIERS` — a fresh deployment must not silently ship nothing — and
+  the wrong one here, where it would quietly start selling Expedited and Ground
+  again with nothing to report it.
+- **Import-free**, because `cart/page.tsx` is a client component and reads
+  `carrierNote()` from it. Importing `shipping.ts` there ships 2000 lines of
+  carrier integration to every visitor. Same rule as `shippingRates.ts`.
+- ⚠️ The existing shipping tests used `Expedited Parcel` and `Ground` as
+  incidental fixtures for **carrier** filtering. They were moved onto services
+  the store sells. The per-provider harness needs a service PER CARRIER: no one
+  name works now that Canada Post sells only Xpresspost and Purolator only
+  Express.
+
+## Products switched off, and the redirects that pointed at them
+🔴 **Eight products are `active = false` on purpose** (owner confirmed
+2026-09-06): `lime-30`, `orange-50`, `ice-berry-30`, `mixed-berry-30`,
+`fullspectrum-lemonade-15`, `powder-7oh-93`, `powder-mit-95`, `powder-7oh-83`.
+They are listed in **`RETIRED_PRODUCT_IDS`** in `redirects.ts`.
+- **Seven exact redirects pointed straight at those pages.** An inactive product
+  is dropped by `getProducts()`, so `/product/<id>` renders "This product isn't
+  available" — and these are URLs Google already ranks. A 308 into a dead page
+  is worse than no redirect: it spends the ranking on nothing. They go to
+  `/shop` now.
+- ⚠️ **`redirects.test.ts` cannot derive this.** Its existing check asserts every
+  destination is a real product, and these ARE real products — just switched
+  off, which lives in the database. The list is maintained by hand and the test
+  reads it. **To put one back: set `active = true`, delete the id from the list,
+  repoint its redirect.** The test fails if you do one and forget the other.
+- ⚠️ `powder-7oh-90` and `powder-7oh-fullspectrum-65` are in
+  `2026_09_products_from_wix_powders.sql` but **absent from the database
+  entirely** — a different problem from the eight above. Re-running that
+  migration would add them; it is guarded.
+- ⚠️ The static fallback in `products.ts` still carries all 25, so a Supabase
+  outage would show the retired ones. That is the existing outage-fallback
+  trade-off, not a new bug.
+
+## Top Picks is chosen in /admin (`products.featured`)
+Which products appear on the home page was a code constant, so changing them
+meant a developer and a deploy — and it went stale exactly as such lists do: it
+named `orange-50` after that product was switched off, so the row rendered three
+cards in a four-column grid, which reads as a layout fault rather than a missing
+product. Now a **`featured` boolean** ticked in /admin → Products
+(`2026_09_product_featured.sql`), with a "Top pick" marker in the product list.
+- **A column, not a `site_content` row.** That table must not get a generic
+  editor again (see the Loyalty admin section); a boolean on the product it
+  describes goes through the `products` permission and the PATCH validation that
+  already exist.
+- 🔴 **`undefined` and `false` are different answers.** undefined means the
+  column does not exist, so the built-in `FEATURED_IDS` stand in and an
+  unmigrated database still renders a sensible row; false means the owner did
+  not pick this one, and an empty Top Picks correctly disappears. Same
+  distinction as `dbFallback.ts`. `dbToProduct` preserves it and a test fails on
+  `Boolean(r.featured)` — mutation-checked, because **nothing else in the suite
+  catches that**, and it is the same silent shape as the `unit` column being
+  written by a migration and never read back.
+- 🔴 **The migration seeds ONLY on the run that creates the column.** The first
+  version guarded with `and featured = false`, which is exactly the state of a
+  product the owner has just unticked — so re-running re-featured it and undid
+  their choice. Caught by replaying against a scratch Postgres. Checking the
+  value cannot tell "never set" from "deliberately off"; checking whether the
+  column already existed can.
+- `FEATURED_LIMIT` is 4. An admin ticking a dozen would turn the home page's
+  most valuable space into a second copy of the shop.
+
+## AnimateIn must fail VISIBLE (`src/components/AnimateIn.tsx`)
+🔴 `.animate-in` starts at `opacity: 0`, so anything that stops the component
+adding `visible` leaves **real content invisible while still occupying its full
+height** — which reads as a huge blank gap, not as a broken animation. Reported
+on the home page: Top Picks showed two products and then ~630px of nothing,
+because the second row never got the class. An IntersectionObserver callback is
+not guaranteed to arrive — a phone's scrolling-screenshot capture jumps the
+scroll faster than callbacks are delivered, a restored scroll position can skip
+it, and an element can fail the threshold.
+Three ways in now: the observer, a synchronous check at mount, and a passive
+scroll/resize listener re-checking the same geometry.
+⚠️ **The backstop must NOT be a timer.** The first fix was a 4s unconditional
+reveal — it guarantees the content and also reveals everything below the fold
+four seconds after load (measured: 19 of 19 wrappers visible while 4 were more
+than two screens down), silently switching the whole scroll animation off. The
+backstop has to answer "is this on screen?", not "has enough time passed?".
+Verified by scrolling in 400px steps with a settle wait: zero visible-but-hidden
+elements, both normally and with `IntersectionObserver` replaced by a no-op.
+Measuring **without** the settle wait reports 5, which is the transition in
+progress, not a fault.
+
+## Shop filters are derived, not hardcoded (`/shop`)
+The chips were two literal arrays and the catalogue outgrew them: `powder` (5
+products), `sr17018` (2) and the 80 mg tablet had **no chip at all** — they
+existed, had pages, were in the sitemap, and there was no way to click to them.
+Both rows now derive from the products present.
+- 🔴 **Strength options are scoped to the selected category.** That is the fix
+  for "50 mg + Mitragynine shows nothing": Mitragynine sat in the STRENGTH row
+  as `pure`, matching one product, so the pair matched nothing and the grid went
+  blank — which a customer reads as "sold out". A strength only appears if the
+  chosen category has products at it, so no pair of clicks can empty the grid.
+- Mitragynine is a **category** now; `pure` is relabelled **100 mg** after the
+  one product on it, so the same word no longer names two different filters.
+- **MGM-15 has its own category** (`2026_09_product_categories.sql`). Filing it
+  under "7OH tablets" tells someone filtering for 7OH that it is one — the
+  confusion `redirects.ts` refuses to make with the sr17018 slug.
+- **Dropdowns, not chips** (client, 2026-09-06): at thirteen options the chips
+  ran to five wrapped rows on a phone. Native `<select>` on purpose — it opens
+  the OS picker and is keyboard/screen-reader correct for free.
+- `shopFilters.test.ts` fails if a product's category or strength has no label,
+  if a category selects nothing, or if any reachable category+strength pair is
+  empty.
+
 ## Wix redirect map (`src/lib/redirects.ts`)
 The old Wix site ranks **#1** for the head terms. Rankings attach to URLs, so the
 entire risk of the cutover is whether the URLs that rank today still resolve
