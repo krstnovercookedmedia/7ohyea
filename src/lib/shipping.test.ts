@@ -2137,14 +2137,21 @@ describe('service rules applied by getRates', () => {
     expect(out.map(r => r.service)).toEqual(['Standard']);
   });
 
-  it('falls back to the flat rate rather than shipping free when everything is filtered', async () => {
-    // A carrier quoting only services we do not sell must not leave an empty
-    // list that reads as "no rates" and prices at zero. getRates reports it
-    // under shipping.services and the flat fallback applies.
+  it('🔴 keeps Canada Post even when it quotes no Xpresspost', async () => {
+    // The PO box case. Canada Post is the only carrier on this store that
+    // delivers to a PO box — hence the "Must use for PO Boxes" note on its
+    // option. A strict filter would remove it from any address where Xpresspost
+    // is not quoted, leaving that customer to pick Purolator or UPS, neither of
+    // which can deliver to them. They pay, and find out days later.
+    //
+    // So the service preference yields to the carrier being available at all:
+    // Expedited comes back, and getRates reports the fallback under
+    // shipping.services so it is visible if it stops being rare.
     const out = await quoteServices([
       { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited Parcel' } },
     ]);
-    expect(out.every(r => r.service !== 'Expedited Parcel')).toBe(true);
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post']);
+    expect(out.map(r => r.service)).toEqual(['Expedited Parcel']);
   });
 });
 

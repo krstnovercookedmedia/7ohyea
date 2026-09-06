@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { serviceAllowed, carrierNote, SERVICE_RULES } from './shipServices';
+import { serviceAllowed, carrierNote, applyServiceRules, SERVICE_RULES } from './shipServices';
 
 describe('service allow-list', () => {
   it('offers Canada Post Xpresspost and nothing else', () => {
@@ -99,12 +99,76 @@ describe('the rate path applies the rules', () => {
     // Filtering only in the display would leave the service purchasable:
     // validateShipping() matches against what getRates() returns, so a crafted
     // request could still buy Purolator Ground at its own price.
-    expect(shipping).toMatch(/serviceAllowed\(r\.carrier,\s*r\.service\)/);
+    expect(shipping).toMatch(/applyServiceRules\(carrierKept\)/);
+  });
+
+  it('goes through applyServiceRules rather than filtering directly', () => {
+    // 🔴 A bare `.filter(serviceAllowed)` here is the bug this exists to
+    // prevent: it removes Canada Post entirely from any address where Xpresspost
+    // is not quoted, and Canada Post is the only carrier on this store that
+    // delivers to a PO box. applyServiceRules keeps the carrier by falling back
+    // to its cheapest service instead.
+    expect(shipping).not.toMatch(/\.filter\(\s*r\s*=>\s*serviceAllowed/);
   });
 
   it('reports a carrier that loses every service', () => {
     // Otherwise it is indistinguishable from the carrier not quoting — the
     // failure mode this file has produced four separate times.
     expect(shipping).toMatch(/shipping\.services/);
+  });
+});
+
+describe('a service rule never removes a carrier', () => {
+  const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
+
+  it('keeps only the allowed service when the carrier quotes one', () => {
+    const { kept, rescued } = applyServiceRules([
+      r('Canada Post', 'Expedited Parcel', 18.85),
+      r('Canada Post', 'Xpresspost', 23.21),
+    ]);
+    expect(kept.map(k => k.service)).toEqual(['Xpresspost']);
+    expect(rescued).toEqual([]);
+  });
+
+  it('🔴 falls back to the cheapest rather than dropping a carrier that quotes no allowed service', () => {
+    // The case that matters: Canada Post is the ONLY carrier here that delivers
+    // to a PO box, and it carries the "Must use for PO Boxes" note. Dropping it
+    // would leave a PO-box customer choosing between Purolator and UPS, neither
+    // of which can deliver to them — they pay, and find out days later.
+    const { kept, rescued } = applyServiceRules([
+      r('Canada Post', 'Expedited Parcel', 18.85),
+      r('Canada Post', 'Regular Parcel', 16.40),
+    ]);
+    expect(kept).toHaveLength(1);
+    // Cheapest, not first: the arrival order is the provider's, and charging
+    // more because of our own service preference is the wrong way to round off.
+    expect(kept[0].service).toBe('Regular Parcel');
+    expect(rescued).toHaveLength(1);
+  });
+
+  it('rescues one carrier without disturbing another', () => {
+    const { kept, rescued } = applyServiceRules([
+      r('Canada Post', 'Expedited Parcel', 18.85),
+      r('Purolator', 'Ground', 23.13),
+      r('Purolator', 'Express', 29.40),
+      r('UPS', 'Standard', 15.35),
+    ]);
+    expect(kept.map(k => `${k.carrier} ${k.service}`).sort()).toEqual([
+      'Canada Post Expedited Parcel',   // rescued — no Xpresspost quoted
+      'Purolator Express',              // Ground dropped, Express kept
+      'UPS Standard',                   // no rule
+    ]);
+    expect(rescued.map(x => x.carrier)).toEqual(['Canada Post']);
+  });
+
+  it('reports nothing and changes nothing when every carrier is unrestricted', () => {
+    const input = [r('UPS', 'Standard', 15.35), r('FedEx', 'Ground', 12)];
+    const { kept, rescued } = applyServiceRules(input);
+    expect(kept).toEqual(input);
+    expect(rescued).toEqual([]);
+  });
+
+  it('handles an empty quote without inventing a rate', () => {
+    expect(applyServiceRules([])).toEqual({ kept: [], rescued: [] });
   });
 });

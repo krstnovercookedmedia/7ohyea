@@ -1,6 +1,6 @@
 import { reportError } from './report';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
-import { serviceAllowed, SERVICE_RULES } from './shipServices';
+import { applyServiceRules, SERVICE_RULES } from './shipServices';
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
 import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
@@ -1780,28 +1780,26 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   // reaches validateShipping(): a service we don't advertise must not be
   // purchasable either, or a crafted request could still buy Purolator Ground
   // at its own price.
-  const rates = carrierKept.filter(r => serviceAllowed(r.carrier, r.service));
+  //
+  // 🔴 applyServiceRules NEVER drops a carrier entirely — see its header. A
+  // strict filter here would remove Canada Post from any address where it
+  // quotes Expedited but not Xpresspost, and Canada Post is the only carrier
+  // on this store that delivers to a PO box.
+  const { kept: rates, rescued } = applyServiceRules(carrierKept);
 
-  // 🔴 A carrier that quoted, passed the carrier allow-list, and then lost every
-  // one of its services to the rules above disappears from checkout with no
-  // trace — indistinguishable from that carrier not quoting at all, which is
-  // the exact failure this file has produced repeatedly. Report it.
-  // Not an error: the rules are working as intended and the customer still has
-  // whatever else quoted. It only needs looking at if it becomes permanent,
-  // which is what a fingerprinted row makes visible.
-  const lostToServices = [...new Set(
-    carrierKept.filter(r => !serviceAllowed(r.carrier, r.service)).map(r => r.carrier)
-  )].filter(c => !rates.some(r => r.carrier === c));
-  if (lostToServices.length) {
+  // A rescue is the store selling a service it chose not to sell. Correct in
+  // the moment — better than offering that customer nothing from that carrier —
+  // and worth knowing about if it stops being rare, which is what a
+  // fingerprinted row makes visible. Not an error: nothing is broken.
+  if (rescued.length) {
     void reportError(
       'shipping.services',
-      `Every quoted service was filtered out for: ${lostToServices.join(', ')}`,
+      `No preferred service quoted; fell back to the cheapest for: ${
+        [...new Set(rescued.map(r => r.carrier))].join(', ')}`,
       {
         detail: {
-          carriers: lostToServices,
-          quoted: carrierKept
-            .filter(r => lostToServices.includes(r.carrier))
-            .map(r => `${r.carrier} · ${r.service}`),
+          rescued: rescued.map(r => `${r.carrier} · ${r.service} $${r.amount}`),
+          quoted: carrierKept.map(r => `${r.carrier} · ${r.service}`),
           rules: SERVICE_RULES.map(r => r.why),
         },
       },

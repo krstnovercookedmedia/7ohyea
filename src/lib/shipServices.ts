@@ -91,3 +91,52 @@ export function carrierNote(carrier: string): string | null {
   const c = norm(carrier);
   return CARRIER_NOTES.find(n => n.carrier.test(c))?.note ?? null;
 }
+
+/**
+ * Apply the service rules WITHOUT ever making a carrier disappear.
+ *
+ * 🔴 This rescue clause is the whole reason this is a function rather than a
+ * `.filter()`. Canada Post is the only carrier here that delivers to a PO box —
+ * that is why it carries the note above. Filter its services strictly and an
+ * address where Canada Post quotes Expedited but not Xpresspost loses Canada
+ * Post altogether, leaving a PO-box customer to choose between Purolator and
+ * UPS, neither of which can deliver to them. They pay, and find out days later.
+ *
+ * So: prefer the allowed services whenever the carrier quotes any, and fall
+ * back to that carrier's CHEAPEST quoted service when it quotes none. The
+ * preference is honoured everywhere it can be, and "no service" never becomes
+ * "no carrier".
+ *
+ * `rescued` is returned rather than logged here so this file stays import-free;
+ * getRates() reports it. It is worth reporting: a rescue is the store selling a
+ * service it chose not to sell, which is right in the moment and wrong if it
+ * becomes the norm.
+ */
+export function applyServiceRules<T extends { carrier: string; service: string; amount: number }>(
+  rates: T[],
+): { kept: T[]; rescued: T[] } {
+  const byCarrier = new Map<string, T[]>();
+  for (const r of rates) {
+    const k = norm(r.carrier).toLowerCase();
+    byCarrier.set(k, [...(byCarrier.get(k) ?? []), r]);
+  }
+
+  const kept: T[] = [];
+  const rescued: T[] = [];
+  for (const group of byCarrier.values()) {
+    const allowed = group.filter(r => serviceAllowed(r.carrier, r.service));
+    if (allowed.length) {
+      kept.push(...allowed);
+      continue;
+    }
+    // Cheapest, not first: the order rates arrive in is the provider's, and
+    // charging a customer more than we had to because of our own service
+    // preference is the wrong way to round this off.
+    const cheapest = group.reduce((a, b) => (b.amount < a.amount ? b : a));
+    kept.push(cheapest);
+    rescued.push(cheapest);
+  }
+  // Preserve the input order; callers downstream sort by price themselves, and
+  // a stable order keeps the diagnostics readable.
+  return { kept: rates.filter(r => kept.includes(r)), rescued };
+}
