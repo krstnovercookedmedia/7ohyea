@@ -160,8 +160,15 @@ img { display: block; max-width: 100%; }
   border: 1px solid transparent;
 }
 .btn:active { transform: translateY(1px) scale(.99); }
+/* 🔴 The gradient starts ON the logo red, not above it. It used to run
+   #e25453 → #df413f → #bf2220, so the top half of every primary button was a
+   LIGHTER red than the logo in the header — reported as "some buttons are faded
+   on PC, some are the correct shade". The ones that looked right were the ones
+   being hovered, because the hover gradient already started at #df413f.
+   Now rest starts at the logo red and hover goes a step darker, so the button
+   still responds without any state being paler than the brand. */
 .btn-primary {
-  background: linear-gradient(180deg, #e25453 0%, #df413f 55%, #bf2220 100%);
+  background: linear-gradient(180deg, #df413f 0%, #d82624 60%, #bf2220 100%);
   color: #fff;
   letter-spacing: 0.005em;
   box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 6px 18px rgba(223,65,63,.26);
@@ -180,7 +187,7 @@ img { display: block; max-width: 100%; }
 .btn-primary:hover::after { left: 135%; }
 @media (prefers-reduced-motion: reduce) { .btn-primary::after { display: none; } }
 .btn-primary:hover {
-  background: linear-gradient(180deg, #df413f 0%, #d82624 55%, #bf2220 100%);
+  background: linear-gradient(180deg, #d82624 0%, #bf2220 100%);
   box-shadow: 0 2px 5px rgba(0,0,0,.16), 0 12px 30px rgba(223,65,63,.34);
   transform: translateY(-1px);
 }

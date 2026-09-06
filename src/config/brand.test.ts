@@ -14,7 +14,12 @@ import { RED, RED_ON_DARK, RED_DEEP, RED_RGB, redAlpha } from './brand';
 /** Hexes that may legitimately appear alongside the brand family. */
 const ALLOWED = new Set([
   RED, RED_ON_DARK, RED_DEEP,
-  '#e25453', // gradient stop, lighter RED
+  // No longer used as a colour: the primary button's gradient used to start
+  // here, a shade LIGHTER than the logo, which is why buttons at rest read as
+  // faded next to the header. It now starts on RED. Kept allow-listed because
+  // the hex still appears in the note in globals.css explaining that, and the
+  // point of the note is that a reader can check the number.
+  '#e25453',
   '#d82624', // gradient stop, darker RED
   // Destructive actions in /admin. Deliberately NOT the brand red: "delete this
   // order" must not look like a brand button.
