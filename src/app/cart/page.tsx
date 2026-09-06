@@ -952,6 +952,35 @@ export default function CartPage() {
                 {liveRates.length > 0 && (
                   <div className="card" style={{ padding: 28 }}>
                     <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Shipping method</h2>
+
+                    {/* 🔴 ABOVE the options, not below them, and not in the payment
+                        section where this used to live as 12.5px grey text at the
+                        end of a paragraph about cutoff times. It was reported as
+                        "not very clear right now and could be easily overlooked",
+                        which it was: a customer reads a delivery estimate, picks
+                        on that basis, and never scrolls to the sentence qualifying
+                        it. A disclaimer that arrives after the decision is not a
+                        disclaimer.
+
+                        Deliberately amber and not red. Red on a checkout screen
+                        reads as "something is wrong with your order" and makes
+                        people stop; this is a caveat, not an error. Same colour
+                        the unpaid-order warning already uses. */}
+                    <div style={{
+                      marginBottom: 16, padding: '12px 14px',
+                      background: 'var(--warn-bg)',
+                      border: '1px solid rgba(160,82,8,.3)',
+                      borderRadius: 'var(--r-sm)', fontSize: 13, lineHeight: 1.55,
+                    }}>
+                      <strong style={{ color: 'var(--warn)' }}>
+                        Delivery times are estimates, not guarantees.
+                      </strong>{' '}
+                      Once a parcel is with the carrier, how long it takes is out of our
+                      hands — weather, volume and remote routes all move it. For the best
+                      chance of arriving fastest, choose{' '}
+                      <strong>Purolator Express</strong>.
+                    </div>
+
                     {/* The choice still matters above the threshold — it decides
                         how fast the parcel moves, and priceOrder keeps the label
                         so the warehouse ships by it. Only the prices go, because
@@ -1049,8 +1078,16 @@ export default function CartPage() {
                   {/* Checkout notices — general shipping disclaimer always shown;
                       payment-specific notes adapt to the method selected above. */}
                   <div style={{ marginTop: 16, padding: '12px 14px', background: 'var(--paper-2)', borderRadius: 'var(--r-sm)', fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.6 }}>
+                    {/* The "estimates, not guaranteed" half now leads the Shipping
+                        method block above, in amber, where the choice is actually
+                        made. Saying it again here read as repetition when both
+                        were on screen — and repetition is how a caveat starts
+                        being skipped. It stays in this sentence only when there
+                        are no live rates, because then the block above does not
+                        render at all and this is the only place it is said. */}
                     <p style={{ margin: 0 }}>
-                      Shipping times are estimates, not guaranteed. Orders placed before <strong>2:00 PM PT</strong> on a business day ship the same day; times shown are business days and don&apos;t include weekends or holidays. There&apos;s no delivery on weekends, so weekend orders are processed and shipped the next business day.
+                      {liveRates.length === 0 && <>Shipping times are estimates, not guaranteed. </>}
+                      Orders placed before <strong>2:00 PM PT</strong> on a business day ship the same day; times shown are business days and don&apos;t include weekends or holidays. There&apos;s no delivery on weekends, so weekend orders are processed and shipped the next business day.
                     </p>
                     {(form.paymentMethod === 'card' || form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') && (
                       <p style={{ margin: '8px 0 0', fontWeight: 600, color: 'var(--warn)' }}>
