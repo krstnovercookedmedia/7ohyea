@@ -14,7 +14,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PRODUCTS, CATEGORIES, STRENGTHS } from './products';
+import { PRODUCTS, CATEGORIES, STRENGTHS, FEATURED_IDS } from './products';
+import { RETIRED_PRODUCT_IDS } from './redirects';
 
 describe('every product is reachable from the shop filters', () => {
   it('has a category label for every cat in use', () => {
@@ -74,5 +75,22 @@ describe('every product is reachable from the shop filters', () => {
     expect(byId['cherry-30'].cat).toBe('mgm');
     expect(byId['sr17018-orange-50'].cat).toBe('sr17018');
     expect(byId['powder-sr17018-99'].cat).toBe('sr17018');
+  });
+});
+
+describe('Top Picks', () => {
+  it('features only products that are switched on', () => {
+    // 🔴 The home page filters the live catalogue by FEATURED_IDS, so a retired
+    // id is silently dropped and the row renders three cards in a four-column
+    // grid. That reads as a layout fault rather than a missing product, which
+    // is why nobody spots it. `orange-50` was featured while switched off.
+    const retired = FEATURED_IDS.filter(id => (RETIRED_PRODUCT_IDS as readonly string[]).includes(id));
+    expect(retired).toEqual([]);
+  });
+
+  it('features four real products', () => {
+    const ids = new Set(PRODUCTS.map(p => p.id));
+    expect(FEATURED_IDS).toHaveLength(4);
+    expect(FEATURED_IDS.filter(id => !ids.has(id))).toEqual([]);
   });
 });

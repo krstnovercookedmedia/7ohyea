@@ -507,7 +507,13 @@ export const EDU = {
   ],
 };
 
-export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'lemon-mit-100'];
+// 🔴 Only ACTIVE products belong here. The home page filters the live
+// catalogue by these ids, so a retired one is silently dropped and Top Picks
+// renders three cards in a four-column grid — which reads as a layout fault,
+// not as a missing product. `orange-50` was here and is switched off; it is
+// replaced by fruit-punch-50, the 50 mg tablet with the most reviews (9).
+// Guarded by shopFilters.test.ts against RETIRED_PRODUCT_IDS.
+export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'fruit-punch-50', 'lemon-mit-100'];
 
 // ── Multi-pack pricing ───────────────────────────────────────────────
 // Bulk-discount tiers applied to tablet products, shown as clickable blocks
