@@ -1679,16 +1679,108 @@ inside the 1000 cap both the order schema and `cleanPackPrices` enforce.
   is also what signed-out looks like, so the old code offered "Create account" to
   someone already signed in for as long as the session lookup took.
 
-## Wix review import (done — 2026-08-16)
-**53 reviews across five products:** lime-30 (22 · 4.91), blue-razz-30 (13 · 4.92),
-berry-cherry-15 (11 · 4.82), fullspectrum-mint-15 (5 · 4.60 — four imported plus a
-real review from Kyle. K), mojito-15 (2 · 5.00).
+## Wix review import — ✅ COMPLETE (2026-09-06)
+
+✅ **All 135 published Wix reviews are live, across all 20 products.** Applied by
+the owner 2026-09-06; the migration's own notice read **`reviews now: 136 across
+20 products`**, which is the 135 plus one pre-existing row (below).
+`2026_09_reviews_wix_all.sql`, guarded by `src/lib/reviewImport.test.ts`.
+
+**Consequence worth knowing: ten products publish an `aggregateRating` for the
+first time** — including `grape-15` (2402 impressions in the Search Console
+export) and seven of the twelve products added on 2026-09-05. Truthfully, from
+approved rows, which is the whole point of the standing rule against ever
+falling back to `products.rating`.
+
+The batch is **124 five-star, nine four, one two, one one**. The critical ones
+are in deliberately, and `reviewImport.test.ts` fails if they vanish: 135 reviews
+at a flat 5.00 reads as fabricated, and publishing only the flattering ones is
+not what the reviewers wrote.
+
+### How it was captured (better than the per-product batches below)
+- **`scripts/wix-reviews-dashboard.js`** captures the JSON the Wix *dashboard*
+  fetches under its reviews table — full body, real ISO `createdDate`, Wix's own
+  `verified` flag and `foundHelpful` count. **The year-guessing trap below cannot
+  apply**: there is nothing to infer.
+- **`scripts/wix-review-products.js`** reads the Product column off the rendered
+  table, because Wix keys a review to an internal product UUID with no name on
+  it. Joined on name + title + body: 135 of 135, 20 of 20 products.
+  ⚠️ **Name + title alone is NOT unique** — Adam Schumacher wrote two reviews
+  both titled "Great value", on different products. Matching on those two
+  attached one to the wrong product; the body is what disambiguates.
+- 🔑 **Capturing the catalogue from Catalog → Products returned NOTHING** — that
+  page fetches over a transport the fetch/XHR patch never observes, so the result
+  was an empty set rather than a partial answer. Don't spend time on it; the
+  Product column on the reviews table is the workable route.
+- ⚠️ **The dashboard table's text is NOT truncated.** The ellipsis on screen is
+  CSS overflow, which does not alter the DOM text — every body matched the
+  captured JSON byte for byte. Checked, having first assumed otherwise.
+
+### 🔴 The guard is a ONE-DAY WINDOW here, not an exact `created_at`
+The rule stated further down — guard on `(product_id, name, created_at)` — is
+right for the per-product batches and **wrong for this one**, for a reason that
+will recur on any future import:
+
+**The earlier batches read their dates off the STOREFRONT widget; this capture
+came from the DASHBOARD, and the two render in different timezones.** Five
+reviews therefore differ by exactly one day (Say on blue-razz-30 and
+wild-berry-50, Euphoric Momma on cherry-30, Patrick Bateman on wild-berry-50,
+Alli on mojito-15). An exact-date guard inserts those five a second time.
+
+It cannot merge two genuine reviews: no two reviews in the batch share a product
+and a reviewer within two days, and the only real repeat — PJ on lime-30 — is
+55 days apart. Measured, not assumed.
+
+**Twelve owner replies were dated a day before the review they answer**, the same
+skew read the other way. Clamped, since on screen that is the shop replying to a
+review that did not exist yet.
+
+**Dates stored are the DISPLAYED date, not the true timestamp.** The capture
+carries a full ISO `createdDate` for all 135, but storing it would put every row
+an hour or so from the 75 already in the table, and the guard depends on the two
+agreeing.
+
+### 🔑 What replaying against a scratch Postgres caught that reading did not
+Both of these passed inspection and failed on contact with a database. Do this
+for any future import — `initdb` in `/var/tmp` as a non-root user:
+- **Parsing the existing migrations by hand found 71 rows; the database produced
+  75.** Four rows had a shape the parser missed, so the dedup analysis had been
+  reasoning from an incomplete picture the whole time.
+- **The closing assertion demanded 136 rows** — the live count — and so **rolled
+  the entire import back on an empty database**, breaking the fresh-project
+  replay that is the documented recovery path. It asserts 135 now. Exactly the
+  class of bug `2026_07_loyalty_points_v2.sql`'s stale seeds were.
+
+⚠️ **One existing row has no counterpart in Wix: Samuel Boileau on cherry-30**
+(`2026_08_reviews_cherry.sql`). It is not in the published list any more. Nothing
+matches it, so it is left alone — this is why the live count is 136, not 135.
+
+⏭️ **Photos are NOT imported.** 16 reviews carry 19 customer photos;
+`scripts/wix-review-photos.js` downloads them with the URLs already resolved, and
+`wix-reviews.json` records which review owns which file. They must be re-encoded
+to WebP and uploaded to `review-images` before any URL is written — a URL written
+first renders a broken image, and `ReviewImages` *hides* a failed tile, so it
+would show fewer photos rather than announce a fault.
+⚠️ **Pasting images into the chat does not deliver them** — they arrive as
+`image.jpg` with the original name stripped, and often do not reach the
+filesystem at all. Attach files, or send a **`.zip`** (proven to work, and
+filenames survive inside it). The filename is the entire mapping back to the
+review.
+
+### History: the per-product batches (2026-08-16), 75 rows
+lime-30 (22 · 4.91), blue-razz-30 (13 · 4.92), berry-cherry-15 (11 · 4.82),
+fullspectrum-mint-15 (5 · 4.60 — four imported plus a real review from Kyle. K),
+mojito-15 (2 · 5.00), plus `2026_08_reviews_cherry.sql` and
+`2026_08_reviews_final_batch.sql`.
 Migrations: `2026_07_reviews_fullspectrum_mint.sql`, `2026_08_reviews_berry_cherry.sql`,
 `_v2.sql`, `2026_08_reviews_mojito.sql`, `2026_08_reviews_blue_razz.sql`,
-`2026_08_reviews_lime.sql`. Mojito and Mint were checked for further pages;
-there are none.
+`2026_08_reviews_lime.sql`, `2026_08_reviews_cherry.sql`,
+`2026_08_reviews_final_batch.sql`.
+⚠️ This section previously said "53 reviews across five products" and named six
+migrations. It was out of date on both counts — a reminder that a note stating a
+row count goes stale the moment anything else writes to the table.
 
-Five things bit during this, all worth knowing before importing anything else:
+Five things bit during that round, all worth knowing before importing anything else:
 
 - 🔴 **Wix omits the year for the CURRENT year** and prints it ("Dec 17, 2025")
   for anything older, so a bare "Mar 04" is *this* year. The first two batches
