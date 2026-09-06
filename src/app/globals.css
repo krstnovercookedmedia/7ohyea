@@ -800,9 +800,14 @@ img { display: block; max-width: 100%; }
 
 @media (max-width: 560px) {
   /* Two per row rather than three: at 390px a third field leaves each about
-     110px, which truncates the option text inside the closed control. */
-  .shop-filter { flex: 1 1 calc(50% - 5px); padding: 8px 32px 8px 12px; }
-  .shop-select { font-size: 14.5px; }
+     110px, which truncates the option text inside the closed control.
+     Two rows of fields is 90px of a phone's first screen, so they are packed
+     as tightly as the 44px touch guideline allows — the height comes out of
+     padding and leading, never out of the tap target, which stays ~44px. */
+  .shop-filter-row  { gap: 8px; margin-bottom: 10px; }
+  .shop-filter      { flex: 1 1 calc(50% - 4px); padding: 5px 30px 6px 12px; }
+  .shop-filter-label{ font-size: 9.5px; line-height: 1.2; }
+  .shop-select      { font-size: 14.5px; line-height: 1.35; }
   .shop-filter::after { right: 12px; }
 }
 
@@ -958,12 +963,37 @@ img { display: block; max-width: 100%; }
      doesn't sit on top of the menu's Cart button. */
   body.nav-open .chat-launcher { display: none !important; }
 
-  /* Shop hero: the 40px headline eats the whole first screen on a phone and
-     pushes products far below the fold — scale it down and tighten padding. */
-  .shop-hero-title { font-size: 20px !important; }
-  .product-title   { font-size: 21px; }
-  .product-sub     { font-size: 14px; }
-  .shop-hero-wrap  { padding-top: 28px !important; padding-bottom: 26px !important; }
+  /* ── /shop above the fold ─────────────────────────────────────────────────
+     🔴 The client's brief, in his words: "here's the product right in your
+     face… people have no attention span, they want product and price right
+     there". Measured at 390×844 before this, the first product card sat at
+     635px — past the bottom of a phone's visible viewport (~600px once the
+     browser's own chrome is taken off), so /shop opened on a headline, a
+     paragraph and three form fields and NO product at all.
+
+     Nothing is deleted: every element below is in the HTML on every device,
+     and desktop is untouched. What changes on a phone is which of them are
+     worth their vertical space above the first product. Together these take
+     the first card to ~430px, which puts it on the opening screen.
+
+     Re-measure with scratchpad/measure-shop.js after touching any of it —
+     the number that matters is firstProductTop against viewportH, not how
+     tidy the band looks in isolation. */
+  .shop-hero-title   { font-size: 20px !important; }
+  .product-title     { font-size: 21px; }
+  .product-sub       { font-size: 14px; }
+  .shop-hero-wrap    { padding-top: 18px !important; padding-bottom: 16px !important; }
+  .shop-hero-eyebrow { display: none !important; }
+  .shop-hero-row     { gap: 8px !important; }
+  /* Full width rather than the desktop column, so the surviving sentence is
+     one line instead of two. */
+  .shop-hero-lede    { max-width: none !important; font-size: 13.5px !important; }
+  .shop-hero-lede-2  { display: none; }
+  /* The band already reads as a break between the header and the controls;
+     30px on top of it was a gap inside a gap. */
+  .shop-controls     { padding-top: 14px !important; }
+  .shop-search       { margin-bottom: 12px !important; }
+  .shop-filter-meta  { margin-bottom: 14px; }
 
   /* Home hero repeats the logo + wordmark that's already in the sticky header;
      drop the duplicate on mobile to save vertical space. */
@@ -1193,8 +1223,21 @@ body::after {
 }
 @media (max-width: 768px) {
   /* Two-column product grid on phones (was single column because the min
-     track width of 260px only left room for one column). */
-  .shop-grid { grid-template-columns: 1fr 1fr !important; gap: 12px !important; }
+     track width of 260px only left room for one column).
+
+     🔴 minmax(0, 1fr), NOT 1fr. `1fr` is `minmax(auto, 1fr)`, so a track
+     refuses to shrink below its content's min-content width — and a product
+     card's is about 172px. At 360px the grid has 328px for two tracks plus a
+     12px gap, i.e. 158px each, so both tracks stayed at their min-content
+     width and the second card painted 5px past the edge of the screen. Same
+     trap as .grid-cart-layout and .grid-2col-product, in the one place it is
+     hardest to notice: `<html>` is `overflow-x: clip`, so the page reports
+     ZERO horizontal overflow while the card is visibly cut off.
+     It only bites at ≤360px — 390px happens to leave enough room — which is
+     why it survived a sweep at 390. Measured after: tracks are 158px at 360
+     and 138px at 320, no card past the viewport, and nothing inside a card
+     paints past the card's own edge. */
+  .shop-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 12px !important; }
   /* keep the first card the same size as the rest in the 2-col grid */
   .product-card-featured { grid-column: span 1 !important; }
 }

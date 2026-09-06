@@ -103,10 +103,14 @@ export default function ShopPage() {
       <section style={{ background: 'var(--card)', borderBottom: '1px solid var(--line)' }}>
         <div className="wrap shop-hero-wrap" style={{ padding: '44px 32px 40px' }}>
           <AnimateIn>
-            <span className="eyebrow" style={{ marginBottom: 14 }}>The shop</span>
+            {/* Decorative on a phone: the headline underneath says "the shop"
+                more plainly than a 10px caption does, and it costs 32px of the
+                first screen. Hidden by CSS rather than removed, so the desktop
+                band keeps its structure. */}
+            <span className="eyebrow shop-hero-eyebrow" style={{ marginBottom: 14 }}>The shop</span>
           </AnimateIn>
           <AnimateIn delay={1}>
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
+            <div className="shop-hero-row" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
               {/* 40px was a three-line headline on a phone before a single
                   product was visible. The client quoted this exact sentence as
                   the thing nobody reads. It is KEPT -- it is the research-use
@@ -115,17 +119,23 @@ export default function ShopPage() {
               <h1 className="display shop-hero-title" style={{ maxWidth: 520 }}>
                 Lab-tested, research-grade 7OH, calibrated for your studies.
               </h1>
-              <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
-                Every item links to its certificate of analysis. Filter by strength or format to match your protocol.
+              {/* Two sentences doing different jobs, so they are separately
+                  droppable. The first is a trust claim and survives on a phone;
+                  the second explains two controls that are three inches below it
+                  and clearly labelled, so on a phone it is 45px spent telling
+                  someone to use a dropdown they can already see. */}
+              <p className="shop-hero-lede" style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
+                Every item links to its certificate of analysis.{' '}
+                <span className="shop-hero-lede-2">Filter by strength or format to match your protocol.</span>
               </p>
             </div>
           </AnimateIn>
         </div>
       </section>
 
-      <section className="wrap" style={{ padding: '30px 32px 40px' }}>
+      <section className="wrap shop-controls" style={{ padding: '30px 32px 40px' }}>
         {/* Search */}
-        <div style={{ position: 'relative', marginBottom: 18 }}>
+        <div className="shop-search" style={{ position: 'relative', marginBottom: 18 }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
             style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>

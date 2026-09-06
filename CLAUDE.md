@@ -1562,12 +1562,10 @@ buy after scrolling past it, and no file in the repo used a safe-area inset.
   pattern): target sizes, bar/nav flushness, sheet z-order, badge updates from the
   bar, qty shared with the inline control, and desktop unchanged (no bar, cart
   pill kept, 68px header, no reserved padding).
-- **Still outstanding from the mobile review** (not done here): `/shop` spends
-  the whole first screen on an eyebrow, a 3-line H1, a paragraph and two wrapped
-  filter rows before a product is legible; the home page's first product is 3.45
-  screens down; 25–38 sub-44px tap targets per page remain (worst are footer
-  links at 34×19); the chat FAB still floats over content; and the sheet repeats
-  Shop and Cart, which are now tabs.
+- **Still outstanding from the mobile review** (not done here): the home page's
+  first product is 3.45 screens down; 25–38 sub-44px tap targets per page remain
+  (worst are footer links at 34×19); the chat FAB still floats over content; and
+  the sheet repeats Shop and Cart, which are now tabs.
 - ⚠️ **The `/shop` and home-page fixes above were built and then reverted at the
   owner's request** — built in `707dcc9`, reverted in the commit right after it.
   They worked (shop's first
@@ -1575,6 +1573,51 @@ buy after scrolling past it, and no file in the repo used a safe-area inset.
   checks green), so the revert was a preference call, not a defect. **Don't
   rebuild them without asking first**, and if you do, `git show 707dcc9` is the
   whole implementation rather than a starting point.
+  ✅ **The `/shop` half was asked for and done on 2026-09-06** — see "/shop above
+  the fold" below. The home page's is still the reverted one; it stays reverted
+  until asked for.
+
+## /shop above the fold (IMPORTANT — measure, don't eyeball)
+🔴 The client's brief, verbatim: *"here's the product right in your face… people
+have no attention span, they want product and price right there and when am I
+gonna get it, when will it ship"*. Measured at 390×844 before this, the first
+product card sat at **556px** — past the bottom of a phone's visible viewport
+(~600px once the browser's own chrome and the tab bar are taken off), so `/shop`
+opened on a headline, a paragraph and three form fields and **no product at
+all**. It is **383px** now, at every phone width from 320 to 560.
+- **Nothing was deleted and desktop is untouched** (first card 466px, unchanged).
+  Every element is still in the HTML on every device; the phone breakpoint just
+  decides which of them are worth their share of the opening screen. The savings,
+  in order of size: the lede's second sentence, the eyebrow, the hero band's
+  padding, the section's top padding, the filter fields' leading.
+- ⚠️ **The H1 stays and must stay.** It is the page's only H1 and it is the
+  research-use framing the age gate and `/legality` rest on. It is *sized* down
+  on a phone (20px), not hidden.
+- **The lede is two sentences in two elements on purpose.** The first ("Every
+  item links to its certificate of analysis") is a trust claim and survives on a
+  phone; the second explains two dropdowns that are three inches below it and
+  clearly labelled, so on a phone it is 45px spent telling someone to use a
+  control they can already see. `.shop-hero-lede-2` hides only that one.
+- **Filter fields are ~47px on a phone, and that floor is deliberate** — the
+  height came out of padding and leading, never out of the tap target, which
+  stays above the 44px guideline. Don't buy more pixels there.
+- ⚠️ **Re-measure with `scratchpad/measure-shop.js` after touching any of it.**
+  The number that matters is `firstProductTop` against `viewportH`, not how tidy
+  the band looks on its own. Two sandbox traps in that measurement: `/api/products`
+  takes ~7s here, so wait for `.product-card-hover` rather than a fixed timeout
+  (a `waitForTimeout` shorter than that measures an empty grid and reports the
+  change as having broken the shop); and the failed fetch raises the "Live prices
+  couldn't be loaded" notice, which adds **79px** that production does not have —
+  subtract it, or every reading here is 79px pessimistic.
+- 🔴 **`.shop-grid` needs `minmax(0, 1fr)`, and this is where that trap is
+  hardest to see.** `1fr` is `minmax(auto, 1fr)`, so a track will not shrink
+  below its content's min-content width — a product card's is about 172px. At
+  360px the grid has 328px for two tracks plus a 12px gap, i.e. 158px each, so
+  both tracks stayed at min-content and the second card painted 5px past the edge
+  of the screen. `<html>` is `overflow-x: clip`, so the page reported **zero**
+  horizontal overflow the whole time. It only bites at **≤360px** — 390px happens
+  to leave enough room — so a sweep at 390 alone will not find it. Same trap as
+  `.grid-cart-layout` and `.grid-2col-product`.
 
 ## SEO / server rendering (IMPORTANT)
 - 🔴 **Both blog pages are SERVER components (2026-08-29). Do not convert them
