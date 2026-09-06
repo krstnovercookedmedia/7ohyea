@@ -6,18 +6,11 @@ import ProductCard from '@/components/ProductCard';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonProductCard } from '@/components/Skeleton';
 import AnimateIn from '@/components/AnimateIn';
-import { PRODUCTS, CATEGORIES } from '@/lib/products';
+import { PRODUCTS, CATEGORIES, STRENGTHS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { useFavorites, useHydrated } from '@/lib/favorites';
 
-const STRENGTH_FILTERS = [
-  { id: 'all', label: 'All strengths', dot: null },
-  { id: 's15', label: '15 mg', dot: 'vein-green' },
-  { id: 's30', label: '30 mg', dot: 'vein-gold' },
-  { id: 's50', label: '50 mg', dot: 'vein-red' },
-  { id: 'pure', label: 'Mitragynine', dot: 'vein-gold' },
-];
 
 export default function ShopPage() {
   const [cat, setCat] = useState('all');
@@ -61,10 +54,39 @@ export default function ShopPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // ── Filters derived from the catalogue, not hardcoded ─────────────────────
+  //
+  // 🔴 They used to be two literal arrays, and the catalogue outgrew them. By
+  // the time this was reported, `powder` (5 products), `sr17018` (2) and the
+  // 80 mg tablet had no chip at all — reachable only by search or a direct
+  // link. Adding a product simply did not add it to the filters, and nothing
+  // said so. Deriving them means that can't happen again.
+  const catsPresent = CATEGORIES.filter(
+    c => c.id === 'all' || products.some(p => p.cat === c.id));
+
+  // 🔴 Strengths are scoped to the SELECTED CATEGORY, which is the actual fix
+  // for the reported bug. "Mitragynine" used to sit in the strength row as
+  // `pure`, matching exactly one product — so 50 mg + Mitragynine matched
+  // nothing and the shop went blank, which reads as "sold out" rather than "bad
+  // filter combination". Now a strength chip only exists if the current
+  // category has products at that strength, so an empty grid cannot be reached
+  // by chips at all. Mitragynine is a category now, where it belongs: it is a
+  // compound, not a dose.
+  const inCat = products.filter(p => cat === 'all' || p.cat === cat);
+  const strengthsPresent = Object.keys(STRENGTHS)
+    .filter(id => inCat.some(p => p.strength === id));
+
+  // Selecting a category the current strength doesn't exist in resets the
+  // strength rather than showing nothing — "clicking mit should clear the 50mg".
+  // Computed during render rather than in an effect, so there is no frame where
+  // the grid is empty before a state update lands.
+  const activeStrength = strength !== 'all' && !strengthsPresent.includes(strength)
+    ? 'all' : strength;
+
   const q = search.toLowerCase();
   let list = products.filter(p =>
     (cat === 'all' || p.cat === cat) &&
-    (strength === 'all' || p.strength === strength) &&
+    (activeStrength === 'all' || p.strength === activeStrength) &&
     // Composes with the other filters rather than replacing them, so "liked
     // 30 mg" is a thing you can ask for. Held off until hydrated, or the first
     // paint would filter against an empty list and flash "no products".
@@ -120,7 +142,7 @@ export default function ShopPage() {
 
         {/* Category filters */}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
-          {CATEGORIES.map(c => (
+          {catsPresent.map(c => (
             <button
               key={c.id}
               className={'chip' + (cat === c.id ? ' active' : '')}
@@ -134,14 +156,26 @@ export default function ShopPage() {
         {/* Strength + sort row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {STRENGTH_FILTERS.map(v => (
+            {/* Only rendered when there is a choice to make. One strength chip
+                beside "All strengths" selects the same products twice, which is
+                noise — the same reasoning as blogCats.ts hiding a category every
+                post shares. */}
+            {strengthsPresent.length > 1 && (
               <button
-                key={v.id}
-                className={'chip' + (strength === v.id ? ' active' : '')}
-                onClick={() => setStrength(v.id)}
+                className={'chip' + (activeStrength === 'all' ? ' active' : '')}
+                onClick={() => setStrength('all')}
               >
-                {v.dot && <span className={'dot ' + v.dot} style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />}
-                {v.label}
+                All strengths
+              </button>
+            )}
+            {strengthsPresent.length > 1 && strengthsPresent.map(id => (
+              <button
+                key={id}
+                className={'chip' + (activeStrength === id ? ' active' : '')}
+                onClick={() => setStrength(id)}
+              >
+                <span className={'dot ' + STRENGTHS[id].dot} style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                {STRENGTHS[id].label}
               </button>
             ))}
             {/* Saved items. A chip alongside the others rather than a separate

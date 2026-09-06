@@ -7,7 +7,7 @@ export interface Product {
   id: string;
   name: string;
   sub: string;
-  cat: 'tab7oh' | 'mit' | 'powder' | 'sr17018';
+  cat: 'tab7oh' | 'mit' | 'powder' | 'sr17018' | 'mgm';
   strength: 's15' | 's30' | 's50' | 's80' | 'pure' | 'powder';
   tone: string;
   price: number;
@@ -50,10 +50,19 @@ export interface Product {
   stock?: number; // undefined = unlimited, 0 = out of stock
 }
 
+// 🔴 Every `cat` a product can carry needs a label here, or that product is
+// unreachable from /shop's filters. It happened: `powder` (5 products),
+// `sr17018` (2) and `mgm` had no entry, so the only way to those pages was
+// search or a direct link. The shop derives its chips from the products it
+// actually has and looks the label up here, so a missing one is now visible as
+// a raw id rather than as products quietly vanishing.
 export const CATEGORIES = [
-  { id: 'all',    label: 'All products' },
-  { id: 'tab7oh', label: '7OH tablets' },
-  { id: 'mit',    label: 'Mitragynine' },
+  { id: 'all',     label: 'All products' },
+  { id: 'tab7oh',  label: '7OH tablets' },
+  { id: 'powder',  label: '7OH powder' },
+  { id: 'mit',     label: 'Mitragynine' },
+  { id: 'mgm',     label: 'MGM-15' },
+  { id: 'sr17018', label: 'SR17018' },
 ];
 
 export const STRENGTHS: Record<string, { label: string; mg: number; dot: string; note: string }> = {
@@ -61,7 +70,13 @@ export const STRENGTHS: Record<string, { label: string; mg: number; dot: string;
   s30:  { label: '30 mg', mg: 30, dot: 'vein-gold',  note: 'mid' },
   s50:  { label: '50 mg', mg: 50, dot: 'vein-red',   note: 'high' },
   s80:  { label: '80 mg', mg: 80, dot: 'vein-red',   note: 'highest' },
-  pure: { label: 'Mitragynine', mg: 0, dot: 'vein-gold',  note: 'research grade' },
+  // 🔴 Labelled by DOSE, not by compound. It read "Mitragynine", which put the
+  // word in the strength row as well as the category row — the same name in two
+  // filters that mean different things, and the pair that produced the empty
+  // grid (50 mg + Mitragynine matched nothing). The one product on this
+  // strength is the 100 mg Mitragynine tablet, so the dose is both accurate and
+  // consistent with the chips beside it.
+  pure: { label: '100 mg', mg: 100, dot: 'vein-gold',  note: 'research grade' },
   powder: { label: 'Powder', mg: 0, dot: 'vein-gold', note: 'sold by weight' },
 };
 
@@ -210,7 +225,7 @@ export const PRODUCTS: Product[] = [
     id: 'cherry-30', img: '/products/cherry-30.webp', batch: 'MGM-2505-CH',
     name: '30 mg MGM-15 Tablet - Cherry',
     sub: 'Higher concentration',
-    cat: 'tab7oh', strength: 's30', tone: 't6',
+    cat: 'mgm', strength: 's30', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 30 mg MGM-15',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 6,
