@@ -2,15 +2,10 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { useCart } from '@/lib/cart';
-import { funnel } from '@/lib/track';
 import FavoriteButton from './FavoriteButton';
 import Stars from './Stars';
 import { useReviewSummary } from '@/lib/reviewSummary';
 import type { Product } from '@/lib/products';
-import { smallestPackFor } from '@/lib/products';
 
 interface ProductCardProps {
   p: Product;
@@ -50,69 +45,15 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   const colors = { bg: '#ffffff', fg };
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
 
-  const addItem = useCart(s => s.addItem);
-  const [added, setAdded] = useState(false);
-  const [buying, setBuying] = useState(false);
-  const router = useRouter();
+  // No cart state here any more — see the note on the View details button. The
+  // card holds no component state at all now, which also removes the last thing
+  // that could hydrate differently from the statically prerendered HTML.
 
   // Real approved reviews only — NEVER p.rating / p.reviews, which are seeded
   // marketing numbers (4.8 from 47 reviews). Showing those beside a genuine
   // rating on the next card over would make both untrustworthy, and publishing
   // them as review data is the snippet-spam rule in reviewsServer.ts.
   const rating = useReviewSummary()[p.id];
-
-  // Adds a single unit. Pack tiers (10/30/60) stay on the product page, where
-  // the price per tier is actually visible — silently adding a 30-pack from a
-  // card showing the single-unit price would be a bait and switch.
-  // funnel.addToCart mirrors what the product page fires. Without it, adds from
-  // the shop grid were invisible to Reports while product-page adds were
-  // counted — so the grid looked like it converted nothing. That gap mattered
-  // more once Buy it now landed here, because the grid became a place people
-  // buy from rather than only browse.
-  const add = () => {
-    // The smallest size sold, not literally 1: for a powder, pack 1 is 0.1 g,
-    // which is a quantity most of them do not even offer. Tablets are unchanged
-    // because their smallest tier IS 1.
-    addItem(p.id, 1, smallestPackFor(p));
-    funnel.addToCart(p.id, p.name, p.price, 1);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1600);
-  };
-
-  // Buy it now — deliberately identical to the product page's version, in look
-  // (`btn-dark` under the red Add to cart) and in destination: `?checkout=1`
-  // tells the cart to skip straight to the shipping/payment step rather than
-  // showing the basket again. Two buttons with the same words doing two
-  // different things is worse than either one alone.
-  //
-  // Two decisions worth keeping:
-  //
-  //  • It ADDS to the cart rather than replacing it. Someone with three items
-  //    already who taps Buy it now on a fourth means "and this one too", not
-  //    "throw the others away" — and silently emptying a cart is unrecoverable
-  //    for the customer.
-  //
-  //  • It only adds when this line isn't in the cart already. addItem()
-  //    increments, so pressing Add to cart and then Buy it now — which reads as
-  //    one intention, not two — would otherwise buy two of them. Read through
-  //    getState() rather than subscribing to `items`: subscribing here would
-  //    re-render all thirteen cards every time anything entered the cart.
-  const buyNow = () => {
-    const inCart = useCart.getState().items.some(i => i.id === p.id && (i.pack ?? 1) === 1);
-    if (!inCart) {
-      // The smallest size sold, not literally 1: for a powder, pack 1 is 0.1 g,
-    // which is a quantity most of them do not even offer. Tablets are unchanged
-    // because their smallest tier IS 1.
-    addItem(p.id, 1, smallestPackFor(p));
-      // Only when something was actually added — firing on a no-op would
-      // double-count the item against the add that already recorded it.
-      funnel.addToCart(p.id, p.name, p.price, 1);
-    }
-    // Latches until navigation completes, so a second tap on a slow connection
-    // can't fire twice.
-    setBuying(true);
-    router.push('/cart?checkout=1');
-  };
 
   // The card is no longer one big <a>. A <button> nested inside an anchor is
   // invalid HTML and breaks keyboard and screen-reader navigation, so the image
@@ -185,7 +126,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
           )}
         </Link>
 
-        {/* Info — name, sale price, then Add to cart with View details beneath */}
+        {/* Info — name, price, rating, then the single View details button */}
         <div style={{ padding: '18px 18px 20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
           <h3 style={{
             fontSize: 15.5,
@@ -245,52 +186,39 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               </span>
             </div>
 
-            <button
-              type="button"
-              className="btn btn-primary btn-block"
-              style={{ fontSize: 14 }}
-              onClick={add}
-              disabled={!inStock}
-              /* Names the product, because "Add to cart" repeated down a grid of
-                 11 tells a screen-reader user nothing about which one. */
-              aria-label={inStock ? `Add ${p.name} to cart` : `${p.name} is out of stock`}
+            {/* 🔴 The card does NOT add to the cart, and that is deliberate
+                (owner's instruction, 2026-09-06). Every product is sold by a pack
+                size chosen on its own page, so a card can only ever add a
+                quantity the customer never picked — and the price beside the
+                button is the single-unit price, so what it added and what it
+                charged would not match what was on screen.
+
+                It reads worse still on a powder: those are sold by weight, and
+                the smallest tier is 0.5 g, so "Add to cart" from a grid meant
+                committing to a half gram from a button showing a per-0.1 g
+                price. `smallestPackFor()` made that arithmetic correct without
+                making it comprehensible.
+
+                So the whole card is now browse-only: image, title and this
+                button all go to the same place. Don't reinstate an add button
+                here without a pack picker beside it. */}
+            <Link
+              href={href}
+              className={`btn btn-block ${inStock ? 'btn-primary' : 'btn-dark'}`}
+              style={{ fontSize: 14, textDecoration: 'none' }}
+              /* Names the product: "View details" repeated down a grid of
+                 twenty-five tells a screen-reader user nothing about which one. */
+              aria-label={inStock ? `View details for ${p.name}` : `${p.name} is out of stock — view details`}
             >
-              {!inStock ? 'Out of stock' : added ? 'Added ✓' : 'Add to cart'}
-            </button>
+              {inStock ? 'View details' : 'Out of stock'}
+            </Link>
 
-            {/* Matches the product page: `btn-dark` beneath the red Add to cart,
-                same 10px gap. Black rather than a second red so the two don't
-                compete, and so a customer who has seen one screen recognises the
-                pair on the other.
-                The label drops ", checkout" that the product page carries — at
-                135px wide on a phone the full string wraps to two lines and the
-                button ends up taller than the one above it.
-                Rendered only in stock rather than disabled: a greyed-out
-                duplicate under a button already reading "Out of stock" is noise. */}
-            {inStock && (
-              <button
-                type="button"
-                className="btn btn-dark btn-block"
-                style={{ fontSize: 14, marginTop: 10 }}
-                onClick={buyNow}
-                disabled={buying}
-                aria-label={`Buy ${p.name} now and go to checkout`}
-              >
-                {buying ? 'Opening checkout…' : 'Buy it now →'}
-              </button>
-            )}
-
-            {inStock && (
-              <Link
-                href={href}
-                style={{
-                  display: 'block', textAlign: 'center', marginTop: 8,
-                  fontSize: 12.5, color: 'var(--ink-3)', textDecoration: 'none',
-                }}
-              >
-                View details
-              </Link>
-            )}
+            {/* Out of stock still LINKS rather than rendering a dead button. It
+                used to be disabled with no way through to the page at all, so a
+                product that was temporarily out could not be read about, shared
+                or restock-requested — and a retired product's page is also where
+                a ranking URL lands. The label still says "Out of stock" so
+                nothing is oversold. */}
           </div>
         </div>
       </div>

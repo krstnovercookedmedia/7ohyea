@@ -1504,28 +1504,45 @@ buy after scrolling past it, and no file in the repo used a safe-area inset.
   reviews, or "Be the first to review".
 
 ## Product cards (`src/components/ProductCard.tsx`)
-- Cards carry **Add to cart** (adds 1 unit) with **View details** as a quieter link
-  beneath. Used by `/shop`, `/`, `/cities/[city]`, and the related / recently-viewed
-  rails, so a change here hits five surfaces.
+- 🔴 **The card is BROWSE-ONLY — one "View details" button, no add to cart**
+  (owner's instruction, 2026-09-06). Image, title and button all go to the same
+  place. Used by `/shop`, `/`, `/cities/[city]`, and the related /
+  recently-viewed rails, so a change here hits five surfaces.
+  **Why, and why it should stay that way:** every product is sold by a pack size
+  chosen on its own page, so a card could only ever add a quantity the customer
+  never picked, at a price that isn't the one beside the button. It reads worse
+  on a powder — those sell by weight from a 0.5 g minimum, so an add from the
+  grid committed someone to half a gram from a button showing a per-0.1 g price.
+  `smallestPackFor()` made that arithmetic correct without making it
+  comprehensible, which is the tell that the button was in the wrong place.
+  **Don't reinstate an add button here without a pack picker beside it.**
+  History, if it's wanted back: `Add to cart` (one unit) plus `Buy it now`
+  (`?checkout=1`) lived here until `ProductCard.tsx` at that date.
+- **Out of stock LINKS, it does not disable.** The button used to be disabled
+  with no way through to the page at all, so a temporarily out-of-stock product
+  couldn't be read about or shared — and a retired product's page is where a
+  ranking URL in `redirects.ts` lands. The label still reads "Out of stock", so
+  nothing is oversold.
+- ⚠️ **Consequence for Reports:** the grid no longer fires `funnel.addToCart`,
+  because it no longer adds anything. Add-to-cart events now come only from the
+  product page. A drop in that number on 2026-09-06 is this change, not a
+  conversion problem.
 - **The card is deliberately NOT one big `<a>` any more.** It used to be, with the
   button a `<span>` carrying `pointer-events: none` — a real `<button>` inside an
   anchor is invalid HTML and breaks keyboard and screen-reader navigation. The
   image and the title are now separate links and the button is their sibling.
   Don't "simplify" it by wrapping the card in a link again.
-- Adds **one unit, never a pack**. The 10/30/60 tiers stay on the product page
-  where their prices are visible; adding a 30-pack from a card showing the
-  single-unit price is a bait and switch.
-- The button's `aria-label` names the product — "Add to cart" repeated down a grid
-  of 11 near-identical tablets says nothing about which one. The image link is
+- The button's `aria-label` names the product — "View details" repeated down a grid
+  of 25 near-identical tablets says nothing about which one. The image link is
   `aria-hidden` + `tabIndex={-1}` because the title link beside it goes to the same
   place, and two adjacent links per product makes a screen reader announce
   everything twice.
-- Only the local "Added ✓" flag is component state; nothing from the persisted cart
-  is read during render, so the statically prerendered pages can't hydrate
-  mismatched. **This project has no browser or DOM test setup** (vitest is
-  `environment: 'node'`, `*.test.ts` only) — the check available is that `/` and the
-  city pages prerender, and grepping `.next/server/app/index.html` for the rendered
-  button.
+- The card now holds **no component state at all**, so the statically prerendered
+  pages have nothing that can hydrate mismatched. **This project has no browser or
+  DOM test setup** (vitest is `environment: 'node'`, `*.test.ts` only) — the check
+  available is that `/` and the city pages prerender, and grepping
+  `.next/server/app/index.html` for the rendered button. After the browse-only
+  change that file carries 8 × "View details" and no "Add to cart".
 
 ## Photography: `/banner-*.jpg` vs `/photos/*`  (IMPORTANT)
 - The four `public/banner*.jpg` files are **2400×1200 hero plates**: a black
