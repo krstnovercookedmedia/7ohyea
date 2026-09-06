@@ -14,6 +14,15 @@
   --sage:          #8a8f99;  /* platinum grey (mid) */
   --sage-soft:     #c7ccd4;  /* light platinum */
   --sage-tint:     #f4f2f3;  /* whisper-cool tint for soft cards */
+  /* Brand red at low alpha, for panels that are meant to READ as red — an
+     applied promo code, points applied, the age pill. They used --sage-tint,
+     a near-white grey, so a "success, you saved money" panel came out looking
+     like a disabled one: red type on a grey card reads as faded rather than as
+     brand. The triplet is RED_RGB from src/config/brand.ts; brand.test.ts
+     checks it channel for channel, so do not retype it by eye. */
+  --forest-tint:   rgba(223, 65, 63, .085);
+  --forest-tint-2: rgba(223, 65, 63, .14);
+  --forest-line:   rgba(223, 65, 63, .38);
 
   /* --- Platinum / chrome accents (luxury detailing) --- */
   --platinum:      #d6d9df;
@@ -254,10 +263,15 @@ img { display: block; max-width: 100%; }
   overflow: hidden;
   border-radius: var(--r);
   background-color: var(--sage-tint);
+  /* 🔴 This stripe was rgba(47,107,79,…) — the PRE-REBRAND FOREST GREEN, still
+     here long after the site went red. brand.test.ts never caught it because
+     that test hunts reds that are not the brand red; a leftover green is not
+     red-ish at all, so it sailed through. Found by sampling what the browser
+     actually painted rather than by grepping hexes. */
   background-image: repeating-linear-gradient(
     135deg,
-    rgba(47,107,79,.06) 0 11px,
-    rgba(47,107,79,0) 11px 22px
+    rgba(223, 65, 63, .05) 0 11px,
+    rgba(223, 65, 63, 0) 11px 22px
   );
   display: flex; align-items: flex-end;
 }
@@ -281,7 +295,12 @@ img { display: block; max-width: 100%; }
   font-size: 13px;
   letter-spacing: 0.3em;
   color: var(--forest);
-  opacity: .22;
+  /* .22 was the "faded red" on the powder tiles: eleven products have no
+     photograph, so this watermark IS the tile on each of them, and at 22% it
+     read as a printing error rather than as the brand. .42 is still clearly a
+     placeholder — it must not be mistaken for a product image — but it is
+     recognisably the logo red. */
+  opacity: .42;
 }
 
 /* tonal placeholder variants for product variety */

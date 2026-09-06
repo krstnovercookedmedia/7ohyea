@@ -86,6 +86,17 @@ interface OrderForm {
    * reaches the building and stops.
    */
   unit: string;
+  /**
+   * Anything the customer wants the shop to know — "leave with the concierge",
+   * "please double-bag", "it's a gift". Optional prose, capped at 500.
+   *
+   * ⚠️ A note to the SHOP, not to the courier. Nothing sends it to Shippo or
+   * ClickShip: their delivery-instruction fields differ in support and length,
+   * and a note that silently never reaches the driver is worse than no field.
+   * The hint under the box says so, because a customer who writes "buzz 204"
+   * expecting the driver to read it has been misled by the field's existence.
+   */
+  notes: string;
   city: string;
   province: string;
   postal: string;
@@ -258,7 +269,7 @@ export default function CartPage() {
   const [ratesUnavailable, setRatesUnavailable] = useState(false);
 
   const [form, setForm] = useState<OrderForm>({
-    name: '', email: '', phone: '', address: '', unit: '', city: '', province: 'BC', postal: '',
+    name: '', email: '', phone: '', address: '', unit: '', notes: '', city: '', province: 'BC', postal: '',
     paymentMethod: 'card',
   });
 
@@ -583,6 +594,7 @@ export default function CartPage() {
           name: form.name,
           email: form.email,
           address: { street: form.address, unit: form.unit, city: form.city, province: form.province, postal: form.postal, phone: normalizePhone(form.phone) },
+          notes: form.notes.trim(),
           items,
           subtotal,
           shipping,
@@ -979,6 +991,29 @@ export default function CartPage() {
                       </div>
                       <FormField label="Postal code" name="postal-code" autoComplete="postal-code" required value={form.postal} onChange={v => setF('postal', v)} placeholder="V9R 1A1" error={errors.postal} />
                     </div>
+                    {/* 🔴 Additional notes (owner, 2026-09-06). Last in the
+                        block on purpose: it is the only optional prose field
+                        here, and putting it above the address would have people
+                        reading and skipping it before the fields that actually
+                        have to be filled in.
+
+                        ⚠️ The hint says "us", not the courier, and that wording
+                        is load-bearing. Nothing sends this to Shippo or
+                        ClickShip — their delivery-instruction fields differ in
+                        support and length — so a customer who writes "buzz 204"
+                        expecting the driver to read it would have been misled by
+                        the field's own existence. The unit line above is the one
+                        that does reach the label. */}
+                    <FormField
+                      label="Additional notes"
+                      name="order-notes"
+                      multiline
+                      maxLength={500}
+                      value={form.notes}
+                      onChange={v => setF('notes', v)}
+                      placeholder="Anything we should know about this order (optional)"
+                      hint="Goes to us, not the courier — for delivery instructions, use the apartment or unit line above."
+                    />
                   </div>
                 </div>
 
@@ -1252,7 +1287,12 @@ export default function CartPage() {
 
             {/* Promo code */}
             {promoApplied ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', marginBottom: 12, border: '1px solid var(--line)' }}>
+              /* 🔴 Brand red, not --sage-tint. This is the "your code worked,
+                 here is what you saved" panel, and red type on a near-white
+                 grey card read as disabled rather than as brand — the owner's
+                 word for it was faded. The border carries the colour too, or a
+                 tinted fill on a white summary card has no edge. */
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--forest-tint)', borderRadius: 'var(--r-sm)', marginBottom: 12, border: '1px solid var(--forest-line)' }}>
                 <div>
                   <span style={{ fontSize: 12, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--forest)' }}>{promoApplied.code}</span>
                   <span style={{ fontSize: 12, color: 'var(--forest)', marginLeft: 8 }}>−${promoApplied.savings.toFixed(2)}</span>
@@ -1281,7 +1321,9 @@ export default function CartPage() {
             {/* Loyalty points — only for signed-in shoppers with a balance */}
             {loyalty.enabled && loyalty.signedIn && loyalty.balance > 0 && (
               effectivePoints > 0 ? (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', marginBottom: 12, border: '1px solid var(--line)' }}>
+                /* Same panel as the promo one directly above it — they sit
+                   stacked, so a grey one under a red one would look broken. */
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--forest-tint)', borderRadius: 'var(--r-sm)', marginBottom: 12, border: '1px solid var(--forest-line)' }}>
                   <div>
                     <span style={{ fontSize: 12, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--forest)' }}>{effectivePoints} points</span>
                     <span style={{ fontSize: 12, color: 'var(--forest)', marginLeft: 8 }}>−${pointsDiscount.toFixed(2)}</span>
@@ -1445,7 +1487,7 @@ export default function CartPage() {
  */
 function FormField({
   label, value, onChange, placeholder, type = 'text', required, error, hint,
-  autoComplete, inputMode, name,
+  autoComplete, inputMode, name, multiline, maxLength,
 }: {
   label: string;
   value: string;
@@ -1461,6 +1503,11 @@ function FormField({
   /** Brings up the right phone keyboard: 'tel' for phone, 'numeric' for digits. */
   inputMode?: 'text' | 'tel' | 'numeric' | 'email';
   name?: string;
+  /** Renders a <textarea>. Same label, hint, error and a11y wiring as an input
+   *  — a second component would be a second place the aria-describedby dance
+   *  has to stay correct. */
+  multiline?: boolean;
+  maxLength?: number;
 }) {
   const fieldId = useId();
   const msgId = `${fieldId}-msg`;
@@ -1470,29 +1517,62 @@ function FormField({
         <span style={{ fontSize: 12.5, color: error ? 'var(--warn)' : 'var(--ink-3)', display: 'block', marginBottom: 5 }}>
           {label}{required && <span style={{ color: 'var(--warn)', marginLeft: 2 }}>*</span>}
         </span>
-        <input
-          id={fieldId}
-          name={name}
-          type={type}
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          inputMode={inputMode}
-          required={required}
-          // Announces the field as invalid rather than relying on a colour, and
-          // points a screen reader at the message that says why.
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error || hint ? msgId : undefined}
-          style={{
-            width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5,
-            border: `1px solid ${error ? 'var(--warn)' : 'var(--line)'}`,
-            borderRadius: 'var(--r-sm)', background: 'var(--card)',
-            color: 'var(--ink)', outline: 'none',
-          }}
-          onFocus={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--forest)')}
-          onBlur={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--line)')}
-        />
+        {/* 🔴 The a11y attributes are written out on BOTH elements rather than
+            spread from a shared object. Verbose on purpose: checkoutFields.test.ts
+            greps for `id={fieldId}` and `aria-describedby={error || hint ? msgId
+            : undefined}` at the tag, and it is right to — that test exists
+            because this wiring is invisible when it breaks, and hiding it inside
+            a spread makes it un-greppable while looking tidier. A dangling
+            aria-describedby is worse than none: the field claims a description
+            that is not there. */}
+        {multiline ? (
+          <textarea
+            id={fieldId}
+            name={name}
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            placeholder={placeholder}
+            required={required}
+            rows={3}
+            maxLength={maxLength}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error || hint ? msgId : undefined}
+            style={{
+              width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5,
+              border: `1px solid ${error ? 'var(--warn)' : 'var(--line)'}`,
+              borderRadius: 'var(--r-sm)', background: 'var(--card)',
+              color: 'var(--ink)', outline: 'none',
+              resize: 'vertical', minHeight: 72, lineHeight: 1.5,
+            }}
+            onFocus={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--forest)')}
+            onBlur={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--line)')}
+          />
+        ) : (
+          <input
+            id={fieldId}
+            name={name}
+            type={type}
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            placeholder={placeholder}
+            autoComplete={autoComplete}
+            inputMode={inputMode}
+            required={required}
+            maxLength={maxLength}
+            // Announces the field as invalid rather than relying on a colour, and
+            // points a screen reader at the message that says why.
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error || hint ? msgId : undefined}
+            style={{
+              width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5,
+              border: `1px solid ${error ? 'var(--warn)' : 'var(--line)'}`,
+              borderRadius: 'var(--r-sm)', background: 'var(--card)',
+              color: 'var(--ink)', outline: 'none',
+            }}
+            onFocus={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--forest)')}
+            onBlur={e => (e.target.style.borderColor = error ? 'var(--warn)' : 'var(--line)')}
+          />
+        )}
       </label>
       {/* One slot for both, so a hint never sits under an error contradicting
           it, and the field never changes height when one replaces the other. */}

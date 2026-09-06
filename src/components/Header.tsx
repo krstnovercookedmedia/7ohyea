@@ -133,8 +133,14 @@ export default function Header() {
               // Still unmistakably red, but it sits in a near-white header
               // instead of shouting across it. `.chip:hover` still lifts the
               // border to solid, so the desktop hover state survives.
-              background: 'rgba(223,65,63,.045)',
-              borderColor: 'rgba(223,65,63,.28)',
+              // Raised from .045/.28 (owner, 2026-09-06: the faded reds need
+              // adjusting). At 4.5% fill the pill was white with a pink hairline
+              // — the red was there in the type and nowhere else, so on a
+              // near-white header it read as unfinished rather than as restraint.
+              // Still a wash, not a solid: `.chip:hover` continues to lift the
+              // border to full strength on desktop.
+              background: 'var(--forest-tint-2)',
+              borderColor: 'var(--forest-line)',
               color: 'var(--forest)',
             }}>
               {/* Decorative — the text beside it already says 19+ only. Same

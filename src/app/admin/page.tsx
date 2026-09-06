@@ -50,6 +50,9 @@ interface Order {
   /** What the customer chose at checkout. `carrier` is what actually shipped —
    *  the gap between the two is how a substitution becomes visible. */
   shipping_method?: string | null;
+  /** The customer's own note from checkout. Absent on orders placed before
+   *  2026_09_order_notes.sql, and on any database where it is unapplied. */
+  notes?: string | null;
   source?: string; medium?: string; campaign?: string; referrer?: string; landing?: string;
   items: Array<{ id: string; qty: number; pack?: number }>;
   // /api/orders selects '*', so these arrive too — they were simply undeclared
@@ -1832,6 +1835,24 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
         <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           <a href={`mailto:${o.email}`} style={{ color: 'var(--forest)' }}>{o.email}</a>
         </div>
+        {/* 🔴 The customer's own note, and it is styled to be NOTICED. It is the
+            one thing on this screen the customer wrote themselves, and it is
+            usually a packing instruction — so it gets a tinted block rather
+            than another quiet line under the address, which is where it would
+            be scrolled past.
+            `pre-wrap` because someone writing three instructions puts them on
+            three lines, and collapsing that into a paragraph loses the list.
+            It is NOT in the copy-to-clipboard address block above: that block
+            is pasted into carrier forms, and a note that never reaches the
+            courier has no business travelling with the address. */}
+        {o.notes && (
+          <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--warn-bg)', border: '1px solid rgba(180,83,9,.18)', borderRadius: 'var(--r-sm)' }}>
+            <div className="mono" style={{ fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--warn)', fontWeight: 700, marginBottom: 4 }}>
+              Customer note
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{o.notes}</div>
+          </div>
+        )}
       </div>
     </div>
   );

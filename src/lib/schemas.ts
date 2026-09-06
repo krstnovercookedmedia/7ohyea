@@ -46,6 +46,11 @@ export const address = z.object({
 
 export const createOrderSchema = z.object({
   email,
+  // A note to the shop from the customer, typed at checkout. Capped rather
+  // than validated — there is nothing to validate, it is prose. 500 is long
+  // enough for real instructions and short enough that it cannot be used to
+  // push a wall of text into an order email.
+  notes: shortText(500).optional(),
   name: shortText(120).optional(),
   items: z.array(orderLine).min(1).max(50),
   address: address.optional(),

@@ -85,7 +85,8 @@ export default function Footer() {
               color: 'var(--sage-soft)',
               maxWidth: 280, marginBottom: 16,
             }}>
-              Research-grade, lab-tested 7-hydroxymitragynine, supplied from British Columbia for analytical and laboratory use only. Not for human consumption.
+              Research-grade 7-hydroxymitragynine, pressed in British Columbia from third-party
+              tested powders, for analytical and laboratory use only. Not for human consumption.
             </p>
 
             <div style={{

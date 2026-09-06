@@ -4,7 +4,7 @@ import { reserveStock, releaseStock } from '@/lib/stock';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, orderItemsHtml, emailWrapper, adminEmail } from '@/lib/email';
+import { sendEmail, orderItemsHtml, emailWrapper, adminEmail, escapeHtml } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
 import { requirePerm } from '@/lib/admin-auth';
 import { normalizeEmail } from '@/lib/coupons';
@@ -38,6 +38,12 @@ export async function POST(req: NextRequest) {
     // The message names the field, unlike the schema's deliberately vague 400:
     // this one is reachable by a real customer with a real mistake, and "Invalid
     // request body" would leave them nothing to act on.
+    // Trimmed and re-capped here as well as in the schema: this is the value
+    // that ends up in an admin screen and an order email, and whitespace-only
+    // input should read as "no note" rather than as an empty box somebody has
+    // to look at on every order.
+    const notes = String(body.notes ?? '').trim().slice(0, 500);
+
     const phone = normalizePhone(String(body.address?.phone || ''));
     if (!isValidPhone(phone)) {
       return NextResponse.json(
@@ -146,6 +152,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // The customer's note, in its own statement for exactly the same reason as
+    // the two above: Postgres rejects an INSERT naming a column that does not
+    // exist — the whole row, not the field — so folding this in would mean
+    // EVERY CHECKOUT FAILING on any database where 2026_09_order_notes.sql has
+    // not been applied. An order that saves and quietly loses its note is a bad
+    // day for whoever packs it; an order that cannot be placed at all is a lost
+    // sale. `alert: false` because the fix is a migration, not an incident.
+    if (data?.id && notes) {
+      const { error: noteErr } = await supabase.from('orders')
+        .update({ notes }).eq('id', data.id);
+      if (noteErr) {
+        void reportError('orders.notes_unsaved', noteErr.message, {
+          detail: { orderId: data.id, hint: 'Apply 2026_09_order_notes.sql' },
+          alert: false,
+        });
+      }
+    }
+
     if (discount) {
       await supabase.rpc('increment_discount_uses', { code_val: discount.code });
       let uid: string | null = null;
@@ -201,6 +225,7 @@ export async function POST(req: NextRequest) {
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total.toFixed(2)} CAD</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
+          ${notes ? `<tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Your note</td><td style="padding:4px 0;text-align:right;color:#374151">${escapeHtml(notes)}</td></tr>` : ''}
         </table>
         ${payBlock}
         <p style="margin:0;font-size:13px;color:#9ca3af">Order will be fulfilled within 1–2 business days of payment. Questions? Reply to this email.</p>
@@ -224,6 +249,10 @@ export async function POST(req: NextRequest) {
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right">${addressLine}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Source</td><td style="padding:4px 0;text-align:right;font-weight:600">${sourceLine}</td></tr>
         </table>
+        ${notes ? `<div style="background:#fef5e0;border:1px solid #f0d9a8;border-radius:8px;padding:12px 14px;margin-bottom:16px">
+          <p style="margin:0 0 4px;font-size:12px;color:#a05208;font-weight:700;text-transform:uppercase;letter-spacing:.06em">Customer note</p>
+          <p style="margin:0;font-size:14px;color:#374151;line-height:1.5;white-space:pre-wrap">${escapeHtml(notes)}</p>
+        </div>` : ''}
         <table style="width:100%;border-collapse:collapse">${itemsTable}</table>
       `),
     );
