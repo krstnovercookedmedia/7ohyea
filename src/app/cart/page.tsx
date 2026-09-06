@@ -9,6 +9,9 @@ import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { calcTax } from '@/lib/tax';
 import { FLAT_RATE_FALLBACK } from '@/lib/shippingRates';
+// Import-free by design — see the header of shipServices.ts. Pulling this from
+// shipping.ts instead would ship the whole carrier integration to every visitor.
+import { carrierNote } from '@/lib/shipServices';
 import { isCanadianPostal } from '@/lib/postal';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import DiscreetPackaging from '@/components/DiscreetPackaging';
@@ -970,7 +973,25 @@ export default function CartPage() {
                               <input type="radio" name="shipRate" checked={active} onChange={() => setSelectedRateKey(key)} style={{ accentColor: 'var(--forest)', flexShrink: 0 }} />
                               <div>
                                 <div style={{ fontSize: 14, fontWeight: 600 }}>{r.carrier} · {r.service}</div>
-                                {r.days != null && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>~{r.days} business day{r.days === 1 ? '' : 's'}</div>}
+                                {/* 🔴 "Must use for PO Boxes" on Canada Post. Neither
+                                    Purolator nor UPS delivers to a PO box, so a customer
+                                    with a PO box address who picks one of them gets a
+                                    parcel that cannot be delivered — and only finds out
+                                    days later, when it is a refund or a re-ship. The
+                                    constraint belongs on the screen where the choice is
+                                    made, not in a shipping FAQ nobody opens mid-checkout.
+                                    Text comes from CARRIER_NOTES so it can't drift from
+                                    the rate filtering beside it. */}
+                                {carrierNote(r.carrier) && (
+                                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--forest)', marginTop: 2 }}>
+                                    {carrierNote(r.carrier)}
+                                  </div>
+                                )}
+                                {r.days != null && (
+                                  <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+                                    ~{r.days} business day{r.days === 1 ? '' : 's'} · estimate only
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <div style={{ fontWeight: 700, fontSize: 14, flexShrink: 0 }}>

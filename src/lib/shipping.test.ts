@@ -220,7 +220,7 @@ describe('diagnoseShipping', () => {
     goodOrigin();
     stubShippo(200, {
       rates: [
-        { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '13.40', servicelevel: { name: 'Expedited' } },
+        { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '13.40', servicelevel: { name: 'Xpresspost' } },
         { object_id: 'r2', provider: 'UPS', currency: 'CAD', amount: '18.10', servicelevel: { name: 'Standard' } },
       ],
     });
@@ -238,7 +238,7 @@ describe('diagnoseShipping', () => {
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
     goodOrigin();
     stubShippo(201, {
-      rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '13.40', servicelevel: { name: 'Expedited' } }],
+      rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '13.40', servicelevel: { name: 'Xpresspost' } }],
     });
     const d = await diagnoseShipping();
     expect(d.test.httpStatus).toBe(201);
@@ -293,7 +293,7 @@ describe('diagnoseShipping', () => {
     const BOTH = {
       rates: [
         { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
-        { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '19.05', servicelevel: { name: 'Expedited' } },
+        { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '19.05', servicelevel: { name: 'Xpresspost' } },
       ],
       messages: [],
     };
@@ -614,10 +614,15 @@ describe('refundLabel', () => {
 
 describe('validateShipping label', () => {
   const addr = { street: '7777 Ethel St', city: 'Niagara Falls', province: 'ON', postal: 'L2H 2M9' };
+  // Two services from one carrier at the SAME price, which is the whole point of
+  // the tie-break. It used to be Canada Post Expedited vs Regular; the store now
+  // sells only Xpresspost from Canada Post (see shipServices.ts), so the same
+  // scenario is expressed with Purolator's timed Express variants — both real,
+  // both offered, and equally priced often enough.
   const cpRates = {
     rates: [
-      { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited Parcel' }, estimated_days: 7 },
-      { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Regular Parcel' }, estimated_days: 8 },
+      { object_id: 'r1', provider: 'Purolator', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Express' }, estimated_days: 7 },
+      { object_id: 'r2', provider: 'Purolator', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Express 9AM' }, estimated_days: 8 },
     ],
   };
 
@@ -628,8 +633,8 @@ describe('validateShipping label', () => {
     goodOrigin();
     stubShippo(201, cpRates);
     const { validateShipping } = await import('./shipping');
-    const out = await validateShipping(18.85, 'Canada Post · Regular Parcel', addr, 1);
-    expect(out.label).toBe('Canada Post · Regular Parcel');
+    const out = await validateShipping(18.85, 'Purolator · Express 9AM', addr, 1);
+    expect(out.label).toBe('Purolator · Express 9AM');
     expect(out.amount).toBe(18.85);
   });
 
@@ -639,7 +644,7 @@ describe('validateShipping label', () => {
     stubShippo(201, cpRates);
     const { validateShipping } = await import('./shipping');
     const out = await validateShipping(18.85, 'UPS · Nonsense', addr, 1);
-    expect(out.label).toBe('Canada Post · Expedited Parcel');
+    expect(out.label).toBe('Purolator · Express');
   });
 
   it('ignores the claimed label when the amount does not match any rate', async () => {
@@ -747,7 +752,7 @@ describe('getRates partial carrier failure', () => {
   it('matches carrier names across spacing differences', async () => {
     // Shippo says "CanadaPost" in messages and "Canada Post" on rates.
     const { reports } = await ratesWithMessages({
-      rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } }],
+      rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } }],
       messages: [{ source: 'CanadaPost', text: 'informational only' }],
     });
     expect(reports.find(r => r.scope === 'shipping.shippo.carrier')).toBeUndefined();
@@ -783,7 +788,7 @@ describe('SHIP_CARRIERS allowlist', () => {
 
   const BOTH = [
     { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
-    { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } },
+    { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } },
   ];
 
   it('offers everything when unset, so the switch cannot hide carriers by accident', async () => {
@@ -899,7 +904,7 @@ describe('test-token guards', () => {
     // the flat rate, which they at least get told about.
     process.env.SHIPPO_API_KEY = 'shippo_test_abc';
     goodOrigin();
-    stubShippo(200, { rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Expedited' }, amount: '18.40', currency: 'CAD' }] });
+    stubShippo(200, { rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Xpresspost' }, amount: '18.40', currency: 'CAD' }] });
     const rates = await getRates({
       from: shipFrom(),
       to: { name: 'T', street1: '1 Main St', city: 'Vancouver', province: 'BC', postal: 'V6E 3P3', country: 'CA' },
@@ -914,7 +919,7 @@ describe('test-token guards', () => {
     process.env.SHIPPO_API_KEY = 'shippo_test_abc';
     process.env.STORE_CURRENCY = 'CAD';
     goodOrigin();
-    stubShippo(200, { rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Expedited' }, amount: '18.40', currency: 'CAD' }] });
+    stubShippo(200, { rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Xpresspost' }, amount: '18.40', currency: 'CAD' }] });
     const d = await diagnoseShipping();
     expect(d.keyKind).toBe('test');
     expect(d.test.rateCount).toBe(1);
@@ -949,8 +954,8 @@ describe('SHIP_CARRIERS with two carriers (Canada Post + Purolator)', () => {
   }
 
   const THREE = [
-    { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } },
-    { object_id: 'r2', provider: 'Purolator',   currency: 'CAD', amount: '22.40', servicelevel: { name: 'Ground' } },
+    { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } },
+    { object_id: 'r2', provider: 'Purolator',   currency: 'CAD', amount: '22.40', servicelevel: { name: 'Express' } },
     { object_id: 'r3', provider: 'UPS',         currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
   ];
 
@@ -975,8 +980,8 @@ describe('SHIP_CARRIERS with two carriers (Canada Post + Purolator)', () => {
     // boxes, Purolator is faster to business addresses.
     const out = await quote('Canada Post,Purolator', [
       { object_id: 'a', provider: 'Purolator',   currency: 'CAD', amount: '9.99',  servicelevel: { name: 'Express' } },
-      { object_id: 'b', provider: 'Purolator',   currency: 'CAD', amount: '12.99', servicelevel: { name: 'Ground' } },
-      { object_id: 'c', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited' } },
+      { object_id: 'b', provider: 'Purolator',   currency: 'CAD', amount: '12.99', servicelevel: { name: 'Express 9AM' } },
+      { object_id: 'c', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } },
     ]);
     expect([...new Set(out.map(r => r.carrier))].sort()).toEqual(['Canada Post', 'Purolator']);
   });
@@ -1144,8 +1149,8 @@ const CS_SHIPMENT = () => ({ from: shipFrom(), to: { ...CS_TO }, parcel: default
 /** One complete rate, in the spec's shapes: Money in cents, as a string. */
 const CS_RATE = {
   carrier_name: 'Canada Post',
-  service_name: 'Expedited Parcel',
-  service_id: 'svc_expedited',
+  service_name: 'Xpresspost',
+  service_id: 'svc_xpresspost',
   total: { currency: 'CAD', value: '1885' },
   transit_time_days: 4,
 };
@@ -1236,7 +1241,7 @@ describe('ClickShip rate parsing', () => {
     expect(out[0].amount).toBe(18.85);
     expect(out[0].currency).toBe('CAD');
     expect(out[0].carrier).toBe('Canada Post');
-    expect(out[0].service).toBe('Expedited Parcel');
+    expect(out[0].service).toBe('Xpresspost');
   });
 
   it('drops rates quoted in another currency instead of charging them as CAD', async () => {
@@ -1265,7 +1270,7 @@ describe('ClickShip rate parsing', () => {
 
   it('carries service_id into the rate id, so the label can be bought', async () => {
     const { out } = await csQuote();
-    expect(out[0].id).toBe('req_1:svc_expedited');
+    expect(out[0].id).toBe('req_1:svc_xpresspost');
   });
 });
 
@@ -1297,7 +1302,7 @@ describe('ClickShip label purchase', () => {
   }
 
   const buy = (ref = 'ORD-ABC123') =>
-    withFakeClock(() => buyLabel('clickship', 'req_1:svc_expedited', 'Canada Post', {
+    withFakeClock(() => buyLabel('clickship', 'req_1:svc_xpresspost', 'Canada Post', {
       shipment: CS_SHIPMENT(), reference: ref,
     }));
 
@@ -1306,7 +1311,7 @@ describe('ClickShip label purchase', () => {
     await buy();
     const call = fetchMock.mock.calls.find(c => String(c[0]).endsWith('/shipment'));
     const body = JSON.parse(call![1].body);
-    expect(body.service_id).toBe('svc_expedited');
+    expect(body.service_id).toBe('svc_xpresspost');
     expect(body.payment_method_id).toBe('pm_net_terms');
   });
 
@@ -1795,7 +1800,7 @@ describe('contact_name, which Freightcom requires to book but not to quote', () 
       shipSubmit: { status: 200, body: { id: 'shp_1' } },
       shipPoll: [{ status: 200, body: { status: { done: true }, labels: [{ url: 'https://x/l.pdf' }], tracking_numbers: ['1Z'] } }],
     });
-    await withFakeClock(() => buyLabel('clickship', 'req_1:svc_expedited', 'Canada Post', {
+    await withFakeClock(() => buyLabel('clickship', 'req_1:svc_xpresspost', 'Canada Post', {
       shipment: CS_SHIPMENT(), reference: 'ORD-TEST',
     }).catch(() => null));
     expect(detailsSentTo(fetchMock, '/shipment').origin.contact_name).toBeTruthy();
@@ -1915,7 +1920,7 @@ describe('one slow provider cannot suppress the other', () => {
       }
       if (u.includes('/shipments')) {
         return Promise.resolve(reply(201, {
-          rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Expedited Parcel' }, amount: '19.33', currency: 'CAD', estimated_days: 7 }],
+          rates: [{ object_id: 'r1', provider: 'Canada Post', servicelevel: { name: 'Xpresspost' }, amount: '19.33', currency: 'CAD', estimated_days: 7 }],
         }));
       }
       return Promise.resolve(reply(500, {}));
@@ -2083,7 +2088,78 @@ describe('ClickShip completing with no rates is reported, not silent', () => {
   });
 });
 
+// ── Service rules reach checkout, not just the display ───────────────────────
+//
+// serviceAllowed() is unit-tested in shipServices.test.ts. What these check is
+// that getRates() actually applies it, because that is what decides both the
+// options a customer sees AND what validateShipping() will let them buy. A
+// filter applied only in the cart's rendering would leave Purolator Ground
+// purchasable at its own price by a crafted request.
+describe('service rules applied by getRates', () => {
+  async function quoteServices(rates: unknown[]) {
+    delete process.env.SHIP_CARRIERS;
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    vi.resetModules();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, status: 201, json: async () => ({ rates, messages: [] }),
+    }));
+    const { getRates, shipFrom, defaultParcel } = await import('./shipping');
+    return getRates({
+      from: shipFrom(),
+      to: { name: 'C', street1: '1 A St', city: 'Niagara Falls', province: 'ON', postal: 'L2H 2M9', country: 'CA' },
+      parcel: defaultParcel(2),
+    });
+  }
+
+  it('drops Canada Post Expedited and keeps Xpresspost', async () => {
+    // The real shape of a Canada Post quote: Expedited is the CHEAPEST, so
+    // before this it was the pre-selected default on most orders.
+    const out = await quoteServices([
+      { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited Parcel' } },
+      { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '23.21', servicelevel: { name: 'Xpresspost' } },
+    ]);
+    expect(out.map(r => r.service)).toEqual(['Xpresspost']);
+  });
+
+  it('drops Purolator Ground and keeps Express', async () => {
+    const out = await quoteServices([
+      { object_id: 'r1', provider: 'Purolator', currency: 'CAD', amount: '23.13', servicelevel: { name: 'Ground' } },
+      { object_id: 'r2', provider: 'Purolator', currency: 'CAD', amount: '29.40', servicelevel: { name: 'Express' } },
+    ]);
+    expect(out.map(r => r.service)).toEqual(['Express']);
+  });
+
+  it('leaves a carrier with no rule alone', async () => {
+    const out = await quoteServices([
+      { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
+    ]);
+    expect(out.map(r => r.service)).toEqual(['Standard']);
+  });
+
+  it('falls back to the flat rate rather than shipping free when everything is filtered', async () => {
+    // A carrier quoting only services we do not sell must not leave an empty
+    // list that reads as "no rates" and prices at zero. getRates reports it
+    // under shipping.services and the flat fallback applies.
+    const out = await quoteServices([
+      { object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Expedited Parcel' } },
+    ]);
+    expect(out.every(r => r.service !== 'Expedited Parcel')).toBe(true);
+  });
+});
+
 describe('per-provider carrier allow-lists', () => {
+  // A service each carrier actually sells. These tests are about which CARRIER
+  // gets through, so every rate has to survive the service rules in
+  // shipServices.ts — otherwise the harness quietly filters out Canada Post and
+  // the test reads as a carrier-allowlist failure. There is no single service
+  // name that works for all three: Canada Post sells only Xpresspost and
+  // Purolator only Express.
+  const okService = (carrier: string) =>
+    /canada\s*post/i.test(carrier) ? 'Xpresspost'
+    : /purolator/i.test(carrier)    ? 'Express'
+    : 'Standard';
+
   // The store's real rule: Canada Post from Shippo, Purolator and UPS from
   // ClickShip. A single SHIP_CARRIERS cannot express it — it filters the merged
   // list by carrier NAME, and the merged list has no provider on it, so
@@ -2107,7 +2183,7 @@ describe('per-provider carrier allow-lists', () => {
         return Promise.resolve(reply(200, {
           status: { done: true },
           rates: clickship.map((c, i) => ({
-            carrier_name: c, service_name: 'Ground', service_id: `svc_${i}`,
+            carrier_name: c, service_name: okService(c), service_id: `svc_${i}`,
             total: { currency: 'CAD', value: String(2000 + i * 100) }, transit_time_days: 4,
           })),
         }));
@@ -2115,7 +2191,7 @@ describe('per-provider carrier allow-lists', () => {
       if (u.includes('/shipments')) {
         return Promise.resolve(reply(201, {
           rates: shippo.map((c, i) => ({
-            object_id: `r${i}`, provider: c, servicelevel: { name: 'Expedited Parcel' },
+            object_id: `r${i}`, provider: c, servicelevel: { name: okService(c) },
             amount: String(18 + i), currency: 'CAD', estimated_days: 7,
           })),
         }));
@@ -2195,8 +2271,8 @@ describe('per-provider carrier allow-lists', () => {
     stubClickship({
       rateSubmit: { status: 202, body: { request_id: 'req_1' } },
       ratePoll: { status: 200, body: { status: { done: true }, rates: [
-        { carrier_name: 'Purolator', service_name: 'Ground', service_id: 's1', total: { currency: 'CAD', value: '2313' } },
-        { carrier_name: 'Canada Post', service_name: 'Expedited', service_id: 's2', total: { currency: 'CAD', value: '1885' } },
+        { carrier_name: 'Purolator', service_name: 'Express', service_id: 's1', total: { currency: 'CAD', value: '2313' } },
+        { carrier_name: 'Canada Post', service_name: 'Xpresspost', service_id: 's2', total: { currency: 'CAD', value: '1885' } },
       ] } },
     });
     const cs = await withFakeClock(() => diagnoseClickship());

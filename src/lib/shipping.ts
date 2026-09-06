@@ -1,5 +1,6 @@
 import { reportError } from './report';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
+import { serviceAllowed, SERVICE_RULES } from './shipServices';
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
 import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
@@ -1769,10 +1770,43 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   // from Shippo are the same string — so filtering there can only ever say
   // "Purolator anywhere" or "Purolator nowhere". Which provider quoted it is
   // exactly what decides whether the label is buyable.
-  const rates = results.flatMap(({ provider, rates }) => {
+  const carrierKept = results.flatMap(({ provider, rates }) => {
     const allow = allowedCarriersFor(provider);
     return rates.filter(r => carrierAllowed(r.carrier, allow));
   });
+
+  // Then the SERVICE rules — Canada Post Xpresspost only, Purolator Express
+  // only. Applied here rather than in the cart's display code so the same set
+  // reaches validateShipping(): a service we don't advertise must not be
+  // purchasable either, or a crafted request could still buy Purolator Ground
+  // at its own price.
+  const rates = carrierKept.filter(r => serviceAllowed(r.carrier, r.service));
+
+  // 🔴 A carrier that quoted, passed the carrier allow-list, and then lost every
+  // one of its services to the rules above disappears from checkout with no
+  // trace — indistinguishable from that carrier not quoting at all, which is
+  // the exact failure this file has produced repeatedly. Report it.
+  // Not an error: the rules are working as intended and the customer still has
+  // whatever else quoted. It only needs looking at if it becomes permanent,
+  // which is what a fingerprinted row makes visible.
+  const lostToServices = [...new Set(
+    carrierKept.filter(r => !serviceAllowed(r.carrier, r.service)).map(r => r.carrier)
+  )].filter(c => !rates.some(r => r.carrier === c));
+  if (lostToServices.length) {
+    void reportError(
+      'shipping.services',
+      `Every quoted service was filtered out for: ${lostToServices.join(', ')}`,
+      {
+        detail: {
+          carriers: lostToServices,
+          quoted: carrierKept
+            .filter(r => lostToServices.includes(r.carrier))
+            .map(r => `${r.carrier} · ${r.service}`),
+          rules: SERVICE_RULES.map(r => r.why),
+        },
+      },
+    );
+  }
 
   // Filtering everything away leaves the flat rate, which looks identical to
   // Shippo being switched off. Same reasoning as the currency filter above.

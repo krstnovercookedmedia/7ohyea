@@ -1,0 +1,93 @@
+// Which carrier SERVICES the store actually sells, and the note shown beside
+// each carrier at checkout.
+//
+// ── Why this is separate from the carrier allow-lists ────────────────────────
+//
+// `SHIPPO_CARRIERS` / `CLICKSHIP_CARRIERS` answer "can we buy a label from this
+// carrier at all?" — an account-permissions question, which is why they live in
+// environment variables and differ per deployment. This file answers a
+// different question: of the services that carrier offers, which do we want to
+// put in front of a customer? That is a business decision about the storefront,
+// the same on every deployment, so it is code rather than configuration.
+//
+// 🔴 That distinction is deliberate. An env var that is unset means "allow
+// everything", which is the right default for carriers — a fresh deployment
+// should not silently ship nothing. It is the WRONG default here: a fresh
+// deployment would quietly start offering Canada Post Expedited and Purolator
+// Ground again, which is exactly what was asked to be removed, and nothing
+// would report it.
+//
+// ── Why it must stay import-free ─────────────────────────────────────────────
+//
+// `src/app/cart/page.tsx` is a client component and reads `carrierNote()` from
+// here. `shipping.ts` is 2000 lines of Shippo/ClickShip code that pulls in
+// `reportError` → `createServiceClient`; importing that from the cart would
+// ship the whole carrier integration to every visitor to read one string. Same
+// split, and the same reason, as `shippingRates.ts` vs `shipping.ts` and
+// `uploadKey.ts` vs `upload.ts`. Pinned by shipServices.test.ts.
+
+/**
+ * Services offered per carrier, as case-insensitive substring matches against
+ * the carrier's own service name. A carrier that is absent has no restriction —
+ * every service it quotes is offered.
+ */
+export const SERVICE_RULES: { carrier: RegExp; allow: RegExp[]; why: string }[] = [
+  {
+    // Canada Post quotes Xpresspost, Expedited Parcel, Regular Parcel and
+    // sometimes Priority against one address. Only Xpresspost is sold: the
+    // slower two arrive late often enough to generate the support load, and
+    // Expedited in particular used to be the cheapest option and therefore the
+    // pre-selected default on most orders.
+    carrier: /canada\s*post/i,
+    allow: [/xpresspost/i],
+    why: 'Canada Post: Xpresspost only',
+  },
+  {
+    // Purolator Ground and Express both quote. Ground is cheaper and slower and
+    // was winning the default slot; Express is what the store wants to sell.
+    // `/express/i` deliberately also matches the timed variants (Express 9AM,
+    // Express 10:30AM, Express Evening) — those are all Express service.
+    carrier: /purolator/i,
+    allow: [/express/i],
+    why: 'Purolator: Express only',
+  },
+];
+
+/** Notes shown under a carrier's option at checkout. */
+export const CARRIER_NOTES: { carrier: RegExp; note: string }[] = [
+  {
+    // 🔴 A real constraint, not marketing. Purolator and UPS do not deliver to
+    // a PO box at all, so a customer whose address is a PO box and who picks
+    // one of them gets a parcel that cannot be delivered — and finds out days
+    // later. Canada Post is the only option here that can. Worth saying on the
+    // screen where the choice is made rather than in a shipping FAQ nobody
+    // opens mid-checkout.
+    carrier: /canada\s*post/i,
+    note: 'Must use for PO Boxes',
+  },
+];
+
+const norm = (s: string) => String(s ?? '').replace(/[\s_-]+/g, ' ').trim();
+
+/**
+ * Is this carrier+service one the store sells?
+ *
+ * A carrier with no rule is unrestricted. A carrier WITH a rule offers only the
+ * services its allow-list matches — so a service name that changes on the
+ * carrier's side fails closed, disappearing from checkout rather than appearing
+ * unvetted. `getRates()` reports when that empties a carrier, because a silent
+ * disappearance is indistinguishable from the carrier not quoting.
+ */
+export function serviceAllowed(carrier: string, service: string): boolean {
+  const c = norm(carrier);
+  const s = norm(service);
+  const rule = SERVICE_RULES.find(r => r.carrier.test(c));
+  if (!rule) return true;
+  return rule.allow.some(re => re.test(s));
+}
+
+/** The note to show beside this carrier's option, if any. */
+export function carrierNote(carrier: string): string | null {
+  const c = norm(carrier);
+  return CARRIER_NOTES.find(n => n.carrier.test(c))?.note ?? null;
+}
