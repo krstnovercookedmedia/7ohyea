@@ -4,9 +4,18 @@
  *   1. Open  manage.wix.com → Customers & Leads → Reviews  (the Published tab).
  *   2. Open DevTools → Console (F12, or ⌥⌘J on a Mac).
  *   3. Paste this whole file, press Enter.
- *   4. Leave the tab alone. It pages through the list and downloads
- *      `wix-review-products.json`.
- *   5. Send me that file.
+ *   4. **Click through the pages yourself**, at your own pace. It watches while
+ *      you do, and prints a running count. Take as long as you like.
+ *   5. When you have reached the last page, run  `__saveRows()`  in the console
+ *      and send me the file. It also saves itself after five minutes.
+ *
+ * 🔴 **You drive the paging, on purpose.** The first version clicked Next
+ * itself and captured only page one — the table did not advance, and the run
+ * still reported a confident "48 row blocks" because it was counting what it
+ * had, not what existed. Rather than guess at another selector for a control I
+ * cannot see from here, this watches the DOM and lets you do the part a person
+ * can do reliably. It reads whatever is on screen whenever it changes, so it
+ * cannot get out of step with where you actually are.
  *
  * ── Why this exists ──────────────────────────────────────────────────────────
  *
@@ -57,56 +66,56 @@
     }
   };
 
-  const clickByText = re => {
-    const el = [...document.querySelectorAll('button,a,[role="button"],[role="tab"]')]
-      .find(b => {
-        const t = ((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
-        return re.test(t) && !b.disabled && b.offsetParent !== null;
-      });
-    if (el) { el.click(); return true; }
-    return false;
-  };
+  // A row is only interesting if it names a product. The Product column is the
+  // last thing in the row's text, and every product in this catalogue says
+  // "tablet", "powder" or a milligram figure — so this counts what has actually
+  // been collected rather than how many blocks were seen, which is the number
+  // the first version reported and the reason a one-page run looked complete.
+  const productish = t => /\n\s*\d+\s*mg .*(tablet|powder)|\n\s*\d+% pure/i.test(t);
+  const useful = () => [...rows.keys()].filter(productish).length;
 
-  let quiet = 0;
-  for (let round = 1; round <= 60 && quiet < 3; round++) {
-    const before = rows.size;
-    collect();
-
-    const advanced = clickByText(/^(next|load more|show more)$/i) || clickByText(/next page|›|→/i);
-    if (!advanced) {
-      const scroller = [...document.querySelectorAll('div')]
-        .filter(d => d.scrollHeight > d.clientHeight + 200)
-        .sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
-      else window.scrollTo(0, document.body.scrollHeight);
-    }
-    await sleep(1500);
-    collect();
-    quiet = rows.size > before ? 0 : quiet + 1;
-    console.log(`round ${round} — ${rows.size} row blocks`);
-  }
-
-  const payload = {
-    grabbedAt: new Date().toISOString(),
-    count: rows.size,
-    // Verbatim. Parsed on my side against the reviews already captured, so a
-    // wrong guess at the column layout costs a re-parse here rather than a
-    // review attributed to the wrong product.
-    rows: [...rows.values()].map(r => r.text),
-  };
-
-  window.__wixRows = payload;
+  window.__wixRows = null;
   window.__saveRows = () => {
+    const payload = {
+      grabbedAt: new Date().toISOString(),
+      count: rows.size,
+      withProduct: useful(),
+      // Verbatim. Parsed on my side against the reviews already captured, so a
+      // wrong guess at the column layout costs a re-parse here rather than a
+      // review attributed to the wrong product.
+      rows: [...rows.values()].map(r => r.text),
+    };
+    window.__wixRows = payload;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)],
                                           { type: 'application/json' }));
     a.download = 'wix-review-products.json';
     document.body.appendChild(a); a.click(); a.remove();
+    console.log(`saved — ${payload.withProduct} review rows`);
+    return payload.withProduct;
   };
-  window.__saveRows();
 
-  console.log(`\n✅ ${rows.size} row blocks captured. Expect noticeably more than 135 —`);
-  console.log('   nested elements are picked up too, and the extras are discarded');
-  console.log('   on my side by matching against the reviews already captured.');
-  console.log('If the download was blocked, run  __saveRows()');
+  // Watch rather than drive. Re-reading on a timer means a page change, a
+  // scroll and a filter all look the same to it, so nothing has to be taught
+  // how this table paginates.
+  collect();
+  console.log(`watching — ${useful()} review rows so far. Click through the pages.`);
+  let last = useful();
+  const tick = setInterval(() => {
+    collect();
+    const n = useful();
+    if (n !== last) { last = n; console.log(`  ${n} review rows`); }
+  }, 700);
+
+  // Five minutes, then save whatever there is. A run that ends with nothing
+  // saved because the person was still reading is worse than one saved early —
+  // `__saveRows()` can always be called again afterwards and overwrites nothing.
+  await sleep(5 * 60 * 1000);
+  clearInterval(tick);
+  collect();
+  console.log('\n⏱  five minutes up — saving.');
+  const n = window.__saveRows();
+  console.log(`\n✅ ${n} review rows. There are 135 in total, but only 11 products`);
+  console.log('   are still unidentified — send this as soon as the count stops');
+  console.log('   climbing. Run __saveRows() again any time to re-save.');
 })();
