@@ -53,6 +53,37 @@ export type Redirect = { source: string; destination: string; permanent: boolean
  * it works. So nothing goes in here on a hunch — every entry below is a URL
  * observed in Google's index, and the one mapping made by inference says so.
  */
+/**
+ * Products that exist in the catalogue but are switched OFF in the database
+ * (`active = false`), as of 2026-09-06. The owner turned these off deliberately.
+ *
+ * 🔴 WHY THIS LIST EXISTS. An inactive product is dropped by `getProducts()`,
+ * so `/product/<id>` renders "This product isn't available" — and seven exact
+ * redirects were pointing straight at those pages. Those are URLs Google
+ * already ranks: a 308 into a dead page is worse than no redirect at all,
+ * because it spends the ranking on nothing. They go to `/shop` instead, which
+ * is a real page with the whole range on it.
+ *
+ * ⚠️ `redirects.test.ts` cannot check this for itself. It asserts every
+ * `/product/<id>` destination is a real product, and these ARE real products —
+ * they are just switched off, which lives in the database and not in the code.
+ * So the list is maintained by hand and the test reads it.
+ *
+ * TO PUT ONE BACK: set `active = true` on the row, delete the id from here, and
+ * repoint its redirect at `/product/<id>`. The test will tell you if you do one
+ * and forget the other.
+ */
+export const RETIRED_PRODUCT_IDS = [
+  'lime-30',
+  'orange-50',
+  'ice-berry-30',
+  'mixed-berry-30',
+  'fullspectrum-lemonade-15',
+  'powder-7oh-93',
+  'powder-mit-95',
+  'powder-7oh-83',
+] as const;
+
 export const EXACT_REDIRECTS: Redirect[] = [
   // Harvested from the URLs Google currently has indexed for www.7ohyea.ca, by
   // searching for them — the site itself is unreachable from the dev sandbox.
@@ -64,19 +95,19 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // these could be derived — each one is a URL that would otherwise fall to the
   // /product-page/:slug fallback and land on the shop instead of the product a
   // visitor searched for.
-  { source: '/product-page/buy-7oh-canada-50mg-tablet-orange', destination: '/product/orange-50', permanent: true },
+  { source: '/product-page/buy-7oh-canada-50mg-tablet-orange', destination: '/shop', permanent: true },        // orange-50 retired
   { source: '/product-page/buy-7oh-canada-30mg-strawberry-lime-tablet', destination: '/product/strawberry-lime-30', permanent: true },
-  { source: '/product-page/buy-7oh-tablets-canada-30mg-lime', destination: '/product/lime-30', permanent: true },
+  { source: '/product-page/buy-7oh-tablets-canada-30mg-lime', destination: '/shop', permanent: true },          // lime-30 retired
   // Wix's original slug for the same Lime tablet, from before the page was
   // renamed. Still indexed, so both have to be honoured.
-  { source: '/product-page/buy-7oh-tablets-canada', destination: '/product/lime-30', permanent: true },
+  { source: '/product-page/buy-7oh-tablets-canada', destination: '/shop', permanent: true },                    // lime-30 retired
   { source: '/product-page/buy-30mg-mgm15-tablet-cherry', destination: '/product/cherry-30', permanent: true },
   // ✅ "Mixed Berry" on the old site. This pointed at Ice Berry by inference from
   // the name, flagged as needing confirmation — and the Wix catalogue export
   // (2026-09-05) settled it the other way: **Mixed Berry and Ice Berry are two
   // distinct products**, both in the export. Mixed Berry was added here, so this
   // now goes to the actual product rather than to its nearest-sounding neighbour.
-  { source: '/product-page/7oh-30mg-single-tablet-assorted-fruit-flavors', destination: '/product/mixed-berry-30', permanent: true },
+  { source: '/product-page/7oh-30mg-single-tablet-assorted-fruit-flavors', destination: '/shop', permanent: true }, // mixed-berry-30 retired
 
   // ── From Search Console, 2026-09-02 ──────────────────────────────────────
   //
@@ -92,7 +123,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/buy-7oh-canada-30mg-blue-raspberry-tablet', destination: '/product/blue-razz-30', permanent: true },   // 1700 impr, 37 clicks
   { source: '/product-page/buy-7oh-canada-15mg-tablet-berry-cherry-tablet', destination: '/product/berry-cherry-15', permanent: true }, // 926 impr
   { source: '/product-page/buy-100mg-mitragynine-lemon-kratom-extract-tablet-canada', destination: '/product/lemon-mit-100', permanent: true }, // 186 impr, 26 clicks
-  { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/product/ice-berry-30', permanent: true },                   // 82 impr
+  { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/shop', permanent: true },                 // 82 impr · ice-berry-30 retired
   { source: '/product-page/80mg-7oh-tablet-spearmint', destination: '/product/spearmint-80', permanent: true },                   // 42 impr
   { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/product/mojito-15', permanent: true },               // 39 impr
   { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/product/fullspectrum-mint-15', permanent: true }, // 35 impr
@@ -116,7 +147,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // product and it has been added. 🔑 Both of these were honest inferences that
   // happened to be wrong, and only the real catalogue could say so — a reminder
   // that "closest match by name" is a guess even when it reads as obvious.
-  { source: '/product-page/buy-7oh-canada-30mg-tablet-mixed-berry', destination: '/product/mixed-berry-30', permanent: true },    // 78 impr
+  { source: '/product-page/buy-7oh-canada-30mg-tablet-mixed-berry', destination: '/shop', permanent: true },     // 78 impr · mixed-berry-30 retired
 
   // Discontinued products whose pages still rank. These cannot 404, and there is
   // no equivalent product to point at, so the shop is the honest answer — it's
@@ -138,7 +169,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/buy-95-pure-mitragynine-kratom-extract-powder-canada', destination: '/shop', permanent: true },        // 228 impr, 27 clicks
   { source: '/product-page/65-pure-7oh-powder', destination: '/shop', permanent: true },                                          // 175 impr
   // Added 2026-09-05 alongside Grape, same reason.
-  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/product/fullspectrum-lemonade-15', permanent: true }, // 57 impr
+  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/shop', permanent: true }, // 57 impr · fullspectrum-lemonade-15 retired
   { source: '/product-page/buy-43-pure-mitragynine-full-spectrum-powder-canada', destination: '/shop', permanent: true },         // 27 impr
   // ⚠️ SR17018 is a DIFFERENT compound, not the 50mg Orange 7OH tablet. Sending
   // it to /product/orange-50 on the strength of the word "orange" would put a

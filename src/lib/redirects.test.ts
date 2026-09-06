@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ALL_REDIRECTS, EXACT_REDIRECTS, RETIRED_ROUTES, PATTERN_REDIRECTS, HOST_REDIRECTS, CANONICAL_HOST } from './redirects';
+import { ALL_REDIRECTS, EXACT_REDIRECTS, RETIRED_ROUTES, RETIRED_PRODUCT_IDS, PATTERN_REDIRECTS, HOST_REDIRECTS, CANONICAL_HOST } from './redirects';
 import { PRODUCTS } from './products';
 import { SITE_URL } from './seo';
 
@@ -364,5 +364,29 @@ describe('host consolidation', () => {
   it('leaves preview deploys alone so they stay verifiable', () => {
     const hosts = HOST_REDIRECTS.map(r => r.has[0].value);
     for (const h of hosts) expect(h).not.toContain('vercel.app');
+  });
+});
+
+describe('no redirect lands on a product that is switched off', () => {
+  // 🔴 An inactive product is dropped by getProducts(), so /product/<id> renders
+  // "This product isn't available". Seven exact redirects pointed straight at
+  // those pages — URLs Google already ranks, spending their ranking on nothing.
+  // A 308 into a dead page is worse than no redirect at all.
+  //
+  // This cannot be derived: `active` lives in the database, and these ARE real
+  // products, so the "destination is a real product" check below passes on them
+  // happily. RETIRED_PRODUCT_IDS is maintained by hand and read here.
+  it('sends retired products to /shop instead', () => {
+    const bad = ALL_REDIRECTS
+      .filter(r => RETIRED_PRODUCT_IDS.some(id => r.destination === `/product/${id}`))
+      .map(r => `${r.source} → ${r.destination}`);
+    expect(bad).toEqual([]);
+  });
+
+  it('keeps the retired list to ids that are real products', () => {
+    // A typo here would silently stop guarding the product it was meant to
+    // cover, and nothing else would notice.
+    const ids = new Set(PRODUCTS.map(p => p.id));
+    expect(RETIRED_PRODUCT_IDS.filter(id => !ids.has(id))).toEqual([]);
   });
 });
