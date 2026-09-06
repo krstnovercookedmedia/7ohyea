@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { SITE } from '@/config/site';
+import { RED_ON_DARK, RED_RGB } from '@/config/brand';
 import { isShippingDay, holidayOn } from '@/lib/shippingHolidays';
 
 // Wall-clock time in a timezone → absolute UTC ms (DST-safe).
@@ -135,9 +136,16 @@ export default function ShippingCountdown() {
       marginBottom: 26, padding: '16px 20px 18px', borderRadius: 'var(--r)',
       background: 'rgba(255,255,255,.045)', border: '1px solid rgba(255,255,255,.13)', maxWidth: 430,
     }}>
+      {/* Bigger and red (owner, 2026-09-06). This line is the reason the whole
+          panel is here — the digits below only mean something once you have
+          read what they are counting down to — and at 13px in platinum it read
+          as a caption on the timer rather than as the message.
+          15px, and `RED_ON_DARK` from the brand config rather than a literal:
+          4.59:1 on this ground, which clears the 4.5:1 AA floor for normal
+          text. Don't push it lighter or larger without re-checking that. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#df413f', boxShadow: '0 0 0 4px rgba(223,65,63,.2)' }} />
-        <span className="mono" style={{ fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--platinum)', fontWeight: 700 }}>
+        <span style={{ width: 8, height: 8, borderRadius: '50%', background: RED_ON_DARK, boxShadow: `0 0 0 4px rgba(${RED_RGB},.2)` }} />
+        <span className="mono" style={{ fontSize: 15, letterSpacing: '0.08em', textTransform: 'uppercase', color: RED_ON_DARK, fontWeight: 700, lineHeight: 1.35 }}>
           {state.shipsToday ? 'Order within: ships today' : `Next dispatch: order now, ships ${state.shipLabel}`}
         </span>
       </div>

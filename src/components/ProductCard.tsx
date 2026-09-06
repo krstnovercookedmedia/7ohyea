@@ -152,9 +152,22 @@ export default function ProductCard({ p, href }: ProductCardProps) {
               {p.name}
             </Link>
           </h3>
-          <p style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.4, marginBottom: 12 }}>
-            {p.sub}
-          </p>
+          {/* 🔴 `p.sub` — "Lowest strength", "Mid strength" — is GONE from the
+              card (owner's instruction, 2026-09-06). It restated the product
+              name: "15 mg 7OH Tablet - Berry Cherry" already says 15 mg, so a
+              second line saying "Lowest strength" spent a row of every tile
+              telling the reader something they had just read, and pushed the
+              price further down on the screen where ~99% of traffic is.
+
+              Removed from the COMPONENT, so it goes from all five surfaces that
+              render a card — /shop, the home page, /cities/[city] and the
+              related and recently-viewed rails. Keeping it on some and not
+              others would be the odd outcome, and the reason it is noise is the
+              same everywhere.
+
+              `sub` itself is untouched: it is still the subtitle on the product
+              page, still editable in /admin, and still what the admin list
+              shows under each name. This is a card decision, not a data one. */}
 
           {/* Rating. The row is height-reserved whether or not there is one:
               ratings arrive after mount (the grid is statically prerendered), so

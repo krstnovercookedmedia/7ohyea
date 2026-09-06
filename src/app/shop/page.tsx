@@ -6,6 +6,7 @@ import ProductCard from '@/components/ProductCard';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonProductCard } from '@/components/Skeleton';
 import AnimateIn from '@/components/AnimateIn';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import { PRODUCTS, CATEGORIES, STRENGTHS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -298,6 +299,17 @@ export default function ShopPage() {
           )}
         </ErrorBoundary>
       </section>
+
+      {/* Email capture, straight after the grid (owner, 2026-09-06 — the same
+          box as the home page). It goes HERE rather than at the foot of the
+          page: below this sits ~900 words of SEO prose that a shopper scrolls
+          past rather than reads, and anything after it is asking someone who
+          has already left. The person worth asking is the one who has just
+          finished looking at the products.
+          Shared component, not a copy — see NewsletterSignup.tsx. */}
+      <AnimateIn>
+        <NewsletterSignup spacing="section" />
+      </AnimateIn>
 
       {/* SEO content */}
       <section style={{ borderTop: '1px solid var(--line)', background: 'var(--card)' }}>
