@@ -9,7 +9,7 @@ import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -207,6 +207,10 @@ export default function ProductPage() {
   // arithmetic for a product sold as a single item, so the two branches cannot
   // disagree about whether a sale is on.
   const unitTotal = hasPacks ? packPrice(p, pack) : unitPrice(p);
+  // One read, shared by the banner over the image and anything else that needs
+  // to know a sale is on. `salePercentFor` clamps and rejects junk, so this can
+  // never be NaN or above the cap — see products.ts.
+  const salePct = salePercentFor(p);
   const unitWas = unitCompareAt(p);
 
   const handleAdd = () => {
@@ -333,6 +337,34 @@ export default function ProductPage() {
               display: 'grid', placeItems: 'center',
               boxShadow: 'var(--sh-2)',
             }}>
+              {/* 🔴 SALE BANNER over the image (owner, 2026-09-06). The shop
+                  card already carries a corner badge, but this page is where
+                  the pack sizes and the price live, so a sale had to be
+                  announced here too — the tier grid shows "save 15%" on every
+                  tile, which reads as nine small labels rather than as one
+                  offer.
+
+                  Placed on the IMAGE, above it in the stacking order, and
+                  rendered for `salePct > 0` only — never for a compare-at
+                  price. A compare-at is a permanent "was", and a banner that
+                  never comes down stops being read within a week. This one
+                  appears when a sale starts and disappears when it ends,
+                  because it reads the same `salePercent` the price does.
+
+                  Not `aria-hidden`: the discount is real information, and the
+                  struck-through price beside the buy button is the only other
+                  place it is stated. */}
+              {salePct > 0 && (
+                <div style={{
+                  position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4,
+                  background: 'var(--forest)', color: '#fff',
+                  fontFamily: 'var(--mono)', fontSize: 12.5, fontWeight: 700,
+                  letterSpacing: '.1em', textTransform: 'uppercase',
+                  textAlign: 'center', padding: '8px 12px',
+                }}>
+                  {salePct}% off sale
+                </div>
+              )}
               {galleryImages[activeThumb] && !imgError ? (
                 // Opens the viewer over the page. The tile is square and crops to
                 // fill, which is right for a product photo and useless for a lab

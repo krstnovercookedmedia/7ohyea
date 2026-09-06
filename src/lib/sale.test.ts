@@ -265,6 +265,27 @@ describe('the sale reaches the places that charge and display', () => {
     expect(src).toMatch(/price: unitPrice\(p\)/);
   });
 
+  it('🔴 the product page announces the sale over the image', () => {
+    // A sale nobody notices is a discount given away for nothing. The card
+    // carries a corner badge; this page carries a banner, because the tier grid
+    // otherwise states it nine times in small type — as nine labels rather than
+    // one offer.
+    const src = read('src/app/product/[id]/page.tsx');
+    expect(src).toMatch(/salePct > 0 &&/);
+    expect(src).toMatch(/\{salePct\}% off sale/);
+  });
+
+  it('🔴 the banner is gated on the SALE, never on a compare-at price', () => {
+    // A compare-at is a permanent "was". A banner keyed to it would never come
+    // down, and a banner that never comes down stops being read inside a week —
+    // so when a real sale started, the thing announcing it would already be
+    // invisible. `salePct` is read from salePercentFor, which is 0 unless a
+    // sale is actually on.
+    const src = read('src/app/product/[id]/page.tsx');
+    expect(src).toMatch(/const salePct = salePercentFor\(p\);/);
+    expect(src).not.toMatch(/compareAt[^\n]{0,40}% off sale/);
+  });
+
   it('checkout prices through packPrice, so the sale is server-authoritative', () => {
     expect(read('src/lib/checkout.ts')).toMatch(/packPrice\(/);
   });

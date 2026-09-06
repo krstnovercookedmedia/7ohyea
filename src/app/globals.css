@@ -658,6 +658,11 @@ img { display: block; max-width: 100%; }
 
 /* full-screen banner height (tunable per breakpoint) */
 .hero-banner { min-height: 72vh; }
+/* How far left the desktop hero photo is pulled, and therefore how wide the
+   black gap on its right is. Read by BOTH the transform and the scrim's
+   right-edge gradient — see the note on .hero-carousel-layer img. Desktop
+   only in effect; the mobile hero is a separate framed photo. */
+:root { --hero-shift: 12%; }
 
 /* Responsive hero background: rotating photo carousel on desktop (rendered by
    HeroCarousel, layered via .hero-carousel-layer/.hero-carousel-scrim below),
@@ -682,6 +687,31 @@ img { display: block; max-width: 100%; }
     inset: 0;
     z-index: 0;
   }
+  /* 🔴 The subject is shifted LEFT so the headline starts to overlap her
+     shoulder (owner, 2026-09-06).
+     
+     It has to be a transform, and that is not a stylistic choice —
+     `object-position` cannot do it. The photo is 2:1 and this band is WIDER
+     than 2:1 on any monitor past about 1400px, so `cover` scales it by width
+     and crops the height: there is no horizontal overflow left to slide, and
+     the object-position-x on the slide is simply inert up there. Measured:
+     217px of horizontal room at 1280, MINUS 79px at 1600, minus 399px at 1920.
+     Changing the percentage would have moved nothing on the screens this was
+     asked for.
+     
+     A percentage of the element's own width, so the shift tracks the viewport
+     instead of being right at one size. The strip it opens on the right falls
+     through to `.hero-bg` #121215 and is covered by the scrim's right-edge
+     gradient below — "fade the right side to black if there's not enough
+     there", which is exactly what the gap is.
+
+     🔴 --hero-shift IS THE ONE NUMBER. The transform and the fade's opaque
+     stop both read it, so they cannot drift apart. Hand-tuned separately they
+     already had: the fade was written to reach ~45% opacity where the image
+     ends, which was invisible at 1920 and left a hard vertical seam at 1280,
+     because the gap is a percentage of the viewport and the fade's stops were
+     not. Retune by changing this value alone. */
+  .hero-carousel-layer img { transform: translateX(calc(-1 * var(--hero-shift))); }
   .hero-carousel-scrim {
     display: block;
     position: absolute;
@@ -698,6 +728,17 @@ img { display: block; max-width: 100%; }
        the viewer. */
     background:
       linear-gradient(180deg, rgba(8,8,11,.45) 0%, rgba(8,8,11,0) 22%, rgba(8,8,11,0) 62%, rgba(18,18,21,.85) 92%, #121215 100%),
+      /* Right edge, added with the leftward shift above. Fully opaque across
+         the whole gap the shift opens — `--hero-shift` exactly — and only then
+         blending out, so the seam where the photo ends is covered rather than
+         half-covered. A translucent stop over the seam is worse than no
+         gradient: it shows as a faint vertical band, which the eye finds
+         faster than the hard edge it was meant to hide. */
+      linear-gradient(270deg,
+        #121215 0%,
+        #121215 var(--hero-shift),
+        rgba(18,18,21,.55) calc(var(--hero-shift) + 6%),
+        rgba(18,18,21,0)   calc(var(--hero-shift) + 15%)),
       linear-gradient(90deg, rgba(8,8,11,.68) 0%, rgba(8,8,11,.26) 52%, rgba(8,8,11,0) 80%);
   }
 }
