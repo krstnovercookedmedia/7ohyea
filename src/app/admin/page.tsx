@@ -23,6 +23,7 @@ import { mergeThread } from '@/lib/chatThread';
 import { trackingUrl } from '@/lib/tracking';
 import { promoState, promoWindowError, toLocalInput, fromLocalInput, PROMO_STATE_LABEL, type PromoState } from '@/lib/promoWindow';
 import type { ChatMsg } from '@/lib/chatThread';
+import { FEATURED_LIMIT } from '@/lib/products';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -67,7 +68,7 @@ interface DbProduct {
   serving: string; img?: string; gallery?: string[] | null;
   pack_prices?: Record<string, number> | null;
   pack_compare_at?: Record<string, number> | null;
-  active: boolean; sort_order: number; stock?: number | null;
+  active: boolean; sort_order: number; stock?: number | null; featured?: boolean;
 }
 
 interface DbPost {
@@ -3143,6 +3144,28 @@ function ProductsSection() {
             <input type="checkbox" checked={editing.active ?? true} onChange={e => set('active', e.target.checked)} style={{ width: 16, height: 16, accentColor: 'var(--forest)' }} />
             <span style={{ fontSize: 14 }}>Show on website (active)</span>
           </label>
+          {/* Top Picks. A checkbox on the product rather than a list somewhere
+              else, so it is set where the product is edited and cannot name a
+              product that no longer exists — which is how the old hardcoded list
+              came to feature a switched-off product.
+              The hint states the two things that are not visible from here: the
+              row is capped, and an inactive product will not appear however this
+              is set. */}
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+            <input
+              type="checkbox"
+              checked={editing.featured ?? false}
+              onChange={e => set('featured', e.target.checked)}
+              style={{ width: 16, height: 16, accentColor: 'var(--forest)', marginTop: 2 }}
+            />
+            <span style={{ fontSize: 14 }}>
+              Feature in <strong>Top Picks</strong> on the home page
+              <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-3)', marginTop: 2 }}>
+                Shows the first {FEATURED_LIMIT} featured products, in the order they appear here.
+                {editing.active === false && ' This product is inactive, so it will not appear until you switch it on.'}
+              </span>
+            </span>
+          </label>
           {notice && <p style={{ color: notice.startsWith('Error') ? 'var(--warn)' : 'var(--forest)', fontSize: 13 }}>{notice}</p>}
           <div style={{ display: 'flex', gap: 10 }}>
             <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save product'}</button>
@@ -3191,7 +3214,25 @@ function ProductsSection() {
                 {p.img && <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
               </div>
               <div className="admin-prod-main">
-                <div className="admin-prod-name">{p.name}</div>
+                <div className="admin-prod-name">
+                  {p.name}
+                  {/* Visible from the list so the four chosen can be seen at a
+                      glance rather than by opening every product in turn.
+                      Greyed when the product is inactive, because it is then
+                      ticked and not appearing — the one state that would
+                      otherwise look like a bug on the home page. */}
+                  {p.featured && (
+                    <span style={{
+                      marginLeft: 8, fontSize: 10.5, fontFamily: 'var(--mono)',
+                      letterSpacing: '.05em', textTransform: 'uppercase',
+                      padding: '2px 6px', borderRadius: 4, whiteSpace: 'nowrap',
+                      background: p.active ? 'var(--sage-tint)' : 'var(--line-2)',
+                      color: p.active ? 'var(--forest)' : 'var(--ink-4)',
+                    }}>
+                      {p.active ? 'Top pick' : 'Top pick · hidden'}
+                    </span>
+                  )}
+                </div>
                 {/* Truncated like the name above it. Without this it overflows the
                     zero-width flex parent and paints over the price. */}
                 <div className="admin-prod-sub">{p.sub}</div>

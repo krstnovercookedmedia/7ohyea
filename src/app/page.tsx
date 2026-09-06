@@ -8,7 +8,7 @@ import BuyItAgain from '@/components/BuyItAgain';
 import AnimateIn from '@/components/AnimateIn';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import HeroCarousel from '@/components/HeroCarousel';
-import { PRODUCTS, FEATURED_IDS, FAQ } from '@/lib/products';
+import { PRODUCTS, featuredProducts, FAQ } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { SITE } from '@/config/site';
 import { CITIES } from '@/lib/cities';
@@ -247,7 +247,11 @@ export default function HomePage() {
       .then(d => setCatalog(d.products ?? []))
       .catch(() => {});
   }, []);
-  const featured = catalog.filter(p => FEATURED_IDS.includes(p.id));
+  // Chosen per product in /admin (products.featured). featuredProducts() owns
+  // the fallback for a database without that column — see its note. Not
+  // re-derived here, because the undefined/false distinction is exactly the
+  // kind that gets flattened at a call site.
+  const featured = featuredProducts(catalog);
   const [eyebrow, setEyebrow] = useState('Research-grade · made & shipped in British Columbia');
   const [headline, setHeadline] = useState('7OH tablets for\nclinical research.');
   const [subtext, setSubtext] = useState('Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.');

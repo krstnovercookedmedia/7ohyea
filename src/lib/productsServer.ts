@@ -44,6 +44,14 @@ function dbToProduct(r: Record<string, unknown>): Product {
     // production alone. Validated here rather than trusted: `per` comes from a
     // jsonb column, and packTierLabel divides by it.
     unit:      cleanUnit(r.unit),
+    // 🔴 undefined when the column does not exist, NOT false — see the note on
+    // Product.featured. `r.featured === undefined` is what tells the home page
+    // to fall back to FEATURED_IDS rather than render an empty Top Picks. A
+    // `Boolean(r.featured)` here would erase that distinction and empty the row
+    // on every database that has not run 2026_09_product_featured.sql.
+    // This mapping is also where the `unit` column was silently dropped, which
+    // every test passed through because the static fallback carries it inline.
+    featured:  r.featured === undefined || r.featured === null ? undefined : Boolean(r.featured),
     batch:     (r.batch as string) || '',
     stock:     r.stock !== undefined && r.stock !== null ? Number(r.stock) : undefined,
   };

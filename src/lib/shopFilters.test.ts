@@ -14,7 +14,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PRODUCTS, CATEGORIES, STRENGTHS, FEATURED_IDS } from './products';
+import { PRODUCTS, CATEGORIES, STRENGTHS, FEATURED_IDS, FEATURED_LIMIT, featuredProducts } from './products';
+import type { Product } from './products';
 import { RETIRED_PRODUCT_IDS } from './redirects';
 
 describe('every product is reachable from the shop filters', () => {
@@ -92,5 +93,73 @@ describe('Top Picks', () => {
     const ids = new Set(PRODUCTS.map(p => p.id));
     expect(FEATURED_IDS).toHaveLength(4);
     expect(FEATURED_IDS.filter(id => !ids.has(id))).toEqual([]);
+  });
+});
+
+describe('Top Picks selection', () => {
+  const mk = (id: string, featured?: boolean): Product =>
+    ({ ...PRODUCTS[0], id, ...(featured === undefined ? {} : { featured }) });
+
+  it('uses products.featured when the column exists', () => {
+    const out = featuredProducts([mk('a', true), mk('b', false), mk('c', true)]);
+    expect(out.map(p => p.id)).toEqual(['a', 'c']);
+  });
+
+  it('🔴 falls back to FEATURED_IDS only when the column is ABSENT', () => {
+    // undefined means the migration has not run, so the built-in list stands in
+    // and an unmigrated database still renders a sensible row. This is the
+    // distinction that gets flattened by a stray Boolean() in dbToProduct —
+    // which would empty Top Picks on every database without the column.
+    const noColumn = PRODUCTS.map(p => { const q = { ...p }; delete q.featured; return q; });
+    expect(featuredProducts(noColumn).map(p => p.id)).toEqual(FEATURED_IDS);
+  });
+
+  it('🔴 renders NOTHING when the column exists and nothing is picked', () => {
+    // false is an answer: the owner unticked everything, so the section should
+    // disappear rather than quietly falling back to a list they did not choose.
+    // Same rule as dbFallback.ts — "answered with nothing" is not "could not
+    // answer".
+    expect(featuredProducts([mk('a', false), mk('b', false)])).toEqual([]);
+  });
+
+  it('caps the row rather than letting it become a second shop', () => {
+    const many = Array.from({ length: 12 }, (_, i) => mk(`p${i}`, true));
+    expect(featuredProducts(many)).toHaveLength(FEATURED_LIMIT);
+  });
+
+  it('keeps the fallback list in step with the migration seed', () => {
+    // The migration seeds exactly these ids. If one list moves without the
+    // other, a migrated and an unmigrated database show different products.
+    const sql = readFileSync(join(process.cwd(), 'supabase/migrations/2026_09_product_featured.sql'), 'utf8');
+    for (const id of FEATURED_IDS) expect(sql, id).toContain(`'${id}'`);
+  });
+
+  it('marks the same four in the static catalogue', () => {
+    // getProducts() falls back to PRODUCTS during a Supabase outage, and that
+    // path goes through featuredProducts() too — so the static rows have to
+    // carry the flag or Top Picks empties during an outage.
+    expect(PRODUCTS.filter(p => p.featured).map(p => p.id).sort())
+      .toEqual([...FEATURED_IDS].sort());
+  });
+});
+
+describe('dbToProduct preserves the featured column', () => {
+  const src = readFileSync(join(process.cwd(), 'src/lib/productsServer.ts'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('reads it at all', () => {
+    // The `unit` column was written by a migration and never read back here,
+    // and every test passed — the static fallback carries `unit` inline, so
+    // only production saw it. This mapping needs a guard per column.
+    expect(src).toMatch(/featured:/);
+  });
+
+  it('🔴 does not flatten undefined to false', () => {
+    // `Boolean(r.featured)` typechecks, reads fine, and empties Top Picks on
+    // every database that has not run 2026_09_product_featured.sql — because
+    // "column absent" would become "nothing is featured" and the fallback would
+    // never fire. Mutation-checked: no other test in the suite catches it.
+    expect(src).toMatch(/r\.featured === undefined/);
+    expect(src).not.toMatch(/featured:\s*Boolean\(r\.featured\),/);
   });
 });

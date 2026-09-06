@@ -8,6 +8,17 @@ export interface Product {
   name: string;
   sub: string;
   cat: 'tab7oh' | 'mit' | 'powder' | 'sr17018' | 'mgm';
+  /**
+   * Shown in Top Picks on the home page. Chosen per product in /admin.
+   *
+   * ⚠️ `undefined` and `false` are different answers and the home page relies on
+   * it: undefined means the `featured` column does not exist yet (an
+   * unmigrated database), and the built-in FEATURED_IDS stand in; false means
+   * the owner has not picked this product, and an empty Top Picks section
+   * correctly renders nothing. Same distinction as dbFallback.ts draws between
+   * "answered with nothing" and "could not answer".
+   */
+  featured?: boolean;
   strength: 's15' | 's30' | 's50' | 's80' | 'pure' | 'powder';
   tone: string;
   price: number;
@@ -85,7 +96,7 @@ export const PRODUCTS: Product[] = [
     id: 'berry-cherry-15', img: '/products/berry-cherry-15.webp', batch: '7OH-2501-BC',
     name: '15 mg 7OH Tablet - Berry Cherry',
     sub: 'Lowest strength',
-    cat: 'tab7oh', strength: 's15', tone: 't6',
+    featured: true, cat: 'tab7oh', strength: 's15', tone: 't6',
     price: 3, compareAt: 3.5, count: 'Single tablet · 15 mg 7OH',
     mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.9, reviews: 34,
@@ -148,7 +159,7 @@ export const PRODUCTS: Product[] = [
     id: 'blue-razz-30', img: '/products/blue-razz-30.webp', batch: '7OH-2502-BR',
     name: '30 mg 7OH Tablet - Blue Raspberry',
     sub: 'Mid strength',
-    cat: 'tab7oh', strength: 's30', tone: 't2',
+    featured: true, cat: 'tab7oh', strength: 's30', tone: 't2',
     price: 6, compareAt: 7, count: 'Single tablet · 30 mg 7OH',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.9, reviews: 41,
@@ -262,7 +273,7 @@ export const PRODUCTS: Product[] = [
     id: 'fruit-punch-50', img: '/products/fruit-punch-50.webp', batch: '7OH-2504-FP',
     name: '50 mg 7OH Tablet - Fruit Punch',
     sub: 'High strength',
-    cat: 'tab7oh', strength: 's50', tone: 't6',
+    featured: true, cat: 'tab7oh', strength: 's50', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 31,
@@ -441,7 +452,7 @@ export const PRODUCTS: Product[] = [
     id: 'lemon-mit-100', img: '/products/lemon-mit-100.webp', batch: 'MIT-2501-LM',
     name: '100 mg Mitragynine Tablet - Lemon',
     sub: 'Mitragynine reference',
-    cat: 'mit', strength: 'pure', tone: 't4',
+    featured: true, cat: 'mit', strength: 'pure', tone: 't4',
     price: 2.4, compareAt: 3.5, count: 'Single tablet · 100 mg mitragynine',
     mg: '100 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.7, reviews: 16,
@@ -507,13 +518,44 @@ export const EDU = {
   ],
 };
 
-// 🔴 Only ACTIVE products belong here. The home page filters the live
-// catalogue by these ids, so a retired one is silently dropped and Top Picks
-// renders three cards in a four-column grid — which reads as a layout fault,
-// not as a missing product. `orange-50` was here and is switched off; it is
-// replaced by fruit-punch-50, the 50 mg tablet with the most reviews (9).
-// Guarded by shopFilters.test.ts against RETIRED_PRODUCT_IDS.
+// 🔴 THE FALLBACK ONLY. Top Picks is chosen per product in /admin now
+// (`products.featured`, 2026_09_product_featured.sql); this list is what the
+// home page uses when that column does not exist yet, so an unmigrated
+// database still renders a sensible row instead of an empty one.
+//
+// Kept in step with the seed in that migration. It also has to hold only ACTIVE
+// products: the home page filters the catalogue by these ids, so a retired one
+// is silently dropped and the row renders three cards in a four-column grid —
+// a missing product that reads as a layout fault. `orange-50` was here while
+// switched off. Guarded by shopFilters.test.ts against RETIRED_PRODUCT_IDS.
 export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'fruit-punch-50', 'lemon-mit-100'];
+
+/**
+ * How many products Top Picks shows.
+ *
+ * Capped rather than unlimited: the row is four across, and an admin who ticks
+ * a dozen products would turn the home page's most valuable space into a second
+ * copy of the shop — reintroducing exactly the scrolling that was just cut out
+ * of that page. The admin checkbox states the cap, so ticking a fifth is not a
+ * silent no-op.
+ */
+export const FEATURED_LIMIT = 4;
+
+/**
+ * Which products Top Picks should show, given whatever catalogue we have.
+ *
+ * Pure and shared so the home page and its tests agree — and so the
+ * undefined/false distinction above is decided in exactly one place rather than
+ * being re-derived at the call site, which is how the `unit` column came to be
+ * written by a migration and silently dropped on the way out.
+ */
+export function featuredProducts(catalog: Product[]): Product[] {
+  const columnExists = catalog.some(p => p.featured !== undefined);
+  const picked = columnExists
+    ? catalog.filter(p => p.featured)
+    : catalog.filter(p => FEATURED_IDS.includes(p.id));
+  return picked.slice(0, FEATURED_LIMIT);
+}
 
 // ── Multi-pack pricing ───────────────────────────────────────────────
 // Bulk-discount tiers applied to tablet products, shown as clickable blocks
