@@ -20,6 +20,29 @@ export const PROVINCE_TAX: Record<string, { label: string; rate: number }> = {
   YT: { label: 'GST', rate: 0.05 },
 };
 
+/**
+ * What every customer-facing surface says about tax. ONE string, used
+ * everywhere, because the alternative is what happened with free shipping.
+ *
+ * The client asked for "tax included" on the banner and near prices, in the
+ * same list as "add GST 5% and PST 7% at checkout" — which are opposite
+ * claims. He picked this one (2026-09-06), so prices on the site are
+ * pre-tax and tax is added at checkout, which is what the code has always
+ * done.
+ *
+ * 🔴 If that decision is ever reversed, this is not a copy change. "Tax
+ * included" means the sticker price is the final price, so every price in the
+ * catalogue has to be rebased upward or the store absorbs 12% of its own
+ * revenue — and it can only be true for one province, since the rate differs
+ * across Canada. Rebase the prices first, then change this string.
+ *
+ * ⚠️ Keep it out of `PROVINCE_TAX`'s way: this is a promise about WHEN tax is
+ * charged, never about how much. It must not name a rate — the rate depends on
+ * the customer's province, and a figure here would be wrong for ten of them.
+ * `taxCopy.test.ts` fails the build if one appears.
+ */
+export const TAX_NOTE = 'Tax calculated at checkout';
+
 export function taxFor(province?: string) {
   const p = (province || '').trim().toUpperCase();
   return PROVINCE_TAX[p] || PROVINCE_TAX.BC; // default to BC (home province) if unrecognized

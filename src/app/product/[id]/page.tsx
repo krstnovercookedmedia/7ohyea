@@ -22,6 +22,7 @@ import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
 import { SITE } from '@/config/site';
+import { TAX_NOTE } from '@/lib/tax';
 
 const MAX_QTY = 20;
 
@@ -549,6 +550,16 @@ export default function ProductPage() {
                 </span>
                 <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{hasPacks && pack > 1 ? packTierLabel(pack, p.unit) : p.serving}</span>
               </div>
+              {/* 🔴 The tax disclosure, beside the number it qualifies.
+                  The client asked for it "on the banner and other areas near
+                  prices" — the banner carries it too, but that bar is
+                  aria-hidden and scrolling, so this is the one a customer
+                  actually reads, at the moment they are deciding. It names no
+                  rate on purpose: the rate depends on their province, so any
+                  figure here is wrong for most of the country. */}
+              <p style={{ fontSize: 12.5, color: 'var(--ink-4)', marginTop: -8, marginBottom: 14 }}>
+                {TAX_NOTE}
+              </p>
               {/* .buy-row rather than an inline style: the row now holds three
                   controls, and at 390px it only fits if the media query can trim
                   their padding — which an inline style would outrank. */}

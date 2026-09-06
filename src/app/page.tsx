@@ -13,6 +13,7 @@ import type { Product } from '@/lib/products';
 import { SITE } from '@/config/site';
 import { CITIES } from '@/lib/cities';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+import { TAX_NOTE } from '@/lib/tax';
 // From shippingRates, not shipping: this is a client component, and the shipping
 // module carries the whole Shippo/ClickShip stack.
 
@@ -79,6 +80,11 @@ const MARQUEE = [
   'Certificate of analysis available',
   'Calibrated 15 / 30 / 50 mg',
   'Shipped discreetly from BC',
+  // The client asked for a tax line on the banner. It is here AND on the
+  // product page, deliberately: this bar is aria-hidden and moving, so it is
+  // decorative reinforcement rather than the disclosure itself. The line a
+  // customer can actually read while deciding sits beside the price.
+  TAX_NOTE,
   'Card statement reads “Ember Peaks Inc.”',
   'Adults 19+ only',
 ];
