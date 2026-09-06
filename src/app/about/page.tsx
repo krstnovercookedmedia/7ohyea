@@ -8,19 +8,19 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'About Us',
-  description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Lab-tested, transparent, and built for reproducible analytical work.',
+  description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Third-party tested material, transparent, and built for reproducible analytical work.',
 };
 
 const VALUES = [
   { t: 'Calibrated & consistent', d: 'Produced in Canada with strict quality controls for consistency, in calibrated 15 mg, 30 mg, and 50 mg strengths.' },
-  { t: 'Verified before it ships', d: 'Each batch is rigorously tested for purity so your reference material is dependable, batch after batch.' },
+  { t: 'Tested before it is pressed', d: 'The powders we press from are third-party lab-tested for purity and alkaloid content before a tablet is made.' },
   { t: 'Fast Canadian shipping', d: 'Every order ships from beautiful BC. No border fees, no US exchange rates, just fast domestic delivery.' },
   { t: 'Transparent & compliant', d: 'Clear handling guidance and a research-only sale model that stays within Canadian regulations.' },
 ];
 
 const STATS = [
   { n: 'Beautiful BC', l: 'Where every order ships from' },
-  { n: '100%', l: 'Batches lab-tested for purity' },
+  { n: '100%', l: 'Powders third-party tested' },
   { n: 'Research', l: 'Use only, not for consumption' },
 ];
 

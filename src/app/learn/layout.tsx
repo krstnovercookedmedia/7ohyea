@@ -11,12 +11,12 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Handling, Purity & Lab Testing',
   description:
-    "How to store, handle and verify research-grade 7-hydroxymitragynine, what a certificate of analysis shows, and how every batch is independently tested.",
+    "How to store, handle and verify research-grade 7-hydroxymitragynine, what a certificate of analysis shows, and how the powders we press from are independently tested.",
   alternates: { canonical: '/learn' },
   openGraph: {
     title: 'Handling, Purity & Lab Testing — 7OHYEA',
     description:
-      "How to store, handle and verify research-grade 7-hydroxymitragynine, what a certificate of analysis shows, and how every batch is independently tested.",
+      "How to store, handle and verify research-grade 7-hydroxymitragynine, what a certificate of analysis shows, and how the powders we press from are independently tested.",
     url: '/learn',
     type: 'website',
   },

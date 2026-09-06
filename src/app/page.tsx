@@ -1,5 +1,33 @@
 'use client';
 
+/*
+ * 🔴 WHERE THE TESTING ACTUALLY HAPPENS — read before writing any copy about
+ * it, on this page or any other. Corrected 2026-09-06 on the owner's word,
+ * because the site had been saying something stronger than the truth.
+ *
+ *   TRUE:  the 7OH, MGM-15 and mitragynine POWDERS are third-party lab-tested
+ *          before the tablets are pressed. The tablets are made at a local
+ *          facility in British Columbia to 7OHYEA's own formulation and
+ *          specifications, from those powders. Nothing is repackaged from an
+ *          unknown source.
+ *
+ *   FALSE: that the finished TABLETS are tested. They are not tested after
+ *          production — not yet. So nothing may claim "every batch tested
+ *          before it ships", "100% of batches lab-tested", "nothing goes out
+ *          untested", a measured alkaloid content *per tablet*, or a
+ *          certificate whose batch number matches the tablet in the customer's
+ *          hand. All of those were on the site and all of them are gone.
+ *
+ * The distinction is easy to lose because both versions contain the words
+ * "third-party lab-tested" — which is why every sentence about it now names
+ * the POWDER explicitly rather than saying "it" or "every batch". If a
+ * sentence could be read as being about the tablet, rewrite it.
+ *
+ * ⚠️ Some of this copy lives in the DATABASE, not here — `site_content` holds
+ * the chat FAQs and canned replies, and they made the same claim. A code
+ * search will not find them. See the SQL in the commit that made this change.
+ */
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -69,7 +97,7 @@ const HERO_SLIDES_MOBILE = [
 ];
 
 const REASSURANCE = [
-  { k: 'Third-party lab tested', v: 'Independently verified for purity and alkaloid content before it ships' },
+  { k: 'Third-party tested powders', v: 'The powders the tablets are pressed from are independently lab-tested for purity and alkaloid content' },
   { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets, consistent and clearly labelled' },
   { k: 'Discreet, start to finish', v: 'Plain unmarked packaging, and card statements read “Ember Peaks Inc.” — never 7OHYEA' },
   { k: 'Research use only', v: 'Supplied for analytical and laboratory work. Not intended for human consumption' },
@@ -77,7 +105,7 @@ const REASSURANCE = [
 
 // Slim moving trust banner — small, subtle motion that signals an established brand.
 const MARQUEE = [
-  'Third-party lab-tested',
+  'Third-party tested powders',
   'Certificate of analysis available',
   'Calibrated 15 / 30 / 50 / 80 / 100 mg',
   'Shipped discreetly from BC',
@@ -297,7 +325,7 @@ export default function HomePage() {
 
               <div className="hero-stats" style={{ display: 'flex', gap: 26, flexWrap: 'wrap' }}>
                 {[
-                  { n: '100%', l: 'batches lab-tested' },
+                  { n: '100%', l: 'powders third-party tested' },
                   { n: '15–100 mg', l: 'calibrated tablet strengths' },
                   { n: 'BC', l: 'shipped from British Columbia' },
                 ].map(({ n, l }, i) => (
@@ -373,13 +401,14 @@ export default function HomePage() {
       </AnimateIn>
 
       {/* HOW IT'S MADE — sits BELOW the products, deliberately (see above).
-          Deliberately conservative wording. Everything here is a claim the site
-          already makes elsewhere (BC production, fixed calibrated strengths,
-          independent per-batch testing, batch numbers matching the certificate).
-          What it must NOT say, and does not: "GMP", "pharmaceutical grade",
-          "Health Canada approved", or anything therapeutic. Those are either
-          certifications nobody has produced or claims that turn a research-use
-          product into a regulated medical one. */}
+          🔴 REWRITTEN 2026-09-06 to match what actually happens. See the note
+          at the top of this file on WHERE THE TESTING HAPPENS: the powders are
+          third-party tested before they are pressed; the finished tablets are
+          not tested after production. Every sentence here is now about the
+          material and the specification, never about a finished-tablet test.
+          Deliberately conservative for the usual reasons too. What it must NOT
+          say, and does not: "GMP", "pharmaceutical grade", "Health Canada
+          approved", or anything therapeutic. */}
       <section className="wrap" style={{ padding: '64px 32px 8px' }}>
         <AnimateIn>
           <div style={{ marginBottom: 30 }}>
@@ -388,9 +417,9 @@ export default function HomePage() {
               Formulated and pressed in British Columbia.
             </h2>
             <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--ink-2)', maxWidth: 640 }}>
-              Every tablet is made to a fixed formulation at our facility in BC, then checked against
-              it by an independent lab before any of it ships. Nothing is repackaged from an unknown
-              source, and nothing goes out untested.
+              Every tablet is made using our own formulation and specifications, at a local facility
+              in British Columbia, from the same powders we sell. Those powders are third-party
+              lab-tested before anything is pressed. Nothing is repackaged from an unknown source.
             </p>
           </div>
         </AnimateIn>
@@ -400,10 +429,10 @@ export default function HomePage() {
               v: 'The 15, 30 and 50 mg tablets are pressed to set recipes rather than mixed to order, so a repeat purchase matches the last one.' },
             { k: 'Made here, not imported',
               v: 'Production and dispatch both happen in British Columbia. No border crossing, no third-party repackaging in between.' },
-            { k: 'Every batch tested before it ships',
-              v: 'An independent ISO 17025-accredited lab measures alkaloid content, heavy metals and microbials on each batch.' },
-            { k: 'The paperwork matches the tablet',
-              v: 'The batch number on the certificate of analysis is the batch number on what arrives, so the report describes your material.' },
+            { k: 'The powder is tested first',
+              v: 'The 7OH, MGM-15 and mitragynine powders are third-party lab-tested for alkaloid content and purity before they go into a tablet.' },
+            { k: 'You can see the input material',
+              v: 'The powders the tablets are pressed from are sold here too, so the material behind a tablet is not something you have to take on trust.' },
           ].map((r, i) => (
             <div key={i} style={{ padding: '20px 22px 20px 0', borderLeft: i ? '1px solid var(--line-2)' : 'none', paddingLeft: i ? 22 : 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{r.k}</div>

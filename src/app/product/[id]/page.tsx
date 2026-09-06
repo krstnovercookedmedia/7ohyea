@@ -633,9 +633,20 @@ export default function ProductPage() {
             {tab === 'about' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 15, lineHeight: 1.6, color: 'var(--ink-2)' }}>
                 <p><strong style={{ color: 'var(--ink)' }}>Intended use:</strong> {p.use}.</p>
-                <p>Produced and lab-tested in British Columbia, Canada in small, traceable batches. We rotate batches often, so the certificate you see always matches the material you receive.</p>
+                {/* 🔴 Was: "Produced and lab-tested in British Columbia, Canada
+                    in small, traceable batches. We rotate batches often, so the
+                    certificate you see always matches the material you receive."
+                    Both halves were untrue of a tablet — the finished tablets
+                    are not tested, so no certificate describes the one in the
+                    customer's hand. See the note at the top of src/app/page.tsx.
+                    The testing is real; it happens to the powder first. */}
+                <p>Pressed in British Columbia to our own formulation and specifications, at a local
+                facility, from the same powders we sell. Those powders are third-party lab-tested for
+                alkaloid content and purity before anything is pressed. Nothing is repackaged from an
+                unknown source.</p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                  {['Research-grade', 'Lab-tested', 'No fillers', 'Made in Canada'].map(t => (
+                  {/* "Lab-tested" on its own read as a claim about the tablet. */}
+                  {['Research-grade', 'Tested powders', 'No fillers', 'Made in Canada'].map(t => (
                     <span key={t} className="chip static">{t}</span>
                   ))}
                 </div>
@@ -643,16 +654,30 @@ export default function ProductPage() {
             )}
             {tab === 'lab' && (
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · Batch #{p.batch}</span>
+                {/* 🔴 THIS TABLE DESCRIBES THE POWDER, NOT THE TABLET, and the
+                    heading has to say so. It used to read "Certificate of
+                    Analysis · Batch #…" over a row measuring content "/ tablet"
+                    and a "Tablet weight uniformity: Pass" — three separate
+                    assertions that the finished tablet had been through a lab.
+                    It has not been. The lab work is real and happens to the
+                    input powder; presenting it as a per-tablet result is the
+                    part that was false. `Tablet weight uniformity` is deleted
+                    outright rather than reworded — there is no honest version of
+                    it, because nothing weighs the tablets.
+                    See the note at the top of src/app/page.tsx. */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · input powder, lot #{p.batch}</span>
                   <a href={`mailto:${SITE.contactEmail}?subject=COA Request`} className="btn btn-ghost btn-sm" title="Request the full COA PDF by email">Request PDF</a>
                 </div>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 14, lineHeight: 1.55 }}>
+                  These are the lab results for the powder this product is pressed from, tested
+                  before production. The pressed tablets are not separately tested.
+                </p>
                 {[
-                  ['7-hydroxymitragynine', p.mg + ' / tablet'],
-                  ['Purity', p.purity],
+                  ['7-hydroxymitragynine', p.mg + ' per tablet, as formulated'],
+                  ['Purity of the input powder', p.purity],
                   ['Heavy metals', 'Below limit'],
                   ['Salmonella / E. coli', 'Not detected'],
-                  ['Tablet weight uniformity', 'Pass'],
                 ].map(([k, val]) => (
                   <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line-2)', fontSize: 14 }}>
                     <span style={{ color: 'var(--ink-2)' }}>{k}</span>
@@ -662,7 +687,7 @@ export default function ProductPage() {
                     </span>
                   </div>
                 ))}
-                <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 12 }}>Tested by an ISO-17025 accredited independent lab. Full chromatography report in the PDF.</p>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 12 }}>The powder is tested by an ISO-17025 accredited independent lab. Full chromatography report in the PDF.</p>
               </div>
             )}
             {tab === 'dosing' && (

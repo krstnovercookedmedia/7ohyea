@@ -3569,6 +3569,62 @@ overlapping problems, all of them "two things that look like the same decision":
 - Output starts with `CSV_BOM`. Without it Excel on Windows reads UTF-8 as the
   local codepage and mangles `Montréal`.
 
+## 🔴 WHERE THE TESTING ACTUALLY HAPPENS (read before writing any copy)
+Corrected 2026-09-06 on the owner's word. The site had been claiming something
+stronger than the truth, in about fifty places.
+
+**TRUE.** The 7OH, MGM-15 and mitragynine **powders** are third-party lab-tested
+before the tablets are pressed. The tablets are made at a **local facility in
+British Columbia**, to **7OHYEA's own formulation and specifications**, from
+those powders. **Nothing is repackaged from an unknown source.** The powders are
+also sold as products, so the input material is on the shelf next to the tablet.
+
+**FALSE.** That the finished **tablets** are tested. They are not tested after
+production — *not yet*, which is why the copy says nothing either way about
+future testing rather than promising it. So nothing may claim:
+- "every batch tested before it ships" / "each batch is tested"
+- "100% of batches lab-tested"
+- "nothing goes out untested"
+- a **measured** alkaloid content *per tablet*
+- "tablet weight uniformity: pass"
+- a certificate whose **batch number matches the tablet** the customer receives
+- that COAs are **published or posted on the site** — they are not; every product
+  page offers one **by email request**, and that was a second, independent
+  untruth the sweep turned up.
+
+⚠️ **The distinction is easy to lose because both versions share their
+vocabulary** — the true and the false claim both contain "third-party
+lab-tested". That is why every sentence now names the **powder** explicitly
+rather than saying "it", "the product" or "every batch". **If a sentence could be
+read as being about the tablet, rewrite it.**
+
+- **Enforced by `src/lib/testingCopy.test.ts`**, which scans every `.ts/.tsx`
+  under `src/` (comments stripped, per the `cron.test.ts` precedent) for each
+  shape above, and separately asserts the *true* claim is still made on the home
+  page — a store that goes silent about testing has thrown away something real.
+  It found two offenders in `cities.ts` that a by-hand pass had already missed.
+- **It also bans "pharmaceutical grade / standards", GMP and "Health Canada
+  approved".** That was already a standing rule here, and the sweep found
+  "manufactured to pharmaceutical standards" sitting in the Toronto city page —
+  a worse claim than the one being fixed, found only because this pass read
+  every sentence about how the tablets are made.
+- **Files touched:** `page.tsx` (marquee, REASSURANCE, hero stat, How it's
+  made), `product/[id]/page.tsx` (About tab, the whole Lab report tab),
+  `shop/page.tsx`, `about/page.tsx`, `learn/page.tsx` + its layout,
+  `layout.tsx`, `shop/layout.tsx`, `showcase/page.tsx`, `wholesale/page.tsx`,
+  `lib/products.ts` (FAQ + `EDU.alkaloids`), and **`lib/cities.ts`, which held
+  more than half of them** — 36 instances of "lab-tested" as an adjective on a
+  tablet, plus six FAQ answers making specific checkable claims.
+- ⚠️ **`p.purity` defaults to the string `'Lab-tested'`** in `dbToProduct`, and
+  the Lab report tab renders it against "Purity of the input powder". Circular
+  rather than false, but weak — the real figure is per product and editable in
+  `/admin` → Products. Worth filling in; don't "fix" it by inventing a number.
+- 🔴 **Some of this copy is in the DATABASE and no code search will find it.**
+  `site_content` holds `chat_faqs` and `chat_canned`, both editable in `/admin`
+  → Messages, and the free-shipping episode proved they carry stale claims long
+  after the code is clean. The sandbox cannot read the live DB, so this pass
+  could not check them. **Read them and fix any testing claim in /admin.**
+
 ## Page ↔ audience doubt mapping
 Every public page should resolve one of six doubts drawn from the five personas
 (chronic pain, daily users, harm reduction, enthusiasts, first-timers). Owner

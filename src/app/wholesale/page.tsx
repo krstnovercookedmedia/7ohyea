@@ -6,7 +6,7 @@ import { SITE } from '@/config/site';
 
 const PERKS = [
   { t: 'Tiered bulk pricing', d: 'Volume discounts on tablets, scaled to your order size.' },
-  { t: 'Batch documentation', d: 'COA and purity reports for every batch you receive, ready for your records and clients.' },
+  { t: 'Material documentation', d: 'The independent COA and purity report for the powder your order is pressed from, ready for your records and clients.' },
   { t: 'Priority restock', d: 'Standing orders and early access to new strengths and formats before they hit the catalog.' },
   { t: 'Domestic & discreet', d: 'Shipped from British Columbia within Canada, with no border fees, no USD exchange, and plain packaging.' },
 ];

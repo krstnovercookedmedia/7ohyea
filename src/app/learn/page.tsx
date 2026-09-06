@@ -32,7 +32,7 @@ export default function LearnPage() {
                 What 7OH is, and how to handle it safely.
               </h1>
               <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.6, flexShrink: 0 }}>
-                Every batch is third-party tested. This page covers handling, alkaloid profiles, and our COA archive.
+                The powders we press from are third-party tested. This page covers handling, alkaloid profiles, and our COA archive.
               </p>
             </div>
           </AnimateIn>
@@ -235,11 +235,17 @@ export default function LearnPage() {
             <div style={{ marginBottom: 36 }}>
               <span className="eyebrow" style={{ marginBottom: 12 }}>05 · Lab Results</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
-                Every batch, on the record.
+                The input material, on the record.
               </h2>
             </div>
+            {/* 🔴 Was "Every batch, on the record" over "The number on your
+                packaging always matches a report here." Both described a
+                finished-tablet test that does not happen — see the note at the
+                top of src/app/page.tsx. These reports are for the powder each
+                product is pressed from. */}
             <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
-              The number on your packaging always matches a report here.
+              These are the lab reports for the powders our tablets are pressed from, tested before
+              production. The tablets themselves are not separately tested.
             </p>
           </AnimateIn>
           <div className="hide-mobile" style={{ overflowX: 'auto', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>

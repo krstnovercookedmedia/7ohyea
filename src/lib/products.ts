@@ -495,7 +495,7 @@ export const FAQ = [
   },
   {
     q: "What does 'lab tested' mean here?",
-    a: 'Each batch is tested for purity before it ships, so the alkaloid content is verified and consistent, which is essential for accurate, reproducible research results.',
+    a: 'It means the 7OH, MGM-15 and mitragynine powders are tested by an independent lab for alkaloid content and purity before any tablet is pressed. The tablets are then made from that material to our own formulation and specifications, at a local facility in British Columbia. The pressed tablets are not separately tested. Nothing is repackaged from an unknown source.',
   },
   {
     q: 'What strengths and formats do you offer?',
@@ -529,7 +529,7 @@ export const EDU = {
   alkaloids: [
     { name: '7-hydroxymitragynine', pct: 'up to 50 mg', role: 'The primary research compound. Available as calibrated 15, 30, and 50 mg reference tablets.' },
     { name: 'Mitragynine',          pct: '100 mg',      role: 'Offered as a 100 mg reference tablet, plus a full-spectrum tablet alongside 7OH, for comparative work.' },
-    { name: 'Verified before shipping', pct: '100%',   role: 'Every batch is lab-tested for purity so reference material stays consistent batch to batch.' },
+    { name: 'Tested before pressing', pct: '100%',   role: 'The powders are third-party lab-tested for purity and alkaloid content before a tablet is made from them.' },
   ],
   coa: [
     { batch: '50mg-OR', product: '50 mg 7OH Tablet - Orange',        mit: '50 mg', metals: 'Pass', micro: 'Pass' },

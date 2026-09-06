@@ -21,7 +21,7 @@ const SPECS = [
   {
     k: 'Lab-tested',
     l: 'Third-party verified purity',
-    d: 'An independent certificate of analysis on every batch: alkaloid %, heavy-metal limits, microbial screen.',
+    d: 'An independent certificate of analysis on the powder each product is pressed from: alkaloid %, heavy-metal limits, microbial screen.',
   },
   {
     k: 'Traceable',
@@ -31,7 +31,7 @@ const SPECS = [
 ];
 
 const STATS = [
-  { n: 100, suf: '%', l: 'batches lab-tested' },
+  { n: 100, suf: '%', l: 'powders third-party tested' },
   { n: 50, suf: ' mg', l: 'calibrated strength' },
   { n: 48, suf: ' h', l: 'ships from BC' },
 ];

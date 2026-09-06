@@ -12,12 +12,12 @@ export const metadata: Metadata = {
   // powder to a page that has none.
   title: 'Shop 7OH & Mitragynine Tablets',
   description:
-    'Lab-tested 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, plus a full-spectrum blend and 100 mg mitragynine. Independent COA with every batch.',
+    'Research-grade 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, plus a full-spectrum blend and 100 mg mitragynine. Pressed in BC from third-party tested powders.',
   alternates: { canonical: '/shop' },
   openGraph: {
     title: 'Shop 7OH & Mitragynine Tablets — 7OHYEA',
     description:
-      'Lab-tested 7OH tablets in calibrated strengths, plus a full-spectrum blend and mitragynine. Independent COA with every batch.',
+      'Research-grade 7OH tablets in calibrated strengths, plus a full-spectrum blend and mitragynine. Pressed in BC from third-party tested powders.',
     url: '/shop',
     type: 'website',
   },

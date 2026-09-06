@@ -367,14 +367,21 @@ export default function ShopPage() {
             </div>
 
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>How you know it is what the label says</h3>
+              {/* 🔴 Rewritten 2026-09-06. This paragraph made three claims about
+                  the finished tablet — that it was lab-tested, that a certificate
+                  matched its batch number, and that a report stated its measured
+                  alkaloid content per tablet. None is true: the tablets are not
+                  tested after pressing. The lab work is real and happens to the
+                  powder. See the note at the top of src/app/page.tsx. */}
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>How the material is verified</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                Every batch is tested by an independent ISO 17025-accredited lab before it ships, and the
-                certificate of analysis is linked from each product page. The batch number on the
-                certificate matches the batch number on what arrives, so the document you read is the
-                material you receive rather than a sample from some earlier run. The report states the
-                measured alkaloid content per tablet, heavy-metal limits, and a microbial screen. This
-                product is not for human consumption.
+                The 7OH, MGM-15 and mitragynine powders are tested by an independent ISO
+                17025-accredited lab before any tablet is pressed, and the certificate of analysis for
+                that material is linked from each product page. It states the alkaloid content and
+                purity of the powder, heavy-metal limits and a microbial screen. Tablets are then made
+                from it to our own formulation and specifications, at a local facility in British
+                Columbia — the pressed tablets are not separately tested. Nothing is repackaged from an
+                unknown source. This product is not for human consumption.
               </p>
             </div>
 

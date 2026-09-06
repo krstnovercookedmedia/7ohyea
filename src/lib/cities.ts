@@ -20,10 +20,10 @@ export const CITIES: CityContent[] = [
     "name": "Toronto",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in Toronto | Fast Canadian Shipping",
-    "metaDescription": "Order premium 7OH tablets with fast delivery to Toronto. Lab-tested, Canadian-owned. Same-day processing for GTA orders. Shop today.",
+    "metaDescription": "Order premium 7OH tablets with fast delivery to Toronto. Canadian-owned, tested material. Same-day processing for GTA orders. Shop today.",
     "h1": "Buy 7OH Tablets in Toronto",
-    "intro": "Toronto's largest selection of lab-tested 7OH tablets, shipped directly to your door. Whether you're in the downtown core, North York, Scarborough, or Etobicoke, we deliver premium 7-hydroxymitragynine tablets with same-day processing on orders placed before 2 PM PT.",
-    "body": "7OHYea is Canada's trusted source for pure 7OH tablets. Every batch is third-party lab tested for potency and purity, so you know exactly what you're getting. No fillers, no guesswork. We ship from within Canada, which means no customs delays, no seized packages, and no surprise duties. Toronto customers typically receive orders within 1-2 business days via tracked shipping. Our 30mg tablets are precisely dosed for consistency. Whether you're experienced with kratom alkaloids or exploring 7-hydroxymitragynine for the first time, our products deliver reliable results every time. Unlike overseas vendors, we're a Canadian-owned operation with local customer support. Have questions about dosing, shipping, or product selection? We're here to help, and we understand Canadian regulations. We process and ship Monday to Friday from our Canadian facility, with full tracking provided on every order.",
+    "intro": "Toronto's largest selection of 7OH tablets pressed from tested powders, shipped directly to your door. Whether you're in the downtown core, North York, Scarborough, or Etobicoke, we deliver premium 7-hydroxymitragynine tablets with same-day processing on orders placed before 2 PM PT.",
+    "body": "7OHYea is Canada's trusted source for pure 7OH tablets. The powders our tablets are pressed from are third-party lab tested for potency and purity, so you know what the material is. No fillers, no guesswork. We ship from within Canada, which means no customs delays, no seized packages, and no surprise duties. Toronto customers typically receive orders within 1-2 business days via tracked shipping. Our 30mg tablets are precisely dosed for consistency. Whether you're experienced with kratom alkaloids or exploring 7-hydroxymitragynine for the first time, our products deliver reliable results every time. Unlike overseas vendors, we're a Canadian-owned operation with local customer support. Have questions about dosing, shipping, or product selection? We're here to help, and we understand Canadian regulations. We process and ship Monday to Friday from our Canadian facility, with full tracking provided on every order.",
     "faq": [
       {
         "q": "How fast is shipping to Toronto?",
@@ -47,10 +47,10 @@ export const CITIES: CityContent[] = [
     "slug": "vancouver",
     "name": "Vancouver",
     "province": "BC",
-    "metaTitle": "Buy 7OH Tablets in Vancouver | Lab-Tested, Canadian-Owned",
-    "metaDescription": "Premium 7OH tablets shipped fast to Vancouver & the Lower Mainland. Lab-tested purity, no customs. Order from Canada's trusted 7OH source.",
+    "metaTitle": "Buy 7OH Tablets in Vancouver | Tested Material, Canadian-Owned",
+    "metaDescription": "Premium 7OH tablets shipped fast to Vancouver & the Lower Mainland. Tested material, no customs. Order from Canada's trusted 7OH source.",
     "h1": "Buy 7OH Tablets in Vancouver",
-    "intro": "Vancouver's go-to source for premium 7OH tablets. We ship directly across the Lower Mainland, from downtown Vancouver to Burnaby, Richmond, and beyond. No customs, no delays, just pure lab-tested 7-hydroxymitragynine delivered to your door.",
+    "intro": "Vancouver's go-to source for premium 7OH tablets. We ship directly across the Lower Mainland, from downtown Vancouver to Burnaby, Richmond, and beyond. No customs, no delays, just pure 7-hydroxymitragynine, pressed from tested material delivered to your door.",
     "body": "7OHYea serves hundreds of customers across British Columbia, with Vancouver being our largest West Coast market. Our tablets are manufactured and shipped within Canada, eliminating the border headaches that plague international kratom vendors. Every product is third-party tested with certificates of analysis available. Our 30mg tablets are the gold standard for consistent 7OH dosing, whether you're a seasoned user or just making the switch from raw kratom powder. Vancouver orders ship with full tracking and typically arrive within 2-3 business days. We know the BC wellness community values transparency, which is why we publish our lab results and source only pharmaceutical-grade 7-hydroxymitragynine. Shipping is calculated at checkout across all of BC. We ship Monday to Friday, and our Canadian support team is available to answer any questions about products, dosing, or your order status.",
     "faq": [
       {
@@ -76,10 +76,10 @@ export const CITIES: CityContent[] = [
     "name": "Montreal",
     "province": "QC",
     "metaTitle": "Buy 7OH Tablets in Montreal | Livraison Rapide au Canada",
-    "metaDescription": "Order premium 7OH tablets in Montreal. Lab-tested, Canadian-owned, fast domestic shipping. No customs delays. Shop",
+    "metaDescription": "Order premium 7OH tablets in Montreal. Canadian-owned, tested material, fast domestic shipping. No customs delays. Shop",
     "h1": "Buy 7OH Tablets in Montreal",
-    "intro": "Montreal's trusted source for premium 7OH tablets. Fast domestic shipping across Quebec with no customs, no duties, and no delays. Whether you're in the Plateau, NDG, Laval, or the South Shore, we deliver lab-tested 7-hydroxymitragynine right to you.",
-    "body": "7OHYea proudly serves the Montreal market with the same premium, lab-tested tablets trusted by customers across Canada. Our products ship from within the country, so there's zero risk of customs seizure or international shipping complications. Each 30mg tablet is precisely dosed and third-party verified. We publish certificates of analysis because Montreal customers deserve to know exactly what they're putting in their bodies. No fillers, no mystery ingredients. Quebec orders typically arrive within 2-3 business days with full tracking. We ship Monday to Friday anywhere in Quebec. Our website and customer support are available in English. For our francophone customers: all product information and dosing guidelines are clearly presented, and we're happy to help with any questions about your order.",
+    "intro": "Montreal's trusted source for premium 7OH tablets. Fast domestic shipping across Quebec with no customs, no duties, and no delays. Whether you're in the Plateau, NDG, Laval, or the South Shore, we deliver 7-hydroxymitragynine pressed from tested material right to you.",
+    "body": "7OHYea proudly serves the Montreal market with the same premium tablets, pressed from third-party tested powders, trusted by customers across Canada. Our products ship from within the country, so there's zero risk of customs seizure or international shipping complications. Each 30mg tablet is precisely dosed and third-party verified. We publish certificates of analysis because Montreal customers deserve to know exactly what they're putting in their bodies. No fillers, no mystery ingredients. Quebec orders typically arrive within 2-3 business days with full tracking. We ship Monday to Friday anywhere in Quebec. Our website and customer support are available in English. For our francophone customers: all product information and dosing guidelines are clearly presented, and we're happy to help with any questions about your order.",
     "faq": [
       {
         "q": "How fast is shipping to Montreal?",
@@ -95,7 +95,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "What strength are your tablets?",
-        "a": "Each tablet contains exactly 30mg of lab-verified 7-hydroxymitragynine."
+        "a": "Each tablet is formulated to 30mg of 7-hydroxymitragynine, pressed from powder that is third-party tested for alkaloid content before production."
       }
     ]
   },
@@ -104,10 +104,10 @@ export const CITIES: CityContent[] = [
     "name": "Calgary",
     "province": "AB",
     "metaTitle": "Buy 7OH Tablets in Calgary | Fast Alberta Shipping",
-    "metaDescription": "Premium 7OH tablets delivered fast to Calgary. Lab-tested, Canadian-owned, no customs. Alberta's trusted 7-hydroxymitragynine source.",
+    "metaDescription": "Premium 7OH tablets delivered fast to Calgary. Canadian-owned, tested material, no customs. Alberta's trusted 7-hydroxymitragynine source.",
     "h1": "Buy 7OH Tablets in Calgary",
-    "intro": "Calgary's source for premium 7OH tablets. Lab-tested, precisely dosed, and shipped fast from within Canada. Whether you're in the Beltline, Kensington, or anywhere across Calgary, get 7-hydroxymitragynine delivered without the hassle of international orders.",
-    "body": "Albertans know the frustration of ordering supplements from international sources: customs holds, long waits, uncertain quality. 7OHYea eliminates all of that. We're Canadian-owned, ship domestically, and test every batch through independent labs. Our 30mg 7OH tablets deliver consistent, reliable results. Each tablet is precisely dosed so you never have to guess potency like you would with raw kratom powder or unverified imports. Calgary orders ship with full tracking and typically arrive within 2-4 business days. We process orders Monday to Friday, and orders placed before 2 PM PT go out the same day. Join hundreds of Alberta customers who've made the switch to lab-verified 7OH. Shipping is calculated at checkout, and our Canadian support team is always available to help.",
+    "intro": "Calgary's source for premium 7OH tablets. Pressed from tested powders, precisely formulated, and shipped fast from within Canada. Whether you're in the Beltline, Kensington, or anywhere across Calgary, get 7-hydroxymitragynine delivered without the hassle of international orders.",
+    "body": "Albertans know the frustration of ordering supplements from international sources: customs holds, long waits, uncertain quality. 7OHYea eliminates all of that. We're Canadian-owned, ship domestically, and have the powders we press from tested through independent labs. Our 30mg 7OH tablets deliver consistent, reliable results. Each tablet is precisely dosed so you never have to guess potency like you would with raw kratom powder or unverified imports. Calgary orders ship with full tracking and typically arrive within 2-4 business days. We process orders Monday to Friday, and orders placed before 2 PM PT go out the same day. Join hundreds of Alberta customers who've made the switch to 7OH pressed from tested material. Shipping is calculated at checkout, and our Canadian support team is always available to help.",
     "faq": [
       {
         "q": "How long does delivery take to Calgary?",
@@ -132,10 +132,10 @@ export const CITIES: CityContent[] = [
     "name": "Ottawa",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in Ottawa | Canadian Source, Fast Delivery",
-    "metaDescription": "Premium 7OH tablets shipped fast to Ottawa & Gatineau. Lab-tested purity, precise 30mg dosing. Canada's trusted 7-hydroxymitragynine source.",
+    "metaDescription": "Premium 7OH tablets shipped fast to Ottawa & Gatineau. Tested material, precise 30mg formulation. Canada's trusted 7-hydroxymitragynine source.",
     "h1": "Buy 7OH Tablets in Ottawa",
-    "intro": "Premium 7OH tablets for Ottawa and the National Capital Region. Fast tracked shipping to Ottawa, Gatineau, Kanata, Orléans, and Barrhaven. Canadian-owned, lab-tested, and guaranteed pure.",
-    "body": "Living in the capital doesn't mean you need to order from overseas. 7OHYea ships premium 7-hydroxymitragynine tablets from within Canada, so you get fast delivery without customs complications. Our 30mg tablets are the result of rigorous quality control. Independent lab testing on every batch confirms purity and potency. We're not just another vendor making claims without evidence. Ottawa and Gatineau customers typically receive orders within 1-2 business days, making us one of the fastest domestic options for lab-grade 7OH in the NCR. Whether you're in Centretown, the Glebe, or out in Kanata, expect tracked shipping, discrete packaging, and responsive Canadian customer support.",
+    "intro": "Premium 7OH tablets for Ottawa and the National Capital Region. Fast tracked shipping to Ottawa, Gatineau, Kanata, Orléans, and Barrhaven. Canadian-owned, pressed from third-party tested powders.",
+    "body": "Living in the capital doesn't mean you need to order from overseas. 7OHYea ships premium 7-hydroxymitragynine tablets from within Canada, so you get fast delivery without customs complications. Our 30mg tablets are the result of rigorous quality control. Independent lab testing on the powder we press from confirms its purity and potency. We're not just another vendor making claims without evidence. Ottawa and Gatineau customers typically receive orders within 1-2 business days, making us one of the fastest domestic options for lab-grade 7OH in the NCR. Whether you're in Centretown, the Glebe, or out in Kanata, expect tracked shipping, discrete packaging, and responsive Canadian customer support.",
     "faq": [
       {
         "q": "How fast is delivery to Ottawa?",
@@ -147,7 +147,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Are lab results available?",
-        "a": "Yes. Certificates of analysis for every batch are available on our website. Full transparency on potency and purity."
+        "a": "Yes. The powders our tablets are pressed from are third-party tested, and the certificate of analysis for that material is available on request from any product page."
       },
       {
         "q": "Is this the same as kratom?",
@@ -159,11 +159,11 @@ export const CITIES: CityContent[] = [
     "slug": "edmonton",
     "name": "Edmonton",
     "province": "AB",
-    "metaTitle": "Buy 7OH Tablets in Edmonton | Lab-Tested, Ships Fast",
-    "metaDescription": "Order premium 7OH tablets in Edmonton. Pure 7-hydroxymitragynine, lab-verified, domestic shipping. Alberta's trusted source.",
+    "metaTitle": "Buy 7OH Tablets in Edmonton | Tested Material, Ships Fast",
+    "metaDescription": "Order premium 7OH tablets in Edmonton. Pure 7-hydroxymitragynine, pressed from tested material, domestic shipping. Alberta's trusted source.",
     "h1": "Buy 7OH Tablets in Edmonton",
-    "intro": "Edmonton's reliable source for lab-tested 7OH tablets. Shipped from within Canada, no customs hassles. Get premium 7-hydroxymitragynine delivered across Edmonton, St. Albert, Sherwood Park, and Spruce Grove.",
-    "body": "7OHYea has become Edmonton's preferred 7OH supplier because we do things right: independent lab testing, precise dosing, and fast Canadian shipping. No importing from sketchy overseas sources. Our 30mg tablets are manufactured to pharmaceutical standards. Each batch comes with a certificate of analysis verifying potency and confirming zero contaminants. You deserve to know what you're taking. Edmonton customers receive orders within 2-4 business days. All shipments include tracking so you can follow your package from our facility to your front door. We serve the entire Edmonton metro area and greater Alberta. Shipping is calculated at checkout, and we're always available if you have questions about products or need dosing guidance.",
+    "intro": "Edmonton's reliable source for 7OH tablets pressed from tested powders. Shipped from within Canada, no customs hassles. Get premium 7-hydroxymitragynine delivered across Edmonton, St. Albert, Sherwood Park, and Spruce Grove.",
+    "body": "7OHYea has become Edmonton's preferred 7OH supplier because we do things right: independent lab testing, precise dosing, and fast Canadian shipping. No importing from sketchy overseas sources. Our 30mg tablets are pressed to our own formulation and specifications at a facility in British Columbia. The powder they are made from carries a certificate of analysis covering potency and contaminants, available on request. You deserve to know what you're taking. Edmonton customers receive orders within 2-4 business days. All shipments include tracking so you can follow your package from our facility to your front door. We serve the entire Edmonton metro area and greater Alberta. Shipping is calculated at checkout, and we're always available if you have questions about products or need dosing guidance.",
     "faq": [
       {
         "q": "What's the delivery time to Edmonton?",
@@ -187,11 +187,11 @@ export const CITIES: CityContent[] = [
     "slug": "winnipeg",
     "name": "Winnipeg",
     "province": "MB",
-    "metaTitle": "Buy 7OH Tablets in Winnipeg | Canadian-Owned, Lab-Tested",
-    "metaDescription": "Premium 7OH tablets shipped to Winnipeg. Domestic Canadian shipping, lab-tested purity, 30mg precise dosing. Order from .",
+    "metaTitle": "Buy 7OH Tablets in Winnipeg | Canadian-Owned, Tested Material",
+    "metaDescription": "Premium 7OH tablets shipped to Winnipeg. Domestic Canadian shipping, tested material, 30mg precise formulation. Order from .",
     "h1": "Buy 7OH Tablets in Winnipeg",
-    "intro": "Winnipeg's source for pure, lab-tested 7OH tablets. Shipped domestically across Manitoba with full tracking. No international shipping risks, no customs, just premium 7-hydroxymitragynine from a trusted Canadian source.",
-    "body": "Manitoba customers shouldn't have to gamble on international vendors. 7OHYea ships from within Canada, guaranteeing your package arrives safely and on time. No border seizures, no uncertain quality. Our tablets are tested by independent Canadian labs before they reach you. Every 30mg dose is verified for purity and potency. We believe in radical transparency about what's in our products. Winnipeg orders ship with tracked domestic service and typically arrive within 2-3 business days. Located in the center of the country, Manitoba gets reliable delivery times year-round. We serve all of Manitoba: Winnipeg, Brandon, Steinbach, Thompson, and everywhere in between. Shipping is calculated at checkout.",
+    "intro": "Winnipeg's source for pure, 7OH tablets pressed from tested powders. Shipped domestically across Manitoba with full tracking. No international shipping risks, no customs, just premium 7-hydroxymitragynine from a trusted Canadian source.",
+    "body": "Manitoba customers shouldn't have to gamble on international vendors. 7OHYea ships from within Canada, guaranteeing your package arrives safely and on time. No border seizures, no uncertain quality. The powder our tablets are pressed from is tested by independent Canadian labs before production. Every 30mg tablet is formulated from material verified for purity and potency. We believe in radical transparency about what's in our products. Winnipeg orders ship with tracked domestic service and typically arrive within 2-3 business days. Located in the center of the country, Manitoba gets reliable delivery times year-round. We serve all of Manitoba: Winnipeg, Brandon, Steinbach, Thompson, and everywhere in between. Shipping is calculated at checkout.",
     "faq": [
       {
         "q": "How long does shipping take to Winnipeg?",
@@ -216,10 +216,10 @@ export const CITIES: CityContent[] = [
     "name": "Hamilton",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in Hamilton | Next-Day Ontario Shipping",
-    "metaDescription": "7OH tablets delivered fast to Hamilton, ON. Lab-tested, Canadian-owned, precise 30mg dosing. Order today from .",
+    "metaDescription": "7OH tablets delivered fast to Hamilton, ON. Canadian-owned, tested material, precise 30mg dosing. Order today from .",
     "h1": "Buy 7OH Tablets in Hamilton",
-    "intro": "Hamilton's fastest route to premium 7OH tablets. As part of the Greater Hamilton Area, you benefit from lightning-fast Ontario shipping, often arriving next business day. Lab-tested, precisely dosed, Canadian-owned.",
-    "body": "Hamilton sits in the sweet spot for our shipping network. Orders placed before 2 PM PT frequently arrive the next business day. No other 7OH source can match that speed with our quality standards. Every tablet is 30mg of independently verified 7-hydroxymitragynine. We test for purity, potency, and contaminants so you can focus on your experience rather than worrying about product quality. We serve all of Hamilton and the surrounding area: the Mountain, Dundas, Ancaster, Stoney Creek, Burlington. Same fast shipping, same premium product. 7OHYea is building a reputation across Ontario for reliability and transparency. Join the growing Hamilton customer base who trust us for their 7OH supply.",
+    "intro": "Hamilton's fastest route to premium 7OH tablets. As part of the Greater Hamilton Area, you benefit from lightning-fast Ontario shipping, often arriving next business day. Pressed from tested powders, precisely formulated, Canadian-owned.",
+    "body": "Hamilton sits in the sweet spot for our shipping network. Orders placed before 2 PM PT frequently arrive the next business day. No other 7OH source can match that speed with our quality standards. Every tablet is formulated to 30mg of 7-hydroxymitragynine. The powder it is pressed from is independently tested for purity, potency and contaminants so you can focus on your experience rather than worrying about product quality. We serve all of Hamilton and the surrounding area: the Mountain, Dundas, Ancaster, Stoney Creek, Burlington. Same fast shipping, same premium product. 7OHYea is building a reputation across Ontario for reliability and transparency. Join the growing Hamilton customer base who trust us for their 7OH supply.",
     "faq": [
       {
         "q": "How fast is shipping to Hamilton?",
@@ -235,7 +235,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "How do I know your product is legit?",
-        "a": "Every batch has a third-party certificate of analysis posted on our site. We test potency, purity, and heavy metals."
+        "a": "The powders we press from are third-party tested for potency, purity and heavy metals, and the certificate for that material is available on request. The pressed tablets are not separately tested."
       }
     ]
   },
@@ -244,10 +244,10 @@ export const CITIES: CityContent[] = [
     "name": "Mississauga",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in Mississauga | Same-Day Processing",
-    "metaDescription": "Premium 7OH tablets delivered to Mississauga & the GTA. Lab-tested, 30mg precise dosing, Canadian-owned. Fast tracked shipping.",
+    "metaDescription": "Premium 7OH tablets delivered to Mississauga & the GTA. Tested material, 30mg precise formulation, Canadian-owned. Fast tracked shipping.",
     "h1": "Buy 7OH Tablets in Mississauga",
-    "intro": "Mississauga and the GTA's trusted source for premium 7OH tablets. Same-day order processing, fast tracked delivery, and lab-verified purity. Whether you're in Port Credit, Erin Mills, or Streetsville, we deliver.",
-    "body": "As part of the Greater Toronto Area, Mississauga customers enjoy some of our fastest shipping times. Orders placed before 2 PM PT ship the same day, with most Mississauga deliveries arriving next business day. 7OHYea's 30mg tablets are the standard Mississauga customers have come to rely on. Consistent dosing means consistent results, backed by independent lab verification on every single batch we sell. We serve the entire Peel Region: Mississauga, Brampton, Caledon. Same premium product, same fast shipping, same Canadian customer support. Stop wondering about product quality from unknown international vendors. Our certificates of analysis are public, our reviews are real, and our repeat customer rate speaks for itself.",
+    "intro": "Mississauga and the GTA's trusted source for premium 7OH tablets. Same-day order processing, fast tracked delivery, and tested input material. Whether you're in Port Credit, Erin Mills, or Streetsville, we deliver.",
+    "body": "As part of the Greater Toronto Area, Mississauga customers enjoy some of our fastest shipping times. Orders placed before 2 PM PT ship the same day, with most Mississauga deliveries arriving next business day. 7OHYea's 30mg tablets are the standard Mississauga customers have come to rely on. Consistent dosing means consistent results, backed by independent lab verification on every single batch we sell. We serve the entire Peel Region: Mississauga, Brampton, Caledon. Same premium product, same fast shipping, same Canadian customer support. Stop wondering about product quality from unknown international vendors. Our certificate of analysis is available on request, our reviews are real, and our repeat customer rate speaks for itself.",
     "faq": [
       {
         "q": "How fast do you deliver to Mississauga?",
@@ -272,10 +272,10 @@ export const CITIES: CityContent[] = [
     "name": "Halifax",
     "province": "NS",
     "metaTitle": "Buy 7OH Tablets in Halifax | Atlantic Canada's 7OH Source",
-    "metaDescription": "Premium 7OH tablets shipped to Halifax & Atlantic Canada. Lab-tested purity, domestic shipping, no customs. Order from .",
+    "metaDescription": "Premium 7OH tablets shipped to Halifax & Atlantic Canada. Tested material, domestic shipping, no customs. Order from .",
     "h1": "Buy 7OH Tablets in Halifax",
-    "intro": "Halifax and Atlantic Canada's trusted 7OH source. Premium lab-tested tablets shipped domestically with full tracking. No customs risk, no international headaches, just pure 7-hydroxymitragynine delivered to the Maritimes.",
-    "body": "Atlantic Canadians have historically been underserved by supplement vendors. 7OHYea changes that with reliable domestic shipping to Halifax, Dartmouth, and across Nova Scotia. Our 30mg tablets are the same lab-verified product trusted by customers from coast to coast. Independent testing ensures every tablet meets our standards for purity and potency. Halifax orders ship with full tracking and typically arrive within 3-4 business days. We ship Monday to Friday and provide updates at every shipping milestone. Shipping is calculated at checkout, including to all Maritime provinces. We also serve New Brunswick, PEI, and Newfoundland with the same quality and care.",
+    "intro": "Halifax and Atlantic Canada's trusted 7OH source. Premium tablets, pressed from tested powders, shipped domestically with full tracking. No customs risk, no international headaches, just pure 7-hydroxymitragynine delivered to the Maritimes.",
+    "body": "Atlantic Canadians have historically been underserved by supplement vendors. 7OHYea changes that with reliable domestic shipping to Halifax, Dartmouth, and across Nova Scotia. Our 30mg tablets are the same product trusted by customers from coast to coast, pressed from third-party tested powder. Independent testing of that material ensures every tablet meets our standards for purity and potency. Halifax orders ship with full tracking and typically arrive within 3-4 business days. We ship Monday to Friday and provide updates at every shipping milestone. Shipping is calculated at checkout, including to all Maritime provinces. We also serve New Brunswick, PEI, and Newfoundland with the same quality and care.",
     "faq": [
       {
         "q": "How long does shipping take to Halifax?",
@@ -300,10 +300,10 @@ export const CITIES: CityContent[] = [
     "name": "London, ON",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in London, Ontario | Fast Shipping",
-    "metaDescription": "Premium 7OH tablets shipped fast to London, ON. Lab-tested, Canadian-owned. 1-2 day Ontario delivery. Shop",
+    "metaDescription": "Premium 7OH tablets shipped fast to London, ON. Canadian-owned, tested material. 1-2 day Ontario delivery. Shop",
     "h1": "Buy 7OH Tablets in London, Ontario",
-    "intro": "London, Ontario's trusted source for premium 7OH tablets. Fast Ontario shipping, lab-verified purity, and consistent 30mg dosing. Serving London, Woodstock, St. Thomas, and all of Southwestern Ontario.",
-    "body": "Southwestern Ontario doesn't get left behind with 7OHYea. London customers enjoy the same fast Ontario shipping as the GTA, with most orders arriving in 1-2 business days. Our 30mg tablets are third-party lab tested and come with full certificates of analysis. Whether you're a student at Western, a working professional, or anyone looking for reliable 7OH, we deliver quality you can trust. All orders ship tracked, with same-day processing on orders placed before 2 PM PT. Shipping across Ontario is calculated at checkout. We serve the entire London CMA and surrounding communities. Same product that's trusted across Canada, same Canadian customer support, delivered right to your Southwestern Ontario address.",
+    "intro": "London, Ontario's trusted source for premium 7OH tablets. Fast Ontario shipping, tested input material, and consistent 30mg formulation. Serving London, Woodstock, St. Thomas, and all of Southwestern Ontario.",
+    "body": "Southwestern Ontario doesn't get left behind with 7OHYea. London customers enjoy the same fast Ontario shipping as the GTA, with most orders arriving in 1-2 business days. Our 30mg tablets are pressed from third-party lab tested powder, and the certificate of analysis for that material is available on request. Whether you're a student at Western, a working professional, or anyone looking for reliable 7OH, we deliver quality you can trust. All orders ship tracked, with same-day processing on orders placed before 2 PM PT. Shipping across Ontario is calculated at checkout. We serve the entire London CMA and surrounding communities. Same product that's trusted across Canada, same Canadian customer support, delivered right to your Southwestern Ontario address.",
     "faq": [
       {
         "q": "How fast is shipping to London, ON?",
@@ -319,7 +319,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "How is this different from what I'd find at a head shop?",
-        "a": "Our products are independently lab-tested with published COAs. We guarantee potency, purity, and exact dosing, which no head shop product can match."
+        "a": "The material our tablets are pressed from is independently lab-tested, and the certificate is available on request. Tablets are made to our own formulation and specifications at a facility in BC, and nothing is repackaged from an unknown source."
       }
     ]
   },
@@ -328,10 +328,10 @@ export const CITIES: CityContent[] = [
     "name": "Victoria",
     "province": "BC",
     "metaTitle": "Buy 7OH Tablets in Victoria, BC | Island Delivery",
-    "metaDescription": "Premium 7OH tablets shipped to Victoria & Vancouver Island. Lab-tested, Canadian source. No customs, fast domestic delivery.",
+    "metaDescription": "Premium 7OH tablets shipped to Victoria & Vancouver Island. Canadian source, tested material. No customs, fast domestic delivery.",
     "h1": "Buy 7OH Tablets in Victoria",
-    "intro": "Victoria and Vancouver Island's source for premium 7OH tablets. Lab-tested, shipped domestically, delivered to your door. No ferry-related delays with our reliable BC shipping network.",
-    "body": "Island living shouldn't mean limited access to quality products. 7OHYea ships to Victoria and all of Vancouver Island with tracked domestic delivery, typically arriving within 3-4 business days. Victoria has one of BC's most health-conscious communities, and our customers appreciate our commitment to transparency. Every batch is lab-tested, every COA is public, and every tablet delivers exactly 30mg of verified 7-hydroxymitragynine. We serve Victoria, Courtenay, Duncan, and everywhere on the island. Canadian-owned, Canadian-shipped, with support that actually understands your needs. Shipping is calculated at checkout to all BC addresses, including island destinations.",
+    "intro": "Victoria and Vancouver Island's source for premium 7OH tablets. Pressed from tested powders, shipped domestically, delivered to your door. No ferry-related delays with our reliable BC shipping network.",
+    "body": "Island living shouldn't mean limited access to quality products. 7OHYea ships to Victoria and all of Vancouver Island with tracked domestic delivery, typically arriving within 3-4 business days. Victoria has one of BC's most health-conscious communities, and our customers appreciate our commitment to transparency. The powders we press from are third-party lab-tested, the certificate for that material is available on request, and every tablet is formulated to 30mg of 7-hydroxymitragynine. We serve Victoria, Courtenay, Duncan, and everywhere on the island. Canadian-owned, Canadian-shipped, with support that actually understands your needs. Shipping is calculated at checkout to all BC addresses, including island destinations.",
     "faq": [
       {
         "q": "Does shipping to Victoria take longer because of the island?",
@@ -356,10 +356,10 @@ export const CITIES: CityContent[] = [
     "name": "Kitchener-Waterloo",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in Kitchener-Waterloo | Fast Ontario Delivery",
-    "metaDescription": "7OH tablets shipped fast to Kitchener, Waterloo & Cambridge. Lab-tested, precise dosing, Canadian-owned. Shop today.",
+    "metaDescription": "7OH tablets shipped fast to Kitchener, Waterloo & Cambridge. Pressed from tested powders, precise formulation, Canadian-owned. Shop today.",
     "h1": "Buy 7OH Tablets in Kitchener-Waterloo",
-    "intro": "Kitchener-Waterloo's source for premium 7OH tablets. Fast Ontario shipping to KW, Cambridge, Guelph, and the entire tri-cities region. Lab-tested quality, precise dosing, Canadian support.",
-    "body": "The KW region is one of our fastest-growing markets in Ontario, and it's not hard to see why. Fast domestic shipping (1-2 days), lab-tested products, and a Canadian company that actually answers questions. Our 30mg 7OH tablets are manufactured to consistent standards. Every batch gets third-party tested before it ships. Whether you're in Uptown Waterloo, Downtown Kitchener, or out in Cambridge, you're getting the same premium product trusted across Canada. We serve the entire Region of Waterloo and beyond: Kitchener, Waterloo, Cambridge, Guelph, Stratford. All with tracked shipping and rates calculated at checkout. Tech-savvy KW customers appreciate our straightforward approach: no hype, just verified lab results and consistent products.",
+    "intro": "Kitchener-Waterloo's source for premium 7OH tablets. Fast Ontario shipping to KW, Cambridge, Guelph, and the entire tri-cities region. Tested material, precise formulation, Canadian support.",
+    "body": "The KW region is one of our fastest-growing markets in Ontario, and it's not hard to see why. Fast domestic shipping (1-2 days), tablets pressed from third-party tested powders, and a Canadian company that actually answers questions. Our 30mg 7OH tablets are manufactured to consistent standards. The powder they are pressed from is third-party tested before production. Whether you're in Uptown Waterloo, Downtown Kitchener, or out in Cambridge, you're getting the same premium product trusted across Canada. We serve the entire Region of Waterloo and beyond: Kitchener, Waterloo, Cambridge, Guelph, Stratford. All with tracked shipping and rates calculated at checkout. Tech-savvy KW customers appreciate our straightforward approach: no hype, just verified lab results and consistent products.",
     "faq": [
       {
         "q": "How fast do you ship to Kitchener-Waterloo?",
@@ -371,7 +371,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "What's in your tablets?",
-        "a": "Pure 7-hydroxymitragynine at 30mg per tablet. No fillers, binders only as needed for tablet integrity. Full COA available."
+        "a": "7-hydroxymitragynine formulated at 30mg per tablet. No fillers, binders only as needed for tablet integrity. The COA for the input powder is available on request."
       },
       {
         "q": "How do I dose as a beginner?",
@@ -384,10 +384,10 @@ export const CITIES: CityContent[] = [
     "name": "Quebec City",
     "province": "QC",
     "metaTitle": "Buy 7OH Tablets in Quebec City | Livraison Rapide",
-    "metaDescription": "Premium 7OH tablets shipped to Quebec City. Lab-tested, Canadian-owned, fast domestic delivery. No customs. Shop",
+    "metaDescription": "Premium 7OH tablets shipped to Quebec City. Canadian-owned, tested material, fast domestic delivery. No customs. Shop",
     "h1": "Buy 7OH Tablets in Quebec City",
-    "intro": "Quebec City's source for premium 7OH tablets. Lab-tested, shipped from within Canada, with tracked delivery to the capital region. Serving Sainte-Foy, Lévis, Beauport, and all of the Capitale-Nationale.",
-    "body": "7OHYea serves the Quebec City market with the same premium quality trusted across the country. Our tablets ship domestically, no customs, no delays, and arrive with full tracking. Every 30mg tablet is verified by independent laboratories. We maintain the highest standards for purity and potency because our customers deserve certainty about what they're buying. Quebec City orders typically arrive within 2-3 business days. We ship Monday to Friday with same-day processing on orders placed before 2 PM PT. As a Canadian company, we understand the Quebec market. Reliable products, honest communication, and consistent quality. Shipping is calculated at checkout to all Quebec addresses.",
+    "intro": "Quebec City's source for premium 7OH tablets. Pressed from tested powders, shipped from within Canada, with tracked delivery to the capital region. Serving Sainte-Foy, Lévis, Beauport, and all of the Capitale-Nationale.",
+    "body": "7OHYea serves the Quebec City market with the same premium quality trusted across the country. Our tablets ship domestically, no customs, no delays, and arrive with full tracking. Every 30mg tablet is pressed from powder verified by independent laboratories. We maintain the highest standards for purity and potency because our customers deserve certainty about what they're buying. Quebec City orders typically arrive within 2-3 business days. We ship Monday to Friday with same-day processing on orders placed before 2 PM PT. As a Canadian company, we understand the Quebec market. Reliable products, honest communication, and consistent quality. Shipping is calculated at checkout to all Quebec addresses.",
     "faq": [
       {
         "q": "How fast is shipping to Quebec City?",
@@ -403,7 +403,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "What makes 7OHYea different from other vendors?",
-        "a": "Third-party lab testing on every batch, Canadian-owned operations, domestic shipping, and published certificates of analysis. We're transparent about everything."
+        "a": "Third-party lab testing on the powders we press from, Canadian-owned operations, domestic shipping, and the certificate of analysis for that material available on request."
       }
     ]
   },
@@ -412,10 +412,10 @@ export const CITIES: CityContent[] = [
     "name": "Surrey",
     "province": "BC",
     "metaTitle": "Buy 7OH Tablets in Surrey, BC | Fast Lower Mainland Delivery",
-    "metaDescription": "Premium 7OH tablets shipped to Surrey & the Fraser Valley. Lab-tested, Canadian-owned, no customs. Order from today.",
+    "metaDescription": "Premium 7OH tablets shipped to Surrey & the Fraser Valley. Canadian-owned, tested material, no customs. Order from today.",
     "h1": "Buy 7OH Tablets in Surrey",
-    "intro": "Surrey and the Fraser Valley's source for premium 7OH tablets. Lab-tested, domestically shipped, and trusted by hundreds of BC customers. Serving Surrey, Langley, Abbotsford, and the entire Lower Mainland.",
-    "body": "As BC's second-largest city, Surrey deserves a reliable local-shipping 7OH supplier. 7OHYea delivers lab-tested 7-hydroxymitragynine tablets without the risks of cross-border ordering. Our 30mg tablets are precisely dosed and independently verified. Each batch comes with a certificate of analysis you can review before you buy. No mystery products, no unverified claims. Surrey and Lower Mainland orders typically arrive within 2-3 business days via tracked shipping. We process orders Monday to Friday, with same-day dispatch on orders before 2 PM PT. We serve the entire Fraser Valley corridor: Surrey, Langley, Abbotsford, Chilliwack, Mission. Shipping on BC orders is calculated at checkout.",
+    "intro": "Surrey and the Fraser Valley's source for premium 7OH tablets. Pressed from tested powders, domestically shipped, and trusted by hundreds of BC customers. Serving Surrey, Langley, Abbotsford, and the entire Lower Mainland.",
+    "body": "As BC's second-largest city, Surrey deserves a reliable local-shipping 7OH supplier. 7OHYea delivers 7-hydroxymitragynine tablets pressed from tested material without the risks of cross-border ordering. Our 30mg tablets are precisely formulated from independently tested powder. The certificate of analysis for that material is available on request before you buy. No mystery products, nothing repackaged from an unknown source. Surrey and Lower Mainland orders typically arrive within 2-3 business days via tracked shipping. We process orders Monday to Friday, with same-day dispatch on orders before 2 PM PT. We serve the entire Fraser Valley corridor: Surrey, Langley, Abbotsford, Chilliwack, Mission. Shipping on BC orders is calculated at checkout.",
     "faq": [
       {
         "q": "How fast is delivery to Surrey?",
@@ -431,7 +431,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Do you offer bulk orders for the Fraser Valley?",
-        "a": "Yes, contact us for bulk pricing on larger orders. Same lab-tested quality at volume pricing."
+        "a": "Yes, contact us for bulk pricing on larger orders. Same material and the same specifications, at volume pricing."
       }
     ]
   }
