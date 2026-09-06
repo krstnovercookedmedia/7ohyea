@@ -3619,11 +3619,24 @@ read as being about the tablet, rewrite it.**
   the Lab report tab renders it against "Purity of the input powder". Circular
   rather than false, but weak — the real figure is per product and editable in
   `/admin` → Products. Worth filling in; don't "fix" it by inventing a number.
-- 🔴 **Some of this copy is in the DATABASE and no code search will find it.**
-  `site_content` holds `chat_faqs` and `chat_canned`, both editable in `/admin`
-  → Messages, and the free-shipping episode proved they carry stale claims long
-  after the code is clean. The sandbox cannot read the live DB, so this pass
-  could not check them. **Read them and fix any testing claim in /admin.**
+- ✅ **The chat rows were checked and are CLEAN of testing claims** (owner read
+  them out of `site_content` 2026-09-06). `chat_faqs` and `chat_canned` say
+  nothing about lab testing at all, so the sweep above is complete.
+  🔴 **They did carry a different retired claim, though — "Standard 2–4 business
+  days, Express 1–2".** That service menu has never existed; there is one rate
+  and nothing to choose. The code stopped saying it when `/shipping` and
+  `cities.ts` were corrected, and these two rows went on offering the choice
+  because **no code search reaches the database**. That is the SECOND time these
+  exact two rows have been the last place a retired claim survives — the first
+  was free shipping over $300. Fixed by
+  **`2026_09_chat_shipping_copy.sql`**, whose values are generated from
+  `chatDefaults.ts` so the stored copy and the code fallback are the same text,
+  and which refuses to commit unless both rows still parse as arrays of the
+  right length (a malformed value there does not look broken — it silently
+  empties the widget).
+  🔑 **The standing lesson: `site_content` is part of the search.** When any
+  claim is retired from the site, read `chat_faqs` and `chat_canned` in the same
+  pass. Two for two so far.
 
 ## Page ↔ audience doubt mapping
 Every public page should resolve one of six doubts drawn from the five personas
