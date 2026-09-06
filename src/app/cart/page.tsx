@@ -61,6 +61,8 @@ interface SavedAddress {
   label: string;
   name: string;
   street: string;
+  /** Optional; older saved addresses predate the field and simply have none. */
+  unit?: string;
   city: string;
   province: string;
   postal: string;
@@ -74,6 +76,16 @@ interface OrderForm {
   email: string;
   phone: string;
   address: string;
+  /**
+   * Apartment, unit, suite or buzzer. Optional, and NOT validated — a plain
+   * house has none, so requiring it would block most orders, and there is no
+   * format to check against ("Apt 4", "#12", "Unit B — buzz 204" are all real).
+   *
+   * It travels to the carrier as the address's second line, which is the field
+   * couriers actually read. Without it a parcel for a fourth-floor apartment
+   * reaches the building and stops.
+   */
+  unit: string;
   city: string;
   province: string;
   postal: string;
@@ -246,7 +258,7 @@ export default function CartPage() {
   const [ratesUnavailable, setRatesUnavailable] = useState(false);
 
   const [form, setForm] = useState<OrderForm>({
-    name: '', email: '', phone: '', address: '', city: '', province: 'BC', postal: '',
+    name: '', email: '', phone: '', address: '', unit: '', city: '', province: 'BC', postal: '',
     paymentMethod: 'card',
   });
 
@@ -409,7 +421,7 @@ export default function CartPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             items,
-            address: { street: form.address, city: form.city, province: form.province, postal, country: 'CA' },
+            address: { street: form.address, unit: form.unit, city: form.city, province: form.province, postal, country: 'CA' },
           }),
         });
         const d = await res.json();
@@ -444,9 +456,10 @@ export default function CartPage() {
       province: addr.province || 'BC',
       postal: addr.postal,
       // Only overwrite from the saved address when it actually has one — older
-      // saved addresses predate this field, and blanking a number the customer
-      // just typed would be worse than leaving it.
+      // saved addresses predate these fields, and blanking something the
+      // customer just typed would be worse than leaving it.
       ...(addr.phone ? { phone: addr.phone } : {}),
+      ...(addr.unit ? { unit: addr.unit } : {}),
     }));
     setErrors({});
   };
@@ -569,7 +582,7 @@ export default function CartPage() {
         body: JSON.stringify({
           name: form.name,
           email: form.email,
-          address: { street: form.address, city: form.city, province: form.province, postal: form.postal, phone: normalizePhone(form.phone) },
+          address: { street: form.address, unit: form.unit, city: form.city, province: form.province, postal: form.postal, phone: normalizePhone(form.phone) },
           items,
           subtotal,
           shipping,
@@ -941,6 +954,16 @@ export default function CartPage() {
                       placeholder="(250) 555-0134" type="tel" error={errors.phone}
                       hint="For the courier, in case there's a problem delivering." />
                     <FormField label="Street address" name="street-address" autoComplete="street-address" required value={form.address} onChange={v => setF('address', v)} placeholder="123 Main Street" error={errors.address} />
+                    {/* 🔴 Apartment / unit (owner, 2026-09-06). Optional and
+                        unvalidated: a house has none, so requiring it would
+                        block most orders, and there is no format to check —
+                        "Apt 4", "#12" and "Unit B, buzz 204" are all real
+                        answers. It carries to the carrier as address line 2,
+                        which is the line couriers read; without it a parcel for
+                        a fourth-floor apartment reaches the building and stops.
+                        `autoComplete="address-line2"` so a browser fills it
+                        from a saved address rather than making them type it. */}
+                    <FormField label="Apartment or unit number" name="address-line2" autoComplete="address-line2" value={form.unit} onChange={v => setF('unit', v)} placeholder="Apt 4 (optional)" />
                     <div className="grid-3col-cart">
                       <FormField label="City" name="city" autoComplete="address-level2" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />
                       <div>

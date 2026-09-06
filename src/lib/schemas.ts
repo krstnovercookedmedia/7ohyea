@@ -29,6 +29,10 @@ export const orderLine = z.object({
 
 export const address = z.object({
   street: shortText(160).optional(),
+  // Apartment / unit / suite. Optional everywhere — a house has none — and
+  // unvalidated beyond a length cap, because there is no format: "Apt 4",
+  // "#12" and "Unit B, buzz 204" are all real answers a customer types.
+  unit: shortText(80).optional(),
   city: shortText(80).optional(),
   province: shortText(10).optional(),
   postal: shortText(12).optional(),
@@ -124,6 +128,7 @@ export const shippingRatesSchema = z.object({
     province: shortText(10).optional(),
     city: shortText(80).optional(),
     street: shortText(160).optional(),
+    unit: shortText(80).optional(),
     country: shortText(4).optional(),
   }).passthrough().optional(),
   items: z.array(orderLine).max(50).optional(),

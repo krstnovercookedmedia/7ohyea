@@ -54,7 +54,7 @@ interface Order {
   items: Array<{ id: string; qty: number; pack?: number }>;
   // /api/orders selects '*', so these arrive too — they were simply undeclared
   // until the CSV export needed them.
-  address?: { street?: string; city?: string; province?: string; postal?: string; country?: string; phone?: string } | null;
+  address?: { street?: string; unit?: string; city?: string; province?: string; postal?: string; country?: string; phone?: string } | null;
   subtotal?: number; shipping?: number; tax?: number;
   discount_code?: string | null; discount_amount?: number;
   points_redeemed?: number | null; points_discount?: number | null;
@@ -1649,6 +1649,11 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
   const addressLines = [
     o.name,
     a.street,
+    // Its own line, not appended to the street. This block is copied straight
+    // into a carrier form, and every one of them has a separate line 2 —
+    // pasting "123 Main Street Apt 4" into line 1 is how an address gets
+    // rejected or silently truncated.
+    a.unit,
     [a.city, a.province].filter(Boolean).join(', '),
     a.postal,
     a.country || 'Canada',

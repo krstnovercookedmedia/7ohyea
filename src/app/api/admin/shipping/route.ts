@@ -12,7 +12,7 @@ export const maxDuration = 60;
 
 interface OrderRow {
   id: string; name?: string; email?: string; order_number?: string;
-  address?: { street?: string; city?: string; province?: string; postal?: string; phone?: string };
+  address?: { street?: string; unit?: string; city?: string; province?: string; postal?: string; phone?: string };
   items?: { qty?: number }[];
 }
 
@@ -36,6 +36,13 @@ function toAddress(o: OrderRow): ShipAddress {
   return {
     name: o.name || 'Customer',
     street1: a.street || '',
+    // 🔴 The apartment/unit line, and this is the function that has dropped a
+    // field before: it rebuilt the delivery address without the PHONE, every
+    // ClickShip booking failed with "bad or missing data", and the quote had
+    // succeeded so nothing pointed at it. A missing unit fails more quietly
+    // still — the label prints, the courier reaches the building, and the
+    // parcel stops in the lobby.
+    street2: a.unit || '',
     city: a.city || '',
     province: a.province || '',
     postal: a.postal || '',

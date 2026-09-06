@@ -17,7 +17,7 @@ interface Order {
   order_number: string;
   email: string;
   name: string;
-  address?: { street?: string; city?: string; province?: string; postal?: string };
+  address?: { street?: string; unit?: string; city?: string; province?: string; postal?: string };
   items: { id: string; qty: number }[];
   subtotal?: number;
   shipping?: number;
@@ -124,7 +124,7 @@ export default function OrderDetailPage() {
 
   const addr = order.address;
   const addressLine = addr
-    ? [addr.street, addr.city, addr.province, addr.postal].filter(Boolean).join(', ')
+    ? [addr.street, addr.unit, addr.city, addr.province, addr.postal].filter(Boolean).join(', ')
     : null;
 
   const subtotal = order.subtotal ?? order.total;
@@ -286,6 +286,7 @@ export default function OrderDetailPage() {
             <p style={{ fontSize: 11, fontWeight: 700, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 10 }}>Ship to</p>
             <p style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)', marginBottom: 4 }}>{order.name}</p>
             {addr?.street && <p style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>{addr.street}</p>}
+            {addr?.unit && <p style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>{addr.unit}</p>}
             {(addr?.city || addr?.province || addr?.postal) && (
               <p style={{ fontSize: 13.5, color: 'var(--ink-3)' }}>
                 {[addr.city, addr.province, addr.postal].filter(Boolean).join(', ')}

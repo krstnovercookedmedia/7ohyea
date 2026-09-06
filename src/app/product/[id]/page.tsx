@@ -78,7 +78,16 @@ export default function ProductPage() {
   // with no tier button — packPrice() falls through to qty x price and quotes a
   // figure nothing on screen matches. Lazy initialiser so it is computed once.
   const [pack, setPack] = useState(() => smallestPackFor(p));
-  const [tab, setTab] = useState('about');
+  // 🔴 Reviews open first (owner, 2026-09-06). What other customers said is the
+  // question a shopper actually arrives with; "About" restates the product name
+  // and the intended-use line, both of which are already further up the page.
+  //
+  // ⚠️ It is a plain default, not a conditional one. Choosing the tab based on
+  // whether a product has reviews would open a different panel per product, and
+  // the panel that opened would then change under a returning customer the day
+  // a first review landed. A product with none shows the empty state, which
+  // says "Be the first to review" and is a better invitation than a paragraph.
+  const [tab, setTab] = useState('reviews');
   const [added, setAdded] = useState(false);
   // Which image URLs failed to load, keyed by src rather than a single boolean.
   // As one flag it was sticky across the whole gallery: one bad image turned it
@@ -280,10 +289,10 @@ export default function ProductPage() {
   const displayRating = reviewCount > 0 ? (reviewsData?.avg ?? 0) : 0;
 
   const tabs = [
+    { id: 'reviews', label: `Reviews${reviewCount ? ` (${reviewCount})` : ''}` },
     { id: 'about', label: 'About' },
     { id: 'lab', label: 'Lab report' },
     { id: 'dosing', label: 'Handling' },
-    { id: 'reviews', label: `Reviews${reviewCount ? ` (${reviewCount})` : ''}` },
   ];
 
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
@@ -349,22 +358,19 @@ export default function ProductPage() {
                     onError={() => setFailedImages(f => (activeSrc && !f.includes(activeSrc) ? [...f, activeSrc] : f))}
                     priority
                   />
-                  {/* Says the tap does something. Without it the affordance is a
-                      cursor change, which a touchscreen never shows. */}
-                  <span aria-hidden="true" style={{
-                    position: 'absolute', right: 10, bottom: 10,
-                    display: 'inline-flex', alignItems: 'center', gap: 5,
-                    padding: '5px 9px', borderRadius: 'var(--r-pill)',
-                    background: 'rgba(0,0,0,.55)', color: '#fff',
-                    fontSize: 11.5, fontWeight: 600, letterSpacing: '.01em',
-                    backdropFilter: 'blur(2px)', pointerEvents: 'none',
-                  }}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.2-3.2M11 8v6M8 11h6" />
-                    </svg>
-                    Full size
-                  </span>
+                  {/* 🔴 The "Full size" pill that sat here is REMOVED (owner,
+                      2026-09-06: "no need to have a full size button on any of
+                      the images"). It was a black badge over the bottom-right
+                      corner of the product photo — the first thing on the page
+                      after the picture itself, and covering part of it.
+
+                      ⚠️ The TAP still opens the viewer, and the button, its
+                      `aria-label` and `cursor: zoom-in` are all still here. Only
+                      the visible badge is gone. Tapping a product photo to
+                      enlarge it is what everyone expects, so the affordance did
+                      not need announcing — and the certificates in the gallery
+                      are unreadable at tile size, so the viewer is the only way
+                      to read them. Don't remove the button with the badge. */}
                 </button>
               ) : (
                 <div className={`ph ${p.tone}`} style={{ width: '100%', height: '100%' }}>

@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
       return { ...item, name: product?.name || item.id, price: product?.price };
     });
     const itemsTable = orderItemsHtml(enrichedItems);
-    const addressLine = [body.address?.street, body.address?.city, body.address?.province, body.address?.postal].filter(Boolean).join(', ');
+    const addressLine = [body.address?.street, body.address?.unit, body.address?.city, body.address?.province, body.address?.postal].filter(Boolean).join(', ');
 
     if (paymentMethod === 'etransfer') {
       const confirm = await renderEmail('order_confirmation', {

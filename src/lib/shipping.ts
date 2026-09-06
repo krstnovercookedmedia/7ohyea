@@ -1969,7 +1969,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 export async function validateShipping(
   claimedAmount: number,
   claimedLabel: string | undefined,
-  address: { street?: string; city?: string; province?: string; postal?: string; phone?: string },
+  address: { street?: string; unit?: string; city?: string; province?: string; postal?: string; phone?: string },
   itemCount: number,
 ): Promise<{ amount: number; label?: string }> {
   const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
@@ -1990,6 +1990,13 @@ export async function validateShipping(
     to: {
       name: 'Customer',
       street1: String(address.street || '').slice(0, 100),
+      // 🔴 The apartment/unit line. Both providers already carry `street2` —
+      // Shippo as `street2`, ClickShip as `address_line_2` — so the only thing
+      // ever missing was somebody collecting it. It must be on the QUOTE as
+      // well as the booking: this integration has produced five rate-vs-book
+      // asymmetries, and the fix for all of them was sending the same shipment
+      // shape to both endpoints.
+      street2: String(address.unit || '').slice(0, 80),
       city: String(address.city || '').slice(0, 60),
       province: province.slice(0, 10),
       postal: postal.slice(0, 12),
