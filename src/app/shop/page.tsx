@@ -145,82 +145,95 @@ export default function ShopPage() {
           />
         </div>
 
-        {/* Category filters */}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
-          {catsPresent.map(c => (
-            <button
-              key={c.id}
-              className={'chip' + (cat === c.id ? ' active' : '')}
-              onClick={() => setCat(c.id)}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
+        {/* 🔴 DROPDOWNS, not chip rows (owner's instruction via the client,
+            2026-09-06: "can we use dropdown instead? so that it won't take a lot
+            of space"). On a 390px phone the chips ran to FIVE wrapped rows —
+            six categories, seven strengths — and pushed the first product most
+            of a screen further down, on the page whose whole job is showing
+            products. Two <select>s and the sort control fit on one or two.
 
-        {/* Strength + sort row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 26 }}>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {/* Only rendered when there is a choice to make. One strength chip
-                beside "All strengths" selects the same products twice, which is
-                noise — the same reasoning as blogCats.ts hiding a category every
-                post shares. */}
-            {strengthsPresent.length > 1 && (
-              <button
-                className={'chip' + (activeStrength === 'all' ? ' active' : '')}
-                onClick={() => setStrength('all')}
-              >
-                All strengths
-              </button>
-            )}
-            {strengthsPresent.length > 1 && strengthsPresent.map(id => (
-              <button
-                key={id}
-                className={'chip' + (activeStrength === id ? ' active' : '')}
-                onClick={() => setStrength(id)}
-              >
-                <span className={'dot ' + STRENGTHS[id].dot} style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
-                {STRENGTHS[id].label}
-              </button>
-            ))}
-            {/* Saved items. A chip alongside the others rather than a separate
-                mode, because it is another way to narrow the same grid — and it
-                stacks, so "liked 30 mg" works.
-                Rendered only once there is something to show: an always-visible
-                "Liked (0)" on a first visit advertises a feature the visitor
-                cannot use yet and pushes the sort control onto a second line on
-                a phone for nothing. It appears the moment they save one. */}
-            {(favCount > 0 || likedOnly) && (
-              <button
-                className={'chip' + (likedOnly ? ' active' : '')}
-                onClick={() => setLikedOnly(v => !v)}
-                aria-pressed={likedOnly}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill={likedOnly ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ marginRight: 2 }}>
-                  <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>
-                </svg>
-                Liked{favCount > 0 ? ` (${favCount})` : ''}
-              </button>
-            )}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
-              {list.length} {list.length === 1 ? 'product' : 'products'}
-            </span>
+            Native <select> rather than a custom menu, deliberately: on a phone
+            it opens the OS picker, which is a better control than anything
+            rebuilt here, and it is keyboard- and screen-reader-correct for
+            free. The chips were prettier at three options and became a wall at
+            thirteen.
+
+            The lists are still derived from the catalogue — see above — so a
+            new category still appears on its own, and a strength still only
+            appears if the chosen category has products at it. */}
+        <div className="shop-filter-row">
+          <label className="shop-filter">
+            <span className="shop-filter-label">Product</span>
             <select
+              className="shop-select"
+              value={cat}
+              onChange={e => setCat(e.target.value)}
+            >
+              {catsPresent.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                  {c.id !== 'all' ? ` (${products.filter(p => p.cat === c.id).length})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {/* Hidden when the chosen category has one strength or none: a control
+              whose only options select the same products twice is noise. */}
+          {strengthsPresent.length > 1 && (
+            <label className="shop-filter">
+              <span className="shop-filter-label">Strength</span>
+              <select
+                className="shop-select"
+                value={activeStrength}
+                onChange={e => setStrength(e.target.value)}
+              >
+                <option value="all">All strengths</option>
+                {strengthsPresent.map(id => (
+                  <option key={id} value={id}>
+                    {STRENGTHS[id].label} ({inCat.filter(p => p.strength === id).length})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label className="shop-filter">
+            <span className="shop-filter-label">Sort</span>
+            <select
+              className="shop-select"
               value={sort}
               onChange={e => setSort(e.target.value)}
-              style={{
-                fontFamily: 'var(--sans)', fontSize: 14, padding: '9px 14px', borderRadius: 99,
-                border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--ink)', cursor: 'pointer',
-              }}
             >
               <option value="featured">Featured</option>
               <option value="low">Price: low → high</option>
               <option value="high">Price: high → low</option>
               <option value="rated">Top rated</option>
             </select>
-          </div>
+          </label>
+        </div>
+
+        <div className="shop-filter-meta">
+          <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
+            {list.length} {list.length === 1 ? 'product' : 'products'}
+          </span>
+          {/* Saved items stays a toggle rather than joining a dropdown: it
+              stacks with the other two ("liked 30 mg"), which an option in a
+              single-choice menu cannot express. Rendered only once there is
+              something to show — an always-visible "Liked (0)" on a first visit
+              advertises a feature the visitor cannot use yet. */}
+          {(favCount > 0 || likedOnly) && (
+            <button
+              className={'chip' + (likedOnly ? ' active' : '')}
+              onClick={() => setLikedOnly(v => !v)}
+              aria-pressed={likedOnly}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill={likedOnly ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ marginRight: 2 }}>
+                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>
+              </svg>
+              Liked{favCount > 0 ? ` (${favCount})` : ''}
+            </button>
+          )}
         </div>
 
         {/*
