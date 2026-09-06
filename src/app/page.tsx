@@ -170,13 +170,11 @@ export default function HomePage() {
   // kind that gets flattened at a call site.
   const featured = featuredProducts(catalog);
   const [headline, setHeadline] = useState('7OH tablets for\nclinical research.');
-  const [subtext, setSubtext] = useState('Research-grade, lab-tested 7-hydroxymitragynine in calibrated strengths for controlled studies and analytical work. Not intended for human consumption. Fast, domestic shipping from British Columbia.');
   const [testimonials, setTestimonials] = useState<{ q: string; name: string; role: string }[]>([]);
 
   useEffect(() => {
     fetch('/api/content').then(r => r.json()).then(d => {
       if (d.content?.home_headline) setHeadline(d.content.home_headline);
-      if (d.content?.home_subtext) setSubtext(d.content.home_subtext);
     }).catch(() => {});
   }, []);
 
@@ -245,16 +243,31 @@ export default function HomePage() {
                   )}
                 </h1>
               </AnimateIn>
-              {/* Kept, not deleted, and deliberately quiet. This paragraph is the
-                  research-use framing the whole storefront depends on — it is why
-                  /legality and the age gate are defensible — so removing it to
-                  save 40px would trade a legal position for a scroll. Shrunk to
-                  the weight of a disclaimer instead, which is what it is. */}
-              <AnimateIn delay={2}>
-                <p className="hero-subtext" style={{ lineHeight: 1.5, color: 'var(--platinum-2)', maxWidth: 460, marginBottom: 18 }}>
-                  {subtext}
-                </p>
-              </AnimateIn>
+              {/* 🔴 THE HERO PARAGRAPH IS DELETED (owner, 2026-09-06: "delete
+                  the text 'consistent alkaloid content......etc'").
+                  
+                  🔑 Why it could not be found by grepping `src` the first time
+                  he asked: it was never in the code. This element rendered
+                  `home_subtext` from the `site_content` table, so the sentence
+                  on screen was the agency's, and the string in the source was
+                  only the fallback for a database that could not answer. Same
+                  lesson as the free-shipping claim that survived a whole code
+                  sweep inside a chat FAQ row: when copy is being retired, the
+                  table is part of the search.
+                  
+                  Deleting the ELEMENT rather than editing the row is what makes
+                  this stick — there is now nowhere for any value of
+                  `home_subtext` to appear, so it cannot come back through a
+                  SQL edit nobody remembers making.
+                  
+                  ⚠️ An earlier note here argued this paragraph had to stay
+                  because it carried the research-use framing. That was right
+                  about the framing and wrong about this element being the only
+                  place it lives. It is still on the page, in REASSURANCE below
+                  the products: "Research use only — supplied for analytical and
+                  laboratory work. Not intended for human consumption." The age
+                  gate, /legality, /shop's H1 and every product page carry it
+                  too. Check that before deleting any of THOSE. */}
               {/* One loud button, one quiet one. They were both `btn-lg` and read
                   as an even choice between buying and reading — on a storefront
                   where the whole complaint is time-to-product, the catalogue link
