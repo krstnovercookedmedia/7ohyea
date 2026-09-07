@@ -9,7 +9,7 @@ import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourceFor } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -228,8 +228,16 @@ export default function ProductPage() {
   // The powder whose certificate covers this product, resolved against the LIVE
   // catalogue rather than the static one — a powder switched off in /admin must
   // not be linked to, or the button lands on "This product isn't available".
-  const coaSourceId = coaSourceFor(p.id);
-  const coaSource = coaSourceId ? products.find(x => x.id === coaSourceId) : undefined;
+  // ⚠️ A LIST, not one. A full-spectrum tablet carries two materials and so two
+  // certificates; showing one would cover half of what is in it.
+  //
+  // Resolved against the LIVE catalogue rather than the static one — a powder
+  // switched off in /admin must not be linked to, or the link lands on "This
+  // product isn't available". A source that resolves to nothing is dropped
+  // rather than rendered as a dead link.
+  const coaSources = coaSourcesFor(p.id)
+    .map(id => products.find(x => x.id === id))
+    .filter((x): x is Product => !!x);
   const unitWas = unitCompareAt(p);
 
   const handleAdd = () => {
@@ -737,15 +745,25 @@ export default function ProductPage() {
                       is made from are one click away. Rendered only when the
                       product has a mapped source — a powder linking to itself
                       would be a loop, which coaSourceFor() already refuses. */}
-                  {coaSource && (
-                    <>
-                      {' '}
-                      <Link href={`/product/${coaSource.id}#lab`} style={{ color: 'var(--forest)', fontWeight: 600 }}>
-                        See the {coaSource.name} it is pressed from →
-                      </Link>
-                    </>
-                  )}
                 </p>
+                {/* 🔴 Names each powder and links to it (Kyle, 2026-09-06). The
+                    sentence above already says the results belong to the input
+                    material; without these, that is a claim the reader has no
+                    way to check. The powders are sold here, so the certificate,
+                    the purity and the price of the exact material this tablet
+                    is made from are one click away.
+                    One line per certificate: the full-spectrum tablets have two,
+                    and running them into a sentence would bury the second. */}
+                {coaSources.length > 0 && (
+                  <div style={{ marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {coaSources.map(src => (
+                      <Link key={src.id} href={`/product/${src.id}#lab`}
+                        style={{ fontSize: 12.5, color: 'var(--forest)', fontWeight: 600 }}>
+                        See the {src.name} it is pressed from →
+                      </Link>
+                    ))}
+                  </div>
+                )}
                 {[
                   ['7-hydroxymitragynine', p.mg + ' per tablet, as formulated'],
                   ['Purity of the input powder', p.purity],

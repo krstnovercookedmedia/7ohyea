@@ -549,6 +549,9 @@ export const EDU = {
     { id: 'cherry-30',         batch: 'MGM30',   product: '30 mg MGM-15 Tablet - Cherry',      mit: '30 mg', metals: 'Pass', micro: 'Pass' },
     { id: 'sr17018-orange-50', batch: 'SR50',    product: '50 mg SR17018 Tablet - Orange',     mit: '50 mg', metals: 'Pass', micro: 'Pass' },
     { id: 'lemon-mit-100',     batch: 'MIT100',  product: '100 mg Mitragynine Tablet - Lemon', mit: '100 mg', metals: 'Pass', micro: 'Pass' },
+    // Two certificates each — 7OH and mitragynine. Listed so the two-button
+    // case is on a real page rather than only in a test.
+    { id: 'fullspectrum-mint-15', batch: 'FS15-MT', product: '15 mg 7OH / 40 mg MIT "Full Spectrum" - Mint', mit: '15 mg + 40 mg', metals: 'Pass', micro: 'Pass' },
   ],
 };
 
@@ -612,33 +615,56 @@ export function featuredProducts(catalog: Product[]): Product[] {
 // alongside 7OH, so the 7OH powder's certificate covers only part of what is
 // in them. They are mapped because they are 7OH tablets and Kyle named those,
 // but if a mitragynine COA is posted they should probably link to both.
-export const COA_SOURCE: Record<string, string> = {
-  'berry-cherry-15': 'powder-7oh-81',
-  'grape-15': 'powder-7oh-81',
-  'mojito-15': 'powder-7oh-81',
-  'fullspectrum-mint-15': 'powder-7oh-81',
-  'fullspectrum-lemonade-15': 'powder-7oh-81',
-  'blue-razz-30': 'powder-7oh-81',
-  'strawberry-lime-30': 'powder-7oh-81',
-  'lime-30': 'powder-7oh-81',
-  'ice-berry-30': 'powder-7oh-81',
-  'mixed-berry-30': 'powder-7oh-81',
-  'orange-50': 'powder-7oh-81',
-  'fruit-punch-50': 'powder-7oh-81',
-  'wild-berry-50': 'powder-7oh-81',
-  'spearmint-80': 'powder-7oh-81',
-  'sr17018-orange-50': 'powder-sr17018-99',
+export const COA_SOURCE: Record<string, string[]> = {
+  // Plain 7OH tablets — the 81% isolate.
+  'berry-cherry-15': ['powder-7oh-81'],
+  'grape-15': ['powder-7oh-81'],
+  'mojito-15': ['powder-7oh-81'],
+  'blue-razz-30': ['powder-7oh-81'],
+  'strawberry-lime-30': ['powder-7oh-81'],
+  'lime-30': ['powder-7oh-81'],
+  'ice-berry-30': ['powder-7oh-81'],
+  'mixed-berry-30': ['powder-7oh-81'],
+  'orange-50': ['powder-7oh-81'],
+  'fruit-punch-50': ['powder-7oh-81'],
+  'wild-berry-50': ['powder-7oh-81'],
+  'spearmint-80': ['powder-7oh-81'],
+
+  // 🔴 The full-spectrum tablets carry TWO materials, so they show two
+  // certificates (owner, 2026-09-06: "show both"). One certificate on a tablet
+  // containing two compounds covers half of what is in it, which is a subtler
+  // version of the same problem as claiming the tablet itself was tested —
+  // technically a real document, and not the whole answer.
+  'fullspectrum-mint-15': ['powder-7oh-81', 'powder-mit-95'],
+  'fullspectrum-lemonade-15': ['powder-7oh-81', 'powder-mit-95'],
+
+  // Different compounds, their own powders. Never cross-linked: sending an
+  // SR17018 tablet to a 7OH certificate is the confusion redirects.ts refuses
+  // to make when it declines to send the `50mg-sr17018-tablet-orange` slug to
+  // /product/orange-50 on the strength of the word "orange".
+  'sr17018-orange-50': ['powder-sr17018-99'],
+  'lemon-mit-100': ['powder-mit-95'],
+
+  // ⚠️ NOT MAPPED, deliberately: `cherry-30`, the 30 mg MGM-15 tablet. There is
+  // no MGM powder in the catalogue, so there is no product carrying its
+  // certificate. It keeps the request-by-email fallback, which is honest —
+  // pointing it at a 7OH or mitragynine COA would not be.
 };
 
 /**
- * The product whose certificate of analysis covers `id`, or undefined.
+ * The products whose certificates cover `id`, in the order they should be
+ * shown. Empty when there are none.
  *
- * Returns undefined for a powder pointing at itself — a certificate that links
- * to the page it is already on is a loop, and reads as a broken button.
+ * Filters out a product pointing at itself — a certificate link back to the
+ * page it is already on is a loop, and reads as a broken button.
  */
+export function coaSourcesFor(id: string): string[] {
+  return (COA_SOURCE[id] ?? []).filter(src => src && src !== id);
+}
+
+/** The first source, for callers that can only show one. */
 export function coaSourceFor(id: string): string | undefined {
-  const src = COA_SOURCE[id];
-  return src && src !== id ? src : undefined;
+  return coaSourcesFor(id)[0];
 }
 
 // ── Multi-pack pricing ───────────────────────────────────────────────

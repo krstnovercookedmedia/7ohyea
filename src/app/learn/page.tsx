@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import AnimateIn from '@/components/AnimateIn';
-import { EDU, FAQ, coaSourceFor } from '@/lib/products';
+import { EDU, FAQ, PRODUCTS, coaSourcesFor } from '@/lib/products';
 import { SITE } from '@/config/site';
 
 const SECTIONS = [
@@ -16,22 +16,47 @@ const SECTIONS = [
 ];
 
 /**
- * Where a row's COA button goes.
+ * The COA links for a row — one per certificate that covers the product.
  *
  * 🔴 The certificate belongs to the POWDER a product is pressed from, not to
- * the finished tablet — see the note at the top of src/app/page.tsx. So the
- * button opens that powder's Lab report rather than asking for a certificate
- * that does not describe the tablet.
+ * the finished tablet — see the note at the top of src/app/page.tsx. So these
+ * open that powder's Lab report rather than asking for a certificate that does
+ * not describe the tablet.
  *
- * Falls back to the email request when a product has no mapped source. That is
+ * ⚠️ A full-spectrum tablet carries TWO materials and therefore two
+ * certificates, so this returns a list rather than one href. A single link on a
+ * two-compound tablet covers half of what is in it — a quieter version of the
+ * same problem as claiming the tablet itself was tested.
+ *
+ * Falls back to one email request when a product has no mapped source. That is
  * the honest outcome, not a broken one: pointing at a certificate for material
  * a product is not made from would be worse than asking someone to write in.
  */
-function coaHref(id?: string): { href: string; title: string; external: boolean } {
-  const src = id ? coaSourceFor(id) : undefined;
-  return src
-    ? { href: `/product/${src}#lab`, title: 'Lab report for the powder this is pressed from', external: false }
-    : { href: `mailto:${SITE.contactEmail}?subject=COA Request`, title: 'Request COA by email', external: true };
+function coaLinks(id?: string): { href: string; label: string; title: string }[] {
+  const sources = id ? coaSourcesFor(id) : [];
+  if (!sources.length) {
+    return [{
+      href: `mailto:${SITE.contactEmail}?subject=COA Request`,
+      label: 'COA',
+      title: 'Request COA by email',
+    }];
+  }
+  // Labelled by compound only when there is more than one — two buttons both
+  // reading "COA" would be a coin flip, and one reading "COA · 7OH" on a
+  // single-compound tablet is noise.
+  const byId = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
+  return sources.map(src => ({
+    href: `/product/${src}#lab`,
+    label: sources.length > 1 ? `COA · ${compoundOf(src)}` : 'COA',
+    title: `Lab report for the ${byId[src]?.name ?? src} it is pressed from`,
+  }));
+}
+
+/** Short compound label for a powder id, for the two-certificate case. */
+function compoundOf(id: string): string {
+  if (id.includes('sr17018')) return 'SR17018';
+  if (id.includes('mit')) return 'MIT';
+  return '7OH';
 }
 
 export default function LearnPage() {
@@ -291,7 +316,11 @@ export default function LearnPage() {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.micro}
                   </span>
-                  <a href={coaHref(row.id).href} className="btn btn-ghost btn-sm" style={{ justifySelf: 'end' }} title={coaHref(row.id).title}>COA</a>
+                  <span style={{ justifySelf: 'end', display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {coaLinks(row.id).map(l => (
+                      <a key={l.href} href={l.href} className="btn btn-ghost btn-sm" title={l.title}>{l.label}</a>
+                    ))}
+                  </span>
                 </div>
               ))}
             </div>
@@ -303,7 +332,11 @@ export default function LearnPage() {
               <div key={i} className="coa-card">
                 <div className="coa-card-top">
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)', fontSize: 14 }}>#{row.batch}</span>
-                  <a href={coaHref(row.id).href} className="btn btn-ghost btn-sm" title={coaHref(row.id).title}>COA</a>
+                  <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+                    {coaLinks(row.id).map(l => (
+                      <a key={l.href} href={l.href} className="btn btn-ghost btn-sm" title={l.title}>{l.label}</a>
+                    ))}
+                  </span>
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', marginBottom: 12 }}>{row.product}</div>
                 <div className="coa-card-facts">
