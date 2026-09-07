@@ -217,6 +217,19 @@ export default function HomePage() {
       .catch(() => {});
   }, []);
 
+  /* The headline is rendered in two places — a paragraph in the desktop hero and
+     the page's <h1> below the email panel on a phone — so the line splitting
+     lives here rather than being written out twice. `secondColor` is the only
+     thing the two mounts differ on: the second line sits on the dark hero in one
+     and on paper in the other, and var(--platinum) on paper is invisible. */
+  const headlineParts = (secondColor: string) => headline.split('\n').map((line, i) =>
+    i === 1 ? (
+      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: secondColor }}>{line}</span>
+    ) : (
+      <span key={i}>{line}{headline.includes('\n') && i === 0 && <br />}</span>
+    )
+  );
+
   return (
     <>
       {/* Slim moving trust banner — sticky so it stays visible while scrolling */}
@@ -235,7 +248,16 @@ export default function HomePage() {
         <div className="wrap hero-banner" style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
           <div className="grid-hero">
             <div>
-              <AnimateIn>
+              {/* 🔴 Each child of this column carries a `hero-row-*` class and the
+                  mobile running order is set from THOSE, not from :nth-child.
+                  It used to be positional, and the numbering silently went stale
+                  the moment the eyebrow above the countdown was deleted: every
+                  selector then addressed the element after the one its comment
+                  named, so the headline — meant to sit below the photo — rendered
+                  third, at the top of the phone screen, which is what the client
+                  was looking at when he asked for it to go. Nothing errors; the
+                  page just quietly reorders itself. Classes cannot drift. */}
+              <AnimateIn className="hero-row-logo">
                 <div className="hero-brand-repeat" style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 20 }}>
                   <Image src="/logo-lockup-dark.png" alt="7OHYEA" width={137} height={32} style={{ objectFit: 'contain' }} priority />
                 </div>
@@ -251,7 +273,7 @@ export default function HomePage() {
                   It read `home_eyebrow` from `site_content`, so that row is now
                   unused — left in the table rather than deleted, since a row
                   nothing reads is harmless and dropping data is not. */}
-              <AnimateIn delay={1}>
+              <AnimateIn delay={1} className="hero-row-timer">
                 <div style={{ marginBottom: 20 }}><ShippingCountdown /></div>
               </AnimateIn>
               {/* 🔴 Sized DOWN hard, on both breakpoints (owner's instruction via
@@ -260,16 +282,21 @@ export default function HomePage() {
                   `clamp(2.1rem, 6.2vw, 5.4rem)` — at 1440px that is an 86px
                   headline, which on its own pushed the first product below the
                   fold on desktop and roughly a screen down on a phone. */}
-              <AnimateIn delay={1}>
-                <h1 className="display hero-headline" style={{ fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.02em', marginBottom: 14, color: '#fff' }}>
-                  {headline.split('\n').map((line, i) =>
-                    i === 1 ? (
-                      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: 'var(--platinum)' }}>{line}</span>
-                    ) : (
-                      <span key={i}>{line}{headline.includes('\n') && i === 0 && <br />}</span>
-                    )
-                  )}
-                </h1>
+              {/* 🔴 DESKTOP ONLY, and it is a <p>, not the <h1> — the heading
+                  itself now lives below the email panel (see `home-h1-mobile`
+                  further down). Client, 2026-09-07: "just delete 'research
+                  grade…' text on mobile or move it way down somewhere below the
+                  email box if it may be important for SEO or legal reasons."
+                  It is important: this is the home page's only H1 and it carries
+                  the head terms, so it was moved rather than hidden.
+                  ⚠️ There is exactly ONE <h1> in the document. Making this copy a
+                  paragraph is what keeps that true while the same sentence still
+                  opens the hero on a desktop — and both render from `headline`,
+                  so the two cannot drift into saying different things. */}
+              <AnimateIn delay={1} className="hero-row-h1 hide-mobile">
+                <p className="display hero-headline" style={{ fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.02em', marginBottom: 14, color: '#fff' }}>
+                  {headlineParts('var(--platinum)')}
+                </p>
               </AnimateIn>
               {/* 🔴 THE HERO PARAGRAPH IS DELETED (owner, 2026-09-06: "delete
                   the text 'consistent alkaloid content......etc'").
@@ -296,14 +323,15 @@ export default function HomePage() {
                   laboratory work. Not intended for human consumption." The age
                   gate, /legality, /shop's H1 and every product page carry it
                   too. Check that before deleting any of THOSE. */}
-              {/* One loud button, one quiet one. They were both `btn-lg` and read
-                  as an even choice between buying and reading — on a storefront
-                  where the whole complaint is time-to-product, the catalogue link
-                  should win by a mile. */}
-              <AnimateIn delay={3}>
+              {/* 🔴 ONE button. "About our 7OH" is deleted (client, 2026-09-07).
+                  It went to /learn, which is still in the header nav on desktop
+                  and in the phone menu sheet as "Handling & Purity", so nothing
+                  became unreachable — the hero simply stopped offering reading
+                  as an alternative to shopping, on a storefront whose whole
+                  complaint has been time-to-product. */}
+              <AnimateIn delay={3} className="hero-row-cta">
                 <div className="hero-cta-row" style={{ display: 'flex', gap: 10, marginBottom: 22, flexWrap: 'wrap', alignItems: 'center' }}>
                   <Link href="/shop" className="btn btn-primary btn-lg hero-cta">Shop the catalog</Link>
-                  <Link href="/learn" className="btn btn-ghost hero-cta-2" style={{ color: 'var(--platinum-2)', borderColor: 'rgba(255,255,255,.2)' }}>About our 7OH</Link>
                 </div>
               </AnimateIn>
               {/* Mobile-only framed banner photo. On desktop the photo bleeds
@@ -369,13 +397,21 @@ export default function HomePage() {
           after the hero rather than behind a block of prose.
           Dropped entirely when the catalogue is empty: "Top Picks" over an
           empty row, with a "View all products" button leading to an empty
-          shop, is worse than the section not being there. */}
+          shop, is worse than the section not being there.
+
+          Its padding and the heading's margin live in CSS (`.home-picks`), not
+          inline: "move everything closer together accordingly" is a phone-only
+          change, and an inline style outranks a media query — the same trap as
+          .buy-row and .nl-copy. Desktop keeps the values it had. */}
       {featured.length > 0 && (
-      <section className="wrap" style={{ paddingTop: 60, paddingBottom: 30 }}>
+      <section className="wrap home-picks">
         <AnimateIn>
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 28, gap: 20, flexWrap: 'wrap' }}>
+          <div className="home-picks-head" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
+            {/* The "Where most people start" eyebrow above this is deleted
+                (client, 2026-09-07). Same instruction as the hero's own eyebrow
+                a day earlier: a label whose only job is to delay the heading by
+                a line, on the section people came for. */}
             <div>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>Where most people start</span>
               <h2 className="display" style={{ fontSize: 32 }}>Top Picks</h2>
             </div>
             <Link href="/shop" className="btn btn-ghost">View all products →</Link>
@@ -398,6 +434,22 @@ export default function HomePage() {
           has just looked at the products is exactly who is worth asking. */}
       <AnimateIn>
         <NewsletterSignup />
+      </AnimateIn>
+
+      {/* 🔴 THE PAGE'S <h1>, ON A PHONE — moved here from the hero, where the
+          client asked for it to stop taking the top of the screen: "delete
+          'research grade…' text on mobile or move it way down somewhere below
+          the email box if it may be important for SEO". It is: this is the only
+          H1 on the home page and it carries the head terms, so hiding it on the
+          breakpoint Google actually indexes would have thrown that away.
+          Below the email box, exactly as asked. Quiet type — it is a statement
+          of what the store is, not a headline competing with Top Picks above it.
+          ⚠️ The desktop hero renders the same sentence as a <p>, so there is one
+          H1 in the document and no second copy to drift. */}
+      <AnimateIn className="home-h1-mobile">
+        <section className="wrap" style={{ padding: '0 32px 30px' }}>
+          <h1 className="display home-h1-below">{headlineParts('var(--ink-3)')}</h1>
+        </section>
       </AnimateIn>
 
       {/* HOW IT'S MADE — sits BELOW the products, deliberately (see above).
