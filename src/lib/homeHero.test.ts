@@ -1,4 +1,7 @@
-// The home page hero on a phone, where ~99% of the traffic is.
+// The home page hero, and the heading that used to live in it.
+//
+// ~99% of the traffic is a phone, so the mobile running order below is the one
+// that matters; the heading rules cover both breakpoints.
 //
 // 🔴 The bug this file exists for: the mobile running order was written as
 // `:nth-child(n)` selectors, and the numbering went stale the moment the eyebrow
@@ -44,9 +47,17 @@ describe('the mobile hero order', () => {
   it('every ordered class exists in the page', () => {
     // An order on a class nothing renders is a rule that does nothing, which is
     // the same silent shape as the numbering bug.
-    for (const cls of ['hero-row-logo', 'hero-row-timer', 'hero-row-cta', 'hero-row-h1']) {
+    for (const cls of ['hero-row-logo', 'hero-row-timer', 'hero-row-cta']) {
       expect(page, cls).toContain(`className="${cls}`);
     }
+  });
+
+  it('has no order set for a hero row that no longer exists', () => {
+    // The headline row is gone from the hero at both breakpoints. A leftover
+    // `.hero-row-h1 { order: … }` would be a rule addressing nothing, which is
+    // how the next reader concludes the headline is still meant to be there.
+    expect(globals).not.toContain('hero-row-h1');
+    expect(page).not.toContain('hero-row-h1');
   });
 
   it('leaves air above the Shop button', () => {
@@ -71,38 +82,33 @@ describe('the mobile hero order', () => {
 });
 
 describe('the home page heading', () => {
-  it('has exactly one <h1>', () => {
-    // The hero renders the same sentence for desktop, deliberately as a <p>:
-    // two <h1>s, one hidden per breakpoint, is the obvious way to do this and
-    // the wrong one.
+  it('has exactly one <h1>, rendered once', () => {
+    // 🔑 The phone-only version of this change kept a second copy of the
+    // sentence in the hero as a <p> so desktop still showed it. Doing both
+    // breakpoints removed that duplicate, and it must stay removed: the text is
+    // admin-editable (`home_headline`), so a second copy would drift from the
+    // DATABASE rather than from a commit — nothing in a diff would show it.
     expect(code(page).match(/<h1/g)?.length ?? 0).toBe(1);
+    expect(code(page).match(/headline\.split/g)?.length ?? 0).toBe(1);
   });
 
   it('renders that <h1> below the email panel', () => {
     // Client: "delete 'research grade…' text on mobile or move it way down
-    // somewhere below the email box if it may be important for SEO." It is —
-    // this is the page's only heading and it carries the head terms — so it
-    // moved rather than being hidden on the breakpoint Google indexes.
+    // somewhere below the email box if it may be important for SEO" — then the
+    // same for desktop. It is important: the page's only heading, carrying the
+    // head terms. So it moved rather than being deleted.
     const nl = code(page).indexOf('<NewsletterSignup');
     const h1 = code(page).indexOf('<h1');
     expect(nl).toBeGreaterThan(-1);
     expect(h1).toBeGreaterThan(nl);
-    expect(page).toContain('className="home-h1-mobile"');
+    expect(page).toContain('className="home-h1"');
   });
 
-  it('draws both copies from the same string', () => {
-    // A second hand-written copy of the sentence would drift the first time
-    // anyone edited one — and this one is editable from /admin (`home_headline`),
-    // so the drift would arrive from the database rather than from a commit.
-    expect(code(page)).toMatch(/const headlineParts = /);
-    // Two call sites — the desktop hero's <p> and the phone's <h1> — and no
-    // third copy of the sentence written out by hand.
-    expect(code(page).match(/headlineParts\(/g)?.length ?? 0).toBe(2);
-  });
-
-  it('is visible on a phone and hidden on a desktop', () => {
-    expect(globals).toMatch(/\.home-h1-mobile \{ display: none; \}/);
-    expect(globals).toMatch(/\.home-h1-mobile\s+\{ display: block; \}/);
+  it('is not hidden at any width', () => {
+    // It carries the head terms. A `display: none` at either breakpoint throws
+    // that away at exactly the width Google indexes.
+    expect(globals).toMatch(/\.home-h1-below\s+\{ font-size/);
+    expect(globals).not.toMatch(/\.home-h1[^-][^{]*\{[^}]*display: none/);
   });
 });
 

@@ -217,19 +217,6 @@ export default function HomePage() {
       .catch(() => {});
   }, []);
 
-  /* The headline is rendered in two places — a paragraph in the desktop hero and
-     the page's <h1> below the email panel on a phone — so the line splitting
-     lives here rather than being written out twice. `secondColor` is the only
-     thing the two mounts differ on: the second line sits on the dark hero in one
-     and on paper in the other, and var(--platinum) on paper is invisible. */
-  const headlineParts = (secondColor: string) => headline.split('\n').map((line, i) =>
-    i === 1 ? (
-      <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: secondColor }}>{line}</span>
-    ) : (
-      <span key={i}>{line}{headline.includes('\n') && i === 0 && <br />}</span>
-    )
-  );
-
   return (
     <>
       {/* Slim moving trust banner — sticky so it stays visible while scrolling */}
@@ -245,7 +232,7 @@ export default function HomePage() {
           </>
         )}
         <div className="breathe-glow" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: -1, background: 'radial-gradient(46% 42% at 20% 24%, rgba(223,65,63,.30), transparent 62%)', animation: 'breathe 8s ease-in-out infinite' }} />
-        <div className="wrap hero-banner" style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 40, paddingBottom: 52 }}>
+        <div className="wrap hero-banner" style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: 36, paddingBottom: 38 }}>
           <div className="grid-hero">
             <div>
               {/* 🔴 Each child of this column carries a `hero-row-*` class and the
@@ -276,28 +263,24 @@ export default function HomePage() {
               <AnimateIn delay={1} className="hero-row-timer">
                 <div style={{ marginBottom: 20 }}><ShippingCountdown /></div>
               </AnimateIn>
-              {/* 🔴 Sized DOWN hard, on both breakpoints (owner's instruction via
-                  the client, 2026-09-06): "people have no attention span, they
-                  want product and price right there". It was
-                  `clamp(2.1rem, 6.2vw, 5.4rem)` — at 1440px that is an 86px
-                  headline, which on its own pushed the first product below the
-                  fold on desktop and roughly a screen down on a phone. */}
-              {/* 🔴 DESKTOP ONLY, and it is a <p>, not the <h1> — the heading
-                  itself now lives below the email panel (see `home-h1-mobile`
-                  further down). Client, 2026-09-07: "just delete 'research
-                  grade…' text on mobile or move it way down somewhere below the
-                  email box if it may be important for SEO or legal reasons."
-                  It is important: this is the home page's only H1 and it carries
-                  the head terms, so it was moved rather than hidden.
-                  ⚠️ There is exactly ONE <h1> in the document. Making this copy a
-                  paragraph is what keeps that true while the same sentence still
-                  opens the hero on a desktop — and both render from `headline`,
-                  so the two cannot drift into saying different things. */}
-              <AnimateIn delay={1} className="hero-row-h1 hide-mobile">
-                <p className="display hero-headline" style={{ fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.02em', marginBottom: 14, color: '#fff' }}>
-                  {headlineParts('var(--platinum)')}
-                </p>
-              </AnimateIn>
+              {/* 🔴 THE HEADLINE IS GONE FROM THE HERO ON BOTH BREAKPOINTS.
+                  Client, 2026-09-07: "just delete 'research grade…' text on
+                  mobile or move it way down somewhere below the email box if it
+                  may be important for SEO or legal reasons", and then "can you
+                  also change it in Desktop". It IS important — this is the home
+                  page's only H1 and it carries the head terms — so it moved
+                  rather than being deleted, and it now renders once, below the
+                  email panel, at every width (see `home-h1` further down).
+                  🔑 One element, one mount point. The phone-only version of this
+                  change needed a second copy of the sentence in the hero for
+                  desktop; going the whole way removes that duplicate along with
+                  it, which is the better shape — the text is admin-editable
+                  (`home_headline`), so a second copy could have drifted from the
+                  database rather than from a commit.
+                  History: the hero headline was `clamp(2.1rem, 6.2vw, 5.4rem)`,
+                  an 86px line at 1440px that pushed the first product below the
+                  fold on desktop on its own. It was sized down on 2026-09-06 and
+                  is now out of the hero altogether. */}
               {/* 🔴 THE HERO PARAGRAPH IS DELETED (owner, 2026-09-06: "delete
                   the text 'consistent alkaloid content......etc'").
                   
@@ -372,7 +355,7 @@ export default function HomePage() {
           </div>
 
           <AnimateIn delay={5}>
-            <div className="hero-scroll-cue" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 52 }}>
+            <div className="hero-scroll-cue" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginTop: 30 }}>
               <span className="mono" style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--platinum-2)' }}>Scroll to shop</span>
               <svg className="scroll-cue" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--platinum)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
             </div>
@@ -436,19 +419,30 @@ export default function HomePage() {
         <NewsletterSignup />
       </AnimateIn>
 
-      {/* 🔴 THE PAGE'S <h1>, ON A PHONE — moved here from the hero, where the
-          client asked for it to stop taking the top of the screen: "delete
-          'research grade…' text on mobile or move it way down somewhere below
-          the email box if it may be important for SEO". It is: this is the only
-          H1 on the home page and it carries the head terms, so hiding it on the
-          breakpoint Google actually indexes would have thrown that away.
-          Below the email box, exactly as asked. Quiet type — it is a statement
-          of what the store is, not a headline competing with Top Picks above it.
-          ⚠️ The desktop hero renders the same sentence as a <p>, so there is one
-          H1 in the document and no second copy to drift. */}
-      <AnimateIn className="home-h1-mobile">
+      {/* 🔴 THE PAGE'S <h1> — moved here from the hero, at every width. The
+          client asked for it to stop taking the top of the screen on a phone
+          ("delete 'research grade…' text on mobile or move it way down
+          somewhere below the email box if it may be important for SEO"), then
+          for the same on desktop. It IS important — the only H1 on the home
+          page, carrying the head terms — so it moved rather than being deleted.
+          Quiet type: it is a statement of what the store is, not a headline
+          competing with Top Picks above it.
+          ⚠️ ONE element, ONE mount point, at both breakpoints. The phone-only
+          version of this needed a second copy of the sentence in the hero for
+          desktop to keep showing it; that copy is gone. Keep it that way —
+          `home_headline` is admin-editable, so a duplicate would drift from the
+          database rather than from a commit. */}
+      <AnimateIn className="home-h1">
         <section className="wrap" style={{ padding: '0 32px 30px' }}>
-          <h1 className="display home-h1-below">{headlineParts('var(--ink-3)')}</h1>
+          <h1 className="display home-h1-below">
+            {headline.split('\n').map((line, i) =>
+              i === 1 ? (
+                <span key={i} className="serif-italic" style={{ display: 'block', fontSize: '0.96em', color: 'var(--ink-3)' }}>{line}</span>
+              ) : (
+                <span key={i}>{line}{headline.includes('\n') && i === 0 && <br />}</span>
+              )
+            )}
+          </h1>
         </section>
       </AnimateIn>
 

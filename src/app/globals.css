@@ -840,13 +840,12 @@ img { display: block; max-width: 100%; }
 /* The framed banner photo is mobile-only; on desktop the photo bleeds through
    the hero background instead. */
 .hero-photo-mobile { display: none; }
-/* The home page's <h1>, which renders below the email panel on a phone only —
-   the desktop hero shows the same sentence as a <p>. See page.tsx. */
-.home-h1-mobile { display: none; }
-.home-h1-below  { font-size: 20px; font-weight: 700; line-height: 1.32; letter-spacing: -0.01em; color: var(--ink); max-width: 28ch; }
+/* The home page's <h1>, which renders below the email panel at every width —
+   it is no longer in the hero on either breakpoint. See page.tsx. */
+.home-h1-below  { font-size: 23px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; color: var(--ink); max-width: 34ch; }
 /* Top Picks. The values are the ones that were inline until 2026-09-07; they are
    here so the phone can have its own, which is the whole point of the move. */
-.home-picks      { padding-top: 60px; padding-bottom: 30px; }
+.home-picks      { padding-top: 44px; padding-bottom: 30px; }
 .home-picks-head { margin-bottom: 28px; }
 
 /* 🔴 The hero headline and its disclaimer paragraph, sized for time-to-product
@@ -857,7 +856,6 @@ img { display: block; max-width: 100%; }
    product sat below the fold on a desktop and about a screen down on a phone.
    Changed here rather than inline so the phone breakpoint below can go further
    without fighting an inline style, which always wins over a media query. */
-.hero-headline { font-size: clamp(1.7rem, 3.1vw, 2.85rem); }
 /* `.hero-subtext` is gone with the paragraph it sized (2026-09-06). Removed
    rather than left inert: a rule for an element nothing renders is an
    invitation to put the element back. */
@@ -946,8 +944,8 @@ img { display: block; max-width: 100%; }
   /* 🔴 MOBILE RUNNING ORDER: countdown → the three stats → Shop the catalog →
      her photo. ~99% of traffic is a phone, so this is the order that matters.
      The headline is not in this list at all any more: it is the page's <h1> and
-     it now renders below the email panel (`.home-h1-mobile`), which is where
-     the client asked for it.
+     it now renders below the email panel (`.home-h1-below`) at every width,
+     which is where the client asked for it.
 
      🔑 Ordered BY CLASS, never by :nth-child. The positional version silently
      went stale when the eyebrow above the countdown was deleted — every
@@ -963,10 +961,6 @@ img { display: block; max-width: 100%; }
   .hero-stats        { order: 3; }
   .hero-row-cta      { order: 4; }
   .hero-photo-mobile { order: 5; }
-  .hero-row-h1       { order: 6; }  /* .hide-mobile, so this never renders here */
-  /* The desktop clamp is far too big for a phone; kept in case the hero copy is
-     ever shown here again. */
-  .hero-headline { font-size: 1.45rem; margin-top: 18px; }
   /* 🔴 Air above the button. "Spacing between the 'shop catalog' button and text
      just above it is a bit tight" — the stats sat 0px from it, so the row of
      numbers and the call to action read as one block. */
@@ -1065,7 +1059,9 @@ img { display: block; max-width: 100%; }
 
   /* hide elements that don't make sense on mobile */
   .hide-mobile         { display: none !important; }
-  .home-h1-mobile      { display: block; }
+  /* Smaller on a phone, where it sits between the email panel and How it's made
+     and has no room to be a heading. */
+  .home-h1-below       { font-size: 20px; max-width: 28ch; }
   /* 🔴 "Move everything closer together accordingly" (client, 2026-09-07), said
      of the hero once the headline and the second button came out of it. The
      photo now dissolves straight into the section boundary, so 60px of white

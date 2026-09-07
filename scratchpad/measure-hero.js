@@ -35,7 +35,7 @@ async function run(page, w, h, label) {
       cta: r('.hero-row-cta'),
       photo: r('.hero-photo-mobile'),
       h1Hero: r('.hero-row-h1'),
-      h1Below: r('.home-h1-mobile'),
+      h1Below: r('.home-h1'),
       topPicks: r('.grid-4col'),
       firstProduct: r('.product-card-hover'),
       aboutBtn: [...document.querySelectorAll('a')].filter(a => /About our 7OH/i.test(a.textContent || '')).length,
