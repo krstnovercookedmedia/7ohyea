@@ -1286,6 +1286,17 @@ the detail line under each row carries whatever identifies the card.
   change is that Lightning CSS no longer emits `@supports` fallbacks for
   `color-mix()`; both call sites are under `[data-theme="restraint"]`, which
   nothing sets.
+- 🔴 **An unterminated `/*` silently deletes the rules after it.** The build
+  does not fail and the file does not look broken: the parser runs on to the
+  *next* comment's `*/`, so everything between them is dropped. It cost an
+  afternoon on the newsletter panel — four rules of its phone layout vanished
+  while the two after them applied, leaving the panel half in one layout and
+  half in the other, and the compiled chunk was the only place you could see it.
+  **Counting `/*` against `*/` does not catch this** — the totals stay balanced,
+  which is why it still parses. `css.test.ts` now fails on a `/*` found while
+  already inside a comment, since that opener can only belong to the next
+  comment. Given how much prose this stylesheet carries, treat it as a likely
+  suspect any time a rule "isn't applying".
 - ⚠️ **`/api/products` takes ~7 seconds in the sandbox** (no real Supabase, so
   the call waits out its timeout before falling back to the bundled catalogue).
   `/shop` shows skeletons until then, so a browser check with a fixed
@@ -1734,6 +1745,43 @@ all**. It is **383px** now, at every phone width from 320 to 560.
 - The hero itself (`HERO_SLIDES` / `HERO_SLIDES_MOBILE` in `src/app/page.tsx`,
   `SITE.bannerImage`) keeps the raw banners. Don't "unify" those onto `/photos`:
   the black panel is what the headline is legible against.
+
+## Newsletter panel: the photo is BEHIND the copy on a phone
+`src/components/NewsletterSignup.tsx` + `.nl-copy` / `.nl-photo` / `.nl-scrim` in
+`globals.css`. Shared by the home page and `/shop`, so it is one change in two
+places. Andrew, 2026-09-07: *"any way we can wrap this image better maybe behind
+text or something"* — stacked as two grid rows it read as two blocks with a join
+across the middle of the card, a red box and then a strip of photograph. Both
+children now sit in the **same grid cell** on ≤768px, so the picture runs up
+underneath the copy and the fade happens over the text's own bottom margin;
+there is no edge left to see. Card 554px, down from ~630.
+- 🔴 **The photo is anchored to the bottom at a fixed height (320px), not
+  stretched to fill the panel.** Stretched, the crop is a portrait slice of a
+  wide scene — all dark trees and black pouch — and behind the copy it reads as
+  a brown smudge rather than a picture. Two earlier attempts did exactly that;
+  the screenshots are what settled it, not reasoning.
+- 🔑 **The reveal is `photo height − padding-bottom`, and it does NOT depend on
+  how long the copy is.** The photo hangs off the bottom of a card whose height
+  the copy sets, so the gap between the last line and the top of the photo is
+  the same at 320px as at 390px. Change either number and the scrim stops move
+  with it; editing the wording changes nothing. Pinned in `css.test.ts`.
+- ⚠️ **The text stays on flat red — the scrim is opaque wherever a line falls.**
+  White on `--forest` is already only 4.23:1 (see `src/config/brand.ts`), and a
+  red wash thin enough to show the photograph measures **~2.7:1** over the bright
+  half of it. Measured from the rendered pixels, not eyeballed:
+  `scratchpad/verify-newsletter.js` hides the text, screenshots the panel and
+  prints the worst white-on-background contrast under each line (4.1–4.3:1 now,
+  i.e. unchanged from the flat panel).
+- ⚠️ **A screenshot taken too early shows a near-black band and reads exactly
+  like a broken image** — that is `.nl-photo`'s own `background: var(--forest-deep)`
+  showing while the lazy photo decodes. Wait on `img.complete && naturalWidth`.
+- `object-position: 80%` on mobile, not 78% and not centre: the left fifth of
+  this photo is a red wash baked in for the desktop seam, and under the copy it
+  reads as a red stripe down the side of the picture.
+- Padding lives in `.nl-copy`, **not inline on the component** — an inline style
+  outranks a media query, which is why it could not be brought down for a phone
+  while it was written in the JSX. Same trap as `.buy-row`.
+- Desktop is untouched: two columns, the 14% seam gradient, 334px tall.
 
 ## Brand logo (IMPORTANT — two colourways, no filters)
 The logo is a horizontal **lockup**: red disc + wordmark, roughly 4.3:1. Supplied

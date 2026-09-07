@@ -564,21 +564,53 @@ img { display: block; max-width: 100%; }
    now, but it cannot simply be un-hidden: the layout stacks on mobile, so the
    photo lands UNDER the copy instead of beside it, and both the crop and the
    blend have to turn through 90 degrees with it. */
+.nl-copy   { padding: 48px 48px 50px; position: relative; z-index: 1; }
 .nl-photo  { position: relative; background: var(--forest-deep); overflow: hidden; }
 .nl-scrim  { position: absolute; inset: 0; pointer-events: none;
              background: linear-gradient(90deg, var(--forest) 0%, rgba(223,65,63,0) 14%); }
 @media (max-width: 768px) {
-  /* A band rather than a full-height column: the photo is decoration under a
-     signup form, and a tall one would push the form off the screen. */
-  .nl-photo { height: 200px; }
-  /* Past the baked-in red. Centred, the left quarter of this photo is the solid
-     red wash meant for the desktop seam, which stacked under a red panel just
-     reads as a red stripe down the side of the picture. 78% lands on the subject
-     and leaves the wash out of frame entirely. */
-  .nl-photo img { object-position: 78% center; }
-  /* Blend downward, because on mobile the red panel is above the photo, not to
-     its left. Same colour, same job, rotated. */
-  .nl-scrim { background: linear-gradient(180deg, var(--forest) 0%, rgba(223,65,63,0) 26%); }
+  /* 🔴 On a phone the photo is BEHIND the copy, not below it. Stacked as two
+     grid rows it read as two separate blocks with a join across the middle of
+     the card — a red box, then a strip of photograph. Andrew asked for the
+     image "wrapped better, maybe behind text", and overlapping them is what
+     removes the join: the picture runs up underneath the copy and the fade
+     happens over the text's own bottom margin, so there is no edge to see.
+     Both children are placed in the same cell. The photo is anchored to the
+     bottom at a fixed height rather than stretched to the panel: this
+     photograph is a wide scene (mountains, lake, pouch on a rock) and a
+     portrait slice of it is all dark trees and black pouch — as the background
+     of the whole card it reads as a brown smudge, not a picture. At 320px it
+     is close to the source's own 3:2, so the scene survives the crop.
+     🔑 The copy's bottom padding and the photo's height are what decide where
+     the last line falls on the fade — NOT how long the copy is. The photo is
+     anchored to the bottom of a card whose height the copy sets, so the gap
+     between the final line and the top of the photo is exactly
+     (photo height − padding-bottom), the same at 390px as at 320px. Change
+     either number and the scrim stops below move with it; changing the wording
+     does not. */
+  .grid-2col-newsletter { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  .grid-2col-newsletter > .nl-copy,
+  .grid-2col-newsletter > .nl-photo { grid-column: 1; grid-row: 1; }
+  .nl-copy  { padding: 34px 24px 190px; }
+  .nl-photo { align-self: end; height: 320px; }
+  /* Past the baked-in red. The left fifth of this photo is the solid red wash
+     meant for the desktop seam; under the copy it reads as a red stripe down
+     the side of the picture. 80% leaves it out of frame and keeps the pouch. */
+  .nl-photo img { object-position: 80% center; }
+  /* Blend downward, because here the red is above the photo rather than to its
+     left. ⚠️ The opaque section has to cover every line of copy: white on
+     var(--forest) is only 4.23:1 to begin with (see src/config/brand.ts), and
+     letting the photograph through behind the paragraph measures ~3.5:1 over
+     the bright half of it. So the text is read against flat red exactly as
+     before, and the picture emerges below the last line. The last line sits at
+     (320 − 190) / 320 = 41% of the photo, so the opaque section runs to 46%.
+     Sampled from the rendered pixels rather than eyeballed:
+     scratchpad/verify-newsletter.js prints the worst contrast under each line. */
+  .nl-scrim { background: linear-gradient(180deg,
+                var(--forest) 0%,
+                rgba(223,65,63,.97) 46%,
+                rgba(223,65,63,.45) 56%,
+                rgba(223,65,63,0) 66%); }
 }
 .grid-4col          { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
 .grid-4col-gap16    { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -951,7 +983,11 @@ img { display: block; max-width: 100%; }
   .grid-2col-product > .product-info,
   .grid-2col-product > .product-details { grid-column: auto; grid-row: auto; }
   .grid-2col-dosing    { grid-template-columns: 1fr; }
-  .grid-2col-newsletter { grid-template-columns: 1fr; }
+  /* .grid-2col-newsletter is NOT here: on a phone it doesn't stack, it overlaps
+     (photo behind copy), so its column, row and min-height are set together in
+     the .nl-photo block above. A `grid-template-columns` for it here would sit
+     later in the file and win, which is how the two halves of that override
+     would come apart. */
   .grid-3col           { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .grid-3col-related   { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .grid-3col-stats     { grid-template-columns: 1fr; }

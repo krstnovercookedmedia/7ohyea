@@ -52,6 +52,82 @@ describe('the base reset', () => {
   });
 });
 
+describe('no comment swallows the rules after it', () => {
+  // 🔴 A comment left unterminated does not fail a build and does not look
+  // broken: the parser runs on to the NEXT comment's `*/` and silently drops
+  // every rule in between. It cost an afternoon here — four rules of the
+  // newsletter panel's mobile layout vanished while the two rules after them
+  // applied, so the panel rendered half in its phone layout and half in its
+  // desktop one, with valid-looking CSS in the file.
+  //
+  // Counting `/*` against `*/` would NOT have caught it — the totals stayed
+  // balanced, which is exactly why the file still parsed. What gives it away is
+  // a `/*` appearing while already inside a comment: that opener can only be
+  // the next comment's, reached because this one never closed.
+  const files = [['globals.css', globals], ['reset.css', reset]] as const;
+
+  for (const [name, css] of files) {
+    it(`${name} closes every comment it opens`, () => {
+      let i = 0, open = -1, line = 1;
+      while (i < css.length) {
+        if (css[i] === '\n') line++;
+        if (open < 0 && css.startsWith('/*', i)) { open = line; i += 2; continue; }
+        if (open >= 0 && css.startsWith('*/', i)) { open = -1; i += 2; continue; }
+        // `/*` while already open: the comment that started at `open` is the
+        // one at fault, and everything from there to here has been eaten.
+        if (open >= 0 && css.startsWith('/*', i)) {
+          throw new Error(`${name}: comment opened on line ${open} never closes — the rules after it are being swallowed (second "/*" found on line ${line})`);
+        }
+        i++;
+      }
+      expect(open, `${name}: comment opened on line ${open} runs to end of file`).toBe(-1);
+    });
+  }
+});
+
+describe('the newsletter panel', () => {
+  // Andrew, 2026-09-07: "any way we can wrap this image better maybe behind
+  // text or something". On a phone the photo overlaps the copy instead of
+  // stacking under it, which only works if all of it holds together.
+  const mobile = (() => {
+    const at = globals.indexOf('.grid-2col-newsletter { grid-template-columns: 1fr;');
+    // To the end of the media block, so a rule moved further down it is still
+    // read — the whole point is that these values are checked against each
+    // other, and a slice that stops short would pass by finding neither.
+    return at < 0 ? '' : globals.slice(at, globals.indexOf('\n}\n', at));
+  })();
+
+  it('puts the copy and the photo in the same grid cell on a phone', () => {
+    // Either half alone is a working-looking layout that is wrong: without the
+    // placement they stack as two rows again (the join Andrew was pointing at),
+    // and without the single column the photo is a 26px slice down the side.
+    expect(mobile).toMatch(/grid-template-columns: 1fr/);
+    expect(mobile).toMatch(/> \.nl-copy,\s*\n\s*\.grid-2col-newsletter > \.nl-photo \{ grid-column: 1; grid-row: 1; \}/);
+  });
+
+  it('reserves less bottom padding than the photo is tall', () => {
+    // The reveal is (photo height − padding-bottom). Equal, and the text sits
+    // on the clear part of the picture at ~2.7:1; larger, and there is no
+    // photograph on screen at all.
+    const pad = Number(mobile.match(/\.nl-copy\s+\{ padding: \d+px \d+px (\d+)px; \}/)?.[1]);
+    const photo = Number(mobile.match(/\.nl-photo \{ align-self: end; height: (\d+)px; \}/)?.[1]);
+    expect(pad).toBeGreaterThan(0);
+    expect(photo).toBeGreaterThan(pad);
+    // The scrim must still be near-opaque where the last line falls.
+    const stop = Number(mobile.match(/rgba\(223,65,63,\.97\) (\d+)%/)?.[1]);
+    expect(stop).toBeGreaterThan(Math.round(((photo - pad) / photo) * 100));
+  });
+
+  it('keeps the copy padding in CSS, not inline on the component', () => {
+    // An inline style outranks a media query, so padding written in the JSX
+    // could not be brought down for a phone — the mistake this file's own
+    // .buy-row note records.
+    const tsx = readFileSync(new URL('../components/NewsletterSignup.tsx', import.meta.url), 'utf8');
+    expect(tsx).toMatch(/className="nl-copy"/);
+    expect(tsx).not.toMatch(/style=\{\{ padding: '48px/);
+  });
+});
+
 describe('Tailwind stays gone', () => {
   it('is not imported by any stylesheet', () => {
     // It contributed no utility class the site used — only this reset, plus

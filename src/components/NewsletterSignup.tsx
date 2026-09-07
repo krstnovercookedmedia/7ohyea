@@ -43,7 +43,11 @@ export default function NewsletterSignup({ spacing = 'inline' }: { spacing?: 'in
         padding: 0, overflow: 'hidden', border: 'none',
         background: 'var(--forest)', color: 'var(--on-accent)',
       }}>
-        <div style={{ padding: '48px 48px 50px' }}>
+        {/* .nl-copy, not an inline padding: on a phone this sits ON the
+            photograph (see .nl-photo / .nl-scrim in globals.css) and the side
+            padding has to come down with the viewport. An inline style outranks
+            a media query, so padding written here could not be touched. */}
+        <div className="nl-copy">
           {/* 🔴 Says what you get, in the words the client used: "make the header
               clear like Get promos/discounts, that's all people care about".
               "Stay in the loop" is a description of the mechanism — signing up
@@ -103,8 +107,9 @@ export default function NewsletterSignup({ spacing = 'inline' }: { spacing?: 'in
               with the same wash at the same width — so the 14% stop and the
               mobile object-position: 78% both still hold. Check both if it is
               ever replaced with a photo that lacks the wash.
-              The direction flips on mobile, where the panel sits ABOVE the photo
-              rather than beside it — see .nl-scrim in globals.css. */}
+              On mobile it does a different job entirely: the photo is BEHIND the
+              copy there, so the scrim is what the text is read against rather
+              than a seam blender — see .nl-scrim in globals.css. */}
           <div className="nl-scrim" aria-hidden />
         </div>
       </div>
