@@ -62,17 +62,20 @@ export default function NewsletterSignup({ spacing = 'inline' }: { spacing?: 'in
           </p>
           {done ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 600 }}>
-              <span style={{ width: 30, height: 30, borderRadius: 99, background: 'rgba(255,255,255,.18)', display: 'grid', placeItems: 'center' }}>
+              <span style={{ width: 30, height: 30, borderRadius: 99, background: 'var(--forest-well)', display: 'grid', placeItems: 'center' }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
               </span>
               You&apos;re subscribed. Watch your inbox.
             </div>
           ) : (
             <form onSubmit={submit} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', maxWidth: 460 }}>
+              {/* --forest-well, not a white alpha: a light fill on the brand red
+                  composites to a pale pink that reads as faded red beside the
+                  panel — the client's note, twice. See globals.css. */}
               <input
                 type="email" required value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="Enter your email here"
-                style={{ flex: 1, minWidth: 220, padding: '14px 18px', fontFamily: 'var(--sans)', fontSize: 15, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.14)', color: 'var(--on-accent)', outline: 'none' }}
+                placeholder="Enter your email here" className="field-on-red"
+                style={{ flex: 1, minWidth: 220, padding: '14px 18px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--forest-well-line)', borderRadius: 'var(--r-pill)', background: 'var(--forest-well)', color: 'var(--on-accent)', outline: 'none' }}
               />
               <button type="submit" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Subscribe now</button>
             </form>
@@ -104,8 +107,8 @@ export default function NewsletterSignup({ spacing = 'inline' }: { spacing?: 'in
               #df413f, close enough to look like a mistake rather than a gradient
               if they butt up unblended.
               The photo was swapped for the BC lake/pouch shot, which is supplied
-              with the same wash at the same width — so the 14% stop and the
-              mobile object-position: 78% both still hold. Check both if it is
+              with the same wash at the same width — so the 14% stop here and the
+              mobile object-position (80%) both still hold. Check both if it is
               ever replaced with a photo that lacks the wash.
               On mobile it does a different job entirely: the photo is BEHIND the
               copy there, so the scrim is what the text is read against rather

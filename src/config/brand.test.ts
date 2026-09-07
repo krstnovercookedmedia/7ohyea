@@ -33,6 +33,12 @@ const ALLOWED = new Set([
   // number rather than prose because the whole point is that it is close to
   // --forest without being it, and a reader has to be able to check that.
   '#ec4e45',
+  // What a white alpha composites to over --forest: rgba(255,255,255,.14) on
+  // the brand red is this. Comment-only in globals.css and css.test.ts, and
+  // like the two entries above it is kept as a number because the note's whole
+  // point is that a reader can check how close to --forest it is — that
+  // closeness is why the client read those fields as "faded red".
+  '#e25c5b',
 ]);
 
 /** Same rule for rgb()/rgba() triplets. */

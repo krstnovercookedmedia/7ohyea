@@ -417,7 +417,10 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
                   edge — at 360px the button rendered as "Subscrib". The card
                   already has a mobile rule dropping its padding; that wasn't
                   enough on its own. */}
-              <input type="email" required value={nlEmail} onChange={e => setNlEmail(e.target.value)} placeholder="you@email.com" style={{ flex: 1, minWidth: 0, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: 'none', borderRadius: 'var(--r-pill)', background: 'rgba(255,255,255,.12)', color: 'var(--paper)', outline: 'none' }} />
+              {/* Same well as the home page's box — see --forest-well in
+                  globals.css. A white alpha here reads as faded red too, and
+                  this is the same control on a different page. */}
+              <input type="email" required value={nlEmail} onChange={e => setNlEmail(e.target.value)} placeholder="you@email.com" className="field-on-red" style={{ flex: 1, minWidth: 0, padding: '13px 16px', fontFamily: 'var(--sans)', fontSize: 14.5, border: '1px solid var(--forest-well-line)', borderRadius: 'var(--r-pill)', background: 'var(--forest-well)', color: 'var(--paper)', outline: 'none' }} />
               <button type="submit" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }} disabled={nlLoading}>{nlLoading ? '…' : 'Subscribe'}</button>
             </form>
           )}

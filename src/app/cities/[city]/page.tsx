@@ -150,7 +150,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
           </p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 22 }}>
             {others.map(o => (
-              <Link key={o.slug} href={`/cities/${o.slug}`} style={{ background: 'rgba(255,255,255,.14)', color: '#fff', padding: '8px 16px', borderRadius: 'var(--r-pill)', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+              <Link key={o.slug} href={`/cities/${o.slug}`} style={{ background: 'var(--forest-well)', color: '#fff', padding: '8px 16px', borderRadius: 'var(--r-pill)', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
                 {o.name}
               </Link>
             ))}

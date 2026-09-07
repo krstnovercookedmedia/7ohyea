@@ -23,6 +23,19 @@
   --forest-tint:   rgba(223, 65, 63, .085);
   --forest-tint-2: rgba(223, 65, 63, .14);
   --forest-line:   rgba(223, 65, 63, .38);
+  /* A field or pill sitting INSIDE a red panel — the newsletter email box, the
+     blog index's copy of it, the "also serving" city pills. They were all a
+     white alpha (`rgba(255,255,255,.14)`), which over --forest composites to
+     #e25c5b: a pale pink that reads as FADED RED beside the panel it sits on.
+     The client has now flagged that twice, on the cart's promo box and here.
+     🔑 The fix is to darken the panel, not lighten it. rgba(0,0,0,.22) over
+     --forest is a deep red, and it takes white from 4.23:1 on the flat panel
+     (already under AA — see src/config/brand.ts) to 6.3:1, so the placeholder
+     and the typed address both get MORE legible rather than less.
+     Black rather than a red hex on purpose: it stays derived from whatever the
+     panel is, and a fifth red literal would fail brand.test.ts. */
+  --forest-well:      rgba(0, 0, 0, .22);
+  --forest-well-line: rgba(255, 255, 255, .16);
 
   /* --- Platinum / chrome accents (luxury detailing) --- */
   --platinum:      #d6d9df;
@@ -564,6 +577,10 @@ img { display: block; max-width: 100%; }
    now, but it cannot simply be un-hidden: the layout stacks on mobile, so the
    photo lands UNDER the copy instead of beside it, and both the crop and the
    blend have to turn through 90 degrees with it. */
+/* The placeholder needs a rule of its own — it cannot be reached from an inline
+   style, and left to the UA it is a grey derived for a light field, which on the
+   darkened well reads as muddy rather than as prompt text. */
+.field-on-red::placeholder { color: rgba(255, 255, 255, .62); }
 .nl-copy   { padding: 48px 48px 50px; position: relative; z-index: 1; }
 .nl-photo  { position: relative; background: var(--forest-deep); overflow: hidden; }
 .nl-scrim  { position: absolute; inset: 0; pointer-events: none;

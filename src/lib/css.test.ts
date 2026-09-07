@@ -128,6 +128,46 @@ describe('the newsletter panel', () => {
   });
 });
 
+describe('fields inside a red panel', () => {
+  // 🔴 "Email box still kind of faded red on PC, gotta be darker" — the client,
+  // twice now (the cart's promo box was the first). A white alpha over
+  // var(--forest) composites to #e25c5b, a pale pink that reads as a faded
+  // version of the panel it sits on. --forest-well darkens instead, which also
+  // takes white from ~3.5:1 on the pink to 6.4:1.
+  const wells = [
+    ['src/components/NewsletterSignup.tsx', 'the home page / shop email box'],
+    ['src/components/BlogIndex.tsx', "the blog index's copy of it"],
+    ['src/app/cities/[city]/page.tsx', 'the "also serving" city pills'],
+  ] as const;
+
+  it('declares the well as a dark alpha, not a fifth red', () => {
+    // Black rather than a red hex so it stays derived from whatever the panel
+    // is — and so brand.test.ts does not have a new red literal to fail on.
+    expect(globals).toMatch(/--forest-well:\s*rgba\(0,\s*0,\s*0,/);
+    expect(globals).toMatch(/--forest-well-line:\s*rgba\(255,\s*255,\s*255,/);
+  });
+
+  for (const [file, what] of wells) {
+    it(`uses it for ${what}`, () => {
+      const src = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
+        .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+      expect(src, file).toMatch(/background: 'var\(--forest-well\)'/);
+      // The pale fill must be gone, not merely overridden further down.
+      expect(src, file).not.toMatch(/background: 'rgba\(255,255,255,\.1[0-9]\)'/);
+    });
+  }
+
+  it('styles the placeholder in CSS, where an inline style cannot reach', () => {
+    // Left to the UA it is a grey picked for a light field, which on the
+    // darkened well reads as muddy rather than as prompt text.
+    expect(globals).toMatch(/\.field-on-red::placeholder/);
+    for (const [file] of wells.slice(0, 2)) {
+      expect(readFileSync(new URL('../../' + file, import.meta.url), 'utf8'), file)
+        .toMatch(/className="field-on-red"/);
+    }
+  });
+});
+
 describe('Tailwind stays gone', () => {
   it('is not imported by any stylesheet', () => {
     // It contributed no utility class the site used — only this reset, plus
