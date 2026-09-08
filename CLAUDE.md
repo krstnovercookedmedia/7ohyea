@@ -2075,15 +2075,43 @@ for any future import — `initdb` in `/var/tmp` as a non-root user:
 (`2026_08_reviews_cherry.sql`). It is not in the published list any more. Nothing
 matches it, so it is left alone — this is why the live count is 136, not 135.
 
-⏭️ **Photos are NOT imported.** 16 reviews carry 19 customer photos;
-`scripts/wix-review-photos.js` downloads them with the URLs already resolved, and
-`wix-reviews.json` records which review owns which file. They must be re-encoded
-to WebP and uploaded to `review-images` before any URL is written — a URL written
-first renders a broken image, and `ReviewImages` *hides* a failed tile, so it
-would show fewer photos rather than announce a fault.
+✅ **The photos are in too — 19 files across 16 reviews, 2026-09-08.** Uploaded
+to `review-images` by the owner and attached by
+**`2026_09_review_photos.sql`**, which she ran and reported done. Recorded on
+her word: the sandbox cannot read this database (see Integrations) and cannot
+load the live site, so the check that closes it is **opening one product page
+with photos and seeing them** — `berry-cherry-15` carries four, `blue-razz-30`
+four. If they are missing, the files are not in the bucket: `ReviewImages`
+*hides* a tile whose URL fails, so a missing object shows as fewer photos and
+never as an error.
+- ⚠️ **Six of the nineteen are on products that are `active = false`**
+  (`powder-7oh-93` ×4, `fullspectrum-lemonade-15`, `lime-30`). Their reviews
+  still render on `/reviews`; there is no product page to see them on. Not a
+  fault — don't go looking.
+- **The migration only fills reviews with no photo yet.** Some of these were
+  attached by hand in August — `2026_08_review_image_url_repair.sql` exists
+  because four were live and 404ing — but every image statement in the August
+  files is *commented out*, so the folder cannot say which. Filling only empty
+  rows makes it correct either way, and a second run does nothing.
+- 🔑 **Three photos were matched by judgement, not by name**, and the migration
+  says so at the top: Vena reviewed a tablet *and* a powder and the picture is
+  jars of powder; Funky Frugal Mom reviewed three products under three
+  spellings, so the **capitalisation is the mapping** (don't tidy those names);
+  Noah reviewed three and August had already settled his on `lemon-mit-100`.
+- **One source photo carried a GPS tag** (Thad's). Every file was re-encoded
+  through the same sharp pipeline `/api/reviews/upload` uses, which drops
+  metadata — that re-encode is why a customer's coordinates are not now a
+  public URL. Never put a review photo in that bucket by any other route.
+- 🔴 **Filenames have NO hyphens** and the next batch must not either. See the
+  Storage note below: a name with none cannot lose any. `reviewPhotos.test.ts`
+  fails the build on a hyphen, on a URL `isOwnReviewImage()` would reject, on a
+  photo naming a review the import does not create, and on a `count(*)` in the
+  migration's closing assertion (it must be `count(distinct v.id)` — over a join
+  carrying one row per *file* it reads 19 against an expected 16 and refuses to
+  commit on a correct database; found by replaying against a scratch Postgres).
 ⚠️ **Pasting images into the chat does not deliver them** — they arrive as
 `image.jpg` with the original name stripped, and often do not reach the
-filesystem at all. Attach files, or send a **`.zip`** (proven to work, and
+filesystem at all. Attach files, or send a **`.zip`** (proven twice now, and
 filenames survive inside it). The filename is the entire mapping back to the
 review.
 
