@@ -842,6 +842,19 @@ img { display: block; max-width: 100%; }
 .hero-photo-mobile { display: none; }
 /* The home page's <h1>, which renders below the email panel at every width —
    it is no longer in the hero on either breakpoint. See page.tsx. */
+/* The dispatch-timer box on the home page, and the payment marks along the
+   bottom of it. The box's margin AND padding live here rather than inline
+   because a phone has to be able to tighten them to pay for the marks' height
+   — see the mobile block. */
+.ship-countdown  { margin-bottom: 26px; padding: 16px 20px 18px; }
+.hero-timer-wrap { margin-bottom: 20px; }
+/* 🔴 `flex: none` on the marks, and it is load-bearing. The base reset makes
+   every <svg> `display: block`, so without a flex row they stack one per line —
+   which is exactly what happened when this rule was silently not inserted: four
+   20px marks became an 80px column and pushed the hero photo 62px down. */
+.pay-marks       { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 14px; }
+.pay-marks svg   { display: block; flex: none; }
+
 .home-h1-below  { font-size: 23px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; color: var(--ink); max-width: 34ch; }
 /* Top Picks. The values are the ones that were inline until 2026-09-07; they are
    here so the phone can have its own, which is the whole point of the move. */
@@ -1067,6 +1080,19 @@ img { display: block; max-width: 100%; }
      photo now dissolves straight into the section boundary, so 60px of white
      above Top Picks reads as a gap where something used to be rather than as
      breathing room. */
+  /* 🔴 The payment marks must cost NOTHING on a phone. The client's constraint
+     was exact: "I like the current positioning now with where the girl's face is
+     partially visible when you land on mobile, I don't want to move her any
+     lower." So the row's height is paid for out of the gap under the box, not
+     added to the page.
+     The two margins COLLAPSE (the box is the wrapper's last child with nothing
+     between them), so the gap is max() of the pair, not their sum — reducing one
+     alone changes nothing, which is why both are here. Re-measure with
+     scratchpad/measure-hero-blocks.js after touching any of these five numbers;
+     the figure that must not grow is PHOTO@. */
+  .ship-countdown      { margin-bottom: 6px; padding: 14px 16px 12px; }
+  .hero-timer-wrap     { margin-bottom: 6px; }
+  .pay-marks           { margin-top: 7px; gap: 6px; }
   .home-picks          { padding-top: 24px; }
   .home-picks-head     { margin-bottom: 16px; }
   .product-sticky      { position: static !important; }

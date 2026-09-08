@@ -261,7 +261,10 @@ export default function HomePage() {
                   unused — left in the table rather than deleted, since a row
                   nothing reads is harmless and dropping data is not. */}
               <AnimateIn delay={1} className="hero-row-timer">
-                <div style={{ marginBottom: 20 }}><ShippingCountdown /></div>
+                {/* Classed, not an inline margin: this gap and the box's own are
+                    what pay for the payment marks' height on a phone, and an
+                    inline style outranks the media query that does it. */}
+                <div className="hero-timer-wrap"><ShippingCountdown /></div>
               </AnimateIn>
               {/* 🔴 THE HEADLINE IS GONE FROM THE HERO ON BOTH BREAKPOINTS.
                   Client, 2026-09-07: "just delete 'research grade…' text on

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { SITE } from '@/config/site';
 import { RED_ON_DARK, RED_RGB } from '@/config/brand';
 import { isShippingDay, holidayOn } from '@/lib/shippingHolidays';
+import PaymentMarks from './PaymentMarks';
 
 // Wall-clock time in a timezone → absolute UTC ms (DST-safe).
 function zonedWallToUtcMs(y: number, mo: number, d: number, h: number, mi: number, tz: string) {
@@ -125,15 +126,23 @@ export default function ShippingCountdown() {
   }, []);
 
   // Render nothing until mounted (needs the visitor's clock; avoids hydration mismatch).
-  if (!state) return <div style={{ minHeight: 118, marginBottom: 26 }} aria-hidden />;
+  // Same class as the real box, so the margin the mobile block tightens applies
+  // here too. With the margin written inline it stayed at 26px while the box
+  // dropped to 6px, and everything below jumped 20px the moment the timer
+  // mounted — a layout shift on the first screen of the highest-traffic page.
+  if (!state) return <div className="ship-countdown" style={{ minHeight: 118 }} aria-hidden />;
 
   const sep = (
     <span className="display" style={{ fontSize: 'clamp(2.2rem, 6.5vw, 3.1rem)', fontWeight: 700, color: 'var(--platinum-2)', alignSelf: 'flex-start', lineHeight: 1.1 }}>:</span>
   );
 
   return (
-    <div style={{
-      marginBottom: 26, padding: '16px 20px 18px', borderRadius: 'var(--r)',
+    /* 🔑 `.ship-countdown` carries the margin and padding, NOT an inline style.
+       The payment marks below add height, and on a phone that height has to be
+       paid for out of this box's own spacing — which a media query can only
+       reach if it is in the stylesheet. Same trap as .buy-row and .nl-copy. */
+    <div className="ship-countdown" style={{
+      borderRadius: 'var(--r)',
       background: 'rgba(255,255,255,.045)', border: '1px solid rgba(255,255,255,.13)', maxWidth: 430,
     }}>
       {/* Bigger and red (owner, 2026-09-06). This line is the reason the whole
@@ -168,6 +177,11 @@ export default function ShippingCountdown() {
           {' · '}{state.holidayName ? <>closed {state.holidayName}</> : <>we don&apos;t ship weekends</>} · from {SITE.region.split(',')[0]}</>
         )}
       </div>
+      {/* Client, 2026-09-08: card, e-Transfer and crypto marks, in this box.
+          They sit at the bottom rather than beside the timer because there is
+          only ~70px spare beside the digits on a phone — enough for two marks
+          at an unreadable size, or for these four across the full width. */}
+      <PaymentMarks />
     </div>
   );
 }

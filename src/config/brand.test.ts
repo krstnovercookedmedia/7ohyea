@@ -39,6 +39,12 @@ const ALLOWED = new Set([
   // point is that a reader can check how close to --forest it is — that
   // closeness is why the client read those fields as "faded red".
   '#e25c5b',
+  // Mastercard's left circle, in the payment marks on the home page. A brand
+  // mark owned by someone else: it is not ours to bring onto the brand red, and
+  // changing it to match would make the logo wrong rather than on-brand. The
+  // other three marks (Visa blue, the Mastercard amber and overlap, USDC blue,
+  // Interac amber) are far enough from red that isRed() never sees them.
+  '#eb001b',
 ]);
 
 /** Same rule for rgb()/rgba() triplets. */
