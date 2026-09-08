@@ -25,3 +25,7 @@ coverage/
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Screenshots written by the scratchpad measurement scripts — regenerable,
+# and binaries have no business in the history.
+scratchpad/*.png
