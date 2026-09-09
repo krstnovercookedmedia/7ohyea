@@ -7,6 +7,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { SkeletonProductCard } from '@/components/Skeleton';
 import AnimateIn from '@/components/AnimateIn';
 import NewsletterSignup from '@/components/NewsletterSignup';
+import ShippingCountdown from '@/components/ShippingCountdown';
 import { PRODUCTS, CATEGORIES, STRENGTHS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -245,6 +246,18 @@ export default function ShopPage() {
               Liked{favCount > 0 ? ` (${favCount})` : ''}
             </button>
           )}
+          {/* 🔴 "Can you also add the shipping time in the Shop?" (client,
+              2026-09-09). It goes in THIS row rather than the hero band because
+              the row already exists and already has the horizontal space: on a
+              desktop the line sits hard right of the product count and the first
+              product does not move at all. See "/shop above the fold" —
+              measured, not eyeballed, and the phone cost is recorded there.
+
+              Directly above the grid is also where it is read: "25 products …
+              ships today, order in 3:24" is the answer to the client's own brief
+              ("when am I gonna get it, when will it ship") at the moment the eye
+              lands on the products. */}
+          <ShippingCountdown variant="inline" />
         </div>
 
         {/*

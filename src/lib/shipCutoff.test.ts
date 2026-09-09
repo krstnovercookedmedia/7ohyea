@@ -130,3 +130,75 @@ describe('the compact variant on the product page', () => {
     expect(globals).toMatch(/background: var\(--forest-tint\)/);
   });
 });
+
+describe('the inline variant on /shop', () => {
+  const countdown = readFileSync(new URL('../components/ShippingCountdown.tsx', import.meta.url), 'utf8');
+  const shop = readFileSync(new URL('../app/shop/page.tsx', import.meta.url), 'utf8');
+  const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const strip = (x: string) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+  /** The ≤560px block, where the phone layout of the results row is set. */
+  const narrow = (() => {
+    const at = globals.indexOf('@media (max-width: 560px)');
+    return at < 0 ? '' : globals.slice(at, globals.indexOf('\n}\n', at));
+  })();
+
+  it('🔴 uses the same clock, again', () => {
+    // Third surface quoting this cutoff. The failure mode is not a crash, it is
+    // /shop and /product/[id] drifting into different promises about the same
+    // parcel — so /shop must not reach for the date helpers itself either.
+    expect(strip(shop)).toMatch(/import ShippingCountdown from '@\/components\/ShippingCountdown'/);
+    expect(strip(shop)).toMatch(/<ShippingCountdown variant="inline"/);
+    expect(strip(shop)).not.toMatch(/computeCutoff|isShippingDay|holidayOn/);
+  });
+
+  it('🔴 shares ONE sentence with the compact variant', () => {
+    // Two near-identical strings is how the two pages start disagreeing. The
+    // variants differ in chrome only, so the copy is built once and both render
+    // it — a second literal here would be the drift itself.
+    expect(countdown.match(/Ships <strong>/g)?.length ?? 0).toBe(1);
+    expect(countdown).toMatch(/variant === 'compact' \|\| variant === 'inline'/);
+  });
+
+  it('🔴 says "order in", never just "in"', () => {
+    // "Ships today in 3:24:11" reads as the parcel moving in three hours. The
+    // clock counts down to the ORDER CUTOFF; the shorter wording turns a
+    // deadline into a delivery promise, which is the one thing this line must
+    // not do. It cost ~30px of width to say it properly.
+    expect(countdown).toMatch(/' · order in '/);
+    expect(strip(countdown)).not.toMatch(/Ships[^<]*<\/strong>\{'\s*in\s*'\}/);
+  });
+
+  it('🔴 reserves its own row on a phone BEFORE the clock arrives', () => {
+    // No wording fits beside the product count at every width and every
+    // dispatch state — at 320px the widest ("Ships Wednesday · order in
+    // 03:24:11") needs 259px of the 193px going spare. So it wraps, and the
+    // placeholder has to wrap with it: reserving one line and then reflowing to
+    // two on mount is a jump on the first screen of the page whose whole job is
+    // showing products above the fold.
+    expect(countdown).toMatch(/ship-inline-ph/);
+    expect(narrow, 'the phone row must reserve the same basis for both')
+      .toMatch(/\.ship-inline,\s*\n\s*\.ship-inline-ph\s+\{ flex: 1 0 100%/);
+  });
+
+  it('costs the desktop nothing — it sits in space the row already had', () => {
+    // `margin-left: auto` puts it hard right of the product count, inside the
+    // existing results row. Measured: first product 466px before and after at
+    // 1280, and 342px at 768. The phone pays ~20px and that is recorded in
+    // CLAUDE.md; a base rule that stacked it would cost every width.
+    expect(globals).toMatch(/\.ship-inline \{[^}]*margin-left: auto/);
+    expect(globals).not.toMatch(/\.ship-inline \{[^}]*flex: 1 0 100%/);
+  });
+
+  it('renders below the filters, directly above the grid', () => {
+    // The client's brief for this page is product and price first; the dispatch
+    // line answers the other half of it ("when am I gonna get it") at the point
+    // the eye reaches the products, rather than pushing them further down.
+    const src = strip(shop);
+    const meta = src.indexOf('className="shop-filter-meta"');
+    const timer = src.indexOf('<ShippingCountdown variant="inline"');
+    const grid = src.indexOf('className="shop-grid"');
+    expect(meta).toBeGreaterThan(-1);
+    expect(timer).toBeGreaterThan(meta);
+    expect(timer).toBeLessThan(grid);
+  });
+});

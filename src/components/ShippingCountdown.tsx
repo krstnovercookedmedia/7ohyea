@@ -98,9 +98,11 @@ function Unit({ value, label }: { value: string; label: string }) {
 
 /**
  * `hero` is the full panel at the top of the home page. `compact` is a single
- * line for the top of a product page — client, 2026-09-09: "a smaller version
- * of the timer up top as well, since no one is probably going to go back to the
- * landing page".
+ * boxed line for the top of a product page — client, 2026-09-09: "a smaller
+ * version of the timer up top as well, since no one is probably going to go back
+ * to the landing page". `inline` is the same sentence with no box at all, for
+ * the /shop results row — client, same day: "can you also add the shipping time
+ * in the Shop?".
  *
  * 🔑 ONE component, one clock. The cutoff is weekend- and holiday-aware and
  * gets the roll-forward subtly wrong if reimplemented (see computeCutoff's
@@ -109,12 +111,12 @@ function Unit({ value, label }: { value: string; label: string }) {
  * shippingHolidays.ts, and the failure would be quiet: two pages promising
  * different dispatch days.
  *
- * ⚠️ The two variants are on OPPOSITE GROUNDS. The hero panel sits on the dark
- * banner and is drawn in white; the product page is paper, so the compact line
- * uses --forest-tint / --forest-line and ink text. A colour that works on one
+ * ⚠️ The variants are on OPPOSITE GROUNDS. The hero panel sits on the dark
+ * banner and is drawn in white; the product and shop pages are paper, so those
+ * two use --forest-tint / --forest-line and ink text. A colour that works on one
  * is invisible on the other — don't share the palette between them.
  */
-export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'hero' | 'compact' } = {}) {
+export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'hero' | 'compact' | 'inline' } = {}) {
   const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; shipLabel: string; localTime: string; holidayName: string | null } | null>(null);
 
   useEffect(() => {
@@ -149,23 +151,45 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
   // dropped to 6px, and everything below jumped 20px the moment the timer
   // mounted — a layout shift on the first screen of the highest-traffic page.
   if (!state) {
-    // Reserve each variant's own height. One placeholder for both would shift
-    // the product page by ~100px when the clock arrives.
+    // Reserve each variant's own height. One placeholder for all three would
+    // shift the product page by ~100px when the clock arrives.
+    //
+    // 🔴 The inline placeholder is `flex: 1 0 100%` on a phone (see the CSS), so
+    // the /shop results row is already two lines tall BEFORE the clock arrives.
+    // Without that it renders one line, then reflows to two the moment the
+    // countdown mounts — a 25px jump on the first screen, which is the same bug
+    // the hero placeholder was fixed for. On desktop the line fits beside the
+    // product count, so the placeholder is zero-width there and costs nothing.
+    if (variant === 'inline') return <span className="ship-inline-ph" aria-hidden />;
     return variant === 'compact'
       ? <div className="ship-compact-ph" aria-hidden />
       : <div className="ship-countdown" style={{ minHeight: 118 }} aria-hidden />;
   }
 
-  if (variant === 'compact') {
-    return (
-      <div className="ship-compact">
+  if (variant === 'compact' || variant === 'inline') {
+    // 🔑 One sentence for both, deliberately. The product page and /shop are two
+    // places quoting the same cutoff, and the way that goes wrong is not a crash
+    // — it is the two of them drifting into slightly different promises about
+    // the same parcel. Only the chrome differs: `compact` is a bordered box,
+    // `inline` is bare text that sits in a row already on the page.
+    //
+    // ⚠️ "order in", not "in": "Ships today in 3:24:11" reads as the PARCEL
+    // moving in three hours. The clock counts down to the ORDER cutoff, and the
+    // shorter wording turns a deadline into a delivery promise. It cost 30px of
+    // width to say it properly and that is the right trade.
+    const line = (
+      <>
         <span className="ship-compact-dot" aria-hidden />
         <span>
-          Ships <strong>{state.shipsToday ? 'today' : state.shipLabel}</strong> — order within{' '}
+          Ships <strong>{state.shipsToday ? 'today' : state.shipLabel}</strong>
+          {variant === 'inline' ? ' · order in ' : ' — order within '}
           <strong className="tnum ship-compact-time">{state.h}:{state.m}:{state.s}</strong>
         </span>
-      </div>
+      </>
     );
+    return variant === 'inline'
+      ? <span className="ship-inline">{line}</span>
+      : <div className="ship-compact">{line}</div>;
   }
 
   const sep = (

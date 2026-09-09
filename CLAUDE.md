@@ -1595,7 +1595,8 @@ gonna get it, when will it ship"*. Measured at 390×844 before this, the first
 product card sat at **556px** — past the bottom of a phone's visible viewport
 (~600px once the browser's own chrome and the tab bar are taken off), so `/shop`
 opened on a headline, a paragraph and three form fields and **no product at
-all**. It is **383px** now, at every phone width from 320 to 560.
+all**. It is **403px** now, at every phone width from 320 to 560 — 383px after
+the above-the-fold work, plus the 20px the dispatch line below cost.
 - **Nothing was deleted and desktop is untouched** (first card 466px, unchanged).
   Every element is still in the HTML on every device; the phone breakpoint just
   decides which of them are worth their share of the opening screen. The savings,
@@ -1612,6 +1613,33 @@ all**. It is **383px** now, at every phone width from 320 to 560.
 - **Filter fields are ~47px on a phone, and that floor is deliberate** — the
   height came out of padding and leading, never out of the tap target, which
   stays above the 44px guideline. Don't buy more pixels there.
+- 🔴 **The dispatch line answers the other half of that brief, and it lives in
+  the RESULTS ROW.** "Can you also add the shipping time in the Shop?" (client,
+  2026-09-09) — `<ShippingCountdown variant="inline" />` in `.shop-filter-meta`,
+  beside the product count. `margin-left: auto` puts it hard right of that count
+  in space the row already had, so **desktop and tablet pay nothing** (466px and
+  342px, both unchanged); the phone pays **20px**, 383 → 403.
+  - **Why not the hero band:** anything added there is a new row of its own at
+    every width, and the page's own history is that the hero was where the
+    savings came from. The results row already existed and already had the space.
+    It is also where it is read — "25 products · ships today, order in 3:24" sits
+    at the point the eye reaches the grid.
+  - ⚠️ **No wording fits beside the count at every width AND every dispatch
+    state.** Measured at 320px: 193px goes spare and the widest state ("Ships
+    Wednesday · order in 03:24:11") needs 259px. So on ≤560px it takes its own
+    row — and **`.ship-inline-ph` must carry the same `flex: 1 0 100%`**, or the
+    row renders one line and reflows to two the moment the clock mounts. The
+    placeholder is `min-height: 16px`, the line's *measured* height, not 13 × 1.3
+    rounded up; a pixel either way still reflows the row.
+  - ⚠️ **It must say "order in", never just "in".** "Ships today in 3:24:11"
+    reads as the parcel moving in three hours — the clock counts down to the
+    ORDER CUTOFF, so the shorter wording turns a deadline into a delivery
+    promise. `Ships {label} in …` is the only form that fits at 320px in every
+    state, and it is the one form that cannot be used.
+  - **One sentence, built once, for `compact` and `inline` both.** Three surfaces
+    now quote this cutoff (home hero, product page, /shop) and the failure mode
+    is not a crash — it is two of them drifting into different promises about the
+    same parcel. Pinned by `shipCutoff.test.ts`, four mutations verified.
 - ⚠️ **Re-measure with `scratchpad/measure-shop.js` after touching any of it.**
   The number that matters is `firstProductTop` against `viewportH`, not how tidy
   the band looks on its own. Two sandbox traps in that measurement: `/api/products`
