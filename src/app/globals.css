@@ -594,8 +594,16 @@ img { display: block; max-width: 100%; }
 .field-on-red::placeholder { color: rgba(255, 255, 255, .62); }
 .nl-copy   { padding: 48px 48px 50px; position: relative; z-index: 1; }
 .nl-photo  { position: relative; background: var(--forest-deep); overflow: hidden; }
+/* 🔴 6%, down from 14% (2026-09-09, when the photo was replaced). The wide
+   version existed to hide a COLOUR MISMATCH: the old photo had a red wash baked
+   into its left quarter at ~#ec4e45 against the panel's #df413f, close enough to
+   read as a mistake rather than a gradient if they butted up unblended.
+   The replacement photo has no wash — its left edge is green foliage — so there
+   is no mismatch left to hide, and 14% of red laid over that foliage was a muddy
+   smear instead. 6% still ties the two halves into one card, which is what the
+   seam is actually for. Compared at 14 / 6 / 0 on screen before choosing. */
 .nl-scrim  { position: absolute; inset: 0; pointer-events: none;
-             background: linear-gradient(90deg, var(--forest) 0%, rgba(223,65,63,0) 14%); }
+             background: linear-gradient(90deg, var(--forest) 0%, rgba(223,65,63,0) 6%); }
 @media (max-width: 768px) {
   /* 🔴 On a phone the photo is BEHIND the copy, not below it. Stacked as two
      grid rows it read as two separate blocks with a join across the middle of
@@ -621,10 +629,18 @@ img { display: block; max-width: 100%; }
   .grid-2col-newsletter > .nl-photo { grid-column: 1; grid-row: 1; }
   .nl-copy  { padding: 34px 24px 190px; }
   .nl-photo { align-self: end; height: 320px; }
-  /* Past the baked-in red. The left fifth of this photo is the solid red wash
-     meant for the desktop seam; under the copy it reads as a red stripe down
-     the side of the picture. 80% leaves it out of frame and keeps the pouch. */
-  .nl-photo img { object-position: 80% center; }
+  /* 🔴 Centre, changed from 80% when the photo was replaced (2026-09-09). 80%
+     was never a composition choice — it existed to push the old photo's
+     baked-in red wash (its left fifth) out of frame, because under the copy that
+     read as a red stripe down the side of the picture. The replacement has no
+     wash, so the reason is gone, and 80% now just crops the pouch off centre in
+     favour of more sun flare.
+     ⚠️ Kept as an explicit rule rather than deleted even though it restates the
+     default: the value was deliberate before and is deliberate now, and a silent
+     default would leave the next person wondering whether anyone had looked.
+     Compared against 80% on screen — cover shows 75% of the width at this
+     aspect, so at centre the pouch and its rock land dead centre. */
+  .nl-photo img { object-position: 50% center; }
   /* Blend downward, because here the red is above the photo rather than to its
      left. ⚠️ The opaque section has to cover every line of copy: white on
      var(--forest) is only 4.23:1 to begin with (see src/config/brand.ts), and

@@ -100,16 +100,18 @@ export default function NewsletterSignup({ spacing = 'inline' }: { spacing?: 'in
           <Image src="/photos/newsletter-bc.webp" alt="" fill sizes="(max-width: 768px) 100vw, 42vw"
             style={{ objectFit: 'cover' }} />
           {/* Ties the photo to the red panel so the join reads as one card — but
-              only just at the seam. This photo ALREADY carries a red wash baked
-              into its left quarter, so a wide gradient would paint red over red
-              and turn that side muddy. What the CSS still has to do is fix the
-              colour: the baked-in red is ~#ec4e45 and the panel is var(--forest)
-              #df413f, close enough to look like a mistake rather than a gradient
-              if they butt up unblended.
-              The photo was swapped for the BC lake/pouch shot, which is supplied
-              with the same wash at the same width — so the 14% stop here and the
-              mobile object-position (80%) both still hold. Check both if it is
-              ever replaced with a photo that lacks the wash.
+              only just at the seam, now 6%.
+              🔴 HISTORY, because it is the reason two numbers moved: the previous
+              photo carried a red wash baked into its left quarter for exactly
+              this seam, at ~#ec4e45 against the panel's #df413f — close enough
+              to read as a mistake rather than a gradient if they butted up
+              unblended, which is what the wide 14% stop was hiding. That comment
+              ended "check both if it is ever replaced with a photo that lacks the
+              wash", and on 2026-09-09 it was: the client supplied a clean version
+              of the same scene. So both were re-checked and both changed — the
+              seam 14% → 6% (14% of red over green foliage is a smear, not a
+              blend) and the mobile object-position 80% → centre (80% only ever
+              existed to push the wash out of frame).
               On mobile it does a different job entirely: the photo is BEHIND the
               copy there, so the scrim is what the text is read against rather
               than a seam blender — see .nl-scrim in globals.css. */}

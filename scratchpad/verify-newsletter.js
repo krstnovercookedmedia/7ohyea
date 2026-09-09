@@ -2,7 +2,11 @@
 // text on flat red and a band of photograph below the last line.
 const { chromium } = require('playwright');
 
-const BASE = 'http://localhost:3123';
+// ⚠️ Was hardcoded to :3123, which means it dies with ERR_CONNECTION_REFUSED
+// the moment you start `next start` on any other port — and it reads as the
+// script being broken rather than the port being wrong. Same trap
+// measure-shop.js had. Takes PORT like the rest of scratchpad/ now.
+const BASE = process.env.BASE || `http://localhost:${process.env.PORT || '3123'}`;
 
 async function measure(page, w, h, label) {
   await page.setViewportSize({ width: w, height: h });

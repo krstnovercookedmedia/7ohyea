@@ -1940,9 +1940,35 @@ there is no edge left to see. Card 554px, down from ~630.
 - ⚠️ **A screenshot taken too early shows a near-black band and reads exactly
   like a broken image** — that is `.nl-photo`'s own `background: var(--forest-deep)`
   showing while the lazy photo decodes. Wait on `img.complete && naturalWidth`.
-- `object-position: 80%` on mobile, not 78% and not centre: the left fifth of
-  this photo is a red wash baked in for the desktop seam, and under the copy it
-  reads as a red stripe down the side of the picture.
+- ✅ **The photo was REPLACED 2026-09-09 and the wash is gone** — the client
+  supplied a clean version of the same BC lake/pouch scene (1644×920; the asset
+  is its centre 3:2 window, `extract 132,0 1380×920`, deliberately the same
+  dimensions as the file it replaced so every tuned number below still describes
+  the same geometry).
+  🔑 **Two values existed ONLY because of that wash, and both moved with it.**
+  The old comment ended "check both if it is ever replaced with a photo that
+  lacks the wash", and that is exactly what happened:
+  - **The desktop seam went 14% → 6%.** The wide stop was hiding a *colour
+    mismatch*: the baked wash was ~`#ec4e45` against the panel's `#df413f`,
+    close enough to read as a mistake rather than a gradient. With no wash the
+    photo's left edge is green foliage, so there is no mismatch to hide and 14%
+    of red over foliage is a smear, not a blend. Compared at 14 / 6 / 0 on
+    screen before choosing; 6% still ties the halves into one card, which is
+    what the seam is for.
+  - **Mobile `object-position` went 80% → centre.** 80% was never composition —
+    it pushed the wash out of frame. Now it only crops the pouch off-centre in
+    favour of more sun flare. `cover` shows 75% of the width at this aspect, so
+    at centre the pouch and its rock land dead centre. Kept as an explicit rule
+    even though it restates the default: the value was deliberate before and is
+    deliberate now, and a silent default would leave the next reader unsure
+    whether anyone had looked.
+  ✅ **Contrast re-measured, unchanged: 4.07–4.19:1** under every line — the
+  scrim is opaque where the copy falls, so what is underneath cannot affect it.
+  That is the design working, not luck.
+  ⚠️ **`scratchpad/verify-newsletter.js` had its port hardcoded to 3123** and
+  died with `ERR_CONNECTION_REFUSED` on any other one, which reads as the script
+  being broken rather than the port being wrong. It takes `PORT` now, like the
+  rest of `scratchpad/`. Same trap `measure-shop.js` had.
 - Padding lives in `.nl-copy`, **not inline on the component** — an inline style
   outranks a media query, which is why it could not be brought down for a phone
   while it was written in the JSX. Same trap as `.buy-row`.
@@ -2131,12 +2157,18 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
   bitten by this over padding. Same trap as `.buy-row`, `.nl-copy` and the pack
   tiles below.
 - **The asset is baked dark, not darkened in CSS** — cropped from
-  `newsletter-bc.webp` (extract 480,80 900×360; resize 860 wide; brightness
-  0.42, saturation 0.55; 9 KB). The crop is right of the **red wash baked into
-  that photo's left ~250px** for the newsletter's desktop seam, and **above the
-  pouch** (top edge ~y=455), so there is no product, no brand mark and no red
-  cast. Uniform darkening keeps the pines' *relative* contrast, which is why
-  this does not become the "brown smudge" the newsletter's stretched crop did.
+  `newsletter-bc.webp` (**extract 180,50 1020×390**; resize 860 wide; brightness
+  0.42, saturation 0.55; 8.5 KB), taken **above the pouch** (top edge ~y=450) so
+  there is no product and no brand mark in it. Uniform darkening keeps the
+  pines' *relative* contrast, which is why this does not become the "brown
+  smudge" the newsletter's stretched crop did.
+  ⚠️ **It was RE-CUT on 2026-09-09 when its source photo was replaced.** The
+  first version was `extract 480,80 900×360`, pushed right to dodge the old
+  photo's baked-in red wash. Leaving that rectangle in place after the swap
+  would have made the recorded provenance describe a crop of a different
+  photograph — so it was re-cut, and centred now that there is no wash to avoid.
+  **If `newsletter-bc.webp` is ever replaced again, re-cut this too** — it is
+  derived from that file, and nothing in the build connects them.
 - 🔴 **The scrim was SWEPT, not guessed, and the first attempt was wrong in the
   opposite direction to the usual one.** `.74/.82/.88` measured **15.7:1** — the
   text was pristine and the photograph was invisible, so the whole point was
