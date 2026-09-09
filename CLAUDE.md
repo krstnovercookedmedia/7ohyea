@@ -1623,9 +1623,10 @@ gonna get it, when will it ship"*. Measured at 390×844 before this, the first
 product card sat at **556px** — past the bottom of a phone's visible viewport
 (~600px once the browser's own chrome and the tab bar are taken off), so `/shop`
 opened on a headline, a paragraph and three form fields and **no product at
-all**. It is **403px** now, at every phone width from 320 to 560 — 383px after
-the above-the-fold work, plus the 20px the dispatch line below cost.
-- **Nothing was deleted and desktop is untouched** (first card 466px, unchanged).
+all**. It is **415px** now, at every phone width from 320 to 560 — 383px after
+the above-the-fold work, plus 32px for the dispatch panel below (20px as a line
+of text, 12 more when it became a panel so it would actually be noticed).
+- **Nothing was deleted** (first card 478px on desktop, 354px at 768).
   Every element is still in the HTML on every device; the phone breakpoint just
   decides which of them are worth their share of the opening screen. The savings,
   in order of size: the lede's second sentence, the eyebrow, the hero band's
@@ -1641,12 +1642,25 @@ the above-the-fold work, plus the 20px the dispatch line below cost.
 - **Filter fields are ~47px on a phone, and that floor is deliberate** — the
   height came out of padding and leading, never out of the tap target, which
   stays above the 44px guideline. Don't buy more pixels there.
-- 🔴 **The dispatch line answers the other half of that brief, and it lives in
-  the RESULTS ROW.** "Can you also add the shipping time in the Shop?" (client,
-  2026-09-09) — `<ShippingCountdown variant="inline" />` in `.shop-filter-meta`,
-  beside the product count. `margin-left: auto` puts it hard right of that count
-  in space the row already had, so **desktop and tablet pay nothing** (466px and
-  342px, both unchanged); the phone pays **20px**, 383 → 403.
+- 🔴 **The dispatch panel answers the other half of that brief, and it lives in
+  the RESULTS ROW.** "Can you also add the shipping time in the Shop?" then
+  "make sure the shipping time in shop is noticeable" (client, both 2026-09-09) —
+  `<ShippingCountdown variant="inline" />` in `.shop-filter-meta`, beside the
+  product count. `margin-left: auto` puts it hard right of that count in space
+  the row already had, so on desktop it is a **pill inside an existing row**
+  rather than a band of its own.
+  - 🔴 **It is a tinted panel, not quiet text, and the first attempt was the
+    wrong call.** It shipped as 13px `--ink-2` with a small dot — the same voice
+    as the "25 products" count beside it, so it read as metadata about the list
+    and the eye went straight past it. It now carries `--forest-tint` /
+    `--forest-line`, 13.5px, a breathing dot and red digits: the same treatment
+    as `.ship-compact` on the product page, which also means the surfaces
+    quoting this cutoff **look** like one thing rather than merely agreeing.
+  - **Cost of being noticed: 12px on the phone** (403 → 415) and **12px on
+    desktop and tablet** (466 → 478, 342 → 354), where the bare line had been
+    free — the results row went 20px to 32px. Bounded because `flex: 1 0 100%`
+    lives only in the ≤560px block; in the base rule it would be a full-width
+    band at every width.
   - **Why not the hero band:** anything added there is a new row of its own at
     every width, and the page's own history is that the hero was where the
     savings came from. The results row already existed and already had the space.
@@ -1656,9 +1670,14 @@ the above-the-fold work, plus the 20px the dispatch line below cost.
     state.** Measured at 320px: 193px goes spare and the widest state ("Ships
     Wednesday · order in 03:24:11") needs 259px. So on ≤560px it takes its own
     row — and **`.ship-inline-ph` must carry the same `flex: 1 0 100%`**, or the
-    row renders one line and reflows to two the moment the clock mounts. The
-    placeholder is `min-height: 16px`, the line's *measured* height, not 13 × 1.3
-    rounded up; a pixel either way still reflows the row.
+    row renders one line and reflows to two the moment the clock mounts.
+  - 🔑 **The placeholder SHARES the rule rather than restating a height.** It
+    was written as its own `min-height` and that is exactly how it drifted: the
+    real line box measures **31.55px** and the hand-copied 32px was 0.45px
+    taller, which rounded to a visible 1px jump on mount. One selector
+    (`.ship-inline, .ship-inline-ph`), one `min-height: 32px`, and the live box
+    rounds up to meet it — nothing to re-measure when the padding changes. Same
+    shape and same reason as `.ship-compact, .ship-compact-ph`.
   - ⚠️ **It must say "order in", never just "in".** "Ships today in 3:24:11"
     reads as the parcel moving in three hours — the clock counts down to the
     ORDER CUTOFF, so the shorter wording turns a deadline into a delivery
@@ -2358,8 +2377,23 @@ stored text compares byte-identical to the source.
   and borders — nearly all the red here. What it doesn't clear is *small* red text
   on white: the `19+` label, eyebrow labels, inline links. This was raised and the
   shade chosen anyway, in favour of matching the logo exactly. **Don't "fix" it by
-  changing `RED`** — that's the brand. The fix, if ever wanted, is a darker red
-  for small text only (`#db3130` is 4.67:1).
+  changing `RED`** — that's the brand.
+- ✅ **The remedy that note anticipated now exists: `--forest-text` (`#bf2220`,
+  i.e. `RED_DEEP`), red for SMALL TEXT and only for that** (added 2026-09-09).
+  Measured off the rendered pixels: `--forest` is **3.61:1** on `--forest-tint`
+  — worse than on plain white, because the tint darkens the ground — and
+  `--forest-text` is **5.18:1** there. First call site is `.ship-compact-time`,
+  the dispatch digits on /shop and the product page, which are 13.5px and are
+  the one thing on that strip a customer has to read.
+  ⚠️ **It is NOT a second brand red.** Use `--forest` for buttons, badges,
+  borders, icons and large type — those clear 3:1 on the logo shade and must
+  keep matching the logo. Reach for `--forest-text` only when the red *is* the
+  words. It is deliberately not overridden under `[data-theme="restraint"]`:
+  that theme's accent is blue, a "deeper red" means nothing there, and nothing
+  sets it.
+  🔑 **Measure, don't assume, when red sits on a tint.** The figure everyone
+  quotes (4.23:1) is red on **white**; every `--forest-tint` panel is a
+  different, slightly worse ground, and the two get conflated.
 - 🔴 **It had drifted into four different reds across 48 places in 16 files.**
   The site ran `#8f1320` while every transactional email used `#a4122b`, a
   visibly different red — email clients strip CSS custom properties, so the

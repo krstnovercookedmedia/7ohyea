@@ -9,6 +9,17 @@
   /* --- Brand: luxury red / black / platinum (token names kept for a clean swap) --- */
   --forest:        #df413f;  /* brand red — the logo red. Source of truth is
                                 src/config/brand.ts (RED); brand.test.ts asserts they match. */
+  /* 🔴 Red for SMALL TEXT, and only for that. `--forest` is 4.23:1 on white and
+     3.61:1 on --forest-tint (measured off the rendered pixels), both under the
+     4.5:1 AA floor for text below 18.66px bold — a known, accepted trade in
+     src/config/brand.ts, which names this exact remedy: "a darker red for small
+     text only". This is RED_DEEP from that file, and it measures 5.18:1 on the
+     tint. ⚠️ NOT a second brand red: use --forest for buttons, badges, borders,
+     icons and large type, which clear 3:1 on the logo shade and must keep
+     matching the logo. Reach for this only when the red IS the words.
+     Not overridden under [data-theme="restraint"] — that theme's accent is blue,
+     a "deeper red" is meaningless there, and nothing sets it (see CLAUDE.md). */
+  --forest-text:   #bf2220;
   --forest-deep:   #1a1a1d;  /* near-black — dark surfaces */
   --forest-darker: #0d0d0f;  /* black — footer / deepest surfaces */
   --sage:          #8a8f99;  /* platinum grey (mid) */
@@ -861,22 +872,64 @@ img { display: block; max-width: 100%; }
 .ship-compact-ph  { visibility: hidden; }
 .ship-compact-dot { width: 7px; height: 7px; border-radius: 50%; flex: none;
                     background: var(--forest); box-shadow: 0 0 0 3px rgba(223,65,63,.18); }
-.ship-compact-time { color: var(--forest); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+/* 🔴 --forest-text, not --forest. These are 13.5px digits ON the red tint, where
+   the logo shade measures 3.61:1 — under the AA floor for text this size, and
+   this is the one element on the strip a customer has to actually read. The
+   deeper red is 5.18:1 there and reads as the same colour at a glance.
+   Both surfaces quoting the cutoff share this class on purpose: /shop's strip
+   and the product page's box must not end up two different-looking clocks. */
+.ship-compact-time { color: var(--forest-text); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 
-/* The same dispatch line with no box, for the /shop results row beside the
-   product count. `margin-left: auto` puts it hard right of that row, in space
-   the row already had — so on a desktop it costs the page nothing at all.
-   13px to match the count it sits opposite; the dot and the digits are what
-   make it register against copy that quiet. */
-.ship-inline {
+/* The dispatch line for the /shop results row, beside the product count.
+   `margin-left: auto` puts it hard right of that row, in space the row already
+   had — so on a desktop it costs the page nothing at all.
+
+   🔴 It is a TINTED PANEL, not quiet text (client, 2026-09-09: "make sure the
+   shipping time in shop is noticeable"). It shipped as 13px --ink-2 with a small
+   dot, which put it in the same voice as the "25 products" count it sits next to
+   — so it read as metadata about the list rather than as a dispatch promise, and
+   the eye skipped it. Same treatment as `.ship-compact` on the product page now,
+   which means all three surfaces quoting this cutoff also LOOK like the same
+   thing. Cost on a phone: 18px (see "/shop above the fold" in CLAUDE.md).
+   ⚠️ The digits need `.ship-inline .ship-compact-time` to be red here.
+   `.ship-inline strong` is one class + one type, which outranks the bare
+   `.ship-compact-time` class — so the time silently rendered in ink while the
+   product page's rendered in brand red. Two surfaces, one component, two
+   different-looking clocks, from specificity alone. */
+.ship-inline, .ship-inline-ph {
   display: inline-flex; align-items: center; gap: 8px; margin-left: auto;
-  font-size: 13px; line-height: 1.3; color: var(--ink-2);
+  min-height: 32px; padding: 6px 11px; border-radius: var(--r-sm);
+  background: var(--forest-tint); border: 1px solid var(--forest-line);
+  font-size: 13.5px; line-height: 1.3; color: var(--ink);
 }
-.ship-inline strong    { color: var(--ink); font-weight: 700; }
-/* 16px, the line's own measured height — not 13 × 1.3 rounded up. A placeholder
-   a pixel taller than the thing it stands in for still reflows the row, and on
-   a phone that row is on the first screen. */
-.ship-inline-ph        { margin-left: auto; min-height: 16px; }
+.ship-inline-ph                        { visibility: hidden; }
+.ship-inline strong                    { color: var(--ink); font-weight: 700; }
+.ship-inline .ship-compact-time        { color: var(--forest-text); font-weight: 700; }
+/* A live clock, so the dot breathes rather than sitting there — the cheapest
+   noticeable thing available, at zero pixels. Slow and low-contrast on purpose:
+   this is beside a product grid, not a countdown pop-up. */
+.ship-inline .ship-compact-dot         { animation: shipDot 2.4s ease-in-out infinite; }
+@keyframes shipDot {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(223, 65, 63, .16); }
+  50%      { box-shadow: 0 0 0 5px rgba(223, 65, 63, .05); }
+}
+/* Decorative motion beside a product grid, so it answers the reduced-motion
+   preference like the hero glow and the scroll cue do. Kept HERE rather than in
+   the shared block at the top of the file: that one is 700 lines away, and the
+   thing this file keeps getting wrong is a rule sitting far from the thing it
+   governs. The dot keeps its static ring from .ship-compact-dot either way, so
+   switching the animation off leaves the strip complete, not half-drawn. */
+@media (prefers-reduced-motion: reduce) {
+  .ship-inline .ship-compact-dot { animation: none; }
+}
+/* 🔑 The placeholder SHARES the box model above rather than restating a height,
+   and `min-height: 32px` sits on both. Hand-copying the height is what caused a
+   1px reflow on mount: the real line box measures 31.55px (13.5 × 1.3 plus 6+6
+   padding and 1+1 border) and a placeholder written as 32px was 0.45px taller,
+   which rounded to a visible 1px jump on the first screen. With the min-height
+   shared, the live box is rounded UP to the same 32 and the two agree by
+   construction — no figure to re-measure when the padding or font size changes.
+   Same shape, and the same reason, as `.ship-compact, .ship-compact-ph`. */
 
 /* 🔴 Air between the express line and the Shop button, at EVERY width. The
    mobile block sets this too, and for a while that was the only place it was
@@ -989,9 +1042,12 @@ img { display: block; max-width: 100%; }
      Wednesday · order in 03:24:11") needs 259px of the 193px going spare, so it
      wraps whatever the copy says. Wrapping is fine; wrapping only AFTER the
      clock mounts is not, which is why .ship-inline-ph carries the same basis.
-     The 7px row gap and the trimmed margin below pay ~11px of the ~25px this
-     costs — see "/shop above the fold" in CLAUDE.md for the running total. */
-  .shop-filter-meta { gap: 7px; margin-bottom: 10px !important; }
+     Full width rather than a pill, now that it is a panel: a 260px box floating
+     against the left edge of a 358px row reads as a fragment, and there is
+     nothing to put beside it.
+     The trimmed row gap and margin below pay a few pixels of what this costs —
+     see "/shop above the fold" in CLAUDE.md for the running total. */
+  .shop-filter-meta { gap: 6px; margin-bottom: 8px !important; }
   .ship-inline,
   .ship-inline-ph   { flex: 1 0 100%; margin-left: 0; }
   .shop-filter-label{ font-size: 9.5px; line-height: 1.2; }

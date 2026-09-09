@@ -180,13 +180,61 @@ describe('the inline variant on /shop', () => {
       .toMatch(/\.ship-inline,\s*\n\s*\.ship-inline-ph\s+\{ flex: 1 0 100%/);
   });
 
-  it('costs the desktop nothing — it sits in space the row already had', () => {
+  it('stays a pill in the existing row on desktop, never a full-width band', () => {
     // `margin-left: auto` puts it hard right of the product count, inside the
-    // existing results row. Measured: first product 466px before and after at
-    // 1280, and 342px at 768. The phone pays ~20px and that is recorded in
-    // CLAUDE.md; a base rule that stacked it would cost every width.
-    expect(globals).toMatch(/\.ship-inline \{[^}]*margin-left: auto/);
-    expect(globals).not.toMatch(/\.ship-inline \{[^}]*flex: 1 0 100%/);
+    // results row that was already there. It is no longer FREE on desktop —
+    // becoming a tinted panel grew that row from 20px to 32px, so the first
+    // product went 466 → 478px at 1280 and 342 → 354px at 768. That is the
+    // recorded cost (CLAUDE.md), and it is bounded precisely because the
+    // full-width rule lives in the phone block: a base `flex: 1 0 100%` would
+    // put a whole band across every width instead.
+    expect(globals).toMatch(/\.ship-inline, \.ship-inline-ph \{[^}]*margin-left: auto/);
+    expect(globals).not.toMatch(/\.ship-inline, \.ship-inline-ph \{[^}]*flex: 1 0 100%/);
+  });
+
+  it('🔴 is a tinted panel, not quiet text', () => {
+    // "Make sure the shipping time in shop is noticeable" (client, 2026-09-09).
+    // It shipped as 13px --ink-2 with a small dot, i.e. the same voice as the
+    // "25 products" count beside it — so it read as metadata about the list
+    // rather than as a dispatch promise. Same treatment as the product page's
+    // box now, which also makes the two surfaces LOOK like one thing.
+    const rule = globals.slice(globals.indexOf('.ship-inline, .ship-inline-ph {'));
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/background: var\(--forest-tint\)/);
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/border: 1px solid var\(--forest-line\)/);
+    // …and it must not slide back to the count's own grey.
+    expect(rule.slice(0, rule.indexOf('}'))).not.toMatch(/color: var\(--ink-2\)/);
+  });
+
+  it('🔴 draws the digits in the small-text red, not the logo red', () => {
+    // Measured off the rendered pixels: --forest is 3.61:1 on --forest-tint at
+    // 13.5px, under the 4.5:1 AA floor — and the digits are the one thing on
+    // this strip a customer has to actually read. --forest-text (RED_DEEP) is
+    // 5.18:1 there and reads as the same colour at a glance.
+    // The logo red stays correct for the dot, the border and the tint, which
+    // clear the 3:1 threshold for non-text; see src/config/brand.ts, which names
+    // this exact remedy rather than changing RED.
+    expect(globals).toMatch(/\.ship-compact-time \{ color: var\(--forest-text\)/);
+    expect(globals).toMatch(/--forest-text:\s*#bf2220/);
+  });
+
+  it('shares the box model with its placeholder rather than restating a height', () => {
+    // A hand-copied height is what caused a 1px reflow on mount: the real line
+    // box is 31.55px and the placeholder said 32px. One rule, one min-height,
+    // and the live box rounds up to meet it — nothing to re-measure when the
+    // padding changes. Same shape as `.ship-compact, .ship-compact-ph`.
+    expect(globals).toMatch(/\.ship-inline, \.ship-inline-ph \{[^}]*min-height: 32px/);
+    expect(globals).toMatch(/\.ship-inline-ph\s+\{ visibility: hidden; \}/);
+  });
+
+  it('the dot animation is a pulse a reduced-motion reader can escape', () => {
+    // A live clock should look live, and a breathing dot is the only noticeable
+    // thing here that costs no pixels. But it is decorative motion beside a
+    // product grid, so it has to answer prefers-reduced-motion like the hero
+    // glow and the scroll cue do.
+    expect(globals).toMatch(/@keyframes shipDot/);
+    expect(globals, 'shipDot has no reduced-motion escape').toMatch(
+      /prefers-reduced-motion: reduce\)\s*\{\s*\.ship-inline \.ship-compact-dot \{ animation: none/,
+    );
   });
 
   it('renders below the filters, directly above the grid', () => {
