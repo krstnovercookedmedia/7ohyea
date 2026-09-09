@@ -32,8 +32,23 @@ function walk(dir: string, out: string[] = []): string[] {
 // Comments stripped first — this file's own prose quotes every phrase it
 // forbids, and so do the notes in page.tsx explaining the correction. Matching
 // raw text would report the explanation as the bug. Same guard as cron.test.ts.
+//
+// 🔴 LINE COMMENTS MUST GO FIRST, and getting this order wrong made the whole
+// sweep blind to most of products.ts. A `//` comment there ends with the path
+// glob `/products/*` — so with block comments stripped first, that stray `/*`
+// opened a comment the regex ran to the NEXT `*/`, 263 lines later. It deleted
+// **16,116 of the file's 50,657 characters**: every product `desc` and `blurb`,
+// `EDU`, and the entire FAQ — exactly the prose this file exists to police, and
+// exactly the prose CLAUDE.md records as having been hand-corrected there.
+// Nothing failed; the sweep just quietly stopped looking.
+// Same bug as the unterminated `/*` in globals.css (see css.test.ts), in a
+// stripper rather than a stylesheet: counting openers against closers cannot
+// find it, because the totals stay balanced.
+// The line-comment pattern is anchored to line start, so running it first
+// removes that whole line — stray `/*` included — and still leaves `https://`
+// inside strings alone.
 const strip = (s: string) =>
-  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+  s.replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 const FILES = walk(join(process.cwd(), 'src'))
   // The imported Wix blog posts are third-party editorial about the compound in
@@ -91,6 +106,36 @@ describe('testing claims describe the powder, never the tablet', () => {
     expect(offenders(/pharmaceutical (grade|standards?)/i)).toEqual([]);
     expect(offenders(/\bGMP\b/)).toEqual([]);
     expect(offenders(/Health Canada[- ]approved/i)).toEqual([]);
+  });
+
+  it('🔴 nothing promises labelling or packaging that does not exist yet', () => {
+    // Client, 2026-09-09: "remove 'clearly labeled' for now since I don't have
+    // proper labels and packaging yet." Same shape as the finished-tablet
+    // testing claims and worse in one way — a customer can check this one
+    // against the parcel in their hands the day it arrives.
+    // It was in TWO places: the home page's reassurance row, which is what was
+    // reported, and `/legality` saying "each item is labelled with its batch
+    // information" — the page whose entire job is claims that hold up. The
+    // second was found by sweeping for the phrasing, which is the reason this
+    // guard exists rather than a note.
+    expect(offenders(/clearly labell?ed/i)).toEqual([]);
+    expect(offenders(/\b(each|every)\s+(item|tablet|bottle|package|order)\b[^.!?]{0,60}\blabell?ed/i)).toEqual([]);
+    // "labelled with ITS batch/strength" is us describing our own packaging.
+    // ⚠️ Deliberately narrower than "labelled with …": the storage FAQ in
+    // products.ts tells the CUSTOMER to keep material "labelled with batch and
+    // date", which is advice about their container and must keep working.
+    expect(offenders(/labell?ed with its\b/i)).toEqual([]);
+    // Nor a claim that the printed strength has been confirmed against content
+    // — that is the per-tablet measurement claim wearing different words.
+    expect(offenders(/number on the label is the number/i)).toEqual([]);
+  });
+
+  it('⚠️ the storage FAQ may still tell a customer to label their own container', () => {
+    // The mirror of the test above, so a later tightening of those patterns
+    // cannot quietly delete legitimate advice. This is about the reader's jar,
+    // not our packaging.
+    const p = FILES.find(({ f }) => f === 'src/lib/products.ts')!.src;
+    expect(p).toMatch(/labell?ed with batch and date/i);
   });
 
   it('the true claim is still made, and names the powder', () => {

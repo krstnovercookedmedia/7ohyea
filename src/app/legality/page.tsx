@@ -23,7 +23,14 @@ const POINTS: { q: string; a: string }[] = [
   },
   {
     q: 'What does "research use only" actually mean for my order?',
-    a: 'Everything we sell is supplied for analytical and laboratory work, not for human or animal consumption. Placing an order confirms you are of legal age in your province and that the material is legal to possess where you are. Each item is labelled with its batch information and ships with an itemized receipt.',
+    // 🔴 "Each item is labelled with its batch information" removed 2026-09-09,
+    // for the reason the client gave for the home page: there is no proper
+    // labelling or packaging yet, so it described something that does not exist
+    // — on the one page whose whole job is claims a customer can rely on. Found
+    // by sweeping for the same phrasing rather than by being reported, which is
+    // why the guard in testingCopy.test.ts now covers labelling too.
+    // The receipt half is true and stays.
+    a: 'Everything we sell is supplied for analytical and laboratory work, not for human or animal consumption. Placing an order confirms you are of legal age in your province and that the material is legal to possess where you are. Each order ships with an itemized receipt.',
   },
   {
     q: 'Do I need a licence or a prescription?',

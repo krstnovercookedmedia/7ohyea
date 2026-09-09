@@ -98,7 +98,17 @@ const HERO_SLIDES_MOBILE = [
 
 const REASSURANCE = [
   { k: 'Third-party tested powders', v: 'The powders the tablets are pressed from are independently lab-tested for purity and alkaloid content' },
-  { k: 'Calibrated strengths', v: '15 / 30 / 50 mg tablets, consistent and clearly labelled' },
+  // 🔴 "clearly labelled" REMOVED, and 80 / 100 mg added (client, 2026-09-09:
+  // "add in 80mg and 100mg and remove 'clearly labeled' for now since I don't
+  // have proper labels and packaging yet"). The labelling claim described
+  // packaging that does not exist — the same shape as the finished-tablet
+  // testing claims, and a promise a customer can check against the parcel in
+  // their hands. What replaces it is the mechanism that IS true and is already
+  // claimed under "How it's made".
+  // The strengths match the marquee below: 80 mg is a 7OH tablet (Spearmint),
+  // 100 mg is the mitragynine tablet — hence "tablets" rather than "7OH
+  // tablets", which would be false of the 100.
+  { k: 'Calibrated strengths', v: '15 / 30 / 50 / 80 / 100 mg tablets, each pressed to a set recipe' },
   { k: 'Discreet, start to finish', v: 'Plain unmarked packaging, and card statements read “Ember Peaks Inc.” — never 7OHYEA' },
   { k: 'Research use only', v: 'Supplied for analytical and laboratory work. Not intended for human consumption' },
 ];
@@ -515,8 +525,14 @@ export default function HomePage() {
         </AnimateIn>
         <div className="grid-reassurance" style={{ borderTop: '1px solid var(--line)' }}>
           {[
+            // 🔴 No strength list here (client, 2026-09-09). It named 15, 30 and
+            // 50 while the catalogue also sells 80 mg (Spearmint) and a 100 mg
+            // mitragynine tablet — so the claim silently EXCLUDED two strengths
+            // from the one thing this card is about. A list of doses in prose is
+            // a copy of the catalogue that nothing keeps in step; "our tablets"
+            // stays true as the range changes.
             { k: 'One formulation per strength',
-              v: 'The 15, 30 and 50 mg tablets are pressed to set recipes rather than mixed to order, so a repeat purchase matches the last one.' },
+              v: 'Our tablets are pressed to set recipes rather than mixed to order, so a repeat purchase matches the last one.' },
             { k: 'Made here, not imported',
               v: 'Production and dispatch both happen in British Columbia. No border crossing, no third-party repackaging in between.' },
             { k: 'The powder is tested first',
