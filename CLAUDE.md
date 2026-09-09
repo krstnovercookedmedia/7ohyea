@@ -2156,27 +2156,50 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
   anything behind the panel at all. The file's own comment had already been
   bitten by this over padding. Same trap as `.buy-row`, `.nl-copy` and the pack
   tiles below.
-- **The asset is baked dark, not darkened in CSS** — cropped from
-  `newsletter-bc.webp` (**extract 180,50 1020×390**; resize 860 wide; brightness
-  0.42, saturation 0.55; 8.5 KB), taken **above the pouch** (top edge ~y=450) so
-  there is no product and no brand mark in it. Uniform darkening keeps the
-  pines' *relative* contrast, which is why this does not become the "brown
-  smudge" the newsletter's stretched crop did.
-  ⚠️ **It was RE-CUT on 2026-09-09 when its source photo was replaced.** The
-  first version was `extract 480,80 900×360`, pushed right to dodge the old
-  photo's baked-in red wash. Leaving that rectangle in place after the swap
-  would have made the recorded provenance describe a crop of a different
-  photograph — so it was re-cut, and centred now that there is no wash to avoid.
-  **If `newsletter-bc.webp` is ever replaced again, re-cut this too** — it is
-  derived from that file, and nothing in the build connects them.
+- 🔴 **The crop is the SUNSET THROUGH THE PINES, changed 2026-09-09** ("can you
+  change the image in the timer box for mbile"). **`extract 940,190 680×410`** of
+  the client's 1644×920 upload; resize 760 wide; brightness **0.52**, saturation
+  **0.70**; 15.2 KB. It replaced the hazy mountain range (`180,50 1020×390` at
+  0.42 / 0.55, 8.5 KB), which was the same photograph's left half.
+  **Two things decided it, both worth reusing on the next swap:**
+  - **Match the panel's aspect.** 680×410 is ~1.66:1, which is what
+    `.ship-countdown` measures on a phone, so `cover` discards almost nothing.
+    The old plate was 2.2:1 and lost a third of its width to the crop — the
+    picture you choose in sharp is not the picture on screen.
+  - **A lighter wash was affordable because it measured better, not worse.** The
+    sunset crop at 0.52/0.70 reads as a photograph; the darker variants read as
+    dark foliage, which is the "brown smudge" failure the newsletter panel
+    already taught. Worst line / brightest pixel across the sweep: mountain
+    (previous) 8.26 / 5.89 · lake-left dim 9.83 / 9.18 · lake-left lit
+    7.53 / 7.19 · sunset dim 8.19 / 7.66 · **sunset lit 6.20 / 5.73** (chosen).
+  - ⚠️ **Every crop avoids the pouch** (orig `x760..940, y460..820`). A partial
+    sachet behind a countdown reads as a mistake, not as branding.
+  - ⚠️ **It is derived from the client's original upload, not from
+    `newsletter-bc.webp`**, although the two are crops of one photograph and the
+    previous version *was* cut from the shipped newsletter asset. Nothing in the
+    build connects any of them, so **if that photo is replaced again, re-cut this
+    too** — otherwise the rectangle above describes a region of a different
+    picture. That already happened once: the first version was
+    `extract 480,80 900×360`, pushed right to dodge the old photo's baked-in red
+    wash, and had to be re-cut when the clean upload landed.
+- **Baked dark in the file, not darkened in CSS.** Uniform darkening keeps the
+  pines' *relative* contrast, so the shapes read while the absolute luminance
+  stays low.
+  🔴 **`css.test.ts` asserts the asset's mean luminance (< 0.42), because file
+  size does not track brightness at all** — this swap shipped a *lighter* photo
+  6 KB *larger* than the original, so the size range that was the only guard
+  would have accepted the completely undarkened crop (0.633 against this one's
+  0.317). Mutation-checked by pointing it at that crop.
 - 🔴 **The scrim was SWEPT, not guessed, and the first attempt was wrong in the
   opposite direction to the usual one.** `.74/.82/.88` measured **15.7:1** — the
   text was pristine and the photograph was invisible, so the whole point was
-  lost. Worst white-on-background by scrim: `.74`→15.74 · `.56`→12.73 ·
-  `.44`→10.92 · `.34`→9.49 · `.24`→**8.28** · `.12`→7.06 · none→5.89.
-  Shipped at `.24/.32/.40`: mountain and pines read clearly, worst line 8.28:1,
-  nearly double the 4.5:1 AA floor. Even with **no** scrim it never drops below
-  5.89:1, because the darkening is in the file — real headroom, not a knife edge.
+  lost. Worst white-on-background by scrim, on the mountain crop: `.74`→15.74 ·
+  `.56`→12.73 · `.44`→10.92 · `.34`→9.49 · `.24`→**8.28** · `.12`→7.06 ·
+  none→5.89. Shipped at `.24/.32/.40` and **kept unchanged for the new crop**
+  rather than re-swept, because it still measures **6.16:1** worst-case there —
+  well over the 4.5:1 AA floor. On the old crop, even with **no** scrim it never
+  dropped below 5.89:1, because the darkening is in the file. Real headroom, not
+  a knife edge — but a brighter crop spends it, so re-measure on any swap.
 - **Layer order is load-bearing**: the first background layer is topmost, so the
   gradient must come *before* the `url()`. Reversed, the photo covers the scrim
   and every figure above is void. Pinned in `css.test.ts`.
@@ -2189,6 +2212,19 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
   `fill` rather than `color` — the transparent override never reaches them, so it
   sampled a white glyph on a white card and reported a confident **1.00:1** for a
   brand mark that is not white-on-background text at all.
+- **Comparing candidate crops: `scratchpad/timer-candidates.js`.** It overrides
+  `background-image` with `addStyleTag` per candidate, so one page load compares
+  every option and no rebuild sits between them. It reports the worst line
+  contrast *and* the panel's brightest pixel — a flare outside any line of text
+  today is still a flare the moment the copy changes.
+  🔴 **`next start` snapshots `public/` at boot, and this is how that bites.**
+  A file written after the server started 404s while the page renders perfectly,
+  so the CSS override silently falls back to the flat tint and **every candidate
+  measures identically** — which reads as "the crop makes no difference", not as
+  a missing asset. Four candidates came back at exactly `14.22:1` before anyone
+  thought to `curl` one. **Restart the server after adding anything to
+  `public/`**, and treat identical numbers across different inputs as a broken
+  harness rather than a finding.
 - Desktop deliberately unchanged: the hero photograph already bleeds through
   behind everything there.
 

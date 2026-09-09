@@ -1288,28 +1288,48 @@ img { display: block; max-width: 100%; }
      Mobile only because this is the panel's own dead space on a phone; on
      desktop the hero photograph is already bleeding through behind everything.
 
+     🔴 THE CROP CHANGED on 2026-09-09 ("can you change the image in the timer
+     box for mobile"), and the numbers below moved with it. It is now the SUNSET
+     THROUGH THE PINES — `extract 940,190 680×410` of the client's 1644×920
+     upload, baked at brightness 0.52 / saturation 0.70 — where it was the hazy
+     mountain range (`180,50 1020×390`, brightness 0.42 / saturation 0.55). Two
+     things decided it: 680×410 is ~1.66:1, which is what the panel itself
+     measures on a phone, so `cover` throws almost nothing away (the old 2.2:1
+     plate lost a third of its width); and a lifted wash was affordable because
+     the sunset crop measures BETTER than the darker mountain one did, not worse.
+     Every crop deliberately avoids the pouch (orig x760..940, y460..820) — a
+     partial sachet behind a countdown reads as a mistake.
+
      ⚠️ THE TEXT IS THE CONSTRAINT, and the newsletter panel is the cautionary
      tale: a red wash thin enough to show the photograph measured ~2.7:1 there,
      so the scrim had to stay opaque. Two things keep this one legible:
-       1. The asset is baked DARK (brightness 0.42, saturation 0.55 — see the
-          commit that added it) rather than darkened in CSS. Uniform darkening
+       1. The asset is baked DARK rather than darkened in CSS. Uniform darkening
           keeps the pines' relative contrast, so the shapes still read while the
           absolute luminance stays low. This is why it does not become the
           "brown smudge" the newsletter's stretched crop did.
        2. The scrim on top is a gradient, heaviest towards the bottom where the
           two lines of body copy sit.
      Measured off the rendered pixels, not eyeballed — scratchpad/verify-timer.js
-     prints the worst white-on-background contrast under every line. Re-run it
-     if either number here changes.
+     prints the worst white-on-background contrast under every line, and
+     scratchpad/timer-candidates.js compares crops without a rebuild. Re-run
+     verify-timer.js if the asset or either number here changes.
      🔑 The scrim was SWEPT rather than guessed, because the first attempt was
-     far too heavy: .74/.82/.88 measured 15.7:1, i.e. the photo was invisible and
-     the whole point was lost. Worst-case contrast by scrim —
-     .74 → 15.74:1 · .56 → 12.73:1 · .44 → 10.92:1 · .34 → 9.49:1 ·
-     .24 → 8.28:1 · .12 → 7.06:1 · none → 5.89:1.
-     .24/.32/.40 is the chosen point: the mountain and pines read clearly and the
-     worst line still measures **8.28:1**, nearly double the 4.5:1 AA floor. Even
-     with no scrim at all it never drops below 5.89:1, because the darkening is
-     baked into the asset — so there is real headroom here, not a knife edge.
+     far too heavy: .74/.82/.88 measured 15.7:1 against the old crop, i.e. the
+     photo was invisible and the whole point was lost. Worst-case contrast by
+     scrim, on that crop — .74 → 15.74:1 · .56 → 12.73:1 · .44 → 10.92:1 ·
+     .34 → 9.49:1 · .24 → 8.28:1 · .12 → 7.06:1 · none → 5.89:1.
+     .24/.32/.40 is the chosen point and it was KEPT for the new crop rather than
+     re-swept, because it still measures **6.16:1** worst-case there — the pines
+     and the flare read clearly and that is well over the 4.5:1 AA floor. There
+     is real headroom here, not a knife edge: even with no scrim at all the old
+     crop never dropped below 5.89:1, because the darkening is baked into the
+     asset.
+     ⚠️ A brighter crop spends that headroom, so a future swap re-measures.
+     Candidates swept for this one, worst line / brightest pixel:
+     mountain (shipped) 8.26 / 5.89 · lake-left dim 9.83 / 9.18 ·
+     lake-left lit 7.53 / 7.19 · sunset dim 8.19 / 7.66 ·
+     **sunset lit 6.20 / 5.73** (chosen — the only one that reads as a
+     photograph rather than dark foliage).
 
      🔑 Layer order: first background is TOPMOST, so scrim → photo → the white
      tint the panel has at every width. */

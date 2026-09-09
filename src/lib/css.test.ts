@@ -211,9 +211,10 @@ describe('the hero dispatch panel', () => {
     expect(base).not.toMatch(/\.ship-countdown[\s\S]{0,300}timer-bc-dark/);
   });
 
-  it('🔴 the asset stays baked dark, so the text keeps its contrast', () => {
+  it('🔴 the asset stays baked dark, so the text keeps its contrast', async () => {
     // Measured off the rendered pixels by scratchpad/verify-timer.js: worst
-    // white-on-background 8.28:1 at .24/.32/.40, and never below 5.89:1 even
+    // white-on-background 6.16:1 at .24/.32/.40 on the sunset crop (8.28:1 on
+    // the mountain one it replaced), and on that crop never below 5.89:1 even
     // with NO scrim, because the darkening is in the file rather than the CSS.
     // That headroom is the whole reason this is not the newsletter panel, where
     // a wash thin enough to show the photo measured ~2.7:1.
@@ -221,6 +222,22 @@ describe('the hero dispatch panel', () => {
     const png = new URL('../../public/photos/timer-bc-dark.webp', import.meta.url);
     expect(statSync(png).size).toBeGreaterThan(2000);
     expect(statSync(png).size).toBeLessThan(40_000);
+    // 🔴 File SIZE says nothing about brightness, and that gap was real: the
+    // crop was swapped on 2026-09-09 for a lighter one 6 KB LARGER than the
+    // original, so the range above would have accepted the undarkened
+    // photograph just as happily. Assert the property the comment claims —
+    // mean relative luminance. This crop bakes to 0.317; the same crop with no
+    // wash on it is 0.633, so the ceiling separates the two with room for a
+    // future swap rather than pinning today's number.
+    const { data, info } = await (await import('sharp'))
+      .default(readFileSync(png)).raw().toBuffer({ resolveWithObject: true });
+    let total = 0, n = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      total += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      n++;
+    }
+    const meanLum = total / n / 255;
+    expect(meanLum, 'timer photo is no longer baked dark').toBeLessThan(0.42);
     // The scrim must stay light enough to actually show the photograph — the
     // first attempt was .74/.82/.88, which measured 15.7:1 and hid it entirely.
     const top = Number(mobile.match(/rgba\(10, 10, 12, \.(\d\d)\) 0%/)?.[1]);
