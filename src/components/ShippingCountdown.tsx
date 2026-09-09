@@ -87,6 +87,32 @@ export function computeCutoff() {
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/**
+ * The time remaining, written with UNITS rather than colons — `9h 43m 38s`.
+ *
+ * 🔴 Client, 2026-09-09: 'can we add the word "Hours" they might mistaken it
+ * with time'. `09:43:38` is exactly the shape of a clock time, so a customer
+ * reads the countdown as "order by 9:43" — a deadline they then miss by nine
+ * hours, or panic about nine hours early. The units remove the ambiguity
+ * outright rather than labelling it.
+ *
+ * Takes the already-padded strings the ticker builds, so there is one place that
+ * decides the padding.
+ *
+ * Exported for tests: it is small, it has two branches, and both of them are
+ * only visible for a few minutes a day on a live clock.
+ */
+export function formatCountdown(h: string, m: string, s: string): string {
+  // The hours slot drops its leading zero, and disappears entirely under an
+  // hour. `0h 43m 12s` reads as broken, and a unit labelling a zero has thrown
+  // away the thing the unit was for.
+  const hrs = Number(h);
+  // Minutes and seconds stay PADDED. `9h 3m 8s` reads as a glitch beside a
+  // ticking clock, and `tnum` (tabular-nums, on the element) already keeps the
+  // width stable, so the padding costs no jitter.
+  return hrs > 0 ? `${hrs}h ${m}m ${s}s` : `${m}m ${s}s`;
+}
+
 function Unit({ value, label }: { value: string; label: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -177,13 +203,28 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
     // moving in three hours. The clock counts down to the ORDER cutoff, and the
     // shorter wording turns a deadline into a delivery promise. It cost 30px of
     // width to say it properly and that is the right trade.
+    //
+    // 🔴 UNITS, not colons (client, 2026-09-09: 'can we add the word "Hours"
+    // they might mistaken it with time'). `09:43:38` is exactly the shape of a
+    // clock time, so a customer reads it as "order by 9:43" — a deadline they
+    // then miss by nine hours, or panic about nine hours early. `9h 43m 38s`
+    // cannot be read that way at all.
+    //
+    // ⚠️ The literal ask — `09:43:38 hours` — was MEASURED and does not fit:
+    // 261px for the shortest state against 249px of text space at 320px, and
+    // 304px for the widest. It wraps the strip to two lines at every phone
+    // width. `9h 43m 38s` carries the same unit information in 238px and fits
+    // every state from 360px up, which is why the letters are abbreviated.
+    // Re-measure before lengthening this (scratchpad, and see CLAUDE.md).
+    //
+    const left = formatCountdown(state.h, state.m, state.s);
     const line = (
       <>
         <span className="ship-compact-dot" aria-hidden />
         <span>
           Ships <strong>{state.shipsToday ? 'today' : state.shipLabel}</strong>
           {variant === 'inline' ? ' · order in ' : ' — order within '}
-          <strong className="tnum ship-compact-time">{state.h}:{state.m}:{state.s}</strong>
+          <strong className="tnum ship-compact-time">{left}</strong>
         </span>
       </>
     );

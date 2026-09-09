@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { computeCutoff } from '../components/ShippingCountdown';
+import { computeCutoff, formatCountdown } from '../components/ShippingCountdown';
 import { SITE } from '../config/site';
 
 // The ship-cutoff countdown is date arithmetic across a timezone with a weekend
@@ -128,6 +128,63 @@ describe('the compact variant on the product page', () => {
     const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
     expect(globals).toMatch(/\.ship-compact, \.ship-compact-ph \{/);
     expect(globals).toMatch(/background: var\(--forest-tint\)/);
+  });
+});
+
+describe('the countdown reads as a DURATION, not a clock time', () => {
+  // 🔴 Client, 2026-09-09: 'can we add the word "Hours" they might mistaken it
+  // with time'. `09:43:38` is the shape of a clock time, so the countdown read
+  // as "order by 9:43" — a deadline a customer then misses by nine hours, or
+  // panics about nine hours early. Both paper surfaces share this string, so
+  // this is one function guarding two screens.
+  const countdown = readFileSync(new URL('../components/ShippingCountdown.tsx', import.meta.url), 'utf8');
+  const code = countdown.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('🔴 never renders the remaining time as h:mm:ss', () => {
+    // The whole point. A colon between the units is the ambiguity.
+    expect(formatCountdown('09', '43', '38')).toBe('9h 43m 38s');
+    expect(formatCountdown('09', '43', '38')).not.toMatch(/:/);
+    // …and the JSX must not go back to interpolating them with colons.
+    expect(code).not.toMatch(/\{state\.h\}:\{state\.m\}:\{state\.s\}/);
+  });
+
+  it('drops the hours slot entirely under an hour', () => {
+    // `0h 43m 12s` reads as broken, and a unit labelling a zero has thrown away
+    // the thing the unit was for.
+    expect(formatCountdown('00', '43', '12')).toBe('43m 12s');
+    expect(formatCountdown('00', '00', '09')).toBe('00m 09s');
+    expect(formatCountdown('00', '43', '12')).not.toContain('0h');
+  });
+
+  it('drops the leading zero on hours but keeps it on minutes and seconds', () => {
+    // Hours: every character counts, and this string is width-bound (below).
+    // Minutes/seconds: `9h 3m 8s` reads as a glitch on a ticking clock, and
+    // `tnum` already holds the width steady so the padding is free.
+    expect(formatCountdown('09', '43', '38').startsWith('9h')).toBe(true);
+    expect(formatCountdown('11', '05', '07')).toBe('11h 05m 07s');
+    expect(formatCountdown('01', '00', '00')).toBe('1h 00m 00s');
+  });
+
+  it('🔴 does NOT spell out "hours", which was measured and does not fit', () => {
+    // The literal request was `09:43:38 hours`. Measured against the /shop
+    // strip's real inner width: 261px for the shortest dispatch state against
+    // 249px of space at 320px, and 304px for the widest ("Ships Wednesday"),
+    // so it wraps the strip to two lines at every phone width. `9h 43m 38s` is
+    // 238px and carries the same information.
+    // If this ever needs to say the word, the strip has to stop being one line
+    // first — re-measure, don't just lengthen it.
+    expect(formatCountdown('09', '43', '38')).not.toMatch(/hours|hrs/i);
+    expect(code).not.toMatch(/order in \{?['"`]?\s*hours/i);
+  });
+
+  it('always carries a unit on every number it shows', () => {
+    // A bare number beside "order in" is the same ambiguity in a new shape.
+    for (const [h, m, s] of [['09', '43', '38'], ['00', '05', '02'], ['23', '59', '59']]) {
+      const out = formatCountdown(h, m, s);
+      const numbers = out.match(/\d+/g) ?? [];
+      const units = out.match(/[hms]/g) ?? [];
+      expect(units.length, out).toBe(numbers.length);
+    }
   });
 });
 

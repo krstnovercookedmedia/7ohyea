@@ -1683,6 +1683,24 @@ of text, 12 more when it became a panel so it would actually be noticed).
     ORDER CUTOFF, so the shorter wording turns a deadline into a delivery
     promise. `Ships {label} in …` is the only form that fits at 320px in every
     state, and it is the one form that cannot be used.
+  - 🔴 **The remaining time carries UNITS, never colons — `9h 43m 38s`**
+    (client, 2026-09-09: *'can we add the word "Hours" they might mistaken it
+    with time'*). `09:43:38` is exactly the shape of a clock time, so the
+    countdown read as "order by 9:43" — a deadline a customer then misses by
+    nine hours, or panics about nine hours early. `formatCountdown()` in
+    `ShippingCountdown.tsx` is the one place that builds it, so both paper
+    surfaces change together.
+    ⚠️ **The literal ask — `09:43:38 hours` — was measured and does NOT fit**:
+    261px for the shortest dispatch state against 249px of text space at 320px,
+    and 304px for the widest ("Ships Wednesday"), so it wraps the strip to two
+    lines at *every* phone width. `9h 43m 38s` is 238px, carries the same unit
+    information, and fits every state from 360px up. **Re-measure before
+    lengthening this line** rather than assuming a word will fit.
+    The hours slot drops its leading zero and disappears entirely under an hour
+    (`43m 12s`) — a unit labelling a zero has thrown away what the unit was for.
+    Minutes and seconds stay padded; `tnum` holds the width steady, so `9h 03m`
+    costs no jitter while `9h 3m 8s` reads as a glitch. Pinned by
+    `shipCutoff.test.ts` (5 tests, four mutations verified).
   - **One sentence, built once, for `compact` and `inline` both.** Three surfaces
     now quote this cutoff (home hero, product page, /shop) and the failure mode
     is not a crash — it is two of them drifting into different promises about the
