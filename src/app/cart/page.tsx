@@ -20,6 +20,8 @@ import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+// Import-free module, deliberately — see the note at the top of src/lib/fx.ts.
+import { usdFromCad, fxDateLabel } from '@/lib/fx';
 
 // Crypto wallets shown on the payment screen. LEAVE EMPTY until you paste your
 // REAL receiving addresses — a wrong/placeholder address would send customer
@@ -43,8 +45,13 @@ function CryptoRow({ w }: { w: { label: string; symbol: string; network?: string
   return (
     <div style={{ padding: '12px 16px', background: 'var(--paper-2)', borderRadius: 'var(--r-sm)', border: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        {/* "USDC (USDC)" — the label and the symbol are the same string for
+            every real wallet here, so the parenthetical said nothing and pushed
+            the network onto a second line on a phone, which is the one part of
+            this row worth reading. Kept for a wallet where they differ
+            ("Bitcoin (BTC)"). */}
         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-          {w.label} ({w.symbol}){w.network ? ` · ${w.network}` : ''}
+          {w.label}{w.symbol && w.symbol !== w.label ? ` (${w.symbol})` : ''}{w.network ? ` · ${w.network}` : ''}
         </span>
         <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(w.address); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch {} }}
           style={{ fontSize: 12, color: copied ? 'var(--forest)' : 'var(--ink-3)', border: '1px solid var(--line)', borderRadius: 99, padding: '3px 10px' }}>
@@ -245,6 +252,11 @@ export default function CartPage() {
   // — and to a screen reader that IS a name error.
   const [formError, setFormError] = useState('');
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
+  // USD/CAD for the crypto screen's converted amount. `null` while unknown,
+  // which is also the permanent state when /api/fx cannot answer — the crypto
+  // block then asks the customer to convert the total themselves, exactly as it
+  // did before. See src/lib/fx.ts.
+  const [fx, setFx] = useState<{ cadPerUsd: number; date: string } | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof OrderForm, string>>>({});
   const [autoCheckout, setAutoCheckout] = useState(false);
   const [promoCode, setPromoCode] = useState('');
@@ -279,6 +291,32 @@ export default function CartPage() {
       if (params.get('checkout') === '1') setAutoCheckout(true);
     }
   }, []);
+
+  // The USD/CAD rate, fetched ONLY once a crypto payment screen is on show —
+  // there is no reason to ask for it while someone is shopping, and this is the
+  // one screen that renders it.
+  //
+  // 🔴 Every failure path leaves `fx` null on purpose, including a rejected
+  // response and a thrown fetch. The crypto block reads null as "we could not
+  // convert" and falls back to asking the customer to do it, so a Bank of Canada
+  // outage costs one convenience line rather than the payment screen. Never make
+  // this set a guessed rate.
+  useEffect(() => {
+    if (!etransferOrder) return;
+    if (etransferOrder.method && etransferOrder.method !== 'crypto') return;
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/fx');
+        if (!res.ok) return;
+        const d = await res.json();
+        if (live && d?.ok && typeof d.cadPerUsd === 'number' && typeof d.date === 'string') {
+          setFx({ cadPerUsd: d.cadPerUsd, date: d.date });
+        }
+      } catch { /* leave null — the block asks the customer to convert */ }
+    })();
+    return () => { live = false; };
+  }, [etransferOrder]);
 
   // Keep the payment-instructions screen reachable: if the customer returns to
   // their order (e.g. after tapping "Pay by card"), re-show it. ?preview=pay
@@ -784,6 +822,9 @@ export default function CartPage() {
             if (!realWallets && !isPreview && !choseCrypto) return null;
             const cryptoWallets = realWallets ? CRYPTO_WALLETS : (isPreview ? DEMO_CRYPTO_WALLETS : []);
             const isDemo = !realWallets && isPreview;
+            // null whenever the rate is unknown OR the arithmetic can't produce a
+            // sane figure — both fall back to asking the customer to convert.
+            const usdc = fx ? usdFromCad(etransferOrder.total, fx.cadPerUsd) : null;
             return (
             <div className="card" style={{ padding: 24, marginBottom: 20, border: choseCrypto ? '2px solid var(--forest)' : '1px solid var(--line)' }}>
               <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>{showAll ? 'Option 3 · No fees' : 'Crypto payment'}</span>
@@ -795,19 +836,77 @@ export default function CartPage() {
               )}
               {cryptoWallets.length > 0 ? (
                 <>
+                  {/* 🔴 THE NETWORK WARNING IS THE MOST IMPORTANT TEXT ON THIS
+                      PAGE. Client, 2026-09-09: "crypto payment instructions need
+                      to make it really clear that USDC must be sent using the
+                      ERC-20 network only."
+                      USDC is issued natively on a dozen chains and the address
+                      format is identical across every EVM one, so a wallet will
+                      happily send Polygon or Arbitrum USDC to this address with
+                      no warning of its own. That money does not arrive, cannot be
+                      credited, and is usually unrecoverable — the worst outcome
+                      anywhere on this site, and the customer's loss, not ours.
+                      It was previously stated only as ` · Ethereum (ERC-20)` in
+                      11px grey on the wallet row, which is a label, not a
+                      warning. Red rather than amber: amber is used here for
+                      "expected, don't worry" (the card statement note), and this
+                      is the opposite of that.
+                      ⚠️ The wrong networks are NAMED. "Use ERC-20" means nothing
+                      to someone who does not know their exchange defaults to
+                      TRC-20; seeing their own chain in a list of wrong ones is
+                      what makes them go and look. */}
+                  <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start', marginBottom: 12, padding: '12px 14px', background: 'var(--forest-tint)', border: '1.5px solid var(--forest)', borderRadius: 'var(--r-sm)' }}>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--forest-text)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ flexShrink: 0, marginTop: 1 }}>
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                    <div style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)' }}>
+                      <strong style={{ color: 'var(--forest-text)', display: 'block', marginBottom: 3 }}>
+                        Send USDC on the Ethereum (ERC-20) network only.
+                      </strong>
+                      USDC also exists on Tron (TRC-20), BNB Chain (BEP-20), Solana, Polygon,
+                      Arbitrum and Base. Coins sent on any of those will <strong>not reach us</strong>,
+                      cannot be credited to your order, and are usually impossible to recover.
+                      <strong> Check the network your wallet or exchange is set to before you send.</strong>
+                    </div>
+                  </div>
                   <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 12 }}>
-                    Convert your order total to USD, then send that amount to the wallet below.
-                    Once sent, email your order number to us so we can confirm your payment.
+                    {usdc !== null
+                      ? <>Send the USDC amount below to the wallet address, on that network. Once sent, email your order number to us so we can confirm your payment.</>
+                      : <>Convert your order total to USD, then send that amount to the wallet below, on that network. Once sent, email your order number to us so we can confirm your payment.</>}
                   </p>
                   {/* The same three values the other two methods expose, and for
                       the same reason: they get retyped into a wallet app and an
                       email, and a mistyped order number is a payment that cannot
                       be matched to an order. */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                    {/* 🔴 The converted amount comes FIRST, because it is the
+                        number they actually send — but the CAD total stays right
+                        under it, because that is the amount owed and the USD
+                        figure is a convenience at a stated rate. See fx.ts.
+                        Rendered only when /api/fx answered: a blank or a $0.00
+                        beside a wallet address is worse than the old copy. */}
+                    {usdc !== null && (
+                      <CopyField label="Amount to send (USDC)" value={usdc.toFixed(2)} mono />
+                    )}
                     <CopyField label="Order total" value={`$${etransferOrder.total.toFixed(2)} CAD`} />
                     <CopyField label="Order number" value={etransferOrder.orderNumber} mono />
                     <CopyField label="Email confirmation to" value={SITE.etransferEmail} />
                   </div>
+                  {/* ⚠️ The rate and its DATE are named, and the figure is called
+                      approximate. Bank of Canada publishes once per business day,
+                      so on a Sunday this can be Friday's rate — stating which day
+                      is what keeps that honest, and citing the central bank is
+                      something a customer can actually go and check. Without
+                      this line the number reads as a price we are committing to,
+                      and "your site said 26.58" is an argument with no answer. */}
+                  {usdc !== null && fx && (
+                    <p style={{ fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.5, marginTop: -6, marginBottom: 14 }}>
+                      Approximate, converted at the Bank of Canada rate for {fxDateLabel(fx.date)}
+                      {' '}(US$1.00 = ${fx.cadPerUsd.toFixed(4)} CAD). Your order total of{' '}
+                      <strong>${etransferOrder.total.toFixed(2)} CAD</strong> is the amount owed — if
+                      the rate has moved, send whatever equals that.
+                    </p>
+                  )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {cryptoWallets.map(w => <CryptoRow key={w.symbol} w={w} />)}
                   </div>

@@ -326,6 +326,60 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
 - **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
+  - 🔴 **THE ERC-20 WARNING IS THE MOST IMPORTANT TEXT ON THE SITE** (client,
+    2026-09-09: *"crypto payment instructions need to make it really clear that
+    USDC must be sent using the ERC-20 network only"*). USDC is issued natively
+    on a dozen chains and **the address format is identical across every EVM
+    one**, so a wallet or exchange will send Polygon or Arbitrum USDC to this
+    address without a word of warning of its own. That money does not arrive,
+    cannot be credited, and is usually unrecoverable — the worst outcome
+    anywhere on this store, and it is the **customer's** loss.
+    It was previously stated only as `· Ethereum (ERC-20)` in 11px grey on the
+    wallet row, which is a label, not a warning. Now a red panel that **names
+    the wrong networks** (Tron/TRC-20, BNB/BEP-20, Solana, Polygon, Arbitrum,
+    Base) — "use ERC-20" means nothing to someone who does not know their
+    exchange defaults to TRC-20, and seeing their own chain in a list of wrong
+    ones is what makes them go and look. It ends on the actionable step: check
+    the network the wallet is set to.
+    ⚠️ **Red, not amber.** Amber on this screen means "expected, don't worry"
+    (the card-statement note); this is the opposite of that.
+    ⚠️ **Do not strengthen it into "gone forever" or "we can recover it".**
+    USDC at this address on another *EVM* chain may in fact be reachable by the
+    wallet's owner, so "permanently lost" is not always true — but it never
+    arrives and cannot be credited, which is. `fx.test.ts` fails on either
+    over-claim.
+  - **The USD amount is converted automatically** (same request). Orders are
+    priced in CAD and USDC is USD-pegged, so the customer otherwise has to do
+    an FX conversion by hand before they can send anything.
+    `src/lib/fx.ts` + `/api/fx`, rate from **Bank of Canada's Valet API**
+    (`FXUSDCAD`, no key) — the central bank on purpose, because naming it and
+    the date on screen makes the figure checkable.
+    🔴 **The CAD total remains the amount owed**, and three properties follow:
+    it rounds **UP** (a cent short on every crypto order is a leak nothing
+    reconciles), the rate **and its date** are cited with the word
+    "Approximate", and **nothing is stored on the order** — quoting at order
+    time would make the store carry the rate movement until the customer
+    actually pays, which can be days.
+    🔴 **`/api/fx` FAILS OPEN to `{ ok: false }`** on every path — unreachable,
+    slow, rejected, unparseable — and the block then reverts to the original
+    "convert your order total to USD" copy. A payment screen that blanks or
+    shows **$0.00** because a central bank's website is down would cost a real
+    order. Verified in the sandbox, where egress is blocked: the route answers
+    `{"ok":false}` and the screen is correct.
+    ⚠️ **Bank of Canada publishes ONCE per business day** (~16:30 ET, nothing at
+    weekends), so a Sunday order sees Friday's rate. Accepted — CAD/USD moves
+    well under 1% a day, the date is on screen, and the CAD total is what is
+    owed. **Don't swap it for a live exchange feed without deciding who carries
+    the movement.**
+    🔴 **The float trap is real here.** `359.04 / 1.2` is `299.20000000000005`,
+    so a naive `Math.ceil(cents)` quotes **299.21** for a true 299.20 — measured
+    at 18 offenders across a 164,041-case sweep. `usdFromCad` rounds the cents
+    to 6 decimals before the ceil. Same class as `defaultParcel`'s weight, which
+    sent `0.30000000000000004` to the carriers and got back zero rates.
+    `fx.test.ts` sweeps rates 1.20–1.60 asserting the figure is never short,
+    never more than a cent over, and exact when the arithmetic is exact.
+    ⚠️ **`fx.ts` must stay import-free** — the cart is a client component and
+    renders the figure. Same rule as `shippingRates.ts` / `shipServices.ts`.
 - `payment_method` stored on orders is one of `card | etransfer | crypto`, and the
   DB check constraint `orders_payment_method_check` now allows exactly those three
   (`2026_07_orders_drop_stripe_payment_method.sql`). History worth knowing: the
