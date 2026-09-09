@@ -31,7 +31,7 @@
  * the carrier's own service name. A carrier that is absent has no restriction —
  * every service it quotes is offered.
  */
-export const SERVICE_RULES: { carrier: RegExp; allow: RegExp[]; why: string }[] = [
+export const SERVICE_RULES: { carrier: RegExp; allow: RegExp[]; why: string; rescue?: boolean }[] = [
   {
     // Canada Post quotes Xpresspost, Expedited Parcel, Regular Parcel and
     // sometimes Priority against one address. Only Xpresspost is sold: the
@@ -50,6 +50,34 @@ export const SERVICE_RULES: { carrier: RegExp; allow: RegExp[]; why: string }[] 
     carrier: /purolator/i,
     allow: [/express/i],
     why: 'Purolator: Express only',
+  },
+  {
+    // 🔴 UPS had NO RULE AT ALL until 2026-09-09, which is not the same as
+    // being allowed — `serviceAllowed()` returns true for any carrier it has no
+    // rule for, so every service UPS quoted was offered unvetted. Reported by
+    // the client: "UPS Express Saver is showing at checkout, that shouldn't be
+    // there."
+    //
+    // Express Saver is UPS's CHEAP express tier, so it was winning the
+    // pre-selected slot — the same shape as Canada Post Expedited and Purolator
+    // Ground, both removed for the same reason. The negative lookahead is what
+    // separates it from the services that are sold: `Express`, `Express Early`
+    // and the timed variants all match, `Express Saver` does not, and
+    // `Standard` and `Expedited` never did.
+    carrier: /ups/i,
+    allow: [/express(?!\s*saver)/i],
+    why: 'UPS: Express only, not Express Saver',
+    // ⚠️ AND UPS IS EXCLUDED FROM THE RESCUE, deliberately. The rescue clause
+    // exists for one reason — Canada Post is the only carrier here that
+    // delivers to a PO box, so it must never disappear. UPS does not deliver to
+    // PO boxes at all (see CARRIER_NOTES), so "never drop this carrier" buys
+    // nothing for it, and rescuing would hand back the exact service the client
+    // asked to remove: at an address quoting no full Express, the cheapest UPS
+    // rate is Standard or Express Saver again.
+    // With this off, UPS simply does not appear where it cannot offer Express.
+    // Canada Post and Purolator still quote, and if nothing does the flat rate
+    // applies — which is the designed safe floor, not an outage.
+    rescue: false,
   },
 ];
 
@@ -132,6 +160,10 @@ export function applyServiceRules<T extends { carrier: string; service: string; 
     // Cheapest, not first: the order rates arrive in is the provider's, and
     // charging a customer more than we had to because of our own service
     // preference is the wrong way to round this off.
+    // A carrier whose rule opts out of the rescue is dropped instead. See the
+    // UPS rule for why that is safe for it and would not be for Canada Post.
+    const rule = SERVICE_RULES.find(r => r.carrier.test(norm(group[0].carrier)));
+    if (rule && rule.rescue === false) continue;
     const cheapest = group.reduce((a, b) => (b.amount < a.amount ? b : a));
     kept.push(cheapest);
     rescued.push(cheapest);

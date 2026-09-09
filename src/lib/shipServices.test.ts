@@ -25,11 +25,11 @@ describe('service allow-list', () => {
   });
 
   it('leaves a carrier with no rule completely unrestricted', () => {
-    // UPS has no rule. If an absent rule defaulted to "deny", adding a carrier
+    // FedEx has no rule. If an absent rule defaulted to "deny", adding a carrier
     // would silently offer nothing and read as the carrier not quoting — the
     // failure this area has produced repeatedly.
-    expect(serviceAllowed('UPS', 'Standard')).toBe(true);
-    expect(serviceAllowed('UPS', 'Express Saver')).toBe(true);
+    expect(serviceAllowed('FedEx', 'Ground')).toBe(true);
+    expect(serviceAllowed('FedEx', 'Priority Overnight')).toBe(true);
     expect(serviceAllowed('FedEx', 'anything at all')).toBe(true);
   });
 
@@ -118,6 +118,68 @@ describe('the rate path applies the rules', () => {
   });
 });
 
+describe('UPS: Express, and not Express Saver', () => {
+  // 🔴 Reported by the client 2026-09-09: "UPS Express Saver is showing at
+  // checkout, that shouldn't be there." The cause was not a bad rule — UPS had
+  // NO rule, and serviceAllowed() returns true for a carrier without one, so
+  // every service UPS quoted was offered unvetted. An absent rule is not a
+  // deliberate "allow everything"; it is a carrier nobody has decided about.
+  it('drops Express Saver and keeps Express', () => {
+    // Express Saver is UPS's CHEAP express tier, so it was winning the
+    // pre-selected slot — the same shape as Canada Post Expedited and Purolator
+    // Ground, both removed for that reason.
+    expect(serviceAllowed('UPS', 'Express Saver')).toBe(false);
+    expect(serviceAllowed('UPS', 'UPS Express Saver')).toBe(false);
+    expect(serviceAllowed('UPS', 'Express')).toBe(true);
+    expect(serviceAllowed('UPS', 'Express Early')).toBe(true);
+  });
+
+  it('drops the ground services too', () => {
+    // Standard is UPS's ground service and Expedited its slower air one.
+    // Neither is what the storefront says it sells.
+    expect(serviceAllowed('UPS', 'Standard')).toBe(false);
+    expect(serviceAllowed('UPS', 'Expedited')).toBe(false);
+    expect(serviceAllowed('UPS', 'Ground')).toBe(false);
+  });
+
+  it('🔴 is NOT rescued — it disappears rather than falling back', () => {
+    // The rescue clause exists for one reason: Canada Post is the only carrier
+    // here that delivers to a PO box, so it must never vanish. UPS does not
+    // deliver to PO boxes at all, so rescuing it buys nothing — and it would
+    // hand back the exact service the client asked to remove, because at an
+    // address quoting no full Express the cheapest UPS rate is Express Saver or
+    // Standard again.
+    const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
+    const { kept, rescued } = applyServiceRules([
+      r('UPS', 'Express Saver', 15.35),
+      r('UPS', 'Standard', 12.10),
+      r('Canada Post', 'Xpresspost', 21.40),
+    ]);
+    expect(kept.map(k => `${k.carrier} ${k.service}`)).toEqual(['Canada Post Xpresspost']);
+    expect(rescued).toEqual([]);
+  });
+
+  it('keeps Canada Post rescuable while UPS is not', () => {
+    // The two rules must not drift into one behaviour. This is the case that
+    // proves `rescue: false` is scoped to the carrier that opted out.
+    const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
+    const { kept, rescued } = applyServiceRules([
+      r('Canada Post', 'Expedited Parcel', 18.85),
+      r('UPS', 'Standard', 12.10),
+    ]);
+    expect(kept.map(k => k.carrier)).toEqual(['Canada Post']);
+    expect(rescued.map(x => x.carrier)).toEqual(['Canada Post']);
+  });
+
+  it('leaves nothing at all when only UPS quotes, so the flat rate applies', () => {
+    // The safe floor by design: getRates() falling back to FLAT_RATE_FALLBACK is
+    // an outcome the checkout handles, and it is better than selling a service
+    // the store has decided not to sell.
+    const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
+    expect(applyServiceRules([r('UPS', 'Express Saver', 15.35)]).kept).toEqual([]);
+  });
+});
+
 describe('a service rule never removes a carrier', () => {
   const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
 
@@ -151,18 +213,18 @@ describe('a service rule never removes a carrier', () => {
       r('Canada Post', 'Expedited Parcel', 18.85),
       r('Purolator', 'Ground', 23.13),
       r('Purolator', 'Express', 29.40),
-      r('UPS', 'Standard', 15.35),
+      r('FedEx', 'Ground', 15.35),
     ]);
     expect(kept.map(k => `${k.carrier} ${k.service}`).sort()).toEqual([
       'Canada Post Expedited Parcel',   // rescued — no Xpresspost quoted
+      'FedEx Ground',                   // no rule
       'Purolator Express',              // Ground dropped, Express kept
-      'UPS Standard',                   // no rule
     ]);
     expect(rescued.map(x => x.carrier)).toEqual(['Canada Post']);
   });
 
   it('reports nothing and changes nothing when every carrier is unrestricted', () => {
-    const input = [r('UPS', 'Standard', 15.35), r('FedEx', 'Ground', 12)];
+    const input = [r('FedEx', 'Ground', 15.35), r('DHL', 'Express Worldwide', 12)];
     const { kept, rescued } = applyServiceRules(input);
     expect(kept).toEqual(input);
     expect(rescued).toEqual([]);
