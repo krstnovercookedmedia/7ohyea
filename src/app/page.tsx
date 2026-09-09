@@ -315,6 +315,42 @@ export default function HomePage() {
                   became unreachable — the hero simply stopped offering reading
                   as an alternative to shopping, on a storefront whose whole
                   complaint has been time-to-product. */}
+              {/* 🔴 EXPRESS SHIPPING, above the button (client, 2026-09-09):
+                  "that info is more important at first glance". It takes the
+                  slot the three stats had, and the stats move onto the bottom of
+                  the photo — so the phone gains this without losing that, and
+                  her face stays where it lands today.
+
+                  ⚠️ THE COPY IS NOT WHAT WAS ASKED FOR, DELIBERATELY. The
+                  request was "express 1-2 day shipping available *most of
+                  Canada*". Two problems, and the first is the real one:
+                  dispatch is from Nanaimo, and Xpresspost from Vancouver Island
+                  is 1-2 business days inside BC but 3-5 to Ontario, Quebec and
+                  the Maritimes — which between them are about 61% of the
+                  country's population. So "1-2 days for most of Canada" is not
+                  approximate, it is backwards. Second, `shippingCopy.test.ts`
+                  fails the build on a named tier carrying a transit promise,
+                  because that exact claim ("Standard 2-4, Express 1-2") was on
+                  the old site, then in the chat rows, and had to be stripped
+                  twice.
+                  What is TRUE and says the same thing: these are the only two
+                  services the store sells (see shipServices.ts — Xpresspost and
+                  Purolator Express, nothing slower), and the carrier's own
+                  arrival date is on screen at checkout. If real transit data
+                  ever backs a number, put it here per region rather than as one
+                  national claim. */}
+              <AnimateIn delay={2} className="hero-row-express">
+                <div className="hero-express">
+                  <svg className="hero-express-icon" width="22" height="22" viewBox="0 0 24 24" fill="none"
+                       stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M13 3 4 14h6l-1 7 9-11h-6l1-7Z" />
+                  </svg>
+                  <div className="hero-express-copy">
+                    <strong>Express shipping, Canada-wide</strong>
+                    <span>Arrival date shown at checkout</span>
+                  </div>
+                </div>
+              </AnimateIn>
               <AnimateIn delay={3} className="hero-row-cta">
                 <div className="hero-cta-row" style={{ display: 'flex', gap: 10, marginBottom: 22, flexWrap: 'wrap', alignItems: 'center' }}>
                   <Link href="/shop" className="btn btn-primary btn-lg hero-cta">Shop the catalog</Link>
@@ -337,6 +373,11 @@ export default function HomePage() {
                 </div>
               </div>
 
+              {/* On a phone this row is positioned over the bottom of the photo
+                  (see .hero-stats in the mobile block) rather than sitting above
+                  it in the flow, which is what makes room for the express line
+                  without moving anything down. CSS only — one copy of the
+                  markup, and desktop is untouched. */}
               <div className="hero-stats" style={{ display: 'flex', gap: 26, flexWrap: 'wrap' }}>
                 {[
                   { n: '100%', l: 'powders third-party tested' },

@@ -18,10 +18,15 @@ const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'ut
 /** JSX comments and CSS comments both carry prose about the bugs below. */
 const code = (s: string) => s.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** The mobile block of globals.css, where the hero order is set. */
+/** The mobile block of globals.css, where the hero order is set.
+ *  To the END of the media query, not a fixed character budget — a 1400-char
+ *  window silently stopped short of the rules added later, and a test that
+ *  cannot see the rule it checks passes by finding nothing. */
 const mobile = (() => {
   const at = globals.indexOf('.hero-banner .grid-hero > div:first-child { display: flex;');
-  return at < 0 ? '' : globals.slice(at, at + 1400);
+  if (at < 0) return '';
+  const end = globals.indexOf('\n}\n', at);
+  return globals.slice(at, end < 0 ? undefined : end);
 })();
 
 describe('the mobile hero order', () => {
@@ -29,25 +34,27 @@ describe('the mobile hero order', () => {
     // A positional selector is correct exactly until someone adds or removes a
     // row, and it fails silently when they do.
     expect(code(mobile)).not.toMatch(/:nth-child/);
-    for (const cls of ['.hero-row-timer', '.hero-stats', '.hero-row-cta', '.hero-photo-mobile']) {
+    for (const cls of ['.hero-row-timer', '.hero-row-express', '.hero-row-cta', '.hero-photo-mobile']) {
       expect(mobile, cls).toMatch(new RegExp(`\\${cls}\\s*\\{ order: \\d`));
     }
   });
 
-  it('runs countdown → stats → button → photo', () => {
+  it('runs countdown → express → button → photo', () => {
     // The order the client asked for, and the order the fade below depends on:
     // the photo's top dissolves into the background right under the button, so
     // anything landing between the two would sit on the dissolve.
+    // The stats are NOT in this list any more — they are positioned over the
+    // photo (see below), so their `order` no longer decides anything.
     const order = (cls: string) => Number(mobile.match(new RegExp(`\\${cls}\\s*\\{ order: (\\d)`))?.[1]);
-    expect(order('.hero-row-timer')).toBeLessThan(order('.hero-stats'));
-    expect(order('.hero-stats')).toBeLessThan(order('.hero-row-cta'));
+    expect(order('.hero-row-timer')).toBeLessThan(order('.hero-row-express'));
+    expect(order('.hero-row-express')).toBeLessThan(order('.hero-row-cta'));
     expect(order('.hero-row-cta')).toBeLessThan(order('.hero-photo-mobile'));
   });
 
   it('every ordered class exists in the page', () => {
     // An order on a class nothing renders is a rule that does nothing, which is
     // the same silent shape as the numbering bug.
-    for (const cls of ['hero-row-logo', 'hero-row-timer', 'hero-row-cta']) {
+    for (const cls of ['hero-row-logo', 'hero-row-timer', 'hero-row-express', 'hero-row-cta']) {
       expect(page, cls).toContain(`className="${cls}`);
     }
   });
@@ -58,6 +65,45 @@ describe('the mobile hero order', () => {
     // how the next reader concludes the headline is still meant to be there.
     expect(globals).not.toContain('hero-row-h1');
     expect(page).not.toContain('hero-row-h1');
+  });
+
+  it('🔴 gives the express row an explicit order', () => {
+    // A flex child with no `order` defaults to 0, which is LESS than the logo's
+    // 1 — so the express line rendered ABOVE the dispatch timer, at the very top
+    // of the phone screen. An unordered child in an ordered column is not
+    // "wherever it was written", it is first.
+    expect(mobile).toMatch(/\.hero-row-express\s+\{ order: \d/);
+    const order = (cls: string) => Number(mobile.match(new RegExp(`\\${cls}\\s*\\{ order: (\\d)`))?.[1]);
+    expect(order('.hero-row-timer')).toBeLessThan(order('.hero-row-express'));
+    expect(order('.hero-row-express')).toBeLessThan(order('.hero-row-cta'));
+  });
+
+  it('🔴 puts the stats OVER the photo, not above it in the flow', () => {
+    // The express line takes the stats' old slot, so the stats move onto the
+    // dark bottom of the photo — out of the flow, which is what keeps the swap
+    // free. Measured at -1px net across 320-430 (measure-hero-swap.js).
+    //
+    // The column must be `position: relative` or the absolute stats escape to
+    // the page and land somewhere unrelated, and `bottom: 0` only means "the
+    // bottom of the photo" while the photo is the LAST item in the order.
+    expect(mobile).toMatch(/\.hero-stats\s+\{ position: absolute; bottom: 0/);
+    expect(mobile).toMatch(/grid-hero > div:first-child \{ position: relative; \}/);
+    const order = (cls: string) => Number(mobile.match(new RegExp(`\\${cls}\\s*\\{ order: (\\d)`))?.[1]);
+    expect(order('.hero-photo-mobile'), 'the photo must be last, or bottom:0 lands on whatever is')
+      .toBeGreaterThan(order('.hero-row-cta'));
+  });
+
+  it('🔴 promises no delivery time in the express line', () => {
+    // The ask was "express 1-2 day shipping, most of Canada". Dispatch is from
+    // Nanaimo: Xpresspost is 1-2 business days inside BC and 3-5 to Ontario,
+    // Quebec and the Maritimes — about 61% of the population — so that claim is
+    // backwards, not merely rounded. The same claim was on the old site and in
+    // the chat rows and had to be stripped twice; the honest version points at
+    // the carrier's own estimate at checkout.
+    const block = page.slice(page.indexOf('hero-express'), page.indexOf('hero-photo-mobile'));
+    expect(block).not.toMatch(/\d\s*[-–]\s*\d\s*(?:business\s*)?day/i);
+    expect(block).not.toMatch(/overnight|next[- ]day|guaranteed/i);
+    expect(block).toMatch(/checkout/i);
   });
 
   it('leaves air above the Shop button', () => {

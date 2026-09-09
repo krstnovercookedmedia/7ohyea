@@ -846,6 +846,17 @@ img { display: block; max-width: 100%; }
    bottom of it. The box's margin AND padding live here rather than inline
    because a phone has to be able to tighten them to pay for the marks' height
    — see the mobile block. */
+/* Express shipping line, above the Shop button. Deliberately quiet — a red
+   panel here would compete with the dispatch timer directly above it, and the
+   timer is the louder of the two claims. */
+.hero-express      { display: flex; align-items: center; gap: 11px; max-width: 430px;
+                     padding: 9px 13px; border-radius: var(--r);
+                     background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.13); }
+.hero-express-icon { color: var(--forest); flex: none; }
+.hero-express-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hero-express-copy strong { font-size: 14.5px; font-weight: 700; color: #fff; letter-spacing: -.005em; }
+.hero-express-copy span   { font-size: 12px; line-height: 1.3; color: var(--platinum-2); }
+
 .ship-countdown  { margin-bottom: 26px; padding: 16px 20px 18px; }
 .hero-timer-wrap { margin-bottom: 20px; }
 /* 🔴 `flex: none` on the marks, and it is load-bearing. The base reset makes
@@ -972,6 +983,7 @@ img { display: block; max-width: 100%; }
   .hero-row-logo     { order: 1; }  /* hidden on mobile — the header carries it */
   .hero-row-timer    { order: 2; }
   .hero-stats        { order: 3; }
+  .hero-row-express  { order: 3; }
   .hero-row-cta      { order: 4; }
   .hero-photo-mobile { order: 5; }
   /* 🔴 Air above the button. "Spacing between the 'shop catalog' button and text
@@ -1090,6 +1102,23 @@ img { display: block; max-width: 100%; }
      alone changes nothing, which is why both are here. Re-measure with
      scratchpad/measure-hero-blocks.js after touching any of these five numbers;
      the figure that must not grow is PHOTO@. */
+  /* 🔴 THE STATS SIT ON THE PHOTO, not above it (client, 2026-09-09): the
+     express line takes their slot, and they move onto "the darker section of
+     the image". Positioned out of the flow, so the swap costs no height and the
+     photo lands where it did before.
+     `bottom: 0` works because the photo is the LAST item in the mobile order and
+     bleeds to the column's edges — the column's bottom edge IS the photo's. If
+     anything is ever ordered after the photo, this lands on that instead.
+     The frame's own gradient already darkens that band to near-black, which is
+     what the white type is read against; measured, not assumed — see
+     scratchpad/measure-hero-blocks.js. */
+  .hero-banner .grid-hero > div:first-child { position: relative; }
+  .hero-stats          { position: absolute; bottom: 0; left: 0; right: 0; z-index: 3;
+                         margin: 0 -16px; padding: 0 16px 13px;
+                         pointer-events: none; }
+  .hero-stats .display { font-size: 17px !important; }
+  .hero-stat-label     { font-size: 11px !important; line-height: 1.25; max-width: 104px; }
+  .hero-express        { padding: 8px 13px; }
   .ship-countdown      { margin-bottom: 6px; padding: 14px 16px 12px; }
   .hero-timer-wrap     { margin-bottom: 6px; }
   .pay-marks           { margin-top: 7px; gap: 6px; }
