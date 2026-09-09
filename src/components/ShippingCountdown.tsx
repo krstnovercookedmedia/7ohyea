@@ -238,14 +238,14 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
   );
 
   return (
-    /* 🔑 `.ship-countdown` carries the margin and padding, NOT an inline style.
-       The payment marks below add height, and on a phone that height has to be
-       paid for out of this box's own spacing — which a media query can only
-       reach if it is in the stylesheet. Same trap as .buy-row and .nl-copy. */
-    <div className="ship-countdown" style={{
-      borderRadius: 'var(--r)',
-      background: 'rgba(255,255,255,.045)', border: '1px solid rgba(255,255,255,.13)', maxWidth: 430,
-    }}>
+    /* 🔑 `.ship-countdown` carries EVERYTHING — margin, padding, and now the
+       background, border, radius and max-width too. None of it may be an inline
+       style: an inline style outranks a media query, so the phone breakpoint
+       could not reach it. That already mattered for the padding (the payment
+       marks' height has to come out of this box's own spacing on a phone) and it
+       is what blocked the mobile background image until these moved out.
+       Same trap as .buy-row and .nl-copy. */
+    <div className="ship-countdown">
       {/* Bigger and red (owner, 2026-09-06). This line is the reason the whole
           panel is here — the digits below only mean something once you have
           read what they are counting down to — and at 13px in platinum it read

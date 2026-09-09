@@ -2118,7 +2118,64 @@ price, so nobody reports it.
   the migration on its first run, inside the transaction, with nothing applied.
   Found by replaying against a scratch Postgres; reading it twice did not.
 
+## Hero dispatch panel: the faded BC photo behind it (phone only)
+Client, 2026-09-09: *"the timer box on the landing mobile page could have a very
+faded nature image in the background... would be nice to use that space to help
+the vibe of the site. see what you can come up with that still shows the text
+clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
+`globals.css`.
+- 🔴 **Every visual property moved OUT of the component's inline style** —
+  background, border, radius, max-width. An inline style outranks a media query,
+  so while `background` lived in the JSX the phone breakpoint could not put
+  anything behind the panel at all. The file's own comment had already been
+  bitten by this over padding. Same trap as `.buy-row`, `.nl-copy` and the pack
+  tiles below.
+- **The asset is baked dark, not darkened in CSS** — cropped from
+  `newsletter-bc.webp` (extract 480,80 900×360; resize 860 wide; brightness
+  0.42, saturation 0.55; 9 KB). The crop is right of the **red wash baked into
+  that photo's left ~250px** for the newsletter's desktop seam, and **above the
+  pouch** (top edge ~y=455), so there is no product, no brand mark and no red
+  cast. Uniform darkening keeps the pines' *relative* contrast, which is why
+  this does not become the "brown smudge" the newsletter's stretched crop did.
+- 🔴 **The scrim was SWEPT, not guessed, and the first attempt was wrong in the
+  opposite direction to the usual one.** `.74/.82/.88` measured **15.7:1** — the
+  text was pristine and the photograph was invisible, so the whole point was
+  lost. Worst white-on-background by scrim: `.74`→15.74 · `.56`→12.73 ·
+  `.44`→10.92 · `.34`→9.49 · `.24`→**8.28** · `.12`→7.06 · none→5.89.
+  Shipped at `.24/.32/.40`: mountain and pines read clearly, worst line 8.28:1,
+  nearly double the 4.5:1 AA floor. Even with **no** scrim it never drops below
+  5.89:1, because the darkening is in the file — real headroom, not a knife edge.
+- **Layer order is load-bearing**: the first background layer is topmost, so the
+  gradient must come *before* the `url()`. Reversed, the photo covers the scrim
+  and every figure above is void. Pinned in `css.test.ts`.
+- ⚠️ **Measure with `scratchpad/verify-timer.js`, don't eyeball** — it hides the
+  text, screenshots the panel and reads the real background pixels under each
+  line. Two traps baked into it: the panel's copy **changes with the clock**
+  ("ships today" is one header line, "next dispatch" is two, ~40px taller), so
+  figures are not comparable across runs unless you note the state; and it
+  **skips `.pay-marks`**, whose "VISA"/"Interac" glyphs are SVG text coloured by
+  `fill` rather than `color` — the transparent override never reaches them, so it
+  sampled a white glyph on a white card and reported a confident **1.00:1** for a
+  brand mark that is not white-on-background text at all.
+- Desktop deliberately unchanged: the hero photograph already bleeds through
+  behind everything there.
+
 ## Pack quantities and pack pricing
+- 🔴 **The tile SIZES live in `.pack-grid` / `.pack-tier*` in `globals.css`, not
+  inline** (client, 2026-09-09: *"pack size buttons on pc need to be larger to be
+  easier to read"*). They could not be enlarged while they were inline —
+  an inline style outranks a media query, so the tiles were stuck at their phone
+  sizes on a 1280px desktop. Only the state-dependent colours stay in the JSX.
+  - **The phone base is untouched at the measured values** (76px track, 11.5px
+    label, 14.5px total, `11px 4px 8px`): nine tiers fit 390px in three rows with
+    nothing clipped, and that was measured. Raising the phone track overflows
+    *silently*, because the tile text is `nowrap`.
+  - Desktop (`≥769px`) is 98px track, 13.5px label, **18px total**, taller
+    padding. Verified at 1024/1280/1440 on **`spearmint-80`**, whose 200-pack is
+    `$2800.00` — the widest string any tile can hold: zero clipping, zero
+    overflow. **Check any track change against that product, not a $3.50 one.**
+  - Cost: the tile grew 94px → 112px tall, so the selector is ~54px taller on
+    desktop. Accepted — it is what "easier to read" buys.
 - Tiers are **1 / 3 / 5 / 10 / 20 / 30 / 50 / 100 / 200**, matching the old Wix
   dropdown so a returning customer finds the size they used to buy. Was
   1/10/30/60.

@@ -569,11 +569,18 @@ export default function ProductPage() {
               {hasPacks && (
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Choose your pack</div>
-                  {/* 76px, not 62px: nine tiers now, and the largest total is
-                      four figures ($2800.00 for 200 x Spearmint). The tile text
-                      is `nowrap`, so a narrower track overflows rather than
-                      wrapping — invisible until the priciest product. */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(76px, 1fr))', gap: 6 }}>
+                  {/* 🔑 Sizes live in `.pack-grid` / `.pack-tier*` in
+                      globals.css, NOT inline. They were inline, and an inline
+                      style outranks a media query — so these tiles were stuck at
+                      their phone sizes on a desktop and could not be enlarged
+                      without moving them out first. Same trap as .buy-row,
+                      .nl-copy and .ship-countdown.
+                      Only the state-dependent colours stay inline below.
+                      76px on a phone (not 62px): nine tiers, and the largest
+                      total is four figures ($2800.00 for 200 x Spearmint). The
+                      tile text is `nowrap`, so a narrower track overflows rather
+                      than wrapping — invisible until the priciest product. */}
+                  <div className="pack-grid">
                     {packTiersFor(p).map(t => {
                       const total = packPrice(p, t.qty);
                       const per = total / t.qty;
@@ -585,21 +592,17 @@ export default function ProductPage() {
                       const wasTotal = packCompareAt(p, t.qty);
                       return (
                         <button key={t.qty} onClick={() => setPack(t.qty)} type="button"
+                          className="pack-tier"
+                          // Only what depends on the SELECTED state stays inline.
                           style={{
-                            position: 'relative', textAlign: 'center', padding: '11px 4px 8px', minWidth: 0,
-                            borderRadius: 'var(--r)', cursor: 'pointer', background: active ? 'var(--sage-tint)' : 'var(--card)',
+                            background: active ? 'var(--sage-tint)' : 'var(--card)',
                             border: active ? '2px solid var(--forest)' : '1px solid var(--line)',
-                            transition: 'border-color .15s, background .15s',
                           }}>
-                          {save > 0 && (
-                            <span style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', background: 'var(--forest)', color: '#fff', fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 99, whiteSpace: 'nowrap' }}>save {save}%</span>
-                          )}
-                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{t.label}</div>
-                          <div className="display" style={{ fontSize: 14.5, fontWeight: 700, color: active ? 'var(--forest)' : 'var(--ink)', marginTop: 2, whiteSpace: 'nowrap' }}>${total.toFixed(2)}</div>
-                          {wasTotal && (
-                            <div style={{ fontSize: 9.5, color: 'var(--ink-4)', textDecoration: 'line-through', whiteSpace: 'nowrap' }}>${wasTotal.toFixed(2)}</div>
-                          )}
-                          <div style={{ fontSize: 9.5, color: 'var(--ink-4)', marginTop: 1, whiteSpace: 'nowrap' }}>${per.toFixed(2)}/ea</div>
+                          {save > 0 && <span className="pack-tier-save">save {save}%</span>}
+                          <div className="pack-tier-qty">{t.label}</div>
+                          <div className="display pack-tier-total" style={{ color: active ? 'var(--forest)' : 'var(--ink)' }}>${total.toFixed(2)}</div>
+                          {wasTotal && <div className="pack-tier-was">${wasTotal.toFixed(2)}</div>}
+                          <div className="pack-tier-ea">${per.toFixed(2)}/ea</div>
                         </button>
                       );
                     })}

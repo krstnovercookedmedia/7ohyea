@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 
 const reset = readFileSync(new URL('../app/reset.css', import.meta.url), 'utf8');
 const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
@@ -165,6 +165,117 @@ describe('fields inside a red panel', () => {
       expect(readFileSync(new URL('../../' + file, import.meta.url), 'utf8'), file)
         .toMatch(/className="field-on-red"/);
     }
+  });
+});
+
+describe('the hero dispatch panel', () => {
+  const countdown = readFileSync(new URL('../components/ShippingCountdown.tsx', import.meta.url), 'utf8');
+  const mobile = (() => {
+    const at = globals.indexOf('@media (max-width: 768px)');
+    return at < 0 ? '' : globals.slice(at);
+  })();
+
+  it('🔴 keeps its background in CSS, never inline', () => {
+    // An inline style outranks a media query, so while `background` lived on the
+    // component the phone breakpoint could not put a photo behind it at all.
+    // Same trap as .nl-copy above, .buy-row and the pack tiles below — and the
+    // component's own comment had already been bitten by it once, over padding.
+    expect(globals).toMatch(/\.ship-countdown\s+\{[^}]*background: rgba\(255, 255, 255, \.045\)/);
+    // ⚠️ LAST occurrence, not the first. `className="ship-countdown"` appears
+    // twice: the pre-mount placeholder comes first and legitimately carries an
+    // inline `minHeight`. Anchoring on the first one measured the placeholder
+    // and waved a background straight back onto the real panel — this assertion
+    // passed against that exact mutation until it was anchored properly.
+    const at = countdown.lastIndexOf('className="ship-countdown"');
+    const box = countdown.slice(at, countdown.indexOf('>', at) + 1);
+    expect(box).not.toMatch(/background/);
+    expect(box).not.toMatch(/maxWidth/);
+    expect(box).not.toMatch(/border/);
+    // The placeholder is the one allowed an inline style, and only for height.
+    expect(countdown).toMatch(/className="ship-countdown" style=\{\{ minHeight: 118 \}\}/);
+  });
+
+  it('🔴 faded photo on the phone only, with a scrim over it', () => {
+    // Client, 2026-09-09: "a very faded nature image in the background… that
+    // still shows the text clearly". Phone only — on desktop the hero
+    // photograph already bleeds through behind everything.
+    expect(mobile).toMatch(/\.ship-countdown\s+\{[\s\S]{0,400}url\('\/photos\/timer-bc-dark\.webp'\)/);
+    // The scrim must be ABOVE the photo. First background layer is topmost, so
+    // the gradient has to come first — reversed, the photo covers the scrim and
+    // every contrast figure below is void.
+    const rule = mobile.slice(mobile.indexOf('.ship-countdown      {'));
+    const bg = rule.slice(rule.indexOf('background:'), rule.indexOf('}'));
+    expect(bg.indexOf('linear-gradient')).toBeLessThan(bg.indexOf('url('));
+    // Desktop must NOT get it: the base rule stays a flat tint.
+    const base = globals.slice(0, globals.indexOf('@media (max-width: 768px)'));
+    expect(base).not.toMatch(/\.ship-countdown[\s\S]{0,300}timer-bc-dark/);
+  });
+
+  it('🔴 the asset stays baked dark, so the text keeps its contrast', () => {
+    // Measured off the rendered pixels by scratchpad/verify-timer.js: worst
+    // white-on-background 8.28:1 at .24/.32/.40, and never below 5.89:1 even
+    // with NO scrim, because the darkening is in the file rather than the CSS.
+    // That headroom is the whole reason this is not the newsletter panel, where
+    // a wash thin enough to show the photo measured ~2.7:1.
+    // A brighter asset would void every one of those numbers.
+    const png = new URL('../../public/photos/timer-bc-dark.webp', import.meta.url);
+    expect(statSync(png).size).toBeGreaterThan(2000);
+    expect(statSync(png).size).toBeLessThan(40_000);
+    // The scrim must stay light enough to actually show the photograph — the
+    // first attempt was .74/.82/.88, which measured 15.7:1 and hid it entirely.
+    const top = Number(mobile.match(/rgba\(10, 10, 12, \.(\d\d)\) 0%/)?.[1]);
+    expect(top).toBeGreaterThan(0);
+    expect(top, 'scrim so heavy the photo is invisible again').toBeLessThan(50);
+  });
+});
+
+describe('the pack size tiles', () => {
+  const product = readFileSync(new URL('../app/product/[id]/page.tsx', import.meta.url), 'utf8');
+
+  it('🔴 sizes live in CSS, so the desktop can differ from the phone', () => {
+    // Client, 2026-09-09: "pack size buttons on pc need to be larger to be
+    // easier to read." They could not be: every size was an inline style, which
+    // outranks a media query. Same trap as .ship-countdown and .nl-copy.
+    expect(globals).toMatch(/\.pack-grid\s+\{[^}]*minmax\(76px, 1fr\)/);
+    expect(globals).toMatch(/@media \(min-width: 769px\)[\s\S]{0,600}\.pack-grid\s+\{[^}]*minmax\(98px, 1fr\)/);
+    // ⚠️ Scoped to the tile's own markup, from the button to its close tag —
+    // not a fixed character budget from the grid. A 1200-char window stopped
+    // short of the last two lines of the tile and passed against a `fontSize`
+    // put back on one of them.
+    const from = product.indexOf('className="pack-tier"');
+    const tile = product.slice(from, product.indexOf('</button>', from));
+    expect(from).toBeGreaterThan(-1);
+    // Only state-dependent colour may stay inline on a tile.
+    expect(tile).not.toMatch(/fontSize/);
+    expect(tile).not.toMatch(/padding/);
+    expect(tile).not.toMatch(/whiteSpace/);
+    // …and every line of the tile must be wearing one of the classes.
+    for (const c of ['pack-tier-qty', 'pack-tier-total', 'pack-tier-was', 'pack-tier-ea']) {
+      expect(tile, `${c} missing from the tile`).toContain(c);
+    }
+  });
+
+  it('🔴 the PHONE base is untouched at the measured values', () => {
+    // Nine tiers at 76px fit a 390px phone in three rows with nothing clipped,
+    // and that was measured. Only the >=769px block grows. Raising the phone
+    // track would overflow, silently: the tile text is `nowrap`.
+    expect(globals).toMatch(/\.pack-tier-qty\s+\{ font-size: 11\.5px/);
+    expect(globals).toMatch(/\.pack-tier-total \{ font-size: 14\.5px/);
+    expect(globals).toMatch(/\.pack-tier\s+\{[^}]*padding: 11px 4px 8px/);
+  });
+
+  it('desktop is actually bigger, not just different', () => {
+    // ⚠️ Anchored to the media query that follows the BASE pack rules, not the
+    // first `min-width: 769px` in the file — there is an earlier one (it zeroes
+    // --bottom-nav-h on desktop), and slicing from that swept in the base
+    // `.pack-tier-qty` and read the phone's 11.5px as the desktop size.
+    const desk = globals.slice(
+      globals.indexOf('@media (min-width: 769px)', globals.indexOf('.pack-tier-ea')));
+    const size = (cls: string) =>
+      Number(desk.match(new RegExp(`\\.${cls}\\s*\\{[^}]*font-size: ([\\d.]+)px`))?.[1]);
+    expect(size('pack-tier-qty')).toBeGreaterThan(11.5);
+    expect(size('pack-tier-total')).toBeGreaterThan(14.5);
+    expect(size('pack-tier-ea')).toBeGreaterThan(9.5);
   });
 });
 

@@ -945,7 +945,50 @@ img { display: block; max-width: 100%; }
 .hero-express-copy strong { font-size: 14.5px; font-weight: 700; color: #fff; letter-spacing: -.005em; }
 .hero-express-copy span   { font-size: 12px; line-height: 1.3; color: var(--platinum-2); }
 
-.ship-countdown  { margin-bottom: 26px; padding: 16px 20px 18px; }
+/* ── Pack selector on the product page ──────────────────────────────────────
+   🔴 The SIZES live here, not inline on the buttons, because an inline style
+   outranks a media query — which is why these tiles were stuck at their phone
+   sizes on a 1280px desktop. Client, 2026-09-09: "pack size buttons on pc need
+   to be larger to be easier to read."
+   The base values below are exactly what was inline before, so the PHONE is
+   untouched: nine tiers at 76px fit 390px in three rows with nothing clipped,
+   and that was measured. Only the ≥769px block grows.
+   ⚠️ Tile text is `nowrap` by design — a narrower track overflows rather than
+   wrapping, and the widest string is "$2800.00" (200 x Spearmint), so any track
+   change has to be checked against that product, not against a $3.50 one. */
+.pack-grid       { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }
+.pack-tier       { position: relative; text-align: center; padding: 11px 4px 8px; min-width: 0;
+                   border-radius: var(--r); cursor: pointer;
+                   transition: border-color .15s, background .15s; }
+.pack-tier-save  { position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+                   background: var(--forest); color: #fff; font-size: 9px; font-weight: 700;
+                   padding: 1px 5px; border-radius: 99px; white-space: nowrap; }
+.pack-tier-qty   { font-size: 11.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.pack-tier-total { font-size: 14.5px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+.pack-tier-was   { font-size: 9.5px; color: var(--ink-4); text-decoration: line-through; white-space: nowrap; }
+.pack-tier-ea    { font-size: 9.5px; color: var(--ink-4); margin-top: 1px; white-space: nowrap; }
+
+/* Desktop only. `min-width: 769px` mirrors the 768px phone breakpoint used
+   everywhere else in this file, so there is no width where both apply. */
+@media (min-width: 769px) {
+  .pack-grid       { grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 8px; }
+  .pack-tier       { padding: 14px 7px 11px; }
+  .pack-tier-save  { font-size: 10px; padding: 2px 7px; }
+  .pack-tier-qty   { font-size: 13.5px; }
+  .pack-tier-total { font-size: 18px; }
+  .pack-tier-was   { font-size: 11px; }
+  .pack-tier-ea    { font-size: 11px; }
+}
+
+/* The hero dispatch panel. Every visual property lives here rather than inline
+   on the component, because the phone breakpoint below has to be able to reach
+   the background — an inline style would outrank it. */
+.ship-countdown  {
+  margin-bottom: 26px; padding: 16px 20px 18px;
+  max-width: 430px; border-radius: var(--r);
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .13);
+}
 .hero-timer-wrap { margin-bottom: 20px; }
 /* 🔴 `flex: none` on the marks, and it is load-bearing. The base reset makes
    every <svg> `display: block`, so without a flex row they stack one per line —
@@ -1222,7 +1265,45 @@ img { display: block; max-width: 100%; }
   .hero-stats .display { font-size: 17px !important; }
   .hero-stat-label     { font-size: 11px !important; line-height: 1.25; max-width: 104px; }
   .hero-express        { padding: 8px 13px; }
-  .ship-countdown      { margin-bottom: 6px; padding: 14px 16px 12px; }
+  /* 🔴 A faded BC landscape behind the dispatch panel, on the phone only
+     (client, 2026-09-09: "could have a very faded nature image in the
+     background... would be nice to use that space to help the vibe of the site.
+     see what you can come up with that still shows the text clearly").
+     Mobile only because this is the panel's own dead space on a phone; on
+     desktop the hero photograph is already bleeding through behind everything.
+
+     ⚠️ THE TEXT IS THE CONSTRAINT, and the newsletter panel is the cautionary
+     tale: a red wash thin enough to show the photograph measured ~2.7:1 there,
+     so the scrim had to stay opaque. Two things keep this one legible:
+       1. The asset is baked DARK (brightness 0.42, saturation 0.55 — see the
+          commit that added it) rather than darkened in CSS. Uniform darkening
+          keeps the pines' relative contrast, so the shapes still read while the
+          absolute luminance stays low. This is why it does not become the
+          "brown smudge" the newsletter's stretched crop did.
+       2. The scrim on top is a gradient, heaviest towards the bottom where the
+          two lines of body copy sit.
+     Measured off the rendered pixels, not eyeballed — scratchpad/verify-timer.js
+     prints the worst white-on-background contrast under every line. Re-run it
+     if either number here changes.
+     🔑 The scrim was SWEPT rather than guessed, because the first attempt was
+     far too heavy: .74/.82/.88 measured 15.7:1, i.e. the photo was invisible and
+     the whole point was lost. Worst-case contrast by scrim —
+     .74 → 15.74:1 · .56 → 12.73:1 · .44 → 10.92:1 · .34 → 9.49:1 ·
+     .24 → 8.28:1 · .12 → 7.06:1 · none → 5.89:1.
+     .24/.32/.40 is the chosen point: the mountain and pines read clearly and the
+     worst line still measures **8.28:1**, nearly double the 4.5:1 AA floor. Even
+     with no scrim at all it never drops below 5.89:1, because the darkening is
+     baked into the asset — so there is real headroom here, not a knife edge.
+
+     🔑 Layer order: first background is TOPMOST, so scrim → photo → the white
+     tint the panel has at every width. */
+  .ship-countdown      {
+    margin-bottom: 6px; padding: 14px 16px 12px;
+    background:
+      linear-gradient(180deg, rgba(10, 10, 12, .24) 0%, rgba(10, 10, 12, .32) 55%, rgba(10, 10, 12, .40) 100%),
+      url('/photos/timer-bc-dark.webp') center / cover no-repeat,
+      rgba(255, 255, 255, .045);
+  }
   .hero-timer-wrap     { margin-bottom: 6px; }
   .pay-marks           { margin-top: 7px; gap: 6px; }
   .home-picks          { padding-top: 24px; }
