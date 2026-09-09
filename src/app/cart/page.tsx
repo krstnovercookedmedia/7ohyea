@@ -681,28 +681,35 @@ export default function CartPage() {
             </div>
             <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by credit card</h2>
             <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 12 }}>
-              You&apos;ll be taken to a secure payment page. Enter the amount and your order number as shown below, then complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
+              You&apos;ll be taken to a secure payment page. Enter the amount shown below, then complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
             </p>
-            {/* The hosted card link carries no order reference of its own, so the
-                note field is the only thing tying a payment back to an order.
-                Two orders with the same total are otherwise indistinguishable. */}
+            {/* 🔴 The AMOUNT IS THE ONLY FIELD, and the order number is
+                deliberately not asked for (client, 2026-09-09: "for credit card
+                checkout we can remove the order #. There's no place to put the
+                order number on the credit card site").
+                This block used to show a "Note / memo" field pre-filled with the
+                order number and a paragraph insisting it be pasted there —
+                written on the assumption that Square's hosted link has a note
+                field. It does not. So the instruction asked the customer to do
+                something the payment page gives them no way to do, which reads
+                as the store's own screen being wrong.
+                Nothing is lost by removing it: an instruction that cannot be
+                followed was never carrying the reference anyway. Reconciliation
+                is by the cardholder name against the order name, which the
+                client reports has matched every time so far, plus the summed
+                "Pending payment" figure on /admin → Overview. If a total ever
+                cannot be matched, e-Transfer and crypto still carry the order
+                number and those paths are unchanged. */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
               <CopyField label="Amount" value={`$${etransferOrder.total.toFixed(2)} CAD`} />
-              <CopyField label="Note / memo" value={etransferOrder.orderNumber} mono />
             </div>
-            <p style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.6, marginBottom: 12 }}>
-              {/* Explicit {' '} — a plain space here is dropped when the same text
-                  node also contains an HTML entity (&apos;), which silently ran
-                  "number" into "in". Don't replace it with a literal space. */}
-              Please put <strong>only your order number</strong>{' '}in the note field, nothing else. It&apos;s how we match your payment to your order.
-            </p>
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 16, padding: '11px 13px', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 'var(--r-sm)' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
               </svg>
               <span>Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong>, which is expected.</span>
             </div>
-            <PayByCardButton amount={etransferOrder.total} orderNumber={etransferOrder.orderNumber} />
+            <PayByCardButton amount={etransferOrder.total} />
           </div>
           )}
 

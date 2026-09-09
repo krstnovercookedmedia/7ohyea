@@ -219,14 +219,35 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
 ## Payment screen copy buttons
 - `src/components/CopyField.tsx` — label + value + Copy, used by **all three
   methods** on `/cart` after an order is placed, and on the order detail page a
-  customer returns to when paying later. Card: amount, note/memo. e-Transfer:
+  customer returns to when paying later. Card: **amount only**. e-Transfer:
   send-to, amount, message/reference. Crypto: order total, order number, email
   address (the wallet address keeps its own `CryptoRow` copy button).
-- **Why it matters more here than it looks:** every one of these values is
-  retyped by hand into a bank app or a hosted payment page. A wrong amount is an
-  underpayment to chase; a wrong order number is a payment that can't be matched
-  to an order at all — and the Square link carries no order reference of its own,
-  so the note field the customer types is the only thing tying the two together.
+- 🔴 **The card screen asks for NOTHING BUT THE AMOUNT** (client, 2026-09-09:
+  *"for credit card checkout, we can remove the order #. There's no place to put
+  the order number on the credit card site and it's been fine so far figuring out
+  who's who since the name on credit card almost always matches the order"*).
+  It used to show a **Note / memo** field pre-filled with the order number and a
+  paragraph insisting *only* that go in it — written on the assumption that
+  Square's hosted link has a note field. **It does not.** So the storefront was
+  telling the customer to do something the payment page gives them no way to do,
+  which reads as our own screen being broken.
+  **Nothing was lost by removing it**: an instruction that cannot be followed was
+  never carrying the reference anyway. Reconciliation is cardholder name against
+  order name, plus the summed **"Pending payment"** figure on `/admin` → Overview.
+  ⚠️ **This file argued the opposite for weeks** — "the note field is the only
+  thing tying the two together" — and that reasoning is persuasive enough to be
+  re-derived by anyone who has not been told there is no field. The
+  counter-argument is not "the reference stopped mattering", it is **"there is
+  nowhere to put it"**, and that does not change until Square's Payment Links API
+  exists. Guarded by **`src/lib/cardPayment.test.ts`** (10 tests, six mutations
+  verified), which fails if the field, the instruction, or a synonym of it comes
+  back, and separately asserts e-Transfer and crypto **keep** the order number —
+  those have real fields for it, so this removal must not spread to them.
+- **Why the amount still matters more than it looks:** every one of these values
+  is retyped by hand into a bank app or a hosted payment page, and Square's link
+  takes a **customer-entered** amount. A wrong amount is an underpayment to
+  chase. On e-Transfer and crypto a wrong order number is a payment that can't be
+  matched to an order at all.
 - ⚠️ **"Copied" only ever appears after the write actually resolved.** The
   clipboard call fails in an insecure context and in some locked-down webviews;
   claiming success anyway is worse than saying nothing, because the customer
@@ -250,11 +271,13 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
     the exact bug being fixed. `opened.opener = null` isolates it instead.
   It still renders a real `<a href="/pay">`, so long-press "open in new tab",
   middle-click and a no-JS load all keep working.
-- Tapping Pay also **copies the order number** — it's the value nobody can retype
-  from memory, and Square's note field is the only link back to the order. An
-  in-app browser additionally gets a line telling them to reopen in a real
-  browser, gated on the user agent **after mount** (branching on it during render
-  is a hydration mismatch).
+- Tapping Pay **copies the AMOUNT** — unformatted (`47.53`, no `$`, no ` CAD`),
+  because it is pasted into a number field. It copied the *order number* until
+  2026-09-09, on the reasoning that it is the value nobody can retype from
+  memory: true, and beside the point once there is no field to paste it into. The
+  amount is now the only value keyed in by hand. An in-app browser additionally
+  gets a line telling them to reopen in a real browser, gated on the user agent
+  **after mount** (branching on it during render is a hydration mismatch).
 
 ## Payments (Square; Stripe fully removed)
 - **Card:** the order is placed first, then the customer pays via a **Square**
@@ -270,13 +293,18 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
     Overview "Pending payment" card now shows the summed dollar value of pending
     orders (`pendingValue` from `/api/admin/overview`), so a Square deposit can be
     matched against a total.
-  - **Asking the customer to carry the reference is DONE** (`src/app/cart/page.tsx`,
-    the `showCard` block). The card screen shows copyable **Amount** and
-    **Note / memo** fields, the memo pre-filled with the order number, plus "put
-    *only* your order number in the note field, nothing else — it's how we match
-    your payment to your order". This line used to say it was outstanding; it
-    isn't, and reading a stale note is how a built feature gets re-suggested as
-    work. What remains genuinely blocked is only the per-order Square link.
+  - 🔴 **Asking the customer to carry the reference was REMOVED 2026-09-09** —
+    it was built, and there is no field on Square's hosted page to paste it
+    into, so the instruction could not be followed. See "Payment screen copy
+    buttons" above for the client's wording and the guard. **Do not re-file
+    "have the customer put the order number in the note" as work**: it has now
+    been both built and withdrawn, and the blocker is Square's page, not our
+    copy. What remains genuinely blocked is the per-order Square link.
+    ⚠️ **So card reconciliation is by NAME**, and that is the client's accepted
+    trade rather than an oversight — the cardholder name has matched the order
+    name every time so far. The residual gap is a card in someone else's name
+    (a gift, a spouse's card) landing on a total shared with another pending
+    order. `/admin` → Overview's summed "Pending payment" is the tool for it.
 - **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).

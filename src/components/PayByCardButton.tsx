@@ -3,18 +3,28 @@
 import { useEffect, useState } from 'react';
 
 /**
- * "Pay by card" — opens Square's hosted page in a new tab, and copies the order
- * number on the way out.
+ * "Pay by card" — opens Square's hosted page in a new tab, and copies the amount
+ * on the way out.
+ *
+ * 🔴 **It copies the AMOUNT, not the order number** (client, 2026-09-09: there
+ * is nowhere to put an order number on Square's hosted page, and the cardholder
+ * name has matched the order name every time so far). The order number used to
+ * be the copied value on the reasoning that it was the one thing nobody can
+ * retype from memory — true, and beside the point once there is no field to
+ * paste it into. The amount is now the only value the customer has to key in by
+ * hand, and keying it wrong is an underpayment to chase, so that is what goes on
+ * the clipboard. It is copied unformatted (`47.53`, no `$` and no ` CAD`)
+ * because it is pasted into a number field.
  *
  * ## Why this isn't just an anchor with target="_blank"
  *
  * `target="_blank"` is a request, not an instruction. In-app browsers — the
  * webview you get tapping a link inside Instagram, Facebook, Slack or a mail
  * client — routinely ignore it and reuse the same view. The customer then lands
- * on Square with the amount and order number gone from the screen, and those are
- * exactly the two things they have to type in: Square's hosted link takes a
- * customer-entered amount and carries no order reference of its own, so the note
- * field is the only thing tying the payment back to an order.
+ * on Square with the amount gone from the screen, and Square's hosted link takes
+ * a customer-entered amount, so that is the one thing they still have to read off
+ * this page. Removing the order number narrowed this problem; it did not remove
+ * it.
  *
  * So the click calls `window.open` explicitly, and falls back to a same-tab
  * navigation only when that is refused — never both.
@@ -35,7 +45,7 @@ import { useEffect, useState } from 'react';
 /** Webviews that are known to swallow target="_blank". */
 const IN_APP = /\b(FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|Snapchat|Pinterest|LinkedInApp|WhatsApp|GSA)\b|; wv\)/i;
 
-export default function PayByCardButton({ amount, orderNumber }: { amount: number; orderNumber: string }) {
+export default function PayByCardButton({ amount }: { amount: number }) {
   const [copied, setCopied] = useState(false);
   const [inApp, setInApp] = useState(false);
 
@@ -57,10 +67,11 @@ export default function PayByCardButton({ amount, orderNumber }: { amount: numbe
       opened = null;
     }
 
-    // Fire-and-forget: the order number is the value they cannot retype from
-    // memory, so it is the one worth putting on the clipboard.
+    // Fire-and-forget: the amount is the only value they have to key in on the
+    // payment page, so it is the one worth putting on the clipboard. Unformatted
+    // — it goes into a number field.
     try {
-      void navigator.clipboard?.writeText(orderNumber).then(
+      void navigator.clipboard?.writeText(amount.toFixed(2)).then(
         () => setCopied(true),
         () => { /* a failed copy must not stop the payment */ },
       );
@@ -87,7 +98,7 @@ export default function PayByCardButton({ amount, orderNumber }: { amount: numbe
         Pay ${amount.toFixed(2)} by card →
       </a>
 
-      {/* Empty until the order number is actually copied (owner's call, 2026-08-17:
+      {/* Empty until the amount is actually copied (owner's call, 2026-08-17:
           the standing "Opens in a new tab so these details stay on screen." line
           was noise on a button whose label already says what it does).
 
@@ -99,7 +110,7 @@ export default function PayByCardButton({ amount, orderNumber }: { amount: numbe
           8px gap, hence the conditional margin. */}
       <p aria-live="polite" style={{ fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center', marginTop: copied ? 8 : 0, lineHeight: 1.5 }}>
         {copied
-          ? <span style={{ color: 'var(--forest)', fontWeight: 700 }}>Order number copied — paste it into Square&apos;s note field.</span>
+          ? <span style={{ color: 'var(--forest)', fontWeight: 700 }}>Amount copied — paste it into the payment page.</span>
           : null}
       </p>
 
@@ -107,7 +118,7 @@ export default function PayByCardButton({ amount, orderNumber }: { amount: numbe
         <p style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.55, marginTop: 8, padding: '10px 12px', background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 'var(--r-sm)' }}>
           You&apos;re browsing inside another app, which may open the payment page over this one.
           If that happens, use its menu to open this page in your normal browser first — or copy the
-          amount and order number above before you tap Pay.
+          amount above before you tap Pay.
         </p>
       )}
     </>
