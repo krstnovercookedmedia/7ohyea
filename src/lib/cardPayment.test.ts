@@ -68,10 +68,38 @@ describe('the card screen asks for the amount only', () => {
     expect(cardBlock).toMatch(/<CopyField label="Amount"/);
   });
 
-  it('warns about the statement name, which is unrelated and stays', () => {
-    // "Ember Peaks Inc." on the statement is the other thing a customer would
-    // otherwise query, and it is a fact about the merchant account, not the note.
-    expect(cardBlock).toMatch(/Ember Peaks Inc\./);
+  it('🔴 names the vendor BEFORE the customer leaves for the payment page', () => {
+    // Client, 2026-09-09: "You'll be taken to a secure payment page with vendor
+    // labeled Ember Peaks Inc — you can highlight the ember peaks inc." An
+    // unfamiliar company name on a payment screen is a moment of doubt that
+    // loses the sale on the spot, so it is stated in the intro rather than only
+    // in the note below, which is about the statement days later.
+    const intro = cardBlock.slice(0, cardBlock.indexOf('<CopyField'));
+    expect(intro, 'the vendor name is not in the intro paragraph').toMatch(/Ember Peaks Inc\./);
+    // Highlighted, and with an explicit colour: the paragraph is --ink-3, so a
+    // bare <strong> is only bold grey and does not read as a highlight.
+    expect(intro).toMatch(/<strong style=\{\{ color: 'var\(--ink\)' \}\}>Ember Peaks Inc\.<\/strong>/);
+  });
+
+  it('still warns that the CARD STATEMENT carries that name too', () => {
+    // A separate fact from the one above, and the one with money attached: an
+    // unrecognised line on a statement weeks later is how a real payment becomes
+    // a chargeback. The note was narrowed to this when the intro took over
+    // naming the payment page — narrowed, not deleted.
+    const note = cardBlock.slice(cardBlock.indexOf('var(--warn-bg)'));
+    expect(note, 'the statement warning is gone').toMatch(/card statement/i);
+    // Still inside the amber panel, not demoted to body copy.
+    expect(cardBlock).toMatch(/var\(--warn-bg\)/);
+  });
+
+  it('does not state the same sentence twice', () => {
+    // The intro and the note both concern "Ember Peaks Inc.", so the risk is the
+    // note being left whole and reading as a repeat 100px later — the trap the
+    // Ship modal notes in CLAUDE.md. They must describe different moments: the
+    // payment PAGE above, the card STATEMENT below.
+    const note = cardBlock.slice(cardBlock.indexOf('var(--warn-bg)'));
+    expect(note).not.toMatch(/secure payment page/i);
+    expect(cardBlock.match(/Ember Peaks Inc\./g)?.length ?? 0).toBe(1);
   });
 });
 

@@ -248,6 +248,24 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
   takes a **customer-entered** amount. A wrong amount is an underpayment to
   chase. On e-Transfer and crypto a wrong order number is a payment that can't be
   matched to an order at all.
+- 🔴 **"Ember Peaks Inc." is named TWICE on the card screen, on purpose**
+  (client, 2026-09-09: *"add to the text 'You'll be taken to a secure payment
+  page with vendor labeled Ember Peaks Inc' — you can highlight the ember peaks
+  inc"*). They are two different moments and both cost money:
+  - **The intro paragraph** names the *payment page*, before the customer
+    leaves. An unfamiliar company name on a payment screen is a moment of doubt
+    that loses the sale on the spot — the amber note below could not do this
+    job, because it is read after the fact.
+  - **The amber note** was narrowed to the *card statement*, which is the half
+    with a chargeback behind it: an unrecognised line weeks later is how a real
+    payment gets disputed. It was **narrowed, not deleted** — leaving it whole
+    made the same sentence appear twice 100px apart, the trap the Ship modal
+    section describes.
+  ⚠️ **The highlight needs an explicit `color: 'var(--ink)'`.** The paragraph is
+  `--ink-3`, so a bare `<strong>` inherits it and comes out as bold grey, which
+  is not what "highlight" buys. Pinned by `cardPayment.test.ts` — which also
+  fails if the name appears more than once, or if the statement warning leaves
+  the amber panel for body copy. Four mutations verified.
 - ⚠️ **"Copied" only ever appears after the write actually resolved.** The
   clipboard call fails in an insecure context and in some locked-down webviews;
   claiming success anyway is worse than saying nothing, because the customer

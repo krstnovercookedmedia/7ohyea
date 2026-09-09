@@ -680,8 +680,18 @@ export default function CartPage() {
               <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--forest)', textTransform: 'uppercase', fontWeight: 700 }}>{showAll ? 'Option 1 · Fastest' : 'Card payment'}</span>
             </div>
             <h2 style={{ fontSize: 18, marginBottom: 6 }}>Pay by credit card</h2>
+            {/* 🔴 The vendor name is named BEFORE they leave (client,
+                2026-09-09). The amber note below has always said it, but that
+                one is about the card statement days later — this is about the
+                page they are about to land on, and an unfamiliar company name
+                on a payment screen is a moment of doubt that loses the sale
+                right there. Two different moments, so it is worth saying twice.
+                Highlighted with an explicit `--ink` because the paragraph is
+                `--ink-3`: a <strong> alone would only be bold grey, which is
+                not what "highlight" buys. */}
             <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, marginBottom: 12 }}>
-              You&apos;ll be taken to a secure payment page. Enter the amount shown below, then complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
+              You&apos;ll be taken to a secure payment page, with the vendor labelled{' '}
+              <strong style={{ color: 'var(--ink)' }}>Ember Peaks Inc.</strong> Enter the amount shown below, then complete your payment. Your order will be packaged and you&apos;ll receive a tracking number soon.
             </p>
             {/* 🔴 The AMOUNT IS THE ONLY FIELD, and the order number is
                 deliberately not asked for (client, 2026-09-09: "for credit card
@@ -707,7 +717,13 @@ export default function CartPage() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
               </svg>
-              <span>Your statement will show the vendor as <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong>, which is expected.</span>
+              {/* Narrowed to the STATEMENT once the paragraph above took over
+                  naming the payment page. It used to carry both, and leaving it
+                  whole would have read as the same sentence twice — the trap the
+                  Ship modal notes in CLAUDE.md. This half is the one that
+                  matters days later: an unrecognised line on a statement is how
+                  a real payment turns into a chargeback. */}
+              <span>The same name appears on your <strong>card statement</strong>, not 7OHYEA.</span>
             </div>
             <PayByCardButton amount={etransferOrder.total} />
           </div>
