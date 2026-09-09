@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { computeCutoff } from '../components/ShippingCountdown';
 import { SITE } from '../config/site';
@@ -80,5 +81,52 @@ describe('computeCutoff', () => {
       const r = at(now);
       expect(r.target, `day ${day}`).toBeGreaterThan(now.getTime());
     }
+  });
+});
+
+describe('the compact variant on the product page', () => {
+  const countdown = readFileSync(new URL('../components/ShippingCountdown.tsx', import.meta.url), 'utf8');
+  const product = readFileSync(new URL('../app/product/[id]/page.tsx', import.meta.url), 'utf8');
+  const strip = (x: string) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+
+  it("🔴 reuses this file's clock rather than a second copy", () => {
+    // computeCutoff is weekend- AND holiday-aware, searches 9 days because of
+    // the Christmas cluster, and is seeded with today's holiday for someone
+    // browsing ON one. A reimplementation for the product page would get one of
+    // those wrong quietly, and the two pages would promise different dispatch
+    // days. One component, one clock.
+    expect(strip(product)).toMatch(/import ShippingCountdown from '@\/components\/ShippingCountdown'/);
+    expect(strip(product)).toMatch(/<ShippingCountdown variant="compact"/);
+    expect(strip(product)).not.toMatch(/computeCutoff|isShippingDay|holidayOn/);
+    expect(countdown.match(/export function computeCutoff/g)?.length ?? 0).toBe(1);
+  });
+
+  it("🔴 reserves the compact height, not the hero panel's", () => {
+    // The clock needs the visitor's own timezone, so nothing renders until
+    // mount. One placeholder for both variants would reserve 118px on a page
+    // whose line is 34px, and everything below would jump when it arrived.
+    expect(countdown).toMatch(/variant === 'compact'/);
+    expect(countdown).toMatch(/ship-compact-ph/);
+  });
+
+  it('sits at the top of the product info column', () => {
+    // Top of the INFO column, not above the gallery: same position on both
+    // breakpoints without pushing the product photo down, which is the measure
+    // this page has always been held to.
+    const src = strip(product);
+    const info = src.indexOf('className="product-info"');
+    const timer = src.indexOf('<ShippingCountdown variant="compact"');
+    const batch = src.indexOf('Batch #{p.batch}');
+    expect(info).toBeGreaterThan(-1);
+    expect(timer).toBeGreaterThan(info);
+    expect(timer).toBeLessThan(batch);
+  });
+
+  it('is drawn for PAPER, not for the dark hero', () => {
+    // The hero panel is white-on-dark; this line sits on the product page's
+    // light ground. A colour that works on one is invisible on the other.
+    const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+    expect(globals).toMatch(/\.ship-compact, \.ship-compact-ph \{/);
+    expect(globals).toMatch(/background: var\(--forest-tint\)/);
   });
 });

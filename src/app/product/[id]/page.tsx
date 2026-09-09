@@ -8,6 +8,7 @@ import { recordVisit } from '@/lib/recentlyViewed';
 import { useCart } from '@/lib/cart';
 import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
+import ShippingCountdown from '@/components/ShippingCountdown';
 import { funnel } from '@/lib/track';
 import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor } from '@/lib/products';
 import type { Product } from '@/lib/products';
@@ -501,6 +502,17 @@ export default function ProductPage() {
 
           {/* Info */}
           <div className="product-info">
+            {/* 🔴 Dispatch countdown, first thing in this column (client,
+                2026-09-09): "a smaller version of the timer up top as well
+                since no one is probably going to go back to the landing page".
+                Top of the INFO column rather than above the gallery, which is
+                the same position on both breakpoints without costing anything
+                the product photo needs: on a desktop it is top-right and in
+                view immediately, and on a phone the column follows the image,
+                so the line is the first thing under it. Above the gallery it
+                would push the photo down, which is the one thing this page has
+                been measured against all along. */}
+            <ShippingCountdown variant="compact" />
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 7,

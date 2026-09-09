@@ -96,7 +96,25 @@ function Unit({ value, label }: { value: string; label: string }) {
   );
 }
 
-export default function ShippingCountdown() {
+/**
+ * `hero` is the full panel at the top of the home page. `compact` is a single
+ * line for the top of a product page — client, 2026-09-09: "a smaller version
+ * of the timer up top as well, since no one is probably going to go back to the
+ * landing page".
+ *
+ * 🔑 ONE component, one clock. The cutoff is weekend- and holiday-aware and
+ * gets the roll-forward subtly wrong if reimplemented (see computeCutoff's
+ * notes, and the 9-day search window that exists because of Christmas). A
+ * second copy for the product page would be a second thing to keep in step with
+ * shippingHolidays.ts, and the failure would be quiet: two pages promising
+ * different dispatch days.
+ *
+ * ⚠️ The two variants are on OPPOSITE GROUNDS. The hero panel sits on the dark
+ * banner and is drawn in white; the product page is paper, so the compact line
+ * uses --forest-tint / --forest-line and ink text. A colour that works on one
+ * is invisible on the other — don't share the palette between them.
+ */
+export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'hero' | 'compact' } = {}) {
   const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; shipLabel: string; localTime: string; holidayName: string | null } | null>(null);
 
   useEffect(() => {
@@ -130,7 +148,25 @@ export default function ShippingCountdown() {
   // here too. With the margin written inline it stayed at 26px while the box
   // dropped to 6px, and everything below jumped 20px the moment the timer
   // mounted — a layout shift on the first screen of the highest-traffic page.
-  if (!state) return <div className="ship-countdown" style={{ minHeight: 118 }} aria-hidden />;
+  if (!state) {
+    // Reserve each variant's own height. One placeholder for both would shift
+    // the product page by ~100px when the clock arrives.
+    return variant === 'compact'
+      ? <div className="ship-compact-ph" aria-hidden />
+      : <div className="ship-countdown" style={{ minHeight: 118 }} aria-hidden />;
+  }
+
+  if (variant === 'compact') {
+    return (
+      <div className="ship-compact">
+        <span className="ship-compact-dot" aria-hidden />
+        <span>
+          Ships <strong>{state.shipsToday ? 'today' : state.shipLabel}</strong> — order within{' '}
+          <strong className="tnum ship-compact-time">{state.h}:{state.m}:{state.s}</strong>
+        </span>
+      </div>
+    );
+  }
 
   const sep = (
     <span className="display" style={{ fontSize: 'clamp(2.2rem, 6.5vw, 3.1rem)', fontWeight: 700, color: 'var(--platinum-2)', alignSelf: 'flex-start', lineHeight: 1.1 }}>:</span>
