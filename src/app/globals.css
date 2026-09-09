@@ -849,6 +849,12 @@ img { display: block; max-width: 100%; }
 /* Express shipping line, above the Shop button. Deliberately quiet — a red
    panel here would compete with the dispatch timer directly above it, and the
    timer is the louder of the two claims. */
+/* 🔴 Air between the express line and the Shop button, at EVERY width. The
+   mobile block sets this too, and for a while that was the only place it was
+   set — so on a desktop the button sat flush against the panel above it, which
+   is what the client caught. A spacing rule that exists only inside a media
+   query is a spacing rule the other breakpoint does not have. */
+.hero-row-cta      { margin-top: 20px; }
 .hero-express      { display: flex; align-items: center; gap: 11px; max-width: 430px;
                      padding: 9px 13px; border-radius: var(--r);
                      background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.13); }

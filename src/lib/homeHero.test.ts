@@ -106,11 +106,18 @@ describe('the mobile hero order', () => {
     expect(block).toMatch(/checkout/i);
   });
 
-  it('leaves air above the Shop button', () => {
+  it('🔴 leaves air above the Shop button at EVERY width', () => {
     // "Spacing between the 'shop catalog' button and text just above it is a bit
-    // tight." The inline margin on .hero-cta-row outranks a media query, so the
-    // override needs !important — without it this reads as having no effect.
+    // tight" (phone), then "desktop site: the button is too close". The second
+    // was the same rule missing outside the media query: for a while the only
+    // margin-top lived in the mobile block, so on a desktop the button sat flush
+    // against the panel above it. A spacing rule that exists only inside a media
+    // query is a spacing rule the other breakpoint does not have.
+    const base = globals.slice(0, globals.indexOf('@media (max-width: 768px)', globals.indexOf('.hero-express')));
+    expect(base, 'no base margin — desktop gets nothing').toMatch(/\.hero-row-cta\s+\{ margin-top: \d\dpx; \}/);
     expect(mobile).toMatch(/\.hero-row-cta\s+\{ margin-top: \d\dpx; \}/);
+    // The inline margin on .hero-cta-row outranks a media query, so the mobile
+    // override needs !important — without it it reads as having no effect.
     expect(mobile).toMatch(/\.hero-cta-row \{ margin-bottom: 0 !important/);
   });
 
