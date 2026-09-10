@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { leakedPasswordError, MIN_PASSWORD } from '@/lib/password';
+import { isCanadianPostal } from '@/lib/postal';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
@@ -672,6 +673,7 @@ function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) 
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<SavedAddress, 'id'>>(BLANK_ADDR);
   const [saving, setSaving] = useState(false);
+  const [postalError, setPostalError] = useState('');
 
   const persist = useCallback(async (list: SavedAddress[]) => {
     setSaving(true);
@@ -684,11 +686,23 @@ function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) 
     return !error;
   }, [onUpdate]);
 
-  const openAdd = () => { setForm(BLANK_ADDR); setEditId(null); setShowForm(true); };
-  const openEdit = (a: SavedAddress) => { setForm({ label: a.label, name: a.name, street: a.street, city: a.city, province: a.province, postal: a.postal, phone: a.phone || '' }); setEditId(a.id); setShowForm(true); };
+  // Both clear the error, or a rejection from the last address opens on the
+  // next one and blames a field nobody has touched yet.
+  const openAdd = () => { setForm(BLANK_ADDR); setEditId(null); setPostalError(''); setShowForm(true); };
+  const openEdit = (a: SavedAddress) => { setForm({ label: a.label, name: a.name, street: a.street, city: a.city, province: a.province, postal: a.postal, phone: a.phone || '' }); setEditId(a.id); setPostalError(''); setShowForm(true); };
 
   const submit = async () => {
     if (!form.name || !form.street || !form.city || !form.postal) return;
+    // A saved address feeds straight into checkout, so an incomplete postal
+    // code saved here becomes a checkout that refuses an address the customer
+    // has used before — with the rejection appearing at the till rather than
+    // where the address was entered. Same three-character autofill the client
+    // reported on 2026-09-10; caught at the point of entry as well.
+    if (!isCanadianPostal(form.postal)) {
+      setPostalError('Please enter the full postal code, like V6B 1A1');
+      return;
+    }
+    setPostalError('');
     const list = editId
       ? addresses.map(a => a.id === editId ? { ...form, id: editId } : a)
       : [...addresses, { ...form, id: Date.now().toString() }];
@@ -768,6 +782,15 @@ function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) 
               <label>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Postal</span>
                 <input value={form.postal} onChange={f('postal')} placeholder="V6B 1A1" style={{ ...inputStyle, textTransform: 'uppercase' }} />
+                {/* Deliberately NOT a disabled Save button: the field looks
+                    filled to someone whose browser typed three characters into
+                    it, so a button that does nothing reads as a broken page.
+                    Say what is wrong instead. */}
+                {postalError && (
+                  <span role="alert" style={{ fontSize: 11.5, color: 'var(--forest-text)', display: 'block', marginTop: 4 }}>
+                    {postalError}
+                  </span>
+                )}
               </label>
             </div>
             <label style={{ display: 'block' }}>

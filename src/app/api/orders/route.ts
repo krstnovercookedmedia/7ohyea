@@ -15,6 +15,7 @@ import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfi
 import { reportError } from '@/lib/report';
 import { statusEffects } from '@/lib/orderStatus';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
+import { isCanadianPostal, formatPostal } from '@/lib/postal';
 import { trackingUrl } from '@/lib/tracking';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
@@ -48,6 +49,40 @@ export async function POST(req: NextRequest) {
     if (!isValidPhone(phone)) {
       return NextResponse.json(
         { error: 'A phone number is required so the courier can reach you if there is a problem delivering.' },
+        { status: 400 },
+      );
+    }
+
+    // 🔴 A COMPLETE postal code is required — same reason and same place as the
+    // phone above, and checked here because this is the layer that decides.
+    // Client, 2026-09-10: on the old Wix site *"sometimes people will use
+    // autofill at checkout and it will only fill in the first 3 digits of a
+    // postal code and wix will allow the order to go through"*.
+    //
+    // Three characters is the forward sortation area — a district of thousands
+    // of addresses. A parcel cannot be labelled from it, so the order is taken,
+    // paid for, and then stalls at fulfilment.
+    //
+    // ⚠️ Nothing else in the stack would refuse it, and the reason it stays
+    // invisible is that every fallback here is a *safe* one:
+    // `validateShipping()` returns FLAT_RATE_FALLBACK for any address it cannot
+    // quote (shipping.ts — `if (!province || !isCanadianPostal(postal))`), so an
+    // incomplete code produces an ordinary-looking order at a guessed shipping
+    // price with no rate request, no carrier rejection and no error_log row.
+    // It is caught at the ONE moment it is still free to fix: before the order
+    // exists.
+    //
+    // Not in the zod schema, for the reason the phone isn't: the same `address`
+    // shape validates the shipping-quote endpoint, which is called on every
+    // keystroke of the postal field and would then reject everyone mid-typing.
+    const postal = formatPostal(String(body.address?.postal || ''));
+    if (!isCanadianPostal(postal)) {
+      // Names the field and shows the shape. The schema's 400 is deliberately
+      // vague because it faces a prober; this one faces a customer whose
+      // browser filled the box in for them, and "Invalid request body" would
+      // leave them re-reading a field that looks filled.
+      return NextResponse.json(
+        { error: 'Please enter your full postal code, like V9R 1A1. Autofill sometimes only fills the first three characters, which isn’t enough to deliver to.' },
         { status: 400 },
       );
     }
@@ -101,7 +136,10 @@ export async function POST(req: NextRequest) {
       name: body.name,
       // Stored normalised, so the same person typing "+1 250 555 0134" and
       // "(250) 555-0134" produces one value on the order and on the label.
-      address: { ...body.address, phone },
+      // The postal code likewise: `v9t5v3` from autofill and `V9T-5V3` typed by
+      // hand are one address, and this is the string the admin screen, the
+      // order email and the carrier label all read.
+      address: { ...body.address, phone, postal },
       items: body.items,
       subtotal,
       shipping,

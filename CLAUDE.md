@@ -3579,6 +3579,50 @@ written out independently in each, which is why one bug was six.
   a long UTM-laden landing path must never turn a real sale into a 400.
 - Schemas use `.passthrough()` where the route still reads extra keys (the orders
   route reads cookie attribution) — stripping unknowns would silently break it.
+- 🔴 **Two fields are required ON THE ORDER and optional in the schema: the
+  recipient PHONE and a complete POSTAL CODE.** Both are checked in
+  `api/orders/route.ts` before anything is written, and both must stay out of
+  `address` in `schemas.ts` — that same shape validates `/api/shipping-rates`,
+  which fires on every keystroke of the postal field, so tightening it there
+  would refuse a quote for everyone mid-typing.
+  - **The postal rule was added 2026-09-10, on the client's report:** *"sometimes
+    people will use autofill at checkout and it will only fill in the first 3
+    digits of a postal code and wix will allow the order to go through"*.
+    Three characters is the **forward sortation area** — a district of thousands
+    of addresses — so the parcel cannot be labelled and the order stalls after
+    it has been paid for.
+  - ⚠️ **Nothing downstream would have caught it, because every fallback here
+    is a safe one.** `validateShipping()` returns `FLAT_RATE_FALLBACK` for any
+    address it cannot quote (`if (!province || !isCanadianPostal(postal))`), so
+    an incomplete code produces an ordinary-looking order at a guessed shipping
+    price — no rate request, no carrier rejection, no `error_log` row. The gate
+    has to be at the one moment it is still free to fix: before the insert.
+  - `isCanadianPostal()` already existed and was used **only to decide whether
+    to call a carrier**. The lesson worth keeping: a validator wired to one
+    decision is not a rule the store enforces, and the two look identical from
+    the outside.
+  - 🔴 **Empty and INCOMPLETE are different messages.** To the customer, a box
+    their browser filled with "V9T" looks filled — "Please enter your postal
+    code" reads as the page failing to see it, so they retype the same three
+    characters. The second message names the shape ("like V9R 1A1"). Checked in
+    the cart, in `/account` → Addresses (a saved address feeds straight into
+    checkout, so allowing it there just moves the rejection to the till), and
+    authoritatively in the route.
+  - **`formatPostal()` in `postal.ts` is what gets STORED** — `A1A 1A1`,
+    uppercase, one space, alongside the same normalising the phone gets. It is a
+    different job from `normalizePostal()`, which strips the separator for a
+    carrier request; this one is read by people on the admin screen, the order
+    email and the label. An incomplete code passes through it unchanged rather
+    than being padded into something that looks valid.
+  - Pinned by `postal.test.ts` (16 tests, five mutations verified), including
+    that the refusal sits **before** `.from('orders').insert` and that the
+    shared schema stays permissive. Browser check:
+    `scratchpad/verify-postal.js` drives checkout at desktop and phone width
+    with each shape and reads the message off `aria-describedby`.
+    ⚠️ Its own trap, worth not repeating: `/Please enter[^]*?$/` matches the
+    **empty string** — lazy plus an end anchor is satisfied by matching nothing
+    — so the first version reported no message for every case and read as the
+    copy being missing.
 - **Checkout pricing lives in `src/lib/checkout.ts` (`priceOrder`)**, not in the
   route. The stage order is load-bearing: subtotal (from the catalogue, never the
   client) → shipping (re-quoted) → discount (re-validated) → points (capped) →

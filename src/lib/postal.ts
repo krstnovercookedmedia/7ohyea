@@ -31,3 +31,22 @@ export function isCanadianPostal(v: unknown): boolean {
 export function normalizePostal(v: string): string {
   return v.trim().toUpperCase().replace(/[ -]/g, '');
 }
+
+/**
+ * `A1A 1A1` — uppercase, one space. Canada Post's own display form, and what
+ * gets STORED on an order.
+ *
+ * Not the same job as `normalizePostal`, which strips the separator for a
+ * carrier request. This one is read by people: it appears in the admin order
+ * screen, the order email and on the shipping label, and the customer types it
+ * in every shape there is (`v9t5v3`, `V9T-5V3`, a trailing space from
+ * autofill). Storing it as typed means one address renders three ways.
+ *
+ * Anything that isn't a complete code is returned trimmed and unchanged rather
+ * than mangled — the caller has already refused it, and inventing a shape for
+ * a value we rejected would only make the error harder to read.
+ */
+export function formatPostal(v: string): string {
+  const n = normalizePostal(v);
+  return CA_POSTAL.test(n) ? `${n.slice(0, 3)} ${n.slice(3)}` : v.trim();
+}

@@ -604,7 +604,16 @@ export default function CartPage() {
     else if (!isValidPhone(form.phone)) e.phone = "That phone number doesn't look right";
     if (!form.address.trim()) e.address = 'Please enter your street address';
     if (!form.city.trim()) e.city = 'Please enter your city';
+    // 🔴 Empty and INCOMPLETE are two different messages, and the second one is
+    // the one that matters. Client, 2026-09-10: autofill routinely fills only
+    // the first three characters ("V9T"), and Wix took the order anyway. To the
+    // customer that field looks filled in, so "Please enter your postal code"
+    // reads as the page failing to see what is plainly in the box — they retype
+    // the same three characters and press the button again.
+    // The server refuses this too (api/orders); this is so they find out before
+    // pressing Place order rather than after.
     if (!form.postal.trim()) e.postal = 'Please enter your postal code';
+    else if (!isCanadianPostal(form.postal)) e.postal = 'Please enter the full postal code, like V9R 1A1';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
