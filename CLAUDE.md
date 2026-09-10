@@ -2279,11 +2279,51 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
   anything behind the panel at all. The file's own comment had already been
   bitten by this over padding. Same trap as `.buy-row`, `.nl-copy` and the pack
   tiles below.
-- 🔴 **The crop is the SUNSET THROUGH THE PINES, changed 2026-09-09** ("can you
-  change the image in the timer box for mbile"). **`extract 940,190 680×410`** of
-  the client's 1644×920 upload; resize 760 wide; brightness **0.52**, saturation
-  **0.70**; 15.2 KB. It replaced the hazy mountain range (`180,50 1020×390` at
-  0.42 / 0.55, 8.5 KB), which was the same photograph's left half.
+- 🔴 **The red header line sits on an OPAQUE strip, and opacity is the whole
+  point** (client, 2026-09-10: *"maybe just put a strip of gray background
+  behind the red text at the top so it stands out a little more, or like a
+  shadow behind text, whatever looks better"*). `.ship-countdown-head` in the
+  ≤768px block, `background: var(--forest-darker)`, full-bleed via negative
+  margins matching the panel's own padding.
+  🔴 **A shadow was measured and does nothing here.** `scratchpad/timer-head-candidates.js`
+  reads the real pixels under the line at 390px, red `#df413f` against them:
+  bare **1.48:1** · text-shadow **1.48:1** · strip at 58% 2.99 · 72% 3.48 ·
+  82% 3.84 · 90% 4.15 · pure black 4.42 · **`--forest-darker` 4.53** (chosen).
+  A shadow separates glyph *edges*; it cannot move the ratio under the strokes,
+  which is what the measurement is of. And the red carries a relative luminance
+  of 0.198, so it needs a ground near `rgb(17,17,17)` to clear the 4.5:1 AA
+  floor — over a photograph that means **fully opaque, not a wash**. A
+  translucent strip looks like the same fix and silently is not one; pinned in
+  `css.test.ts`, mutation-checked at 82%.
+  ⚠️ **Neutral grey-black, never a red tint** — tinting the ground toward the
+  text takes the contrast straight back out.
+  🔑 **This line had been failing since the photo shipped, and the check in
+  place could not see it.** `verify-timer.js` measures **white** on background
+  (6.51:1, healthy) and this is the one piece of copy in the panel that is not
+  white. Two checks now, and the red one is the new file. **Run both.**
+  ✅ Desktop measured **4.42:1** at 1280 / 1024 / 820 and is left alone: its
+  ground is the near-black banner, not the photo, so it is the documented brand
+  trade-off in `brand.ts` (RED_ON_DARK is recorded as 4.59:1 on that ground)
+  rather than this bug. The strip is mobile-only, and mobile is now the better
+  of the two.
+- 🔴 **The crop is the SUNSET THROUGH THE PINES; the sun was dropped in frame
+  2026-09-10** (same message: *"reposition the image down slightly so the sun is
+  just slightly lower"*). **`extract 940,145 680×410`** of the client's 1644×920
+  upload; resize 760 wide; brightness **0.52**, saturation **0.70**; 13.9 KB,
+  mean luminance **0.336**.
+  🔑 **The window moves UP to move the subject DOWN** — the sun is fixed in the
+  source at ~`(1515, 293)`, so lifting `top` from 190 to 145 took it from 24% to
+  **37%** of the frame's height. `background-position` cannot do this job: the
+  crop is 1.66:1 and so is the panel, so `cover` discards almost nothing
+  vertically and shifting the position moves the picture by a pixel or two.
+  **Re-cut the asset.**
+  Measured across `top` = 190 / 165 / 145 / 125: mean luminance 0.317 / 0.328 /
+  0.336 / 0.344 and the top band's brightest pixel 0.529 / 0.524 / 0.520 /
+  0.512 — so lowering the sun made the band *behind the red text* darker, not
+  lighter, which is the opposite of the intuition and is why it was swept.
+  It replaced `940,190` (15.2 KB, mean 0.317), and before that the hazy
+  mountain range (`180,50 1020×390` at 0.42 / 0.55, 8.5 KB), the same
+  photograph's left half.
   **Two things decided it, both worth reusing on the next swap:**
   - **Match the panel's aspect.** 680×410 is ~1.66:1, which is what
     `.ship-countdown` measures on a phone, so `cover` discards almost nothing.
@@ -2326,6 +2366,11 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
 - **Layer order is load-bearing**: the first background layer is topmost, so the
   gradient must come *before* the `url()`. Reversed, the photo covers the scrim
   and every figure above is void. Pinned in `css.test.ts`.
+- ⚠️ **TWO measurement scripts, and each is blind to the other's text.**
+  `scratchpad/timer-head-candidates.js` reads the **red** header line against
+  the real pixels under it and compares candidate treatments in one page load;
+  `scratchpad/verify-timer.js` reads every **white** line. The red line failed
+  at 1.48:1 for a day while the white check reported the panel healthy.
 - ⚠️ **Measure with `scratchpad/verify-timer.js`, don't eyeball** — it hides the
   text, screenshots the panel and reads the real background pixels under each
   line. Two traps baked into it: the panel's copy **changes with the clock**

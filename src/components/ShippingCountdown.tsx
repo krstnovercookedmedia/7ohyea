@@ -253,9 +253,17 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
           15px, and `RED_ON_DARK` from the brand config rather than a literal:
           4.59:1 on this ground, which clears the 4.5:1 AA floor for normal
           text. Don't push it lighter or larger without re-checking that. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', background: RED_ON_DARK, boxShadow: `0 0 0 4px rgba(${RED_RGB},.2)` }} />
-        <span className="mono" style={{ fontSize: 15, letterSpacing: '0.08em', textTransform: 'uppercase', color: RED_ON_DARK, fontWeight: 700, lineHeight: 1.35 }}>
+      {/* 🔴 LAYOUT IS IN `.ship-countdown-head`, NOT INLINE, for the same reason
+          the panel's own background had to move: on a phone this row sits on a
+          darkened strip so the red reads against the photograph, and an inline
+          style outranks the media query that draws it. Only the two brand-red
+          values stay in the JSX — they come from `brand.ts` (RED_ON_DARK, not
+          `--forest`, so a future contrast fix on dark grounds stays separable
+          from the light-ground one) and `brand.test.ts` is what keeps a fifth
+          red from appearing. */}
+      <div className="ship-countdown-head">
+        <span className="ship-countdown-dot" style={{ background: RED_ON_DARK, boxShadow: `0 0 0 4px rgba(${RED_RGB},.2)` }} />
+        <span className="mono ship-countdown-label" style={{ color: RED_ON_DARK }}>
           {state.shipsToday ? 'Order within: ships today' : `Next dispatch: order now, ships ${state.shipLabel}`}
         </span>
       </div>

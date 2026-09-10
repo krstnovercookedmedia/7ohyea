@@ -1005,6 +1005,17 @@ img { display: block; max-width: 100%; }
   background: rgba(255, 255, 255, .045);
   border: 1px solid rgba(255, 255, 255, .13);
 }
+/* The panel's red header row. Bigger and red on the owner's instruction
+   (2026-09-06) — it is the line that says what the digits below are counting
+   down to, and at 13px in platinum it read as a caption on the timer rather
+   than as the message.
+   In CSS rather than inline because the phone breakpoint puts a darkened strip
+   behind it, and an inline style outranks a media query. The colour itself
+   stays in the JSX: it comes from `RED_ON_DARK` in brand.ts. */
+.ship-countdown-head  { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+.ship-countdown-dot   { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.ship-countdown-label { font-size: 15px; letter-spacing: .08em; text-transform: uppercase;
+                        font-weight: 700; line-height: 1.35; }
 .hero-timer-wrap { margin-bottom: 20px; }
 /* 🔴 `flex: none` on the marks, and it is load-bearing. The base reset makes
    every <svg> `display: block`, so without a flex row they stack one per line —
@@ -1339,6 +1350,28 @@ img { display: block; max-width: 100%; }
       linear-gradient(180deg, rgba(10, 10, 12, .24) 0%, rgba(10, 10, 12, .32) 55%, rgba(10, 10, 12, .40) 100%),
       url('/photos/timer-bc-dark.webp') center / cover no-repeat,
       rgba(255, 255, 255, .045);
+  }
+  /* 🔴 The red header line gets its own darkened strip on the photo (client,
+     2026-09-10: "maybe just put a strip of gray background behind the red text
+     at the top so it stands out a little more, or like a shadow behind text").
+     A strip rather than a text-shadow, and the reason is measurable rather
+     than aesthetic: the panel's ground is a photograph, so the red's contrast
+     depends on which part of it a word happens to land over — a sun flare
+     under two words and nothing under the rest. The strip makes that ground
+     the same everywhere, so the figure is a property of the design instead of
+     of the crop. A shadow only separates glyph EDGES and leaves the ratio
+     under the strokes exactly where it was.
+     Full-bleed via negative margins matching the panel's own padding, so it
+     reads as a header band and not a floating pill; the top corners take the
+     panel's radius, less its 1px border, or a hairline of photo shows through
+     the curve.
+     ⚠️ Neutral grey-black, NOT a red tint. The strip's job is to be a plain
+     ground the brand red sits on — tinting it toward the red is what would
+     take the contrast back out. */
+  .ship-countdown-head {
+    margin: -14px -16px 12px; padding: 12px 16px 10px;
+    background: var(--forest-darker);
+    border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0;
   }
   .hero-timer-wrap     { margin-bottom: 6px; }
   .pay-marks           { margin-top: 7px; gap: 6px; }

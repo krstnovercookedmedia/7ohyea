@@ -244,6 +244,53 @@ describe('the hero dispatch panel', () => {
     expect(top).toBeGreaterThan(0);
     expect(top, 'scrim so heavy the photo is invisible again').toBeLessThan(50);
   });
+
+  it('🔴 the red header line sits on an OPAQUE strip on the phone', () => {
+    // Client, 2026-09-10: "put a strip of gray background behind the red text
+    // at the top so it stands out a little more, or like a shadow behind text".
+    //
+    // 🔴 Opaque, and that is the whole assertion. Measured with
+    // scratchpad/timer-head-candidates.js at 390px, red #df413f against the
+    // real pixels under the line: bare 1.48:1 · a text-shadow 1.48:1 (it
+    // separates glyph EDGES and cannot move the ratio under the strokes) ·
+    // 58% 2.99 · 72% 3.48 · 82% 3.84 · 90% 4.15 · black at 100% 4.42 ·
+    // --forest-darker 4.53. Only the last clears the 4.5:1 AA floor, because
+    // this red carries a relative luminance of 0.198 and needs a ground at
+    // roughly rgb(17,17,17) to reach it — which over a photograph means fully
+    // opaque, not a wash. A translucent strip looks like the same fix and
+    // silently is not one.
+    const rule = mobile.slice(mobile.indexOf('.ship-countdown-head {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toMatch(/background: var\(--forest-darker\)/);
+    // 🔴 Neutral, never a red tint: tinting the ground toward the text is what
+    // would take the contrast straight back out.
+    expect(body).not.toMatch(/--forest\)|--forest-tint|rgba\(\s*\d{2,3}\s*,\s*[0-6]\d\s*,/);
+    // Full-bleed, and the negative margin has to match the panel's own padding
+    // or the strip either floats inside it or hangs past the border.
+    const panel = mobile.slice(mobile.indexOf('.ship-countdown      {'));
+    const pad = panel.slice(0, panel.indexOf('}')).match(/padding: (\d+)px (\d+)px/);
+    expect(pad, 'phone panel padding not found').toBeTruthy();
+    expect(body).toContain(`margin: -${pad![1]}px -${pad![2]}px`);
+  });
+
+  it('🔴 the header row keeps its layout in CSS, never inline', () => {
+    // The strip above is a media query, and an inline style outranks one — so
+    // while this row's flex/gap/margin lived in the JSX the phone could not
+    // draw anything behind it. Same trap as the panel's own background, and as
+    // .buy-row, .nl-copy and the pack tiles.
+    expect(globals).toMatch(/\.ship-countdown-head\s+\{[^}]*display: flex/);
+    expect(globals).toMatch(/\.ship-countdown-label \{[^}]*font-size: 15px/);
+    const at = countdown.indexOf('className="ship-countdown-head"');
+    expect(at, 'header row is not on its class').toBeGreaterThan(-1);
+    const row = countdown.slice(at, countdown.indexOf('</div>', at));
+    for (const prop of ['display:', 'gap:', 'marginBottom', 'fontSize', 'letterSpacing']) {
+      expect(row, `${prop} is inline and unreachable from the breakpoint`).not.toContain(prop);
+    }
+    // ⚠️ The two reds MAY stay inline: they come from brand.ts, and using
+    // `--forest` in the stylesheet instead would merge RED_ON_DARK into the
+    // light-ground red that brand.ts deliberately keeps separable.
+    expect(row).toContain('RED_ON_DARK');
+  });
 });
 
 describe('the pack size tiles', () => {
