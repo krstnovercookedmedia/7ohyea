@@ -1473,6 +1473,83 @@ They are listed in **`RETIRED_PRODUCT_IDS`** in `redirects.ts`.
   outage would show the retired ones. That is the existing outage-fallback
   trade-off, not a new bug.
 
+## Shop order: the arrows in /admin → Products (`products.sort_order`)
+Client, 2026-09-10: *"how can I move products up and down on the shop page? For
+example I want to move the pineapple 15mg tab I just made into the 15mg tab
+area"*. The answer was "you can't", and the reason is worth knowing: **the
+column already existed and the storefront already sorted by it.**
+`getProducts()` has always done `.order('sort_order')` and the admin list has
+always defaulted to the same sort — there was simply **no input for it
+anywhere**, and `EMPTY_PRODUCT` starts it at 0. So every product ever added
+through /admin landed on the same value, and a table where every row ties comes
+back from Postgres in whatever order it likes.
+- **Up/down arrows per row**, in their own narrow column ahead of the thumbnail.
+  ⚠️ **Not two more buttons in `.admin-prod-actions`** — that row needed ~415px
+  inside a ~320px card once (see the mobile-row trap below), and this is exactly
+  how it gets clipped again. Measured after adding: no overflow at 320/360/390.
+- 🔴 **The sizing is in `.admin-prod-move` in `globals.css`, not inline**, because
+  the buttons have to GROW on a phone (21px → 30px, where the row is already
+  ~139px tall and the height is free). An inline style outranks a media query —
+  the same trap `.buy-row`, `.nl-copy`, `.ship-countdown` and the pack tiles each
+  shipped with.
+- 🔴 **The whole new order goes in ONE request** (`PATCH { reorder: [...ids] }`).
+  The first move has to renumber the entire catalogue, because everything ties on
+  0, and a PATCH per row would be 25 round trips for one click of an arrow.
+  Applied row by row server-side, so a partial failure is *reported* with how far
+  it got and the panel reloads from the database — a transaction would mean a
+  `security definer` function and the grant rules that come with it, which is
+  disproportionate for a cosmetic ordering.
+- 🔴 **`inStoredOrder()` breaks ties on `id`, and that is load-bearing.**
+  `.order('sort_order')` over an all-equal column lets Postgres return rows in a
+  different order on each fetch, and `Array.prototype.sort` being stable does not
+  help — it faithfully preserves whatever arbitrary order arrived. Without a
+  deterministic second key the list reshuffles on reload and an arrow moves a
+  different product than the one under the cursor. Mutation-checked; an earlier
+  version tie-broke on array position, which is an **equivalent mutant** under a
+  spec-stable sort and caught nothing.
+- 🔴 **A move swaps with the VISIBLE neighbour, not the globally adjacent row.**
+  Filtered to 15 mg — the case that prompted this — those are different products,
+  and swapping against a hidden one looks precisely like the button doing
+  nothing, which is the complaint being fixed. But the renumbering is still
+  computed across **all** products: `sort_order` is global, and numbering only
+  the filtered rows 0..n would drag every one of them to the front of /shop.
+- **Arrows only in the default sort.** Under "Price: high→low" an arrow moves a
+  row that springs straight back, which reads as a broken button rather than as
+  the sort overriding it. A line above the table says so.
+- Logic is pure in **`src/lib/productOrder.ts`** with `productOrder.test.ts`
+  (21 tests, six mutations verified) — an off-by-one here reorders the shop, and
+  the admin page has no browser test setup to catch it.
+
+## 🔴 A product's ID is FIXED after creation
+Same message, second half: *"it also won't let me save after I change the
+product ID, I changed this one from the previous grape 15mg tab"*. The field was
+ordinary and editable, and **editing it could never work**: the PATCH route uses
+`id` as its WHERE key and never writes it, so a renamed product matched no row,
+`.single()` reported that as an error, and the owner got the raw PostgREST
+string *"JSON object requested, multiple (or no) rows returned"* as a 500.
+🔑 **Making the rename WORK would have been the wrong fix.** The id is the
+product's web address and the key that `reviews.product_id`, `saved_products`,
+past orders, `EXACT_REDIRECTS` / `RETIRED_PRODUCT_IDS` and its uploaded image
+filenames are all filed under — none of which follow a rename. `grape-15` is the
+single largest entry in the Search Console export (**2402 impressions, 73
+clicks**) and carries reviews from the 135-review import; renaming it would have
+404'd that URL and orphaned them. **The failing save was accidentally protecting
+the catalogue.**
+- The field is **read-only when editing**, editable only on a new product, and
+  says why plus what to do instead ("to sell something different, add a new
+  product"). Pinned by a test that asserts the **condition** (`{isNew ? (`), not
+  just source order — an earlier version compared the positions of `set('id'` and
+  `readOnly`, which an inverted ternary does not change, so it could not have
+  caught the backwards case.
+- The route now uses **`.maybeSingle()`** and returns a readable 404 naming the
+  id, so any future id mismatch says something a human can act on. Same rule as
+  `/api/blog/[slug]`: an empty result and a broken database are different answers
+  and must not share a message.
+- ⚠️ **Worth confirming once against the live DB:** the failed save means nothing
+  was written, so `grape-15` should be intact. If a pineapple product was created
+  separately it exists on its own id, which is correct. The sandbox cannot read
+  this database.
+
 ## Top Picks is chosen in /admin (`products.featured`)
 Which products appear on the home page was a code constant, so changing them
 meant a developer and a deploy — and it went stale exactly as such lists do: it

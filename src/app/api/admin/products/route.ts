@@ -51,14 +51,70 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ product: data });
 }
 
+/**
+ * Write a whole new shop order in one request.
+ *
+ * One PATCH per row would be up to 25 round trips for a single click of an
+ * arrow — the first move has to renumber the entire catalogue, because every
+ * product currently sits on `sort_order: 0`. Sending the intended order instead
+ * makes it one request whatever it renumbers.
+ *
+ * ⚠️ Applied row by row, so a failure part-way leaves a partly-renumbered
+ * catalogue. That is reported rather than hidden, and the panel reloads from
+ * the database afterwards so the owner sees the real order rather than the one
+ * they asked for. Proportionate for a cosmetic ordering; a transaction would
+ * mean a `security definer` function and the grant rules that come with it.
+ */
+async function reorder(ids: unknown): Promise<NextResponse> {
+  if (!Array.isArray(ids)) return NextResponse.json({ error: 'Reorder needs a list of product IDs.' }, { status: 400 });
+  const clean = ids.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map(s => s.trim());
+  if (!clean.length) return NextResponse.json({ error: 'Nothing to reorder.' }, { status: 400 });
+  if (clean.length > 1000) return NextResponse.json({ error: 'Too many products in one reorder.' }, { status: 400 });
+  // A repeated id would give two products the same position and quietly drop
+  // one of them out of the order the owner arranged.
+  if (new Set(clean).size !== clean.length) {
+    return NextResponse.json({ error: 'The same product appears twice in that order.' }, { status: 400 });
+  }
+
+  const sb = createServiceClient();
+  for (let i = 0; i < clean.length; i++) {
+    const { error } = await sb.from('products').update({ sort_order: i }).eq('id', clean[i]);
+    if (error) {
+      return NextResponse.json(
+        { error: `Could not save the new order (stopped at "${clean[i]}": ${error.message}).`, updated: i },
+        { status: 500 },
+      );
+    }
+  }
+  return NextResponse.json({ ok: true, updated: clean.length });
+}
+
 export async function PATCH(req: NextRequest) {
   if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { id, ...fields } = await req.json();
+  const body = await req.json();
+  if ('reorder' in (body ?? {})) return reorder(body.reorder);
+
+  const { id, ...fields } = body;
   const bad = saleError(fields);
   if (bad) return NextResponse.json({ error: bad }, { status: 400 });
   const sb = createServiceClient();
-  const { data, error } = await sb.from('products').update(fields).eq('id', id).select().single();
+  // 🔴 maybeSingle, not single. `single()` reports "no rows" as an error, so a
+  // PATCH whose id matched nothing came back as the raw PostgREST string
+  // "JSON object requested, multiple (or no) rows returned" with a 500 — which
+  // is what the owner saw as "it won't let me save" after editing the Product
+  // ID field. The id is the WHERE key here and is never written, so renaming a
+  // product could only ever fail; the editor now locks it after creation, and
+  // this says something readable if anything else ever misses.
+  // Same rule as /api/blog/[slug]: an empty result and a broken database are
+  // different answers and must not share a message.
+  const { data, error } = await sb.from('products').update(fields).eq('id', id).select().maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data) {
+    return NextResponse.json({
+      error: `No product has the ID "${id}", so nothing was saved. A product's ID is fixed once it exists — `
+        + 'to sell something new, add a new product rather than renaming an old one.',
+    }, { status: 404 });
+  }
   return NextResponse.json({ product: data });
 }
 

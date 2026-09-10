@@ -1830,10 +1830,29 @@ body::after {
 .admin-prod-price { font-weight: 700; font-size: 16px; flex-shrink: 0; }
 .admin-prod-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
 
+/* The shop-order arrows. In CSS rather than inline on the buttons, because an
+   inline style outranks a media query and these have to GROW on a phone — the
+   same trap `.buy-row`, `.nl-copy` and the pack tiles each shipped with.
+   Their own narrow column ahead of the thumbnail, not two more controls in
+   `.admin-prod-actions`: that row needed ~415px inside a ~320px card once, and
+   this is how it gets clipped again. Measured after adding it — no overflow at
+   320, 360 or 390. */
+.admin-prod-move        { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.admin-prod-move button { width: 26px; height: 21px; display: grid; place-items: center;
+                          border: 1px solid var(--line); border-radius: 5px;
+                          background: var(--paper); color: var(--ink-3);
+                          font-size: 10px; line-height: 1; padding: 0; cursor: pointer; }
+.admin-prod-move button:disabled { opacity: .3; cursor: default; }
+.admin-prod-move button:not(:disabled):hover { border-color: var(--forest); color: var(--forest); }
+
 @media (max-width: 640px) {
   .admin-prod-row { flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px; }
   /* Full-width so it wraps to a second line, right-aligned under the price. */
   .admin-prod-actions { flex: 1 0 100%; justify-content: flex-end; gap: 12px; }
+  /* 21px is too small for a thumb. The row is already ~121px tall here (the
+     actions have wrapped below), so the height is free — and the width stays
+     put, since that is what the first line has to fit. */
+  .admin-prod-move button { height: 30px; width: 30px; font-size: 11px; }
 }
 
 /* Focus must stay visible on the dark sidebar — the default ring is nearly

@@ -22,6 +22,7 @@ import { SITE } from '@/config/site';
 import { mergeThread } from '@/lib/chatThread';
 import { trackingUrl } from '@/lib/tracking';
 import { promoState, promoWindowError, toLocalInput, fromLocalInput, PROMO_STATE_LABEL, type PromoState } from '@/lib/promoWindow';
+import { inStoredOrder, reorderedIds, canMove } from '@/lib/productOrder';
 import type { ChatMsg } from '@/lib/chatThread';
 import {
   FEATURED_LIMIT, validateSalePercent, parseSalePercent,
@@ -3163,6 +3164,7 @@ function ProductsSection() {
   const [editing, setEditing] = useState<Partial<DbProduct> | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
@@ -3224,6 +3226,53 @@ function ProductsSection() {
     await load();
   };
 
+  /**
+   * Move a product one place up or down the shop.
+   *
+   * Asked for directly (client, 2026-09-10: "how can I move products up and
+   * down on the shop page? For example I want to move the pineapple 15mg tab I
+   * just made into the 15mg tab area"). `sort_order` is what /shop orders by
+   * and always was — there was simply no control for it anywhere, and every
+   * product added through this panel starts on 0, so the catalogue came back in
+   * whatever order Postgres felt like.
+   *
+   * The whole new order goes in ONE request. The first move renumbers every
+   * product, because they all currently tie on 0, and a PATCH per row would be
+   * 25 round trips for one click of an arrow.
+   */
+  // `shownIds` is passed in rather than read from the filtered list, which is
+  // declared further down the component and is in the temporal dead zone at the
+  // point this closure is built. It works today only because a click happens
+  // after render; naming the dependency removes the need to know that.
+  const move = async (p: DbProduct, dir: -1 | 1, shownIds: string[]) => {
+    // Reordering is meaningless while the list is sorted by price or name: the
+    // arrows would move a row that then jumps somewhere else entirely. The
+    // buttons are disabled in those modes; this is the guard behind them.
+    if (psort !== 'default' || moving) return;
+    const next = reorderedIds(products, shownIds, p.id, dir);
+    if (!next) return;
+
+    setMoving(true);
+    // Optimistic, because the alternative is a click, a pause, and a jump. The
+    // reload below is still what settles it.
+    const byId = new Map(products.map(x => [x.id, x]));
+    setProducts(next.map((id, i) => ({ ...(byId.get(id) as DbProduct), sort_order: i })));
+
+    const res = await aFetch('/api/admin/products', {
+      method: 'PATCH', body: JSON.stringify({ reorder: next }),
+    });
+    // aFetch does not throw on a 4xx. Without this the row would sit in its new
+    // place looking saved, and go back on the next reload with no explanation —
+    // the same shape as the sale button and the campaign sender.
+    const d = await res.json().catch(() => ({}));
+    setMoving(false);
+    if (!res.ok || d.error) {
+      setNotice('Error: ' + (d.error || `Could not save the new order (HTTP ${res.status}).`));
+      setTimeout(() => setNotice(''), 5000);
+    }
+    await load();
+  };
+
   const set = (k: keyof DbProduct, v: unknown) => setEditing(e => e ? { ...e, [k]: v } : e);
 
   if (editing) {
@@ -3235,7 +3284,48 @@ function ProductsSection() {
         </div>
         <div className="card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="grid-2col-cart">
-            <Field label="Product ID (slug, no spaces)" value={editing.id || ''} onChange={v => set('id', v)} placeholder="e.g. blue-razz-30" />
+            {/* 🔴 The ID is set once, at creation, and is READ-ONLY afterwards
+                (client, 2026-09-10: "it also won't let me save after I change
+                the product ID, I changed this one from the previous grape 15mg
+                tab"). It was an ordinary editable field, and editing it could
+                never work: the PATCH route uses `id` as its WHERE key and never
+                writes it, so a renamed product matched no row and the save
+                failed with a raw PostgREST string.
+
+                Making the rename WORK would have been the wrong fix. This id is
+                the product's web address and the key that reviews,
+                saved-products lists, past orders, the redirect map and its
+                uploaded image filenames are all filed under — none of which
+                follow a rename. `grape-15` in particular is the single largest
+                entry in the Search Console export (2402 impressions, 73
+                clicks); renaming it would 404 that URL and orphan its reviews.
+                The failing save was accidentally protecting the catalogue, so
+                the fix is to say so plainly and point at the real answer. */}
+            <label style={{ display: 'block' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>
+                Product ID (slug, no spaces){!isNew && ' — fixed'}
+              </span>
+              {isNew ? (
+                <input
+                  value={editing.id || ''} onChange={e => set('id', e.target.value)}
+                  placeholder="e.g. blue-razz-30"
+                  style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+                />
+              ) : (
+                <>
+                  <input
+                    value={editing.id || ''} readOnly
+                    aria-describedby="product-id-fixed"
+                    style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--line-2)', color: 'var(--ink-2)', outline: 'none', cursor: 'not-allowed' }}
+                  />
+                  <span id="product-id-fixed" style={{ display: 'block', fontSize: 11.5, color: 'var(--ink-3)', marginTop: 5, lineHeight: 1.45 }}>
+                    This is the product&apos;s web address, and its reviews, saved lists and past
+                    orders are filed under it. Changing it would break all of them, so it stays
+                    as it is. To sell something different, add a new product.
+                  </span>
+                </>
+              )}
+            </label>
             <Field label="Name" value={editing.name || ''} onChange={v => set('name', v)} placeholder="30 mg 7OH Tablet - Blue Raspberry" />
           </div>
           <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength" />
@@ -3346,13 +3436,33 @@ function ProductsSection() {
     if (pq && !`${p.name} ${p.id}`.toLowerCase().includes(pq)) return false;
     return true;
   });
+
+  // Sorted once and reused, rather than re-sorted inside the map: the arrows
+  // and the rows have to agree on what "the row above" is, and two independent
+  // sorts of the same data is how they would come to disagree.
+  //
+  // `inStoredOrder` for the default mode, not a bare `a.sort_order - b.sort_order`
+  // — every product currently ties on 0, and only a tie-break by position keeps
+  // the list from reshuffling between renders while the owner is clicking it.
+  const rows = psort === 'default'
+    ? inStoredOrder(vProducts)
+    : [...vProducts].sort((a, b) => psort === 'phigh' ? b.price - a.price : psort === 'plow' ? a.price - b.price : a.name.localeCompare(b.name));
+  const shownIds = rows.map(p => p.id);
+  // Only in the default mode. Under "Price: high→low" an arrow would move a row
+  // that immediately springs back to where the price sort puts it, which reads
+  // as the button being broken rather than as the sort overriding it.
+  const reorderable = psort === 'default';
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h2 style={{ fontSize: 20 }}>Products <span style={{ fontSize: 14, color: 'var(--ink-3)', fontWeight: 400 }}>({products.length})</span></h2>
         <button className="btn btn-primary btn-sm" onClick={startNew}>+ Add product</button>
       </div>
-      {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
+      {/* Tone-aware, like the editor's copy of this line. It was hardcoded to
+          --forest, so a failed reorder — or a rejected sale change, which could
+          already happen — rendered in the success colour. */}
+      {notice && <p style={{ color: notice.startsWith('Error') ? 'var(--warn)' : 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={psearch} onChange={e => setPsearch(e.target.value)} placeholder="Search name or ID…" style={FBAR_INPUT} />
         <select value={psort} onChange={e => setPsort(e.target.value as typeof psort)} style={FBAR_SELECT}><option value="default">Default order</option><option value="phigh">Price: high→low</option><option value="plow">Price: low→high</option><option value="name">Name A–Z</option></select>
@@ -3366,11 +3476,40 @@ function ProductsSection() {
           <option value="all">All strengths</option><option value="s15">15 mg</option><option value="s30">30 mg</option><option value="s50">50 mg</option><option value="pure">Powder/pure</option>
         </select>
       </div>
+      {/* Says what the arrows do and where the result shows up. Without it the
+          column is two unlabelled glyphs, and the one thing a reader cannot
+          guess is that this order IS the shop's order rather than a view of it. */}
+      <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 12, lineHeight: 1.5 }}>
+        {reorderable
+          ? <>The arrows set the order products appear on the <strong>Shop</strong> page. Filter to a category or strength first to move a product within it.</>
+          : <>Switch back to <strong>Default order</strong> to move products up and down the shop page.</>}
+      </p>
       {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
         <div className="card" style={{ overflow: 'hidden' }}>
           {vProducts.length === 0 && <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>No products match.</div>}
-          {[...vProducts].sort((a, b) => psort === 'phigh' ? b.price - a.price : psort === 'plow' ? a.price - b.price : psort === 'name' ? a.name.localeCompare(b.name) : (a.sort_order - b.sort_order)).map((p, i) => (
+          {rows.map((p, i) => (
             <div key={p.id} className="admin-prod-row" style={{ borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
+              {/* The shop order, moved from where it did not exist. `sort_order`
+                  is what /shop sorts by, but nothing anywhere could set it.
+                  Its own narrow column ahead of the thumbnail rather than more
+                  buttons in `.admin-prod-actions`: that row already needed
+                  ~415px inside a ~320px card once, and two more controls there
+                  is how it gets clipped on a phone again. */}
+              {reorderable && (
+                <div className="admin-prod-move">
+                  {([-1, 1] as const).map(dir => (
+                    <button
+                      key={dir}
+                      onClick={() => move(p, dir, shownIds)}
+                      disabled={moving || !canMove(products, shownIds, p.id, dir)}
+                      aria-label={`Move ${p.name} ${dir === -1 ? 'up' : 'down'} the shop page`}
+                      title={`Move ${dir === -1 ? 'up' : 'down'} the shop page`}
+                    >
+                      <span aria-hidden>{dir === -1 ? '▲' : '▼'}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="admin-prod-thumb">
                 {p.img && <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
               </div>
