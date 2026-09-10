@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { requirePerm } from '@/lib/admin-auth';
+import { requirePerm, getSession } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
-import { campaignHtml, CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS } from '@/lib/campaign';
+import {
+  campaignHtml, testRecipient, testSubject,
+  CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
+} from '@/lib/campaign';
 
 // A campaign is sent in RESUMABLE SLICES, not in one request.
 //
@@ -33,7 +36,20 @@ export async function GET(req: NextRequest) {
     const { count } = await sb.from('subscribers').select('*', { count: 'exact', head: true });
     subscriberCount = count || 0;
   } catch { subscriberCount = 0; }
-  return NextResponse.json({ campaigns, subscriberCount });
+
+  // Readiness, reported up front rather than discovered at Send.
+  //
+  // Each of these refuses or silently swallows a campaign, and every one of them
+  // used to announce itself only once the owner had written the email and
+  // pressed the button on a send that cannot be taken back. They are booleans
+  // and an address, never the key itself — this response reaches the browser.
+  return NextResponse.json({
+    campaigns,
+    subscriberCount,
+    emailConfigured: !!process.env.RESEND_API_KEY && !!process.env.RESEND_FROM_EMAIL,
+    hasBusinessAddress: !!businessAddress(),
+    testTo: testRecipient(getSession(req.headers.get('x-admin-key'))?.email, process.env.ADMIN_EMAIL),
+  });
 }
 
 interface Progress {
@@ -48,9 +64,58 @@ interface Progress {
 
 export async function POST(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { subject, body, discountCode, campaignId } = await req.json().catch(() => ({}));
+  const { subject, body, discountCode, campaignId, test } = await req.json().catch(() => ({}));
 
   const sb = createServiceClient();
+
+  // ── Sending a test to yourself ───────────────────────────────────────────
+  // Handled FIRST, and deliberately ahead of every gate below, because this is
+  // the one action that has to work while the others are refusing: a test is how
+  // the owner discovers that BUSINESS_ADDRESS is unset, that the recipient
+  // migration was never applied, or that email is not sending at all — and each
+  // of those otherwise announces itself only when a real blast is attempted.
+  //
+  // It creates NO campaign row and queues NO recipients, so it cannot be
+  // resumed, cannot collide with the in-flight check, and leaves the history
+  // showing only mail that actually went to customers.
+  if (test) {
+    if (!subject || !body) {
+      return NextResponse.json({ error: 'Add a subject and body first.' }, { status: 400 });
+    }
+    // 🔴 The destination comes from the SESSION and the environment, never from
+    // the request. See testRecipient() — a body-supplied address would turn the
+    // campaigns permission into a way to send arbitrary HTML from the store's
+    // own signed domain to anybody.
+    const to = testRecipient(getSession(req.headers.get('x-admin-key'))?.email, process.env.ADMIN_EMAIL);
+    if (!to) {
+      return NextResponse.json({
+        error: 'No address to send a test to. Set ADMIN_EMAIL in the hosting environment and redeploy, '
+          + 'or sign in with a staff account that has an email address.',
+      }, { status: 400 });
+    }
+
+    // The unsubscribe link is signed for the test recipient, so it is a real
+    // working link rather than a dead placeholder — clicking it in the test
+    // would genuinely unsubscribe that address, which is the honest behaviour to
+    // preview. Everything else renders exactly as a subscriber will receive it,
+    // including the CASL footer, so a missing BUSINESS_ADDRESS is VISIBLE here
+    // instead of blocking the send the way it does for a real campaign.
+    const unsub = `${absoluteUrl('/api/unsubscribe')}?e=${encodeURIComponent(to)}&t=${signUnsubscribeToken(to)}`;
+    const html = emailWrapper(campaignHtml(String(body), discountCode, unsub));
+    const ok = await sendEmail(to, testSubject(String(subject)), html);
+
+    // sendEmail returns false, it does not throw. Reporting success on a refusal
+    // is the exact bug this route's own history is built around — and it would
+    // be worse here than anywhere, because the owner would conclude that sending
+    // works and then send the real thing into the same void.
+    if (!ok) {
+      return NextResponse.json({
+        error: `Could not send the test to ${to}. Email is not going out at all — check that the sending `
+          + 'domain is verified in Resend. A real campaign would fail the same way.',
+      }, { status: 502 });
+    }
+    return NextResponse.json({ ok: true, test: true, to });
+  }
 
   // ── Resuming an existing campaign ────────────────────────────────────────
   // No subject/body needed: they're already stored, so a resume can't

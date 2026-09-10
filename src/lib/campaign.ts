@@ -44,6 +44,46 @@ export function campaignPerSlice(): number {
 }
 
 /**
+ * Where a TEST send goes — resolved from the session and the environment, never
+ * from the request body.
+ *
+ * 🔴 This is the security property of the whole test-send feature. A campaign
+ * can carry arbitrary HTML, and it is sent from the store's own DKIM-signed
+ * domain. If the destination came from the request, then "Campaigns" would stop
+ * meaning "email our subscriber list" and start meaning "email anyone, as
+ * 7OHYEA" — a spam relay handed to any staff member with a marketing permission,
+ * and one whose reputational cost lands on the sending domain every other
+ * customer email depends on.
+ *
+ * The owner and developer sessions carry the literal strings 'owner' and
+ * 'developer' as their email (there is no account row behind either), so those
+ * are not addresses and must fall through to ADMIN_EMAIL — which is the owner's
+ * real monitored mailbox. An `@` check is what separates the two cases; it is
+ * deliberately loose, because this only ever chooses between two values we
+ * already trust rather than validating a stranger's input.
+ *
+ * Returns null when neither is usable, so the caller can say so instead of
+ * sending to an address that cannot receive.
+ */
+export function testRecipient(sessionEmail: string | null | undefined, adminEmail: string | null | undefined): string | null {
+  const session = String(sessionEmail || '').trim();
+  if (session.includes('@')) return session;
+  const admin = String(adminEmail || '').trim();
+  return admin.includes('@') ? admin : null;
+}
+
+/**
+ * Subject line for a test send.
+ *
+ * Prefixed so a test sitting in the inbox beside the real thing cannot be
+ * mistaken for the campaign having already gone out — which is the one way a
+ * preview feature could cause the mistake it exists to prevent.
+ */
+export function testSubject(subject: string): string {
+  return `[TEST] ${String(subject || '').trim()}`;
+}
+
+/**
  * The campaign's inner HTML: the admin's body, an optional discount block, and
  * the unsubscribe footer.
  *

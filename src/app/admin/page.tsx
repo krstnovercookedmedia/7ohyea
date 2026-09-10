@@ -4981,9 +4981,44 @@ function CampaignsSection() {
   const [history, setHistory] = useState<Campaign[]>([]);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState('');
+  // Readiness, read from the same GET. Each field defaults to the OPTIMISTIC
+  // value: an older deployment's response carries none of them, and a warning
+  // banner shown because a key is missing from the payload — rather than from
+  // the environment — would be a false alarm nobody could act on.
+  const [ready, setReady] = useState({ email: true, address: true, testTo: '' });
 
-  const load = () => { aFetch('/api/admin/campaigns').then(r => r.json()).then(d => { setSubs(d.subscriberCount || 0); setHistory(d.campaigns || []); }); };
+  const load = () => {
+    aFetch('/api/admin/campaigns').then(r => r.json()).then(d => {
+      setSubs(d.subscriberCount || 0);
+      setHistory(d.campaigns || []);
+      setReady({
+        email: d.emailConfigured !== false,
+        address: d.hasBusinessAddress !== false,
+        testTo: d.testTo || '',
+      });
+    });
+  };
   useEffect(load, []);
+
+  // Sends one copy to the admin's own address. No campaign row, no recipients,
+  // so it can be pressed as often as you like — and it is the only way to see
+  // the email before an irreversible send to the whole list.
+  const sendTest = async () => {
+    if (!subject.trim() || !body.trim()) { setTestResult('Add a subject and body first.'); return; }
+    setTesting(true); setTestResult('');
+    const res = await aFetch('/api/admin/campaigns', {
+      method: 'POST',
+      body: JSON.stringify({ test: true, subject, body, discountCode: code.trim() || undefined }),
+    });
+    // aFetch does not throw on 4xx/5xx, so the body decides — reporting a
+    // refusal as success here would be worse than anywhere else in the panel,
+    // because the owner would conclude sending works and blast the real list.
+    const d = await res.json().catch(() => ({}));
+    setTesting(false);
+    setTestResult(d?.ok ? `Test sent to ${d.to}. Check your inbox before sending to everyone.` : (d?.error || 'Could not send the test.'));
+  };
 
   // A campaign is sent in slices: each request sends what it can inside the
   // serverless time limit and reports how many are left, so this keeps calling
@@ -4993,7 +5028,9 @@ function CampaignsSection() {
   // `campaignId` is passed on every call after the first, so a resumed run picks
   // up the same campaign instead of queueing everyone again.
   const runSlices = async (first: () => Promise<Response>) => {
-    setSending(true); setResult('');
+    // Clear the test line too: "Test sent to you" left on screen beside a real
+    // send in progress reads as a report about the campaign.
+    setSending(true); setResult(''); setTestResult('');
     let res = await first();
     let d = await res.json().catch(() => ({}));
 
@@ -5041,8 +5078,27 @@ function CampaignsSection() {
     <div>
       <div style={{ marginBottom: 18 }}>
         <h2 style={{ fontSize: 20, marginBottom: 6 }}>Campaigns</h2>
-        <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>Send a promotional email to your subscriber list. You have <strong>{subs}</strong> subscriber{subs === 1 ? '' : 's'}. An unsubscribe link is added automatically.</p>
+        <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>Send a newsletter to your subscriber list. You have <strong>{subs}</strong> subscriber{subs === 1 ? '' : 's'}. An unsubscribe link is added automatically.</p>
       </div>
+      {/* 🔴 Stated BEFORE the form, not on pressing Send. Both of these refuse or
+          swallow a campaign, and both used to be discovered only after the email
+          was written and the button pressed — on the one action in this panel
+          that cannot be taken back. */}
+      {!ready.email && (
+        <div role="alert" style={{ padding: '12px 14px', marginBottom: 12, background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 8, color: 'var(--warn)', fontSize: 13, lineHeight: 1.5 }}>
+          <strong>Email is not sending right now.</strong> There is no verified sending domain configured,
+          so a campaign would be refused for every recipient. Send a test to yourself first — it fails the
+          same way, and that is the fastest confirmation. Nothing is queued or lost in the meantime.
+        </div>
+      )}
+      {!ready.address && (
+        <div role="alert" style={{ padding: '12px 14px', marginBottom: 12, background: 'var(--warn-bg)', border: '1px solid var(--warn)', borderRadius: 8, color: 'var(--warn)', fontSize: 13, lineHeight: 1.5 }}>
+          <strong>A mailing address is required before sending.</strong> Canadian anti-spam law requires a
+          physical address in the footer of commercial email, so a campaign will be refused until
+          BUSINESS_ADDRESS is set in the hosting environment. A test send still works, and shows you the
+          footer exactly as customers would see it.
+        </div>
+      )}
       <div className="card" style={{ padding: '20px 24px', marginBottom: 22 }}>
         <label style={eLabel}>Subject</label>
         <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="New batch just dropped — 15% off this week" style={eInput} />
@@ -5051,9 +5107,30 @@ function CampaignsSection() {
         <label style={{ ...eLabel, marginTop: 12 }}>Discount code to feature (optional)</label>
         <input value={code} onChange={e => setCode(e.target.value)} placeholder="SUMMER15" style={{ ...eInput, maxWidth: 240, textTransform: 'uppercase' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" onClick={send} disabled={sending}>{sending ? 'Sending…' : `Send to ${subs} subscriber${subs === 1 ? '' : 's'}`}</button>
+          {/* Test first, then the real send — in that order on screen because
+              that is the order they should be pressed in. The test is a quiet
+              button beside the primary one, not a second call to action: there
+              is one irreversible action here and it must stay the obvious one. */}
+          <button className="btn btn-primary" onClick={send} disabled={sending || testing}>{sending ? 'Sending…' : `Send to ${subs} subscriber${subs === 1 ? '' : 's'}`}</button>
+          <button className="btn btn-sm" onClick={sendTest} disabled={sending || testing}
+            title={ready.testTo ? `Sends one copy to ${ready.testTo}` : 'Sends one copy to your admin email address'}>
+            {testing ? 'Sending test…' : 'Send test to myself'}
+          </button>
           {result && <span style={{ fontSize: 13.5, color: result.startsWith('Sent') ? 'var(--forest)' : 'var(--warn)', fontWeight: 600 }}>{result}</span>}
         </div>
+        {/* Its own line, and its own state. Sharing `result` with the real send
+            would let "Test sent" sit there reading as though the campaign had
+            gone out — the one confusion a preview feature must not cause. */}
+        {testResult && (
+          <p style={{ fontSize: 13, marginTop: 10, marginBottom: 0, lineHeight: 1.5, fontWeight: 600, color: testResult.startsWith('Test sent') ? 'var(--forest)' : 'var(--warn)' }}>
+            {testResult}
+          </p>
+        )}
+        <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 10, marginBottom: 0, lineHeight: 1.5 }}>
+          A campaign cannot be recalled once it starts. The test goes only to
+          {ready.testTo ? <> <strong>{ready.testTo}</strong></> : ' your own admin address'}, creates no
+          campaign, and can be repeated as often as you like.
+        </p>
       </div>
       <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Recent campaigns</h3>
       {history.length === 0 ? <p style={{ fontSize: 14, color: 'var(--ink-3)' }}>No campaigns sent yet.</p> : (

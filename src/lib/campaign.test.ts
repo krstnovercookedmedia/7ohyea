@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
-  campaignHtml, campaignPerSlice,
+  campaignHtml, campaignPerSlice, testRecipient, testSubject,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
 } from './campaign';
 
@@ -73,10 +73,18 @@ describe('campaign route resumability', () => {
     // The original inserted the history row after the send loop, so a killed
     // request left NO record that part of the list had already been emailed —
     // which made a retry unsafe at exactly the moment one was needed.
+    //
+    // ⚠️ Anchored on `sendEmail(row.email`, the send to a CUSTOMER, not on the
+    // first `sendEmail(` in the file. The test-send branch added one earlier and
+    // this assertion failed against it — correctly reporting that some mail now
+    // leaves before the insert, and wrongly calling it a defect: a test send
+    // writes no campaign row and reaches nobody but the admin, so the property
+    // this guards does not apply to it. Narrowed to the path it is about rather
+    // than relaxed, so a real send moving back above the insert still fails.
     const insert = routeCode.indexOf("from('campaigns').insert");
-    const send = routeCode.indexOf('await sendEmail(');
+    const send = routeCode.indexOf('await sendEmail(row.email');
     expect(insert, 'no campaigns insert found').toBeGreaterThan(-1);
-    expect(send, 'no sendEmail call found').toBeGreaterThan(-1);
+    expect(send, 'no customer sendEmail found').toBeGreaterThan(-1);
     expect(insert).toBeLessThan(send);
   });
 
@@ -155,5 +163,99 @@ describe('campaign migration', () => {
     expect(sql).toContain('create table if not exists');
     expect(sql).toContain('add column if not exists');
     expect(sql).toMatch(/create unique index if not exists/);
+  });
+});
+
+describe('test send', () => {
+  /**
+   * The test-send branch alone.
+   *
+   * ⚠️ Both boundaries must be CODE. `routeCode` has its comments stripped, so
+   * slicing on a phrase from a comment silently yields indexOf === -1 and a
+   * slice covering the WHOLE file — which made two of the assertions below pass
+   * against the wrong text until this was fixed.
+   */
+  const testBranch = () => {
+    const from = routeCode.indexOf('if (test)');
+    const to = routeCode.indexOf('if (campaignId)');
+    expect(from, 'test branch not found').toBeGreaterThan(-1);
+    expect(to, 'resume branch not found').toBeGreaterThan(from);
+    return routeCode.slice(from, to);
+  };
+
+  it('prefers the signed-in staff address', () => {
+    expect(testRecipient('kyle@example.com', 'owner@example.com')).toBe('kyle@example.com');
+  });
+
+  it('falls back to ADMIN_EMAIL for the owner and developer sessions', () => {
+    // 🔴 Both carry a literal word as their "email" — there is no account row
+    // behind either — so neither is an address. The owner is exactly who will
+    // use this button, so getting this wrong makes the feature useless for its
+    // main user while looking implemented.
+    expect(testRecipient('owner', 'shop@example.com')).toBe('shop@example.com');
+    expect(testRecipient('developer', 'shop@example.com')).toBe('shop@example.com');
+  });
+
+  it('returns null rather than an unusable address', () => {
+    // Sending to 'owner' would be reported by the provider as a failure that
+    // reads exactly like "email is broken", sending the owner off to debug DNS.
+    expect(testRecipient('owner', '')).toBeNull();
+    expect(testRecipient('owner', undefined)).toBeNull();
+    expect(testRecipient(null, null)).toBeNull();
+    expect(testRecipient('  ', ' not-an-address ')).toBeNull();
+  });
+
+  it('marks the subject so a test cannot be mistaken for the real send', () => {
+    expect(testSubject('New batch just dropped')).toBe('[TEST] New batch just dropped');
+  });
+
+  it('🔴 never takes the destination from the request body', () => {
+    // THE security property. A campaign body is arbitrary HTML sent from the
+    // store's own DKIM-signed domain, so a body-supplied recipient would turn
+    // the campaigns permission into a spam relay — and burn the sending domain
+    // every other customer email depends on.
+    const branch = testBranch();
+    expect(branch).toContain('sendEmail(');
+    expect(branch).toContain('testRecipient(getSession(');
+    // Destructuring the body must not pull out anything that could name a
+    // recipient in the first place.
+    const destructure = routeCode.slice(routeCode.indexOf('await req.json()') - 200, routeCode.indexOf('await req.json()'));
+    expect(destructure).not.toMatch(/\bto\b|\bemail\b|recipient/);
+  });
+
+  it('creates no campaign and queues no recipients', () => {
+    // A test must not appear in the history as mail that went to customers, and
+    // must not be resumable. Returning before the insert is what guarantees it.
+    const branch = testBranch();
+    expect(branch).not.toContain("from('campaigns')");
+    expect(branch).not.toContain('campaign_recipients');
+  });
+
+  it('runs BEFORE the gates a real campaign has to pass', () => {
+    // The whole point: a test is how the owner discovers that the mailing
+    // address is unset, the migration was never applied, or email is not
+    // sending. Behind those gates it could not report any of them.
+    // Scoped to POST: businessAddress() is also read by GET for the readiness
+    // banner, and that occurrence sits earlier in the file than this branch.
+    const post = routeCode.slice(routeCode.indexOf('export async function POST'));
+    const test = post.indexOf('if (test)');
+    expect(test, 'test branch not found').toBeGreaterThan(-1);
+    expect(test).toBeLessThan(post.indexOf('businessAddress()'));
+    expect(test).toBeLessThan(post.indexOf("eq('status', 'sending')"));
+    expect(test).toBeLessThan(post.indexOf("from('campaigns').insert"));
+  });
+
+  it('does not report a refused test as sent', () => {
+    // Same rule as the campaign loop, and it matters more here: told the test
+    // worked, the owner would conclude sending works and blast the real list
+    // into the same void.
+    const branch = testBranch();
+    expect(branch).toMatch(/if\s*\(!ok\)/);
+  });
+
+  it('still renders the CASL footer, so a test previews what customers get', () => {
+    const branch = testBranch();
+    expect(branch).toContain('emailWrapper(campaignHtml(');
+    expect(branch).toContain('signUnsubscribeToken(');
   });
 });

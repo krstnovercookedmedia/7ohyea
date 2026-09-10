@@ -4043,10 +4043,63 @@ this supply** → `/about`.
   caught out.
 
 ## Campaign sending (resumable — read this before touching it)
+**This is the newsletter feature: `/admin` → Marketing → Campaigns.** Subject,
+HTML body, an optional discount code, and it goes to every row in `subscribers`
+with an unsubscribe link appended. It was already built when it was asked for
+again on 2026-09-10; what that round added was the test send and the readiness
+banner below.
+
 A campaign is sent in **slices**, not in one request, and every recipient is a
 row. `/api/admin/campaigns` POST sends what fits in `CAMPAIGN_BUDGET_MS` (45s of
 the route's `maxDuration = 60`), then returns `{campaignId, sent, failed,
 remaining, done}`; the admin panel calls again with `campaignId` until `done`.
+
+### Send test to myself (`{ test: true }` on the same POST)
+One copy of the email as written, so the owner can read it before an
+irreversible send to the whole list. It creates **no campaign row and no
+recipient rows**, so it never appears in the history as mail that reached
+customers and can never be resumed.
+- 🔴 **The destination is resolved SERVER-SIDE and never comes from the request
+  body** (`testRecipient()` in `campaign.ts`). This is the security property of
+  the whole feature: a campaign body is arbitrary HTML sent from the store's own
+  DKIM-signed domain, so a body-supplied recipient would turn the `campaigns`
+  permission into a spam relay — and the reputational cost lands on the sending
+  domain every other customer email depends on. Pinned by a test that the branch
+  calls `testRecipient(getSession(...))` and that the body destructure names no
+  `to` / `email` / `recipient`; mutation-checked against a `bodyTo ||` fallback.
+- ⚠️ **The owner and developer sessions carry `'owner'` / `'developer'` as their
+  email**, not an address — there is no `admin_users` row behind either — so
+  those fall through to `ADMIN_EMAIL`. The owner is the main user of this
+  button, so treating the session email as usable makes the feature broken for
+  exactly the person it is for, while looking implemented.
+- 🔴 **It runs BEFORE every gate a real campaign has to pass** — the
+  `BUSINESS_ADDRESS` refusal, the in-flight 409, the campaign insert. That
+  ordering is the point: a test is how the owner *discovers* that the mailing
+  address is unset, the recipient migration was never applied, or that email is
+  not sending at all. Behind those gates it could report none of them.
+- **A refused test is reported as a failure, not as sent.** `sendEmail` returns
+  `false`, it does not throw — and here the consequence is worse than in the
+  send loop: told the test worked, the owner would conclude sending works and
+  blast the real list into the same void.
+- The subject is prefixed **`[TEST]`** so a test sitting in the inbox cannot be
+  mistaken for the campaign having already gone out, which is the one way a
+  preview feature could cause the mistake it exists to prevent.
+- ⚠️ **`creates the campaign row before sending` had to be re-anchored.** That
+  test used the FIRST `sendEmail(` in the route, which is now the test send, so
+  it failed — correctly noticing that mail leaves before the insert, and wrongly
+  calling it a defect. It anchors on `sendEmail(row.email` now: narrowed to the
+  customer path it is about, **not relaxed**, so a real send moving above the
+  insert still fails the build.
+
+### Readiness is stated before the form, not at Send
+GET returns `emailConfigured`, `hasBusinessAddress` and `testTo`, and the tab
+shows a warning for the first two. Each of them refuses or swallows a campaign,
+and each used to announce itself only *after* the email was written and the
+button pressed — on the one action in the panel that cannot be taken back.
+⚠️ The client defaults each field to its **optimistic** value (`!== false`), so
+an older deployment whose response lacks them shows no banner: a warning caused
+by a missing key in the payload rather than a missing variable in the
+environment is a false alarm nobody can act on.
 - **One request can never finish a real list**, which is what the original code
   assumed. It looped over the whole list sequentially and inserted the history
   row *after* the loop, so the platform's 10s default killed it after a few dozen
