@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { inStoredOrder, reorderedIds, canMove } from './productOrder';
+import { inStoredOrder, reorderedIds, reorderVisible, canMove } from './productOrder';
 
 const ROUTE = readFileSync(
   join(__dirname, '..', 'app', 'api', 'admin', 'products', 'route.ts'), 'utf8');
@@ -93,6 +93,145 @@ describe('moving a product', () => {
   it('works from the all-zero state the live catalogue is in', () => {
     const flat = [p('a', 0), p('b', 0), p('c', 0)];
     expect(reorderedIds(flat, ['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
+  });
+});
+
+describe('dragging to a position', () => {
+  const all = [p('a', 0), p('b', 1), p('c', 2), p('d', 3)];
+  const every = ['a', 'b', 'c', 'd'];
+
+  it('moves a row down to an arbitrary position', () => {
+    expect(reorderVisible(all, every, 'a', 2)).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  it('moves a row up to an arbitrary position', () => {
+    expect(reorderVisible(all, every, 'd', 0)).toEqual(['d', 'a', 'b', 'c']);
+  });
+
+  it('refuses a move that changes nothing', () => {
+    expect(reorderVisible(all, every, 'b', 1)).toBeNull();
+  });
+
+  it('refuses an out-of-range target', () => {
+    expect(reorderVisible(all, every, 'a', -1)).toBeNull();
+    expect(reorderVisible(all, every, 'a', 4)).toBeNull();
+  });
+
+  it('refuses an id that is not on screen', () => {
+    expect(reorderVisible(all, ['a', 'b'], 'd', 0)).toBeNull();
+  });
+
+  it('🔴 leaves hidden products in exactly the slots they occupied', () => {
+    // THE property. Filtered to a and d, with b and c hidden between them:
+    // dragging d to the top must not disturb b or c. Renumbering only the
+    // visible rows 0..n would put a and d at the front of the shop and shove
+    // every hidden product behind them — reordering the whole catalogue behind
+    // a filter the owner took for a view of it.
+    const out = reorderVisible(all, ['a', 'd'], 'd', 0) as string[];
+    expect(out).toEqual(['d', 'b', 'c', 'a']);
+    expect(out[1], 'hidden b moved').toBe('b');
+    expect(out[2], 'hidden c moved').toBe('c');
+  });
+
+  it('returns every product, never just the visible ones', () => {
+    const out = reorderVisible(all, ['b', 'd'], 'd', 0) as string[];
+    expect(out).toHaveLength(4);
+    expect([...out].sort()).toEqual(every);
+  });
+
+  it('agrees with the arrows, because they are the same operation', () => {
+    // The arrow is a one-step drag. If these ever diverged, the same visible
+    // move would produce two different shop orders depending on which control
+    // was used.
+    for (const id of every) {
+      for (const dir of [-1, 1] as const) {
+        const shown = ['a', 'b', 'c', 'd'];
+        const at = shown.indexOf(id);
+        expect(reorderedIds(all, shown, id, dir)).toEqual(reorderVisible(all, shown, id, at + dir));
+      }
+    }
+  });
+
+  it('works from the all-zero state', () => {
+    const flat = [p('a', 0), p('b', 0), p('c', 0)];
+    expect(reorderVisible(flat, ['a', 'b', 'c'], 'a', 2)).toEqual(['b', 'c', 'a']);
+  });
+});
+
+describe('drag and drop in the panel', () => {
+  const drag = panelCode.slice(
+    panelCode.indexOf('const endDrag = ()'),
+    panelCode.indexOf('const set = ('));
+
+  it('🔴 converts a gap to an index, because they are not the same number', () => {
+    // Removing the dragged row shifts everything below it up one, so a gap
+    // below the row's own position is one lower once the splice has happened.
+    // `gap` alone is an off-by-one that only appears when dragging downwards —
+    // the row lands one place short of where the line was drawn.
+    expect(drag).toMatch(/gap > from \? gap - 1 : gap/);
+    expect(panelCode).toMatch(/dropAt\(id, gapToIndex\(gap, shownIds\.indexOf\(id\)\), shownIds\)/);
+  });
+
+  it('🔴 draws no indicator where a drop would change nothing', () => {
+    // The two gaps either side of the row's own position. A line drawn there
+    // reads as a drop target and then does nothing when released.
+    expect(drag).toMatch(/gap === from \|\| gap === from \+ 1 \? null : gap/);
+  });
+
+  it('🔴 the row is draggable only once the grip is pressed', () => {
+    // The row carries Edit, Delete and an end-sale button. Always-draggable
+    // turns a click that slid two pixels into a reorder of the shop.
+    expect(panelCode).toMatch(/draggable=\{armed === p\.id && !moving\}/);
+    expect(panelCode).toMatch(/onMouseDown=\{\(\) => !moving && setArmed\(p\.id\)\}/);
+  });
+
+  it('calls preventDefault on dragover, or nothing is droppable', () => {
+    // Without it the browser refuses the drop and the drag snaps back — which
+    // reads as the feature not working rather than as a missing call.
+    expect(drag).toMatch(/e\.preventDefault\(\)/);
+    expect(drag).toMatch(/dropEffect = 'move'/);
+  });
+
+  it('clears its state however the drag ends', () => {
+    // Escape, or a release outside the list, fires dragend and nothing else.
+    // Without it the row stays greyed with an indicator drawn and no drag.
+    expect(drag).toMatch(/const endDrag = \(\) => \{[^}]*setArmed\(null\)[^}]*setDragId\(null\)[^}]*setDropGap\(null\)/);
+    expect(panelCode).toMatch(/onDragEnd=\{endDrag\}/);
+  });
+
+  it('sets drag data, which Firefox requires to start a drag at all', () => {
+    expect(panelCode).toMatch(/dataTransfer\.setData\('text\/plain'/);
+  });
+
+  it('🔴 the drop indicator is a box-shadow, not a border', () => {
+    // The row's `borderTop` is an INLINE style, which outranks any class — the
+    // trap this codebase has hit on .buy-row, .nl-copy, .ship-countdown, the
+    // pack tiles and these very arrows. Only a property the inline style does
+    // not set can win.
+    const css = strip(readFileSync(join(__dirname, '..', 'app', 'globals.css'), 'utf8'));
+    expect(css).toMatch(/\.admin-prod-row\.drop-before\s*\{[^}]*box-shadow/);
+    expect(css).toMatch(/\.admin-prod-row\.drop-after\s*\{[^}]*box-shadow/);
+    expect(css).not.toMatch(/\.admin-prod-row\.drop-before\s*\{[^}]*border-top/);
+  });
+
+  it('🔴 hides the handle on a phone, where dragging cannot work', () => {
+    // HTML5 drag-and-drop does not fire for touch. A visible handle that does
+    // nothing is worse than no handle; the arrows are the path that works.
+    const css = strip(readFileSync(join(__dirname, '..', 'app', 'globals.css'), 'utf8'));
+    const phone = css.slice(css.indexOf('@media (max-width: 640px)'));
+    expect(phone.slice(0, phone.indexOf('}\n}'))).toMatch(/\.admin-prod-grip\s*\{[^}]*display:\s*none/);
+  });
+
+  it('the drag and the arrows are the same operation', () => {
+    // Both go through reorderVisible. Two code paths would eventually disagree
+    // about where a filtered move puts a product, and one of them would be wrong.
+    expect(panelCode).toMatch(/commitOrder\(reorderVisible\(products, shownIds, id, toIndex\)\)/);
+    expect(panelCode).toMatch(/commitOrder\(reorderedIds\(products, shownIds, p\.id, dir\)\)/);
+  });
+
+  it('does not offer dragging under a price or name sort', () => {
+    expect(panelCode).toMatch(/onDragOver=\{reorderable \?/);
+    expect(panelCode).toMatch(/onDrop=\{reorderable \?/);
   });
 });
 

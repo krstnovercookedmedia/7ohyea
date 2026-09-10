@@ -1845,7 +1845,27 @@ body::after {
 .admin-prod-move button:disabled { opacity: .3; cursor: default; }
 .admin-prod-move button:not(:disabled):hover { border-color: var(--forest); color: var(--forest); }
 
+/* The drag handle (desktop only — see below). Sits above the arrows in the same
+   column so the reorder controls stay one thing in one place. */
+.admin-prod-grip { display: block; width: 26px; text-align: center; line-height: 1;
+                   font-size: 13px; color: var(--ink-4); cursor: grab;
+                   user-select: none; margin-bottom: 1px; }
+.admin-prod-grip:hover { color: var(--forest); }
+.admin-prod-row.is-dragging { opacity: .45; }
+.admin-prod-row.is-dragging .admin-prod-grip { cursor: grabbing; }
+
+/* 🔴 The drop indicator is an INSET BOX-SHADOW, not a border, and that is not a
+   style preference: the row carries `borderTop` as an inline style, which
+   outranks any class here — the same trap this file has hit five times. A
+   property the inline style does not set is the only one that can win. */
+.admin-prod-row.drop-before { box-shadow: inset 0 2px 0 var(--forest); }
+.admin-prod-row.drop-after  { box-shadow: inset 0 -2px 0 var(--forest); }
+
 @media (max-width: 640px) {
+  /* Hidden rather than shrunk. HTML5 drag-and-drop does not fire for touch at
+     all, so on a phone this would be a handle that visibly does nothing — worse
+     than no handle. The arrows work everywhere and stay. */
+  .admin-prod-grip { display: none; }
   .admin-prod-row { flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px; }
   /* Full-width so it wraps to a second line, right-aligned under the price. */
   .admin-prod-actions { flex: 1 0 100%; justify-content: flex-end; gap: 12px; }

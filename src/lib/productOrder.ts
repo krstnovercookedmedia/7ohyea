@@ -55,21 +55,57 @@ export function inStoredOrder<T extends Orderable>(all: T[]): T[] {
 export function reorderedIds(
   all: Orderable[], shownIds: string[], id: string, dir: -1 | 1,
 ): string[] | null {
-  const ordered = inStoredOrder(all);
-  const visible = new Set(shownIds);
-  const shown = ordered.filter(p => visible.has(p.id));
-
-  const si = shown.findIndex(p => p.id === id);
+  const shown = visibleInOrder(all, shownIds);
+  const si = shown.indexOf(id);
   if (si < 0) return null;
-  const neighbour = shown[si + dir];
-  if (!neighbour) return null;
+  return reorderVisible(all, shownIds, id, si + dir);
+}
 
-  const from = ordered.findIndex(p => p.id === id);
-  const to = ordered.findIndex(p => p.id === neighbour.id);
-  if (from < 0 || to < 0 || from === to) return null;
+/** The visible rows, in the order the list renders them. */
+function visibleInOrder(all: Orderable[], shownIds: string[]): string[] {
+  const visible = new Set(shownIds);
+  return inStoredOrder(all).filter(p => visible.has(p.id)).map(p => p.id);
+}
 
-  const next = ordered.map(p => p.id);
-  [next[from], next[to]] = [next[to], next[from]];
+/**
+ * Move `id` to position `toIndex` **of the visible list** — what a drag lands on,
+ * and what an arrow asks for one step at a time.
+ *
+ * 🔴 It reorders the visible rows among THE SLOTS THEY ALREADY OCCUPY, rather
+ * than rewriting the whole catalogue. With a filter applied the visible products
+ * are scattered through the global order with hidden ones between them, and this
+ * is what keeps those hidden ones exactly where they were: only the positions
+ * that held a visible row are rewritten, in the new visible sequence.
+ *
+ * Numbering just the filtered rows 0..n instead would drag every one of them to
+ * the front of /shop — silently reordering the whole catalogue behind a filter
+ * the owner took for a view of it.
+ *
+ * Returns null when nothing would move: out of bounds, unknown id, or already
+ * there. The caller uses that both to refuse the action and to grey out an arrow,
+ * so a disabled state can never drift from the move it guards.
+ */
+export function reorderVisible(
+  all: Orderable[], shownIds: string[], id: string, toIndex: number,
+): string[] | null {
+  const ordered = inStoredOrder(all).map(p => p.id);
+  const visible = new Set(shownIds);
+  // The global positions holding a visible row. These are the only slots this
+  // function is allowed to write, and they are written in order.
+  const slots: number[] = [];
+  ordered.forEach((pid, i) => { if (visible.has(pid)) slots.push(i); });
+
+  const shown = slots.map(i => ordered[i]);
+  const from = shown.indexOf(id);
+  if (from < 0) return null;
+  if (toIndex < 0 || toIndex >= shown.length || toIndex === from) return null;
+
+  const moved = [...shown];
+  moved.splice(from, 1);
+  moved.splice(toIndex, 0, id);
+
+  const next = [...ordered];
+  slots.forEach((slot, i) => { next[slot] = moved[i]; });
   return next;
 }
 

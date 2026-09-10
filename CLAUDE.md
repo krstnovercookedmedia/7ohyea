@@ -1517,8 +1517,54 @@ back from Postgres in whatever order it likes.
   row that springs straight back, which reads as a broken button rather than as
   the sort overriding it. A line above the table says so.
 - Logic is pure in **`src/lib/productOrder.ts`** with `productOrder.test.ts`
-  (21 tests, six mutations verified) — an off-by-one here reorders the shop, and
-  the admin page has no browser test setup to catch it.
+  (40 tests, eight mutations verified) — an off-by-one here reorders the shop,
+  and the admin page has no browser test setup to catch it.
+
+### Drag and drop (desktop), added 2026-09-10
+Asked for right after the arrows shipped: *"in desktop can we do drag and drop
+for the position of products?"* Both controls go through the **same**
+`reorderVisible()` and the same single `PATCH { reorder: [...] }` — an arrow is
+literally a one-step drag, and two code paths would eventually disagree about
+where a filtered move puts a product with only one of them right. Pinned by a
+test that loops every row and direction asserting the two agree.
+- 🔴 **The row is draggable ONLY while the grip is held** (`draggable={armed ===
+  p.id}`, armed on the grip's `onMouseDown`). The row carries Edit, Delete and
+  an end-sale button, and an always-draggable row turns a click that slid two
+  pixels into a reorder of the shop. Arming this way still gives the whole row
+  as the drag image, which is what a grip-only `draggable` loses.
+- 🔴 **`dropGap` is a position BETWEEN rows (0..n), not a row index**, and
+  `gapToIndex(gap, from)` converts it: removing the dragged row shifts
+  everything below it up one, so a gap below the row's own position is one lower
+  after the splice. Using the gap directly is an off-by-one that appears **only
+  when dragging downwards** — the row lands one place short of the line that was
+  drawn. Verified in a browser both ways round.
+- **No indicator is drawn where a drop would change nothing** — the two gaps
+  either side of the row's own position. A line there reads as a drop target and
+  then does nothing on release.
+- 🔴 **The indicator is an inset `box-shadow`, not a border.** The row's
+  `borderTop` is an **inline** style, which outranks any class — the trap this
+  file already records on `.buy-row`, `.nl-copy`, `.ship-countdown`, the pack
+  tiles and these very arrows. Only a property the inline style does not set can
+  win. `css.test.ts`'s sibling check in `productOrder.test.ts` fails if it
+  becomes a border.
+- ⚠️ **The grip is `display: none` below 640px, and the arrows are why that is
+  safe.** HTML5 drag-and-drop does not fire for touch at all, so on a phone a
+  handle would be a control that visibly does nothing. The arrows are also the
+  keyboard and screen-reader path, so the grip is `aria-hidden` rather than a
+  second labelled control saying the same thing. The hint line names dragging as
+  the "on a computer" half for the same reason — telling a phone user to drag a
+  handle that is not on screen reads as the page being broken.
+- `onDragEnd` clears the state however the drag ends. Escape, or a release
+  outside the list, fires only that — without it the row stays greyed with an
+  indicator drawn and nothing in flight. `dataTransfer.setData` is required or
+  Firefox starts no drag at all.
+- ⚠️ **Verify with `scratchpad/verify-product-drag.js`, and note it dispatches
+  the DOM events directly.** Chromium's CDP will not synthesise a native
+  dragstart from `mouse.move()`, so a Playwright drag silently does nothing —
+  which reads as the feature being broken. The script fires
+  dragstart/dragover/drop/dragend on the real elements with a shared
+  `DataTransfer`, which is what the React handlers read; what it proves is the
+  wiring and the arithmetic, not the browser's own drag implementation.
 
 ## 🔴 A product's ID is FIXED after creation
 Same message, second half: *"it also won't let me save after I change the

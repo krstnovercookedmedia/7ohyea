@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, useEffect, useCallback, useRef, useId } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef, useId, type DragEvent } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, toCsv, csvMoney, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
@@ -22,7 +22,7 @@ import { SITE } from '@/config/site';
 import { mergeThread } from '@/lib/chatThread';
 import { trackingUrl } from '@/lib/tracking';
 import { promoState, promoWindowError, toLocalInput, fromLocalInput, PROMO_STATE_LABEL, type PromoState } from '@/lib/promoWindow';
-import { inStoredOrder, reorderedIds, canMove } from '@/lib/productOrder';
+import { inStoredOrder, reorderedIds, reorderVisible, canMove } from '@/lib/productOrder';
 import type { ChatMsg } from '@/lib/chatThread';
 import {
   FEATURED_LIMIT, validateSalePercent, parseSalePercent,
@@ -3166,6 +3166,24 @@ function ProductsSection() {
   const [saving, setSaving] = useState(false);
   const [moving, setMoving] = useState(false);
   const [notice, setNotice] = useState('');
+  /**
+   * Drag-and-drop state (desktop; asked for 2026-09-10, "in desktop can we do
+   * drag and drop for the position of products?").
+   *
+   * `armed` is the row the grip was pressed on, and it is what makes that row
+   * `draggable` — the row is NOT draggable at rest. It holds Edit, Delete and
+   * an end-sale button, and a permanently draggable row turns a slightly-moved
+   * click on any of them into a reorder. Arming on the grip's mousedown keeps
+   * the drag image the whole row (which is what the owner is moving) while
+   * still requiring the grip to start it.
+   *
+   * `dropGap` is a position BETWEEN rows, 0..n, not a row index: "insert here".
+   * A row index cannot say whether the drop lands above or below the row under
+   * the cursor, which is the only thing the indicator is telling you.
+   */
+  const [armed, setArmed] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropGap, setDropGap] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -3244,13 +3262,56 @@ function ProductsSection() {
   // declared further down the component and is in the temporal dead zone at the
   // point this closure is built. It works today only because a click happens
   // after render; naming the dependency removes the need to know that.
-  const move = async (p: DbProduct, dir: -1 | 1, shownIds: string[]) => {
-    // Reordering is meaningless while the list is sorted by price or name: the
-    // arrows would move a row that then jumps somewhere else entirely. The
-    // buttons are disabled in those modes; this is the guard behind them.
-    if (psort !== 'default' || moving) return;
-    const next = reorderedIds(products, shownIds, p.id, dir);
-    if (!next) return;
+  const move = async (p: DbProduct, dir: -1 | 1, shownIds: string[]) =>
+    commitOrder(reorderedIds(products, shownIds, p.id, dir));
+
+  /**
+   * Drop a dragged row at a position in the visible list.
+   *
+   * The arrows and the drag are the SAME operation — an arrow is a one-step
+   * drag — so both go through `reorderVisible` and both land here. Two code
+   * paths would eventually disagree about where a filtered move puts a product,
+   * and only one of them would be right.
+   */
+  const dropAt = async (id: string, toIndex: number, shownIds: string[]) =>
+    commitOrder(reorderVisible(products, shownIds, id, toIndex));
+
+  const endDrag = () => { setArmed(null); setDragId(null); setDropGap(null); };
+
+  /**
+   * The gap a drop would land in, given the row being hovered and where in it
+   * the pointer is. Null when the drop would change nothing.
+   *
+   * 🔴 A gap is not an index. Removing the dragged row shifts everything below
+   * it up one, so a gap BELOW the row's own position is one lower once the
+   * splice has happened — `gapToIndex` is that conversion, and getting it wrong
+   * is an off-by-one that only shows when dragging downwards.
+   *
+   * Suppressing the no-op cases (`gap === from` and `gap === from + 1`, the two
+   * gaps either side of the row's own position) is what keeps the indicator
+   * honest: a line drawn where nothing would move reads as a drop target and
+   * then does nothing when released.
+   */
+  const gapToIndex = (gap: number, from: number) => (gap > from ? gap - 1 : gap);
+
+  const dragOverRow = (e: DragEvent<HTMLDivElement>, rowIndex: number, shownIds: string[]) => {
+    if (!dragId) return;
+    const from = shownIds.indexOf(dragId);
+    const r = e.currentTarget.getBoundingClientRect();
+    const gap = rowIndex + (e.clientY > r.top + r.height / 2 ? 1 : 0);
+    // preventDefault is what makes an element a drop target at all — without
+    // it the browser refuses the drop and the drag snaps back, which reads as
+    // the feature not working rather than as a missing call.
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDropGap(gap === from || gap === from + 1 ? null : gap);
+  };
+
+  const commitOrder = async (next: string[] | null) => {
+    // Reordering is meaningless while the list is sorted by price or name: a
+    // move would land a row that then jumps somewhere else entirely. The
+    // controls are hidden in those modes; this is the guard behind them.
+    if (psort !== 'default' || moving || !next) return;
 
     setMoving(true);
     // Optimistic, because the alternative is a click, a pause, and a jump. The
@@ -3481,14 +3542,49 @@ function ProductsSection() {
           guess is that this order IS the shop's order rather than a view of it. */}
       <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 12, lineHeight: 1.5 }}>
         {reorderable
-          ? <>The arrows set the order products appear on the <strong>Shop</strong> page. Filter to a category or strength first to move a product within it.</>
+          /* Names the handle as the computer-only half rather than plainly, so
+             the line stays true on a phone — where the handle is hidden,
+             because HTML5 drag-and-drop does not fire for touch. Telling a
+             phone user to drag a handle that is not on screen reads as the
+             page being broken. */
+          ? <>The arrows set the order products appear on the <strong>Shop</strong> page — or, on a computer, drag a row by its handle. Filter to a category or strength first to move a product within it.</>
           : <>Switch back to <strong>Default order</strong> to move products up and down the shop page.</>}
       </p>
       {loading ? <p style={{ color: 'var(--ink-3)' }}>Loading…</p> : (
         <div className="card" style={{ overflow: 'hidden' }}>
           {vProducts.length === 0 && <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-3)' }}>No products match.</div>}
           {rows.map((p, i) => (
-            <div key={p.id} className="admin-prod-row" style={{ borderTop: i ? '1px solid var(--line-2)' : 'none' }}>
+            <div
+              key={p.id}
+              className={'admin-prod-row'
+                + (dragId === p.id ? ' is-dragging' : '')
+                + (dropGap === i ? ' drop-before' : '')
+                + (dropGap === i + 1 && i === rows.length - 1 ? ' drop-after' : '')}
+              style={{ borderTop: i ? '1px solid var(--line-2)' : 'none' }}
+              /* Armed by the grip's mousedown, so a drag can only start there.
+                 The row itself stays undraggable at rest — it carries Edit,
+                 Delete and an end-sale button, and a row that is always
+                 draggable turns a click that slid two pixels into a reorder. */
+              draggable={armed === p.id && !moving}
+              onDragStart={e => {
+                setDragId(p.id);
+                e.dataTransfer.effectAllowed = 'move';
+                // Firefox starts no drag at all unless some data is set.
+                e.dataTransfer.setData('text/plain', p.id);
+              }}
+              onDragOver={reorderable ? e => dragOverRow(e, i, shownIds) : undefined}
+              onDrop={reorderable ? e => {
+                e.preventDefault();
+                const id = dragId;
+                const gap = dropGap;
+                endDrag();
+                if (id && gap !== null) dropAt(id, gapToIndex(gap, shownIds.indexOf(id)), shownIds);
+              } : undefined}
+              /* Fires however the drag ends — dropped, cancelled with Escape, or
+                 released outside the list. Without it a cancelled drag leaves
+                 the row greyed and the indicator drawn, with nothing in flight. */
+              onDragEnd={endDrag}
+            >
               {/* The shop order, moved from where it did not exist. `sort_order`
                   is what /shop sorts by, but nothing anywhere could set it.
                   Its own narrow column ahead of the thumbnail rather than more
@@ -3497,6 +3593,19 @@ function ProductsSection() {
                   is how it gets clipped on a phone again. */}
               {reorderable && (
                 <div className="admin-prod-move">
+                  {/* Desktop only, and hidden below 640px rather than shrunk:
+                      HTML5 drag-and-drop does not fire for touch at all, so on a
+                      phone this would be a control that visibly does nothing.
+                      The arrows are the path that works everywhere, and they are
+                      also the keyboard and screen-reader one — hence aria-hidden
+                      here rather than a second labelled control saying the same. */}
+                  <span
+                    className="admin-prod-grip"
+                    onMouseDown={() => !moving && setArmed(p.id)}
+                    onMouseUp={() => setArmed(null)}
+                    title="Drag to reorder"
+                    aria-hidden
+                  >⠿</span>
                   {([-1, 1] as const).map(dir => (
                     <button
                       key={dir}
