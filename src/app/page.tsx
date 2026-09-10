@@ -38,6 +38,7 @@ import ShippingCountdown from '@/components/ShippingCountdown';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import HeroCarousel from '@/components/HeroCarousel';
 import { PRODUCTS, featuredProducts, FAQ } from '@/lib/products';
+import { railVars } from '@/lib/productRail';
 import type { Product } from '@/lib/products';
 import { SITE } from '@/config/site';
 import { CITIES } from '@/lib/cities';
@@ -454,7 +455,11 @@ export default function HomePage() {
             <Link href="/shop" className="btn btn-ghost">View all products →</Link>
           </div>
         </AnimateIn>
-        <div className="grid-4col">
+        {/* `product-rail` + the item count: with fewer products ticked than the
+            grid has columns, the row caps to their real width and centres
+            rather than stranding the empty tracks on the right. Two were
+            ticked, which left 598px of nothing — see productRail.ts. */}
+        <div className="grid-4col product-rail" style={railVars(featured.length)}>
           {featured.map((p, i) => (
             <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
               <ProductCard p={p} href={`/product/${p.id}`} />

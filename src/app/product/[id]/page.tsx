@@ -24,6 +24,7 @@ import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
 import { SITE } from '@/config/site';
 import { TAX_NOTE } from '@/lib/tax';
+import { railVars, RAIL_COLUMNS } from '@/lib/productRail';
 
 const MAX_QTY = 20;
 
@@ -1066,7 +1067,9 @@ export default function ProductPage() {
         {related.length > 0 && (
           <div style={{ marginTop: 70 }}>
             <h2 className="display" style={{ fontSize: 26, marginBottom: 22 }}>Pairs well with</h2>
-            <div className="grid-3col-related">
+            {/* `related` is a category filter sliced to 3, so one or two
+                is routine — the three-column count is passed, not four. */}
+            <div className="grid-3col-related product-rail" style={railVars(related.length, RAIL_COLUMNS.three)}>
               {related.map(r => <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />)}
             </div>
           </div>
@@ -1078,7 +1081,9 @@ export default function ProductPage() {
           return (
             <div style={{ marginTop: 60 }}>
               <h2 className="display" style={{ fontSize: 26, marginBottom: 22 }}>Recently viewed</h2>
-              <div className="grid-4col">
+              {/* The worst case of the four: a browsing history is one or
+                  two products far more often than four. */}
+              <div className="grid-4col product-rail" style={railVars(rvProducts.length)}>
                 {rvProducts.map(r => r && <ProductCard key={r.id} p={r} href={`/product/${r.id}`} />)}
               </div>
             </div>

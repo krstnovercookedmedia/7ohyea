@@ -1624,6 +1624,58 @@ product. Now a **`featured` boolean** ticked in /admin → Products
 - `FEATURED_LIMIT` is 4. An admin ticking a dozen would turn the home page's
   most valuable space into a second copy of the shop.
 
+### A rail shorter than its columns: `.product-rail` (added 2026-09-10)
+Client, from a photo of an ultrawide: *"top picks is having issues in wide
+screen"*. Two products are ticked and `.grid-4col` is `repeat(4, 1fr)`, so the
+two cards sat at a quarter of the row with **598px of nothing** beside them —
+measured, a hole wider than two cards. Same complaint the stale `FEATURED_IDS`
+produced at three-in-four above; the list became editable then, and **the grid
+was never taught to handle a short row.**
+- 🔴 **FOUR rails have this shape, not one**, which is why the fix is a shared
+  class and not a home-page tweak: Top Picks, the city pages' rail, **"Pairs
+  well with"** (`related` is a category filter `.slice(0, 3)`, so one or two is
+  routine) and **"Recently viewed"** — a browsing history, which is one or two
+  products far more often than four, and has therefore been the one that was
+  wrong on nearly every page view.
+- 🔴 **The row is capped to the width its cards occupy in a FULL row, then
+  centred. The CAP is the fix, not the centring.** Letting two cards fill
+  instead makes each 578px, and the card's photo is square — half a page of
+  tablet. Capped, every count renders the same 279px card: 1 → 279 · 2 → 578 ·
+  3 → 877 · 4 → 1176 (flush, unchanged), symmetric at every width from 1025 to
+  3440.
+- **`--rail-n` is passed inline; every dimension stays in CSS.** That split is
+  the point — an inline style outranks a media query (`.buy-row`, `.nl-copy`,
+  `.ship-countdown`, the pack tiles, the shop-order arrows), and this rule has
+  to change at a breakpoint. What goes inline is a **count**, which is data the
+  stylesheet cannot obtain. `railVars()` in `src/lib/productRail.ts` owns it so
+  no call site invents the property name: a typo there falls back through
+  `var(--rail-n, var(--rail-cols))` to a full row, i.e. silently to the bug.
+- ⚠️ **It cannot be one media query, because the two rails have different
+  breakpoints.** `.grid-4col` drops to two columns at **1024px** and
+  `.grid-3col-related` at **768px**; below those the cap would *halve* a row
+  that is already correct. Hence `@media (min-width: 1025px)` and
+  `@media (min-width: 769px)`, each naming its own grid. Verified either side
+  of 1024: 2-up, `max-width: none`, full width — mobile is untouched.
+- ⚠️ **Known and left alone: one item in a two-up row still strands a track**
+  (at ≤1024, a single card with ~490px empty). Fixing it means making
+  `--rail-cols` and `--rail-gap` responsive across three more breakpoints, on
+  the ~99%-of-traffic path, for an edge case — not a trade worth making in
+  launch week. Revisit with the count, not the column, if it ever matters.
+- `railVars` clamps **up to 1 as well as down to the column count**: `repeat(0, …)`
+  is invalid, and an invalid `grid-template-columns` is *dropped*, so the row
+  would silently become one full-width column rather than nothing.
+- Measure with **`scratchpad/measure-picks.js`** — it stubs `/api/products` with
+  `featured` set on exactly N products and sweeps 1–4 across seven widths.
+  ⚠️ Two traps in it: the sandbox has no Supabase, so the page falls back to
+  `FEATURED_IDS` and renders **four**, the one healthy case that cannot
+  reproduce this; and dead space must be measured against the **heading row**,
+  not the grid — once the grid caps itself its own right edge is flush with its
+  last card, so the obvious reading reports 0 for a row that is still stranded.
+- Pinned by `productRail.test.ts` (12 tests, four mutations verified),
+  including that the rail's `--rail-gap` matches the gap of the grid it
+  modifies — disagree and the row sits a few pixels off centre, invisibly, by
+  an amount that grows with the item count.
+
 ## AnimateIn must fail VISIBLE (`src/components/AnimateIn.tsx`)
 🔴 `.animate-in` starts at `opacity: 0`, so anything that stops the component
 adding `visible` leaves **real content invisible while still occupying its full

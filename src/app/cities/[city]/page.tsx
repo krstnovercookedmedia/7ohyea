@@ -7,6 +7,7 @@ import CityFaqAccordion from '@/components/CityFaq';
 import { FEATURED_IDS } from '@/lib/products';
 import { getProducts } from '@/lib/productsServer';
 import { CITIES, CITY_SLUGS, getCity } from '@/lib/cities';
+import { railVars } from '@/lib/productRail';
 
 const SITE_URL = 'https://7ohyea.ca'; // canonical domain (matches sitemap + metadataBase)
 
@@ -110,7 +111,9 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
             <Link href="/shop" className="btn btn-ghost">View all products →</Link>
           </div>
         </AnimateIn>
-        <div className="grid-4col">
+        {/* Same short-row cap as Top Picks — this rail reads the same
+            `featured` list, so it empties out in step with it. */}
+        <div className="grid-4col product-rail" style={railVars(featured.length)}>
           {featured.map((p, i) => (
             <AnimateIn key={p.id} delay={(Math.min(i + 1, 5)) as 1 | 2 | 3 | 4 | 5}>
               <ProductCard p={p} href={`/product/${p.id}`} />

@@ -662,6 +662,53 @@ img { display: block; max-width: 100%; }
 .grid-3col          { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .grid-3col-related  { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .grid-3col-stats    { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+/* ── A product row SHORTER than its columns (`.product-rail`) ──────────────
+   Client, 2026-09-10, from a photo of an ultrawide: "top picks is having
+   issues in wide screen". Two products are ticked as Top Picks and the grid is
+   `repeat(4, 1fr)`, so the two cards sat at a quarter of the row with 598px of
+   nothing beside them — a hole wider than two cards. See productRail.ts for
+   why four rails share this and which one was worst.
+
+   🔴 The row is capped to the width its cards occupy in a FULL row, then
+   centred. The CAP is the point, not the centring: letting two cards fill
+   instead makes each 578px, and the card's photo is square, so that is half a
+   page of tablet. Capped, a short row is the ordinary card with the spare
+   tracks taken off both ends, which reads as a short list rather than a fault.
+
+   `--rail-n` is the item count, set inline from the data because a stylesheet
+   cannot count children (`:has()` can, and was rejected: its fallback where
+   unsupported is exactly today's bug). Every DIMENSION stays here.
+
+   ⚠️ The two rails have DIFFERENT breakpoints below which they stop being
+   full-width, so this cannot be one media query. `.grid-4col` drops to two
+   columns at 1024px and `.grid-3col-related` at 768px; below those the row is
+   already narrow enough that a spare track is ordinary wrapping, and applying
+   the cap would halve a row that is currently correct. */
+@media (min-width: 1025px) {
+  .grid-4col.product-rail {
+    --rail-cols: 4;
+    --rail-gap: 20px;
+    grid-template-columns: repeat(var(--rail-n, var(--rail-cols)), minmax(0, 1fr));
+    max-width: calc(
+      var(--rail-n, var(--rail-cols))
+        * (100% - (var(--rail-cols) - 1) * var(--rail-gap)) / var(--rail-cols)
+      + (var(--rail-n, var(--rail-cols)) - 1) * var(--rail-gap));
+    margin-inline: auto;
+  }
+}
+@media (min-width: 769px) {
+  .grid-3col-related.product-rail {
+    --rail-cols: 3;
+    --rail-gap: 22px;
+    grid-template-columns: repeat(var(--rail-n, var(--rail-cols)), minmax(0, 1fr));
+    max-width: calc(
+      var(--rail-n, var(--rail-cols))
+        * (100% - (var(--rail-cols) - 1) * var(--rail-gap)) / var(--rail-cols)
+      + (var(--rail-n, var(--rail-cols)) - 1) * var(--rail-gap));
+    margin-inline: auto;
+  }
+}
 /* learn page FAQ: accordion + sticky support sidebar; stacks on mobile */
 .learn-faq-grid     { grid-template-columns: 1.4fr 1fr; gap: 56px; }
 
