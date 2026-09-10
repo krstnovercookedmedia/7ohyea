@@ -62,18 +62,49 @@ test.describe('storefront smoke', () => {
     await expect(page.locator('.age-gate')).toBeHidden();
   });
 
-  test('a shopper can add an item from the shop grid', async ({ page }) => {
+  test('a shopper can add an item, browsing from the shop grid', async ({ page }) => {
+    // 🔴 The card is BROWSE-ONLY since 2026-09-06 — image, title and button all
+    // go to the product page, because every product is sold by a pack size
+    // chosen there and a card could only ever add a quantity nobody picked.
+    // So the journey from the grid now runs *through* that page, and this test
+    // walks it rather than asserting a button the grid deliberately no longer
+    // has. It had been red since that change; a permanently-failing suite is
+    // one nobody reads, and this is the only check that a customer can put
+    // something in a basket at all.
+    // Measured at ~23s of the default 30s here, almost all of it spent
+    // retrying through the grid's re-render, so a slower CI box would flake on
+    // the budget rather than on the site. Tripled rather than tuned.
+    test.slow();
     await ageVerified(page);
     const errors = failOnPageErrors(page);
 
     await page.goto('/shop');
-    const addButtons = page.getByRole('button', { name: /^Add .* to cart$/ });
-    await expect(addButtons.first()).toBeVisible();
+    // Named per product on purpose ("View details" repeated down a grid of 25
+    // tells a screen-reader user nothing), so match the prefix.
+    const view = page.getByRole('link', { name: /^View details for / }).first();
+    await expect(view).toBeVisible();
+    // Retried, because /shop seeds the built-in catalogue and re-renders the
+    // whole grid when /api/products resolves — which in the sandbox is ~7s in,
+    // long after the first card is clickable. A click that lands on a node
+    // React then replaces is simply lost, and presents as the link being dead.
+    await expect(async () => {
+      await view.click();
+      await page.waitForURL(/\/product\//, { timeout: 3000 });
+    }).toPass({ timeout: 25000 });
 
-    await addButtons.first().click();
-    // The button confirms, and the header count is the thing a customer checks.
-    await expect(page.getByRole('button', { name: /^Add .* to cart$/ }).first())
-      .toHaveText(/Added/, { timeout: 3000 });
+    // ⚠️ Located by CSS, not by accessible name. This button's name IS its
+    // label, and the label is what changes on success — a `getByRole` name
+    // filter therefore stops matching the moment the click works, so it can
+    // only ever report the button as missing or as unchanged. That reads as a
+    // dead Add to cart, which is precisely the bug this test exists to catch.
+    // The mobile sticky bar has its own button; `.buy-row` is the inline one.
+    const add = page.locator('.buy-row button.btn-primary');
+    await expect(add).toHaveText(/^Add to cart · \$/);
+    await add.click();
+
+    // The button confirms — for 1400ms — and the cart count is the thing a
+    // customer actually checks.
+    await expect(add).toHaveText(/Added to cart/, { timeout: 1200 });
     await expect(page.getByRole('link', { name: /cart/i }).first()).toContainText('1');
 
     expect(errors, errors.join('\n')).toEqual([]);
@@ -104,8 +135,11 @@ test.describe('storefront smoke', () => {
     await ageVerified(page);
     await seedCart(page, [{ id: 'berry-cherry-15', qty: 1 }]);
     await page.goto('/cart');
-    await expect(page.getByRole('img', { name: /plain black mailing box/i })).toBeVisible();
-    await expect(page.getByText('Arrives in plain packaging')).toBeVisible();
+    // The illustration was redrawn as the real 6x9 bubble mailer, and the
+    // headline narrowed to "discreet plain packaging" — both deliberate, and
+    // both left this assertion matching copy the site no longer carries.
+    await expect(page.getByRole('img', { name: /plain black bubble mailer/i })).toBeVisible();
+    await expect(page.getByText('Arrives in discreet plain packaging')).toBeVisible();
   });
 
   test('a shopper reaches the payment step with an address entered', async ({ page }) => {

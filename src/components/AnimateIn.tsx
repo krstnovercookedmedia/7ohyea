@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, ReactNode } from 'react';
+import { useEffect, useRef, useState, ReactNode } from 'react';
 
 interface Props {
   children: ReactNode;
@@ -40,15 +40,39 @@ interface Props {
  * silently turns the whole scroll animation off. The backstop has to answer
  * "is this on screen?", which is the same question the observer answers, not
  * "has enough time passed?".
+ *
+ * 🔴 `visible` is REACT STATE, not `classList.add`, and that is the fourth way
+ * this component has managed to leave content invisible. It used to add the
+ * class straight to the DOM node — which React does not know about, and which
+ * React therefore destroys the next time it writes `className` on that element
+ * for any other reason. On the home page that reason is the `delay` prop: Top
+ * Picks renders the seeded catalogue first, reveals, and then swaps in the
+ * owner's real picks when /api/products lands. A product that survives the swap
+ * at a DIFFERENT INDEX gets a new `delay-N`, React rewrites the whole attribute,
+ * `visible` goes with it, and the effect's `[]` deps mean nothing ever puts it
+ * back. Reported by the client as blank spots on the home page that could still
+ * be clicked, right after changing Top Picks in /admin, and reproduced by
+ * `scratchpad/verify-picks-visible.js`.
+ * ⚠️ So never reach for `el.classList` here again: anything React renders on
+ * the same element has to be something React itself is holding.
  */
 
 export default function AnimateIn({ children, delay = 0, className = '', fade = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  // Mirrors `shown` for the effect, which closes over the mount render. Also
+  // makes reveal() idempotent, so the scroll backstop cannot re-render on
+  // every frame after the element is already up.
+  const shownRef = useRef(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const reveal = () => el.classList.add('visible');
+    const reveal = () => {
+      if (shownRef.current) return;
+      shownRef.current = true;
+      setShown(true);
+    };
 
     // Someone who has asked for less motion gets the content, immediately, and
     // none of the machinery below.
@@ -111,7 +135,12 @@ export default function AnimateIn({ children, delay = 0, className = '', fade = 
   const delayClass = delay > 0 ? `delay-${delay}` : '';
 
   return (
-    <div ref={ref} className={`${baseClass} ${delayClass} ${className}`.trim()}>
+    <div
+      ref={ref}
+      className={`${baseClass} ${delayClass} ${shown ? 'visible' : ''} ${className}`
+        .replace(/\s+/g, ' ')
+        .trim()}
+    >
       {children}
     </div>
   );

@@ -49,6 +49,28 @@ sale-transfer/ownership steps see `HANDOFF.md`; first-time service setup is in
   journey from age gate to payment options and stopping before submit). Every
   unit test checks a pure function; that suite is the only thing that can tell
   you a customer can actually add to cart and reach a payment screen.
+  🔴 **It had been RED since 2026-09-06 and nobody noticed** — repaired
+  2026-09-10. Four failures, both of them stale tests rather than site faults:
+  the shop-grid test still pressed an "Add to cart" the card deliberately no
+  longer has (browse-only, see Product cards), and the packaging test still
+  matched copy that `ec5436a` had reworded. So through launch week the one
+  check that a customer can reach a payment screen was reporting nothing.
+  **A test asserting removed behaviour has to be rewritten in the same change
+  that removes it**, or the suite goes red and then goes unread. Three traps
+  came out of the repair, all reusable:
+  - ⚠️ **Never locate a button by an accessible name that its own success
+    changes.** `getByRole('button', { name: /^Add to cart · \$/ })` stops
+    matching the instant the label becomes "Added to cart ✓", so it can only
+    report the button as missing or unchanged — it looked exactly like a dead
+    Add to cart while the item was in fact landing in the cart. Locate by CSS
+    (`.buy-row button.btn-primary`) and assert on the text.
+  - ⚠️ **`/shop` re-renders its whole grid when `/api/products` lands** (~7s
+    here, since there are no credentials and the call waits out its timeout),
+    and a click on a node React then replaces is silently lost. The nav click
+    is wrapped in `expect(...).toPass()` for that reason. **Waiting for the
+    response instead makes it worse** — measured, it pushed the test past the
+    30s budget. `test.slow()` covers the remainder.
+  - ⚠️ The confirmation label lasts **1400ms**, so assert inside that window.
   **`eslint src` is expected to exit 0** — keep it that way, since
   a permanently-red pipeline is one nobody reads. `react-hooks/set-state-in-effect`
   is deliberately set to `warn` in `eslint.config.mjs` (28 pre-existing hits on
@@ -1625,12 +1647,21 @@ product. Now a **`featured` boolean** ticked in /admin → Products
   most valuable space into a second copy of the shop.
 
 ### A rail shorter than its columns: `.product-rail` (added 2026-09-10)
-Client, from a photo of an ultrawide: *"top picks is having issues in wide
-screen"*. Two products are ticked and `.grid-4col` is `repeat(4, 1fr)`, so the
-two cards sat at a quarter of the row with **598px of nothing** beside them —
-measured, a hole wider than two cards. Same complaint the stale `FEATURED_IDS`
-produced at three-in-four above; the list became editable then, and **the grid
-was never taught to handle a short row.**
+🔴 **This was NOT the fault the client photographed** — see "AnimateIn must fail
+VISIBLE" below, where the real cause is recorded. The ultrawide photo showed
+*four* cards with two of them at `opacity: 0`, and this section originally
+attributed it to a two-product row. The short-row defect below is real, was
+measured, and is worth having; it just wasn't what was reported, and the fix
+changed nothing the client could see. **Diagnosing a screenshot by geometry
+alone is how that happened**: an invisible-but-laid-out card and an empty grid
+track look identical in a photograph, and the question that separates them —
+"can you click the blank space?" — was not asked until afterwards.
+
+The defect itself: two products are ticked and `.grid-4col` is `repeat(4, 1fr)`,
+so the two cards sat at a quarter of the row with **598px of nothing** beside
+them — measured, a hole wider than two cards. Same shape the stale
+`FEATURED_IDS` produced at three-in-four above; the list became editable then,
+and **the grid was never taught to handle a short row.**
 - 🔴 **FOUR rails have this shape, not one**, which is why the fix is a shared
   class and not a home-page tweak: Top Picks, the city pages' rail, **"Pairs
   well with"** (`related` is a category filter `.slice(0, 3)`, so one or two is
@@ -1696,6 +1727,41 @@ Verified by scrolling in 400px steps with a settle wait: zero visible-but-hidden
 elements, both normally and with `IntersectionObserver` replaced by a no-op.
 Measuring **without** the settle wait reports 5, which is the transition in
 progress, not a fault.
+
+### 🔴 `visible` is REACT STATE, never `classList.add` (fixed 2026-09-10)
+The fourth way this component has left content invisible, and the one that
+actually reached a customer's screen. Client, via Signal: *"I can actually
+click on the missing items but they arent showing"* · *"they show for a sec when
+refreshing the page"* · *"only happened after I tried to change the top picks"*.
+- **The mechanism.** `reveal()` was `el.classList.add('visible')` — a class
+  React does not know it is holding, on an element React also writes
+  `className` to. The home page seeds `useState(PRODUCTS)`, so the first paint
+  renders the built-in `FEATURED_IDS` and reveals them; when `/api/products`
+  lands, `featured` is recomputed from the owner's real picks. A product that
+  **survives the swap at a different index** gets a new `delay-N`, React
+  rewrites the whole `className` attribute, `visible` goes with it, and the
+  effect's `[]` deps mean nothing ever puts it back. The card keeps its full
+  279×461 box and keeps taking clicks.
+- 🔑 **Every word of the report is explained by that**, which is what
+  identifies it: "click the missing items" (laid out, `opacity: 0`), "show for a
+  sec when refreshing" (revealed from the seed, then un-revealed by the swap),
+  "only after I changed the top picks" (an unchanged list re-renders identical
+  classNames and nothing is stripped — the bug cannot fire until the indices
+  move).
+- **The general rule: anything React renders on an element has to be something
+  React is holding.** An imperative DOM write to a React-managed attribute
+  survives exactly until the next unrelated re-render, so it fails long after
+  the change that caused it and nowhere near the code that did.
+- Reproduced by **`scratchpad/verify-picks-visible.js`**, which stubs
+  `/api/products` with picks that shift a surviving product's index and reads
+  each wrapper's computed `opacity`. ⚠️ An unstubbed run in the sandbox renders
+  the built-in four — the one healthy case that cannot reproduce this, the same
+  trap `measure-picks.js` carries.
+- Pinned by **`src/lib/animateIn.test.ts`** (6 tests, three mutations verified):
+  no `classList` in the component at all, `visible` rendered from state, the
+  reveal guarded so the scroll backstop cannot re-render per frame, all three
+  reveal paths still present, no timer backstop, and `.animate-in` still
+  `opacity: 0` — because that last one is *why* the rest matter.
 
 ## Shop filters are derived, not hardcoded (`/shop`)
 The chips were two literal arrays and the catalogue outgrew them: `powder` (5
