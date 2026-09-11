@@ -367,9 +367,8 @@ that the old login is gone and isn't needed costs one line and prevents that.
 
 > **We've rebuilt 7OHYEA from the ground up.**
 >
-> Same products, same batch testing, same people — on a faster site with live
-> carrier rates, order tracking, and a checkout that tells you the real cost
-> before you pay.
+> Same products, same people — on a faster site with live carrier rates, order
+> tracking, and a checkout that tells you the real cost before you pay.
 >
 > [Shop the range →]
 >
@@ -389,6 +388,23 @@ that the old login is gone and isn't needed costs one line and prevents that.
 
 Keep the body free of an unsubscribe line — the sender appends one, and the
 footer now carries the mailing address (§1) on every email.
+
+🔴 **"same batch testing" was CUT from the opening line, 2026-09-11.** It
+survived the 2026-09-06 sweep that took the same claim out of ~50 places in the
+code, because `testingCopy.test.ts` scans `src/` and this draft is prose in a
+markdown file. So the one message that reaches **every past customer at once**
+was the last place the store's retired untruth was still standing — the same
+shape as the `chat_faqs` rows, which have twice been the final hiding place of a
+claim deleted everywhere else.
+**The finished tablets are not batch tested** (see CLAUDE.md → WHERE THE TESTING
+ACTUALLY HAPPENS): the powders are third-party tested before pressing, and
+nothing is tested after. "Same products, same people" carries the reassurance
+the line was for without the claim. ⚠️ Do not replace it with "same quality
+checks" or "same standards" — that is the identical claim in weaker words, which
+is exactly how cutting only the "$5" line would have failed above.
+✅ Guarded now: `launchCopy.test.ts` runs the same patterns over **this draft
+body only** — the blockquote below, not the surrounding prose, which quotes
+every phrase it forbids.
 
 ⚠️ **Every claim in that body is checkable, and three were corrected in this
 pass — one of them written *by this file's own author* while removing the

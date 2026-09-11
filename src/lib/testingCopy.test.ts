@@ -19,12 +19,20 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { TABLET_TESTING_CLAIMS } from './testingClaims';
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.tsx?$/.test(full) && !full.includes('.test.')) out.push(full);
+    // 🔴 `testingClaims.ts` is excluded because it IS the list of forbidden
+    // phrases — every pattern and every explanation quotes one, so sweeping it
+    // reports the rule as a violation of itself. Stripping comments cannot help:
+    // there the phrases are regex and string literals, which is what a stripper
+    // is required to leave alone. Same trap as this file's own header prose,
+    // and as `cron.test.ts`. It renders to no customer.
+    else if (/\.tsx?$/.test(full) && !full.includes('.test.')
+             && !full.endsWith('testingClaims.ts')) out.push(full);
   }
   return out;
 }
@@ -136,6 +144,19 @@ describe('testing claims describe the powder, never the tablet', () => {
     // not our packaging.
     const p = FILES.find(({ f }) => f === 'src/lib/products.ts')!.src;
     expect(p).toMatch(/labell?ed with batch and date/i);
+  });
+
+  it('🔴 the shared claim list holds over src/ too', () => {
+    // The same patterns `launchCopy.test.ts` runs over the migration email
+    // draft. Deliberately additive rather than a replacement for the richer
+    // per-shape assertions above: what it buys is that the two surfaces cannot
+    // drift, which is exactly how "same batch testing" survived in LAUNCH.md
+    // for five days after being deleted from ~50 places here.
+    const bad: string[] = [];
+    for (const { re, why } of TABLET_TESTING_CLAIMS) {
+      for (const f of offenders(re)) bad.push(`${f}: ${re} — ${why}`);
+    }
+    expect(bad, bad.join('\n')).toEqual([]);
   });
 
   it('the true claim is still made, and names the powder', () => {
