@@ -1437,9 +1437,40 @@ the detail line under each row carries whatever identifies the card.
 
 ## Which carrier SERVICES are sold (`src/lib/shipServices.ts`)
 Owner's instruction via the client, 2026-09-06. **Canada Post: Xpresspost only.
-Purolator: Express only.** Expedited, Regular, Priority and Ground are no longer
-offered. Expedited mattered most — it was usually the cheapest Canada Post rate
-and therefore the pre-selected default on most orders.
+Purolator: Express only. UPS: Standard only.** Expedited, Regular, Priority and
+Ground are no longer offered. Expedited mattered most — it was usually the
+cheapest Canada Post rate and therefore the pre-selected default on most orders.
+
+🔴 **The UPS rule was INVERTED for two days and shipped that way — read this
+before changing it a third time.** Owner, 2026-09-11: *"UPS is wrong again, it
+has to be UPS Standard not express."*
+- **What happened.** UPS had no rule at all until 2026-09-09 (and
+  `serviceAllowed()` returns true for a carrier without one, so every UPS
+  service was offered unvetted). The client reported *"UPS Express Saver is
+  showing at checkout, that shouldn't be there"*, which was implemented as
+  `express(?!\s*saver)` — **keep Express, drop Express Saver**. That sold UPS's
+  expensive air tier and explicitly blocked **Standard**, which is the service
+  the owner asked for on 2026-09-01 when UPS was added at all.
+- 🔑 **A report of "X shouldn't be there" names what to REMOVE and says nothing
+  about what to keep.** Removing X and inferring the rest is a guess — and here
+  the answer was already written down twice in this very file: "Owner's decision
+  2026-09-01 after Kyle asked for **UPS Standard**", and the **$15.35** quote
+  that justified the carrier is a *Standard* rate. Check the record before
+  inferring intent from a complaint.
+- ⚠️ **The tests agreed with the bug**, which is why nothing caught it: they were
+  written from the same misreading, and asserted `serviceAllowed('UPS',
+  'Standard') === false`. So did `okService()` in `shipping.test.ts`, the
+  per-provider harness, which returned `'Express'` for UPS — **a fixture that
+  encodes the rule standing next to it cannot contradict it.** Keep that helper
+  in step with `SERVICE_RULES`.
+- `rescue: false` on UPS survives the correction, but **its reasoning flips**:
+  rescuing would now hand back an Express tier rather than Standard. The PO-box
+  half is unchanged — UPS cannot deliver to one, so "never drop this carrier"
+  buys nothing for it.
+- Pinned by `shipServices.test.ts` (23 tests, four mutations verified),
+  including a case built from the real two-carrier quote — UPS Standard $15.35
+  against Canada Post $18.85 — so a rule that drops the carrier the owner asked
+  for fails the build.
 - **Applied inside `getRates()`, not in the cart's display.** Filtering only what
   is shown would leave the service purchasable: `validateShipping()` matches
   against what `getRates()` returns, so a crafted request could still buy

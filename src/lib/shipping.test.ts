@@ -730,7 +730,7 @@ describe('getRates partial carrier failure', () => {
 
   it('records the carrier that quoted nothing while another succeeded', async () => {
     const { out, reports } = await ratesWithMessages({
-      rates: [{ object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Express' } }],
+      rates: [{ object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } }],
       messages: [{ source: 'CanadaPost', text: 'Account not authorised for this origin' }],
     });
     expect(out).toHaveLength(1);
@@ -743,7 +743,7 @@ describe('getRates partial carrier failure', () => {
     // UPS attaches RatedShipmentAlert to good quotes; logging those would bury
     // the real failures under noise.
     const { reports } = await ratesWithMessages({
-      rates: [{ object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Express' } }],
+      rates: [{ object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } }],
       messages: [{ source: 'UPS', text: 'RatedShipmentAlert: your invoice may vary' }],
     });
     expect(reports.find(r => r.scope === 'shipping.shippo.carrier')).toBeUndefined();
@@ -787,7 +787,7 @@ describe('SHIP_CARRIERS allowlist', () => {
   }
 
   const BOTH = [
-    { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Express' } },
+    { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
     { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } },
   ];
 
@@ -2161,11 +2161,16 @@ describe('per-provider carrier allow-lists', () => {
   // shipServices.ts — otherwise the harness quietly filters out Canada Post and
   // the test reads as a carrier-allowlist failure. There is no single service
   // name that works for all three: Canada Post sells only Xpresspost,
-  // Purolator only Express, and UPS only Express (not Express Saver).
+  // Purolator only Express, and UPS only Standard.
+  // ⚠️ UPS was 'Express' here until 2026-09-11, matching a service rule that
+  // had the UPS decision backwards — so this harness agreed with the bug and
+  // the carrier-filtering tests it feeds went on passing. A fixture that
+  // encodes the rule it is standing next to cannot contradict it; keep this in
+  // step with SERVICE_RULES whenever that changes.
   const okService = (carrier: string) =>
     /canada\s*post/i.test(carrier) ? 'Xpresspost'
     : /purolator/i.test(carrier)    ? 'Express'
-    : /ups/i.test(carrier)          ? 'Express'
+    : /ups/i.test(carrier)          ? 'Standard'
     : 'Ground';
 
   // The store's real rule: Canada Post from Shippo, Purolator and UPS from

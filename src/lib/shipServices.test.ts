@@ -118,26 +118,39 @@ describe('the rate path applies the rules', () => {
   });
 });
 
-describe('UPS: Express, and not Express Saver', () => {
-  // 🔴 Reported by the client 2026-09-09: "UPS Express Saver is showing at
-  // checkout, that shouldn't be there." The cause was not a bad rule — UPS had
-  // NO rule, and serviceAllowed() returns true for a carrier without one, so
-  // every service UPS quoted was offered unvetted. An absent rule is not a
-  // deliberate "allow everything"; it is a carrier nobody has decided about.
-  it('drops Express Saver and keeps Express', () => {
-    // Express Saver is UPS's CHEAP express tier, so it was winning the
-    // pre-selected slot — the same shape as Canada Post Expedited and Purolator
-    // Ground, both removed for that reason.
-    expect(serviceAllowed('UPS', 'Express Saver')).toBe(false);
-    expect(serviceAllowed('UPS', 'UPS Express Saver')).toBe(false);
-    expect(serviceAllowed('UPS', 'Express')).toBe(true);
-    expect(serviceAllowed('UPS', 'Express Early')).toBe(true);
+describe('UPS: Standard only', () => {
+  // 🔴 Owner, 2026-09-11: "UPS is wrong again, it has to be UPS Standard not
+  // express." The word "again" is the point — this block previously asserted
+  // the OPPOSITE, and passed.
+  //
+  // History, because the failure was in the reading rather than the code. UPS
+  // had no rule until 2026-09-09 (and serviceAllowed() returns true for a
+  // carrier without one, so every UPS service was offered unvetted). The client
+  // reported "UPS Express Saver is showing at checkout, that shouldn't be
+  // there", which was implemented as *keep Express, drop Express Saver* — so
+  // the store sold an expensive air tier and explicitly blocked Standard, the
+  // service the owner had asked for on 2026-09-01. These tests were written
+  // from the same misreading, which is why nothing caught it.
+  //
+  // 🔑 A report of "X shouldn't be there" names what to remove and says nothing
+  // about what to keep. Here the kept service was already decided in writing.
+  it('keeps Standard, UPS ground service', () => {
+    expect(serviceAllowed('UPS', 'Standard')).toBe(true);
+    expect(serviceAllowed('UPS', 'UPS Standard')).toBe(true);
+    // As the providers actually name it — CLAUDE.md records checkout showing
+    // "UPS · Standard® $15.35", the quote that justified adding the carrier.
+    expect(serviceAllowed('UPS', 'Standard®')).toBe(true);
   });
 
-  it('drops the ground services too', () => {
-    // Standard is UPS's ground service and Expedited its slower air one.
-    // Neither is what the storefront says it sells.
-    expect(serviceAllowed('UPS', 'Standard')).toBe(false);
+  it('🔴 drops every express tier, including plain Express', () => {
+    // The inverted rule kept these three. They are air services and cost
+    // multiples of Standard; Express Saver was additionally winning the
+    // pre-selected slot, which is what got it reported.
+    expect(serviceAllowed('UPS', 'Express')).toBe(false);
+    expect(serviceAllowed('UPS', 'Express Saver')).toBe(false);
+    expect(serviceAllowed('UPS', 'UPS Express Saver')).toBe(false);
+    expect(serviceAllowed('UPS', 'Express Early')).toBe(false);
+    // Expedited is UPS's slower air tier — not Standard, so not sold.
     expect(serviceAllowed('UPS', 'Expedited')).toBe(false);
     expect(serviceAllowed('UPS', 'Ground')).toBe(false);
   });
@@ -145,14 +158,13 @@ describe('UPS: Express, and not Express Saver', () => {
   it('🔴 is NOT rescued — it disappears rather than falling back', () => {
     // The rescue clause exists for one reason: Canada Post is the only carrier
     // here that delivers to a PO box, so it must never vanish. UPS does not
-    // deliver to PO boxes at all, so rescuing it buys nothing — and it would
-    // hand back the exact service the client asked to remove, because at an
-    // address quoting no full Express the cheapest UPS rate is Express Saver or
-    // Standard again.
+    // deliver to PO boxes at all, so rescuing it buys nothing — and at an
+    // address quoting no Standard the cheapest UPS rate is an Express tier,
+    // i.e. the expensive half of what was just removed.
     const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
     const { kept, rescued } = applyServiceRules([
       r('UPS', 'Express Saver', 15.35),
-      r('UPS', 'Standard', 12.10),
+      r('UPS', 'Express', 22.80),
       r('Canada Post', 'Xpresspost', 21.40),
     ]);
     expect(kept.map(k => `${k.carrier} ${k.service}`)).toEqual(['Canada Post Xpresspost']);
@@ -165,18 +177,32 @@ describe('UPS: Express, and not Express Saver', () => {
     const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
     const { kept, rescued } = applyServiceRules([
       r('Canada Post', 'Expedited Parcel', 18.85),
-      r('UPS', 'Standard', 12.10),
+      r('UPS', 'Express', 22.80),
     ]);
     expect(kept.map(k => k.carrier)).toEqual(['Canada Post']);
     expect(rescued.map(x => x.carrier)).toEqual(['Canada Post']);
   });
 
-  it('leaves nothing at all when only UPS quotes, so the flat rate applies', () => {
+  it('leaves nothing at all when UPS quotes no Standard, so the flat rate applies', () => {
     // The safe floor by design: getRates() falling back to FLAT_RATE_FALLBACK is
     // an outcome the checkout handles, and it is better than selling a service
     // the store has decided not to sell.
     const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
     expect(applyServiceRules([r('UPS', 'Express Saver', 15.35)]).kept).toEqual([]);
+  });
+
+  it('the real quote from CLAUDE.md survives the rules intact', () => {
+    // The two-carrier quote this whole area was tuned against: UPS Standard
+    // $15.35 vs Canada Post $18.85. UPS must still be offered on it — a rule
+    // that drops the carrier the owner asked for is the bug being fixed.
+    const r = (carrier: string, service: string, amount: number) => ({ carrier, service, amount });
+    const { kept } = applyServiceRules([
+      r('UPS', 'Standard', 15.35),
+      r('Canada Post', 'Xpresspost', 18.85),
+      r('Canada Post', 'Expedited Parcel', 18.85),
+    ]);
+    expect(kept.map(k => `${k.carrier} ${k.service}`))
+      .toEqual(['UPS Standard', 'Canada Post Xpresspost']);
   });
 });
 

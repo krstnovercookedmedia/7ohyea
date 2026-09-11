@@ -52,31 +52,47 @@ export const SERVICE_RULES: { carrier: RegExp; allow: RegExp[]; why: string; res
     why: 'Purolator: Express only',
   },
   {
-    // 🔴 UPS had NO RULE AT ALL until 2026-09-09, which is not the same as
-    // being allowed — `serviceAllowed()` returns true for any carrier it has no
-    // rule for, so every service UPS quoted was offered unvetted. Reported by
-    // the client: "UPS Express Saver is showing at checkout, that shouldn't be
-    // there."
+    // 🔴 **UPS STANDARD, and only Standard.** Owner, 2026-09-11: *"UPS is wrong
+    // again, it has to be UPS Standard not express."*
     //
-    // Express Saver is UPS's CHEAP express tier, so it was winning the
-    // pre-selected slot — the same shape as Canada Post Expedited and Purolator
-    // Ground, both removed for the same reason. The negative lookahead is what
-    // separates it from the services that are sold: `Express`, `Express Early`
-    // and the timed variants all match, `Express Saver` does not, and
-    // `Standard` and `Expedited` never did.
+    // 🔑 Read this before "fixing" it a third time, because the previous fix was
+    // an INVERSION and not a drift. UPS had no rule at all until 2026-09-09,
+    // when the client reported "UPS Express Saver is showing at checkout, that
+    // shouldn't be there". That was read as *keep Express, drop Express Saver* —
+    // so the rule shipped as `express(?!\s*saver)`, which offered UPS's
+    // expensive air tier and **explicitly blocked Standard**, the one service
+    // the store had decided to sell. Exactly backwards, and it passed its own
+    // tests because they were written from the same misreading.
+    //
+    // The decision it should have implemented was already recorded: the owner
+    // added UPS on 2026-09-01 **after Kyle asked for UPS Standard**, and the
+    // $15.35 quote that justified adding the carrier at all — the one against
+    // Canada Post's $18.85 — is a Standard rate. The proof was in CLAUDE.md the
+    // whole time.
+    //
+    // 🔑 The reusable lesson: a client reporting "X shouldn't be there" says
+    // what to REMOVE and nothing about what to keep. Removing X and inferring
+    // the rest is a guess. The kept service is a separate decision, and here it
+    // had already been made in writing.
+    //
+    // Standard is UPS's ground service. `Express`, `Express Saver`, `Express
+    // Early` and `Expedited` are all air tiers and none is sold.
+    // ⚠️ `/standard/i` would also match an international "Worldwide Standard",
+    // which cannot arise here — checkout hardcodes `country: 'CA'` and offers
+    // Canadian provinces only. Revisit with the regex if that ever changes.
     carrier: /ups/i,
-    allow: [/express(?!\s*saver)/i],
-    why: 'UPS: Express only, not Express Saver',
-    // ⚠️ AND UPS IS EXCLUDED FROM THE RESCUE, deliberately. The rescue clause
-    // exists for one reason — Canada Post is the only carrier here that
-    // delivers to a PO box, so it must never disappear. UPS does not deliver to
-    // PO boxes at all (see CARRIER_NOTES), so "never drop this carrier" buys
-    // nothing for it, and rescuing would hand back the exact service the client
-    // asked to remove: at an address quoting no full Express, the cheapest UPS
-    // rate is Standard or Express Saver again.
-    // With this off, UPS simply does not appear where it cannot offer Express.
+    allow: [/standard/i],
+    why: 'UPS: Standard only',
+    // ⚠️ UPS IS EXCLUDED FROM THE RESCUE, deliberately — and the reason survives
+    // the inversion above, though its direction flips. The rescue clause exists
+    // for one reason: Canada Post is the only carrier here that delivers to a PO
+    // box, so it must never disappear. UPS does not deliver to PO boxes at all
+    // (see CARRIER_NOTES), so "never drop this carrier" buys nothing for it —
+    // and rescuing would now hand back an Express tier, which is the expensive
+    // half of exactly what was just removed.
+    // With this off, UPS simply does not appear where it cannot offer Standard.
     // Canada Post and Purolator still quote, and if nothing does the flat rate
-    // applies — which is the designed safe floor, not an outage.
+    // applies — the designed safe floor, not an outage.
     rescue: false,
   },
 ];
