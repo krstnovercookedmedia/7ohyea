@@ -75,14 +75,41 @@ export type Redirect = { source: string; destination: string; permanent: boolean
  */
 export const RETIRED_PRODUCT_IDS = [
   'lime-30',
-  'orange-50',
-  'ice-berry-30',
   'mixed-berry-30',
-  'fullspectrum-lemonade-15',
   'powder-7oh-93',
   'powder-mit-95',
   'powder-7oh-83',
+  // 🔴 Added 2026-09-12. It is `active = false` in the database and was not in
+  // this list, which is the half of the drift that costs nothing today only by
+  // luck: no Wix URL maps to the 90% powder, so there was no redirect aimed at
+  // a dead page. It is listed anyway, because the value of this list is that it
+  // is TRUE — the next person to add a redirect for a powder reads it.
+  'powder-7oh-90',
 ] as const;
+
+/*
+ * 🔴 Read against the live database 2026-09-12, and it had drifted BOTH WAYS.
+ * This is the failure the note above predicts, so it is worth recording what it
+ * actually looked like rather than just correcting it.
+ *
+ * `orange-50`, `ice-berry-30` and `fullspectrum-lemonade-15` were switched back
+ * ON in /admin and left in this list. So three products were live on the shop
+ * while the Wix URLs that rank for them — 82 and 57 impressions on two of them
+ * — were still being 308'd to `/shop`. Not a broken page: a ranking landing on
+ * a category listing instead of the product it was earned by, which is the
+ * quieter half of the same loss the list exists to prevent.
+ *
+ * Meanwhile `powder-7oh-90` was switched OFF and never added.
+ *
+ * 🔑 NOTHING COULD HAVE CAUGHT EITHER. `active` lives in the database, the
+ * sandbox cannot read it, and the test can only check this list against itself.
+ * The only mechanism is somebody running the query below — so run it whenever a
+ * product is switched on or off, and whenever a session has database access:
+ *
+ *   select id, active from public.products where not active order by id;
+ *
+ * Every row it returns belongs here, and nothing else does.
+ */
 
 export const EXACT_REDIRECTS: Redirect[] = [
   // Harvested from the URLs Google currently has indexed for www.7ohyea.ca, by
@@ -95,7 +122,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // these could be derived — each one is a URL that would otherwise fall to the
   // /product-page/:slug fallback and land on the shop instead of the product a
   // visitor searched for.
-  { source: '/product-page/buy-7oh-canada-50mg-tablet-orange', destination: '/shop', permanent: true },        // orange-50 retired
+  { source: '/product-page/buy-7oh-canada-50mg-tablet-orange', destination: '/product/orange-50', permanent: true },              // orange-50 is back on sale
   { source: '/product-page/buy-7oh-canada-30mg-strawberry-lime-tablet', destination: '/product/strawberry-lime-30', permanent: true },
   { source: '/product-page/buy-7oh-tablets-canada-30mg-lime', destination: '/shop', permanent: true },          // lime-30 retired
   // Wix's original slug for the same Lime tablet, from before the page was
@@ -123,7 +150,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/buy-7oh-canada-30mg-blue-raspberry-tablet', destination: '/product/blue-razz-30', permanent: true },   // 1700 impr, 37 clicks
   { source: '/product-page/buy-7oh-canada-15mg-tablet-berry-cherry-tablet', destination: '/product/berry-cherry-15', permanent: true }, // 926 impr
   { source: '/product-page/buy-100mg-mitragynine-lemon-kratom-extract-tablet-canada', destination: '/product/lemon-mit-100', permanent: true }, // 186 impr, 26 clicks
-  { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/shop', permanent: true },                 // 82 impr · ice-berry-30 retired
+  { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/product/ice-berry-30', permanent: true },  // 82 impr · back on sale
   { source: '/product-page/80mg-7oh-tablet-spearmint', destination: '/product/spearmint-80', permanent: true },                   // 42 impr
   { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/product/mojito-15', permanent: true },               // 39 impr
   { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/product/fullspectrum-mint-15', permanent: true }, // 35 impr
@@ -169,7 +196,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/buy-95-pure-mitragynine-kratom-extract-powder-canada', destination: '/shop', permanent: true },        // 228 impr, 27 clicks
   { source: '/product-page/65-pure-7oh-powder', destination: '/shop', permanent: true },                                          // 175 impr
   // Added 2026-09-05 alongside Grape, same reason.
-  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/shop', permanent: true }, // 57 impr · fullspectrum-lemonade-15 retired
+  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/product/fullspectrum-lemonade-15', permanent: true }, // 57 impr · back on sale
   { source: '/product-page/buy-43-pure-mitragynine-full-spectrum-powder-canada', destination: '/shop', permanent: true },         // 27 impr
   // ⚠️ SR17018 is a DIFFERENT compound, not the 50mg Orange 7OH tablet. Sending
   // it to /product/orange-50 on the strength of the word "orange" would put a
