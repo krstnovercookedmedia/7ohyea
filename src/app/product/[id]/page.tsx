@@ -821,7 +821,15 @@ export default function ProductPage() {
                   ['7-hydroxymitragynine', p.mg + ' per tablet, as formulated'],
                   ['Purity of the input powder', p.purity],
                   ['Heavy metals', 'Below limit'],
-                  ['Salmonella / E. coli', 'Not detected'],
+                  // 🔴 'Salmonella / E. coli — Not detected' was REMOVED here
+                  // 2026-09-12. A customer asked to see it on the certificate
+                  // and it is not on there: the COA does not carry a microbial
+                  // screen, so the row was a specific, checkable claim about a
+                  // document that does not make it. Exactly the class of thing
+                  // the testing-copy sweep exists to keep off the site — the
+                  // row simply predated the sweep. Banned by testingCopy.test.ts
+                  // so it cannot come back; put it back only when a COA that
+                  // reports it is actually in hand.
                 ].map(([k, val]) => (
                   <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line-2)', fontSize: 14 }}>
                     <span style={{ color: 'var(--ink-2)' }}>{k}</span>

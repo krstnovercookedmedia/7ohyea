@@ -432,9 +432,17 @@ async function shippoBuy(rateId: string, carrier?: string): Promise<LabelResult>
       '(Shippo → Settings → API), set it in Vercel, and redeploy.',
     );
   }
+  // 🔴 `PDF_4x6`, not `PDF`. Plain `PDF` is a full 8.5×11 sheet with the label
+  // printed on part of it, so sending it to a 4×6 thermal printer scales the
+  // whole page down and the label comes out small and off-centre — reported on
+  // the first real order (2026-09-12: "when I go to download the PDF to print
+  // it the scale is wrong"). `PDF_4x6` is a 4×6 page, which is what the printer
+  // expects and what "fit to page" then leaves alone.
+  // ⚠️ This affects the label the admin DOWNLOADS, not what the carrier scans,
+  // so the only symptom is at the printer and no error is raised anywhere.
   const res = await fetch(`${SHIPPO_BASE}/transactions/`, {
     method: 'POST', headers: shippoHeaders(),
-    body: JSON.stringify({ rate: rateId, label_file_type: 'PDF', async: false }),
+    body: JSON.stringify({ rate: rateId, label_file_type: 'PDF_4x6', async: false }),
   });
   const d = await res.json().catch(() => ({}));
   if (!res.ok || d.status !== 'SUCCESS') {

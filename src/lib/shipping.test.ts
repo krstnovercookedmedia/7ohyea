@@ -899,6 +899,26 @@ describe('test-token guards', () => {
     expect(r.txn).toBe('txn_1');
   });
 
+  it('🔴 asks Shippo for a 4x6 label, not a full page', async () => {
+    // Reported on the first real order (2026-09-12): "when I go to download the
+    // PDF to print it the scale is wrong". Plain `PDF` is an 8.5x11 sheet with
+    // the label printed on part of it, so a 4x6 thermal printer scales the whole
+    // page and the label lands small and off-centre.
+    //
+    // ⚠️ Worth a test despite being one string, because NOTHING else can catch
+    // it: the label is valid either way, the carrier scans it either way, no
+    // error is raised anywhere, and the only symptom is at a printer nobody in
+    // CI has. It is exactly the kind of value a later reader "simplifies".
+    process.env.SHIPPO_API_KEY = 'shippo_live_abc';
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, {
+      status: 'SUCCESS', tracking_number: '1234', label_url: 'https://x/l.pdf', object_id: 'txn_1',
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    await buyLabel('shippo', 'rate_123', 'Canada Post');
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    expect(body.label_file_type).toBe('PDF_4x6');
+  });
+
   it('discards simulated rates rather than charging them', async () => {
     // A customer charged a made-up shipping figure is worse off than one charged
     // the flat rate, which they at least get told about.

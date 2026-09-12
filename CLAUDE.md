@@ -941,6 +941,24 @@ what the programme owed. Both halves now live in one tab.
     select among rates that already matched the re-quoted price, so it can't
     influence what's charged — pinned by a test that a $1 claim still falls back
     to the flat rate whatever service is named with it.
+- 🔴 **Shippo labels are bought as `PDF_4x6`, not `PDF`.** Plain `PDF` is an
+  8.5×11 sheet with the label printed on part of it, so sending it to a 4×6
+  thermal printer scales the whole page and the label lands small and
+  off-centre. Reported on the **first real order** (2026-09-12: *"when I go to
+  download the PDF to print it the scale is wrong"*).
+  ⚠️ **Nothing else could have caught it.** The label is valid either way, the
+  carrier scans it either way, no error is raised anywhere, and the only symptom
+  is at a printer no CI machine has — so it is pinned by a test in
+  `shipping.test.ts` that reads the request body, mutation-checked against both
+  `PDF` and `PDF_A4`. One string, worth a test precisely because it is the kind
+  of value a later reader tidies.
+  ⚠️ **ClickShip is NOT fixed by this and cannot be guessed.** We take whatever
+  `sh.labels` offers and prefer the one whose `format` is `pdf`; no size is
+  requested, and the Freightcom spec's field for it is not in the notes taken
+  from it. Inventing a field name produces another 400 naming a different
+  field, one deploy per attempt — the same trap as `customs_invoice`. Read the
+  spec or the account settings before changing that path.
+
 - **Label refunds:** `refundLabel()` + `orders.label_txn`. `buyLabel()` used to
   discard Shippo's transaction id, which is the only handle `/refunds/` accepts,
   so unused postage on a cancelled order was simply lost. Shippo refunds
@@ -4735,6 +4753,23 @@ read as being about the tablet, rewrite it.**
   `lib/products.ts` (FAQ + `EDU.alkaloids`), and **`lib/cities.ts`, which held
   more than half of them** — 36 instances of "lab-tested" as an adjective on a
   tablet, plus six FAQ answers making specific checkable claims.
+- 🔴 **'Salmonella / E. coli — Not detected' was REMOVED from the Lab report
+  tab 2026-09-12**, after a customer asked to see it on the certificate and it
+  is not on there. The COA carries no microbial screen, so that row was the most
+  specific and most checkable claim the site made about a document — and the
+  document does not make it. **It predated this sweep, which is the only reason
+  it survived it.** Banned by `testingCopy.test.ts`; put it back only when a COA
+  that reports it is in hand.
+  ⚠️ **The ban is on the CLAIM, not the vocabulary.** `/api/blog/[slug]`'s "how
+  to read a COA" article names both organisms while describing what a microbial
+  screen contains, which is a general explanation rather than an assertion about
+  our certificate. The pattern therefore requires a *result* beside the organism
+  — mutation-checked against the original row and against a reworded
+  "Microbial screen — Salmonella negative".
+  ⚠️ **"Heavy metals — Below limit" is still on that tab and was NOT touched**,
+  because only the microbial row was asked about. If the COA does not report
+  heavy metals either, it is the same defect and should go the same way — worth
+  one look at the certificate rather than an assumption in either direction.
 - ⚠️ **`p.purity` defaults to the string `'Lab-tested'`** in `dbToProduct`, and
   the Lab report tab renders it against "Purity of the input powder". Circular
   rather than false, but weak — the real figure is per product and editable in

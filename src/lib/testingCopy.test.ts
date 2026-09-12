@@ -106,6 +106,23 @@ describe('testing claims describe the powder, never the tablet', () => {
     expect(offenders(/batches lab-tested/i)).toEqual([]);
   });
 
+  it('🔴 no microbial-screen result, because the COA does not carry one', () => {
+    // Removed from the product page's Lab report tab 2026-09-12, after a
+    // customer asked to see "Salmonella / E. coli — Not detected" on the
+    // certificate and it was not on there. The row predated this sweep, which
+    // is the only reason it survived it: a named pathogen with a stated result
+    // is the most specific, most checkable claim the site was making about a
+    // document, and the document does not make it.
+    //
+    // ⚠️ This bans the CLAIM, not the vocabulary. `/api/blog/[slug]` explains
+    // how to read a COA and legitimately names both organisms while describing
+    // what a microbial screen contains — a general article, not an assertion
+    // about our own certificate. So the pattern requires a RESULT beside the
+    // organism, which is what turns a description into a claim.
+    expect(offenders(/(salmonella|e\.?\s?coli)[^.!?]{0,40}(not detected|below limit|pass(ed)?|negative|clear)/i)).toEqual([]);
+    expect(offenders(/(not detected|below limit|negative)[^.!?]{0,40}(salmonella|e\.?\s?coli)/i)).toEqual([]);
+  });
+
   it('🔴 no pharmaceutical-grade or GMP claim, which was hiding in a city page', () => {
     // A standing rule from CLAUDE.md that predates this change — nobody has
     // produced that certification, and it turns a research-use product into a
