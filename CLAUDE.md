@@ -1386,6 +1386,51 @@ the detail line under each row carries whatever identifies the card.
     a cluster and fall through to the "ships today" fallback — promising same-day
     dispatch on a closed day.
 
+### The checkout's quoting effect — "rates keep flashing rates not available"
+Reported by the client 2026-09-11. **Three causes, none of them in the rate
+code**: `getRates()`, both providers and `/api/shipping-rates` were working
+correctly throughout, which is why nothing was in `error_log` and why the
+obvious places to look were all clean. All three are in the debounced effect in
+`src/app/cart/page.tsx`, guarded now by `src/lib/shippingQuote.test.ts` and
+`buyNow.test.ts` (seven mutations verified).
+- 🔴 **`const items = buyNow ? [buyNow] : cartItems` was an INFINITE REQUEST
+  LOOP in express mode.** `[buyNow]` is a fresh array literal every render and
+  `items` is a dependency of two effects that both set state — so the express
+  ("Buy it now") checkout ran render → effect → fetch → setState → render →
+  effect → fetch, about once a second, for ever. The panel cycled "Getting live
+  shipping rates…" → rates → back again, which is precisely the reported
+  flashing, and the abandoned-cart POST was on the same loop.
+  **The normal cart path was unaffected**, because zustand hands back a stable
+  array — which is why this only ever appeared after Buy it now, and why it
+  looked like a carrier problem rather than a React one. Now `useMemo`.
+  🔑 The general shape: **a derived array in a dependency list is a re-render
+  loop whenever the effect writes state.** Deriving `items` once is right and is
+  what stops the two modes drifting; memoising it is what makes that safe.
+- 🔴 **Two quotes can be in flight at once and complete OUT OF ORDER.** That is
+  routine here rather than a rare race: ClickShip is accepted and then polled,
+  ~14s of budget with a 17s route backstop, while Shippo answers in under a
+  second. A slow earlier response landing last overwrote good rates with the
+  "couldn't get live carrier rates" warning, and its `setRatesLoading(false)`
+  cleared the spinner *underneath* a newer request that was still running, so
+  the warning appeared over a quote that was about to succeed.
+  `rateReq` is a ref counter stamped per request; the success path, the catch
+  **and** the loading reset all check it, and every early return bumps it so a
+  request from the previous keystroke cannot repopulate rates for an address the
+  customer has since changed. A counter and not an `AbortController`
+  deliberately — aborting throws away a quote that is very likely the one wanted
+  a second later.
+- 🔴 **It quoted before the address could be priced, then blamed the wrong
+  field.** The gate was postal code + province, which autofill and ordinary
+  typing both complete before the street line. A carrier rejects an address with
+  no street, so the quote came back empty and the panel said "double-check the
+  postal code and province" — accusing the one part the customer had finished.
+  The street and city are required now, and the effect sends the same trimmed
+  values it gated on (gating on one and posting another makes the guard look
+  enforced while it isn't).
+- ⚠️ **None of this may block checkout.** `FLAT_RATE_FALLBACK` stays the
+  designed floor for an address no carrier will price; the effect only decides
+  whether to *ask*.
+
 ## CSS: no framework, and the reset is layered (IMPORTANT)
 - **Tailwind was removed.** It was in `package.json` but the site never used a
   single utility class — every style is a hand-written class in
@@ -1967,22 +2012,28 @@ gonna get it, when will it ship"*. Measured at 390×844 before this, the first
 product card sat at **556px** — past the bottom of a phone's visible viewport
 (~600px once the browser's own chrome and the tab bar are taken off), so `/shop`
 opened on a headline, a paragraph and three form fields and **no product at
-all**. It is **415px** now, at every phone width from 320 to 560 — 383px after
-the above-the-fold work, plus 32px for the dispatch panel below (20px as a line
-of text, 12 more when it became a panel so it would actually be noticed).
-- **Nothing was deleted** (first card 478px on desktop, 354px at 768).
+all**. It is **421px** now, at every phone width from 320 to 560 (measured
+2026-09-11 — previously 415px; see the two-line reserve below for the 6px).
+- **Nothing was deleted** (first card 496px on desktop, 344px at 768).
   Every element is still in the HTML on every device; the phone breakpoint just
   decides which of them are worth their share of the opening screen. The savings,
-  in order of size: the lede's second sentence, the eyebrow, the hero band's
+  in order of size: the whole hero lede, the eyebrow, the hero band's
   padding, the section's top padding, the filter fields' leading.
 - ⚠️ **The H1 stays and must stay.** It is the page's only H1 and it is the
   research-use framing the age gate and `/legality` rest on. It is *sized* down
   on a phone (20px), not hidden.
-- **The lede is two sentences in two elements on purpose.** The first ("Every
-  item links to its certificate of analysis") is a trust claim and survives on a
-  phone; the second explains two dropdowns that are three inches below it and
-  clearly labelled, so on a phone it is 45px spent telling someone to use a
-  control they can already see. `.shop-hero-lede-2` hides only that one.
+- 🔴 **The whole lede is hidden on a phone** (client, 2026-09-11: *"on mobile at
+  the top of the shop page, let's delete 'every item links to....' and then move
+  everything up"*), so the band there is now the headline alone. It is two
+  sentences in two elements, and half of it was already gone: the second
+  ("filter by strength…") explains two dropdowns three inches below it, and
+  `.shop-hero-lede-2` had been hiding it since the above-the-fold work. This
+  drops the first with it — `.shop-hero-lede { display: none }` in the ≤768
+  block, so **desktop is untouched and both sentences still render there.**
+  ⚠️ "Every item links to its certificate of analysis" is a real claim, not
+  filler — it survives on the phone in the place it is acted on, which is the
+  COA request link on every product page. Don't read this as the claim being
+  retired; see "WHERE THE TESTING ACTUALLY HAPPENS" for the ones that were.
 - **Filter fields are ~47px on a phone, and that floor is deliberate** — the
   height came out of padding and leading, never out of the tap target, which
   stays above the 44px guideline. Don't buy more pixels there.
@@ -1990,9 +2041,16 @@ of text, 12 more when it became a panel so it would actually be noticed).
   the RESULTS ROW.** "Can you also add the shipping time in the Shop?" then
   "make sure the shipping time in shop is noticeable" (client, both 2026-09-09) —
   `<ShippingCountdown variant="inline" />` in `.shop-filter-meta`, beside the
-  product count. `margin-left: auto` puts it hard right of that count in space
-  the row already had, so on desktop it is a **pill inside an existing row**
-  rather than a band of its own.
+  product count, in space the row already had — so on desktop it is a **pill
+  inside an existing row** rather than a band of its own.
+  - 🔴 **Aligned LEFT, immediately after the count** (client, 2026-09-11:
+    *"align the timer to the left side on PC on shop page"*). It carried
+    `margin-left: auto`, which put it at the far end of a 1200px row —
+    diagonally opposite the count it qualifies, and outside the column the eye
+    is already tracking down into the grid. **There is now no `margin-left:
+    auto` at any width**, and `shipCutoff.test.ts` asserts its absence rather
+    than its presence, which is only safe to state because the phone rule gives
+    the strip its own full-width row anyway.
   - 🔴 **It is a tinted panel, not quiet text, and the first attempt was the
     wrong call.** It shipped as 13px `--ink-2` with a small dot — the same voice
     as the "25 products" count beside it, so it read as metadata about the list
@@ -2022,11 +2080,29 @@ of text, 12 more when it became a panel so it would actually be noticed).
     (`.ship-inline, .ship-inline-ph`), one `min-height: 32px`, and the live box
     rounds up to meet it — nothing to re-measure when the padding changes. Same
     shape and same reason as `.ship-compact, .ship-compact-ph`.
-  - ⚠️ **It must say "order in", never just "in".** "Ships today in 3:24:11"
-    reads as the parcel moving in three hours — the clock counts down to the
-    ORDER CUTOFF, so the shorter wording turns a deadline into a delivery
-    promise. `Ships {label} in …` is the only form that fits at 320px in every
-    state, and it is the one form that cannot be used.
+  - 🔴 **It says "order AND PAY within", and both halves are load-bearing**
+    (client, 2026-09-11: *'the timer on the shop/product page should say "order
+    and pay within....."'*).
+    - "order", never a bare "in": "Ships today in 3:24:11" reads as the parcel
+      moving in three hours, which turns a deadline into a delivery promise.
+    - **"and pay" because nothing is charged at checkout here.** Card goes out
+      to a Square hosted link, e-Transfer and crypto are sent by hand, and the
+      order sits `pending` until the money lands — so a countdown to *placing*
+      the order promised a dispatch the store cannot make for someone who orders
+      at 1:55pm and pays at 6pm. From their side the clock had lied.
+    ⚠️ **It costs a second line on a phone, and that was measured, not
+    guessed.** Rendered height of the /shop strip by state
+    (`scratchpad/measure-states.js`, which swaps each sentence into the real
+    element — the clock only ever shows one state at a time):
+    `320px` all states 49px · `360px` today 32, everything else 49 ·
+    `390px` only "Ships Wednesday" 49 · `412px+` all 32. The previous wording
+    fit on one line down to 320. So `.ship-inline` / `.ship-compact` and **both
+    placeholders** reserve two lines in the ≤560px block (49px and 51px) — a
+    wrap that happens only on mount is the jump the placeholder exists to
+    prevent, and which states wrap depends on the day name and on whether the
+    clock has reached three digits of hours, neither of which CSS can know.
+    Net first-product cost 6px, paid for several times over by the hero lede
+    coming out in the same change.
   - 🔴 **The remaining time carries UNITS, never colons — `9h 43m 38s`**
     (client, 2026-09-09: *'can we add the word "Hours" they might mistaken it
     with time'*). `09:43:38` is exactly the shape of a clock time, so the
@@ -2039,7 +2115,9 @@ of text, 12 more when it became a panel so it would actually be noticed).
     and 304px for the widest ("Ships Wednesday"), so it wraps the strip to two
     lines at *every* phone width. `9h 43m 38s` is 238px, carries the same unit
     information, and fits every state from 360px up. **Re-measure before
-    lengthening this line** rather than assuming a word will fit.
+    lengthening this line** rather than assuming a word will fit — that is
+    exactly what "order and pay within" then cost, and knowing the number is
+    what made it an accepted trade rather than a surprise.
     The hours slot drops its leading zero and disappears entirely under an hour
     (`43m 12s`) — a unit labelling a zero has thrown away what the unit was for.
     Minutes and seconds stay padded; `tnum` holds the width steady, so `9h 03m`
@@ -2941,6 +3019,41 @@ stored text compares byte-identical to the source.
 - Deliberately outside the brand family, allow-listed with reasons: `#c0392b`
   for destructive admin actions (deleting an order must not look like a brand
   button), and the `PRODUCT_COLORS` sampled from actual tablet photographs.
+
+## Product page: the dispatch timer sits in a DIFFERENT place per breakpoint
+Client, 2026-09-11: *"on PC, the timer could go on top of the pack sizes box on
+the product page so it's more visible, or closer to the add to cart button, just
+somewhere near where people have to look while placing an order"*. On a desktop
+the info column is tall enough that the top of it is a full screen above the
+pack tiles, so the timer was read — if at all — long before it could affect the
+decision it exists to hurry. It is now the first thing inside the purchase card,
+directly above **Choose your pack** (measured at 1280: timer at y=418, pack grid
+at y=494).
+- 🔴 **The phone keeps its own position, and that is not an oversight.** The
+  same client asked for the timer "up top" on 2026-09-09, and there the info
+  column *follows the photo*, so the top of the column is already right beside
+  the product. Moving it on both breakpoints would have undone that ask.
+- **Two render sites, one visible at a time** — `.product-ship-top` and
+  `.product-ship-buy`, swapped at `min-width: 769px`. Two mounted instances of
+  **one component**, so there is still a single clock implementation and the two
+  cannot drift into different promises about the same parcel; a second copy of
+  `computeCutoff` is the thing `shipCutoff.test.ts` has always forbidden, and
+  that is unchanged.
+- ⚠️ `display: none`, never `visibility`/`opacity` — a hidden-but-laid-out copy
+  reserves 34px of empty box at every width, which is the shape of the AnimateIn
+  bug (content occupying height it is not drawing in).
+- `shipCutoff.test.ts` asserts **both halves** of the swap. A rule that hides
+  the desktop copy without showing the other takes the timer off the product
+  page entirely at one width, and nothing in the markup would look wrong.
+- 🔴 **"ships in 1 business day" was REMOVED from the line under Buy it now**
+  (same message): *"that might imply that it's not going to ship that day or
+  it's only going to take a day to arrive"*. Both readings are wrong and they
+  pull in opposite directions — one undersells the same-day cutoff the timer on
+  the same screen promises, the other promises a transit time no carrier here
+  guarantees. It now reads "Discreet packaging · age verified at delivery".
+  ⚠️ The other "1 business day" strings in `src/` are about **reply** times
+  (`/contact`, `/wholesale`) and order processing on `/checkout/success`, not
+  dispatch speed. They were left alone; don't sweep them out on a grep.
 
 ## Product page layout (three grid children, not two)
 - `.grid-2col-product` holds **three** children: `.product-gallery` (col 1 row 1),

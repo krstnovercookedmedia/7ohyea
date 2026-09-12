@@ -943,9 +943,35 @@ img { display: block; max-width: 100%; }
    and the product page's box must not end up two different-looking clocks. */
 .ship-compact-time { color: var(--forest-text); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 
+/* 🔴 The product page renders the compact timer TWICE and shows one of them,
+   chosen by width (client, 2026-09-11: "on PC, the timer could go on top of the
+   pack sizes box on the product page so it's more visible, or closer to the add
+   to cart button"). On a desktop the info column is tall, so the top of it is a
+   screen above the pack tiles — the timer was read before it could affect
+   anything. On a phone the column follows the photo, so the top of it IS next
+   to the product, and that position was itself asked for on 2026-09-09.
+   ⚠️ `display: none` and not `visibility`/`opacity`: a hidden-but-laid-out copy
+   would reserve 34px of empty box on every screen, which is the shape of the
+   AnimateIn bug (see animateIn.test.ts) — content occupying height it is not
+   drawing in. The breakpoint is 769px to match the rest of this file's
+   desktop/phone split, and the two rules are mutually exclusive at every width
+   so neither state can show both or neither. */
+.product-ship-buy { display: none; }
+@media (min-width: 769px) {
+  .product-ship-top { display: none; }
+  .product-ship-buy { display: block; }
+}
+
 /* The dispatch line for the /shop results row, beside the product count.
-   `margin-left: auto` puts it hard right of that row, in space the row already
-   had — so on a desktop it costs the page nothing at all.
+   It sits in space the row already had, so on a desktop it costs the page
+   nothing at all.
+
+   🔴 NO `margin-left: auto` (client, 2026-09-11: "align the timer to the left
+   side on PC on shop page"). It was pushed hard right, which put it at the far
+   end of a 1200px row — diagonally opposite the product count it qualifies, and
+   outside the column the eye is already tracking down into the grid. Next to
+   the count it is read; against the right margin it was decoration. On a phone
+   it has always taken its own full-width row, so nothing changes there.
 
    🔴 It is a TINTED PANEL, not quiet text (client, 2026-09-09: "make sure the
    shipping time in shop is noticeable"). It shipped as 13px --ink-2 with a small
@@ -960,7 +986,7 @@ img { display: block; max-width: 100%; }
    product page's rendered in brand red. Two surfaces, one component, two
    different-looking clocks, from specificity alone. */
 .ship-inline, .ship-inline-ph {
-  display: inline-flex; align-items: center; gap: 8px; margin-left: auto;
+  display: inline-flex; align-items: center; gap: 8px;
   min-height: 32px; padding: 6px 11px; border-radius: var(--r-sm);
   background: var(--forest-tint); border: 1px solid var(--forest-line);
   font-size: 13.5px; line-height: 1.3; color: var(--ink);
@@ -1166,7 +1192,39 @@ img { display: block; max-width: 100%; }
      see "/shop above the fold" in CLAUDE.md for the running total. */
   .shop-filter-meta { gap: 6px; margin-bottom: 8px !important; }
   .ship-inline,
-  .ship-inline-ph   { flex: 1 0 100%; margin-left: 0; }
+  .ship-inline-ph   { flex: 1 0 100%; }
+
+  /* 🔴 TWO LINES are reserved on a phone, because "order and pay within" does
+     not fit on one at these widths and a wrap that only happens ON MOUNT is a
+     jump on the first screen of the page whose job is products above the fold.
+     Measured, per state, by swapping the sentence into the real strip
+     (scratchpad/measure-states.js) — rendered height, new copy:
+
+                     320px  360px  390px  412px
+        ships today    49     32     32     32
+        tomorrow       49     49     32     32
+        Monday         49     49     32     32
+        Wednesday      49     49     49     32
+
+     So the wrap is normal below ~412px and unreachable above it — and which
+     states wrap depends on the day name and on whether the clock has hit three
+     digits of hours, neither of which a stylesheet can know. Reserving the
+     taller box for the whole phone block is the only rule that cannot be caught
+     out by a state nobody measured.
+     Cost: 17px on phones, paid for by the hero lede that came out of this page
+     in the same change. The previous wording ("order in") fit on one line at
+     every width down to 320 — that is what the two words cost, and they are
+     worth it: nothing is charged at checkout, so a countdown to *ordering* is a
+     dispatch the store cannot make for someone who pays hours later.
+     🔑 The placeholder shares the number rather than restating it, exactly as
+     it shares `min-height: 32px` in the base rule — a hand-copied height here
+     is what caused the original 1px reflow. */
+  .ship-inline,
+  .ship-inline-ph   { min-height: 49px; }
+  /* The product page's box, same copy, same wrap, one pixel taller because its
+     padding is 7px rather than 6px. Scoped to ≤560 for the same reason. */
+  .ship-compact,
+  .ship-compact-ph  { min-height: 51px; }
   .shop-filter-label{ font-size: 9.5px; line-height: 1.2; }
   .shop-select      { font-size: 14.5px; line-height: 1.35; }
   .shop-filter::after { right: 12px; }
@@ -1473,10 +1531,19 @@ img { display: block; max-width: 100%; }
   .shop-hero-wrap    { padding-top: 18px !important; padding-bottom: 16px !important; }
   .shop-hero-eyebrow { display: none !important; }
   .shop-hero-row     { gap: 8px !important; }
-  /* Full width rather than the desktop column, so the surviving sentence is
-     one line instead of two. */
-  .shop-hero-lede    { max-width: none !important; font-size: 13.5px !important; }
-  .shop-hero-lede-2  { display: none; }
+  /* 🔴 THE WHOLE LEDE IS GONE on a phone (client, 2026-09-11: "on mobile at the
+     top of the shop page, let's delete 'every item links to....' and then move
+     everything up"). Half of it — the "filter by strength" sentence — was
+     already hidden here; this drops the other half with it, so the hero band on
+     a phone is now the headline alone.
+     ⚠️ It is hidden, not deleted from the markup: "Every item links to its
+     certificate of analysis" is a real trust claim and it still renders on
+     desktop, where the band has the width for it. The claim also survives on
+     the phone in the place it is actually acted on — every product page carries
+     the COA request link. Note the H1 above must STAY (it is the page's only
+     one, and the research-use framing /legality rests on); it is sized down,
+     not removed. */
+  .shop-hero-lede    { display: none !important; }
   /* The band already reads as a break between the header and the controls;
      30px on top of it was a gap inside a gap. */
   .shop-controls     { padding-top: 14px !important; }

@@ -512,8 +512,26 @@ export default function ProductPage() {
                 view immediately, and on a phone the column follows the image,
                 so the line is the first thing under it. Above the gallery it
                 would push the photo down, which is the one thing this page has
-                been measured against all along. */}
-            <ShippingCountdown variant="compact" />
+                been measured against all along.
+
+                🔴 PHONE ONLY since 2026-09-11. The desktop copy moved down to
+                the top of the purchase card — client: "on PC, the timer could
+                go on top of the pack sizes box on the product page so it's more
+                visible, or closer to the add to cart button, just somewhere
+                near where people have to look while placing an order". On a
+                desktop this column is tall and the timer sat a whole screen
+                above the pack tiles, so it was read (if at all) long before it
+                could affect the decision it exists to hurry.
+                ⚠️ It stays HERE on a phone, deliberately. The info column
+                follows the image there, so this position is already directly
+                under the photo and about 600px above the purchase card — the
+                placement the same client asked for on 2026-09-09 ("a smaller
+                version of the timer up top as well"). Moving it on both
+                breakpoints would have undone that. One component, two positions,
+                one visible at a time — see `.product-ship-top` in globals.css. */}
+            <div className="product-ship-top">
+              <ShippingCountdown variant="compact" />
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 7,
@@ -566,6 +584,17 @@ export default function ProductPage() {
 
             {/* Purchase */}
             <div className="card" style={{ padding: 22, marginBottom: 22 }}>
+              {/* 🔴 The desktop dispatch timer, at the top of the box the
+                  customer is actually working in. Rendered here as well as at
+                  the top of the column, with exactly one of the two visible at
+                  any width (`.product-ship-top` / `.product-ship-buy`) — see
+                  the note on the other one for why the phone keeps its own
+                  position. Two mounted instances of one component, so there is
+                  still a single clock implementation and the two cannot drift
+                  into different promises about the same parcel. */}
+              <div className="product-ship-buy">
+                <ShippingCountdown variant="compact" />
+              </div>
               {/* Pack selector — clickable blocks, no dropdown */}
               {hasPacks && (
                 <div style={{ marginBottom: 18 }}>
@@ -674,7 +703,15 @@ export default function ProductPage() {
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Discreet packaging · ships in 1 business day · age verified at delivery
+                {/* 🔴 "ships in 1 business day" was REMOVED (client,
+                    2026-09-11): "that might imply that it's not going to ship
+                    that day or it's only going to take a day to arrive". Both
+                    readings are wrong and they pull in opposite directions —
+                    one undersells the same-day cutoff the timer above promises,
+                    the other promises a transit time no carrier here guarantees.
+                    The dispatch timer is the honest version of this claim and it
+                    is on the same screen; don't restate it here in words. */}
+                Discreet packaging · age verified at delivery
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12.5, color: 'var(--ink-3)' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>

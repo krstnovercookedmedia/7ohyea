@@ -76,7 +76,20 @@ describe('the checkout honours the express line', () => {
     // One derived `items` feeds ~15 call sites — pricing, shipping quotes, the
     // order POST, abandoned-cart recovery. Deriving it once is what stops the
     // two modes drifting apart.
-    expect(code).toContain('const items = buyNow ? [buyNow] : cartItems;');
+    expect(code).toContain('buyNow ? [buyNow] : cartItems');
+  });
+
+  it('🔴 MEMOISES it, or the express checkout re-quotes carriers for ever', () => {
+    // `[buyNow]` is a fresh array literal on every render, and `items` is a
+    // dependency of two effects that both set state — the live-rates quote and
+    // the abandoned-cart POST. Unmemoised, express mode ran
+    // render → effect → fetch → setState → render → effect → fetch, on a loop:
+    // carriers re-quoted roughly once a second and the shipping panel cycled
+    // "Getting live shipping rates…" → rates → back again, which is exactly the
+    // reported "checkout rates keep flashing rates not available". The normal
+    // cart path was unaffected — zustand hands back a stable array — which is
+    // why it only ever showed up after "Buy it now".
+    expect(code).toMatch(/const items = useMemo\(\(\) => \(buyNow \? \[buyNow\] : cartItems\), \[buyNow, cartItems\]\)/);
   });
 
   it('never prices the whole cart while in express mode', () => {

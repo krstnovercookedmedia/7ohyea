@@ -109,10 +109,10 @@ describe('the compact variant on the product page', () => {
     expect(countdown).toMatch(/ship-compact-ph/);
   });
 
-  it('sits at the top of the product info column', () => {
-    // Top of the INFO column, not above the gallery: same position on both
-    // breakpoints without pushing the product photo down, which is the measure
-    // this page has always been held to.
+  it('sits at the top of the product info column on a phone', () => {
+    // Top of the INFO column, not above the gallery: the info column follows the
+    // photo on a phone, so this is directly under the image without pushing the
+    // photo down — the measure this page has always been held to.
     const src = strip(product);
     const info = src.indexOf('className="product-info"');
     const timer = src.indexOf('<ShippingCountdown variant="compact"');
@@ -120,6 +120,34 @@ describe('the compact variant on the product page', () => {
     expect(info).toBeGreaterThan(-1);
     expect(timer).toBeGreaterThan(info);
     expect(timer).toBeLessThan(batch);
+    expect(src.indexOf('className="product-ship-top"')).toBeLessThan(timer);
+  });
+
+  it('🔴 moves to the top of the purchase card on desktop, and ONLY one shows', () => {
+    // Client, 2026-09-11: "on PC, the timer could go on top of the pack sizes
+    // box on the product page so it's more visible, or closer to the add to cart
+    // button, just somewhere near where people have to look while placing an
+    // order". On a desktop the info column is tall enough that the top of it is
+    // a screen above the pack tiles.
+    //
+    // 🔴 The phone keeps its own position — the same client asked for the timer
+    // "up top" on 2026-09-09, and there the column already follows the photo. So
+    // there are two render sites and the breakpoint picks one. Both halves are
+    // asserted: a rule that hides the desktop copy without showing the other
+    // would take the timer off the product page entirely at one width, which is
+    // invisible in a test that only checks the markup.
+    const src = strip(product);
+    const buy = src.indexOf('className="product-ship-buy"');
+    const packs = src.indexOf('Choose your pack');
+    expect(buy).toBeGreaterThan(-1);
+    expect(buy).toBeLessThan(packs);
+    expect(src.match(/<ShippingCountdown variant="compact"/g)?.length ?? 0).toBe(2);
+
+    const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+    expect(globals).toMatch(/\.product-ship-buy \{ display: none; \}/);
+    const desktop = globals.slice(globals.indexOf('@media (min-width: 769px) {\n  .product-ship-top'));
+    expect(desktop.slice(0, desktop.indexOf('\n}'))).toMatch(/\.product-ship-top \{ display: none; \}/);
+    expect(desktop.slice(0, desktop.indexOf('\n}'))).toMatch(/\.product-ship-buy \{ display: block; \}/);
   });
 
   it('is drawn for PAPER, not for the dark hero', () => {
@@ -216,13 +244,26 @@ describe('the inline variant on /shop', () => {
     expect(countdown).toMatch(/variant === 'compact' \|\| variant === 'inline'/);
   });
 
-  it('🔴 says "order in", never just "in"', () => {
+  it('🔴 says "order and pay within", never just "in"', () => {
+    // Two separate truths in one phrase, and both surfaces carry it.
+    //
     // "Ships today in 3:24:11" reads as the parcel moving in three hours. The
     // clock counts down to the ORDER CUTOFF; the shorter wording turns a
     // deadline into a delivery promise, which is the one thing this line must
-    // not do. It cost ~30px of width to say it properly.
-    expect(countdown).toMatch(/' · order in '/);
+    // not do.
+    //
+    // 🔴 "and pay" (client, 2026-09-11) is the second. NOTHING is charged at
+    // checkout here — card goes out to a Square hosted link, e-Transfer and
+    // crypto are sent by hand, and the order sits `pending` until the money
+    // arrives. So a countdown to placing the order promises a dispatch the store
+    // cannot make for someone who orders at 1:55pm and pays at 6pm. Both
+    // variants must carry it, or the two paper surfaces disagree about what the
+    // deadline is actually on.
+    expect(countdown).toMatch(/' · order and pay within '/);
+    expect(countdown).toMatch(/' — order and pay within '/);
     expect(strip(countdown)).not.toMatch(/Ships[^<]*<\/strong>\{'\s*in\s*'\}/);
+    // …and neither may quietly drop back to a deadline on the click alone.
+    expect(strip(countdown)).not.toMatch(/'[^']*order (in|within) '/);
   });
 
   it('🔴 reserves its own row on a phone BEFORE the clock arrives', () => {
@@ -237,16 +278,39 @@ describe('the inline variant on /shop', () => {
       .toMatch(/\.ship-inline,\s*\n\s*\.ship-inline-ph\s+\{ flex: 1 0 100%/);
   });
 
+  it('🔴 reserves TWO lines on a phone, for both strips and both placeholders', () => {
+    // "order and pay within" does not fit on one line below ~412px, and which
+    // states wrap depends on the day name and on whether the clock has reached
+    // three digits of hours — neither of which a stylesheet can know. Measured
+    // per state with scratchpad/measure-states.js; the table is in globals.css.
+    // A wrap that only happens once the clock mounts is a jump on the first
+    // screen of /shop, which is the bug the placeholder exists to prevent.
+    expect(narrow).toMatch(/\.ship-inline,\s*\n\s*\.ship-inline-ph\s+\{ min-height: 49px; \}/);
+    expect(narrow).toMatch(/\.ship-compact,\s*\n\s*\.ship-compact-ph\s+\{ min-height: 51px; \}/);
+  });
+
   it('stays a pill in the existing row on desktop, never a full-width band', () => {
-    // `margin-left: auto` puts it hard right of the product count, inside the
-    // results row that was already there. It is no longer FREE on desktop —
-    // becoming a tinted panel grew that row from 20px to 32px, so the first
-    // product went 466 → 478px at 1280 and 342 → 354px at 768. That is the
+    // It sits inside the results row that was already there. It is not FREE on
+    // desktop — becoming a tinted panel grew that row from 20px to 32px, so the
+    // first product went 466 → 478px at 1280 and 342 → 354px at 768. That is the
     // recorded cost (CLAUDE.md), and it is bounded precisely because the
     // full-width rule lives in the phone block: a base `flex: 1 0 100%` would
     // put a whole band across every width instead.
-    expect(globals).toMatch(/\.ship-inline, \.ship-inline-ph \{[^}]*margin-left: auto/);
     expect(globals).not.toMatch(/\.ship-inline, \.ship-inline-ph \{[^}]*flex: 1 0 100%/);
+  });
+
+  it('🔴 is aligned LEFT on desktop, beside the count it qualifies', () => {
+    // Client, 2026-09-11: "align the timer to the left side on PC on shop page".
+    // `margin-left: auto` had pushed it to the far end of a 1200px row —
+    // diagonally opposite the "25 products" count it belongs with, and outside
+    // the column the eye is already tracking down into the grid. Beside the
+    // count it is read on the way past; against the right margin it was
+    // decoration.
+    // ⚠️ The phone rule (`flex: 1 0 100%`) is what makes this safe to state as
+    // an absence: without `margin-left: auto` anywhere, there is no width at
+    // which the strip drifts right.
+    expect(globals).not.toMatch(/\.ship-inline[^{]*\{[^}]*margin-left: auto/);
+    expect(narrow).not.toMatch(/\.ship-inline[^{]*\{[^}]*margin-left: auto/);
   });
 
   it('🔴 is a tinted panel, not quiet text', () => {

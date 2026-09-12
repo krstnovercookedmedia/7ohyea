@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useId } from 'react';
+import { useState, useEffect, useId, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { funnel } from '@/lib/track';
@@ -229,7 +229,18 @@ export default function CartPage() {
   // mode that is the single buy-now line and the saved cart is untouched; in
   // normal mode it is the cart. Deriving it here rather than at ~15 call sites
   // is what keeps the two modes from drifting apart.
-  const items = buyNow ? [buyNow] : cartItems;
+  //
+  // 🔴 MEMOISED, and that is not tidiness — `[buyNow]` is a fresh array literal
+  // on every render, and `items` is in the dependency list of two effects that
+  // both SET STATE. So in express mode ("Buy it now") the sequence was: render →
+  // effect re-runs → debounce → fetch → setState → render → effect re-runs →
+  // fetch again, for ever. Live carrier rates were re-quoted every second or so
+  // and the panel cycled "Getting live shipping rates…" → rates → and back,
+  // which is exactly the reported "checkout rates keep flashing rates not
+  // available". The abandoned-cart POST was on the same loop, firing every
+  // 1.5s. The normal cart path was unaffected because zustand hands back a
+  // stable array, which is why it only showed up on the express checkout.
+  const items = useMemo(() => (buyNow ? [buyNow] : cartItems), [buyNow, cartItems]);
   const expressMode = !!buyNow;
 
   // Leaving the checkout ends the express purchase — otherwise the next visit
@@ -454,15 +465,41 @@ export default function CartPage() {
   // back — no API keys set yet, a provider error, or a slow response — this
   // silently stays empty and the flat $12 rate below keeps being used, so
   // checkout is never blocked on it.
+  // 🔴 Only the NEWEST quote may write state. ClickShip is accepted and then
+  // polled — its own budget is ~14s and the route's backstop is 17s — so two
+  // requests are routinely in flight at once while someone finishes typing an
+  // address, and they can complete out of order. A slow earlier request landing
+  // last used to overwrite good rates with "we couldn't get live carrier
+  // rates", and its `setRatesLoading(false)` cleared the spinner while the
+  // newer request was still running, so the warning appeared underneath. That
+  // is the second half of the reported flashing. A counter rather than an
+  // AbortController on purpose: aborting would cancel the request at the edge
+  // and lose a quote that is very likely to be the one we want a second later.
+  const rateReq = useRef(0);
   useEffect(() => {
-    if (step !== 'checkout' || items.length === 0) { setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); return; }
+    if (step !== 'checkout' || items.length === 0) { rateReq.current++; setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false); return; }
     const postal = form.postal.trim();
     // Was `postal.length < 6`, which "L2H 2M" passes while still being half
     // typed — so every keystroke past the sixth character fired a real Shippo
     // request that both carriers rejected, and each one logged a
     // `shipping.shippo.norates` row as though Shippo were misconfigured.
-    if (!isCanadianPostal(postal) || !form.province) { setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); return; }
+    //
+    // ⚠️ The street and the city are required here for the same reason, and
+    // their absence is the other way this panel cried wolf: a carrier rejects an
+    // address with no street line, so the quote came back empty and the screen
+    // blamed the postal code — "double-check the postal code and province" —
+    // while the real answer was that the customer had not finished typing.
+    // Autofill lands postal and province before the street often enough that
+    // this was reachable on a first visit.
+    const street = form.address.trim();
+    const city = form.city.trim();
+    if (!isCanadianPostal(postal) || !form.province || !street || !city) {
+      rateReq.current++;
+      setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false);
+      return;
+    }
     const t = setTimeout(async () => {
+      const seq = ++rateReq.current;
       setRatesLoading(true);
       try {
         const res = await fetch('/api/shipping-rates', {
@@ -470,21 +507,23 @@ export default function CartPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             items,
-            address: { street: form.address, unit: form.unit, city: form.city, province: form.province, postal, country: 'CA' },
+            address: { street, unit: form.unit, city, province: form.province, postal, country: 'CA' },
           }),
         });
         const d = await res.json();
+        if (seq !== rateReq.current) return;
         const rates: LiveRate[] = d.rates || [];
         setLiveRates(rates);
         setSelectedRateKey(rates[0] ? `${rates[0].provider}:${rates[0].id}` : '');
         setRatesUnavailable(rates.length === 0);
       } catch {
+        if (seq !== rateReq.current) return;
         setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(true);
       }
-      setRatesLoading(false);
+      if (seq === rateReq.current) setRatesLoading(false);
     }, 900);
     return () => clearTimeout(t);
-  }, [step, items, form.postal, form.province, form.city, form.address]);
+  }, [step, items, form.postal, form.province, form.city, form.address, form.unit]);
 
   const setF = (k: keyof OrderForm, v: string) => {
     setForm(p => ({ ...p, [k]: v }));

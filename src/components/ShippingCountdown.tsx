@@ -199,10 +199,20 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
     // the same parcel. Only the chrome differs: `compact` is a bordered box,
     // `inline` is bare text that sits in a row already on the page.
     //
-    // ⚠️ "order in", not "in": "Ships today in 3:24:11" reads as the PARCEL
-    // moving in three hours. The clock counts down to the ORDER cutoff, and the
-    // shorter wording turns a deadline into a delivery promise. It cost 30px of
-    // width to say it properly and that is the right trade.
+    // ⚠️ "order and pay within", never a bare "in": "Ships today in 3:24:11"
+    // reads as the PARCEL moving in three hours. The clock counts down to the
+    // ORDER cutoff, and the shorter wording turns a deadline into a delivery
+    // promise. It costs width to say it properly and that is the right trade.
+    //
+    // 🔴 "and pay" is load-bearing, not padding (client, 2026-09-11: 'the timer
+    // on the shop/product page should say "order and pay within....."'). Nothing
+    // here is charged at checkout: card goes out to a Square hosted link,
+    // e-Transfer and crypto are sent by hand, and an order sits `pending` until
+    // the money lands. So "order within 3h" was a promise the store cannot keep
+    // for a customer who places the order at 1:55pm and pays at 6pm — the
+    // parcel does not move, and from their side the countdown lied. The two
+    // words are the difference between a deadline on a click and a deadline on
+    // a payment, and only the second one is true.
     //
     // 🔴 UNITS, not colons (client, 2026-09-09: 'can we add the word "Hours"
     // they might mistaken it with time'). `09:43:38` is exactly the shape of a
@@ -223,7 +233,7 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
         <span className="ship-compact-dot" aria-hidden />
         <span>
           Ships <strong>{state.shipsToday ? 'today' : state.shipLabel}</strong>
-          {variant === 'inline' ? ' · order in ' : ' — order within '}
+          {variant === 'inline' ? ' · order and pay within ' : ' — order and pay within '}
           <strong className="tnum ship-compact-time">{left}</strong>
         </span>
       </>
