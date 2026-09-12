@@ -235,6 +235,18 @@ export function emailWrapper(content: string) {
   // floor for body text but comfortably over the 3:1 that covers large bold
   // type, which is what this is.
   //
+  // 🔴 Which is why the tag carries NO WIDTH — only a height. A blocked image
+  // renders its alt text inside the box the width declares, so `width="52"`
+  // clipped the brand's own name to **"7OHY"**. Reported off a live email
+  // 2026-09-12; it had been wrong in every order confirmation since the header
+  // was built, and it is invisible to anyone whose client loads images.
+  // With height alone the picture still lands at 52px (the source is square)
+  // while the alt text is free to take the width the word needs.
+  // ⚠️ The cost is that a client ignoring `height` draws the 104px source at
+  // full size. A logo twice its intended size is a worse-looking email; a
+  // clipped brand name is a wrong one, and it happens by default rather than
+  // in an edge case.
+  //
   // ⚠️ `logo-email-mark.png` is 104px square for a 52px slot — retina. Don't
   // point this at `logo-mark.png` (512px, 29 KB) to save a file; it is 7× the
   // bytes in something sent on every single order.
@@ -242,7 +254,7 @@ export function emailWrapper(content: string) {
   return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:system-ui,sans-serif">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #e5e7eb;overflow:hidden">
     <div style="background:#ffffff;padding:22px 32px;border-bottom:1px solid #e5e7eb">
-      <img src="${logo}" alt="7OHYEA" width="52" height="52" style="display:block;border:0;outline:none;text-decoration:none;width:52px;height:52px;font-size:20px;font-weight:700;color:#df413f;letter-spacing:-0.02em" />
+      <img src="${logo}" alt="7OHYEA" height="52" style="display:block;border:0;outline:none;text-decoration:none;height:52px;font-size:20px;font-weight:700;color:#df413f;letter-spacing:-0.02em" />
     </div>
     <div style="padding:32px">
       ${content}

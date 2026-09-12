@@ -74,3 +74,30 @@ describe('emailWrapper footer', () => {
     expect(html).not.toContain('only \u00b7 </p>');
   });
 });
+
+describe('the header logo degrades to readable text', () => {
+  // 🔴 Most clients block remote images by default and render the alt text
+  // using the <img>'s own inline styles — INSIDE the box its width declares.
+  // So `width="52"` clipped the brand's own name to "7OHY". Reported off a
+  // live email 2026-09-12, wrong in every order confirmation since the header
+  // was built, and invisible to anyone whose client loads images.
+  const img = () => emailWrapper('<p>x</p>').match(/<img[^>]*>/)![0];
+
+  it('names the brand in the alt text', () => {
+    expect(img()).toContain('alt="7OHYEA"');
+  });
+
+  it('styles the alt text, since that is what a blocked image renders', () => {
+    expect(img()).toMatch(/font-size:20px/);
+    expect(img()).toMatch(/font-weight:700/);
+    expect(img()).toMatch(/color:#df413f/);
+  });
+
+  it('🔴 declares no width, or the alt text is cut off', () => {
+    // Height alone still lands the square source at 52px, while the text is
+    // free to take the ~90px "7OHYEA" needs at 20px bold.
+    expect(img(), 'width attribute clips the alt text').not.toMatch(/\swidth\s*=/);
+    expect(img(), 'width: in the style clips the alt text').not.toMatch(/[;"]\s*width\s*:/);
+    expect(img()).toMatch(/height:52px/);
+  });
+});

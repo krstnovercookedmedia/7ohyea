@@ -78,6 +78,17 @@ describe('Supabase Auth email templates', () => {
         expect(img).toMatch(/font-size:/);
       });
 
+      it('🔴 the <img> declares no WIDTH, so the alt text is not clipped', () => {
+        // A blocked image renders its alt text inside the box the width
+        // declares. `width="52"` cut "7OHYEA" to **"7OHY"** — reported off a
+        // live email 2026-09-12 — because the word at 20px bold needs about
+        // 90px. Height alone still lands the square source at 52px.
+        const img = html.match(/<img[^>]*>/)![0];
+        expect(img, 'width attribute clips the alt text').not.toMatch(/\swidth\s*=/);
+        expect(img, 'width: in the style clips the alt text').not.toMatch(/[;"]\s*width\s*:/);
+        expect(img, 'height is what sizes it instead').toMatch(/height\s*:\s*52px/);
+      });
+
       it('🔴 the header ground is white, not brand red', () => {
         // The disc in the mark is one step off the brand red on two channels —
         // below the threshold of vision — so on a red band it vanishes and

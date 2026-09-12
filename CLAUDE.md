@@ -4041,6 +4041,24 @@ asset for a 52px slot). The mark alone, no wordmark, at the owner's request
   rather than an empty box. Red on white is 4.23:1, under the AA floor for body
   text but comfortably over the 3:1 covering large bold type, which is what
   this is.
+- 🔴 **The `<img>` declares a HEIGHT and no WIDTH, and that is the fix for a
+  real defect.** A blocked image renders its alt text **inside the box the
+  width declares**, so `width="52"` clipped the brand's own name to **"7OHY"** —
+  the owner photographed it off a live email 2026-09-12. It had been wrong in
+  every order confirmation since the header was built, and it is invisible to
+  anyone whose client loads images, which is why nobody saw it. "7OHYEA" at
+  20px bold needs ~90px; the source is square, so height alone still lands the
+  picture at 52px while the text takes the width it needs.
+  ⚠️ **The accepted cost**: a client that ignores `height` draws the 104px
+  source at full size. A logo twice its intended size is a worse-looking email;
+  a clipped brand name is a wrong one, and it happened by default rather than
+  in an edge case.
+  🔑 **`shippedEmail.test.ts` asserted `width="52" height="52"` — the test
+  encoded the bug**, the same shape as the UPS service rule. It was rewritten
+  in this change rather than deleted: the property it existed for (the mark
+  renders square, not stretched) is still true and still checked. Now pinned in
+  three places — the wrapper (`email.test.ts`), the five Supabase templates
+  (`authEmailTemplates.test.ts`) and here.
 - ⚠️ **Don't point it at `logo-mark.png`** to save a file: 512px and 29 KB for a
   52px slot, on every order email.
 - 🔴 **`EMAIL_LOGO_URL` exists for the cutover window and nothing else.** The

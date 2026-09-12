@@ -160,9 +160,22 @@ describe('the email header carries the logo MARK', () => {
     expect(html).not.toContain('logo-lockup');
   });
 
-  it('is square, because the mark is', () => {
-    expect(img).toContain('width="52" height="52"');
-    expect(img).toContain('width:52px;height:52px');
+  it('is square, because the mark is — sized by HEIGHT alone', () => {
+    // 🔴 This asserted `width="52" height="52"` until 2026-09-12, and that
+    // assertion was the bug. A blocked image renders its alt text inside the
+    // box the WIDTH declares, so 52px clipped "7OHYEA" to **"7OHY"** — in
+    // every order confirmation, for every reader whose client blocks images,
+    // which is most of them on a first message from a new sender.
+    //
+    // The squareness this test exists for is unchanged: the source is square
+    // and height alone preserves its ratio. What changed is that the alt text
+    // is no longer boxed. See the note in `email.ts` for the trade-off, and
+    // `email.test.ts` / `authEmailTemplates.test.ts` for the same rule on the
+    // wrapper and the five Supabase templates.
+    expect(img).toContain('height="52"');
+    expect(img).toContain('height:52px');
+    expect(img, 'a declared width clips the alt text').not.toMatch(/\swidth\s*=/);
+    expect(img, 'a declared width clips the alt text').not.toMatch(/[;"]\s*width\s*:/);
   });
 
   it('the asset it names actually ships', () => {
