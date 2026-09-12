@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { requirePerm, getSession } from '@/lib/admin-auth';
+import { requirePerm, getSession, checkRateLimit } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import {
-  campaignHtml, testRecipient, testSubject, pickTestRecipients,
+  campaignHtml, testRecipient, testSubject, pickTestRecipients, normalizeTestEmail, TEST_SEND_MAX_PER_HOUR,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
 } from '@/lib/campaign';
 
@@ -67,7 +67,7 @@ interface Progress {
 
 export async function POST(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { subject, body, discountCode, campaignId, test, testIndex } = await req.json().catch(() => ({}));
+  const { subject, body, discountCode, campaignId, test, testIndex, testEmail } = await req.json().catch(() => ({}));
 
   const sb = createServiceClient();
 
@@ -85,14 +85,51 @@ export async function POST(req: NextRequest) {
     if (!subject || !body) {
       return NextResponse.json({ error: 'Add a subject and body first.' }, { status: 400 });
     }
-    // 🔴 The destination comes from the SESSION and the environment, never from
-    // the request. See testRecipient() — a body-supplied address would turn the
-    // campaigns permission into a way to send arbitrary HTML from the store's
-    // own signed domain to anybody.
-    // 🔴 `testIndex` is a POSITION in the server-resolved list, never an
-    // address. See pickTestRecipients: the body can choose among destinations
-    // the environment already configured, and can never introduce a new one.
-    const to = pickTestRecipients(
+    // ── Where the test goes ──────────────────────────────────────────────────
+    //
+    // Three sources, in order of precedence:
+    //   1. `testEmail` — an address typed by the admin. RATE LIMITED, not
+    //      refused. See normalizeTestEmail for why the original "never from the
+    //      request" rule was the wrong weighting: whoever holds `campaigns` can
+    //      already send the same arbitrary HTML to the whole subscriber list, so
+    //      one test email is less damage than the button beside it. What a typed
+    //      address adds is arbitrary RECIPIENTS, which is a volume problem, and
+    //      a throughput cap is the proportionate answer.
+    //   2. `testIndex` — a POSITION in the server-resolved list, never an
+    //      address. It can only narrow what the environment already configured.
+    //   3. Nothing — every configured admin.
+    //
+    // ⚠️ Only (1) is limited and recorded. (2) and (3) can reach no address the
+    // server did not already know, so they need neither.
+    const typed = testEmail === undefined || testEmail === null || testEmail === ''
+      ? null : normalizeTestEmail(testEmail);
+    if (testEmail && !typed) {
+      return NextResponse.json({ error: 'That does not look like an email address.' }, { status: 400 });
+    }
+
+    if (typed) {
+      // Keyed on the admin identity, not the IP: the point is to stop one
+      // account being used as a relay, and an IP is both shared (an office) and
+      // trivially changed. An hour's window with no lockout beyond it — this is
+      // a throughput cap on a legitimate feature, not brute-force protection.
+      const who = getSession(req.headers.get('x-admin-key'))?.email || 'unknown';
+      const limit = await checkRateLimit(
+        sb, `campaign-test:${who}`, TEST_SEND_MAX_PER_HOUR, 60 * 60 * 1000, 60 * 60 * 1000);
+      if (limit.blocked) {
+        return NextResponse.json({
+          error: `Too many test sends. You can send ${TEST_SEND_MAX_PER_HOUR} to typed addresses per hour; `
+            + 'sending to your own admin address is not limited.',
+        }, { status: 429 });
+      }
+      // A durable record of who mailed what, where. alert:false — this is not a
+      // failure, it is the audit trail that makes the relaxation above
+      // accountable, and it is the only place that record exists.
+      void reportError('campaign.testSend', `test send to ${typed}`, {
+        detail: { by: who, to: typed, subject: String(subject || '').slice(0, 120) }, alert: false,
+      });
+    }
+
+    const to = typed ? [typed] : pickTestRecipients(
       testRecipient(getSession(req.headers.get('x-admin-key'))?.email, process.env.ADMIN_EMAIL),
       testIndex,
     );

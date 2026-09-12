@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
-  campaignHtml, campaignPerSlice, testRecipient, testSubject, pickTestRecipients,
+  campaignHtml, campaignPerSlice, testRecipient, testSubject, pickTestRecipients, normalizeTestEmail,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
 } from './campaign';
 
@@ -292,6 +292,69 @@ describe('test send', () => {
     for (const bad of ['x@evil.example', { to: 'x@evil.example' }, ['x@evil.example']]) {
       expect(pickTestRecipients(list, bad)).toEqual(list);
     }
+  });
+
+  it('🔑 a TYPED address is allowed, and is rate limited rather than refused', () => {
+    // This reverses an earlier decision deliberately. The original rule —
+    // destination server-resolved only — was defended on the grounds that a
+    // body-supplied recipient turns the `campaigns` permission into a spam
+    // relay. The weighting was wrong: whoever holds that permission can already
+    // send the same arbitrary HTML to the ENTIRE subscriber list, which is
+    // thousands of people rather than one. What a typed address really adds is
+    // arbitrary recipients, and that is a volume problem, so the guard is a
+    // throughput cap.
+    //
+    // ⚠️ The cap is the whole justification. If it is ever removed, the original
+    // objection becomes correct again and this feature should go back to
+    // server-resolved only.
+    const branch = testBranch();
+    expect(branch).toContain('normalizeTestEmail(testEmail)');
+    expect(branch).toContain('checkRateLimit(');
+    expect(branch).toContain('TEST_SEND_MAX_PER_HOUR');
+    expect(branch).toContain('429');
+    // 🔑 The guard must READ the result, not merely contain the status code.
+    // Mutation testing earned this: `if (false)` left both `checkRateLimit(`
+    // and `429` in the file while the cap never fired — and the cap is the
+    // entire justification for accepting a typed address at all.
+    expect(branch).toMatch(/if \(limit\.blocked\)/);
+    // Keyed on the admin identity: an IP is shared in an office and trivially
+    // changed, so it caps the wrong thing.
+    expect(branch).toMatch(/campaign-test:\$\{who\}/);
+    // And every one is recorded — the audit trail is what makes the relaxation
+    // accountable, and it is the only place that record exists.
+    // Invoked, not merely mentioned — `void 0 && reportError(...)` kept the
+    // string and dropped the record.
+    expect(branch).toMatch(/void reportError\('campaign\.testSend'/);
+  });
+
+  it('🔴 only the TYPED path is limited — the picker needs no cap', () => {
+    // The picker can reach no address the server did not already configure, so
+    // rate limiting it would only get in the way of the one action that has to
+    // work while everything else is refusing. The limit must sit inside the
+    // `typed` branch, not around the whole test send.
+    const branch = testBranch();
+    const guard = branch.indexOf('if (typed) {');
+    const limit = branch.indexOf('checkRateLimit(');
+    expect(guard).toBeGreaterThan(-1);
+    expect(limit).toBeGreaterThan(guard);
+  });
+
+  it('normalizeTestEmail accepts one real address and nothing else', () => {
+    expect(normalizeTestEmail('Someone@Example.com')).toBe('someone@example.com');
+    expect(normalizeTestEmail('  a@b.co.uk  ')).toBe('a@b.co.uk');
+    // 🔴 A LIST is refused. Allowing commas would let one request fan out to
+    // many recipients, walking straight around the per-hour cap that is the
+    // entire justification for accepting a typed address at all.
+    expect(normalizeTestEmail('a@b.com, c@d.com')).toBeNull();
+    expect(normalizeTestEmail('a@b.com;c@d.com')).toBeNull();
+    // A display name carries a second address in the angle brackets.
+    expect(normalizeTestEmail('Name <a@b.com>')).toBeNull();
+    // Header injection.
+    expect(normalizeTestEmail('a@b.com\nbcc: c@d.com')).toBeNull();
+    for (const bad of ['', '   ', 'not-an-email', 'a@b', 'a@@b.com', '@b.com', 'a@.com', null, undefined, 42, {}]) {
+      expect(normalizeTestEmail(bad), String(bad)).toBeNull();
+    }
+    expect(normalizeTestEmail('a'.repeat(250) + '@b.com')).toBeNull();
   });
 
   it('creates no campaign and queues no recipients', () => {

@@ -109,6 +109,45 @@ export function pickTestRecipients(list: string[], index: unknown): string[] {
   return [list[index]];
 }
 
+/** How many arbitrary-address test sends one admin may make per hour. */
+export const TEST_SEND_MAX_PER_HOUR = 10;
+
+/**
+ * Validate a free-typed test destination.
+ *
+ * 🔑 This deliberately REVERSES an earlier decision, and the reasoning is worth
+ * keeping because the original is persuasive and will be re-derived otherwise.
+ *
+ * The destination used to be server-resolved only, on the grounds that a
+ * body-supplied recipient turns the `campaigns` permission into a spam relay —
+ * a campaign body is arbitrary HTML sent from the store's own DKIM-signed
+ * domain. That is true as far as it goes, and it was the wrong weighting:
+ * **whoever holds `campaigns` can already send that same arbitrary HTML to the
+ * entire subscriber list**, which is thousands of people rather than one. A
+ * single test send is strictly less damage than the button next to it.
+ *
+ * What a free-text field actually adds is *arbitrary recipients*, and that is a
+ * VOLUME problem — a relay needs throughput to be worth anything. So the
+ * guardrail is a rate limit (see TEST_SEND_MAX_PER_HOUR), not a prohibition.
+ * The real need it unblocks is ordinary: checking how a campaign renders in
+ * Outlook, or sending a draft to the client for sign-off.
+ *
+ * Returns the normalised address, or null. Null means "not a usable address" —
+ * callers must refuse rather than silently falling back to an admin address,
+ * because a test that quietly went somewhere else is worse than one that failed.
+ */
+export function normalizeTestEmail(v: unknown): string | null {
+  const s = String(v ?? '').trim();
+  // One address, no display name, no commas. A list here would be a way to fan
+  // one request out to many recipients, which is the volume problem the rate
+  // limit exists to bound — allowing it inside a single request would walk
+  // straight around that limit.
+  if (!s || /[,;<>\s]/.test(s)) return null;
+  if (!/^[^@]+@[^@.]+(\.[^@.]+)+$/.test(s)) return null;
+  if (s.length > 254) return null;
+  return s.toLowerCase();
+}
+
 /**
  * Subject line for a test send.
  *

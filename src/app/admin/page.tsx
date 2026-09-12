@@ -29,6 +29,7 @@ import {
   applySale, packListPrice, packTierLabel, salePercentFor,
 } from '@/lib/products';
 import type { Product } from '@/lib/products';
+import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -5241,6 +5242,10 @@ function CampaignsSection() {
   // ready.testTo, never an address: the request may only pick among
   // destinations the server already resolved. See pickTestRecipients.
   const [testPick, setTestPick] = useState<number | null>(null);
+  // A free-typed destination — for checking how it renders in Outlook, or
+  // sending a draft to the client. '' means use the picker above instead.
+  const [testOther, setTestOther] = useState('');
+  const [testToOther, setTestToOther] = useState(false);
 
   const load = () => {
     aFetch('/api/admin/campaigns').then(r => r.json()).then(d => {
@@ -5265,7 +5270,8 @@ function CampaignsSection() {
       method: 'POST',
       body: JSON.stringify({ test: true, subject, body, discountCode: code.trim() || undefined,
         // A position, not an address — the server can only narrow its own list.
-        ...(testPick === null ? {} : { testIndex: testPick }) }),
+        // A typed address wins; otherwise a position in the server's own list.
+        ...(testToOther ? { testEmail: testOther.trim() } : testPick === null ? {} : { testIndex: testPick }) }),
     });
     // aFetch does not throw on 4xx/5xx, so the body decides — reporting a
     // refusal as success here would be worse than anywhere else in the panel,
@@ -5381,18 +5387,35 @@ function CampaignsSection() {
               to mail arbitrary HTML from the store's signed domain to anyone,
               which is why the /api/admin/email-templates box is not the
               precedent to copy. */}
-          {ready.testTo.length > 1 && (
+          {/* ⚠️ Rendered whenever there is ANY destination, not only when there
+              are several: "Other address…" is a choice even with one admin
+              configured, so the control is never a menu of one. */}
+          {ready.testTo.length > 0 && (
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--ink-3)' }}>
               to
               <select
-                value={testPick === null ? 'all' : String(testPick)}
-                onChange={e => setTestPick(e.target.value === 'all' ? null : Number(e.target.value))}
+                value={testToOther ? 'other' : testPick === null ? 'all' : String(testPick)}
+                onChange={e => {
+                  const v = e.target.value;
+                  setTestToOther(v === 'other');
+                  if (v !== 'other') setTestPick(v === 'all' ? null : Number(v));
+                }}
                 style={{ ...eInput, padding: '5px 8px', fontSize: 13, width: 'auto', maxWidth: 230 }}
               >
-                <option value="all">everyone ({ready.testTo.length})</option>
+                {ready.testTo.length > 1 && <option value="all">everyone ({ready.testTo.length})</option>}
                 {ready.testTo.map((addr, i) => <option key={addr} value={i}>{addr}</option>)}
+                <option value="other">Other address…</option>
               </select>
             </label>
+          )}
+          {testToOther && (
+            <input
+              type="email"
+              value={testOther}
+              onChange={e => setTestOther(e.target.value)}
+              placeholder="someone@example.com"
+              style={{ ...eInput, padding: '5px 8px', fontSize: 13, width: 'auto', maxWidth: 240 }}
+            />
           )}
           {result && <span style={{ fontSize: 13.5, color: result.startsWith('Sent') ? 'var(--forest)' : 'var(--warn)', fontWeight: 600 }}>{result}</span>}
         </div>
@@ -5406,10 +5429,13 @@ function CampaignsSection() {
         )}
         <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 10, marginBottom: 0, lineHeight: 1.5 }}>
           A campaign cannot be recalled once it starts. The test goes only to
-          {ready.testTo.length
-            ? <> <strong>{testPick === null ? ready.testTo.join(', ') : ready.testTo[testPick]}</strong></>
-            : ' your own admin address'}, creates no
+          {testToOther
+            ? <> <strong>{testOther.trim() || 'the address you type'}</strong></>
+            : ready.testTo.length
+              ? <> <strong>{testPick === null ? ready.testTo.join(', ') : ready.testTo[testPick]}</strong></>
+              : ' your own admin address'}, creates no
           campaign, and can be repeated as often as you like.
+          {testToOther && <> Sends to a typed address are capped at {TEST_SEND_MAX_PER_HOUR} an hour and recorded.</>}
         </p>
       </div>
       <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Recent campaigns</h3>
