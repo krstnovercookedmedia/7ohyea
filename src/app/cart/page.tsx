@@ -3,6 +3,7 @@
 import { useState, useEffect, useId, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
+import { removedNotice } from '@/lib/cartPrune';
 import { funnel } from '@/lib/track';
 import { getAttribution } from '@/lib/attribution';
 import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
@@ -220,9 +221,33 @@ function LineThumb({ product, size = 64 }: { product: Product; size?: number }) 
   );
 }
 
+/**
+ * "We removed N items" — shown after the store drops lines it cannot price.
+ *
+ * Said out loud rather than done silently: an item vanishing with no
+ * explanation reads as the site having lost the cart, and the customer either
+ * re-adds it or stops trusting the basket. Rendered in the normal cart AND in
+ * the empty state, because a cart that held only retired products becomes empty
+ * — which is the one case where the removal most needs explaining.
+ */
+function RemovedNotice({ n }: { n: number }) {
+  return (
+    <div
+      role="status"
+      style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 16px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', marginBottom: 16, fontSize: 13, color: 'var(--warn)', textAlign: 'left' }}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+        <path d="M12 2L2 20h20L12 2z"/><path d="M12 9v5M12 17h.01"/>
+      </svg>
+      <span>{removedNotice(n)}</span>
+    </div>
+  );
+}
+
 export default function CartPage() {
   const {
     items: cartItems, buyNow, removeItem, setQty, clearCart, clearBuyNow, totalFor,
+    removedUnavailable,
   } = useCart();
 
   // Everything below prices, quotes, displays and submits `items`. In express
@@ -630,7 +655,13 @@ export default function CartPage() {
     return { ...item, product: p };
   }).filter(x => x.product);
 
-  const unavailableItems = items.filter(item => !catalog.find(x => x.id === item.id));
+  // 🔴 No `unavailableItems` derivation any more, and that is the fix rather
+  // than a tidy-up. The cart used to NOTICE a retired product and keep it:
+  // `cartProducts` filtered it out of the rows, `packPrice` had nothing to
+  // price it with, and the result was a cart showing a warning, no line items,
+  // a $0.00 subtotal — and an enabled "Continue to checkout". The lines are
+  // dropped by the store the moment a live catalogue lands (`setCatalog`), so
+  // here there is only the removal to explain.
 
   const validate = () => {
     const e: Partial<Record<keyof OrderForm, string>> = {};
@@ -982,6 +1013,10 @@ export default function CartPage() {
       <div className="rise">
         <div className="wrap" style={{ padding: '80px 32px', textAlign: 'center' }}>
           <div style={{ maxWidth: 380, margin: '0 auto' }}>
+            {/* A cart whose only lines were retired products ends up here, and
+                "Your cart is empty" on its own reads as the site having lost
+                it. */}
+            {removedUnavailable > 0 && <RemovedNotice n={removedUnavailable} />}
             <div style={{ width: 76, height: 76, borderRadius: '50%', background: 'var(--sage-tint)', display: 'grid', placeItems: 'center', margin: '0 auto 24px', border: '1px solid var(--line)' }}>
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
@@ -1010,16 +1045,7 @@ export default function CartPage() {
           <div>
             {step === 'cart' ? (
               <>
-                {unavailableItems.length > 0 && (
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 16px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', marginBottom: 16, fontSize: 13, color: 'var(--warn)' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
-                      <path d="M12 2L2 20h20L12 2z"/><path d="M12 9v5M12 17h.01"/>
-                    </svg>
-                    <span>
-                      {unavailableItems.length === 1 ? '1 item' : `${unavailableItems.length} items`} in your cart {unavailableItems.length === 1 ? 'is' : 'are'} no longer available.
-                    </span>
-                  </div>
-                )}
+                {removedUnavailable > 0 && <RemovedNotice n={removedUnavailable} />}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
                   {cartProducts.map(({ id, qty, pack, product }) => product && (
                     <div key={`${id}::${pack ?? 1}`} className="card cart-item-row" style={{ padding: '14px 18px' }}>

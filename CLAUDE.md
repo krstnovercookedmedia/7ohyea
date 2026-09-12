@@ -3579,6 +3579,44 @@ written out independently in each, which is why one bug was six.
   stripped** — each carries a comment naming the old expression, and matching
   raw text reports the fix as the fault. Same guard as `cron.test.ts`.
 
+### A cart line whose product has been retired (`src/lib/cartPrune.ts`)
+Reported live 2026-09-12: header badge **2**, no rows rendered, subtotal
+**$0.00**, and **"Continue to checkout" enabled**. The cart *noticed* — it
+printed "1 item in your cart is no longer available" — and then kept the line,
+so the only thing between the customer and the address form for an empty order
+was the warning they had just been shown. Eight products are `active = false`
+on purpose, so this is reachable by anyone whose cart predates a retirement.
+- **The store prunes, not the page.** `setCatalog` drops any line the live
+  catalogue cannot price, so the header badge, `cartTotal()` and the cart rows
+  all follow from one place. Fixing it only in the cart's render would leave the
+  badge claiming an item that prices at zero.
+- 🔴 **`setCatalog` refuses an empty list, and that refusal is the safety
+  property.** An empty payload means the database could not be read — the
+  `dbFallback.ts` rule — and pruning against it would empty **every** customer's
+  cart during a Supabase blip, with nothing anywhere reporting it. Both callers
+  already guarded (`if (d.products?.length)`); moving the guard into the store
+  makes it structural rather than something two call sites must remember.
+- **The express `buyNow` line is pruned too.** It bypasses `items` entirely, so
+  a retired product left there is the same fault on the path that skips the cart.
+- **The removal is stated, not silent** — `removedUnavailable` drives "We removed
+  1 item from your cart — it is no longer available." An item vanishing with no
+  explanation reads as the site having lost the basket. It renders in the normal
+  cart **and in the empty state**, which is the case that most needs explaining:
+  a cart of only retired products becomes empty, and "Your cart is empty" alone
+  is the wrong answer. ⚠️ It is deliberately **not persisted** — it describes one
+  moment, and a notice surviving a reload would keep announcing an old removal.
+- Pinned by `cartPrune.test.ts` (eight mutations verified, including pruning on
+  an empty catalogue, persisting the notice, and dropping it from the empty
+  state). Browser check: `scratchpad/verify-cart-prune.js`.
+  ⚠️ **Two sandbox traps in that script, both of which present as "the fix
+  doesn't work".** `/api/products` waits out its timeout here (~7s), which is
+  *longer than the page's own `fetchWithTimeout`* — so the fetch aborts, the
+  `.catch(() => {})` swallows it, `setCatalog` is never called and the prune
+  correctly does nothing. Stub the route and serve it instantly. And the bundled
+  fallback catalogue still carries all 25 products **including the retired
+  eight**, so a real retired id is not a reproduction; the stub decides what is
+  live.
+
 ## Review photo uploads (PUBLIC endpoint — read this before changing it)
 - Customers can attach up to **3 photos** to a review. `/api/reviews/upload`,
   bucket `review-images`, added 2026-08-15. Migration
