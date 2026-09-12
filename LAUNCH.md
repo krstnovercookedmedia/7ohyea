@@ -89,25 +89,56 @@ one row and sailed straight past it.
 (owner's request, 2026-09-03). Achievable, and the mechanics are below, but it
 is gated on infrastructure that is not in place yet — see the prerequisites.
 
-#### Path B prerequisites — 🔴 none of this can happen on cutover day
+#### Path B prerequisites
 
-1. **Supabase custom SMTP must be configured** (§2 "If real resets are needed
-   later"). Every invite, magic link and password reset is sent by **Supabase**,
-   not by our Resend code, so verifying the Resend domain does **not** unblock
-   this. Supabase's built-in sender is documented as testing-only and
+1. ✅ **Supabase custom SMTP is configured** (done 2026-09-12; the owner set it
+   and confirmed a real password reset arrived and worked). Every invite, magic
+   link and password reset is sent by **Supabase**, not by our Resend code, so
+   verifying the Resend domain did not unblock this and this step was the thing
+   that did. Supabase's built-in sender is documented as testing-only and
    rate-limited to a handful of emails per hour: a bulk invite through it
    **silently drops most of the batch**, and nothing reports which.
-2. **The redirect allowlist** must include the site URL (Supabase → Auth → URL
-   Configuration), or the link in every invite lands on an error.
-3. Send to yourself, then a handful, then the list — the same rule as §4.
+2. **The redirect allowlist** must include `https://7ohyea.ca/account/reset-password`
+   (Supabase → Auth → URL Configuration), or the link in every invite lands on
+   an error. **Unverified — check before the run.**
+3. 🔴 **The AUTH EMAIL RATE LIMIT must be raised**, Supabase → Authentication →
+   **Rate Limits** → "Rate limit for sending emails". It is low by default —
+   tens per hour — **even on Pro with custom SMTP**, and over it Supabase
+   refuses rather than queues. At the default, a 345-person run mostly fails,
+   and the only place that shows is the sender's own error count.
+4. Send to yourself, then a handful, then the list — the same rule as §4.
 
-#### Path B mechanics
+#### Path B mechanics — `scripts/send-wix-invites.mjs` (built 2026-09-12)
 
-Use the Auth admin API (`admin.inviteUserByEmail`, or
-`admin.generateLink({ type: 'invite' })` if the mail is to go out through Resend
-with our own template instead of Supabase's). It creates the user and sends a
-link on which they set a password. Batch it with a delay; treat the rate limit
-as real.
+    node scripts/send-wix-invites.mjs invites.json                      # DRY RUN
+    node scripts/send-wix-invites.mjs invites.json --only me@x --send   # yourself
+    node scripts/send-wix-invites.mjs invites.json --limit 5 --send     # a handful
+    node scripts/send-wix-invites.mjs invites.json --send               # the list
+
+It takes what `import-wix-customers.mjs --invites out.json` writes and calls
+`admin.inviteUserByEmail`, which creates the user and sends a link on which they
+set a password. **Supabase renders the Invite template** from Authentication →
+Emails, i.e. the branded `supabase/email-templates/invite.html` — which is why
+this uses `inviteUserByEmail` rather than `generateLink` plus our own Resend
+send: the template work is already done and one path is better than two.
+
+- 🔴 **Dry run is the DEFAULT; `--send` is required.** This reaches every past
+  customer at once and cannot be recalled.
+- 🔴 **Every send is recorded in `<list>.sent.json` before the next one starts.**
+  Creating an Auth user is not cleanly reversible, so a crash halfway through
+  must not let a second run re-invite the first half. Re-running resumes.
+- 🔴 **A FAILED send is deliberately not recorded**, so re-running the same
+  command retries exactly those. The usual cause is the rate limit above, which
+  is temporary — writing it off would drop a real customer from the migration
+  with nothing left to say so.
+- **"Already registered" is its own outcome, not a failure.** It is the expected
+  result for anyone who registered on the new store between the export and the
+  run, and counting it as an error would bury the real ones.
+- `--redirect` defaults to `/account/reset-password`, which reads the session out
+  of the URL hash and calls `updateUser` — so it serves an invite link exactly as
+  it serves a reset.
+- ⚠️ The service-role key is a full-access credential. Pass it on the command
+  line for one run; never in a file in this repo, never pasted into a chat.
 
 #### What Path B costs, stated honestly
 
