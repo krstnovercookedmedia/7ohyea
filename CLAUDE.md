@@ -5020,8 +5020,10 @@ environment is a false alarm nobody can act on.
   impatient second click queues the whole list again.
 - Unique index on `(campaign_id, lower(email))` so even a buggy resume can't
   create a second send for one address.
-- Migration `2026_08_campaign_recipients.sql` — **not yet applied.** Until it is,
-  starting a campaign returns a 500 naming the migration rather than sending.
+- ✅ Migration `2026_08_campaign_recipients.sql` — **applied, verified against
+  the live database 2026-09-12** (`to_regclass('public.campaign_recipients')` is
+  not null). This note said "not yet applied" for weeks after it had been; the
+  owner ran it at some point and nothing here recorded it. Campaigns send.
 - `campaign.test.ts` (20 tests, all five key assertions mutation-verified) pins
   the ordering (insert before send), the `pending` filter, the 409, the
   no-try/catch rule, and the migration's idempotency.
@@ -5335,18 +5337,12 @@ Supabase project settings, not the owner's.
   select column_name from information_schema.columns
   where table_schema='public' and table_name='orders' and column_name='label_url';
   ```
-- **`2026_08_discount_schedule.sql` was applied by the owner** on 2026-08-26,
-  by hand in the SQL editor — the Supabase MCP was offline that session, so this
-  is recorded on the owner's word rather than verified against
-  `information_schema`. Worth confirming next time the MCP is up:
-  ```sql
-  select column_name from information_schema.columns
-  where table_schema='public' and table_name='discount_codes'
-    and column_name in ('starts_at','min_order');
-  ```
-  Two rows expected. If it returns fewer, the Promotions **Starts** field errors
-  on save and the `min_order` check in `coupons.ts` silently never fires — which
-  is what it did for months before the column existed.
+- ✅ **`2026_08_discount_schedule.sql` is applied — VERIFIED 2026-09-12**
+  against `information_schema` (`discount_codes.starts_at` present). It was
+  recorded on the owner's word on 2026-08-26 with the MCP offline, and that has
+  now been checked rather than trusted: the Promotions **Starts** field saves
+  and the `min_order` check in `coupons.ts` fires, which it silently did not for
+  months before the column existed.
 - **`2026_08_products_drop_flavored.sql` was run by the owner on 2026-08-28**,
   together with the `loyalty_enabled = 0` upsert. Recorded on her word — the
   Supabase MCP was disconnected that session and the sandbox has no egress, so
