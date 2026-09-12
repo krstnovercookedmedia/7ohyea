@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
-  campaignHtml, campaignPerSlice, testRecipient, testSubject,
+  campaignHtml, campaignPerSlice, testRecipient, testSubject, pickTestRecipients,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
 } from './campaign';
 
@@ -239,6 +239,59 @@ describe('test send', () => {
     // recipient in the first place.
     const destructure = routeCode.slice(routeCode.indexOf('await req.json()') - 200, routeCode.indexOf('await req.json()'));
     expect(destructure).not.toMatch(/\bto\b|\bemail\b|recipient/);
+  });
+
+  it('🔴 the picker selects a POSITION, never supplies an address', () => {
+    // The panel can now aim the test at one of several configured admins. That
+    // is safe only because what crosses the wire is an index into a list the
+    // SERVER resolved — the set of reachable addresses is fixed by ADMIN_EMAIL
+    // and the session, and no request can widen it.
+    //
+    // The moment this becomes an address from the body it is a spam relay: a
+    // campaign body is arbitrary HTML sent from the store's own DKIM-signed
+    // domain. Note /api/admin/email-templates DOES take a `to` from the body —
+    // it sends a fixed template, not arbitrary HTML — so it is not the
+    // precedent to copy here.
+    const branch = testBranch();
+    expect(branch).toContain('pickTestRecipients(');
+    expect(branch).toContain('testIndex');
+    // …and the index must never be used AS an address.
+    expect(branch).not.toMatch(/sendEmail\(\s*testIndex/);
+
+    // 🔴 The body value is handed over UNTOUCHED. Mutation testing earned this:
+    // pickTestRecipients rejecting a string means nothing if the route coerces
+    // one to a number on the way in — `typeof testIndex === 'string' ? 0 :
+    // testIndex` passed every other assertion here while quietly restoring the
+    // behaviour the pure function refuses. Validation belongs in one place, and
+    // a caller that "helps" is a caller that bypasses it.
+    expect(branch).toMatch(/pickTestRecipients\([\s\S]{0,200}?\n\s*testIndex,\n/);
+    for (const coercion of [/Number\(testIndex/, /String\(testIndex/, /typeof testIndex/, /testIndex\s*[?|]/, /\+testIndex/]) {
+      expect(branch, `testIndex is coerced before validation: ${coercion}`).not.toMatch(coercion);
+    }
+  });
+
+  it('pickTestRecipients can only ever narrow the list', () => {
+    const list = ['a@example.com', 'b@example.com', 'c@example.com'];
+    expect(pickTestRecipients(list, 0)).toEqual(['a@example.com']);
+    expect(pickTestRecipients(list, 2)).toEqual(['c@example.com']);
+    // 🔴 Anything that is not a valid position falls back to the FULL list, not
+    // to an empty one. "Everyone configured" is merely noisy; `[]` would report
+    // a test as sent that reached nobody — the one failure this whole feature
+    // exists to make impossible.
+    expect(pickTestRecipients(list, undefined)).toEqual(list);
+    expect(pickTestRecipients(list, null)).toEqual(list);
+    expect(pickTestRecipients(list, -1)).toEqual(list);
+    expect(pickTestRecipients(list, 3)).toEqual(list);
+    expect(pickTestRecipients(list, 1.5)).toEqual(list);
+    expect(pickTestRecipients(list, NaN)).toEqual(list);
+    // A string index is the shape a hand-rolled request would carry, and must
+    // not be coerced — accepting '0' opens the door to accepting other strings.
+    expect(pickTestRecipients(list, '0')).toEqual(list);
+    // It cannot invent a recipient out of nothing.
+    expect(pickTestRecipients([], 0)).toEqual([]);
+    for (const bad of ['x@evil.example', { to: 'x@evil.example' }, ['x@evil.example']]) {
+      expect(pickTestRecipients(list, bad)).toEqual(list);
+    }
   });
 
   it('creates no campaign and queues no recipients', () => {

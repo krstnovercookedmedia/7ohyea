@@ -5235,7 +5235,12 @@ function CampaignsSection() {
   // value: an older deployment's response carries none of them, and a warning
   // banner shown because a key is missing from the payload — rather than from
   // the environment — would be a false alarm nobody could act on.
-  const [ready, setReady] = useState({ email: true, address: true, testTo: '' });
+  const [ready, setReady] = useState<{ email: boolean; address: boolean; testTo: string[] }>({ email: true, address: true, testTo: [] });
+  // Which configured admin address the test goes to. `null` = all of them,
+  // which is the default and the old behaviour. This is an INDEX into
+  // ready.testTo, never an address: the request may only pick among
+  // destinations the server already resolved. See pickTestRecipients.
+  const [testPick, setTestPick] = useState<number | null>(null);
 
   const load = () => {
     aFetch('/api/admin/campaigns').then(r => r.json()).then(d => {
@@ -5244,7 +5249,7 @@ function CampaignsSection() {
       setReady({
         email: d.emailConfigured !== false,
         address: d.hasBusinessAddress !== false,
-        testTo: d.testTo || '',
+        testTo: Array.isArray(d.testTo) ? d.testTo : (d.testTo ? [d.testTo] : []),
       });
     });
   };
@@ -5258,7 +5263,9 @@ function CampaignsSection() {
     setTesting(true); setTestResult('');
     const res = await aFetch('/api/admin/campaigns', {
       method: 'POST',
-      body: JSON.stringify({ test: true, subject, body, discountCode: code.trim() || undefined }),
+      body: JSON.stringify({ test: true, subject, body, discountCode: code.trim() || undefined,
+        // A position, not an address — the server can only narrow its own list.
+        ...(testPick === null ? {} : { testIndex: testPick }) }),
     });
     // aFetch does not throw on 4xx/5xx, so the body decides — reporting a
     // refusal as success here would be worse than anywhere else in the panel,
@@ -5361,9 +5368,32 @@ function CampaignsSection() {
               is one irreversible action here and it must stay the obvious one. */}
           <button className="btn btn-primary" onClick={send} disabled={sending || testing}>{sending ? 'Sending…' : `Send to ${subs} subscriber${subs === 1 ? '' : 's'}`}</button>
           <button className="btn btn-sm" onClick={sendTest} disabled={sending || testing}
-            title={ready.testTo ? `Sends one copy to ${ready.testTo}` : 'Sends one copy to your admin email address'}>
+            title={ready.testTo.length ? `Sends one copy to ${testPick === null ? ready.testTo.join(', ') : ready.testTo[testPick]}` : 'Sends one copy to your admin email address'}>
             {testing ? 'Sending test…' : 'Send test to myself'}
           </button>
+          {/* 🔴 Only rendered when there is an actual choice to make. With one
+              configured address a dropdown of one option is a control that
+              cannot do anything, and it would imply the destination is more
+              configurable than it is.
+              ⚠️ The value posted is the INDEX, never the address — the server
+              resolves its own list and this can only narrow it. A free-text
+              "send to" box here would turn the campaigns permission into a way
+              to mail arbitrary HTML from the store's signed domain to anyone,
+              which is why the /api/admin/email-templates box is not the
+              precedent to copy. */}
+          {ready.testTo.length > 1 && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--ink-3)' }}>
+              to
+              <select
+                value={testPick === null ? 'all' : String(testPick)}
+                onChange={e => setTestPick(e.target.value === 'all' ? null : Number(e.target.value))}
+                style={{ ...eInput, padding: '5px 8px', fontSize: 13, width: 'auto', maxWidth: 230 }}
+              >
+                <option value="all">everyone ({ready.testTo.length})</option>
+                {ready.testTo.map((addr, i) => <option key={addr} value={i}>{addr}</option>)}
+              </select>
+            </label>
+          )}
           {result && <span style={{ fontSize: 13.5, color: result.startsWith('Sent') ? 'var(--forest)' : 'var(--warn)', fontWeight: 600 }}>{result}</span>}
         </div>
         {/* Its own line, and its own state. Sharing `result` with the real send
@@ -5376,7 +5406,9 @@ function CampaignsSection() {
         )}
         <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 10, marginBottom: 0, lineHeight: 1.5 }}>
           A campaign cannot be recalled once it starts. The test goes only to
-          {ready.testTo ? <> <strong>{ready.testTo}</strong></> : ' your own admin address'}, creates no
+          {ready.testTo.length
+            ? <> <strong>{testPick === null ? ready.testTo.join(', ') : ready.testTo[testPick]}</strong></>
+            : ' your own admin address'}, creates no
           campaign, and can be repeated as often as you like.
         </p>
       </div>

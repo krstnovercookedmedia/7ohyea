@@ -5,7 +5,7 @@ import { reportError } from '@/lib/report';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import {
-  campaignHtml, testRecipient, testSubject,
+  campaignHtml, testRecipient, testSubject, pickTestRecipients,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
 } from '@/lib/campaign';
 
@@ -48,6 +48,9 @@ export async function GET(req: NextRequest) {
     subscriberCount,
     emailConfigured: !!process.env.RESEND_API_KEY && !!process.env.RESEND_FROM_EMAIL,
     hasBusinessAddress: !!businessAddress(),
+    // An ARRAY now: the panel renders one option per address so the owner can
+    // send the test to just one of them. Order is load-bearing — the index the
+    // panel posts back is a position in exactly this list.
     testTo: testRecipient(getSession(req.headers.get('x-admin-key'))?.email, process.env.ADMIN_EMAIL),
   });
 }
@@ -64,7 +67,7 @@ interface Progress {
 
 export async function POST(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { subject, body, discountCode, campaignId, test } = await req.json().catch(() => ({}));
+  const { subject, body, discountCode, campaignId, test, testIndex } = await req.json().catch(() => ({}));
 
   const sb = createServiceClient();
 
@@ -86,7 +89,13 @@ export async function POST(req: NextRequest) {
     // the request. See testRecipient() — a body-supplied address would turn the
     // campaigns permission into a way to send arbitrary HTML from the store's
     // own signed domain to anybody.
-    const to = testRecipient(getSession(req.headers.get('x-admin-key'))?.email, process.env.ADMIN_EMAIL);
+    // 🔴 `testIndex` is a POSITION in the server-resolved list, never an
+    // address. See pickTestRecipients: the body can choose among destinations
+    // the environment already configured, and can never introduce a new one.
+    const to = pickTestRecipients(
+      testRecipient(getSession(req.headers.get('x-admin-key'))?.email, process.env.ADMIN_EMAIL),
+      testIndex,
+    );
     if (!to.length) {
       return NextResponse.json({
         error: 'No address to send a test to. Set ADMIN_EMAIL in the hosting environment and redeploy, '

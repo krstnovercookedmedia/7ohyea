@@ -80,6 +80,36 @@ export function testRecipient(sessionEmail: string | null | undefined, adminEmai
 }
 
 /**
+ * Narrow a test send to one of the already-resolved recipients.
+ *
+ * 🔴 The caller passes a POSITION, never an address. That distinction is the
+ * whole security model of this feature and it is easy to erode by accident:
+ *
+ *   - "the body supplies the destination" is a spam relay. A campaign body is
+ *     arbitrary HTML sent from the store's own DKIM-signed domain, so anyone
+ *     holding the `campaigns` permission could mail anything to anybody, and
+ *     the reputational damage lands on the domain every customer email depends
+ *     on.
+ *   - "the body selects among destinations the SERVER already knows" is safe.
+ *     The set of reachable addresses is fixed by ADMIN_EMAIL and the signed-in
+ *     session; the request can only choose within it. No input can widen it.
+ *
+ * So this takes `list` (resolved server-side) and an untrusted `index`, and can
+ * only ever return a subset of `list`.
+ *
+ * Anything that is not a valid position — absent, out of range, a string, a
+ * float, NaN — falls back to the FULL list. That direction matters: falling
+ * back to "everyone configured" is the existing behaviour and is merely noisy,
+ * whereas falling back to `[]` would report a test as sent that reached nobody.
+ */
+export function pickTestRecipients(list: string[], index: unknown): string[] {
+  if (!Array.isArray(list) || !list.length) return [];
+  if (typeof index !== 'number' || !Number.isInteger(index)) return list;
+  if (index < 0 || index >= list.length) return list;
+  return [list[index]];
+}
+
+/**
  * Subject line for a test send.
  *
  * Prefixed so a test sitting in the inbox beside the real thing cannot be
