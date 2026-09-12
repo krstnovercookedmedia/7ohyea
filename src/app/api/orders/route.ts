@@ -4,7 +4,7 @@ import { reserveStock, releaseStock } from '@/lib/stock';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, orderItemsHtml, emailWrapper, adminEmail, escapeHtml } from '@/lib/email';
+import { sendEmail, orderItemsHtml, emailWrapper, adminEmails, escapeHtml } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
 import { requirePerm } from '@/lib/admin-auth';
 import { normalizeEmail } from '@/lib/coupons';
@@ -270,8 +270,8 @@ export async function POST(req: NextRequest) {
       `));
     }
 
-    const adminTo = adminEmail();
-    if (adminTo) await sendEmail(
+    const adminTo = adminEmails();
+    if (adminTo.length) await sendEmail(
       adminTo,
       `New ${methodLabel} order: ${orderNumber} · $${total.toFixed(2)} CAD`,
       emailWrapper(`

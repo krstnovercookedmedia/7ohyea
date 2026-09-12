@@ -65,11 +65,18 @@ export function campaignPerSlice(): number {
  * Returns null when neither is usable, so the caller can say so instead of
  * sending to an address that cannot receive.
  */
-export function testRecipient(sessionEmail: string | null | undefined, adminEmail: string | null | undefined): string | null {
+export function testRecipient(sessionEmail: string | null | undefined, adminEmail: string | null | undefined): string[] {
   const session = String(sessionEmail || '').trim();
-  if (session.includes('@')) return session;
-  const admin = String(adminEmail || '').trim();
-  return admin.includes('@') ? admin : null;
+  // A signed-in staff member gets the test at their own address, alone: they
+  // wrote the campaign, and it is their preview.
+  if (session.includes('@')) return [session];
+  // The owner and developer sessions carry 'owner' / 'developer' rather than an
+  // address — there is no admin_users row behind either — so both fall through
+  // to ADMIN_EMAIL. That now holds every admin, and the test goes to all of
+  // them: this is the send that proves email works at all, so the people who
+  // would have to fix it are the people who should see it land.
+  return String(adminEmail || '')
+    .split(/[,;]/).map(s => s.trim()).filter(s => s.includes('@'));
 }
 
 /**

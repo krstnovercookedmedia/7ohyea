@@ -1,5 +1,5 @@
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, emailWrapper, adminEmail } from '@/lib/email';
+import { sendEmail, emailWrapper, adminEmails } from '@/lib/email';
 
 // Emails the team the new newsletter signups for the period, with a CSV to
 // import. Shared by the daily cron and the admin "Send digest now" button.
@@ -11,7 +11,7 @@ export async function sendSubscriberDigest(period: 'week' | 'month'): Promise<{ 
   // to orders@…, which nobody reads. adminEmail() returns null and reports the
   // misconfiguration instead, which is the rule everywhere else and was worth
   // having here most of all.
-  const to = adminEmail();
+  const to = adminEmails();
   const now = new Date();
   const cutoff = new Date(now);
   if (period === 'week') cutoff.setUTCDate(cutoff.getUTCDate() - 7);
@@ -29,7 +29,10 @@ export async function sendSubscriberDigest(period: 'week' | 'month'): Promise<{ 
     : '<p style="color:#6b7280">No new signups this period.</p>';
   const csv = 'email,subscribed_at\n' + rows.map(r => `${r.email},${r.subscribed_at}`).join('\n');
 
-  if (to) {
+  // `.length`, not truthiness — adminEmails() returns an array and `[]` is
+  // truthy, so a bare `if (to)` would hand Resend an empty recipient list and
+  // report a send that never happened.
+  if (to.length) {
     await sendEmail(
       to,
       `New newsletter signups: ${label} (${rows.length})`,

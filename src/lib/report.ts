@@ -71,11 +71,20 @@ export async function reportError(scope: string, err: unknown, opts: ReportOptio
     const row = Array.isArray(data) ? data[0] : data;
     if (!row?.should_notify || opts.alert === false) return;
 
-    const to = process.env.ADMIN_EMAIL;
-    if (!to) return;
+    const { sendEmail, emailWrapper, escapeHtml, splitAddresses } = await import('./email');
+    // Every configured admin, not the first one. Error alerts and the carrier
+    // "returned / delivery problem" alert both arrive here, and those are
+    // exactly the two the owner and the agency both asked to see — a returned
+    // parcel needs a refund or a re-ship from the store, while a failing scope
+    // usually needs the developer. Sending to one of them means the other
+    // silently never hears about it.
+    // Read from the env directly rather than through adminEmails(): that helper
+    // reports its own absence, and reporting from inside the reporter is the
+    // loop this file's lazy import exists to avoid.
+    const to = splitAddresses(process.env.ADMIN_EMAIL);
+    if (!to.length) return;
 
     const occurrences = Number(row.occurrences) || 1;
-    const { sendEmail, emailWrapper, escapeHtml } = await import('./email');
     // Note the deliberate asymmetry: this send is NOT itself reported. Reporting
     // a failed alert email would either loop or bury the original error.
     await sendEmail(

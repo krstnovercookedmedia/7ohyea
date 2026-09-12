@@ -183,8 +183,9 @@ describe('test send', () => {
     return routeCode.slice(from, to);
   };
 
-  it('prefers the signed-in staff address', () => {
-    expect(testRecipient('kyle@example.com', 'owner@example.com')).toBe('kyle@example.com');
+  it('prefers the signed-in staff address, alone', () => {
+    // Their own preview of a campaign they wrote — not a copy to every admin.
+    expect(testRecipient('kyle@example.com', 'owner@example.com')).toEqual(['kyle@example.com']);
   });
 
   it('falls back to ADMIN_EMAIL for the owner and developer sessions', () => {
@@ -192,17 +193,34 @@ describe('test send', () => {
     // behind either — so neither is an address. The owner is exactly who will
     // use this button, so getting this wrong makes the feature useless for its
     // main user while looking implemented.
-    expect(testRecipient('owner', 'shop@example.com')).toBe('shop@example.com');
-    expect(testRecipient('developer', 'shop@example.com')).toBe('shop@example.com');
+    expect(testRecipient('owner', 'shop@example.com')).toEqual(['shop@example.com']);
+    expect(testRecipient('developer', 'shop@example.com')).toEqual(['shop@example.com']);
   });
 
-  it('returns null rather than an unusable address', () => {
+  it('🔴 sends to EVERY admin when ADMIN_EMAIL holds a list', () => {
+    // The owner and the agency both asked to receive the store's admin mail, so
+    // ADMIN_EMAIL takes a comma-separated list. This send is the one that proves
+    // email works at all, so everyone who would have to fix it should see it
+    // land — and a test that reached only the first address would look identical
+    // to a working setup from that person's inbox.
+    expect(testRecipient('owner', 'shop@example.com, dev@example.com'))
+      .toEqual(['shop@example.com', 'dev@example.com']);
+    // Semicolons and stray whitespace are what people actually type.
+    expect(testRecipient('owner', ' shop@example.com ; dev@example.com '))
+      .toEqual(['shop@example.com', 'dev@example.com']);
+    // ⚠️ A trailing comma must not become an empty recipient: Resend rejects the
+    // whole send on one blank address, so a single stray character would stop
+    // ALL admin mail rather than just the extra entry.
+    expect(testRecipient('owner', 'shop@example.com,')).toEqual(['shop@example.com']);
+  });
+
+  it('returns nothing rather than an unusable address', () => {
     // Sending to 'owner' would be reported by the provider as a failure that
     // reads exactly like "email is broken", sending the owner off to debug DNS.
-    expect(testRecipient('owner', '')).toBeNull();
-    expect(testRecipient('owner', undefined)).toBeNull();
-    expect(testRecipient(null, null)).toBeNull();
-    expect(testRecipient('  ', ' not-an-address ')).toBeNull();
+    expect(testRecipient('owner', '')).toEqual([]);
+    expect(testRecipient('owner', undefined)).toEqual([]);
+    expect(testRecipient(null, null)).toEqual([]);
+    expect(testRecipient('  ', ' not-an-address ')).toEqual([]);
   });
 
   it('marks the subject so a test cannot be mistaken for the real send', () => {

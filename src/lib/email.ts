@@ -5,15 +5,25 @@ import { reportError } from './report';
 // or the customer silently never gets the mail. Callers that treat email as
 // best-effort can keep ignoring the result.
 export async function sendEmail(
-  to: string,
+  to: string | string[],
   subject: string,
   html: string,
   attachments?: { filename: string; content: string }[],
 ): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
-  const replyTo = process.env.RESEND_REPLY_TO || process.env.ADMIN_EMAIL || '';
+  // ⚠️ `RESEND_REPLY_TO || ADMIN_EMAIL` — and ADMIN_EMAIL may now be a LIST, so
+  // it has to be reduced to one address here. A comma-separated string in a
+  // Reply-To header is legal but renders badly in most clients, and replying to
+  // a customer's order confirmation should reach one inbox, not fan out to the
+  // whole admin team. First entry wins.
+  const replyTo = (process.env.RESEND_REPLY_TO || '').trim() || splitAddresses(process.env.ADMIN_EMAIL)[0] || '';
+  const recipients = Array.isArray(to) ? to.filter(Boolean) : splitAddresses(to);
   if (!apiKey) {
-    console.error(`[email] RESEND_API_KEY is not set — skipped sending "${subject}" to ${to}`);
+    console.error(`[email] RESEND_API_KEY is not set — skipped sending "${subject}" to ${recipients.join(', ')}`);
+    return false;
+  }
+  if (!recipients.length) {
+    console.error(`[email] no recipient for "${subject}"`);
     return false;
   }
   try {
@@ -25,7 +35,13 @@ export async function sendEmail(
       },
       body: JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
-        to,
+        // 🔴 An ARRAY, always — never a comma-separated string. Resend's API
+        // takes `to` as a string or an array, and it does NOT split a string on
+        // commas: two addresses joined by a comma are read as one malformed
+        // recipient and the whole send is rejected. That failure is invisible
+        // from the store's side, because sendEmail returns false rather than
+        // throwing and every caller treats email as best-effort.
+        to: recipients,
         subject,
         html,
         // Replies go to a real inbox someone reads, not to the sending domain.
@@ -52,16 +68,49 @@ export async function sendEmail(
   }
 }
 
+/**
+ * Split a configured address value into real addresses.
+ *
+ * `ADMIN_EMAIL` accepts a comma- (or semicolon-) separated list, because the
+ * owner and the agency both want the store's admin mail — order alerts, form
+ * inquiries, carrier problems, error alerts. One variable holding several
+ * addresses is the shape somebody will actually maintain; a second variable per
+ * notification class is a routing table nobody updates.
+ *
+ * Blank entries are dropped rather than passed through: a trailing comma is the
+ * obvious typo here, and an empty string in the array would make Resend reject
+ * the entire send — so one stray character would silently stop ALL admin mail.
+ */
+export function splitAddresses(v: string | null | undefined): string[] {
+  return String(v ?? '')
+    .split(/[,;]/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Every admin-facing recipient. Empty when unset — callers must handle that.
+ */
+export function adminEmails(): string[] {
+  const list = splitAddresses(process.env.ADMIN_EMAIL);
+  if (!list.length) {
+    void reportError('config.adminEmail', 'ADMIN_EMAIL is not set — admin notification not sent', { alert: false });
+  }
+  return list;
+}
+
 // Where admin-facing notifications go. Deliberately has no fallback address:
 // two call sites used to default to a personal Gmail, which meant an environment
 // with ADMIN_EMAIL unset would quietly mail the original developer instead of the
 // store owner — invisible, and it follows the codebase to any future owner.
 // Returning null and reporting makes that misconfiguration loud instead.
+// ⚠️ Returns the FIRST address only, and exists for the one caller that needs a
+// single identity rather than an audience: the admin password reset, where the
+// link must go to whoever asked for it. Everything that notifies should use
+// `adminEmails()` instead — a notification sent to one of two configured admins
+// is a notification the other one silently never sees.
 export function adminEmail(): string | null {
-  const to = (process.env.ADMIN_EMAIL || '').trim();
-  if (to) return to;
-  void reportError('config.adminEmail', 'ADMIN_EMAIL is not set — admin notification not sent', { alert: false });
-  return null;
+  return adminEmails()[0] ?? null;
 }
 
 // Escape user-supplied text before it goes into an HTML email — without

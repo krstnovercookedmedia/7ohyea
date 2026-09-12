@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createResetToken, clientIp, checkRateLimit } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase';
+import { splitAddresses } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
@@ -10,15 +11,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true }); // silent to avoid enumeration
   }
   const { email } = await req.json().catch(() => ({}));
-  const adminEmail = process.env.ADMIN_EMAIL;
+  // ⚠️ ADMIN_EMAIL may hold SEVERAL addresses. Any of them may request a reset —
+  // the owner and the agency both need a way back into /admin without going
+  // through each other.
+  const admins = splitAddresses(process.env.ADMIN_EMAIL);
 
-  if (!adminEmail) return NextResponse.json({ error: 'ADMIN_EMAIL not configured' }, { status: 500 });
-  if (!email || email.toLowerCase() !== adminEmail.toLowerCase()) {
+  if (!admins.length) return NextResponse.json({ error: 'ADMIN_EMAIL not configured' }, { status: 500 });
+  // 🔴 The link goes to the address that ASKED, not to every admin. Mailing a
+  // working sign-in link to people who did not request it is both noise and a
+  // small escalation: a reset requested from one inbox should not hand admin
+  // access to another. `match` is the configured spelling rather than whatever
+  // casing was typed, so the token is signed against the canonical value.
+  const match = admins.find(a => a.toLowerCase() === String(email || '').trim().toLowerCase());
+  if (!match) {
     // Always return ok to avoid email enumeration
     return NextResponse.json({ ok: true });
   }
+  const adminEmail = match;
 
-  const token = createResetToken(email);
+  const token = createResetToken(adminEmail);
   const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca';
   const link = `${base}/admin/reset?token=${encodeURIComponent(token)}`;
 

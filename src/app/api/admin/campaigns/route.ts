@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     // campaigns permission into a way to send arbitrary HTML from the store's
     // own signed domain to anybody.
     const to = testRecipient(getSession(req.headers.get('x-admin-key'))?.email, process.env.ADMIN_EMAIL);
-    if (!to) {
+    if (!to.length) {
       return NextResponse.json({
         error: 'No address to send a test to. Set ADMIN_EMAIL in the hosting environment and redeploy, '
           + 'or sign in with a staff account that has an email address.',
@@ -100,7 +100,13 @@ export async function POST(req: NextRequest) {
     // preview. Everything else renders exactly as a subscriber will receive it,
     // including the CASL footer, so a missing BUSINESS_ADDRESS is VISIBLE here
     // instead of blocking the send the way it does for a real campaign.
-    const unsub = `${absoluteUrl('/api/unsubscribe')}?e=${encodeURIComponent(to)}&t=${signUnsubscribeToken(to)}`;
+    // ⚠️ With several admins configured the test goes to all of them, but an
+    // unsubscribe link can only be signed for ONE address — so it is signed for
+    // the first, and clicking it unsubscribes that one rather than whoever
+    // clicked. That asymmetry is acceptable in a preview and is the reason not
+    // to click it casually; the alternative, a placeholder link, would hide
+    // exactly the breakage this send exists to surface.
+    const unsub = `${absoluteUrl('/api/unsubscribe')}?e=${encodeURIComponent(to[0])}&t=${signUnsubscribeToken(to[0])}`;
     const html = emailWrapper(campaignHtml(String(body), discountCode, unsub));
     const ok = await sendEmail(to, testSubject(String(subject)), html);
 
@@ -110,11 +116,11 @@ export async function POST(req: NextRequest) {
     // works and then send the real thing into the same void.
     if (!ok) {
       return NextResponse.json({
-        error: `Could not send the test to ${to}. Email is not going out at all — check that the sending `
+        error: `Could not send the test to ${to.join(', ')}. Email is not going out at all — check that the sending `
           + 'domain is verified in Resend. A real campaign would fail the same way.',
       }, { status: 502 });
     }
-    return NextResponse.json({ ok: true, test: true, to });
+    return NextResponse.json({ ok: true, test: true, to: to.join(', ') });
   }
 
   // ── Resuming an existing campaign ────────────────────────────────────────
