@@ -1518,9 +1518,38 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
       throw new Error(`ClickShip could not complete the booking: ${msg}`);
     }
     const sh = (pd.shipment || {}) as Record<string, unknown>;
-    const labels = Array.isArray(sh.labels) ? sh.labels as { format?: string; url?: string }[] : [];
+    const labels = Array.isArray(sh.labels) ? sh.labels as { format?: string; url?: string; size?: string }[] : [];
     // Prefer the PDF: it prints from any browser. ZPL needs a label printer.
     const label = labels.find(l => l.format === 'pdf') || labels[0];
+
+    // 🔴 RECORDED, not guessed. The Shippo path asks for `PDF_4x6` because the
+    // owner's first real order printed at the wrong scale on a 4x6 thermal
+    // printer (2026-09-12); Purolator came through ClickShip and has the same
+    // problem, and we do NOT know how to ask Freightcom for a size — the field
+    // is not in the notes taken from the spec, and inventing one produces a 400
+    // naming a different field, one deploy per attempt. That is the trap
+    // `customs_invoice` already cost a day on.
+    //
+    // So this writes down what the account actually OFFERS, on the next real
+    // booking: every label's format, its size if the response carries one, and
+    // the full key set of the first entry. If a size field exists under some
+    // other name, the key list is where it will show up — and if the response
+    // only ever offers one size, the answer is a ClickShip/Freightcom ACCOUNT
+    // SETTING rather than a request field, which is equally worth knowing and
+    // equally invisible from here.
+    //
+    // `alert: false` and a scope of its own: nothing is broken, and a row per
+    // label purchase that emailed the owner would be noise. It is deduped by
+    // fingerprint like everything else, so a stable response is one row.
+    void reportError('shipping.clickship.labelshape', 'label formats offered', {
+      alert: false,
+      detail: {
+        order: uniqueId,
+        offered: labels.map(l => ({ format: l.format, size: l.size })),
+        firstKeys: Object.keys(labels[0] || {}),
+        chosen: label?.format,
+      },
+    });
     const numbers = Array.isArray(sh.tracking_numbers) ? sh.tracking_numbers as string[] : [];
     const tracking = String(sh.primary_tracking_number || numbers[0] || '');
 

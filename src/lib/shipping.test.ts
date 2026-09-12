@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
@@ -917,6 +918,28 @@ describe('test-token guards', () => {
     await buyLabel('shippo', 'rate_123', 'Canada Post');
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
     expect(body.label_file_type).toBe('PDF_4x6');
+  });
+
+  it('⚠️ ClickShip requests NO label size, and records what it was offered', () => {
+    // The same complaint applies to the Purolator label (owner, 2026-09-12),
+    // and it cannot be fixed the same way: Freightcom's field for a label size
+    // is not in the notes taken from its spec, and guessing a name produces a
+    // 400 naming a different field — one deploy per attempt, which is what
+    // `customs_invoice` cost a day on.
+    //
+    // So this pins the honest state rather than a fix. The booking body must
+    // NOT carry an invented size field, and the poll must write down what the
+    // account actually offers, so the next real Purolator booking answers the
+    // question from `error_log` instead of from another guess.
+    const src = readFileSync(join(process.cwd(), 'src/lib/shipping.ts'), 'utf8');
+    const buy = src.slice(src.indexOf('async function clickshipBuy'));
+    // No fabricated size field on the way out.
+    expect(buy).not.toMatch(/label_(size|format|file_type|type)\s*:/);
+    // And the offered shapes recorded on the way back.
+    expect(buy).toMatch(/shipping\.clickship\.labelshape/);
+    expect(buy).toMatch(/firstKeys: Object\.keys\(labels\[0\] \|\| \{\}\)/);
+    // Not an alert: nothing is broken, and a mail per label purchase is noise.
+    expect(buy).toMatch(/labelshape'[\s\S]{0,200}?alert: false/);
   });
 
   it('discards simulated rates rather than charging them', async () => {

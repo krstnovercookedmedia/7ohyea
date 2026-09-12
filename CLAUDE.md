@@ -952,12 +952,27 @@ what the programme owed. Both halves now live in one tab.
   `shipping.test.ts` that reads the request body, mutation-checked against both
   `PDF` and `PDF_A4`. One string, worth a test precisely because it is the kind
   of value a later reader tidies.
-  ⚠️ **ClickShip is NOT fixed by this and cannot be guessed.** We take whatever
-  `sh.labels` offers and prefer the one whose `format` is `pdf`; no size is
-  requested, and the Freightcom spec's field for it is not in the notes taken
-  from it. Inventing a field name produces another 400 naming a different
-  field, one deploy per attempt — the same trap as `customs_invoice`. Read the
-  spec or the account settings before changing that path.
+  🔴 **ClickShip has the SAME fault and it is still open** — the owner confirmed
+  2026-09-12 that the mis-scaled label was **Purolator**, which is ClickShip.
+  We take whatever `sh.labels` offers and prefer the one whose `format` is
+  `pdf`; no size is requested, and the Freightcom spec's field for it is not in
+  the notes taken from it. **Inventing a field name produces another 400 naming
+  a different field, one deploy per attempt** — the same trap as
+  `customs_invoice`, which cost a day.
+  ✅ **So it is instrumented rather than guessed.** `clickshipBuy()` now writes
+  `shipping.clickship.labelshape` on every booking: each offered label's
+  `format` and `size`, **the full key set of the first entry**, and which one
+  was chosen. The next real Purolator booking therefore answers the question
+  from `error_log` instead of from another guess — and if a size field exists
+  under a name nobody here has seen, the key list is where it appears.
+  🔑 **A single offered size would be the answer too**, pointing at a
+  ClickShip/Freightcom **account setting** rather than a request field. That is
+  equally worth knowing and equally invisible from the sandbox, which is why
+  the check records what is offered rather than only what was taken.
+  `alert: false` and its own scope: nothing is broken, and a mail per label
+  purchase is noise. Pinned by a test in `shipping.test.ts` (four mutations
+  verified) that also fails if anyone adds a fabricated `label_size` /
+  `label_format` to the booking body.
 
 - **Label refunds:** `refundLabel()` + `orders.label_txn`. `buyLabel()` used to
   discard Shippo's transaction id, which is the only handle `/refunds/` accepts,
@@ -2719,6 +2734,43 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
   total is four figures ($2800.00 for 200 × Spearmint). Tile text is `nowrap`, so
   a narrower track overflows instead of wrapping. Verified at 390×844 — 9 tiles,
   3 rows, nothing clipped.
+
+## Newsletter confirmation email (`src/lib/subscribeEmail.ts`)
+Built 2026-09-12, once the cutover made email work. `/api/subscribe` had two
+silent bugs in nine lines.
+- 🔴 **It sent nothing.** Validate, rate-limit, upsert, `{ok:true}` — the
+  subscriber got a tick on the form and no mail ever. Never built, not broken.
+- 🔴 **And it answered `ok` when the row had not stored.** The upsert sat in
+  `try { … } catch {}` and the `error` supabase-js *returns* was never looked at
+  — it does not throw — so both failure modes showed success and left no row and
+  no trace. The row IS the subscription, so a failed write is now a 500 plus
+  `subscribe.insert` in `error_log`. Same shape and same fix as `/api/contact`.
+- ⚠️ **The email promises NOTHING the form did not.** The panel says "Discount
+  codes, restock alerts and new drops" — codes in *future* sends, not a welcome
+  discount. Inventing one would be a promise the owner never made and a cost she
+  never agreed to, in the one message a new subscriber is guaranteed to open.
+  A welcome code is a decision plus a real `discount_codes` row, not a line of
+  copy. Pinned by a test that fails on `N% off`, "use code" or "first order".
+- **A failed send does not fail the signup** — they are subscribed, and failing
+  would tell them to retry and produce a second identical upsert. It is
+  **awaited** rather than left floating (a promise still running when the
+  response returns can be killed in a serverless function — the trap the shipped
+  email was fixed for), and `sendEmail`'s **return** is checked, because it
+  returns `false` rather than throwing.
+  `subscribe.welcome` is `alert: false`: `sendEmail` already records its own
+  `email.rejected`, and what this row adds is *which flow* is affected, since
+  that fingerprint is shared by every email the store sends.
+- **Wrapped in `emailWrapper()`, and that is where the CASL mailing address
+  comes from** (`BUSINESS_ADDRESS`, with the region as a fallback). Sent
+  unwrapped it would carry an opt-out and no address. The unsubscribe link is
+  the same **signed** one-click URL a campaign carries, so knowing somebody's
+  address is not enough to remove them from the list.
+- ⚠️ **No admin notification, deliberately.** At this list's size that is a mail
+  per signup for something the Subscribers tab already shows, and a notification
+  nobody reads is worse than none. The signal worth having is a failure, and
+  `error_log` now carries it.
+- Pinned by `src/lib/subscribeEmail.test.ts` (13 tests, **eight mutations
+  verified**).
 
 ## Per-pack-size out of stock (`products.sold_out_packs`)
 Owner, 2026-09-12: *"mark product/pack sizes out of stock"*. Whole-product out
@@ -5064,17 +5116,13 @@ Supabase project settings, not the owner's.
    admin reset (`api/admin/forgot-password`) → Resend directly; everything else
    → Resend via `sendEmail`.
 
-2. **Newsletter subscribe sends no email at all — it was never built, not
-   broken.** `api/subscribe` validates, rate-limits, upserts into `subscribers`
-   and returns `{ok:true}`. Nothing goes to the subscriber and nothing to the
-   admin; the only subscriber mail is the weekly digest cron and manual admin
-   campaigns. Reported as "subscribe email not working" 2026-08-12; the 3 rows
-   in `subscribers` prove signup itself works. Adding a confirmation is a small
-   feature, and it needs working email first.
-   Also worth fixing in the same pass: the upsert is wrapped in `catch {}` and
-   the route returns `ok` regardless, so a failed insert shows the visitor
-   success while leaving no row and no trace. Wants a `reportError` like every
-   other fail-open path here.
+2. ✅ **DONE 2026-09-12 — newsletter subscribe now sends a confirmation.**
+   `api/subscribe` used to validate, rate-limit, upsert and return `{ok:true}`
+   with nothing reaching the subscriber. Reported as "subscribe email not
+   working" 2026-08-12; it had never been built, and it needed working email
+   first, which the cutover provided. See "Newsletter confirmation email" below.
+   Both halves are fixed: the missing email, and the `catch {}` that let a
+   failed insert show the visitor a tick with no row and no trace.
 
 - 🔴 **EMAIL IS DOWN AGAIN AS OF 2026-09-02, and it is the launch blocker.**
   The owner removed `emberpeaks.ca` from Resend while attempting the Supabase
