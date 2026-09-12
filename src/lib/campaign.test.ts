@@ -5,6 +5,7 @@ import {
   campaignHtml, campaignPerSlice, testRecipient, testSubject, pickTestRecipients, normalizeTestEmail,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
 } from './campaign';
+import { AUDIT_CAMPAIGN_TEST, AUDIT_SCOPE_PREFIX } from './auditScope';
 
 const ROUTE = readFileSync(
   join(__dirname, '..', 'app', 'api', 'admin', 'campaigns', 'route.ts'), 'utf8');
@@ -324,7 +325,13 @@ describe('test send', () => {
     // accountable, and it is the only place that record exists.
     // Invoked, not merely mentioned — `void 0 && reportError(...)` kept the
     // string and dropped the record.
-    expect(branch).toMatch(/void reportError\('campaign\.testSend'/);
+    //
+    // The scope comes from the shared constant, not a literal: the developer
+    // panel keys its failures/audit split on the `audit.` prefix, so a spelling
+    // that drifts here would file a successful send among the failures again —
+    // silently, since nothing else compares the two files.
+    expect(branch).toMatch(/void reportError\(AUDIT_CAMPAIGN_TEST,/);
+    expect(AUDIT_CAMPAIGN_TEST.startsWith(AUDIT_SCOPE_PREFIX)).toBe(true);
   });
 
   it('🔴 only the TYPED path is limited — the picker needs no cap', () => {

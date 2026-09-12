@@ -17,6 +17,9 @@ import { aFetch } from '@/lib/adminClient';
 // hand-copied interface once and drifted within a single change.
 import type { ShippingDiagnosis, ClickshipDiagnosis, ClickshipMethodsResult } from '@/lib/shipping';
 import { FLAT_RATE_FALLBACK } from '@/lib/shippingRates';
+// Import-free by design — see the note in that file. It is what keeps a
+// deliberate audit record out of the list headed "failures".
+import { splitAuditRows } from '@/lib/auditScope';
 
 /** 2xx. Shippo answers a shipment POST with 201, so this can't test for 200. */
 function okStatus(s: number | null) { return s !== null && s >= 200 && s < 300; }
@@ -86,8 +89,13 @@ export function DevOverview({ onNavigate }: { onNavigate: (v: DevView) => void }
   }, []);
 
   const DAY = 24 * 60 * 60 * 1000;
-  const recent = rows.filter(r => loadedAt - new Date(r.last_seen).getTime() < DAY);
+  const seen = rows.filter(r => loadedAt - new Date(r.last_seen).getTime() < DAY);
+  // 🔴 Audit records are counted separately, never as failures. This card's
+  // whole value is that a zero means a quiet store; rows that are there because
+  // something WORKED would spend that, permanently.
+  const { failures: recent, audit } = splitAuditRows(seen);
   const occurrences = recent.reduce((n, r) => n + (r.count || 0), 0);
+  const auditCount = audit.reduce((n, r) => n + (r.count || 0), 0);
 
   // Grouped by the first segment of the scope — `shipping.clickship.norates`
   // counts as `shipping`. Which AREA is unhappy is the question you arrive with;
@@ -153,6 +161,15 @@ export function DevOverview({ onNavigate }: { onNavigate: (v: DevView) => void }
             </div>
           </>
         )}
+        {/* Stated, not hidden. These rows exist to be read — a typed-address
+            test send is the one action here with no other record of it — but
+            they are deliberately outside the failure count above. */}
+        {!loading && !err && audit.length > 0 && (
+          <p style={{ fontSize: 12.5, color: 'var(--ink-4)', margin: '10px 0 0' }}>
+            Plus {audit.length} audit {audit.length === 1 ? 'record' : 'records'} ({auditCount} occurrence
+            {auditCount === 1 ? '' : 's'}) — things that worked, listed separately in the error log.
+          </p>
+        )}
         <div style={{ marginTop: 14 }}>
           <button className="btn btn-sm btn-ghost" style={{ fontSize: 12.5 }} onClick={() => onNavigate('errors')}>
             Open the error log →
@@ -203,12 +220,18 @@ export function ErrorLogCard() {
     return `${Math.round(mins / 1440)}d ago`;
   };
 
+  // 🔴 The two lists are the same table with different meanings, and mixing
+  // them cost this screen its usefulness: a successful campaign test send sat
+  // under a heading reading "failures the store recovered from silently", on
+  // the one page someone opens to find out whether anything is wrong.
+  const { failures, audit } = splitAuditRows(rows);
+
   return (
     <div className="card" style={{ padding: '20px 24px', marginTop: 16 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
         <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Recent errors</h3>
-        {rows.length > 0 && (
-          <span className="mono" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{rows.length} distinct</span>
+        {failures.length > 0 && (
+          <span className="mono" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{failures.length} distinct</span>
         )}
       </div>
       <p style={{ fontSize: 12.5, color: 'var(--ink-4)', margin: '0 0 14px' }}>
@@ -223,50 +246,76 @@ export function ErrorLogCard() {
         </p>
       )}
 
-      {!loading && !err && rows.length === 0 && (
+      {!loading && !err && failures.length === 0 && (
         <p style={{ fontSize: 13, color: 'var(--forest)', margin: 0 }}>
           Nothing logged — no silent failures recorded.
         </p>
       )}
 
-      {!loading && rows.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', color: 'var(--ink-4)' }}>
-                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Scope</th>
-                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Message</th>
-                <th style={{ padding: '6px 10px 6px 0', fontWeight: 600, textAlign: 'right' }}>Count</th>
-                <th style={{ padding: '6px 0', fontWeight: 600, whiteSpace: 'nowrap' }}>Last seen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => (
-                <tr key={r.fingerprint} style={{ borderTop: '1px solid var(--line-2)' }}>
-                  <td className="mono" style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap', color: 'var(--forest)' }}>{r.scope}</td>
-                  <td style={{ padding: '8px 10px 8px 0', color: 'var(--ink-2)', maxWidth: 420 }}>
-                    {r.message}
-                    {/* The context that makes the failure diagnosable. Collapsed
-                        because most rows don't need it, but present — it used to
-                        be readable only from the SQL editor, which is a poor
-                        place to send someone mid-incident. */}
-                    {r.detail !== null && r.detail !== undefined && (
-                      <details style={{ marginTop: 5 }}>
-                        <summary style={{ fontSize: 12, color: 'var(--ink-4)', cursor: 'pointer' }}>detail</summary>
-                        <pre style={{ fontSize: 11.5, background: 'rgba(0,0,0,.04)', padding: 10, borderRadius: 6, margin: '7px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflowY: 'auto' }}>
-                          {safeJson(r.detail)}
-                        </pre>
-                      </details>
-                    )}
-                  </td>
-                  <td className="mono" style={{ padding: '8px 10px 8px 0', textAlign: 'right', fontWeight: r.count > 1 ? 700 : 400 }}>{r.count}</td>
-                  <td style={{ padding: '8px 0', color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>{ago(r.last_seen)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {!loading && failures.length > 0 && <ErrorTable rows={failures} ago={ago} />}
+
+      {/* The audit trail: rows written because something WORKED. Same table, own
+          heading, below the failures — reading it is the point of writing it,
+          and a typed-address test send has no other record anywhere. */}
+      {!loading && !err && audit.length > 0 && (
+        <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Audit trail</h3>
+            <span className="mono" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{audit.length} distinct</span>
+          </div>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-4)', margin: '0 0 14px' }}>
+            Not failures. Deliberate records of actions worth being able to account for
+            later — a campaign test sent to a typed address, for instance.
+          </p>
+          <ErrorTable rows={audit} ago={ago} />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The error-log table. One component, rendered twice — failures and the audit
+ * trail are the same columns with different meanings, and two copies of this
+ * markup would eventually show different information about the same row.
+ */
+function ErrorTable({ rows, ago }: { rows: ErrorRow[]; ago: (iso: string) => string }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead>
+          <tr style={{ textAlign: 'left', color: 'var(--ink-4)' }}>
+            <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Scope</th>
+            <th style={{ padding: '6px 10px 6px 0', fontWeight: 600 }}>Message</th>
+            <th style={{ padding: '6px 10px 6px 0', fontWeight: 600, textAlign: 'right' }}>Count</th>
+            <th style={{ padding: '6px 0', fontWeight: 600, whiteSpace: 'nowrap' }}>Last seen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(r => (
+            <tr key={r.fingerprint} style={{ borderTop: '1px solid var(--line-2)' }}>
+              <td className="mono" style={{ padding: '8px 10px 8px 0', whiteSpace: 'nowrap', color: 'var(--forest)' }}>{r.scope}</td>
+              <td style={{ padding: '8px 10px 8px 0', color: 'var(--ink-2)', maxWidth: 420 }}>
+                {r.message}
+                {/* The context that makes the failure diagnosable. Collapsed
+                    because most rows don't need it, but present — it used to
+                    be readable only from the SQL editor, which is a poor
+                    place to send someone mid-incident. */}
+                {r.detail !== null && r.detail !== undefined && (
+                  <details style={{ marginTop: 5 }}>
+                    <summary style={{ fontSize: 12, color: 'var(--ink-4)', cursor: 'pointer' }}>detail</summary>
+                    <pre style={{ fontSize: 11.5, background: 'rgba(0,0,0,.04)', padding: 10, borderRadius: 6, margin: '7px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 260, overflowY: 'auto' }}>
+                      {safeJson(r.detail)}
+                    </pre>
+                  </details>
+                )}
+              </td>
+              <td className="mono" style={{ padding: '8px 10px 8px 0', textAlign: 'right', fontWeight: r.count > 1 ? 700 : 400 }}>{r.count}</td>
+              <td style={{ padding: '8px 0', color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>{ago(r.last_seen)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

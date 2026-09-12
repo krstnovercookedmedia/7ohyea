@@ -1,4 +1,5 @@
 import { createServiceClient } from './supabase';
+import { isAuditScope } from './auditScope';
 
 // NOTE: './email' is imported lazily, inside the alert branch only. A static
 // import would create a cycle — email.ts reports its own send failures through
@@ -69,6 +70,12 @@ export async function reportError(scope: string, err: unknown, opts: ReportOptio
     if (error) throw new Error(error.message);
 
     const row = Array.isArray(data) ? data[0] : data;
+    // 🔴 An `audit.*` scope can NEVER alert, whatever the caller passed. Every
+    // audit write today sets `alert: false`, and this makes that a property of
+    // the reporter rather than a convention each call site has to remember — the
+    // failure mode being an email headed "audit.campaignTest failing" about
+    // something that worked, sent to the owner, at whatever hour it happened.
+    if (isAuditScope(scope)) return;
     if (!row?.should_notify || opts.alert === false) return;
 
     const { sendEmail, emailWrapper, escapeHtml, splitAddresses } = await import('./email');

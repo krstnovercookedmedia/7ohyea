@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm, getSession, checkRateLimit } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
+import { AUDIT_CAMPAIGN_TEST } from '@/lib/auditScope';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import {
@@ -121,10 +122,15 @@ export async function POST(req: NextRequest) {
             + 'sending to your own admin address is not limited.',
         }, { status: 429 });
       }
-      // A durable record of who mailed what, where. alert:false — this is not a
-      // failure, it is the audit trail that makes the relaxation above
-      // accountable, and it is the only place that record exists.
-      void reportError('campaign.testSend', `test send to ${typed}`, {
+      // A durable record of who mailed what, where. `error_log` is the only
+      // durable log the store has, so the audit trail lives there too — but
+      // under an `audit.*` scope, because the developer panel's error list is
+      // headed "failures the store recovered from silently" and a successful
+      // test send filed among those reads as a fault on the one screen someone
+      // opens to find out whether anything is wrong. `isAuditScope()` is what
+      // keeps the two apart; alert:false is belt and braces, since reportError
+      // refuses to alert on an audit scope regardless.
+      void reportError(AUDIT_CAMPAIGN_TEST, `test send to ${typed}`, {
         detail: { by: who, to: typed, subject: String(subject || '').slice(0, 120) }, alert: false,
       });
     }
