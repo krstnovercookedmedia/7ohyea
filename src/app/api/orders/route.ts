@@ -17,6 +17,7 @@ import { statusEffects } from '@/lib/orderStatus';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import { isCanadianPostal, formatPostal } from '@/lib/postal';
 import { sendShippedEmail } from '@/lib/shippedEmail';
+import { absoluteUrl } from '@/lib/seo';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 
@@ -244,12 +245,21 @@ export async function POST(req: NextRequest) {
       await sendEmail(body.email, confirm.subject, confirm.html);
     } else {
       // Card / crypto: an order-received email with the matching next step.
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.vercel.app';
+      // 🔴 `absoluteUrl()`, never a hand-rolled env read with its own fallback.
+      // This line used to be `process.env.NEXT_PUBLIC_SITE_URL ||
+      // 'https://7ohyea.vercel.app'`, so with the variable unset the "Pay by
+      // card" button in the order email pointed at the preview origin — which
+      // carries Vercel Authentication, so the customer clicking Pay reached a
+      // Vercel LOGIN PAGE and could not pay at all. Found on launch day, live.
+      // Every other fallback in the codebase names the real domain; this one
+      // was the outlier, and the whole point of SITE_URL being a constant in
+      // seo.ts is that no call site gets to invent its own answer.
+      const payUrl = absoluteUrl('/pay');
       const payBlock = paymentMethod === 'card'
         ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
              <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total.toFixed(2)} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
-             <a href="${siteUrl}/pay" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total.toFixed(2)} by card →</a>
+             <a href="${payUrl}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total.toFixed(2)} by card →</a>
            </div>`
         : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>
