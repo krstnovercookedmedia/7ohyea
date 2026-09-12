@@ -190,9 +190,23 @@ export function businessAddress(): string {
  * ⚠️ `NEXT_PUBLIC_SITE_URL` is the storefront domain, which during a DNS
  * cutover is still answered by the OLD host — so the logo 404s in every email
  * sent in that window even though the deployment is perfectly healthy. That is
- * what `EMAIL_LOGO_URL` is for: set it to any reachable absolute url (the
- * `.vercel.app` origin will do) until the domain moves, then remove it. It is
- * not a permanent knob, and the fallback is the right answer afterwards.
+ * what `EMAIL_LOGO_URL` is for: set it to a reachable absolute url until the
+ * domain moves, then remove it. It is not a permanent knob, and the fallback is
+ * the right answer afterwards.
+ *
+ * 🔴 **The `.vercel.app` origin CANNOT serve it.** This comment used to say it
+ * would do, and it was tried on 2026-09-12 and failed: the project has Vercel
+ * Authentication on with `all_except_custom_domains`, so every preview URL
+ * answers a login page to anything not signed into the Vercel account — and an
+ * email client fetches images through its own proxy, which is not. What makes
+ * it confusing is that the owner's own browser loads the file perfectly. Use a
+ * genuinely public host (the Supabase `product-images` bucket serves it) or
+ * wait for the cutover.
+ *
+ * ⚠️ The five **Supabase Auth** emails — password reset, signup confirmation,
+ * invite, magic link, email change — do not come through here at all and have
+ * no override. They hardcode the same logo url from templates pasted into the
+ * Supabase dashboard; see `supabase/email-templates/`.
  */
 export function emailLogoUrl(): string {
   const override = (process.env.EMAIL_LOGO_URL || '').trim();

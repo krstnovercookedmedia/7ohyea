@@ -4055,6 +4055,44 @@ asset for a 52px slot). The mark alone, no wordmark, at the owner's request
   the file fine, which is what makes it confusing. Use a genuinely public host
   (the Supabase `product-images` bucket serves it) or wait for the cutover.
   ✅ Same setting confirms **`7ohyea.ca` will NOT be protected** at cutover.
+  ✅ **Resolved by the cutover 2026-09-12** — `7ohyea.ca` now serves the file,
+  so the default is correct and `EMAIL_LOGO_URL` should be **unset**. Left in
+  place it is a permanent override pointing wherever it was last aimed.
+
+### 🔴 There is a SECOND set of emails, and `emailWrapper()` is not in them
+`supabase/email-templates/` — five HTML files, added 2026-09-12.
+
+Password reset, signup confirmation, invite, magic link and email change are
+sent by **Supabase Auth**, not by our code, and Supabase renders them from
+templates stored in its own dashboard. So they had none of the branding: the
+owner's reset email arrived as bare Times New Roman while her order
+confirmations carried the logo, and nothing in `src/` could have fixed it.
+- 🔴 **These files cannot be deployed** — there is no API that sets an Auth
+  template, so they are pasted in by hand (Authentication → Emails →
+  Templates). They are kept in the repo as the source of truth for what *should*
+  be pasted, and so the next person changing the brand discovers there is a
+  second set to change. **Nothing in CI can assert the live templates match.**
+- 🔴 **Each renders the link twice** — as a button and as a copyable plain URL.
+  Some clients strip the `href` off a styled anchor, and a reset email whose
+  only link is dead leaves no recovery path at all; the customer cannot even
+  read the address out.
+- ⚠️ **`{{ .ConfirmationURL }}` — the leading dot is load-bearing.** Supabase
+  renders an unresolved variable as *literal text*, so `{{ ConfirmationURL }}`
+  puts the braces in the customer's email where the link belongs, and nothing
+  fails anywhere.
+- 🔑 **The `<img>` styles its own alt text** (`color`, `font-size`,
+  `font-weight`). Most clients block remote images and render `alt` using the
+  tag's inline styles, so a blocked logo is a legible red `7OHYEA` wordmark
+  rather than an empty box. Don't tidy those properties off an image.
+- ⚠️ **The logo URL is hardcoded to `https://7ohyea.ca/...` with no override.**
+  `EMAIL_LOGO_URL` reaches only our own emails. A future DNS move breaks the
+  logo in these five and the fix is re-pasting five templates.
+- Pinned by **`src/lib/authEmailTemplates.test.ts`** (36 tests, ten mutations
+  verified). 🔑 **Its palette check is an allow-list, not a hue classifier** —
+  the first version borrowed `brand.test.ts`'s `abs(g-b) < 30` clause, which
+  exists there to separate red from the warning amber, and a mutation to
+  `#e11d48` walked straight through it. Naming the palette also catches a
+  one-step-off `#de403f`, which is the change no eye would see.
 
 - **`trackingUrl()` is defined once**, in `src/lib/tracking.ts`. It used to exist
   twice — in `account/page.tsx` (a page component imported as a utility by the
