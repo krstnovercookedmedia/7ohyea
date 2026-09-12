@@ -4025,22 +4025,36 @@ email ever went out.
   fulfilment write a few lines above, so a whole-file check passes on the wrong
   occurrence — the argument list is sliced out and asserted on its own.
 
-### The email header is the logo, and it degrades to the wordmark
-`emailWrapper()` renders `public/logo-email.png` (256×60, 4.3 KB — a 2× asset
-for a 128px slot) on the red band, instead of the wordmark typed in HTML.
-- 🔑 **Most clients block remote images**, and render the alt text using the
-  `<img>`'s own inline styles. So the tag carries `color:#ffffff;
-  font-weight:700; font-size:20px` and `alt="7OHYEA"` — with images off the
-  header is *precisely* what it was before. The band stays a background
-  **colour**, never part of the image, or a blocked header is a white gap.
-- ⚠️ **Don't point it at `logo-lockup-dark.png`** to save a file: 1096px and
-  50 KB, sent on every order email, for a 128px slot. And it must be the **dark**
-  colourway — white wordmark on a red band.
+### The email header is the logo MARK on a white ground
+`emailWrapper()` renders `public/logo-email-mark.png` (104x104, 4.3 KB — a 2x
+asset for a 52px slot). The mark alone, no wordmark, at the owner's request
+2026-09-12.
+- 🔴 **The ground is WHITE, and it has to be.** The disc's own red and the brand
+  red of the band this replaced are one step apart on two channels — below the
+  threshold of vision, which is exactly why `brand.ts` records them as one
+  colour. On that band the disc vanishes into it and leaves a white cross
+  floating in a red rectangle, which reads as a broken image rather than a logo.
+  A 1px rule underneath is what keeps the header reading as a header.
+- 🔑 **Most clients block remote images** and render the alt text using the
+  `<img>`'s own inline styles, so the tag carries `color:#df413f;
+  font-weight:700; font-size:20px` and `alt="7OHYEA"` — a legible wordmark
+  rather than an empty box. Red on white is 4.23:1, under the AA floor for body
+  text but comfortably over the 3:1 covering large bold type, which is what
+  this is.
+- ⚠️ **Don't point it at `logo-mark.png`** to save a file: 512px and 29 KB for a
+  52px slot, on every order email.
 - 🔴 **`EMAIL_LOGO_URL` exists for the cutover window and nothing else.** The
-  default is `NEXT_PUBLIC_SITE_URL + /logo-email.png`, which is correct
-  permanently — but while `7ohyea.ca` is still answered by Wix that URL 404s,
-  so the logo is a broken image in every email **even though the deployment is
-  healthy**. Set it to the `.vercel.app` origin until DNS moves, then delete it.
+  default is `NEXT_PUBLIC_SITE_URL + /logo-email-mark.png`, correct permanently
+  — but while `7ohyea.ca` is answered by Wix that URL 404s, so the logo is a
+  broken image in every email **even though the deployment is healthy**.
+  🔴 **The `.vercel.app` origin CANNOT be used for it.** The project has Vercel
+  Authentication on with `all_except_custom_domains`, so every `.vercel.app`
+  URL returns a login page to anything not signed into the Vercel account —
+  and an email client fetches images through its own proxy, which is not.
+  Tried 2026-09-12 and it failed exactly that way; the owner's own browser sees
+  the file fine, which is what makes it confusing. Use a genuinely public host
+  (the Supabase `product-images` bucket serves it) or wait for the cutover.
+  ✅ Same setting confirms **`7ohyea.ca` will NOT be protected** at cutover.
 
 - **`trackingUrl()` is defined once**, in `src/lib/tracking.ts`. It used to exist
   twice — in `account/page.tsx` (a page component imported as a utility by the

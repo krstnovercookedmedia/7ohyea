@@ -123,35 +123,52 @@ describe('the shared sender', () => {
   });
 });
 
-describe('the email header carries the logo', () => {
+describe('the email header carries the logo MARK', () => {
   const html = emailWrapper('<p>hi</p>');
+  const img = html.slice(html.indexOf('<img'), html.indexOf('>', html.indexOf('<img')));
 
-  it('renders an <img>, absolute, on the red band', () => {
-    expect(html).toMatch(/<img src="https?:\/\/[^"]+" alt="7OHYEA"/);
-    expect(html).toContain('background:#df413f');
+  it('renders an <img> with an absolute src', () => {
+    expect(img).toMatch(/^<img src="https?:\/\/[^"]+" alt="7OHYEA"/);
   });
 
-  it('🔴 degrades to the wordmark when images are blocked', () => {
+  it('🔴 sits on a LIGHT ground, never the brand red', () => {
+    // The disc's own red and the brand red of the band this replaced are one
+    // step apart on two channels — below the threshold of vision. On that band
+    // the disc vanishes into it and leaves a white cross floating in a
+    // rectangle, which reads as a broken image rather than a logo.
+    const header = html.slice(html.indexOf('<div style="background:#ffffff'), html.indexOf('<img'));
+    expect(header).toContain('background:#ffffff');
+    expect(header).toContain('border-bottom:1px solid #e5e7eb');
+    expect(header).not.toContain('background:#df413f');
+  });
+
+  it('🔴 degrades to legible text when images are blocked', () => {
     // Most clients block remote images and style the ALT text with the img's
-    // own inline styles. White, bold, 20px on the red band is precisely the
-    // header this replaced — so a blocked image costs nothing.
-    const img = html.slice(html.indexOf('<img'), html.indexOf('>', html.indexOf('<img')));
+    // own inline styles. Bold 20px brand red on white is over the 3:1 that
+    // covers large type — an empty box would be the alternative.
     expect(img).toContain('alt="7OHYEA"');
-    expect(img).toContain('color:#ffffff');
+    expect(img).toContain('color:#df413f');
     expect(img).toContain('font-weight:700');
     expect(img).toContain('font-size:20px');
   });
 
-  it('⚠️ points at the 2x email asset, not the 1096px source', () => {
-    // logo-lockup-dark.png is 50 KB for a 128px slot, on every order email.
-    expect(html).toContain('/logo-email.png');
-    expect(html).not.toContain('logo-lockup-dark.png');
+  it('⚠️ points at the 2x email asset, not the 512px source', () => {
+    // logo-mark.png is 29 KB for a 52px slot, on every order email.
+    expect(html).toContain('/logo-email-mark.png');
+    expect(html).not.toMatch(/["/]logo-mark\.png/);
+    // And not the lockup — the owner asked for the mark alone, no wordmark.
+    expect(html).not.toContain('logo-lockup');
+  });
+
+  it('is square, because the mark is', () => {
+    expect(img).toContain('width="52" height="52"');
+    expect(img).toContain('width:52px;height:52px');
   });
 
   it('the asset it names actually ships', () => {
     // A path with no file is a broken image in every email, and nothing in the
     // build would say so.
-    expect(existsSync(join(__dirname, '..', '..', 'public', 'logo-email.png'))).toBe(true);
+    expect(existsSync(join(__dirname, '..', '..', 'public', 'logo-email-mark.png'))).toBe(true);
   });
 
   it('EMAIL_LOGO_URL overrides the site origin', () => {
@@ -162,7 +179,7 @@ describe('the email header carries the logo', () => {
       process.env.EMAIL_LOGO_URL = 'https://example.test/x.png';
       expect(emailLogoUrl()).toBe('https://example.test/x.png');
       process.env.EMAIL_LOGO_URL = '';
-      expect(emailLogoUrl()).toMatch(/\/logo-email\.png$/);
+      expect(emailLogoUrl()).toMatch(/\/logo-email-mark\.png$/);
     } finally {
       if (before === undefined) delete process.env.EMAIL_LOGO_URL;
       else process.env.EMAIL_LOGO_URL = before;
@@ -173,7 +190,7 @@ describe('the email header carries the logo', () => {
     const before = process.env.NEXT_PUBLIC_SITE_URL;
     try {
       process.env.NEXT_PUBLIC_SITE_URL = 'https://7ohyea.ca/';
-      expect(emailLogoUrl()).toBe('https://7ohyea.ca/logo-email.png');
+      expect(emailLogoUrl()).toBe('https://7ohyea.ca/logo-email-mark.png');
     } finally {
       if (before === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
       else process.env.NEXT_PUBLIC_SITE_URL = before;

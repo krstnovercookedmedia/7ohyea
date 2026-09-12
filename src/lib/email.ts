@@ -198,26 +198,37 @@ export function emailLogoUrl(): string {
   const override = (process.env.EMAIL_LOGO_URL || '').trim();
   if (override) return override;
   const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca').trim().replace(/\/+$/, '');
-  return `${base}/logo-email.png`;
+  return `${base}/logo-email-mark.png`;
 }
 
 export function emailWrapper(content: string) {
-  // 🔑 The logo DEGRADES to the wordmark it replaced. Most clients block remote
-  // images by default and render the alt text using the <img>'s own inline
-  // styles — so the white bold 20px below is what a reader with images off
-  // sees, on the same red band, which is exactly the header this had before.
-  // The band is a background COLOUR, not part of the image, for the same
-  // reason: a header that is one blocked image is a white gap.
+  // The header is the MARK alone — the red disc and its cross — at the owner's
+  // request (2026-09-12). No wordmark, no typed "7OHYEA".
   //
-  // ⚠️ `logo-email.png` is 256px wide for a 128px slot — retina. Don't point
-  // this at `logo-lockup-dark.png` (1096px, 50 KB) to save a file; it is 12×
-  // the bytes in something sent on every order. And it must be the DARK
-  // colourway: the wordmark is white, and the band is red.
+  // 🔴 The ground is WHITE, and it has to be. The disc's own red and the brand
+  // red of the band this replaced are one step apart on two channels — below
+  // the threshold of vision, which is the whole reason `brand.ts` records them
+  // as the same colour. On that band the disc would vanish into it and leave a
+  // white cross floating in a red rectangle, which reads as a broken image
+  // rather than as a logo. The mark is drawn to sit on a light ground;
+  // the rule underneath is what keeps the header reading as a header once the
+  // band's colour is gone.
+  //
+  // 🔑 It still DEGRADES to text. Most clients block remote images by default
+  // and render the alt text using the <img>'s own inline styles, so the bold
+  // 20px brand red below is what a reader with images off sees — a legible
+  // "7OHYEA" rather than an empty box. Red on white is 4.23:1, under the AA
+  // floor for body text but comfortably over the 3:1 that covers large bold
+  // type, which is what this is.
+  //
+  // ⚠️ `logo-email-mark.png` is 104px square for a 52px slot — retina. Don't
+  // point this at `logo-mark.png` (512px, 29 KB) to save a file; it is 7× the
+  // bytes in something sent on every single order.
   const logo = emailLogoUrl();
   return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:system-ui,sans-serif">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #e5e7eb;overflow:hidden">
-    <div style="background:#df413f;padding:22px 32px">
-      <img src="${logo}" alt="7OHYEA" width="128" height="30" style="display:block;border:0;outline:none;text-decoration:none;width:128px;height:auto;max-width:128px;font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.02em" />
+    <div style="background:#ffffff;padding:22px 32px;border-bottom:1px solid #e5e7eb">
+      <img src="${logo}" alt="7OHYEA" width="52" height="52" style="display:block;border:0;outline:none;text-decoration:none;width:52px;height:52px;font-size:20px;font-weight:700;color:#df413f;letter-spacing:-0.02em" />
     </div>
     <div style="padding:32px">
       ${content}
