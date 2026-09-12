@@ -3067,6 +3067,18 @@ stored text compares byte-identical to the source.
   spellings of one colour, hand-edited, and a wrong triplet only shows as a
   subtly off-hue glow). `abs(g-b) < 30` separates a red from the warning amber
   `#a05208`, which must keep reading as a warning.
+  ⚠️ **It skips `src/config/brand.ts` itself** (and its own test file) — that is
+  where the reds are *defined*, so a mutation planted there proves nothing.
+  Mutation-test it in an ordinary file under `src/`. Verified 2026-09-12:
+  `#e04140` (one step off the brand), `#a4122b` and `#8f1320` (both historical
+  drifts) all fail the build.
+  ⚠️ **Known boundary: a crimson outside the hue window is not caught** —
+  `#e11d48` has `|g-b| = 43` and passes. **Widening the window to 50 was tried
+  and is worse**: it immediately flags `#cf9061`, a legitimate tan in
+  `globals.css`, because oranges start entering the window — which is precisely
+  what the 30 exists to keep out. The guard is calibrated for what it is for,
+  *the brand red drifting into near-misses*, and both reds that actually
+  happened are inside it. Leave the threshold alone.
 - Deliberately outside the brand family, allow-listed with reasons: `#c0392b`
   for destructive admin actions (deleting an order must not look like a brand
   button), and the `PRODUCT_COLORS` sampled from actual tablet photographs.

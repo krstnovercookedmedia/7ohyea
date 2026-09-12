@@ -1,11 +1,21 @@
 /**
  * The brand red, in one place.
  *
- * `#df413f` is the logo red, chosen by the owner 2026-08-14. Sampling
- * `public/logo-mark.png` returns `#de403f` as the modal value across 95% of its
- * red pixels; `#df413f` is one step off that on two channels — a difference of
- * 1/255, below the threshold of vision — and is the value the owner picked, so
- * it is the one recorded here rather than the sampled average.
+ * `#df413f` is the logo red, chosen by the owner 2026-08-14 and **confirmed
+ * against the vector source 2026-09-12**: `brand/Light.svg` declares
+ * `.cls-2 { fill: #df413f }`.
+ *
+ * 🔑 This comment used to say that sampling `public/logo-mark.png` returned
+ * `#de403f` across 95% of its red pixels, and that the recorded value was the
+ * owner's pick rather than the sampled one — framing a real mismatch as a
+ * matter of preference. It was not. The old rasters were rendered from a PDF
+ * and cut to transparency by hand, and `#de403f` was an artifact of that
+ * pipeline; the owner's figure was right the whole time. Regenerated from the
+ * vector by `scripts/render-logo.mjs`, the disc measures `#df413f`.
+ *
+ * The reusable part: **a colour sampled from a raster is evidence about that
+ * file, not about the brand.** Go to the vector before recording a discrepancy
+ * as a decision.
  *
  * ## One shade on both grounds, and the trade-off that buys
  *
