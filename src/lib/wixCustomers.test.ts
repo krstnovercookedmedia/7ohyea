@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parseCsv, detectColumns, looksLikeEmail, readOptIn, parseDate,
   readContacts, pickCustomers, mergeContacts, toSubscribersSql, toInviteList,
+  activityIsOrder,
   type WixContact,
 } from './wixCustomers';
 
@@ -434,5 +435,101 @@ describe('end to end, against a realistic export', () => {
     expect(sql.match(/insert into public\.subscribers/g)).toHaveLength(3);
     expect(sql).not.toMatch(/bo@x\.com/);
     expect(sql).not.toMatch(/dee@x\.com/);
+  });
+});
+
+/**
+ * 🔴 Wix's Contacts export has NO order-date column.
+ *
+ * It carries a PAIR — "Last Activity" (free text) and "Last Activity Date" —
+ * and the date is an order date only when the activity itself is the order.
+ * Without reading that pair the importer could establish consent from an
+ * explicit opt-in alone: on the owner's real 1,263-contact export that was 154
+ * people out of 321 legitimately mailable, so more than half the list was
+ * being left behind as "consent unknown".
+ */
+describe('the Wix Contacts activity pair', () => {
+  it('recognises the columns, and does not confuse the two', () => {
+    const cols = detectColumns(['Email 1', 'Last Activity', 'Last Activity Date (UTC+0)']);
+    expect(cols.activity).toBe(1);
+    expect(cols.activityDate).toBe(2);
+  });
+
+  it('🔴 the DATE column is never mistaken for the activity LABEL', () => {
+    // 'last activity date (utc+0)' contains 'last activity', so a forgiving
+    // match points `activity` at the date column on an export carrying the
+    // date and not the label. The damage is silent: a date never satisfies
+    // `activityIsOrder`, so every purchaser reads as consent-unknown and the
+    // list quietly halves. Exact matching on this one column is the guard —
+    // mutation-checked, because every OTHER column here is forgiving on
+    // purpose and copying that habit here is the obvious mistake.
+    const cols = detectColumns(['Email 1', 'Last Activity Date (UTC+0)']);
+    expect(cols.activity).toBe(-1);
+    expect(cols.activityDate).toBe(1);
+  });
+
+  it('reads the order date when the activity IS an order', () => {
+    const { contacts } = readContacts([
+      ['Email 1', 'Last Activity', 'Last Activity Date (UTC+0)'],
+      ['buyer@example.com', 'Placed an order', '2026-04-24 14:59'],
+    ]);
+    expect(contacts[0].lastOrderAt?.toISOString().slice(0, 10)).toBe('2026-04-24');
+  });
+
+  it('🔴 does NOT read it when the activity is anything else', () => {
+    // The date is of whatever happened LAST. Someone who bought in 2023 and
+    // logged in yesterday carries yesterday's date against "Logged in" —
+    // trusting it would manufacture recency and mail a person whose implied
+    // consent expired a year ago. Missing a real buyer costs nothing; inventing
+    // one is a CASL breach against the domain every order email depends on.
+    for (const activity of ['Logged in to your site', 'Contact was created', 'Opened an email campaign', '']) {
+      const { contacts } = readContacts([
+        ['Email 1', 'Last Activity', 'Last Activity Date (UTC+0)'],
+        ['x@example.com', activity, '2026-09-01 10:00'],
+      ]);
+      expect(contacts[0].lastOrderAt, activity || '(blank)').toBeNull();
+    }
+  });
+
+  it('a real order-date column still wins over the activity pair', () => {
+    // The Stores → Customers export has one, and it is the better source:
+    // it is the order date whatever the contact has done since.
+    const { contacts } = readContacts([
+      ['Email 1', 'Last Order Date', 'Last Activity', 'Last Activity Date (UTC+0)'],
+      ['b@example.com', '2025-01-05', 'Logged in to your site', '2026-09-01 10:00'],
+    ]);
+    expect(contacts[0].lastOrderAt?.toISOString().slice(0, 10)).toBe('2025-01-05');
+  });
+
+  it('an export without the pair is unchanged', () => {
+    const { contacts, cols } = readContacts([['Email 1'], ['c@example.com']]);
+    expect(cols.activity).toBe(-1);
+    expect(cols.activityDate).toBe(-1);
+    expect(contacts[0].lastOrderAt).toBeNull();
+  });
+});
+
+describe('activityIsOrder', () => {
+  it('matches how Wix words it, and defensively', () => {
+    expect(activityIsOrder('Placed an order')).toBe(true);
+    expect(activityIsOrder('placed an order')).toBe(true);
+    expect(activityIsOrder('Order placed')).toBe(true);
+    expect(activityIsOrder('Made a purchase')).toBe(true);
+  });
+
+  it('refuses everything that is not a purchase', () => {
+    for (const s of [
+      'Logged in to your site', 'Signed up to your site', 'Contact was created',
+      'Subscribed to promotional emails', 'Opened an email campaign',
+      'Email campaign sent to this contact', 'Email campaign bounced',
+      'Submitted a form', 'Abandoned an order', '', undefined,
+    ]) expect(activityIsOrder(s), String(s)).toBe(false);
+  });
+
+  it('⚠️ "Abandoned an order" is NOT a purchase', () => {
+    // It contains the word "order" and is the opposite of buying. A loose
+    // /order/ test would mail every abandoned cart as a customer.
+    expect(activityIsOrder('Abandoned an order')).toBe(false);
+    expect(activityIsOrder('Abandoned checkout')).toBe(false);
   });
 });

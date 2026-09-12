@@ -75,6 +75,15 @@ export interface ColumnMap {
   optIn: number;
   lastOrder: number;
   orders: number;
+  /**
+   * Wix's Contacts export has NO order-date column. What it has is a pair —
+   * "Last Activity" (free text naming what happened) and "Last Activity Date".
+   * When that text says the last thing the contact did was place an order, the
+   * date beside it IS the order date, which is the only way this file can
+   * establish CASL implied consent.
+   */
+  activity: number;
+  activityDate: number;
 }
 
 const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -129,7 +138,40 @@ export function detectColumns(header: string[]): ColumnMap {
       'most recent order',
     ], true),
     orders: find(['total orders', 'orders', 'number of orders', 'order count'], true),
+    activityDate: find(['last activity date', 'last activity date (utc+0)', 'activity date'], true),
+    // ⚠️ EXACT matching only — no `contains` — and that is the whole guard.
+    // 'last activity date (utc+0)' *contains* 'last activity', so a forgiving
+    // match would point `activity` at the DATE column on any export that has
+    // the date and not the label. `activityIsOrder('2026-04-24 14:59')` is
+    // false, so the damage is silent: every purchaser reads as consent-unknown
+    // and is dropped. Every other column here is deliberately forgiving; this
+    // one cannot be.
+    activity: find(['last activity', 'latest activity', 'activity']),
   };
+}
+
+/**
+ * Does this "Last Activity" cell say the contact's last action was a purchase?
+ *
+ * 🔴 The gate matters more than it looks. "Last Activity Date" is the date of
+ * whatever happened LAST, not of an order — so someone who bought in 2023 and
+ * logged in yesterday carries yesterday's date against "Logged in to your site".
+ * Reading that as an order date would manufacture recency and mail a person
+ * whose implied consent expired a year ago.
+ *
+ * So the date is only trusted when the activity IS the order. That is
+ * deliberately conservative: a recent buyer who has since done anything else is
+ * missed, and missing a legitimate contact costs nothing while inventing one is
+ * a CASL breach and a spam complaint against the domain every order email
+ * depends on.
+ */
+export function activityIsOrder(cell: string | undefined): boolean {
+  const s = String(cell ?? '').toLowerCase();
+  if (!s) return false;
+  // "Placed an order" is Wix's own wording; the others are defensive, since
+  // this label is localised and has changed spelling between exports.
+  return /\bplaced\b[^.]*\border\b/.test(s) || /\border\s+(placed|completed)\b/.test(s)
+    || /\bmade a purchase\b/.test(s) || /\bpurchased\b/.test(s);
 }
 
 /** Cheap structural check. Deliberately not a full RFC 5322 attempt. */
@@ -196,7 +238,14 @@ export function readContacts(rows: string[][]): { contacts: WixContact[]; cols: 
       email,
       name,
       optedIn: cols.optIn >= 0 ? readOptIn(at(cols.optIn)) : null,
-      lastOrderAt: cols.lastOrder >= 0 ? parseDate(at(cols.lastOrder)) : null,
+      // A real order-date column wins. Failing that — and the Contacts export
+      // has none — fall back to the activity pair, but ONLY when the activity
+      // itself is the order. See `activityIsOrder`.
+      lastOrderAt: cols.lastOrder >= 0
+        ? parseDate(at(cols.lastOrder))
+        : (cols.activity >= 0 && cols.activityDate >= 0 && activityIsOrder(at(cols.activity))
+            ? parseDate(at(cols.activityDate))
+            : null),
       orders,
       row: r + 1,
     });

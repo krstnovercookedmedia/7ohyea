@@ -93,7 +93,11 @@ for (const f of files) {
   }
   console.error(`\n${f}`);
   console.error(`  ${got.length} contacts read${skippedNoEmail ? `, ${skippedNoEmail} row(s) skipped with no usable email` : ''}`);
-  console.error(`  columns: ${['email', 'optIn', 'lastOrder', 'orders'].filter(k => cols[k] >= 0).join(', ') || 'email only'}`);
+  // `activity`/`activityDate` are listed because they are how the Contacts
+  // export supplies an order date at all — it has no order-date column — so a
+  // reader checking why purchasers were or weren't counted needs to see
+  // whether that pair was found.
+  console.error(`  columns: ${['email', 'optIn', 'lastOrder', 'orders', 'activity', 'activityDate'].filter(k => cols[k] >= 0).join(', ') || 'email only'}`);
   contacts.push(...got);
 }
 
