@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parseCsv, detectColumns, looksLikeEmail, readOptIn, parseDate,
   readContacts, pickCustomers, mergeContacts, toSubscribersSql, toInviteList,
-  activityIsOrder,
+  activityIsOrder, orderIsPaid,
   type WixContact,
 } from './wixCustomers';
 
@@ -531,5 +531,98 @@ describe('activityIsOrder', () => {
     // /order/ test would mail every abandoned cart as a customer.
     expect(activityIsOrder('Abandoned an order')).toBe(false);
     expect(activityIsOrder('Abandoned checkout')).toBe(false);
+  });
+});
+
+/**
+ * 🔴 Wix's ORDERS export is one row per order, and lists baskets nobody paid
+ * for alongside real sales — 115 unpaid and 111 cancelled in the owner's file.
+ * CASL implied consent comes from a transaction, so an unpaid order proves
+ * nothing and must not put anyone on the list.
+ */
+describe('the Wix Orders export', () => {
+  const header = ['Order number', 'Date created', 'Contact email', 'Payment status'];
+
+  it('reads the order date from "Date created"', () => {
+    const { contacts, cols } = readContacts([header, ['1', 'Sep 12, 2026', 'b@example.com', 'Paid']]);
+    expect(cols.lastOrder).toBe(1);
+    expect(cols.paymentStatus).toBe(3);
+    expect(contacts[0].lastOrderAt?.toISOString().slice(0, 10)).toBe('2026-09-12');
+  });
+
+  it('🔴 an UNPAID or cancelled order establishes nothing', () => {
+    for (const status of ['Unpaid', 'Canceled', 'Cancelled', 'Pending', 'Declined']) {
+      const { contacts } = readContacts([header, ['1', 'Sep 12, 2026', 'b@example.com', status]]);
+      expect(contacts[0].lastOrderAt, status).toBeNull();
+    }
+  });
+
+  it('a refunded order still means a purchase happened', () => {
+    for (const status of ['Refunded', 'Partially refunded']) {
+      const { contacts } = readContacts([header, ['1', 'Sep 12, 2026', 'b@example.com', status]]);
+      expect(contacts[0].lastOrderAt, status).not.toBeNull();
+    }
+  });
+
+  it('one row per order merges to the LATEST date per address', () => {
+    const { contacts } = readContacts([
+      header,
+      ['1', 'Jan 03, 2025', 'b@example.com', 'Paid'],
+      ['2', 'Aug 20, 2026', 'b@example.com', 'Paid'],
+    ]);
+    const { merged, duplicates } = mergeContacts(contacts);
+    expect(duplicates).toBe(1);
+    expect(merged[0].lastOrderAt?.toISOString().slice(0, 10)).toBe('2026-08-20');
+  });
+
+  it('⚠️ a file with NO payment-status column is not gated', () => {
+    // The Contacts export has none. Gating on an absent column would drop
+    // every purchaser it does evidence.
+    const { contacts, cols } = readContacts([
+      ['Contact email', 'Last Order Date'], ['b@example.com', '2026-05-01'],
+    ]);
+    expect(cols.paymentStatus).toBe(-1);
+    expect(contacts[0].lastOrderAt).not.toBeNull();
+  });
+
+  it('🔴 "Created At" on the CONTACTS export is NOT an order date', () => {
+    // It is the date the contact record was made. Matching it would turn all
+    // 1,263 contacts into recent buyers and mail the entire list — the single
+    // most expensive mistake available in this file.
+    const cols = detectColumns(['Email 1', 'Created At (UTC+0)', 'Last Activity', 'Last Activity Date (UTC+0)']);
+    expect(cols.lastOrder).toBe(-1);
+  });
+});
+
+describe('orderIsPaid', () => {
+  it('accepts a completed transaction', () => {
+    for (const s of ['Paid', 'paid', 'Refunded', 'Partially refunded', 'Completed'])
+      expect(orderIsPaid(s), s).toBe(true);
+  });
+
+  it('refuses anything that is not one', () => {
+    for (const s of ['Unpaid', 'Not paid', 'Pending', 'Declined', 'Failed', 'Canceled',
+                     'Cancelled', 'Voided', 'Expired', '', undefined])
+      expect(orderIsPaid(s), String(s)).toBe(false);
+  });
+
+  it('🔴 an unrecognised status is NOT treated as paid', () => {
+    // The gate only runs when the file has the column, so the safe reading of
+    // wording nobody anticipated is "not proven" — never "probably fine".
+    for (const s of ['Awaiting review', 'On hold', 'Awaiting payment', 'whatever'])
+      expect(orderIsPaid(s), s).toBe(false);
+  });
+
+  it('a PARTIAL payment still counts — money changed hands', () => {
+    // Deliberately on the permissive side of this one, unlike the unrecognised
+    // wording above: a part-paid order is a transaction that happened, which is
+    // what CASL's implied consent turns on.
+    expect(orderIsPaid('Partially paid')).toBe(true);
+  });
+
+  it('⚠️ "Unpaid" is not read as "paid" by a substring match', () => {
+    // 'unpaid' contains 'paid'. A naive includes() check counts every unpaid
+    // basket as a sale — 115 of them in the owner's real export.
+    expect(orderIsPaid('Unpaid')).toBe(false);
   });
 });

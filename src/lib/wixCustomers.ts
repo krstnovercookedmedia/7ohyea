@@ -84,6 +84,13 @@ export interface ColumnMap {
    */
   activity: number;
   activityDate: number;
+  /**
+   * Wix's **Orders** export is one row per ORDER, so its date column is the
+   * order's own date — far better evidence than the Contacts file's activity
+   * pair, which only survives while the order is still the contact's most
+   * recent action. `mergeContacts` keeps the latest per address.
+   */
+  paymentStatus: number;
 }
 
 const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -136,6 +143,12 @@ export function detectColumns(header: string[]): ColumnMap {
     lastOrder: find([
       'last order date', 'last purchase date', 'last order', 'last purchase',
       'most recent order',
+      // Wix's Orders export names it 'Date created', and each row IS an order.
+      // ⚠️ Do NOT add a bare 'date' or 'created at' here. The Contacts export
+      // carries 'Created At (UTC+0)' — the date the CONTACT was created, not a
+      // purchase — and a contains-match on either would turn all 1,263 contacts
+      // into recent buyers and mail the entire list.
+      'date created', 'order date', 'order created',
     ], true),
     orders: find(['total orders', 'orders', 'number of orders', 'order count'], true),
     activityDate: find(['last activity date', 'last activity date (utc+0)', 'activity date'], true),
@@ -147,7 +160,28 @@ export function detectColumns(header: string[]): ColumnMap {
     // and is dropped. Every other column here is deliberately forgiving; this
     // one cannot be.
     activity: find(['last activity', 'latest activity', 'activity']),
+    paymentStatus: find(['payment status', 'paymentstatus', 'payment state'], true),
   };
+}
+
+/**
+ * Did money actually change hands on this order row?
+ *
+ * 🔴 CASL implied consent comes from a **transaction**, not from a basket. The
+ * owner's export carries 115 unpaid orders and 111 cancelled ones, and counting
+ * those would mail people who never bought anything — on the same reasoning as
+ * `activityIsOrder` refusing "Abandoned an order".
+ *
+ * A refunded order still means a purchase happened, so it counts. Unknown or
+ * unrecognised wording does NOT: this gate only ever runs when the file has a
+ * payment-status column, and the safe reading of a status nobody anticipated is
+ * "not proven".
+ */
+export function orderIsPaid(cell: string | undefined): boolean {
+  const s = String(cell ?? '').trim().toLowerCase();
+  if (!s) return false;
+  if (/\b(unpaid|not paid|pending|declined|failed|cancell?ed|voided|expired)\b/.test(s)) return false;
+  return /\b(paid|refunded|partially refunded|captured|complete|completed)\b/.test(s);
 }
 
 /**
@@ -241,11 +275,19 @@ export function readContacts(rows: string[][]): { contacts: WixContact[]; cols: 
       // A real order-date column wins. Failing that — and the Contacts export
       // has none — fall back to the activity pair, but ONLY when the activity
       // itself is the order. See `activityIsOrder`.
-      lastOrderAt: cols.lastOrder >= 0
-        ? parseDate(at(cols.lastOrder))
-        : (cols.activity >= 0 && cols.activityDate >= 0 && activityIsOrder(at(cols.activity))
-            ? parseDate(at(cols.activityDate))
-            : null),
+      // 🔴 A payment-status column, when the file has one, GATES the date. An
+      // Orders export lists unpaid and cancelled orders alongside real ones,
+      // and a basket nobody paid for establishes no consent. Files without the
+      // column (the Contacts export) are unaffected — there is nothing to gate
+      // on, and the activity pair already required the activity to be a
+      // completed order.
+      lastOrderAt: cols.paymentStatus >= 0 && !orderIsPaid(at(cols.paymentStatus))
+        ? null
+        : cols.lastOrder >= 0
+          ? parseDate(at(cols.lastOrder))
+          : (cols.activity >= 0 && cols.activityDate >= 0 && activityIsOrder(at(cols.activity))
+              ? parseDate(at(cols.activityDate))
+              : null),
       orders,
       row: r + 1,
     });
