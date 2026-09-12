@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { absoluteUrl } from '@/lib/seo';
+import { absoluteUrl, absoluteImageUrl, OG_IMAGE } from '@/lib/seo';
 import { getPost } from '@/lib/blogPost';
+import { blogImage } from '@/lib/blogImages';
 
 // Every article is a database row, so the metadata has to be read from one.
 //
@@ -45,6 +46,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       // `date_label` holds the real month as display text ("Aug 2026"), which is
       // not precise enough for a timestamp.
       modifiedTime: post.updatedAt,
+      // 🔴 The article's OWN cover, not the brand card. Next replaces the root
+      // layout's openGraph rather than merging it, so before this every one of
+      // the 39 imported posts shared as a bare text link — on articles that
+      // exist entirely to be found and passed around, which is the worst place
+      // on the site to lose the picture.
+      // `blogImage()` resolves chosen → id-keyed map → default, and
+      // `absoluteImageUrl()` is what stops a Supabase Storage URL being
+      // prefixed with the site origin and broken. It returns undefined for
+      // anything that is not a plain site-relative path or an https URL, so the
+      // brand card is the floor rather than an empty tag.
+      images: [absoluteImageUrl(blogImage(post.id, post.img)) ?? OG_IMAGE],
     },
   };
 }

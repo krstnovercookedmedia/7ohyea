@@ -10,6 +10,30 @@
 export const SITE_URL = 'https://7ohyea.ca';
 
 /**
+ * The brand share card, for any page that has no picture of its own.
+ *
+ * 🔴 It exists because **Next's metadata does NOT deep-merge `openGraph`** — a
+ * page that declares its own block REPLACES the root layout's whole object,
+ * images included. Ten pages did exactly that (/shop, /blog, /blog/[slug],
+ * /learn, /shipping, /contact, /wholesale, /partner, /terms and the city
+ * pages), so every one of them shared to Facebook, Slack, iMessage or WhatsApp
+ * as a bare text link with no image — while the home page and the product
+ * pages, which do set `images`, looked fine. Nothing renders wrong on the site
+ * itself, which is why it survived: the failure is only ever visible in
+ * somebody else's app.
+ *
+ * ⚠️ So a page-level `openGraph` must ALWAYS carry `images`. `seoMeta.test.ts`
+ * fails the build if one doesn't — the whole point is that this cannot be
+ * caught by looking at the page.
+ */
+export const OG_IMAGE = {
+  url: '/og-image.png',
+  width: 1200,
+  height: 630,
+  alt: '7OHYEA — Research-Grade 7OH',
+} as const;
+
+/**
  * Is this request host the one we publish canonical URLs for?
  *
  * Used by robots.ts to allow indexing on exactly one host. The invariant worth

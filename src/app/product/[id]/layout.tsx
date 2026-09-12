@@ -1,6 +1,6 @@
 import { getProductById } from '@/lib/productsServer';
 import type { Metadata } from 'next';
-import { absoluteImageUrl, absoluteUrl } from '@/lib/seo';
+import { absoluteImageUrl, absoluteUrl, OG_IMAGE } from '@/lib/seo';
 import { getReviewAggregate } from '@/lib/reviewsServer';
 import { unitPrice } from '@/lib/products';
 
@@ -46,13 +46,21 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       description,
       url,
       type: 'website',
-      ...(image ? { images: [{ url: image, alt: p.name }] } : {}),
+      // 🔴 The brand card is the FLOOR, not an empty tag. `p.img` is null for
+      // eleven of the twelve products imported from Wix on 2026-09-05 (the
+      // powders, which have no photograph yet), and `absoluteImageUrl` also
+      // returns undefined for anything that is not a plain site-relative path
+      // or an https URL. Before this those pages shared to Facebook, Slack and
+      // iMessage as a bare text link — a product page with no picture at all,
+      // which is the one page type where the picture is the point.
+      images: [image ? { url: image, alt: p.name } : OG_IMAGE],
     },
     twitter: {
-      card: image ? 'summary_large_image' : 'summary',
+      // Always the large card now: there is always an image to put in it.
+      card: 'summary_large_image',
       title: `${p.name} — 7OHYEA`,
       description,
-      ...(image ? { images: [image] } : {}),
+      images: [image ?? absoluteUrl(OG_IMAGE.url)],
     },
   };
 }

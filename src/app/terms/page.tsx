@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { OG_IMAGE } from '@/lib/seo';
 
 // Bare title: the root layout appends ' — 7OHYEA' via its template.
 export const metadata: Metadata = {
@@ -13,6 +14,9 @@ export const metadata: Metadata = {
       "Terms for ordering from 7OHYEA, including research-use-only conditions, age requirements, no medical claims, and Canadian delivery.",
     url: '/terms',
     type: 'website',
+    // Next REPLACES the root layout's openGraph rather than merging it, so a
+    // page that omits this shares with no image card at all. See seo.ts.
+    images: [OG_IMAGE],
   },
 };
 

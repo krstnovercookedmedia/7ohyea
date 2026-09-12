@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { SITE } from '@/config/site';
 
 import type { Metadata } from 'next';
+import { OG_IMAGE } from '@/lib/seo';
 
 // Bare title: the root layout appends ' — 7OHYEA' via its template.
 export const metadata: Metadata = {
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
       "Tracked shipping across Canada, calculated from your address at checkout and dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
     url: '/shipping',
     type: 'website',
+    // Next REPLACES the root layout's openGraph rather than merging it, so a
+    // page that omits this shares with no image card at all. See seo.ts.
+    images: [OG_IMAGE],
   },
 };
 

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { OG_IMAGE } from '@/lib/seo';
 
 // page.tsx is a client component, so it cannot export metadata. A layout beside
 // it is a server component and can — which avoids refactoring the page.
@@ -20,6 +21,9 @@ export const metadata: Metadata = {
       'Research-grade 7OH tablets in calibrated strengths, plus a full-spectrum blend and mitragynine. Pressed in BC from third-party tested powders.',
     url: '/shop',
     type: 'website',
+    // Next REPLACES the root layout's openGraph rather than merging it, so a
+    // page that omits this shares with no image card at all. See seo.ts.
+    images: [OG_IMAGE],
   },
 };
 

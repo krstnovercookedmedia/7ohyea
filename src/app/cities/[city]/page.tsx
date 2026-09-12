@@ -8,6 +8,7 @@ import { FEATURED_IDS } from '@/lib/products';
 import { getProducts } from '@/lib/productsServer';
 import { CITIES, CITY_SLUGS, getCity } from '@/lib/cities';
 import { railVars } from '@/lib/productRail';
+import { OG_IMAGE } from '@/lib/seo';
 
 const SITE_URL = 'https://7ohyea.ca'; // canonical domain (matches sitemap + metadataBase)
 
@@ -29,7 +30,9 @@ export async function generateMetadata({ params }: { params: Promise<{ city: str
     title: c.metaTitle,
     description: c.metaDescription,
     alternates: { canonical: url },
-    openGraph: { title: c.metaTitle, description: c.metaDescription, url, type: 'website' },
+    // `images` is required: Next replaces the root layout's openGraph wholesale
+    // rather than merging it, so omitting it shares with no card. See seo.ts.
+    openGraph: { title: c.metaTitle, description: c.metaDescription, url, type: 'website', images: [OG_IMAGE] },
   };
 }
 

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getPublishedPostsResult } from '@/lib/blogPost';
-import { absoluteUrl } from '@/lib/seo';
+import { absoluteUrl, OG_IMAGE } from '@/lib/seo';
 import { clampPage, pageHref } from '@/lib/blogPaging';
 import BlogIndex from '@/components/BlogIndex';
 
@@ -43,7 +43,9 @@ export async function generateMetadata({ searchParams }: Search): Promise<Metada
     title,
     description: DESCRIPTION,
     alternates: { canonical: url },
-    openGraph: { title: `${title} — 7OHYEA`, description: DESCRIPTION, url, type: 'website' },
+    // `images` is required here: Next replaces the root layout's openGraph
+    // wholesale rather than merging it, so omitting it shares with no card.
+    openGraph: { title: `${title} — 7OHYEA`, description: DESCRIPTION, url, type: 'website', images: [OG_IMAGE] },
   };
 }
 
