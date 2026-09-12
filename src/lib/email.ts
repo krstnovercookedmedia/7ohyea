@@ -180,11 +180,44 @@ export function businessAddress(): string {
   return (process.env.BUSINESS_ADDRESS || '').trim();
 }
 
+/**
+ * Where the logo in the email header is fetched from.
+ *
+ * 🔴 It must be an ABSOLUTE url on a host that is publicly reachable — an email
+ * is read outside the site, so a relative path resolves against nothing and a
+ * host behind auth is a broken image in every order confirmation.
+ *
+ * ⚠️ `NEXT_PUBLIC_SITE_URL` is the storefront domain, which during a DNS
+ * cutover is still answered by the OLD host — so the logo 404s in every email
+ * sent in that window even though the deployment is perfectly healthy. That is
+ * what `EMAIL_LOGO_URL` is for: set it to any reachable absolute url (the
+ * `.vercel.app` origin will do) until the domain moves, then remove it. It is
+ * not a permanent knob, and the fallback is the right answer afterwards.
+ */
+export function emailLogoUrl(): string {
+  const override = (process.env.EMAIL_LOGO_URL || '').trim();
+  if (override) return override;
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca').trim().replace(/\/+$/, '');
+  return `${base}/logo-email.png`;
+}
+
 export function emailWrapper(content: string) {
+  // 🔑 The logo DEGRADES to the wordmark it replaced. Most clients block remote
+  // images by default and render the alt text using the <img>'s own inline
+  // styles — so the white bold 20px below is what a reader with images off
+  // sees, on the same red band, which is exactly the header this had before.
+  // The band is a background COLOUR, not part of the image, for the same
+  // reason: a header that is one blocked image is a white gap.
+  //
+  // ⚠️ `logo-email.png` is 256px wide for a 128px slot — retina. Don't point
+  // this at `logo-lockup-dark.png` (1096px, 50 KB) to save a file; it is 12×
+  // the bytes in something sent on every order. And it must be the DARK
+  // colourway: the wordmark is white, and the band is red.
+  const logo = emailLogoUrl();
   return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:system-ui,sans-serif">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #e5e7eb;overflow:hidden">
-    <div style="background:#df413f;padding:24px 32px">
-      <span style="font-size:20px;font-weight:700;color:#fff;letter-spacing:-0.02em">7OH<span style="opacity:.7">YEA</span></span>
+    <div style="background:#df413f;padding:22px 32px">
+      <img src="${logo}" alt="7OHYEA" width="128" height="30" style="display:block;border:0;outline:none;text-decoration:none;width:128px;height:auto;max-width:128px;font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.02em" />
     </div>
     <div style="padding:32px">
       ${content}

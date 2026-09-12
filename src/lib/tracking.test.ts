@@ -79,12 +79,19 @@ describe('there is only one copy of it', () => {
     // Guards the consolidation from the other direction: if a call site stopped
     // importing it, the test above would still pass while the link went stale.
     for (const rel of [
-      path.join('src', 'app', 'api', 'orders', 'route.ts'),
+      // The shipped email moved out of the orders PATCH into its own module on
+      // 2026-09-12, so that buying a label could send it too — the PATCH is not
+      // on that path and the customer got nothing. This list names where the
+      // link is BUILT, so it moves with the code rather than being relaxed.
+      path.join('src', 'lib', 'shippedEmail.ts'),
       path.join('src', 'app', 'account', 'page.tsx'),
       path.join('src', 'app', 'admin', 'page.tsx'),
     ]) {
       const src = readFileSync(path.join(process.cwd(), rel), 'utf8');
-      expect(src, `${rel} does not import trackingUrl`).toMatch(/from '@\/lib\/tracking'/);
+      // Both spellings of the same module: pages use the `@/lib` alias, a
+      // sibling inside `src/lib` uses a relative path. Matching only one would
+      // fail a file that imports it perfectly well.
+      expect(src, `${rel} does not import trackingUrl`).toMatch(/from '(?:@\/lib|\.)\/tracking'/);
     }
   });
 });

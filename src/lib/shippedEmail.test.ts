@@ -1,0 +1,182 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
+import { emailWrapper, emailLogoUrl } from './email';
+
+/**
+ * 🔴 Buying a label never told the customer their parcel had shipped.
+ *
+ * `/api/admin/shipping` writes `fulfillment_status: 'fulfilled'` STRAIGHT to
+ * Supabase, and a direct table write runs no application code — so the shipped
+ * email, which lived only in the orders PATCH, never fired for the path a real
+ * parcel takes. The manual "enter tracking by hand" route went through the
+ * PATCH and worked perfectly, which is why every check of this looked fine.
+ * Found 2026-09-12 by a real end-to-end test order.
+ */
+
+const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf8');
+/** Comments first: prose describing the old bug must not read as the bug. */
+const strip = (s: string) => s.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+const BUY = strip(read('app', 'api', 'admin', 'shipping', 'route.ts'));
+const PATCH = strip(read('app', 'api', 'orders', 'route.ts'));
+const LIB = strip(read('lib', 'shippedEmail.ts'));
+
+/**
+ * The `sendShippedEmail({ … })` argument list, on its own.
+ *
+ * 🔑 Scoped, because the fulfilment write a few lines above carries
+ * `carrier: label.carrier || null` too — so a check against the whole file
+ * passes on THAT occurrence while the email is handed something else entirely.
+ * Mutation testing is what showed it: replacing the email's arguments with
+ * nulls left every assertion green.
+ */
+const sendArgs = (() => {
+  const at = BUY.indexOf('sendShippedEmail({');
+  return at < 0 ? '' : BUY.slice(at, BUY.indexOf('});', at));
+})();
+
+describe('buying a label emails the customer', () => {
+  it('🔴 the buy action actually SENDS, not merely imports', () => {
+    // Anchored on the ASSIGNMENT, not just on the call appearing somewhere:
+    // `const emailed = false && await sendShippedEmail(...)` keeps the call
+    // text and sends nothing, and it survived the looser pattern.
+    expect(BUY).toMatch(/const emailed = await sendShippedEmail\(\{/);
+  });
+
+  it('sends AFTER the fulfilment write, so a failed write cannot be announced', () => {
+    const write = BUY.indexOf("fulfillment_status: 'fulfilled'");
+    const send = BUY.indexOf('sendShippedEmail(');
+    expect(write).toBeGreaterThan(-1);
+    expect(send).toBeGreaterThan(write);
+  });
+
+  it('passes the label\'s OWN carrier and tracking, not the order\'s stale row', () => {
+    // The order row in hand was read before the purchase, so its carrier and
+    // tracking are null — reading them back would email "tracking to follow"
+    // on a parcel that has a number.
+    expect(sendArgs).toMatch(/carrier: label\.carrier/);
+    expect(sendArgs).toMatch(/tracking_number: label\.tracking/);
+    // And the customer's own address, not the store's.
+    expect(sendArgs).toMatch(/email: \(order as OrderRow\)\.email/);
+  });
+
+  it('⚠️ checks the result — sendEmail returns false, it does not throw', () => {
+    // Unchecked, a refused send leaves the customer in exactly the state this
+    // fixes: no email, no record, nothing to find.
+    expect(BUY).toMatch(/if \(!emailed\)/);
+    expect(BUY).toContain('shipping.label.email_unsent');
+  });
+
+  it('awaits it rather than firing and forgetting', () => {
+    // A floating promise in a serverless function can be killed the moment the
+    // response returns — the same silent loss, one layer down.
+    expect(BUY).not.toMatch(/void sendShippedEmail\(/);
+  });
+
+  it('an email failure does not fail the purchase', () => {
+    // The postage is already bought. The admin must still be told that.
+    expect(BUY).toMatch(/return NextResponse\.json\(\{ ok: true, \.\.\.label/);
+  });
+});
+
+describe('the orders PATCH', () => {
+  it('uses the same shared implementation', () => {
+    // Two copies would drift on what the email says about the same parcel —
+    // the failure `trackingUrl()` already taught this codebase once.
+    expect(PATCH).toContain('sendShippedEmail(o)');
+    expect(PATCH).not.toContain("renderEmail('shipped'");
+  });
+
+  it('🔴 sends only on a TRANSITION to fulfilled', () => {
+    // Buying a label fulfils the order and emails from there, so a later PATCH
+    // restating `fulfilled` must not send a second copy. Same rule, and the
+    // same `prev` row, that stops a re-cancel handing back stock twice.
+    const block = PATCH.slice(PATCH.indexOf("fulfillment_status === 'fulfilled'"));
+    expect(block).toMatch(/prev[\s\S]{0,160}fulfillment_status !== 'fulfilled'/);
+  });
+});
+
+describe('the shared sender', () => {
+  it('refuses an order with no address instead of sending into the void', () => {
+    expect(LIB).toMatch(/if \(!to\) return false/);
+  });
+
+  it('names the carrier from the order, never a literal', () => {
+    // Three carriers ship from this store; a hardcoded one is wrong on most
+    // parcels. The `via Canada Post` in the template editor is sample data.
+    expect(LIB).not.toMatch(/via (Canada Post|UPS|Purolator)/);
+    expect(LIB).toContain('carrierText');
+  });
+
+  it('links the tracking number through trackingUrl()', () => {
+    expect(LIB).toContain('trackingUrl(');
+  });
+
+  it('says so when there is no tracking number yet', () => {
+    // "Mark as shipped" by hand may have none; an empty box reads as broken.
+    expect(LIB).toContain('tracking number will follow');
+  });
+
+  it('never throws — the postage is already bought', () => {
+    expect(LIB).toMatch(/catch \{\s*return false;\s*\}/);
+  });
+});
+
+describe('the email header carries the logo', () => {
+  const html = emailWrapper('<p>hi</p>');
+
+  it('renders an <img>, absolute, on the red band', () => {
+    expect(html).toMatch(/<img src="https?:\/\/[^"]+" alt="7OHYEA"/);
+    expect(html).toContain('background:#df413f');
+  });
+
+  it('🔴 degrades to the wordmark when images are blocked', () => {
+    // Most clients block remote images and style the ALT text with the img's
+    // own inline styles. White, bold, 20px on the red band is precisely the
+    // header this replaced — so a blocked image costs nothing.
+    const img = html.slice(html.indexOf('<img'), html.indexOf('>', html.indexOf('<img')));
+    expect(img).toContain('alt="7OHYEA"');
+    expect(img).toContain('color:#ffffff');
+    expect(img).toContain('font-weight:700');
+    expect(img).toContain('font-size:20px');
+  });
+
+  it('⚠️ points at the 2x email asset, not the 1096px source', () => {
+    // logo-lockup-dark.png is 50 KB for a 128px slot, on every order email.
+    expect(html).toContain('/logo-email.png');
+    expect(html).not.toContain('logo-lockup-dark.png');
+  });
+
+  it('the asset it names actually ships', () => {
+    // A path with no file is a broken image in every email, and nothing in the
+    // build would say so.
+    expect(existsSync(join(__dirname, '..', '..', 'public', 'logo-email.png'))).toBe(true);
+  });
+
+  it('EMAIL_LOGO_URL overrides the site origin', () => {
+    // During a DNS cutover the storefront domain still answers from the OLD
+    // host, so the logo 404s in every email while the deployment is healthy.
+    const before = process.env.EMAIL_LOGO_URL;
+    try {
+      process.env.EMAIL_LOGO_URL = 'https://example.test/x.png';
+      expect(emailLogoUrl()).toBe('https://example.test/x.png');
+      process.env.EMAIL_LOGO_URL = '';
+      expect(emailLogoUrl()).toMatch(/\/logo-email\.png$/);
+    } finally {
+      if (before === undefined) delete process.env.EMAIL_LOGO_URL;
+      else process.env.EMAIL_LOGO_URL = before;
+    }
+  });
+
+  it('never emits a double slash between origin and path', () => {
+    const before = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SITE_URL = 'https://7ohyea.ca/';
+      expect(emailLogoUrl()).toBe('https://7ohyea.ca/logo-email.png');
+    } finally {
+      if (before === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = before;
+    }
+  });
+});

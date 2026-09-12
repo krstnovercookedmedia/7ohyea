@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
+import { sendShippedEmail } from '@/lib/shippedEmail';
 import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, diagnoseClickship, trackShipment, type ShipAddress, type Shipment } from '@/lib/shipping';
 
 // Both providers poll: Shippo's rate call is synchronous but ClickShip's is not
@@ -166,12 +167,20 @@ export async function POST(req: NextRequest) {
         shipment,
         reference: (order as OrderRow).order_number || orderId,
       });
-      // Save the tracking + carrier to the order (this triggers the "shipped" email).
+      // Save the tracking + carrier to the order.
       // The postage is already paid at this point, so the order MUST get its
       // tracking info even if the second write fails. Done as two statements
       // because Postgres rejects the whole update over one unknown column, and
       // label_txn only exists once 2026_08_order_cancel.sql is applied —
       // combining them would mean a bought label with an order left unfulfilled.
+      //
+      // 🔴 This is a DIRECT table write, so it runs no application code. The
+      // comment here used to claim it "triggers the shipped email" and it never
+      // did — that email lives in the orders PATCH, which this path does not
+      // call. So every order fulfilled by buying a label went out with no
+      // tracking email at all, while the manual "enter tracking by hand" route
+      // worked perfectly. Found by a real test order, 2026-09-12. The send is
+      // now explicit, below.
       await sb.from('orders').update({
         carrier: label.carrier || null,
         tracking_number: label.tracking || null,
@@ -216,7 +225,33 @@ export async function POST(req: NextRequest) {
           });
         }
       }
-      return NextResponse.json({ ok: true, ...label });
+      // Tell the customer. Best-effort and awaited — awaited because a fire-
+      // and-forget promise in a serverless function can be killed when the
+      // response returns, which is the same class of silent loss this whole
+      // section is about; best-effort because the label is bought and the admin
+      // must still be told that, whatever the mail provider does.
+      //
+      // ⚠️ `sendEmail` returns false, it does not throw. A failure that is not
+      // checked here would leave the shipped email in exactly the state it was
+      // already in — never sent, nothing recorded — so a false is reported.
+      const emailed = await sendShippedEmail({
+        email: (order as OrderRow).email,
+        order_number: (order as OrderRow).order_number,
+        carrier: label.carrier,
+        tracking_number: label.tracking,
+      });
+      if (!emailed) {
+        void reportError('shipping.label.email_unsent', 'shipped email not sent after buying a label', {
+          detail: {
+            orderId,
+            orderNumber: (order as OrderRow).order_number,
+            hasEmail: (order as OrderRow).email ? 'yes' : 'MISSING',
+            tracking: label.tracking || null,
+          },
+          alert: false,
+        });
+      }
+      return NextResponse.json({ ok: true, ...label, emailed });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not buy the label.' }, { status: 500 });
     }

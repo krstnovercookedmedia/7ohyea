@@ -16,7 +16,7 @@ import { reportError } from '@/lib/report';
 import { statusEffects } from '@/lib/orderStatus';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import { isCanadianPostal, formatPostal } from '@/lib/postal';
-import { trackingUrl } from '@/lib/tracking';
+import { sendShippedEmail } from '@/lib/shippedEmail';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 
@@ -471,9 +471,6 @@ export async function PATCH(req: NextRequest) {
     // Customer status emails (best-effort — never block the update)
     try {
       const o = data as { email?: string; order_number?: string; total?: number; carrier?: string; tracking_number?: string };
-      const btn = (href: string, label: string) =>
-        `<a href="${href}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">${label}</a>`;
-
       if (payment_status === 'paid' && o?.email) {
         const paid = await renderEmail('payment_received', {
           orderNumber: o.order_number || '',
@@ -486,19 +483,15 @@ export async function PATCH(req: NextRequest) {
         await sendEmail(o.email, paid.subject, html);
       }
 
-      if (fulfillment_status === 'fulfilled' && o?.email) {
-        const tn = o.tracking_number;
-        const trackingBlock = tn
-          ? `<p style="margin:0 0 6px;color:#374151">Tracking number:</p>
-             <p style="margin:0 0 18px;font-family:monospace;font-weight:700;color:#111">${tn}</p>
-             <p style="margin:0">${btn(trackingUrl(o.carrier, tn), 'Track your package →')}</p>`
-          : `<p style="margin:0;color:#374151">Your tracking number will follow shortly.</p>`;
-        const shipped = await renderEmail('shipped', {
-          orderNumber: o.order_number || '',
-          carrierText: o.carrier ? ` via ${o.carrier}` : '',
-          trackingBlock,
-        });
-        await sendEmail(o.email, shipped.subject, shipped.html);
+      // 🔴 Gated on the TRANSITION, not on the requested value. Buying a label
+      // fulfils the order in `/api/admin/shipping` and sends this email from
+      // there, so a later PATCH that merely restates `fulfilled` must not send
+      // a second copy — and marking an order shipped twice by hand should not
+      // either. Same rule, and the same `prev` row, that stops a re-cancel
+      // handing back stock twice.
+      if (fulfillment_status === 'fulfilled'
+          && (prev as { fulfillment_status?: string } | null)?.fulfillment_status !== 'fulfilled') {
+        await sendShippedEmail(o);
       }
     } catch {}
 

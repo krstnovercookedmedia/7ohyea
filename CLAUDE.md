@@ -3992,6 +3992,56 @@ are all called with the service key; none is meant to be reachable from a browse
   The interface fields carry `| null` so the fix typechecks, and
   `clearableFields.test.ts` fails on `set('<field>', … undefined)` for any of
   them.
+### 🔴 Buying a label sent the customer NOTHING (fixed 2026-09-12)
+Found by the owner's first real end-to-end test order. The parcel was fulfilled,
+the tracking number was on the order, the Label PDF was there — and no shipped
+email ever went out.
+- **The mechanism.** `/api/admin/shipping` writes
+  `fulfillment_status: 'fulfilled'` **straight to Supabase**, and a direct table
+  write runs no application code. The shipped email lived inline in the orders
+  PATCH, which that path never calls. Its own comment claimed the write
+  *"triggers the shipped email"* — **the note asserted the behaviour instead of
+  the code providing it**, which is how it survived every review.
+- 🔑 **The manual path worked, which is exactly why nobody caught it.**
+  "Already shipped it yourself? Enter tracking by hand" goes through `patch()`
+  → the PATCH → the email. So the feature was demonstrably fine whenever it was
+  checked by hand, and broken on the path a real parcel takes.
+- **One implementation now, `src/lib/shippedEmail.ts`**, called from both. Two
+  copies would drift on what they say about the same parcel — the failure
+  `trackingUrl()` already taught this codebase once.
+- 🔴 **The PATCH now sends only on a TRANSITION to fulfilled**, read off the
+  same `prev` row that stops a re-cancel handing back stock twice. Without it,
+  buying a label (email from the buy route) and then any later PATCH restating
+  `fulfilled` would send a second copy.
+- The buy route **awaits** it — a floating promise in a serverless function can
+  be killed when the response returns — and checks the result, because
+  `sendEmail` returns `false` rather than throwing. A false reports
+  `shipping.label.email_unsent`. An email failure never fails the purchase: the
+  postage is already bought and the admin has to be told that.
+- ⚠️ Pinned by `shippedEmail.test.ts`, **eleven mutations verified**. Two
+  survived the first pass and both are instructive: `const emailed = false &&
+  await sendShippedEmail(…)` keeps the call text, so the assertion has to anchor
+  on the *assignment*; and `carrier: label.carrier || null` appears in the
+  fulfilment write a few lines above, so a whole-file check passes on the wrong
+  occurrence — the argument list is sliced out and asserted on its own.
+
+### The email header is the logo, and it degrades to the wordmark
+`emailWrapper()` renders `public/logo-email.png` (256×60, 4.3 KB — a 2× asset
+for a 128px slot) on the red band, instead of the wordmark typed in HTML.
+- 🔑 **Most clients block remote images**, and render the alt text using the
+  `<img>`'s own inline styles. So the tag carries `color:#ffffff;
+  font-weight:700; font-size:20px` and `alt="7OHYEA"` — with images off the
+  header is *precisely* what it was before. The band stays a background
+  **colour**, never part of the image, or a blocked header is a white gap.
+- ⚠️ **Don't point it at `logo-lockup-dark.png`** to save a file: 1096px and
+  50 KB, sent on every order email, for a 128px slot. And it must be the **dark**
+  colourway — white wordmark on a red band.
+- 🔴 **`EMAIL_LOGO_URL` exists for the cutover window and nothing else.** The
+  default is `NEXT_PUBLIC_SITE_URL + /logo-email.png`, which is correct
+  permanently — but while `7ohyea.ca` is still answered by Wix that URL 404s,
+  so the logo is a broken image in every email **even though the deployment is
+  healthy**. Set it to the `.vercel.app` origin until DNS moves, then delete it.
+
 - **`trackingUrl()` is defined once**, in `src/lib/tracking.ts`. It used to exist
   twice — in `account/page.tsx` (a page component imported as a utility by the
   order-detail page) and privately inside `api/orders/route.ts` for the shipped
