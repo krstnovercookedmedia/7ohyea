@@ -4088,16 +4088,35 @@ email ever went out.
   fulfilment write a few lines above, so a whole-file check passes on the wrong
   occurrence — the argument list is sliced out and asserted on its own.
 
-### The email header is the logo MARK on a white ground
-`emailWrapper()` renders `public/logo-email-mark.png` (104x104, 4.3 KB — a 2x
-asset for a 52px slot). The mark alone, no wordmark, at the owner's request
-2026-09-12.
-- 🔴 **The ground is WHITE, and it has to be.** The disc's own red and the brand
-  red of the band this replaced are one step apart on two channels — below the
-  threshold of vision, which is exactly why `brand.ts` records them as one
-  colour. On that band the disc vanishes into it and leaves a white cross
-  floating in a red rectangle, which reads as a broken image rather than a logo.
-  A 1px rule underneath is what keeps the header reading as a header.
+### The email header is the logo LOCKUP on a white ground
+`emailWrapper()` renders `public/logo-lockup-light.png` at **40px tall** (the
+artwork is 4.27:1, so 171px wide — the size the admin login already uses).
+
+⚠️ **It was the MARK for a few hours on 2026-09-12 and is now the LOCKUP**
+(owner: *"https://7ohyea.ca/logo-lockup-light.png use this in the Email HTML"*).
+Both decisions are the owner's and both are recorded here, because the reasoning
+below was written for the mark and only half of it survived the change.
+- 🔴 **The ground is WHITE, and with the lockup that is no longer merely
+  preferable.** `logo-lockup-light.png` is the **light colourway — black
+  wordmark**, which on the brand red measures **1.9:1** and is unreadable. The
+  mark alone had a softer version of the same problem: its disc is one step off
+  that red on two channels (below the threshold of vision, which is why
+  `brand.ts` records them as one colour), so it vanished into the band and left
+  a white cross floating in a rectangle. A 1px rule underneath is what keeps the
+  header reading as a header now that the band carries no colour of its own.
+  ⚠️ **`logo-lockup-dark.png` is the white-wordmark pair** and is the file to
+  use if this ever moves onto a dark ground. Changing the ground without
+  changing the file is the failure, in either direction.
+- ⚠️ **40px, not the mark's 52.** A 4.27:1 lockup at 52 tall is 222px wide —
+  nearly half the 496px content column — and reads as a banner rather than a
+  header.
+- ⚠️ **Accepted cost: ~28 KB, fetched on every order email.** A dedicated
+  email-sized asset would be about a third of that, which is precisely why
+  `logo-email-mark.png` exists at 104px instead of pointing at the 512px mark.
+  Judged worth it for one URL across every email surface; if it ever matters,
+  render a 342×80 lockup in `scripts/render-logo.mjs` and repoint.
+  🔑 **`logo-email-mark.png` is NOT now unused** — see the sender-avatar note
+  below. Don't delete it.
 - 🔑 **Most clients block remote images** and render the alt text using the
   `<img>`'s own inline styles, so the tag carries `color:#df413f;
   font-weight:700; font-size:20px` and `alt="7OHYEA"` — a legible wordmark
@@ -4124,6 +4143,31 @@ asset for a 52px slot). The mark alone, no wordmark, at the owner's request
   (`authEmailTemplates.test.ts`) and here.
 - ⚠️ **Don't point it at `logo-mark.png`** to save a file: 512px and 29 KB for a
   52px slot, on every order email.
+
+### 🔴 The sender AVATAR is BIMI — not a code change, and not a PNG
+Owner, 2026-09-12: *"https://7ohyea.ca/logo-email-mark.png use this in the
+profile picture of the email."* The intent is right and the asset is the right
+artwork, but **nothing in this repo can set it**, and the file cannot be the one
+that does. Worth stating in full so it is not re-filed as a task.
+- The circular picture beside the sender in Gmail comes from **BIMI** (Brand
+  Indicators for Message Identification), which is a **DNS TXT record** at
+  `default._bimi.7ohyea.com`. An `<img>` in the message body cannot influence
+  it; it is not part of the HTML at all.
+- 🔴 **BIMI requires SVG Tiny Portable/Secure — PNG is not accepted.** So
+  `logo-email-mark.png` is the wrong format by the spec, though `brand/` now
+  holds the vector it would be derived from. The file must also be square, carry
+  a `<title>`, and drop every external reference and script.
+- 🔴 **Gmail additionally requires a VMC** (Verified Mark Certificate) from
+  DigiCert or Entrust, which needs a **registered trademark** and runs roughly
+  US$1,000+/year. Without one Gmail keeps showing the letter avatar however
+  correct the DNS is. Some clients (Apple Mail, Yahoo, Fastmail) honour BIMI
+  without a VMC, so it is not worthless — just not the Gmail result.
+- **It also needs DMARC at enforcement** (`p=quarantine` or `p=reject`) on the
+  sending domain. Unverified here — the sandbox has no egress — and worth
+  reading before anything else, since it is free and is a prerequisite.
+- ⚠️ **So `logo-email-mark.png` stays in the repo**: it is no longer the email
+  header, and it is the asset a BIMI SVG would be cut from. It is generated by
+  `scripts/render-logo.mjs` like everything else.
 - 🔴 **`EMAIL_LOGO_URL` exists for the cutover window and nothing else.** The
   default is `NEXT_PUBLIC_SITE_URL + /logo-email-mark.png`, correct permanently
   — but while `7ohyea.ca` is answered by Wix that URL 404s, so the logo is a

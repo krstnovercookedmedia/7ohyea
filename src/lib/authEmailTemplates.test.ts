@@ -62,8 +62,8 @@ describe('Supabase Auth email templates', () => {
         // against nothing. The preview origin is worse than useless: it carries
         // Vercel Authentication, so an email client's image proxy gets a login
         // page — which is how this logo was already broken once.
-        expect(src).toBe('https://7ohyea.ca/logo-email-mark.png');
-        const file = join(__dirname, '..', '..', 'public', 'logo-email-mark.png');
+        expect(src).toBe('https://7ohyea.ca/logo-lockup-light.png');
+        const file = join(__dirname, '..', '..', 'public', 'logo-lockup-light.png');
         expect(existsSync(file), `${src} has no file in public/`).toBe(true);
       });
 
@@ -82,18 +82,20 @@ describe('Supabase Auth email templates', () => {
         // A blocked image renders its alt text inside the box the width
         // declares. `width="52"` cut "7OHYEA" to **"7OHY"** — reported off a
         // live email 2026-09-12 — because the word at 20px bold needs about
-        // 90px. Height alone still lands the square source at 52px.
+        // 90px. Height alone sizes the lockup by its own 4.27:1 aspect.
         const img = html.match(/<img[^>]*>/)![0];
         expect(img, 'width attribute clips the alt text').not.toMatch(/\swidth\s*=/);
         expect(img, 'width: in the style clips the alt text').not.toMatch(/[;"]\s*width\s*:/);
-        expect(img, 'height is what sizes it instead').toMatch(/height\s*:\s*52px/);
+        expect(img, 'height is what sizes it instead').toMatch(/height\s*:\s*40px/);
       });
 
       it('🔴 the header ground is white, not brand red', () => {
-        // The disc in the mark is one step off the brand red on two channels —
-        // below the threshold of vision — so on a red band it vanishes and
-        // leaves a white cross floating in a rectangle. Same reason
-        // `emailWrapper()` was changed.
+        // `logo-lockup-light.png` is the LIGHT colourway — its wordmark is
+        // black, which on the brand red is 1.9:1 and unreadable. (The mark
+        // alone, which this used to carry, had a softer version of the same
+        // problem: its disc is one step off that red and vanished into it.)
+        // `logo-lockup-dark.png` is the pair for a dark ground; swapping the
+        // ground without swapping the file is the failure.
         const header = html.match(/<div style="background:([^;"]+)[^"]*"[^>]*>\s*<img/);
         expect(header, 'header div not found').toBeTruthy();
         expect(header![1].toLowerCase()).toBe('#ffffff');

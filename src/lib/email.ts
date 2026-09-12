@@ -206,27 +206,40 @@ export function businessAddress(): string {
  * ⚠️ The five **Supabase Auth** emails — password reset, signup confirmation,
  * invite, magic link, email change — do not come through here at all and have
  * no override. They hardcode the same logo url from templates pasted into the
- * Supabase dashboard; see `supabase/email-templates/`.
+ * Supabase dashboard; see `supabase/email-templates/`. **Change this URL and
+ * you must re-paste all five**, or a customer's password reset carries
+ * different branding from their order confirmation.
+ *
+ * ⚠️ **It is the LOCKUP, not the mark** (owner's instruction 2026-09-12), so it
+ * serves `logo-lockup-light.png` — 1093×256, ~28 KB. That is larger than a
+ * dedicated email asset would be (`logo-email-mark.png` exists at 104px for
+ * exactly this reason), and it is fetched on every order email. Accepted: it is
+ * a fetch rather than payload, and one URL across every email surface is worth
+ * more than the bytes. If it ever matters, render a 342×80 crop in
+ * `scripts/render-logo.mjs` and point here — same artwork, ~⅓ the size.
  */
 export function emailLogoUrl(): string {
   const override = (process.env.EMAIL_LOGO_URL || '').trim();
   if (override) return override;
   const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca').trim().replace(/\/+$/, '');
-  return `${base}/logo-email-mark.png`;
+  return `${base}/logo-lockup-light.png`;
 }
 
 export function emailWrapper(content: string) {
-  // The header is the MARK alone — the red disc and its cross — at the owner's
-  // request (2026-09-12). No wordmark, no typed "7OHYEA".
+  // The header is the full LOCKUP — red disc, cross and wordmark — at the
+  // owner's request (2026-09-12). It was the mark alone for a few hours earlier
+  // that day; the lockup replaced it once the vector sources arrived.
   //
-  // 🔴 The ground is WHITE, and it has to be. The disc's own red and the brand
-  // red of the band this replaced are one step apart on two channels — below
-  // the threshold of vision, which is the whole reason `brand.ts` records them
-  // as the same colour. On that band the disc would vanish into it and leave a
-  // white cross floating in a red rectangle, which reads as a broken image
-  // rather than as a logo. The mark is drawn to sit on a light ground;
-  // the rule underneath is what keeps the header reading as a header once the
-  // band's colour is gone.
+  // 🔴 The ground is WHITE, and with the lockup it is no longer merely
+  // preferable. `logo-lockup-light.png` is the LIGHT colourway: its wordmark is
+  // **black**, which on a brand-red band is 1.9:1 and unreadable. (The mark
+  // alone had a softer version of the same problem — the disc is one step off
+  // the band's red, so it vanished into it and left a white cross floating in a
+  // rectangle.) The 1px rule underneath is what keeps the header reading as a
+  // header now that the band carries no colour of its own.
+  // ⚠️ `logo-lockup-dark.png` is the white-wordmark pair and would be the one
+  // to use if this ever moves back onto a dark ground. Swapping the ground
+  // without swapping the file is the failure.
   //
   // 🔑 It still DEGRADES to text. Most clients block remote images by default
   // and render the alt text using the <img>'s own inline styles, so the bold
@@ -240,21 +253,20 @@ export function emailWrapper(content: string) {
   // clipped the brand's own name to **"7OHY"**. Reported off a live email
   // 2026-09-12; it had been wrong in every order confirmation since the header
   // was built, and it is invisible to anyone whose client loads images.
-  // With height alone the picture still lands at 52px (the source is square)
-  // while the alt text is free to take the width the word needs.
-  // ⚠️ The cost is that a client ignoring `height` draws the 104px source at
-  // full size. A logo twice its intended size is a worse-looking email; a
-  // clipped brand name is a wrong one, and it happens by default rather than
-  // in an edge case.
+  // Height alone sizes the picture by its own aspect (4.27:1, so 40px tall is
+  // 171px wide) while the alt text stays free to take the width it needs.
+  // ⚠️ The cost is a client that ignores `height` drawing the 1093px source at
+  // full size. A logo too large is a worse-looking email; a clipped brand name
+  // is a wrong one, and it happened by default rather than in an edge case.
   //
-  // ⚠️ `logo-email-mark.png` is 104px square for a 52px slot — retina. Don't
-  // point this at `logo-mark.png` (512px, 29 KB) to save a file; it is 7× the
-  // bytes in something sent on every single order.
+  // ⚠️ 40px, not the mark's 52. A 4.27:1 lockup at 52 tall is 222px wide —
+  // nearly half the 496px content column — and reads as a banner rather than a
+  // header. 171×40 is the size the admin login already uses.
   const logo = emailLogoUrl();
   return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:system-ui,sans-serif">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #e5e7eb;overflow:hidden">
     <div style="background:#ffffff;padding:22px 32px;border-bottom:1px solid #e5e7eb">
-      <img src="${logo}" alt="7OHYEA" height="52" style="display:block;border:0;outline:none;text-decoration:none;height:52px;font-size:20px;font-weight:700;color:#df413f;letter-spacing:-0.02em" />
+      <img src="${logo}" alt="7OHYEA" height="40" style="display:block;border:0;outline:none;text-decoration:none;height:40px;font-size:20px;font-weight:700;color:#df413f;letter-spacing:-0.02em" />
     </div>
     <div style="padding:32px">
       ${content}

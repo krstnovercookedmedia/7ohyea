@@ -94,10 +94,10 @@ describe('the header logo degrades to readable text', () => {
   });
 
   it('🔴 declares no width, or the alt text is cut off', () => {
-    // Height alone still lands the square source at 52px, while the text is
-    // free to take the ~90px "7OHYEA" needs at 20px bold.
+    // Height alone sizes the lockup by its own aspect (4.27:1), while the alt
+    // text stays free to take the ~90px "7OHYEA" needs at 20px bold.
     expect(img(), 'width attribute clips the alt text').not.toMatch(/\swidth\s*=/);
     expect(img(), 'width: in the style clips the alt text').not.toMatch(/[;"]\s*width\s*:/);
-    expect(img()).toMatch(/height:52px/);
+    expect(img()).toMatch(/height:40px/);
   });
 });

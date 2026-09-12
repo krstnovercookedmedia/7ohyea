@@ -123,7 +123,7 @@ describe('the shared sender', () => {
   });
 });
 
-describe('the email header carries the logo MARK', () => {
+describe('the email header carries the logo LOCKUP', () => {
   const html = emailWrapper('<p>hi</p>');
   const img = html.slice(html.indexOf('<img'), html.indexOf('>', html.indexOf('<img')));
 
@@ -152,28 +152,31 @@ describe('the email header carries the logo MARK', () => {
     expect(img).toContain('font-size:20px');
   });
 
-  it('⚠️ points at the 2x email asset, not the 512px source', () => {
-    // logo-mark.png is 29 KB for a 52px slot, on every order email.
-    expect(html).toContain('/logo-email-mark.png');
+  it('⚠️ points at the LIGHT lockup, and the ground is why', () => {
+    // Owner's instruction 2026-09-12: the full lockup in the email, the mark
+    // alone as the sender avatar. The light colourway has a BLACK wordmark, so
+    // it is the one that belongs on the white header — `logo-lockup-dark.png`
+    // there would be white-on-white and invisible.
+    expect(html).toContain('/logo-lockup-light.png');
+    expect(html).not.toContain('logo-lockup-dark');
+    // Not the 512px mark either: 29 KB on every order email.
     expect(html).not.toMatch(/["/]logo-mark\.png/);
-    // And not the lockup — the owner asked for the mark alone, no wordmark.
-    expect(html).not.toContain('logo-lockup');
   });
 
-  it('is square, because the mark is — sized by HEIGHT alone', () => {
-    // 🔴 This asserted `width="52" height="52"` until 2026-09-12, and that
-    // assertion was the bug. A blocked image renders its alt text inside the
-    // box the WIDTH declares, so 52px clipped "7OHYEA" to **"7OHY"** — in
-    // every order confirmation, for every reader whose client blocks images,
-    // which is most of them on a first message from a new sender.
+  it('🔴 is sized by HEIGHT alone, so the alt text is not boxed', () => {
+    // This test has been rewritten twice in one day, and both rewrites matter.
     //
-    // The squareness this test exists for is unchanged: the source is square
-    // and height alone preserves its ratio. What changed is that the alt text
-    // is no longer boxed. See the note in `email.ts` for the trade-off, and
-    // `email.test.ts` / `authEmailTemplates.test.ts` for the same rule on the
-    // wrapper and the five Supabase templates.
-    expect(img).toContain('height="52"');
-    expect(img).toContain('height:52px');
+    // It first asserted `width="52" height="52"` — and that assertion WAS the
+    // bug. A blocked image renders its alt text inside the box the WIDTH
+    // declares, so 52px clipped "7OHYEA" to **"7OHY"** in every order
+    // confirmation, for every reader whose client blocks images.
+    //
+    // It then asserted squareness, which was true of the mark and is NOT true
+    // of the lockup (4.27:1). Height alone is the invariant that survived both
+    // changes: it sizes the picture by its own aspect whatever the artwork is,
+    // and leaves the alt text free. 40px, not 52 — see `email.ts` for why.
+    expect(img).toContain('height="40"');
+    expect(img).toContain('height:40px');
     expect(img, 'a declared width clips the alt text').not.toMatch(/\swidth\s*=/);
     expect(img, 'a declared width clips the alt text').not.toMatch(/[;"]\s*width\s*:/);
   });
@@ -181,7 +184,7 @@ describe('the email header carries the logo MARK', () => {
   it('the asset it names actually ships', () => {
     // A path with no file is a broken image in every email, and nothing in the
     // build would say so.
-    expect(existsSync(join(__dirname, '..', '..', 'public', 'logo-email-mark.png'))).toBe(true);
+    expect(existsSync(join(__dirname, '..', '..', 'public', 'logo-lockup-light.png'))).toBe(true);
   });
 
   it('EMAIL_LOGO_URL overrides the site origin', () => {
@@ -192,7 +195,7 @@ describe('the email header carries the logo MARK', () => {
       process.env.EMAIL_LOGO_URL = 'https://example.test/x.png';
       expect(emailLogoUrl()).toBe('https://example.test/x.png');
       process.env.EMAIL_LOGO_URL = '';
-      expect(emailLogoUrl()).toMatch(/\/logo-email-mark\.png$/);
+      expect(emailLogoUrl()).toMatch(/\/logo-lockup-light\.png$/);
     } finally {
       if (before === undefined) delete process.env.EMAIL_LOGO_URL;
       else process.env.EMAIL_LOGO_URL = before;
@@ -203,7 +206,7 @@ describe('the email header carries the logo MARK', () => {
     const before = process.env.NEXT_PUBLIC_SITE_URL;
     try {
       process.env.NEXT_PUBLIC_SITE_URL = 'https://7ohyea.ca/';
-      expect(emailLogoUrl()).toBe('https://7ohyea.ca/logo-email-mark.png');
+      expect(emailLogoUrl()).toBe('https://7ohyea.ca/logo-lockup-light.png');
     } finally {
       if (before === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
       else process.env.NEXT_PUBLIC_SITE_URL = before;
