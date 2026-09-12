@@ -2325,9 +2325,49 @@ there is no edge left to see. Card 554px, down from ~630.
 - Desktop is untouched: two columns, the 14% seam gradient, 334px tall.
 
 ## Brand logo (IMPORTANT — two colourways, no filters)
-The logo is a horizontal **lockup**: red disc + wordmark, roughly 4.3:1. Supplied
-as a vector PDF brand sheet with both colourways; the site assets were rendered
-from it at 900 dpi and cut to transparency.
+The logo is a horizontal **lockup**: red disc + wordmark, roughly 4.3:1.
+
+✅ **The vector sources are in the repo: `brand/Light.svg` and `brand/Dark.svg`**
+(owner supplied them 2026-09-12), and **every raster is now generated from them
+by `scripts/render-logo.mjs`.** Change the artwork by replacing the SVG and
+re-running the script — never by editing a PNG.
+
+    node scripts/render-logo.mjs            # rewrite the six rasters
+    node scripts/render-logo.mjs --check    # verify, write nothing, exit 1 on drift
+
+- 🔴 **What hand-cutting cost, so nobody goes back to it.** The old assets were
+  rendered from a PDF brand sheet at 900 dpi and cut to transparency by hand,
+  which produced a disc one step off the brand red (see Brand red above) and
+  **two lockups three pixels apart in width** — 1093 and 1096, for artwork that
+  is the same shape in both colourways. The generated pair is identical by
+  construction. Every file also got smaller: the email mark 4.3 → 2.1 KB, the
+  512px mark 29.4 → 24.1 KB, the lockups 41.5/49.7 → 27.8/28.4 KB.
+- 🔑 **The mark is extracted by narrowing the viewBox, not by cropping.** The
+  disc is `cx=50.15 cy=50.15 r=50.15`, so it occupies exactly the first
+  100.3 × 100.3 of the 429.28 × 100.3 artboard and every wordmark path starts
+  beyond x=115. `viewBox="0 0 100.3 100.3"` isolates it with no rectangle to
+  measure or re-derive. The script **raises if that artboard ever changes**,
+  because the square stops being valid the moment it does.
+- **Two guards, both mutation-verified.** `assertBrandRed()` samples the
+  *rendered* disc rather than trusting the SVG's text, so it catches a drifted
+  source and a renderer that shifts colour — it reproduces the historical
+  `#de403f` failure exactly when pointed at a drifted file. The viewBox check
+  covers the other half.
+- ⚠️ **`src/app/favicon.ico` is deliberately NOT regenerated.** It is a real
+  multi-size ICO (6 entries from 16×16) and sharp cannot write that format, so
+  it would mean a second encoder for an asset whose only flaw is invisible at
+  16px — and browsers cache favicons hard enough that a malformed one is worse
+  than a slightly-off one. The geometry is unchanged, so it still matches.
+- ⚠️ **The SVGs live in `brand/`, not `public/`, on purpose.** `public/` is
+  served, and this codebase refuses SVG on every upload path because it is XML
+  that can carry script. These are ours rather than an upload, so the rule does
+  not strictly apply — but they are a build input, and nothing should point an
+  `<img>` at them.
+- ⚠️ **The dark colourway differs from the light one by exactly six
+  `class="cls-1"` attributes** on the wordmark paths; the disc and cross are
+  byte-identical. Rendering Dark from Light by forcing `fill="#fff"` on the root
+  produces a **byte-identical** file (verified). Use the real `Dark.svg`
+  regardless — the equivalence is a fact about today's artwork, not a property.
 
 - `public/logo-lockup-light.png` — **black** wordmark, for light backgrounds
   (header, age gate, admin login). `public/logo-lockup-dark.png` — **white**
@@ -2973,10 +3013,21 @@ stored text compares byte-identical to the source.
   nobody notices until a customer writes to it and gets nothing back.
 
 ## Brand red (one source: src/config/brand.ts)
-- **`#df413f` — the logo red, chosen by the owner 2026-08-14.** Sampling
-  `public/logo-mark.png` gives `#de403f` as the modal value (95% of red pixels);
-  `#df413f` is one step off that on two channels, below the threshold of vision,
-  and is the value the owner picked, so it's the recorded one.
+- **`#df413f` — the logo red, chosen by the owner 2026-08-14.**
+  ✅ **Confirmed against the vector source 2026-09-12, and the old discrepancy
+  is explained.** This note used to read: *"sampling `public/logo-mark.png`
+  gives `#de403f` as the modal value (95% of red pixels); `#df413f` is one step
+  off that on two channels, below the threshold of vision, and is the value the
+  owner picked, so it's the recorded one."* That treated a real mismatch as a
+  matter of the owner's preference. `brand/Light.svg` declares
+  `.cls-2 { fill: #df413f }`, so **`#de403f` was never a second red** — it was a
+  rasterisation artifact of the PDF-render-and-hand-cut pipeline that made the
+  old PNGs, and the owner's figure was the true one all along. Re-rendered from
+  the vector, the disc measures `#df413f` at 71.6% (the old file: `#de403f` at
+  71.0%, same method).
+  🔑 The reusable part: **a colour sampled from a raster is evidence about that
+  file, not about the brand.** Go to the vector before recording a discrepancy
+  as a decision.
 - **`RED` and `RED_ON_DARK` hold the same value today.** This shade works on
   white (4.23:1) *and* on near-black (4.59:1), which `#8f1320` never did — it was
   2.11:1 on near-black, effectively invisible, which is why two values existed.
