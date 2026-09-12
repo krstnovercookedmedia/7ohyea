@@ -3,6 +3,12 @@
    Canadian (BC) · for laboratory & research use
    ============================================================ */
 
+// ⚠️ The ONLY import this file may take, and it is safe for the same reason
+// this file is: `packStock.ts` has no imports of its own. Everything here is
+// read by client components, so anything reachable from here ships to every
+// visitor. Keep it that way — see the note at the top of `packStock.ts`.
+import { packSoldOut, allPacksSoldOut } from './packStock';
+
 export interface Product {
   id: string;
   name: string;
@@ -78,6 +84,19 @@ export interface Product {
    * and a client cannot ask for a discount that is not on.
    */
   salePercent?: number;
+  /**
+   * Pack quantities the owner has taken off sale, e.g. `[100, 200]`.
+   *
+   * Separate from `stock` because they answer different questions. `stock` is a
+   * count in UNITS that the reservation RPC decrements under a row lock; this
+   * is a hand-set flag meaning "don't sell this size for now", with no
+   * arithmetic behind it and nothing to race. A product can have plenty of
+   * stock and still have one size marked off.
+   *
+   * Absent or empty means every size is on sale, which is every product today.
+   * See `packStock.ts` for why a malformed value fails open.
+   */
+  soldOutPacks?: number[] | null;
   batch: string;
   stock?: number; // undefined = unlimited, 0 = out of stock
 }
@@ -672,7 +691,19 @@ export function coaSourceFor(id: string): string | undefined {
 // (no dropdowns). Server-authoritative: the order total is recomputed from
 // packPrice() when the order is created, so customers can never be charged a
 // client-forged amount.
-export interface PackTier { qty: number; label: string; off: number; }
+export interface PackTier {
+  qty: number;
+  label: string;
+  off: number;
+  /**
+   * Marked unavailable in /admin. The tier is still RETURNED rather than
+   * filtered out, so the picker can grey it in place: a size that silently
+   * disappears reads as the store never having sold it, and a returning
+   * customer looking for the 30-pack they always buy concludes it was
+   * discontinued. Greyed, it says "temporarily gone" — which is what it means.
+   */
+  soldOut?: boolean;
+}
 
 /** Pack quantity → price in dollars. Keys are stringified integers. */
 export type PackPrices = Record<string, number>;
@@ -854,16 +885,53 @@ export function productSupportsPacks(p: Product): boolean {
  */
 export function smallestPackFor(p: Product): number {
   const tiers = packTiersFor(p);
+  // 🔴 The smallest SELLABLE size, not the smallest size. Preselecting a tier
+  // the owner has marked sold out puts the product page in a state where Add to
+  // cart is disabled the moment it loads, for a product that is perfectly
+  // buyable one tile along — which reads as the product being gone.
+  const open = tiers.find(t => !t.soldOut);
+  if (open) return open.qty;
+  // Everything is sold out. Fall back to the first tier so the picker still has
+  // a selection to render; `productAvailable()` is what disables Add to cart,
+  // and returning a quantity the product does not sell would be worse.
   return tiers.length ? tiers[0].qty : 1;
 }
 
 export function packTiersFor(p: Product): PackTier[] {
   const ladder = cleanPackPrices(p.packPrices);
-  if (!ladder) return PACK_TIERS;
-  return Object.keys(ladder)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .map(qty => ({ qty, label: packTierLabel(qty, p.unit), off: 0 }));
+  const qtys = ladder
+    ? Object.keys(ladder).map(Number).sort((a, b) => a - b)
+    : PACK_TIERS.map(t => t.qty);
+  return qtys.map(qty => ({
+    qty,
+    label: ladder ? packTierLabel(qty, p.unit) : (PACK_TIERS.find(t => t.qty === qty)?.label ?? packTierLabel(qty, p.unit)),
+    off: 0,
+    soldOut: packSoldOut(p, qty),
+  }));
+}
+
+/**
+ * Can a customer buy this product at all right now?
+ *
+ * 🔴 One definition, read by the product page AND `ProductCard`. It was the
+ * same expression written out twice — `p.stock === undefined || p.stock === null
+ * || p.stock > 0` in both files — which is the shape that produced the
+ * `trackingUrl()` bug this codebase already paid for: the grid and the product
+ * page disagreeing about whether something is for sale, with nothing to catch
+ * it. Adding the sold-out-packs half to one copy and not the other would have
+ * done exactly that.
+ *
+ * Two ways to be unavailable and they are checked in this order:
+ *   1. tracked inventory has run out (`stock` at 0);
+ *   2. every pack size the product sells is marked sold out.
+ *
+ * A product not sold in packs is judged on the single unit, since that is the
+ * only thing it sells — otherwise marking `1` sold out would do nothing.
+ */
+export function productAvailable(p: Product): boolean {
+  if (p.stock !== undefined && p.stock !== null && Number(p.stock) <= 0) return false;
+  if (!productSupportsPacks(p)) return !packSoldOut(p, 1);
+  return !allPacksSoldOut(p, packTiersFor(p).map(t => t.qty));
 }
 
 /**

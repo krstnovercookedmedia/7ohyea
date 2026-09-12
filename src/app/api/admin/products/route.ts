@@ -32,6 +32,39 @@ function saleError(fields: Record<string, unknown>): string | null {
   return null;
 }
 
+/**
+ * Normalise `sold_out_packs` before it reaches Postgres.
+ *
+ * The column is `integer[]`, so a bad value is rejected by the database with a
+ * raw type error nobody can act on. This turns that into a readable refusal —
+ * and, more usefully, cleans the common shapes a form or a script actually
+ * sends: strings ("100"), duplicates, and an unsorted list.
+ *
+ * ⚠️ A quantity that is not one of the product's pack sizes is NOT an error.
+ * The ladder can be edited in the same save, and refusing here would make
+ * "rename the 100-pack to 120 and mark it off sale" fail depending on which
+ * half of one form the code looked at first. A mark on a size the product does
+ * not sell is simply inert.
+ */
+function soldOutError(fields: Record<string, unknown>): string | null {
+  if (!('sold_out_packs' in fields)) return null;
+  const raw = fields.sold_out_packs;
+  // null and '' both mean "nothing off sale". Stored as an empty array rather
+  // than null so the column is never null and readers need no fallback.
+  if (raw === null || raw === '' || raw === undefined) { fields.sold_out_packs = []; return null; }
+  if (!Array.isArray(raw)) return 'Sold-out pack sizes must be a list of quantities.';
+  const out = new Set<number>();
+  for (const v of raw) {
+    const qty = Number(v);
+    if (!Number.isInteger(qty) || qty < 1 || qty > 1000) {
+      return `"${String(v)}" is not a pack size — it must be a whole number between 1 and 1000.`;
+    }
+    out.add(qty);
+  }
+  fields.sold_out_packs = [...out].sort((a, b) => a - b);
+  return null;
+}
+
 export async function GET(req: NextRequest) {
   if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const sb = createServiceClient();
@@ -43,7 +76,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await req.json();
-  const bad = saleError(body);
+  const bad = saleError(body) || soldOutError(body);
   if (bad) return NextResponse.json({ error: bad }, { status: 400 });
   const sb = createServiceClient();
   const { data, error } = await sb.from('products').insert(body).select().single();
@@ -95,7 +128,7 @@ export async function PATCH(req: NextRequest) {
   if ('reorder' in (body ?? {})) return reorder(body.reorder);
 
   const { id, ...fields } = body;
-  const bad = saleError(fields);
+  const bad = saleError(fields) || soldOutError(fields);
   if (bad) return NextResponse.json({ error: bad }, { status: 400 });
   const sb = createServiceClient();
   // 🔴 maybeSingle, not single. `single()` reports "no rows" as an error, so a

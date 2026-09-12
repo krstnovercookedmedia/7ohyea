@@ -1056,6 +1056,20 @@ img { display: block; max-width: 100%; }
 .pack-tier-total { font-size: 14.5px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 .pack-tier-was   { font-size: 9.5px; color: var(--ink-4); text-decoration: line-through; white-space: nowrap; }
 .pack-tier-ea    { font-size: 9.5px; color: var(--ink-4); margin-top: 1px; white-space: nowrap; }
+/* A pack size the owner has taken off sale.
+   🔴 The tile is FADED, not hidden. A size that disappears reads as one the
+   store never sold, so a returning customer looking for the 30-pack they always
+   buy concludes it was discontinued and goes elsewhere; faded it reads as
+   temporary, which is what it is. The price stays legible for the same reason.
+   ⚠️ `cursor: default`, not `not-allowed` — the button is genuinely disabled,
+   and a crossed-out cursor over a whole tile reads as an error the customer has
+   caused. `opacity` on the tile also fades the badge, which is why the badge
+   sets its own full-strength background rather than inheriting the tint. */
+.pack-tier:disabled { opacity: .45; cursor: default; }
+.pack-tier-gone  { position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+                   background: var(--ink-3); color: #fff; font-size: 9px; font-weight: 700;
+                   padding: 1px 5px; border-radius: 99px; white-space: nowrap;
+                   text-transform: uppercase; letter-spacing: .04em; }
 
 /* Desktop only. `min-width: 769px` mirrors the 768px phone breakpoint used
    everywhere else in this file, so there is no width where both apply. */
@@ -1063,6 +1077,7 @@ img { display: block; max-width: 100%; }
   .pack-grid       { grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 8px; }
   .pack-tier       { padding: 14px 7px 11px; }
   .pack-tier-save  { font-size: 10px; padding: 2px 7px; }
+  .pack-tier-gone  { font-size: 10px; padding: 2px 7px; }
   .pack-tier-qty   { font-size: 13.5px; }
   .pack-tier-total { font-size: 18px; }
   .pack-tier-was   { font-size: 11px; }

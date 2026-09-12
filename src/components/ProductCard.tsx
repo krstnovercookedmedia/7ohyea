@@ -5,7 +5,7 @@ import Image from 'next/image';
 import FavoriteButton from './FavoriteButton';
 import Stars from './Stars';
 import { useReviewSummary } from '@/lib/reviewSummary';
-import { salePercentFor, unitPrice, unitCompareAt } from '@/lib/products';
+import { salePercentFor, unitPrice, unitCompareAt, productAvailable } from '@/lib/products';
 import type { Product } from '@/lib/products';
 
 interface ProductCardProps {
@@ -44,7 +44,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
   // White tile to match the product photos themselves (shot on white).
   const fg = (PRODUCT_COLORS[p.id] ?? { fg: 'var(--platinum)' }).fg;
   const colors = { bg: '#ffffff', fg };
-  const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
+  const inStock = productAvailable(p);
 
   // A percentage sale prices the whole product down — the single-unit figure
   // here and every pack tier on the product page — so the card has to read it

@@ -14,10 +14,18 @@
 //
 // ⚠️ Pure and structurally typed on purpose: `{ id: string }` rather than
 // `Product`, so this can be tested without the catalogue and reused for the
-// express `buyNow` line, which is a different shape from a cart item.
+// express `buyNow` line, which is a different shape from a cart item. The one
+// import is `packStock.ts`, which has none of its own.
+import { packSoldOut, type PackStockProduct } from './packStock';
 
-/** Anything with a product id — a cart line, a buy-now line, a product. */
-export interface HasId { id: string }
+/**
+ * Anything with a product id — a cart line, a buy-now line, a product.
+ *
+ * `pack` is optional because a product does not have one; on a line it is the
+ * chosen size, and a line that omits it is a single unit (`addItem` defaults it
+ * to 1). See `packSoldOut`.
+ */
+export interface HasId { id: string; pack?: number }
 
 /**
  * Split lines into those the catalogue can still price and those it cannot.
@@ -32,12 +40,23 @@ export interface HasId { id: string }
  */
 export function partitionAvailable<T extends HasId>(
   lines: T[] | null | undefined,
-  catalog: HasId[] | null | undefined,
+  catalog: (HasId & PackStockProduct)[] | null | undefined,
 ): { kept: T[]; removed: T[] } {
   const kept: T[] = [];
   const removed: T[] = [];
-  const ids = new Set((catalog ?? []).map(p => p?.id));
-  for (const line of lines ?? []) (ids.has(line?.id) ? kept : removed).push(line);
+  const byId = new Map<string, HasId & PackStockProduct>();
+  for (const p of catalog ?? []) if (p?.id) byId.set(p.id, p);
+  for (const line of lines ?? []) {
+    const p = line ? byId.get(line.id) : undefined;
+    // 🔴 Two ways a line stops being sellable, and the second was added when
+    // pack sizes became individually markable: the product left the catalogue,
+    // or the SIZE this line names was taken off sale. Both leave a line the
+    // checkout will refuse — `priceOrder` returns a 400 for a sold-out pack —
+    // so both have to be pruned here, or the customer meets the refusal at the
+    // till with the cart still showing the item and nothing explaining it.
+    const sellable = !!p && !packSoldOut(p, line.pack);
+    (sellable ? kept : removed).push(line);
+  }
   return { kept, removed };
 }
 

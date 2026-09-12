@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import { funnel } from '@/lib/track';
-import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor, productAvailable } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -328,7 +328,7 @@ export default function ProductPage() {
     { id: 'dosing', label: 'Handling' },
   ];
 
-  const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
+  const inStock = productAvailable(p);
 
   // Past every hook, so the early return is safe. Reached only when the
   // catalogue came back empty — the product this URL names has been removed in
@@ -614,7 +614,7 @@ export default function ProductPage() {
                     {packTiersFor(p).map(t => {
                       const total = packPrice(p, t.qty);
                       const per = total / t.qty;
-                      const active = pack === t.qty;
+                      const active = pack === t.qty && !t.soldOut;
                       // From the product's own was-price, not a percentage off
                       // the tier — the ladders differ per product, and a badge
                       // computed from the wrong one is a false discount claim.
@@ -623,12 +623,24 @@ export default function ProductPage() {
                       return (
                         <button key={t.qty} onClick={() => setPack(t.qty)} type="button"
                           className="pack-tier"
+                          // A real `disabled`, not just a grey tile: it takes
+                          // the control out of the tab order and tells a screen
+                          // reader, which a colour change does neither of.
+                          disabled={t.soldOut}
+                          aria-label={t.soldOut ? `${t.label} — sold out` : undefined}
                           // Only what depends on the SELECTED state stays inline.
                           style={{
                             background: active ? 'var(--sage-tint)' : 'var(--card)',
                             border: active ? '2px solid var(--forest)' : '1px solid var(--line)',
                           }}>
-                          {save > 0 && <span className="pack-tier-save">save {save}%</span>}
+                          {/* The sold-out badge takes the save badge's slot
+                              rather than sitting beside it. The tile is a 76px
+                              track with `nowrap` text on a phone, so two badges
+                              overflow silently — and "save 25%" on a size
+                              nobody can buy is the wrong thing to shout. */}
+                          {t.soldOut
+                            ? <span className="pack-tier-gone">Sold out</span>
+                            : save > 0 && <span className="pack-tier-save">save {save}%</span>}
                           <div className="pack-tier-qty">{t.label}</div>
                           <div className="display pack-tier-total" style={{ color: active ? 'var(--forest)' : 'var(--ink)' }}>${total.toFixed(2)}</div>
                           {wasTotal && <div className="pack-tier-was">${wasTotal.toFixed(2)}</div>}

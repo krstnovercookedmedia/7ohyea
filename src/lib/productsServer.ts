@@ -8,6 +8,7 @@
 // genuinely empty, so a Supabase hiccup can't take the whole storefront down.
 import { createServiceClient } from './supabase';
 import { cleanPackPrices, cleanUnit, salePercentFor } from './products';
+import { cleanSoldOutPacks } from './packStock';
 import { PRODUCTS as STATIC_PRODUCTS } from './products';
 import { rowsOrFallback } from './dbFallback';
 import type { Product } from './products';
@@ -51,6 +52,13 @@ function dbToProduct(r: Record<string, unknown>): Product {
     // and never read back: the static fallback carries it inline, so nothing
     // in the test suite would have noticed.
     salePercent: salePercentFor({ salePercent: Number(r.sale_percent) }),
+    // 🔴 Third column in this mapping whose absence would be silent, after
+    // `unit` and `sale_percent`. Dropped here, every pack size the owner has
+    // taken off sale goes straight back on sale — the tile renders normally,
+    // the order prices normally, and the only way to find out is a customer
+    // buying something there is none of. The static fallback carries this
+    // inline like the other two, so no test would notice either.
+    soldOutPacks: cleanSoldOutPacks(r.sold_out_packs),
     // 🔴 undefined when the column does not exist, NOT false — see the note on
     // Product.featured. `r.featured === undefined` is what tells the home page
     // to fall back to FEATURED_IDS rather than render an empty Top Picks. A

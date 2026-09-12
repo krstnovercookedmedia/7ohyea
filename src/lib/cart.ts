@@ -81,7 +81,14 @@ export const useCart = create<CartStore>()(
         // retired product left there is a "Buy it now" that walks the customer
         // into the address form for a $0.00 order — the same fault as the cart,
         // on the path that skips the cart.
-        const buyNowGone = state.buyNow ? !products.some(p => p.id === state.buyNow!.id) : false;
+        // 🔴 Through the SAME partitionAvailable, not a second id comparison.
+        // It used to be `!products.some(p => p.id === buyNow.id)`, which was
+        // equivalent while "unavailable" meant only "the product is gone" — and
+        // stopped being equivalent the moment a pack size could be taken off
+        // sale on its own. A duplicated rule that the two paths can disagree
+        // about is the shape this codebase has already paid for twice
+        // (`trackingUrl`, the two `inStock` expressions).
+        const buyNowGone = state.buyNow ? partitionAvailable([state.buyNow], products).removed.length > 0 : false;
         return {
           catalog: products,
           items: removed.length ? kept : state.items,

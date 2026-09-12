@@ -2720,6 +2720,75 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
   a narrower track overflows instead of wrapping. Verified at 390×844 — 9 tiles,
   3 rows, nothing clipped.
 
+## Per-pack-size out of stock (`products.sold_out_packs`)
+Owner, 2026-09-12: *"mark product/pack sizes out of stock"*. Whole-product out
+of stock already worked two ways — `products.stock` at 0 and `active = false` —
+and neither can say "the 10-pack is gone but the 5-pack is fine", which is the
+ordinary case when one size runs out first. `/admin` → Products → Edit → a
+**Sold out** tick per row of the pack-price grid.
+`2026_09_product_sold_out_packs.sql`.
+
+🔴 **It is a LIST, not a COUNT, and that is the whole design.** `stock` is
+inventory arithmetic: the `reserve_stock` RPC decrements it under a row lock and
+it is denominated in **units**, so a per-pack count would need its own
+reservation path and its own race. This is the much smaller thing the owner
+actually asked for — "don't sell this size for now" — so it is a flag set and
+cleared by hand that touches no reservation at all. The two compose: a product
+can be marked off at 200 while `stock` still governs how many units exist.
+- 🔴 **The tile is FADED, not hidden**, and the price stays on it. A size that
+  disappears reads as one the store never sold, so a returning customer looking
+  for the 30-pack they always buy concludes it was discontinued. Faded it reads
+  as temporary, which is what it is — and putting it back on sale is one tick
+  rather than retyping a ladder, because **nothing about `pack_prices` changes**.
+  `packTiersFor()` therefore *marks* (`PackTier.soldOut`) rather than filtering.
+- 🔴 **`priceOrder` refuses it server-side, before `reserveStock`.** Greying a
+  tile is a hint to a browser. `pack` is bounded only by the order schema
+  (1–1000) and is **never matched against the tier list** — the same hole that
+  let `{ qty: 1, pack: 999 }` buy 999 tablets for the price of one — so a
+  crafted request can name any size. The refusal also catches the honest case: a
+  cart filled before the size came off sale, on a tab left open. Pinned by a
+  test asserting the refusal sits *above* the subtotal line.
+- 🔴 **`smallestPackFor()` skips sold-out tiers.** Preselecting one loads the
+  product page with Add to cart already disabled, on a product that is perfectly
+  buyable one tile along — which reads as the product being gone. If *every*
+  size is marked it falls back to the first tier so the picker still renders;
+  `productAvailable()` is what disables the button.
+- 🔴 **`productAvailable()` is now the ONE `inStock` rule**, imported by the
+  product page and `ProductCard`. It was the same expression written out twice
+  (`p.stock === undefined || p.stock === null || p.stock > 0`) — the shape that
+  produced the `trackingUrl()` bug, and adding the sold-out half to one copy and
+  not the other would have reproduced it exactly. Pinned.
+- **The cart prunes a line whose size went off sale**, through the same
+  `partitionAvailable()` that handles a retired product — including the express
+  `buyNow` line, which had its own duplicate id comparison and now goes through
+  the same call. Without it the customer meets a 400 at the till with the cart
+  still showing the item.
+- ⚠️ **`dbToProduct` must read `sold_out_packs`** — the third column in that
+  mapping whose absence would be silent, after `unit` and `sale_percent`.
+  Dropped, every marked size goes straight back on sale: the tile renders
+  normally, the order prices normally, and the static fallback carries the field
+  inline so no test would notice.
+- ⚠️ **`cleanSoldOutPacks` FAILS OPEN** — a malformed entry leaves the size on
+  sale. The permissive direction on purpose: a bad value that took a size *off*
+  the shelf is lost revenue nobody could trace back to it, while one wrongly
+  left on sale shows up the first time somebody orders it.
+- ⚠️ **`packStock.ts` must stay import-free**, and `products.ts` imports it —
+  so that one import is the only one `products.ts` has. Both are read by the
+  product page, the pack picker, `ProductCard` and the cart store, all client
+  components. Same rule as `shippingRates.ts` / `shipServices.ts` / `fx.ts`.
+- The admin tick lives **in the pack-price grid**, not a section of its own: a
+  separate list of quantities would be a second place to keep the same sizes in
+  step. Renaming a row carries its mark; removing the row clears it. The handler
+  always sends an **array**, never `undefined` — `JSON.stringify` drops
+  undefined keys, so unticking the last box would otherwise appear to save and
+  change nothing (the `clearableFields.test.ts` rule).
+- **Sold out is not Remove.** Remove deletes the price and the customer loses
+  the size entirely; this keeps both.
+- Pinned by `src/lib/packStock.test.ts` (35 tests, **eleven mutations
+  verified**), including the column read, the server refusal and its position,
+  the preselect, the fail-open cleaner, the cart prune, the real `disabled`
+  attribute, and that the migration seeds no mark.
+
 ## Mobile menu sheet (what it may and may not list)
 - The sheet Header renders for the tab bar's **Menu** button lists `SHEET_LINKS`
   from `src/lib/nav.ts` — `NAV_LINKS + MORE_LINKS` **minus everything the tab bar

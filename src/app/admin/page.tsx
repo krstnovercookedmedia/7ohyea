@@ -29,6 +29,7 @@ import {
   applySale, packListPrice, packTierLabel, salePercentFor,
 } from '@/lib/products';
 import type { Product } from '@/lib/products';
+import { cleanSoldOutPacks } from '@/lib/packStock';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -80,6 +81,8 @@ interface DbProduct {
   active: boolean; sort_order: number; stock?: number | null; featured?: boolean;
   /** Percent off every price this product sells at. 0 or null = no sale. */
   sale_percent?: number | null;
+  /** Pack quantities taken off sale, e.g. [100, 200]. Empty = all on sale. */
+  sold_out_packs?: number[] | null;
 }
 
 interface DbPost {
@@ -444,13 +447,25 @@ function SaleField({
 }
 
 function PackPriceField({
-  prices, compareAt, singlePrice, onChange,
+  prices, compareAt, singlePrice, soldOut, onChange, onSoldOutChange,
 }: {
   prices: Record<string, number> | null | undefined;
   compareAt: Record<string, number> | null | undefined;
   singlePrice: number;
+  soldOut: number[] | null | undefined;
   onChange: (prices: Record<string, number> | null, compareAt: Record<string, number> | null) => void;
+  onSoldOutChange: (qtys: number[]) => void;
 }) {
+  // 🔑 Sold-out lives in THIS grid rather than a section of its own, because it
+  // is a fact about a row that is already on screen. A separate list of
+  // quantities would be a second place to keep the same sizes in step, and the
+  // owner would have to retype "100" to take the 100-pack off sale.
+  const gone = new Set(cleanSoldOutPacks(soldOut));
+  const toggleGone = (qty: number, on: boolean) => {
+    const next = new Set(gone);
+    if (on) next.add(qty); else next.delete(qty);
+    onSoldOutChange([...next].sort((a, b) => a - b));
+  };
   const qtys = [...new Set([...Object.keys(prices || {}), ...Object.keys(compareAt || {})])]
     .map(Number).filter(n => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
 
@@ -479,6 +494,11 @@ function PackPriceField({
     const p = asNum(prices); const c = asNum(compareAt);
     if (from in p) { p[to] = p[from]; delete p[from]; }
     if (from in c) { c[to] = c[from]; delete c[from]; }
+    // The sold-out mark follows the row it was ticked on. Without this,
+    // renaming the 100-pack to 120 would leave "100" marked sold out — a
+    // quantity the product no longer sells, so the mark does nothing and the
+    // 120-pack is quietly back on sale.
+    if (gone.has(from)) { const n = new Set(gone); n.delete(from); n.add(to); onSoldOutChange([...n].sort((a, b) => a - b)); }
     write(qtys.map(q => (q === from ? to : q)), p, c);
   };
 
@@ -493,6 +513,9 @@ function PackPriceField({
   const removeRow = (qty: number) => {
     const p = asNum(prices); const c = asNum(compareAt);
     delete p[qty]; delete c[qty];
+    // Deleting the size deletes the mark with it — otherwise re-adding that
+    // size later brings it back sold out, for no reason anyone could see.
+    if (gone.has(qty)) toggleGone(qty, false);
     write(qtys.filter(q => q !== qty), p, c);
   };
 
@@ -508,11 +531,12 @@ function PackPriceField({
         Pack prices — the total for each size, not the per-tablet price
       </span>
       {qtys.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr 90px 80px', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr 90px 76px 80px', gap: 8, alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Tablets</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Price</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Strikethrough price</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Per tablet</span>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Sold out</span>
           <span />
           {qtys.map(q => {
             const price = (prices || {})[String(q)];
@@ -529,6 +553,16 @@ function PackPriceField({
                 <span style={{ fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--ink-3)' }}>
                   {Number.isFinite(per) ? `$${per.toFixed(2)}` : '—'}
                 </span>
+                {/* ⚠️ Sold out is NOT Remove. Removing the row deletes the
+                    price and the customer loses the size entirely; this keeps
+                    the price and the tile, greyed, so putting it back on sale
+                    later is one tick rather than retyping a ladder. */}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--ink-3)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={gone.has(q)}
+                    aria-label={`Mark the ${q} pack sold out`}
+                    onChange={e => toggleGone(q, e.target.checked)} />
+                  {gone.has(q) ? 'Off sale' : 'On sale'}
+                </label>
                 <button type="button" className="btn btn-ghost btn-sm"
                   aria-label={`Remove the ${q} pack`} onClick={() => removeRow(q)}>Remove</button>
               </Fragment>
@@ -3416,6 +3450,13 @@ function ProductsSection() {
           <PackPriceField
             prices={editing.pack_prices}
             compareAt={editing.pack_compare_at}
+            soldOut={editing.sold_out_packs}
+            // An ARRAY, always — never `|| null` and never undefined. The
+            // clearable-field rule above is about JSON.stringify dropping
+            // undefined keys, and `[]` is the "nothing is off sale" value here:
+            // sending nothing would leave the old list in place, so unticking
+            // the last box would appear to save and change nothing.
+            onSoldOutChange={v => set('sold_out_packs', v)}
             singlePrice={Number(editing.price) || 0}
             onChange={(p, c) => { set('pack_prices', p); set('pack_compare_at', c); }}
           />

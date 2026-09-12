@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { packPrice } from './products';
+import { packPrice, packTierLabel } from './products';
+import { packSoldOut } from './packStock';
 import type { Product } from './products';
 import { validateDiscount } from './coupons';
 import { resolveUserId, quoteRedemption } from './loyalty';
@@ -90,6 +91,22 @@ export async function priceOrder(
   for (const { id, qty, pack = 1 } of items) {
     const p = catalog.find(x => x.id === id);
     if (!p) return { ok: false, error: `Product not found: ${id}` };
+    // 🔴 The sold-out check has to be HERE, not only on the pack picker.
+    // `pack` is bounded by the order schema at 1–1000 and is never matched
+    // against the tier list, so a crafted request can name any size — the same
+    // hole that let `{ qty: 1, pack: 999 }` buy 999 tablets for the price of
+    // one. Greying a tile is a hint to a browser; this is the rule. It also
+    // catches the honest case: a cart that was filled before the size was
+    // taken off sale, on a tab left open.
+    //
+    // Before `reserveStock`, which runs in the orders route after this — so a
+    // refusal here costs nothing and strands no reservation.
+    if (packSoldOut(p, pack)) {
+      return {
+        ok: false,
+        error: `${packTierLabel(pack, p.unit)} of ${p.name} is sold out. Please choose another size.`,
+      };
+    }
     subtotal += packPrice(p, pack) * qty;
   }
 
