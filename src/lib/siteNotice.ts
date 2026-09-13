@@ -78,25 +78,27 @@ export const SITE_NOTICE = {
  */
 
 /**
- * 🔴 THE KEY CARRIES A VERSION, AND THAT IS NOT DECORATION.
+ * 🔴 THERE IS NO DISMISSAL, AND THEREFORE NO STORAGE KEY (owner, 2026-09-13:
+ * "remove close button in banner").
  *
- * Dismissal is permanent per browser. Reuse this key for a different message
- * later and every customer who dismissed the pricing notice never sees the next
- * one — a bar that silently reaches nobody, with nothing on any screen saying
- * so. **A new MESSAGE means a new key, in the same edit.**
+ * This file used to export `NOTICE_KEY = '7oh_notice_pricing_v1'`, read by a
+ * pre-paint script in `layout.tsx` and by the × in `SiteNotice.tsx`. All three
+ * are gone together: with no button, nothing writes the key, and a script still
+ * reading it would be machinery the next reader has to disprove before touching
+ * anything here.
  *
- * ⚠️ Rewording the same news does NOT, and this file has already had one: the
- * copy above was tightened hours after it shipped. Bumping for that re-shows a
- * bar somebody has already read and dismissed, which is the noise the dismiss
- * button exists to stop. The test is whether a customer who dismissed it has
- * MISSED something, not whether the string changed.
+ * ⚠️ **`enabled` below is now the ONLY way this message ends.** A customer
+ * cannot clear it, so leaving it on past its usefulness costs 63px of sticky
+ * chrome on every page of a store whose traffic is ~99% phone. Switch it off
+ * once the repricing has stopped being news.
  *
- * ⚠️ And nothing can pin this automatically — a static test cannot tell a
- * reworded sentence from a different announcement. An earlier version of this
- * comment claimed `siteNotice.test.ts` "fails if the copy moves and the key does
- * not"; it does not, and never did. That test checks only that the key carries a
- * version at all. The same shape as the note that claimed a direct table write
- * "triggers the shipped email": **a comment asserting behaviour instead of the
- * code providing it survives every review.** Judgement is the only guard here.
+ * 🔑 If a × is ever wanted back, it needs **all four pieces in one change** —
+ * key, pre-paint script, the `html[data-notice-done]` rule in `globals.css`,
+ * and the button. A button alone renders nothing on the server and pops the bar
+ * in after hydration, shoving every page down on load; reading storage in a
+ * state initialiser is a hydration mismatch. Both failures are what that design
+ * existed to avoid, and both look like a working dismiss while you build them.
+ * The versioned key mattered for the same reason it always did: dismissal was
+ * sticky, so a later message reusing the key would reach nobody who had cleared
+ * the last one.
  */
-export const NOTICE_KEY = '7oh_notice_pricing_v1';

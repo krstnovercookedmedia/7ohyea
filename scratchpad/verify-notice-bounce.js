@@ -3,9 +3,11 @@
 // Two things a static read of the CSS cannot tell you:
 //   1. whether the animation is really running (a typo in the keyframe name is
 //      silent — no error, no motion, and the rule still parses);
-//   2. whether the text at its EXTREMES still sits inside the bar and clear of
-//      the dismiss button. `overflow: hidden` means an overshoot is invisible
-//      rather than obvious, so the failure hides itself.
+//   2. whether the text at its EXTREMES still sits inside the bar. `overflow:
+//      hidden` means an overshoot is invisible rather than obvious, so the
+//      failure hides itself.
+//      ⚠️ This used to measure clearance against the dismiss button, which was
+//      removed 2026-09-13. Both walls are now the bar's own padding edges.
 const { chromium } = require('playwright');
 
 const PORT = process.env.PORT || 3000;
@@ -30,29 +32,32 @@ const EXEC = process.env.PW_CHROMIUM_PATH || undefined;
     const at = async (fraction) => page.evaluate((f) => {
       const t = document.querySelector('.site-notice-text');
       const bar = document.querySelector('.site-notice');
-      const x = document.querySelector('.site-notice-x');
+      // 🔴 There is no dismiss button to clear any more (owner, 2026-09-13), so
+      // the right wall is the bar's own padding edge. Measuring against a
+      // missing element would throw; measuring against the bar's right edge is
+      // what the check was really about — the text must not reach an edge.
       const dur = parseFloat(getComputedStyle(t).animationDuration) || 1;
       t.style.animationPlayState = 'paused';
       t.style.animationDelay = `${-dur * f}s`;
       // Force a style flush so the seek lands before we measure.
       void t.offsetHeight;
-      const tb = t.getBoundingClientRect(), bb = bar.getBoundingClientRect(), xb = x.getBoundingClientRect();
+      const tb = t.getBoundingClientRect(), bb = bar.getBoundingClientRect();
       return {
         shift: Math.round((new DOMMatrix(getComputedStyle(t).transform)).m41 * 10) / 10,
         leftInset: Math.round(tb.left - bb.left),
-        clearOfX: Math.round(xb.left - tb.right),
+        rightInset: Math.round(bb.right - tb.right),
       };
     }, fraction);
 
     const a = await at(0);    // one wall
     const b = await at(1);    // the other
     const travel = Math.round(Math.abs(b.shift - a.shift));
-    const ok = a.leftInset >= 0 && b.leftInset >= 0 && a.clearOfX >= 0 && b.clearOfX >= 0;
+    const ok = a.leftInset >= 0 && b.leftInset >= 0 && a.rightInset >= 0 && b.rightInset >= 0;
 
     console.log(
       `${String(w).padStart(4)}px  ${anim.name} ${anim.dur} ${anim.dir} ${anim.timing.slice(0, 11)}` +
-      `  travel ${travel}px  wallA(x=${a.shift} inset=${a.leftInset} clearOfX=${a.clearOfX})` +
-      `  wallB(x=${b.shift} inset=${b.leftInset} clearOfX=${b.clearOfX})  ${ok ? 'inside ✓' : 'CLIPS ✗'}`,
+      `  travel ${travel}px  wallA(x=${a.shift} inset=${a.leftInset} rightInset=${a.rightInset})` +
+      `  wallB(x=${b.shift} inset=${b.leftInset} rightInset=${b.rightInset})  ${ok ? 'inside ✓' : 'CLIPS ✗'}`,
     );
     await page.close();
   }

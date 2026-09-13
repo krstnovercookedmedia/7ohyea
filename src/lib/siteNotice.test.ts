@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SITE_NOTICE, NOTICE_KEY } from './siteNotice';
+import { SITE_NOTICE } from './siteNotice';
 
 const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 const CONFIG = src('src/lib/siteNotice.ts');
@@ -20,8 +20,8 @@ const text = `${SITE_NOTICE.lead} ${SITE_NOTICE.detail}`;
  *
  * 🔑 Every file here carries prose describing the bug it was fixed for, so an
  * absence check over the raw source reports the explanation as the fault. The
- * `dismissal lasts the SESSION` test below failed for exactly that reason
- * before this existed. Precedent: cron.test.ts, dbFallback.test.ts.
+ * The absence checks below failed for exactly that reason before this
+ * existed. Precedent: cron.test.ts, dbFallback.test.ts.
  */
 function noComments(s: string): string {
   return s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -102,80 +102,81 @@ describe('what the notice is allowed to say', () => {
   });
 });
 
-describe('the dismissal cannot silently reach nobody', () => {
-  it('🔴 the key is VERSIONED', () => {
-    // Dismissal is permanent per browser. A later message under this same key
-    // would be invisible to everyone who dismissed this one, with nothing on
-    // any screen saying so.
-    expect(NOTICE_KEY).toMatch(/_v\d+$/);
+describe('there is no dismiss, and no machinery left behind it', () => {
+  // Owner, 2026-09-13: "remove close button in banner". This bar has now been
+  // through three positions on that question — permanent localStorage dismiss,
+  // then a per-session one after Andrew reported it "disappears after seeing it
+  // once", now none at all. Every step made the message harder to lose, which
+  // is the direction each report pushed.
+  //
+  // These tests replaced five that asserted the dismiss, rewritten in the same
+  // change that removed it rather than deleted: the property worth keeping is
+  // that the FOUR pieces stay in step, and that is now checkable as an absence.
+
+  it('🔴 the button is gone from the markup', () => {
+    const c = noComments(COMPONENT);
+    expect(c).not.toMatch(/<button/);
+    expect(c).not.toMatch(/site-notice-x/);
+    expect(c).not.toMatch(/onClick/);
   });
 
-  it('🔴 the pre-paint script INTERPOLATES the key, never retypes it', () => {
-    // Two copies of a storage key drift in the worst direction: the script
-    // stops matching what the component writes, so dismissing appears to work
-    // and the bar returns on the next page load, for ever.
-    expect(LAYOUT).toMatch(/JSON\.stringify\(NOTICE_KEY\)/);
-    expect(LAYOUT).toMatch(/data-notice-done/);
-    // And the literal must NOT appear anywhere but its own module.
-    expect(LAYOUT).not.toContain(NOTICE_KEY);
-    expect(COMPONENT).not.toContain(NOTICE_KEY);
-    expect(CONFIG).toContain(NOTICE_KEY);
-  });
-
-  it('the component writes the same key it was given', () => {
-    expect(COMPONENT).toMatch(/sessionStorage\.setItem\(NOTICE_KEY/);
-  });
-
-  it('🔴 dismissal lasts the SESSION, not for ever', () => {
-    // Andrew, 2026-09-13: "one thing I noticed is that the banner disappears
-    // after seeing it once". It shipped on localStorage, so one click retired
-    // the message permanently in that browser — and the audience is the
-    // RETURNING customer, who comes back days later to moved prices with no
-    // explanation left on screen. Reading a notice once is not the same as
-    // having understood it.
+  it('🔴 nothing reads or writes storage for this bar', () => {
+    // The key, the write and the pre-paint read went together. A leftover on
+    // either side is worse than useless: a script reading a key nobody sets is
+    // machinery the next reader has to disprove before touching anything here.
     //
-    // ⚠️ Asserted as the ABSENCE of localStorage as well as the presence of
-    // sessionStorage: the two are one character apart, both are real APIs, and
-    // a half-converted dismiss would keep working in every test that only
-    // looks for the new call.
-    //
-    // 🔑 Comments are stripped first, and this test failed without it — the
-    // component's own note explains that the bar SHIPPED on localStorage, so
-    // an absence check over the raw text reports the explanation as the bug.
-    // Same guard, same reason, as cron.test.ts and dbFallback.test.ts.
-    expect(noComments(COMPONENT)).not.toMatch(/\blocalStorage\b/);
-    expect(LAYOUT).toMatch(/sessionStorage\.getItem\(\$\{JSON\.stringify\(NOTICE_KEY\)\}/);
+    // 🔑 Comments stripped first — both files explain what the bar USED to do,
+    // and an absence check over raw text reports the explanation as the bug.
+    // Third time this rule has been needed (cron.test.ts, dbFallback.test.ts).
+    const c = noComments(COMPONENT);
+    expect(c).not.toMatch(/\b(session|local)Storage\b/);
+    expect(c).not.toMatch(/data-notice-done/);
+    expect(noComments(LAYOUT)).not.toMatch(/data-notice-done/);
+    expect(noComments(LAYOUT)).not.toMatch(/NOTICE_KEY/);
+    expect(noComments(CONFIG)).not.toMatch(/NOTICE_KEY/);
   });
 
-  it('🔴 the script and the component read the SAME storage area', () => {
-    // The second half of the drifting-key trap, and it fails identically: the
-    // pre-paint script reading localStorage while the component writes
-    // sessionStorage means dismissing appears to work and the bar is back on
-    // the very next page load, for ever, with nothing reporting it.
-    const area = (s: string) => (/\bsessionStorage\b/.test(s) ? 'session' : /\blocalStorage\b/.test(s) ? 'local' : 'none');
-    // Slice the notice script out of layout.tsx — the age gate above it uses
-    // localStorage legitimately, so the whole file cannot be read as one.
-    const noticeScript = LAYOUT.slice(LAYOUT.indexOf('data-notice-done') - 400, LAYOUT.indexOf('data-notice-done') + 200);
-    expect(area(noticeScript)).toBe('session');
-    expect(area(COMPONENT.slice(COMPONENT.indexOf('const dismiss')))).toBe('session');
+  it('🔴 the CSS rule that hid it is gone too', () => {
+    // It keyed on an attribute nothing stamps any more. Left in place it is a
+    // rule that can never match, and the next person to add a × would find it
+    // and assume the pre-paint half still exists.
+    expect(noComments(CSS)).not.toMatch(/data-notice-done/);
   });
 
-  it('🔴 the write is wrapped, and the attribute is set FIRST', () => {
-    // `setItem` throws outright where site data is blocked, not just on a full
-    // quota — so an unwrapped write turns Dismiss into a button that throws and
-    // visibly does nothing. Setting the attribute before the write means the
-    // dismiss still works for the session either way.
-    const fn = COMPONENT.slice(COMPONENT.indexOf('const dismiss'), COMPONENT.indexOf('return ('));
-    expect(fn).toMatch(/try\s*\{[\s\S]*sessionStorage\.setItem/);
-    expect(fn.indexOf('setAttribute')).toBeLessThan(fn.indexOf('sessionStorage.setItem'));
+  it('⚠️ the age gate still has ITS pre-paint script', () => {
+    // The notice script sat directly below the gate's in layout.tsx, and they
+    // look alike. Removing one is a two-line edit away from removing both, and
+    // the gate failing this way is silent for anyone who already passed it:
+    // they simply meet the overlay again on every load.
+    expect(LAYOUT).toMatch(/localStorage\.getItem\('7oh_age'\)/);
+    expect(LAYOUT).toMatch(/data-age-ok/);
+  });
+
+  it('🔴 the component renders on the SERVER now', () => {
+    // With no button there is no state and no effect, so nothing is left that
+    // can hydrate mismatched — and the bar must keep reaching the server-
+    // rendered HTML, which is the whole reason it could never be an
+    // effect-gated client render in the first place.
+    expect(noComments(COMPONENT)).not.toMatch(/'use client'/);
+    expect(noComments(COMPONENT)).not.toMatch(/\buseState\b/);
   });
 });
 
 describe('it cannot shove the page down or eat the viewport', () => {
-  it('🔴 hidden with display, never visibility or opacity', () => {
+  it('🔴 switching it off renders NOTHING, not a hidden element', () => {
+    // This replaced an assertion on the `html[data-notice-done]` rule, which
+    // went with the dismiss. The property it existed for survives the removal
+    // and is what is checked here instead: off must mean absent.
+    //
     // A hidden-but-laid-out bar reserves its full height at the top of every
-    // page — the AnimateIn failure, content occupying space it is not drawing.
-    expect(CSS).toMatch(/html\[data-notice-done="1"\] \.site-notice \{ display: none !important; \}/);
+    // page — the AnimateIn failure, content occupying space it is not drawing —
+    // and `SITE_NOTICE.enabled` is now the ONLY thing that ends this message,
+    // so an early `return null` is the whole off switch.
+    const c = noComments(COMPONENT);
+    expect(c).toMatch(/if \(!SITE_NOTICE\.enabled\) return null;/);
+    // And nothing in its own rules may hide it the laid-out way.
+    const bar = noComments(CSS).slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
+    expect(bar).not.toMatch(/visibility:\s*hidden|opacity:\s*0/);
   });
 
   it('🔴 the STICKY is on the wrapper, never on .site-notice itself', () => {
@@ -304,15 +305,10 @@ describe('it cannot shove the page down or eat the viewport', () => {
     expect(block).toMatch(/\.site-notice-text\s*\{[^}]*font-size:\s*12\.5px/);
   });
 
-  it('the dismiss button has a name of its own', () => {
-    // The glyph is aria-hidden, so without this the button announces as
-    // nothing at all.
-    expect(COMPONENT).toMatch(/aria-label="Dismiss/);
-  });
-
   it('siteNotice.ts stays import-free', () => {
-    // layout.tsx interpolates NOTICE_KEY into a pre-paint script, and every
-    // page imports it. Same rule as shippingRates.ts and packStock.ts.
+    // Every page renders the bar, so this is read on every request. It used to
+    // matter more — layout.tsx interpolated NOTICE_KEY into a pre-paint script
+    // — but the rule stands on its own: same as shippingRates.ts, packStock.ts.
     expect(CONFIG).not.toMatch(/^\s*import\s/m);
   });
 });

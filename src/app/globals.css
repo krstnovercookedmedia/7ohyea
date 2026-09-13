@@ -2069,7 +2069,13 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
    instead needs a number that changes with wrapping (55px on a phone, 44 at
    768, 46 at 1280) and so is wrong at some width by construction. */
 .site-top { position: sticky; top: 0; z-index: 100; }
-html[data-notice-done="1"] .site-notice { display: none !important; }
+/* 🔴 There is no `html[data-notice-done="1"] .site-notice { display: none }`
+   rule any more, and its absence is deliberate. The bar has no dismiss (owner,
+   2026-09-13: "remove close button in banner"), so nothing ever stamps that
+   attribute — the rule, the pre-paint script in layout.tsx and the NOTICE_KEY
+   export were removed together. Re-adding a × means re-adding all four in one
+   change; a button without this rule pops the bar in after hydration and shoves
+   every page down. See the note on `SiteNotice.tsx`. */
 /* 🔴 A SOLID RED BAND, not a tint (client via Andrew, 2026-09-13: "make the
    banner bigger and more eye grabbing too"). A tinted panel is the storefront's
    own quiet voice — it is what `.ship-compact` and every soft callout use — so
@@ -2087,7 +2093,10 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
    right for the button under it and wrong for a paragraph on top of it. */
 .site-notice {
   display: flex; align-items: flex-start; gap: 14px;
-  padding: 11px 16px 11px 20px;
+  /* Symmetric now that nothing sits on the right. It was `11px 16px 11px 20px`
+     — the tighter right side existed only to buy width back from the dismiss
+     button, and leaving it would read as a bar hung a few pixels off centre. */
+  padding: 11px 20px;
   background: var(--forest-text);
   /* No border. A solid red band against the white header below separates
      itself; a red line on a red ground is one more rule doing nothing. */
@@ -2108,14 +2117,6 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
   font-size: 14px; line-height: 1.45; font-weight: 500; color: #fff;
 }
 .site-notice-text strong { font-weight: 800; }
-.site-notice-x {
-  flex-shrink: 0; width: 28px; height: 28px; margin: -2px -4px 0 0;
-  display: grid; place-items: center;
-  background: none; border: 0; cursor: pointer;
-  font-size: 19px; line-height: 1; color: rgba(255, 255, 255, .75);
-  border-radius: 999px;
-}
-.site-notice-x:hover { color: #fff; background: rgba(255, 255, 255, .18); }
 /* The side-to-side bounce (client, 2026-09-13: "make it move a bit from side to
    side … like some automation where the text bounces against a wall").
    `alternate` plus `ease-in-out` IS the bounce: it decelerates into each wall
@@ -2125,10 +2126,11 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
    this bar is sticky, so the motion is in permanent chrome on every page for
    the whole session rather than something you scroll past once. Anyone who has
    asked their OS for less motion gets a still bar, with no rule to override.
-   ⚠️ The amplitude is deliberately smaller than the side padding (10px against
-   16/20), so the text never reaches an edge and never crowds the dismiss
-   button — there is a 10px gap before it as well. Raising `--notice-bounce`
-   past the padding starts clipping the message it exists to draw attention to. */
+   ⚠️ The amplitude is deliberately smaller than the side padding (8px against
+   20, or 14 at ≤344px), so the text never reaches an edge. Raising
+   `--notice-bounce` past the padding starts clipping the message it exists to
+   draw attention to — and the bar is `overflow: hidden`, so that clipping is
+   invisible rather than obvious. */
 /* 🔴 320px only. The bolder 13px pushed the message back to THREE lines there
    (76px), undoing the wording work that got it to two — and 320 is the width
    with the least room to spare, so it is the one that pays. 12.5px restores two

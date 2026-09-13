@@ -4,7 +4,6 @@ import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
 import ClientWrapper from '@/components/ClientWrapper';
 import { SITE } from '@/config/site';
-import { NOTICE_KEY } from '@/lib/siteNotice';
 
 const hanken = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-hanken', display: 'swap' });
 const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono', display: 'swap' });
@@ -73,27 +72,19 @@ export default function RootLayout({
           }}
         />
         {/*
-          Same mechanism, same reason, for the notice bar. It is server-rendered
-          so it cannot pop in and shove the page down after hydration; this hides
-          it before paint for anyone who already dismissed it.
+          🔴 The notice bar has NO pre-paint script, because it has no dismiss
+          (owner, 2026-09-13: "remove close button in banner"). One lived here
+          reading `NOTICE_KEY` from siteNotice.ts; it went when the × did,
+          because nothing writes that key any more and a script reading a key
+          nobody sets is machinery the next reader has to disprove.
 
-          🔴 The key is INTERPOLATED from siteNotice.ts rather than retyped. Two
-          copies of a storage key drift silently and in the worst direction: the
-          script would stop matching what the component writes, so dismissing
-          would appear to work and the bar would be back on the next page load,
-          for ever, with nothing anywhere reporting it.
-
-          🔴 sessionStorage, matching SiteNotice's write — the STORAGE AREA is
-          the second half of that same trap, and a mismatched one fails exactly
-          like a mismatched key. Dismissal is deliberately per-session rather
-          than permanent (Andrew, 2026-09-13: the bar "disappears after seeing
-          it once"); the reasoning is on `dismiss` in SiteNotice.tsx.
+          ⚠️ Restoring a dismiss means restoring this script IN THE SAME CHANGE.
+          The bar is server-rendered so it cannot pop in and shove the page down
+          after hydration — a × with no pre-paint hide reintroduces exactly that,
+          and reading storage in a state initialiser is the hydration mismatch
+          `blogView.ts` records instead. The age-gate script above is the shape
+          to copy, including interpolating the key rather than retyping it.
         */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{if(sessionStorage.getItem(${JSON.stringify(NOTICE_KEY)})==='1')document.documentElement.setAttribute('data-notice-done','1')}catch(e){}`,
-          }}
-        />
       </head>
       <body>
         <ClientWrapper>

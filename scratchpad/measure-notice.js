@@ -40,40 +40,30 @@ const WIDTHS = [320, 360, 390, 412, 768, 1280];
       };
     });
 
-    // Dismiss, reload, and confirm the bar is gone before paint rather than
-    // after — the whole point of the pre-paint script.
-    await page.evaluate(() => document.querySelector('.site-notice-x')?.click());
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    const after = await page.evaluate(() => {
-      const e = document.querySelector('.site-notice');
-      return {
-        present: !!e,
-        display: e ? getComputedStyle(e).display : 'absent',
-        attr: document.documentElement.getAttribute('data-notice-done'),
-      };
-    });
-
-    // 🔴 AND THEN THE OTHER HALF, which a reload cannot see. Dismissal is
-    // per-SESSION (Andrew, 2026-09-13: the bar "disappears after seeing it
-    // once"), so a reload staying hidden is correct and says nothing about
-    // whether the customer gets it back. A fresh context is a fresh
-    // sessionStorage, i.e. the next visit — and it is the only way to tell a
-    // session dismiss from the permanent one this replaced.
+    // 🔴 The dismiss-and-reload and next-visit columns are GONE, with the
+    // button they drove (owner, 2026-09-13: "remove close button in banner").
+    // There is nothing to click and no storage to clear, so what replaces them
+    // is the one thing still worth proving about disappearance: the bar is
+    // present on a FRESH visit, which is now every visit.
     const fresh = await browser.newContext({ viewport: { width, height: 844 } });
     const p2 = await fresh.newPage();
     await p2.addInitScript(() => { try { localStorage.setItem('7oh_age', '1'); } catch {} });
     await p2.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' });
     const next = await p2.evaluate(() => {
       const e = document.querySelector('.site-notice');
-      return e ? getComputedStyle(e).display : 'absent';
+      return {
+        display: e ? getComputedStyle(e).display : 'absent',
+        // Nothing should be offering a way out of it any more.
+        closers: document.querySelectorAll('.site-notice button, .site-notice-x').length,
+      };
     });
     await fresh.close();
 
     console.log(
       `${String(width).padStart(4)}px  bar ${String(m.noticeH).padStart(3)}px (${m.lines} line${m.lines === 1 ? '' : 's'})` +
       `  firstCard ${m.firstCardTop}  overflow ${m.overflows ? 'YES' : 'no'}` +
-      `  | same session: ${after.display} (attr=${after.attr})` +
-      `  | next visit: ${next} ${next === 'flex' ? '✓ returns' : '✗ STILL GONE'}`,
+      `  | every visit: ${next.display} ${next.display === 'flex' ? '✓' : '✗ MISSING'}` +
+      `  closers ${next.closers} ${next.closers === 0 ? '✓' : '✗ DISMISSABLE'}`,
     );
     await page.close();
   }

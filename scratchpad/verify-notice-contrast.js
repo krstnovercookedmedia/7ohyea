@@ -48,7 +48,7 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
     // Now hide the glyphs and photograph the ground they sat on. The bounce is
     // paused at centre so the strip measured is the strip the words occupy.
-    await page.addStyleTag({ content: `.site-notice-text, .site-notice-x { color: transparent !important; animation: none !important; transform: none !important; }` });
+    await page.addStyleTag({ content: `.site-notice-text { color: transparent !important; animation: none !important; transform: none !important; }` });
     const shot = await page.locator('.site-notice').screenshot();
     // sharp rather than pngjs — it is already a dependency here, and raw RGB
     // out of it needs no PNG decoder of its own.
