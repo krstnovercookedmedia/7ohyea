@@ -2060,8 +2060,15 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
    first load instead. `display: none`, never visibility/opacity: a
    hidden-but-laid-out bar reserves its full height at the top of every page,
    which is the AnimateIn failure (content occupying space it is not drawing).
-   ⚠️ It sits ABOVE the sticky header in the flow and is not itself sticky, so
-   it scrolls away and never eats viewport twice. */
+   🔴 It STAYS ON SCREEN while scrolling (owner, 2026-09-13), and the sticky
+   lives on `.site-top` — the wrapper around the notice AND the header — never
+   on `.site-notice` itself. Both would otherwise pin to `top: 0` and the
+   header, at z-index 100, would paint straight over the bar: it would look
+   right until you scrolled, and then the notice would vanish, which is the
+   complaint this exists to answer. Offsetting the header by the bar's height
+   instead needs a number that changes with wrapping (55px on a phone, 44 at
+   768, 46 at 1280) and so is wrong at some width by construction. */
+.site-top { position: sticky; top: 0; z-index: 100; }
 html[data-notice-done="1"] .site-notice { display: none !important; }
 .site-notice {
   display: flex; align-items: flex-start; gap: 10px;

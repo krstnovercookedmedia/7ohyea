@@ -2818,8 +2818,30 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
   "now" in "Tax is **now** added at checkout" is load-bearing: it is the word
   that says something changed, which lets "Prices are lower" be read as lower
   *than they were* without spending the characters.
-- **Not sticky** — it scrolls away above the sticky header rather than taking a
-  slice of every viewport for the session.
+- 🔴 **It STAYS ON SCREEN while scrolling** (owner, 2026-09-13, reversing the
+  original call), and **the sticky lives on `.site-top` — the wrapper around the
+  notice AND the header — never on `.site-notice` itself.** Sticking the bar
+  alone is the obvious way and is broken in the way that hides itself: the
+  header is also `top: 0` at z-index 100, so both pin to the same line and the
+  header paints straight over the bar. It looks right until you scroll, and then
+  the notice is gone — the exact complaint being answered. Offsetting the header
+  by the bar's height instead needs a number that changes with wrapping (55px on
+  a phone, 44 at 768, 46 at 1280) and so is wrong at some width by construction;
+  a wrapper needs no arithmetic.
+  ⚠️ **`position: sticky` creates a stacking context whatever its z-index**, so
+  everything inside `.site-top` — the header at 100 and the **mobile sheet at
+  99, which `Header` renders** — is now capped at the wrapper's 100. The
+  `.bottom-nav` at 101 therefore still paints above the sheet, which is the
+  documented requirement that keeps Close tappable. **Verified in a browser**
+  (`scratchpad/verify-notice-sticky.js`): a hit test at the bar's own
+  coordinates after scrolling 1400px returns the notice rather than the header,
+  the header sits flush below it (gap 0 at 390 and 1280), and the bottom nav is
+  still on top with the sheet open. `position: fixed` descendants are unaffected
+  — sticky does not create a containing block for them.
+  ⚠️ **Accepted cost: the bar is now permanent chrome.** On a phone that is 55px
+  of notice + 56px of header pinned, plus the 58px bottom nav — so the dismiss
+  button is doing more work than it was, and switching `SITE_NOTICE.enabled` off
+  once the message has done its job matters more than it did.
 - **The lead uses `--forest-text`, not `--forest`.** Its ground is
   `--forest-tint`, where the logo red measures 3.61:1 — under the AA floor at
   12.5px — against 5.18:1 for the deeper shade. The `brand.ts` rule: brand red

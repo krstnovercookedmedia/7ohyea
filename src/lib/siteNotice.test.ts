@@ -90,17 +90,30 @@ describe('it cannot shove the page down or eat the viewport', () => {
     expect(CSS).toMatch(/html\[data-notice-done="1"\] \.site-notice \{ display: none !important; \}/);
   });
 
-  it('🔴 is NOT sticky — it scrolls away', () => {
-    // Sticky would take a slice of every viewport for the life of the session,
-    // on top of the header that is already sticky. This is a one-time notice.
+  it('🔴 the STICKY is on the wrapper, never on .site-notice itself', () => {
+    // The owner asked for the bar to stay on screen while scrolling
+    // (2026-09-13). Sticking `.site-notice` on its own is the obvious way and
+    // it is broken in the way that hides itself: the header is also `top: 0`
+    // and sits at z-index 100, so it pins to the same line and paints straight
+    // over the bar. It looks correct until you scroll, and then the notice is
+    // gone — the exact complaint this answers.
+    expect(CSS).toMatch(/\.site-top \{ position: sticky; top: 0; z-index: 100; \}/);
     const rule = CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
     expect(rule).not.toMatch(/position:\s*(sticky|fixed)/);
   });
 
-  it('renders above the header, inside the flow', () => {
+  it('🔴 the notice and the header are inside ONE wrapper, notice first', () => {
+    // They have to pin as a single block. Offsetting the header by the bar's
+    // height instead needs a number that changes with wrapping — 55px on a
+    // phone, 44 at 768, 46 at 1280 — so it is wrong at some width by
+    // construction. Order matters too: the notice reads above the header.
     const w = src('src/components/ClientWrapper.tsx');
-    expect(w.indexOf('<SiteNotice />')).toBeGreaterThan(-1);
-    expect(w.indexOf('<SiteNotice />')).toBeLessThan(w.indexOf('<Header />'));
+    const open = w.indexOf('<div className="site-top">');
+    expect(open).toBeGreaterThan(-1);
+    const block = w.slice(open, w.indexOf('</div>', open));
+    expect(block).toContain('<SiteNotice />');
+    expect(block).toContain('<Header />');
+    expect(block.indexOf('<SiteNotice />')).toBeLessThan(block.indexOf('<Header />'));
   });
 
   it('one switch turns it off everywhere', () => {

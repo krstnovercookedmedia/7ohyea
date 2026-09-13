@@ -43,12 +43,22 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
           in the heart button: a product can be saved from a card, a product page
           or the buy row, and every future one would have to remember. */}
       <FavoritesSync />
-      {/* Above the header, and inside the flow rather than sticky — it scrolls
-          away with the top of the page instead of taking a slice of every
-          viewport. The header keeps `top: 0`, so it still pins to the very top
-          once the bar has gone past. */}
-      <SiteNotice />
-      <Header />
+      {/* 🔴 ONE sticky wrapper around BOTH, not two sticky siblings.
+          The owner asked (2026-09-13) for the notice to stay put while
+          scrolling. The obvious way to do that — `position: sticky; top: 0` on
+          the notice itself — is wrong, and wrong in a way that looks like the
+          feature working until you scroll: the header is ALSO `top: 0`, so both
+          pin to the same line and the header, at a higher z-index, paints over
+          the notice. The bar would vanish on scroll, which is the exact
+          complaint being fixed.
+          The alternative — offsetting the header by the notice's height —
+          needs a number that changes with wrapping (55px on a phone, 44 at
+          768, 46 at 1280), so it would be wrong at some width by construction.
+          A wrapper needs no arithmetic: they move as one block. */}
+      <div className="site-top">
+        <SiteNotice />
+        <Header />
+      </div>
       <main className="main-content">
         {children}
       </main>
