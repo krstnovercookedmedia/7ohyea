@@ -952,43 +952,62 @@ what the programme owed. Both halves now live in one tab.
   `shipping.test.ts` that reads the request body, mutation-checked against both
   `PDF` and `PDF_A4`. One string, worth a test precisely because it is the kind
   of value a later reader tidies.
-  🔴 **ClickShip has the SAME fault and it is still open** — the owner confirmed
-  2026-09-12 that the mis-scaled label was **Purolator**, which is ClickShip.
-  We take whatever `sh.labels` offers and prefer the one whose `format` is
-  `pdf`; no size is requested, and the Freightcom spec's field for it is not in
-  the notes taken from it. **Inventing a field name produces another 400 naming
-  a different field, one deploy per attempt** — the same trap as
-  `customs_invoice`, which cost a day.
-  ✅ **So it is instrumented rather than guessed.** `clickshipBuy()` now writes
-  `shipping.clickship.labelshape` on every booking: each offered label's
-  `format` and `size`, **the full key set of the first entry**, and which one
-  was chosen. The next real Purolator booking therefore answers the question
-  from `error_log` instead of from another guess — and if a size field exists
-  under a name nobody here has seen, the key list is where it appears.
-  🔑 **A single offered size would be the answer too**, pointing at a
-  ClickShip/Freightcom **account setting** rather than a request field. That is
-  equally worth knowing and equally invisible from the sandbox, which is why
-  the check records what is offered rather than only what was taken.
-  `alert: false` and its own scope: nothing is broken, and a mail per label
-  purchase is noise. Pinned by a test in `shipping.test.ts` (four mutations
-  verified) that also fails if anyone adds a fabricated `label_size` /
-  `label_format` to the booking body.
-  🔴 **Asked again 2026-09-13** (client: *"if we could try to get the label
-  scaling correct for clickship/freightcom for 4x6 label printer for the PDF
-  download on the backend. Shippo labels are the correct scale"*) — **and it is
-  still blocked on evidence, not on effort.** Two things unblock it and neither
-  can be obtained from the sandbox:
-  - the `shipping.clickship.labelshape` row from a real Purolator booking
-    (`/admin/dev` → Errors, or `select … from error_log where scope =
-    'shipping.clickship.labelshape'`), which names the field or proves there is
-    only one size on offer;
-  - **failing that, the mis-scaled PDF itself.** With the actual file the label's
-    bounding box can be measured and the PDF re-cut to 4×6 by a proxy on our
-    side — which is a fix that needs nothing from Freightcom at all. Without it,
-    any crop rectangle is a guess in a different place.
-  ⚠️ **Do not "try" a field name.** Freightcom validates one field at a time and
-  names it only inside `data`, so each attempt is a deploy, a booking and a 400
-  — the `customs_invoice` day, repeated. Ask for the file.
+  ✅ **ClickShip had the SAME fault and it is FIXED — 2026-09-13.** The owner
+  confirmed 2026-09-12 that the mis-scaled label was **Purolator**, i.e.
+  ClickShip, and the client asked again on 09-13: *"if we could try to get the
+  label scaling correct for clickship/freightcom for 4x6 label printer for the
+  PDF download on the backend. Shippo labels are the correct scale"*.
+  🔑 **THERE WAS NEVER A FIELD TO SEND. The account was already offering a 4x6
+  page and we were taking the wrong one.** The `shipping.clickship.labelshape`
+  instrumentation — added precisely because the answer could not be obtained
+  from the sandbox — answered it from the first real booking (ORD-MU07HS0L):
+
+      offered: [ {pdf, letter}, {zpl, a6}, {pdf, letter}, {pdf, a6}, {pdf, a6} ]
+      firstKeys: ["size", "format", "url", "padded"]
+      chosen:  pdf
+
+  Five labels, already built, in two sizes. **`a6` is 105×148 mm — the 4×6
+  thermal label.** The old rule was `labels.find(l => l.format === 'pdf')`, and
+  the first PDF in that list is **letter**, so an 8.5×11 sheet went to a 4×6
+  printer and was scaled down whole. `pickClickshipLabel()` now takes the a6
+  PDF.
+  🔑 **The reusable lesson is about the diagnosis, not the code.** "We do not
+  know how to ask Freightcom for a size" was the wrong question — nothing needed
+  to be asked. **Read what a provider actually returns before theorising about
+  what to send it.** That is the third time in this integration that a value
+  which looked like it must come from the third party turned out to be ours: the
+  `Walmart`/`Amazon` card nicknames, `SHIP_FROM_PHONE` on the Purolator label,
+  and now this. The instinct to guess a request field would have cost a deploy
+  and a booking per attempt — the `customs_invoice` day — and would never have
+  worked.
+  ⚠️ **ZPL is never picked, even though the a6 ZPL is offered first.** It is raw
+  printer language: right for a thermal printer fed directly, and an unreadable
+  text file to the `labelPrint.ts` browser path, which renders a PDF in an
+  iframe. A label nobody can open is worse than one that prints small.
+  ⚠️ **The `padded` tie-break is inference, not evidence.** Two `pdf`/`a6`
+  entries are offered and `padded` is the only recorded difference, so the
+  unpadded one is preferred on the reasoning that padding is added whitespace
+  and a printer scaling to fit would shrink the label by that much. **If the
+  scale is still off, that is the first thing to flip** — and `chosen` now
+  records size and padding, so the next booking says which one was taken instead
+  of costing another round.
+  ⚠️ **It falls back the whole way down** — a6 PDF → any PDF → anything. An
+  account that stops offering a6 must leave the admin with a label that prints
+  badly, never with none: `clickshipBuy()` only returns once it has a tracking
+  number or a label URL, so an over-strict filter turns a bought label into a
+  thrown purchase with the postage already paid.
+  ✅ **The instrumentation STAYS**, with `chosen` widened from `'pdf'` to
+  `{format, size, padded}` — `chosen: 'pdf'` is exactly what could not tell
+  letter from a6. `alert: false` and its own scope: nothing is broken, and a
+  mail per label purchase is noise.
+  ⚠️ **Still no fabricated size field on the way out**, and the test still fails
+  on one. The size comes from the response; inventing `label_size` /
+  `label_format` remains the wrong move.
+  Pinned by `shipping.test.ts` (six tests, **five mutations verified**),
+  including a case built from the real five-label response above. The previous
+  test asserted the honest "this is blocked" state and was rewritten in the same
+  change that made it false — the standing rule, since a test asserting removed
+  behaviour goes red and then goes unread.
 
 ### Printing the label from `/admin` (`src/lib/labelPrint.ts`)
 Client, 2026-09-13: *"I'm not sure if it's possible to have it sent to the

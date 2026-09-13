@@ -5,8 +5,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
   shipFrom, defaultParcel, clickshipShipDate, extractPaymentMethods, providersEnabled,
-  diagnoseClickship, type Shipment,
-  type ShipRate,
+  diagnoseClickship, pickClickshipLabel, type Shipment,
+  type ShipRate, type ClickshipLabel,
 } from './shipping';
 import { SITE } from '../config/site';
 
@@ -920,26 +920,104 @@ describe('test-token guards', () => {
     expect(body.label_file_type).toBe('PDF_4x6');
   });
 
-  it('⚠️ ClickShip requests NO label size, and records what it was offered', () => {
-    // The same complaint applies to the Purolator label (owner, 2026-09-12),
-    // and it cannot be fixed the same way: Freightcom's field for a label size
-    // is not in the notes taken from its spec, and guessing a name produces a
-    // 400 naming a different field — one deploy per attempt, which is what
-    // `customs_invoice` cost a day on.
-    //
-    // So this pins the honest state rather than a fix. The booking body must
-    // NOT carry an invented size field, and the poll must write down what the
-    // account actually offers, so the next real Purolator booking answers the
-    // question from `error_log` instead of from another guess.
+  it('🔴 ClickShip takes the a6 PDF, which IS the 4x6 label', () => {
+    // 🔑 THE REAL RESPONSE, off the live account (ORD-MU07HS0L, 2026-09-13).
+    // The account had been offering a 4x6 page the whole time; we were taking
+    // the first PDF in the list, which is letter. So the fix was never a request
+    // field — the belief that Freightcom had to be ASKED for a size, and that
+    // guessing the field name costs a deploy per attempt, is what kept this
+    // open for a day.
+    const offered: ClickshipLabel[] = [
+      { format: 'pdf', size: 'letter', url: 'https://x/letter-1.pdf' },
+      { format: 'zpl', size: 'a6', url: 'https://x/label.zpl' },
+      { format: 'pdf', size: 'letter', url: 'https://x/letter-2.pdf' },
+      { format: 'pdf', size: 'a6', url: 'https://x/a6-padded.pdf', padded: true },
+      { format: 'pdf', size: 'a6', url: 'https://x/a6.pdf', padded: false },
+    ];
+    const got = pickClickshipLabel(offered);
+    expect(got?.size).toBe('a6');
+    expect(got?.format).toBe('pdf');
+    // The OLD rule was `labels.find(l => l.format === 'pdf')`, which is this:
+    expect(got?.url).not.toBe('https://x/letter-1.pdf');
+  });
+
+  it('⚠️ never picks ZPL, even though the a6 ZPL comes first', () => {
+    // ZPL is raw printer language. It is correct for a thermal printer fed
+    // directly and an unreadable text file to the browser print path in
+    // labelPrint.ts, which renders a PDF in an iframe — so an a6-first rule
+    // that ignored `format` would hand the admin a label nobody can open,
+    // which is worse than one that prints small.
+    const got = pickClickshipLabel([
+      { format: 'zpl', size: 'a6', url: 'z' },
+      { format: 'pdf', size: 'a6', url: 'p' },
+    ]);
+    expect(got?.format).toBe('pdf');
+  });
+
+  it('prefers the unpadded a6 when both are offered', () => {
+    // A tie-break on inference, not evidence: padding is added whitespace, and
+    // a printer scaling to fit would shrink the label by whatever was added.
+    expect(pickClickshipLabel([
+      { format: 'pdf', size: 'a6', url: 'padded', padded: true },
+      { format: 'pdf', size: 'a6', url: 'plain', padded: false },
+    ])?.url).toBe('plain');
+    // But a padded a6 still beats a letter page, and an a6 with no `padded` key
+    // at all is perfectly usable — absence must not disqualify it.
+    expect(pickClickshipLabel([
+      { format: 'pdf', size: 'letter', url: 'big' },
+      { format: 'pdf', size: 'a6', url: 'padded', padded: true },
+    ])?.url).toBe('padded');
+    expect(pickClickshipLabel([
+      { format: 'pdf', size: 'a6', url: 'plain' },
+    ])?.url).toBe('plain');
+  });
+
+  it('🔴 falls back the whole way down rather than returning nothing', () => {
+    // A provider that stops offering a6 must leave the admin with a label that
+    // prints badly, never with no label at all — clickshipBuy only returns once
+    // it has a tracking number or a label URL, so an over-strict filter here
+    // turns a bought label into a thrown purchase.
+    expect(pickClickshipLabel([{ format: 'pdf', size: 'letter', url: 'big' }])?.url).toBe('big');
+    expect(pickClickshipLabel([{ format: 'zpl', size: 'a6', url: 'z' }])?.url).toBe('z');
+    expect(pickClickshipLabel([{ url: 'mystery' }])?.url).toBe('mystery');
+    expect(pickClickshipLabel([])).toBeUndefined();
+  });
+
+  it('matches 4x6 spelled as a carrier might spell it', () => {
+    // `a6` is what this account returns. The others cost nothing to accept and
+    // remove a silent regression if the wording ever changes.
+    for (const size of ['a6', 'A6', '4x6', '4X6', ' a6 ', '4 x 6']) {
+      expect(pickClickshipLabel([
+        { format: 'pdf', size: 'letter', url: 'big' },
+        { format: 'pdf', size, url: 'small' },
+      ])?.url, size).toBe('small');
+    }
+    // And a size that merely CONTAINS the token is not a 4x6 page.
+    expect(pickClickshipLabel([
+      { format: 'pdf', size: 'letter', url: 'big' },
+      { format: 'pdf', size: '14x6', url: 'nope' },
+    ])?.url).toBe('big');
+  });
+
+  it('still records what was offered, now including the chosen size', () => {
+    // The instrumentation is what answered this question, and it stays: a
+    // future "the label is the wrong size again" has to be readable off one
+    // error_log row instead of costing another real booking.
     const src = readFileSync(join(process.cwd(), 'src/lib/shipping.ts'), 'utf8');
     const buy = src.slice(src.indexOf('async function clickshipBuy'));
-    // No fabricated size field on the way out.
+    // Still no fabricated size field on the way OUT — the response is where the
+    // size comes from, so inventing a request field remains the wrong move.
     expect(buy).not.toMatch(/label_(size|format|file_type|type)\s*:/);
-    // And the offered shapes recorded on the way back.
     expect(buy).toMatch(/shipping\.clickship\.labelshape/);
     expect(buy).toMatch(/firstKeys: Object\.keys\(labels\[0\] \|\| \{\}\)/);
+    // The chosen entry must record size and padding, not just the format —
+    // `chosen: 'pdf'` is what could not tell letter from a6.
+    expect(buy).toMatch(/chosen: label \? \{ format: label\.format, size: label\.size, padded: label\.padded \}/);
     // Not an alert: nothing is broken, and a mail per label purchase is noise.
     expect(buy).toMatch(/labelshape'[\s\S]{0,200}?alert: false/);
+    // And the pick goes through the shared function, not a re-inlined find().
+    expect(buy).toMatch(/const label = pickClickshipLabel\(labels\)/);
+    expect(buy).not.toMatch(/labels\.find\(l => l\.format === 'pdf'\)/);
   });
 
   it('discards simulated rates rather than charging them', async () => {

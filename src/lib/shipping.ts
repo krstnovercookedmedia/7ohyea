@@ -1431,6 +1431,75 @@ export function clickshipFieldErrors(body: unknown): string[] {
  * (An errored or cancelled shipment releases the id, so a genuinely failed
  * booking can be retried and a cancelled order can be re-shipped later.)
  */
+export interface ClickshipLabel {
+  format?: string;
+  url?: string;
+  size?: string;
+  padded?: boolean;
+}
+
+/**
+ * Which of the labels ClickShip offers to keep.
+ *
+ * 🔴 **`a6` IS THE 4x6 THERMAL LABEL, and picking it is the whole fix.**
+ * Client, 2026-09-13: *"if we could try to get the label scaling correct for
+ * clickship/freightcom for 4x6 label printer for the PDF download on the
+ * backend. Shippo labels are the correct scale"*.
+ *
+ * This was blocked for a day on the belief that Freightcom had to be ASKED for a
+ * size, and that guessing the request field costs a deploy and a booking per
+ * attempt — the `customs_invoice` trap. It never needed a request field at all.
+ * `shipping.clickship.labelshape`, added to find that out, answered it from the
+ * first real booking (ORD-MU07HS0L, 2026-09-13):
+ *
+ *     offered: [ {pdf, letter}, {zpl, a6}, {pdf, letter}, {pdf, a6}, {pdf, a6} ]
+ *     chosen:  pdf
+ *
+ * Five labels, already built, in two sizes. The old rule was
+ * `labels.find(l => l.format === 'pdf')` — first match wins, and the first PDF
+ * in that list is **letter**. So an 8.5x11 page went to a 4x6 thermal printer,
+ * which scaled the whole sheet down and printed the label small and off-centre.
+ * Exactly the fault the Shippo path fixed by asking for `PDF_4x6`; here the
+ * right page was in the response the entire time.
+ *
+ * 🔑 **The lesson is about the diagnosis, not the code.** "We do not know how to
+ * ask for a size" was the wrong question — the account was offering one. Read
+ * what a provider actually returns before theorising about what to send it. Same
+ * shape as the `Walmart`/`Amazon` card nicknames and the `SHIP_FROM_PHONE` on the
+ * Purolator label: twice before, a value that looked like it must come from the
+ * third party turned out to be ours to choose.
+ *
+ * ⚠️ **ZPL is never picked even at a6.** It is raw printer language — correct
+ * for a thermal printer fed directly, and an unreadable text file to the browser
+ * print path in `labelPrint.ts`, which renders a PDF in an iframe. A label nobody
+ * can open is worse than one that prints small.
+ *
+ * ⚠️ **`padded` is a tie-break, not a requirement.** The response offers two
+ * `pdf`/`a6` entries and the only difference recorded is that key, so unpadded is
+ * preferred on the reasoning that padding is added whitespace and a printer
+ * scaling to fit would shrink the label by however much was added. That is
+ * inference, not evidence — which is why `chosen` now records the size AND the
+ * padding, so if the scale is still off the next booking says which one we took
+ * rather than costing another round of guessing.
+ *
+ * Falls back the whole way down: a6 PDF, then any PDF (a letter page prints, it
+ * just prints badly), then whatever is there. A provider that stops offering a6
+ * must not leave the admin with no label at all.
+ */
+export function pickClickshipLabel(labels: ClickshipLabel[]): ClickshipLabel | undefined {
+  const isPdf = (l: ClickshipLabel) => String(l.format || '').toLowerCase() === 'pdf';
+  // `a6` is what this account returns; `4x6` and `4X6` are the same page under
+  // the names a carrier is equally likely to use, and matching them costs
+  // nothing today while removing a silent regression later.
+  const isFourBySix = (l: ClickshipLabel) =>
+    /^(a6|4\s*x\s*6)$/i.test(String(l.size || '').trim());
+
+  const pdfs = labels.filter(isPdf);
+  const small = pdfs.filter(isFourBySix);
+
+  return small.find(l => l.padded !== true) || small[0] || pdfs[0] || labels[0];
+}
+
 async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: string): Promise<LabelResult> {
   if (!process.env.CLICKSHIP_API_KEY) throw new Error('No CLICKSHIP_API_KEY set.');
 
@@ -1518,25 +1587,14 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
       throw new Error(`ClickShip could not complete the booking: ${msg}`);
     }
     const sh = (pd.shipment || {}) as Record<string, unknown>;
-    const labels = Array.isArray(sh.labels) ? sh.labels as { format?: string; url?: string; size?: string }[] : [];
-    // Prefer the PDF: it prints from any browser. ZPL needs a label printer.
-    const label = labels.find(l => l.format === 'pdf') || labels[0];
+    const labels = Array.isArray(sh.labels) ? sh.labels as ClickshipLabel[] : [];
+    const label = pickClickshipLabel(labels);
 
-    // 🔴 RECORDED, not guessed. The Shippo path asks for `PDF_4x6` because the
-    // owner's first real order printed at the wrong scale on a 4x6 thermal
-    // printer (2026-09-12); Purolator came through ClickShip and has the same
-    // problem, and we do NOT know how to ask Freightcom for a size — the field
-    // is not in the notes taken from the spec, and inventing one produces a 400
-    // naming a different field, one deploy per attempt. That is the trap
-    // `customs_invoice` already cost a day on.
-    //
-    // So this writes down what the account actually OFFERS, on the next real
-    // booking: every label's format, its size if the response carries one, and
-    // the full key set of the first entry. If a size field exists under some
-    // other name, the key list is where it will show up — and if the response
-    // only ever offers one size, the answer is a ClickShip/Freightcom ACCOUNT
-    // SETTING rather than a request field, which is equally worth knowing and
-    // equally invisible from here.
+    // Kept recording what the account OFFERS even now that the choice is
+    // deliberate. It is what answered the question in the first place, and it
+    // is the only way a future wrong scale is diagnosable: `chosen` now carries
+    // the size and the padding, so "the label is the wrong size again" can be
+    // read off one row instead of costing another booking.
     //
     // `alert: false` and a scope of its own: nothing is broken, and a row per
     // label purchase that emailed the owner would be noise. It is deduped by
@@ -1545,9 +1603,9 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
       alert: false,
       detail: {
         order: uniqueId,
-        offered: labels.map(l => ({ format: l.format, size: l.size })),
+        offered: labels.map(l => ({ format: l.format, size: l.size, padded: l.padded })),
         firstKeys: Object.keys(labels[0] || {}),
-        chosen: label?.format,
+        chosen: label ? { format: label.format, size: label.size, padded: label.padded } : null,
       },
     });
     const numbers = Array.isArray(sh.tracking_numbers) ? sh.tracking_numbers as string[] : [];
