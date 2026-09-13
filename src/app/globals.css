@@ -2071,13 +2071,23 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
 .site-top { position: sticky; top: 0; z-index: 100; }
 html[data-notice-done="1"] .site-notice { display: none !important; }
 .site-notice {
-  display: flex; align-items: flex-start; gap: 10px;
+  display: flex; align-items: flex-start; gap: 14px;
   padding: 9px 16px 9px 20px;
   background: var(--forest-tint); border-bottom: 1px solid var(--forest-line);
+  /* 🔴 The bounce below must never paint outside the bar. The amplitude is set
+     under the side padding so nothing is actually clipped — this is the belt to
+     that braces, and it is what makes a later amplitude change safe to try. */
+  overflow: hidden;
+  --notice-bounce: 8px;
 }
 .site-notice-text {
   margin: 0; flex: 1 1 auto; min-width: 0;
-  font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
+  /* Client, 2026-09-13: "make it a bit more bold ... just don't want it getting
+     missed". Weight and ink rather than a heavier BACKGROUND: the lead is
+     --forest-text on --forest-tint at 5.18:1, and darkening the ground to make
+     the bar louder would take that straight back down. --ink is darker than the
+     --ink-2 it replaces, so this raises contrast rather than spending it. */
+  font-size: 13px; line-height: 1.45; font-weight: 500; color: var(--ink);
 }
 /* --forest-text, not --forest. The lead sits on --forest-tint, where the logo
    red measures 3.61:1 — under the AA floor for text this size. The deeper red
@@ -2093,9 +2103,40 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
   border-radius: 999px;
 }
 .site-notice-x:hover { color: var(--ink); background: var(--forest-line); }
+/* The side-to-side bounce (client, 2026-09-13: "make it move a bit from side to
+   side … like some automation where the text bounces against a wall").
+   `alternate` plus `ease-in-out` IS the bounce: it decelerates into each wall
+   and accelerates away, which a linear loop does not do.
+   🔴 Gated on `no-preference`, not switched off under `reduce`. Same shape as
+   `.rise` above, and it matters more here than anywhere else on the site —
+   this bar is sticky, so the motion is in permanent chrome on every page for
+   the whole session rather than something you scroll past once. Anyone who has
+   asked their OS for less motion gets a still bar, with no rule to override.
+   ⚠️ The amplitude is deliberately smaller than the side padding (10px against
+   16/20), so the text never reaches an edge and never crowds the dismiss
+   button — there is a 10px gap before it as well. Raising `--notice-bounce`
+   past the padding starts clipping the message it exists to draw attention to. */
+/* 🔴 320px only. The bolder 13px pushed the message back to THREE lines there
+   (76px), undoing the wording work that got it to two — and 320 is the width
+   with the least room to spare, so it is the one that pays. 12.5px restores two
+   lines; the weight 500 stays, so the bar is still bolder than it was at every
+   width. Measured, not guessed: 320 → 57px, same as 360/390/412. */
+@media (max-width: 359px) {
+  .site-notice { padding-left: 14px; }
+  .site-notice-text { font-size: 12.5px; }
+}
+
+@keyframes noticeBounce {
+  from { transform: translateX(calc(var(--notice-bounce) * -1)); }
+  to   { transform: translateX(var(--notice-bounce)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-notice-text { animation: noticeBounce 1.8s ease-in-out infinite alternate; }
+}
+
 @media (min-width: 769px) {
   .site-notice { justify-content: center; padding: 10px 20px; gap: 14px; }
-  .site-notice-text { flex: 0 1 auto; font-size: 13px; text-align: center; }
+  .site-notice-text { flex: 0 1 auto; font-size: 13.5px; text-align: center; }
 }
 
 /* ── Mobile primary navigation ────────────────────────────────────────────────

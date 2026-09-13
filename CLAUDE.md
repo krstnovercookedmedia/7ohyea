@@ -2849,10 +2849,16 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
 - **One switch** (`SITE_NOTICE.enabled`) turns it off everywhere. Deliberately a
   code constant rather than an admin screen: `site_content` must not get a
   generic editor again, and the admin nav's vertical budget is spent.
-- Pinned by `src/lib/siteNotice.test.ts` (15 tests, **thirteen mutations
-  verified**). Measure with `scratchpad/measure-notice.js`, which also confirms
-  the bar is `display: none` after a dismiss-and-reload — the pre-paint script
-  doing its job is the whole design.
+- Pinned by `src/lib/siteNotice.test.ts` (19 tests, **twenty mutations
+  verified**). Three browser checks, and each sees something the others cannot:
+  `scratchpad/measure-notice.js` (heights, and that the bar is `display: none`
+  after a dismiss-and-reload — the pre-paint script doing its job is the whole
+  design), `verify-notice-sticky.js` (it stays put, plus a **hit test** at the
+  bar's own coordinates, since a rect says where a box *is* and only a hit test
+  says whether something is painted over it), and `verify-notice-bounce.js` (the
+  animation is really running — a typo in a keyframe name is silent — that the
+  text at both extremes stays inside the bar, and that
+  `prefers-reduced-motion: reduce` leaves it completely still).
 
 ## Per-pack-size out of stock (`products.sold_out_packs`)
 Owner, 2026-09-12: *"mark product/pack sizes out of stock"*. Whole-product out

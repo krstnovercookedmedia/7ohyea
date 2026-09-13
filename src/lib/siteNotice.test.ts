@@ -15,6 +15,31 @@ const LAYOUT = src('src/app/layout.tsx');
 const CSS = src('src/app/globals.css');
 const text = `${SITE_NOTICE.lead} ${SITE_NOTICE.detail}`;
 
+/**
+ * The `@media (prefers-reduced-motion: no-preference)` block that carries the
+ * bounce.
+ *
+ * ⚠️ Found by anchoring on the RULE and scanning back to its gate, not by
+ * `indexOf` on the gate — `globals.css` already has an earlier
+ * `no-preference` block (for `.rise`), so the obvious lookup reads a block that
+ * has nothing to do with this one and passes or fails for unrelated reasons.
+ */
+function motionBlock(): string {
+  const rule = CSS.indexOf('.site-notice-text { animation:');
+  if (rule < 0) return '';
+  const gate = CSS.lastIndexOf('@media (prefers-reduced-motion', rule);
+  if (gate < 0) return '';
+  // 🔴 The gate has to be the one that WRAPS this rule, not merely the nearest
+  // one above it — and this line exists because a mutation walked through the
+  // version without it. Declare the animation outside any media query and
+  // `lastIndexOf` still finds the `.rise` block far up the file, so the slice
+  // contains "no-preference" and the guard passes while the motion is in fact
+  // unconditional: exactly the state it is meant to forbid. Nothing but the
+  // block's own opening brace may sit between the two.
+  if (!/^@media \(prefers-reduced-motion: no-preference\) \{\s*$/.test(CSS.slice(gate, rule))) return '';
+  return CSS.slice(gate, CSS.indexOf('}', CSS.indexOf('}', rule) + 1) + 1);
+}
+
 describe('what the notice is allowed to say', () => {
   it('🔴 never claims tax is INCLUDED', () => {
     // The opposite of what checkout does. taxCopy.test.ts sweeps src/ for this
@@ -127,6 +152,59 @@ describe('it cannot shove the page down or eat the viewport', () => {
     // when the red IS the words.
     const rule = CSS.slice(CSS.indexOf('.site-notice-text strong'));
     expect(rule.slice(0, 120)).toMatch(/var\(--forest-text\)/);
+  });
+
+  it('🔴 the motion is gated on no-preference, not switched off under reduce', () => {
+    // Client, 2026-09-13: "make it move a bit from side to side … like some
+    // automation where the text bounces against a wall".
+    //
+    // The two spellings are not equivalent. Gating on `no-preference` means
+    // there is no animation to override for anyone who asked their OS for less
+    // motion; declaring it unconditionally and cancelling it under `reduce`
+    // leaves a rule that a later, more specific selector can silently win
+    // against. It matters more here than anywhere else on this site: the bar is
+    // STICKY, so the movement is in permanent chrome on every page for the
+    // whole session rather than something scrolled past once.
+    const block = motionBlock();
+    expect(block).toMatch(/no-preference/);
+    expect(block).toMatch(/\.site-notice-text\s*\{[^}]*animation:\s*noticeBounce/);
+    // And nothing declares it outside that gate.
+    const outside = CSS.replace(block, '');
+    expect(outside).not.toMatch(/\.site-notice-text\s*\{[^}]*animation:/);
+  });
+
+  it('🔴 it BOUNCES — alternate and ease-in-out, not a linear loop', () => {
+    // `alternate` is what makes it a bounce rather than a marquee, and
+    // `ease-in-out` is what makes it read as hitting something: it decelerates
+    // into each wall and accelerates away. A linear loop is a different effect
+    // and not what was asked for.
+    const block = motionBlock();
+    expect(block).toMatch(/alternate/);
+    expect(block).toMatch(/ease-in-out/);
+    expect(CSS).toMatch(/@keyframes noticeBounce/);
+  });
+
+  it('🔴 the amplitude stays under the side padding, so nothing is clipped', () => {
+    // The bar is `overflow: hidden`, so an amplitude that overshoots does not
+    // look broken — it quietly eats the end of the message the bar exists to
+    // deliver. The narrowest side padding is 14px (left, at ≤359px).
+    const amp = Number(/--notice-bounce:\s*(\d+(?:\.\d+)?)px/.exec(CSS)?.[1]);
+    expect(Number.isFinite(amp)).toBe(true);
+    expect(amp).toBeLessThan(14);
+    const rule = CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
+    expect(rule).toMatch(/overflow:\s*hidden/);
+  });
+
+  it('the copy is bolder without darkening the ground under it', () => {
+    // "A bit more bold" was answered with weight and ink. A heavier BACKGROUND
+    // would have taken the lead's 5.18:1 on --forest-tint back down, which is
+    // the one figure on this bar that was measured rather than chosen.
+    const rule = CSS.slice(CSS.indexOf('.site-notice-text {'), CSS.indexOf('.site-notice-text strong'));
+    expect(rule).toMatch(/font-weight:\s*500/);
+    expect(rule).toMatch(/color:\s*var\(--ink\)/);
+    expect(rule).not.toMatch(/color:\s*var\(--ink-2\)/);
+    expect(CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text')))
+      .toMatch(/background:\s*var\(--forest-tint\)/);
   });
 
   it('the dismiss button has a name of its own', () => {
