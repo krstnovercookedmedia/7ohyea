@@ -4571,6 +4571,58 @@ email ever went out.
   fulfilment write a few lines above, so a whole-file check passes on the wrong
   occurrence — the argument list is sliced out and asserted on its own.
 
+### 🔴 An order marked fulfilled with no label behind it (2026-09-13)
+Reported: *"tried to buy a label for quinton moulton's order and nothing
+happened, it's marked as fulfilled but no tracking or label download. This stuff
+isnt showing up in shippo either."*
+- 🔑 **Buying a label CANNOT produce that combination, and that is the
+  diagnosis.** `shippoBuy` throws unless Shippo answers `SUCCESS`; `clickshipBuy`
+  throws on every failure path and only returns once it has a tracking number or
+  a label URL. A failed purchase is therefore a 500 that writes **nothing** — the
+  order stays unfulfilled. So `fulfilled` + no carrier + no tracking + no label +
+  nothing at the provider has exactly one source: the manual **"Mark as
+  shipped"** with the tracking box empty.
+- 🔴 **The modal invited the misclick.** The manual form is open by default
+  whenever no rates loaded (`manualOpen || !canBuyLabel`) — correct, since with
+  no rates it is the only way to ship — but in that state its button is the
+  **only red control on the screen**, so somebody who came to buy a label
+  presses it. The rate list rendered an **empty column** when it had nothing: no
+  rows, no message. **An empty list and a list nobody asked for look identical
+  until one of them is named**, and it now is.
+- 🔴 **Hand-fulfilling with no tracking CONFIRMS, it does not refuse.** Shipping
+  without a tracking number is a real workflow (a local drop-off), so refusing
+  breaks it. What was missing is that the consequence was invisible: the orders
+  PATCH sends the customer a **"your order has shipped" email** on the transition
+  to fulfilled, and with no tracking that email promises a number for a parcel
+  with no label. The confirm names what the click does *not* do and that the
+  customer hears about it.
+  ⚠️ The tracking box said **"Optional"** — true of the form and false of the
+  parcel, and what made an empty box read as fine to submit.
+- 🔴 **The buy route's fulfilment write was UNCHECKED.** supabase-js returns
+  `{ error }` rather than throwing — the shape this repo keeps getting wrong
+  (`/api/contact`, `/api/subscribe`, `sendEmail`) — so a failed write told the
+  admin the label was bought while the order sat unfulfilled with no tracking.
+  That looks exactly like a purchase that never happened, so the obvious next
+  move is to **buy a second label**. It reports `shipping.label.fulfil_unsaved`
+  and returns `saved: false`; the panel then says the label WAS bought, gives the
+  tracking number, and says not to buy again. It never *fails* the request — the
+  postage is paid and the txn, the label URL and the shipped email all still have
+  to run.
+- **How to tell which one happened on a given order**, since the sandbox cannot
+  read this database: `/admin/dev` → Errors, or
+  `select scope, message, detail, last_seen from error_log where scope like
+  'shipping%' order by last_seen desc limit 20`. A real buy failure leaves a row
+  (`shipping.clickship.buy`, `shipping.shippo.*`); **the misclick leaves none at
+  all**, which is itself the answer.
+- **Undoing one**: clear the fulfilment so the order is workable again —
+  `update orders set fulfillment_status='unfulfilled', carrier=null,
+  tracking_number=null where order_number='…'` — then buy the label. ⚠️ The
+  customer has already had the shipped email; re-fulfilling sends another,
+  because the PATCH gates on the *transition* and this makes a fresh one.
+- Pinned by `src/lib/fulfilGuard.test.ts` (8 tests, **eight mutations
+  verified**), including that both providers still throw — the property the
+  whole diagnosis rests on.
+
 ### The email header is the logo LOCKUP on a white ground
 `emailWrapper()` renders `public/logo-lockup-light.png` at **40px tall** (the
 artwork is 4.27:1, so 171px wide — the size the admin login already uses).
