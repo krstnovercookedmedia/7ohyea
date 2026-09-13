@@ -2815,9 +2815,32 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
   **37px** of it (measured 458px in production terms; the sandbox reads 537
   because the failed `/api/products` adds its own 79px notice). **Re-measure
   before lengthening it**, the lesson the dispatch countdown already recorded.
-  "now" in "Tax is **now** added at checkout" is load-bearing: it is the word
-  that says something changed, which lets "Prices are lower" be read as lower
-  *than they were* without spending the characters.
+  🔑 **"as before" REPLACED "now", and the swap was forced by that measurement.**
+  The owner asked for *"…total lands about the same **as before**"* (2026-09-13).
+  Added on top of "Tax is **now** added", it measures **three lines / 73px at
+  320px** — so one of the two had to go, and this file used to record "now" as
+  load-bearing: the word that says something CHANGED, which lets "Prices are
+  lower" be read as lower *than they were*. **That reasoning is exactly why
+  "now" is the half to drop** — "as before" does the same job more directly, and
+  does it on the clause that matters (the total the customer pays, not the
+  mechanism). Dropping it costs nothing measurable: 55 / 57 / 44 / 46px at
+  320 / 360–412 / 768 / 1280, identical to the wording it replaced.
+  ⚠️ **Do not "restore" `now` on the strength of the old note.** Both together
+  is the 73px row.
+  🔴 **A character cap now guards it** — `siteNotice.test.ts` fails above **87**
+  (the measured wording; the owner's literal ask is 91 and is the three-line
+  one). It is a **tripwire, not a width**: a count cannot prove a longer string
+  wraps, and it is not meant to — it is what forces the sweep to be re-run
+  instead of the height being guessed. Re-measure, *then* raise it to what you
+  measured. Same rule as `shippingHolidays.test.ts`'s coverage floor.
+  ⚠️ **The dismissal key was NOT bumped for this**, and that is the rule working
+  rather than being skipped: `NOTICE_KEY` exists so a *new message* reaches
+  someone who dismissed the last one, and this is the same news reworded hours
+  later. The test is whether a customer who dismissed it has **missed**
+  something. Nothing can pin that — a static test cannot tell a reworded
+  sentence from a new announcement, and the comment in `siteNotice.ts` that
+  claimed the test did was simply wrong (now corrected; same shape as the note
+  that claimed a direct table write "triggers the shipped email").
 - 🔴 **It STAYS ON SCREEN while scrolling** (owner, 2026-09-13, reversing the
   original call), and **the sticky lives on `.site-top` — the wrapper around the
   notice AND the header — never on `.site-notice` itself.** Sticking the bar

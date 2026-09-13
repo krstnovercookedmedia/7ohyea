@@ -62,6 +62,23 @@ describe('what the notice is allowed to say', () => {
     expect(text).toMatch(/\badded\b/i);
   });
 
+  it('🔴 the copy cannot be lengthened without re-measuring', () => {
+    // 87 characters is the wording that was MEASURED at two lines down to
+    // 320px. The owner's literal ask — the same sentence keeping the word
+    // "now" — is 91, and that one renders as THREE lines / 73px at 320px,
+    // which comes straight off the opening screen of every page.
+    //
+    // ⚠️ This is a character count, not a width: "WWWW" is wider than "iiii",
+    // so it can neither prove a longer string wraps nor a shorter one fits.
+    // That is not what it is for. It is a TRIPWIRE — the one thing standing
+    // between a future edit and the third line, forcing the sweep in
+    // `scratchpad/notice-candidates.js` to be re-run rather than the height
+    // being guessed at. **Re-measure, then raise this to what you measured**,
+    // the same rule as shippingHolidays.test.ts's coverage floor: the number
+    // moves with evidence, never to make a build go green.
+    expect(text.length).toBeLessThanOrEqual(87);
+  });
+
   it('⚠️ the outcome claim stays hedged', () => {
     // "About the same" is honest across a ten-point spread of provincial rates;
     // "the same" or "lower everywhere" would not be — a 12% cut lands Alberta

@@ -39,7 +39,7 @@ export const SITE_NOTICE = {
    * width, measured and accepted.
    */
   lead: 'Prices are lower.',
-  detail: 'Tax is now added at checkout — your total lands about the same.',
+  detail: 'Tax is added at checkout — your total lands about the same as before.',
 } as const;
 
 /*
@@ -50,9 +50,11 @@ export const SITE_NOTICE = {
  *
  *   320px   "…than they were / works out about the same"   73px, 3 lines
  *           "…lower than before. / …lands about the same"  73px, 3 lines
+ *           "Tax is NOW added … about the same AS BEFORE"  73px, 3 lines
  *           THIS ONE                                       55px, 2 lines
- *   360px   the first is still 3 lines; this one is 2
+ *   360px   the three-line candidates all drop to 2
  *   390px+  every candidate fits 2
+ *   768px   44px, 1 line   ·   1280px   46px, 1 line
  *
  * This bar sits at the top of EVERY page, so its height comes straight off the
  * opening screen — and `/shop` spent real work getting the first product card
@@ -61,9 +63,18 @@ export const SITE_NOTICE = {
  * lesson the dispatch countdown already recorded after "order and pay within"
  * cost it a line.
  *
- * "now" is load-bearing in the second sentence: it is the word that says
- * something CHANGED, which is what lets "Prices are lower" be understood as
- * lower *than they were* without spending the characters to say so.
+ * 🔑 "AS BEFORE" REPLACED "NOW", AND THE TRADE WAS FORCED BY THAT THIRD LINE.
+ * The owner asked for "…lands about the same **as before**" (2026-09-13). Added
+ * on top of "Tax is **now** added", it is the 73px row above — so something had
+ * to come out, and this file previously recorded "now" as load-bearing: the word
+ * that says something CHANGED, which is what lets "Prices are lower" be read as
+ * lower *than they were*.
+ * That reasoning stands and is exactly why "now" is the right thing to drop:
+ * **"as before" does the same job more directly**, on the half of the sentence
+ * where the comparison actually matters — the total the customer pays, not the
+ * mechanism. Two words for one, and it is the owner's own phrasing.
+ * ⚠️ So do not "restore" `now` on the strength of the old note. Putting both
+ * back is the 73px measurement above.
  */
 
 /**
@@ -72,8 +83,20 @@ export const SITE_NOTICE = {
  * Dismissal is permanent per browser. Reuse this key for a different message
  * later and every customer who dismissed the pricing notice never sees the next
  * one — a bar that silently reaches nobody, with nothing on any screen saying
- * so. **Changing the message means changing this key in the same edit.**
- * Pinned by `siteNotice.test.ts`, which fails if the copy moves and the key
- * does not.
+ * so. **A new MESSAGE means a new key, in the same edit.**
+ *
+ * ⚠️ Rewording the same news does NOT, and this file has already had one: the
+ * copy above was tightened hours after it shipped. Bumping for that re-shows a
+ * bar somebody has already read and dismissed, which is the noise the dismiss
+ * button exists to stop. The test is whether a customer who dismissed it has
+ * MISSED something, not whether the string changed.
+ *
+ * ⚠️ And nothing can pin this automatically — a static test cannot tell a
+ * reworded sentence from a different announcement. An earlier version of this
+ * comment claimed `siteNotice.test.ts` "fails if the copy moves and the key does
+ * not"; it does not, and never did. That test checks only that the key carries a
+ * version at all. The same shape as the note that claimed a direct table write
+ * "triggers the shipped email": **a comment asserting behaviour instead of the
+ * code providing it survives every review.** Judgement is the only guard here.
  */
 export const NOTICE_KEY = '7oh_notice_pricing_v1';
