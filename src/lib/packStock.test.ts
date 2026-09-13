@@ -25,6 +25,10 @@ import {
 import { partitionAvailable } from './cartPrune';
 
 const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
+// 🔑 SQL comments, not JS ones. The migration's own prose quotes the broken
+// `check (...)` it was rewritten away from, so a raw-text assertion reads the
+// explanation as the bug — the trap this repo has now hit five times.
+const noComments = (s: string) => s.replace(/^\s*--.*$/gm, '');
 const base = (over: Partial<Product> = {}): Product =>
   ({ ...PRODUCTS[0], ...over } as Product);
 
@@ -276,5 +280,30 @@ describe('the source rules that keep this honest', () => {
     // Seeding would take a size off the shelf nobody asked to remove, and it
     // would be invisible — the tile just greys out.
     expect(m).not.toMatch(/^\s*update\s+public\.products\s+set\s+sold_out_packs/im);
+  });
+
+  it('🔴 the range rule is a TRIGGER — a CHECK constraint cannot hold a subquery', () => {
+    // The first version of this migration wrote the rule as
+    //   check (... not exists (select 1 from unnest(sold_out_packs) ...))
+    // and Postgres refused it outright with `0A000: cannot use subquery in
+    // check constraint`. "Every element of this array is in range" has no
+    // subquery-free spelling — `unnest` is set-returning, so every way of
+    // aggregating over the elements is a subquery once written down.
+    //
+    // It is a planner-time refusal, so it failed on contact with the real
+    // database and NOTHING applied: the whole DO block aborts inside the
+    // transaction, taking the ALTER above it with it. This test exists so the
+    // next person to tidy the trigger away re-learns it from the build instead.
+    const m = noComments(src('supabase/migrations/2026_09_product_sold_out_packs.sql'));
+    expect(m).toMatch(/create trigger products_sold_out_packs_guard/);
+    expect(m).toMatch(/before insert or update of sold_out_packs on public\.products/);
+    // The rule has to cover both ends of the range and both write paths.
+    expect(m).toMatch(/q < 1 or q > 1000/);
+    // No `check (...)` carrying a subquery may come back.
+    expect(m).not.toMatch(/add constraint \S+ *\n?\s*check\s*\(/i);
+    // And the function is revoked from BOTH halves, per the RPC-grants rule:
+    // revoking from PUBLIC alone leaves Supabase's own `anon=X/` grant behind.
+    expect(m).toMatch(/revoke execute on function public\.products_sold_out_packs_guard\(\) from public/);
+    expect(m).toMatch(/from anon, authenticated/);
   });
 });
