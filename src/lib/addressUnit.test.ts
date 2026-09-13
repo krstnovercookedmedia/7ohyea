@@ -109,13 +109,58 @@ describe('it is carried at every hop', () => {
   });
 
   it('is optional in the form, so a house can still check out', () => {
-    const cart = read('src/app/cart/page.tsx');
-    // Non-greedy to the closing `/>`, NOT `[^>]*` — the onChange handler is an
-    // arrow function, so a "not a >" match stops dead at the first `=>` and the
-    // field reads as absent.
-    const field = cart.match(/<FormField label="Apartment or unit number"[\s\S]*?\/>/)?.[0] ?? '';
-    expect(field, 'the field should exist').not.toBe('');
-    expect(field).not.toMatch(/\brequired\b/);
-    expect(field).toMatch(/autoComplete="address-line2"/);
+    expect(unitField(), 'the field should exist').not.toBe('');
+    expect(unitField()).not.toMatch(/\brequired\b/);
+    expect(unitField()).toMatch(/autoComplete="address-line2"/);
+  });
+
+  it('🔴 the label names DELIVERY INSTRUCTIONS, not just a unit number', () => {
+    // Client, 2026-09-13. This is the only field on the form that reaches the
+    // driver, and customers were writing "buzz 204" in Additional notes, which
+    // goes nowhere near the label. Naming both jobs here is the fix, and it is
+    // one half of a pair — the notes field's label says the opposite in as many
+    // words, and `checkout.test.ts` has nothing to say about either.
+    expect(unitField()).toMatch(/delivery instructions/i);
+    const notes = formField('order-notes');
+    expect(notes).toMatch(/will not be printed on the shipping label/i);
+    // And the two must not both claim the label, which is what a half-applied
+    // edit to either one leaves behind.
+    expect(notes).not.toMatch(/label="[^"]*\bdelivery instructions\b/i);
+  });
+
+  it('🔴 the form cap MATCHES the length shipping.ts slices street2 to', () => {
+    // Without a cap on the input, a long instruction is accepted, stored on the
+    // order in full, shown to the admin in full — and silently cut on the label.
+    // The customer, the screen and the parcel then disagree, and the parcel is
+    // the only one that is wrong. The cap has to be visible at the one moment it
+    // can still be worked around.
+    const cap = Number(/maxLength=\{(\d+)\}/.exec(unitField())?.[1]);
+    const slice = Number(/street2: String\(address\.unit \|\| ''\)\.slice\(0, (\d+)\)/
+      .exec(read('src/lib/shipping.ts'))?.[1]);
+    expect(Number.isFinite(cap)).toBe(true);
+    expect(cap).toBe(slice);
+    // The zod schema is the outer bound and must not be the tighter one, or the
+    // order is rejected for a value the form invited.
+    expect(read('src/lib/schemas.ts')).toMatch(new RegExp(`unit: shortText\\((\\d+)\\)`));
+    const schemaCap = Number(/unit: shortText\((\d+)\)/.exec(read('src/lib/schemas.ts'))?.[1]);
+    expect(schemaCap).toBeGreaterThanOrEqual(cap);
   });
 });
+
+/**
+ * One `<FormField …/>` element, found by its `name`.
+ *
+ * ⚠️ Non-greedy to the closing `/>`, NOT `[^>]*` — the onChange handler is an
+ * arrow function, so a "not a >" match stops dead at the first `=>` and the
+ * field reads as absent. And it is keyed on `name`, not on the label: the
+ * labels here are long English sentences the client rewords, and a matcher
+ * anchored on one of those reports a copy change as a missing field.
+ */
+function formField(name: string): string {
+  const cart = read('src/app/cart/page.tsx');
+  for (const m of cart.matchAll(/<FormField[\s\S]*?\/>/g)) {
+    if (m[0].includes(`name="${name}"`)) return m[0];
+  }
+  return '';
+}
+const unitField = () => formField('address-line2');

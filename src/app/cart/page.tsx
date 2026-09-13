@@ -1170,8 +1170,40 @@ export default function CartPage() {
                         which is the line couriers read; without it a parcel for
                         a fourth-floor apartment reaches the building and stops.
                         `autoComplete="address-line2"` so a browser fills it
-                        from a saved address rather than making them type it. */}
-                    <FormField label="Apartment or unit number" name="address-line2" autoComplete="address-line2" value={form.unit} onChange={v => setF('unit', v)} placeholder="Apt 4 (optional)" />
+                        from a saved address rather than making them type it.
+
+                        🔴 The label names DELIVERY INSTRUCTIONS too (client,
+                        2026-09-13). This is the only field on the form that
+                        reaches the driver, and customers were putting "buzz
+                        204" and "leave at side door" in Additional notes below
+                        — which goes nowhere near the label. Naming both jobs on
+                        the field that can do them is the fix; the notes field's
+                        own label now says the opposite in as many words.
+
+                        ⚠️ `maxLength` matches the 80 `shipping.ts` slices
+                        `street2` to, and that is deliberate rather than tidy.
+                        Without it a long instruction is accepted, stored on the
+                        order in full, and then silently cut on the label — so
+                        the customer, the admin screen and the parcel disagree,
+                        and only the parcel is wrong. The cap has to be visible
+                        at the one moment it can still be worked around.
+
+                        ⚠️ TWO examples in the placeholder, not three. A third
+                        ("leave at side door") is clipped by the input's own
+                        width at 390px — measured, not guessed — and a
+                        placeholder whose end is cut off reads as the page being
+                        broken. The two that fit already make the point: a unit
+                        number OR an instruction. */}
+                    <FormField
+                      label="Apartment or unit number / additional delivery instructions"
+                      name="address-line2"
+                      autoComplete="address-line2"
+                      maxLength={80}
+                      value={form.unit}
+                      onChange={v => setF('unit', v)}
+                      placeholder="Apt 4 · buzz 204 (optional)"
+                      hint="This one is printed on the shipping label, so keep it short."
+                    />
                     <div className="grid-3col-cart">
                       <FormField label="City" name="city" autoComplete="address-level2" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />
                       <div>
@@ -1193,22 +1225,32 @@ export default function CartPage() {
                         reading and skipping it before the fields that actually
                         have to be filled in.
 
-                        ⚠️ The hint says "us", not the courier, and that wording
-                        is load-bearing. Nothing sends this to Shippo or
-                        ClickShip — their delivery-instruction fields differ in
-                        support and length — so a customer who writes "buzz 204"
-                        expecting the driver to read it would have been misled by
-                        the field's own existence. The unit line above is the one
-                        that does reach the label. */}
+                        🔴 The LABEL now says this does not reach the courier
+                        (client, 2026-09-13: change it to "Additional order notes
+                        for us only (this will not be printed on the shipping
+                        label)"). It was only in the hint, and a hint is read
+                        after the box has been typed in — by which point the
+                        customer has already written "buzz 204" somewhere the
+                        driver will never see it. Nothing sends this field to
+                        Shippo or ClickShip, so the field's own existence was
+                        doing the misleading; the unit line above is the one that
+                        reaches the label, and its label now says so too.
+
+                        ⚠️ The hint no longer repeats the label. It was "Goes to
+                        us, not the courier — for delivery instructions, use the
+                        apartment or unit line above", which after the relabel is
+                        the same sentence twice, a few pixels apart — the trap
+                        the Ship modal section records. What is left is the half
+                        the label does not carry: where instructions DO go. */}
                     <FormField
-                      label="Additional notes"
+                      label="Additional order notes for us only (this will not be printed on the shipping label)"
                       name="order-notes"
                       multiline
                       maxLength={500}
                       value={form.notes}
                       onChange={v => setF('notes', v)}
                       placeholder="Anything we should know about this order (optional)"
-                      hint="Goes to us, not the courier — for delivery instructions, use the apartment or unit line above."
+                      hint="Delivery instructions go in the apartment or unit line above."
                     />
                   </div>
                 </div>

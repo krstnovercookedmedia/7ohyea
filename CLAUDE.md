@@ -4246,6 +4246,39 @@ on purpose, so this is reachable by anyone whose cart predates a retirement.
     **empty string** — lazy plus an end anchor is satisfied by matching nothing
     — so the first version reported no message for every case and read as the
     copy being missing.
+- 🔴 **The unit line and the notes field say, in their own labels, which one
+  reaches the driver** (client, 2026-09-13: put *"Apartment or unit
+  number/additional delivery instructions"*, and change *"Additional notes"* to
+  *"Additional order notes for us only (this will not be printed on the shipping
+  label)"*). Both fields already existed; what was wrong was that only the
+  **hints** drew the distinction, and a hint is read *after* the box has been
+  typed into — by which point "buzz 204" is already sitting somewhere the
+  courier will never see it. `address.unit` goes to both carriers as address
+  line 2; `notes` is sent to neither.
+  ⚠️ **They are a PAIR and must be edited as one.** Pinned by
+  `addressUnit.test.ts`, which fails if the unit label stops naming delivery
+  instructions, if the notes label stops disclaiming the label, **or if both
+  claim it** — which is what a half-applied edit to either one leaves.
+  ⚠️ The hints were shortened in the same pass: the old notes hint became the
+  same sentence twice a few pixels apart once the label carried it, which is the
+  Ship modal trap. What is left is the half the label does not say — where
+  instructions *do* go.
+  🔴 **`maxLength={80}` on the unit field matches the `slice(0, 80)`
+  `shipping.ts` applies to `street2`, and the test asserts the two are equal.**
+  Without the cap a long instruction is accepted, stored on the order in full,
+  shown in `/admin` in full — and silently cut on the label, so the customer,
+  the screen and the parcel disagree and only the parcel is wrong. The zod
+  `unit: shortText(80)` is asserted to be the *looser* bound, or the order is
+  rejected for a value the form invited.
+  ⚠️ **Measured, not eyeballed**: both labels wrap to two lines at 320 and 390px
+  (19px each, no horizontal overflow) and fit one line at 1280. The placeholder
+  carries **two** examples — a third is clipped by the input's own width at
+  390px, and a placeholder cut off mid-word reads as the page being broken.
+  🔑 Driving this in a browser has a trap worth knowing: there are **two**
+  "Continue to checkout" buttons (the summary card and the sticky mobile
+  footer) and one is `display: none` at each width, so a `.first()` locator
+  picks a hidden element at phone width and the click is swallowed — which
+  presents as the checkout form not existing at all. Use `button:visible`.
 - **Checkout pricing lives in `src/lib/checkout.ts` (`priceOrder`)**, not in the
   route. The stage order is load-bearing: subtotal (from the catalogue, never the
   client) → shipping (re-quoted) → discount (re-validated) → points (capped) →
