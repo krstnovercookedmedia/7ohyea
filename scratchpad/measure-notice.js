@@ -16,9 +16,12 @@ const WIDTHS = [320, 360, 390, 412, 768, 1280];
 (async () => {
   const browser = await chromium.launch({ executablePath: EXEC });
   for (const width of WIDTHS) {
-    const page = await browser.newPage({ viewport: { width, height: 844 } });
+    // An explicit context, because the permanence column below opens a second
+    // page IN IT — `browser.newPage()` makes an implicit one that refuses that.
+    const ctx = await browser.newContext({ viewport: { width, height: 844 } });
     // Pass the age gate so it is not covering what we measure.
-    await page.addInitScript(() => { try { localStorage.setItem('7oh_age', '1'); } catch {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('7oh_age', '1'); } catch {} });
+    const page = await ctx.newPage();
     await page.goto(`${BASE}/shop`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.product-card-hover', { timeout: 25000 }).catch(() => {});
 
@@ -40,32 +43,45 @@ const WIDTHS = [320, 360, 390, 412, 768, 1280];
       };
     });
 
-    // 🔴 The dismiss-and-reload and next-visit columns are GONE, with the
-    // button they drove (owner, 2026-09-13: "remove close button in banner").
-    // There is nothing to click and no storage to clear, so what replaces them
-    // is the one thing still worth proving about disappearance: the bar is
-    // present on a FRESH visit, which is now every visit.
-    const fresh = await browser.newContext({ viewport: { width, height: 844 } });
-    const p2 = await fresh.newPage();
-    await p2.addInitScript(() => { try { localStorage.setItem('7oh_age', '1'); } catch {} });
-    await p2.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' });
+    // 🔴 The × is back and the dismiss is PERMANENT again (client, 2026-09-13:
+    // "a big X so that they can click it away like before" · "once it's clicked
+    // away it shouldn't come back for future visits"). So there are two
+    // disappearance facts to prove and they pull in opposite directions — it
+    // must go when clicked, and it must STAY gone in a browser that has never
+    // seen this page before but shares the same storage.
+    //
+    // ⚠️ A reload cannot tell localStorage from sessionStorage: both survive
+    // one. The permanence column therefore opens a page in the SAME context
+    // (shared origin storage, fresh document), which is what a return visit
+    // actually is. A `newContext()` would wipe localStorage and always report
+    // the bar back, i.e. it would pass against a broken sessionStorage build.
+    const xBox = await page.evaluate(() => {
+      const b = document.querySelector('.site-notice-x');
+      if (!b) return null;
+      const r = b.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height) };
+    });
+    await page.click('.site-notice-x').catch(() => {});
+    const afterClick = await page.evaluate(() => {
+      const e = document.querySelector('.site-notice');
+      return e ? getComputedStyle(e).display : 'absent';
+    });
+    const p2 = await ctx.newPage();
+    await p2.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
     const next = await p2.evaluate(() => {
       const e = document.querySelector('.site-notice');
-      return {
-        display: e ? getComputedStyle(e).display : 'absent',
-        // Nothing should be offering a way out of it any more.
-        closers: document.querySelectorAll('.site-notice button, .site-notice-x').length,
-      };
+      return e ? getComputedStyle(e).display : 'absent';
     });
-    await fresh.close();
+    await p2.close();
 
     console.log(
       `${String(width).padStart(4)}px  bar ${String(m.noticeH).padStart(3)}px (${m.lines} line${m.lines === 1 ? '' : 's'})` +
       `  firstCard ${m.firstCardTop}  overflow ${m.overflows ? 'YES' : 'no'}` +
-      `  | every visit: ${next.display} ${next.display === 'flex' ? '✓' : '✗ MISSING'}` +
-      `  closers ${next.closers} ${next.closers === 0 ? '✓' : '✗ DISMISSABLE'}`,
+      `  | × ${xBox ? `${xBox.w}×${xBox.h}` : 'MISSING'}` +
+      `  clicked: ${afterClick} ${afterClick === 'none' || afterClick === 'absent' ? '✓' : '✗ STAYS'}` +
+      `  next visit: ${next} ${next === 'none' ? '✓ gone' : '✗ CAME BACK'}`,
     );
-    await page.close();
+    await ctx.close();
   }
   await browser.close();
 })();

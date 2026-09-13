@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SITE_NOTICE } from './siteNotice';
+import { SITE_NOTICE, NOTICE_KEY } from './siteNotice';
 
 const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 const CONFIG = src('src/lib/siteNotice.ts');
@@ -50,6 +50,18 @@ function motionBlock(): string {
   // block's own opening brace may sit between the two.
   if (!/^@media \(prefers-reduced-motion: no-preference\) \{\s*$/.test(CSS.slice(gate, rule))) return '';
   return CSS.slice(gate, CSS.indexOf('}', CSS.indexOf('}', rule) + 1) + 1);
+}
+
+/**
+ * The `.site-notice` rule itself.
+ *
+ * ⚠️ Anchored at a LINE START. `html[data-notice-done="1"] .site-notice {` — the
+ * pre-paint hide — sits earlier in the file and contains the same substring, so
+ * a bare `indexOf('.site-notice {')` lands on that rule instead and every
+ * assertion below silently reads the wrong block.
+ */
+function barRule(): string {
+  return CSS.slice(CSS.indexOf('\n.site-notice {') + 1, CSS.indexOf('.site-notice-text'));
 }
 
 describe('what the notice is allowed to say', () => {
@@ -102,80 +114,120 @@ describe('what the notice is allowed to say', () => {
   });
 });
 
-describe('there is no dismiss, and no machinery left behind it', () => {
-  // Owner, 2026-09-13: "remove close button in banner". This bar has now been
-  // through three positions on that question — permanent localStorage dismiss,
-  // then a per-session one after Andrew reported it "disappears after seeing it
-  // once", now none at all. Every step made the message harder to lose, which
-  // is the direction each report pushed.
+describe('the dismiss, and its four pieces staying in step', () => {
+  // Client, 2026-09-13: "a big X so that they can click it away like before"
+  // and "once it's clicked away it shouldn't come back for future visits".
   //
-  // These tests replaced five that asserted the dismiss, rewritten in the same
-  // change that removed it rather than deleted: the property worth keeping is
-  // that the FOUR pieces stay in step, and that is now checkable as an absence.
+  // ⚠️ This bar has now been through FOUR positions on the dismiss question —
+  // permanent localStorage, then per-session after Andrew reported it
+  // "disappears after seeing it once", then none at all, and now back to
+  // permanent. These tests replaced five absence guards, rewritten in the same
+  // change that made them false rather than deleted. The property being pinned
+  // never moved: the four pieces have to agree, whichever way the answer goes.
 
-  it('🔴 the button is gone from the markup', () => {
+  it('🔴 all FOUR pieces of the dismiss are present', () => {
+    // Key · pre-paint script · CSS hide · button. Any three of them look like a
+    // working dismiss while you build them, and the missing one fails in a way
+    // that hides itself — see the individual tests below for each failure.
     const c = noComments(COMPONENT);
-    expect(c).not.toMatch(/<button/);
-    expect(c).not.toMatch(/site-notice-x/);
-    expect(c).not.toMatch(/onClick/);
+    expect(noComments(CONFIG)).toMatch(/export const NOTICE_KEY = /);
+    expect(noComments(LAYOUT)).toMatch(/data-notice-done/);
+    expect(noComments(CSS)).toMatch(/html\[data-notice-done="1"\] \.site-notice \{ display: none !important; \}/);
+    expect(c).toMatch(/className="site-notice-x"/);
   });
 
-  it('🔴 nothing reads or writes storage for this bar', () => {
-    // The key, the write and the pre-paint read went together. A leftover on
-    // either side is worse than useless: a script reading a key nobody sets is
-    // machinery the next reader has to disprove before touching anything here.
+  it('🔴 the script and the button use the SAME KEY and the SAME STORAGE AREA', () => {
+    // The failure this forbids is the one that hides itself completely:
+    // dismissing appears to work — the bar goes, because the component sets the
+    // attribute itself — and it is back on the very next page load, for ever,
+    // with nothing anywhere reporting it. Both halves can drift: a retyped key,
+    // or localStorage on one side and sessionStorage on the other.
     //
-    // 🔑 Comments stripped first — both files explain what the bar USED to do,
-    // and an absence check over raw text reports the explanation as the bug.
-    // Third time this rule has been needed (cron.test.ts, dbFallback.test.ts).
+    // 🔑 Comments stripped first. Both files explain the three earlier answers
+    // to this question, and `sessionStorage` appears in that prose — an absence
+    // check over raw text reports the explanation as the bug. Fourth time this
+    // rule has been needed (cron.test.ts, dbFallback.test.ts).
     const c = noComments(COMPONENT);
-    expect(c).not.toMatch(/\b(session|local)Storage\b/);
-    expect(c).not.toMatch(/data-notice-done/);
-    expect(noComments(LAYOUT)).not.toMatch(/data-notice-done/);
-    expect(noComments(LAYOUT)).not.toMatch(/NOTICE_KEY/);
-    expect(noComments(CONFIG)).not.toMatch(/NOTICE_KEY/);
+    const l = noComments(LAYOUT);
+    expect(c).toMatch(/localStorage\.setItem\(NOTICE_KEY, '1'\)/);
+    expect(c).not.toMatch(/sessionStorage/);
+    // Interpolated, never retyped — two copies of a storage key drift silently.
+    expect(l).toMatch(/localStorage\.getItem\(\$\{JSON\.stringify\(NOTICE_KEY\)\}\)/);
+    expect(l).not.toMatch(/sessionStorage/);
   });
 
-  it('🔴 the CSS rule that hid it is gone too', () => {
-    // It keyed on an attribute nothing stamps any more. Left in place it is a
-    // rule that can never match, and the next person to add a × would find it
-    // and assume the pre-paint half still exists.
-    expect(noComments(CSS)).not.toMatch(/data-notice-done/);
+  it('🔴 the key is versioned, so a later message reaches people who cleared this one', () => {
+    // Dismissal is permanent again, so a reused key means a NEW announcement is
+    // invisible to everyone who dismissed the last — silently, and to exactly
+    // the returning customers these bars are written for. `…_v1` was written by
+    // the first localStorage version, on the earlier wording and the earlier
+    // tinted design; this is v2 for that reason.
+    expect(NOTICE_KEY).toMatch(/_v\d+$/);
   });
 
   it('⚠️ the age gate still has ITS pre-paint script', () => {
-    // The notice script sat directly below the gate's in layout.tsx, and they
-    // look alike. Removing one is a two-line edit away from removing both, and
-    // the gate failing this way is silent for anyone who already passed it:
-    // they simply meet the overlay again on every load.
+    // The notice script sits directly below the gate's in layout.tsx, and they
+    // look alike. Editing one is a two-line slip away from taking both, and the
+    // gate failing this way is silent for anyone who already passed it: they
+    // simply meet the overlay again on every load.
     expect(LAYOUT).toMatch(/localStorage\.getItem\('7oh_age'\)/);
     expect(LAYOUT).toMatch(/data-age-ok/);
   });
 
-  it('🔴 the component renders on the SERVER now', () => {
-    // With no button there is no state and no effect, so nothing is left that
-    // can hydrate mismatched — and the bar must keep reaching the server-
-    // rendered HTML, which is the whole reason it could never be an
-    // effect-gated client render in the first place.
-    expect(noComments(COMPONENT)).not.toMatch(/'use client'/);
-    expect(noComments(COMPONENT)).not.toMatch(/\buseState\b/);
+  it('🔴 the bar is still in the SERVER-rendered markup, not gated on an effect', () => {
+    // The component is a client component again because it owns a button, but
+    // the markup must still reach the first paint. Rendering nothing until an
+    // effect has read storage pops the bar in after hydration and shoves every
+    // page down on load; reading storage in the state initialiser is the
+    // `blogView.ts` hydration mismatch instead. The pre-paint script is what
+    // makes neither necessary — so `gone` must start `false`, with nothing
+    // reading storage to decide it.
+    const c = noComments(COMPONENT);
+    expect(c).toMatch(/useState\(false\)/);
+    expect(c).not.toMatch(/useEffect/);
+    expect(c).not.toMatch(/getItem/);
+  });
+
+  it('🔴 the attribute is set BEFORE the storage write', () => {
+    // `localStorage.setItem` throws in private mode and wherever site data is
+    // blocked. Writing first means the click does nothing visible for those
+    // visitors — a dismiss button that demonstrably does not dismiss. Setting
+    // the attribute first degrades to a dismiss that lasts the page instead.
+    const c = noComments(COMPONENT);
+    expect(c.indexOf("setAttribute('data-notice-done'")).toBeLessThan(c.indexOf('localStorage.setItem'));
+    expect(c).toMatch(/try \{\s*localStorage\.setItem/);
+  });
+
+  it('🔴 the × is BIG, and reads as a button without a hover', () => {
+    // Client: "a big X". The version this replaces was 28px, transparent until
+    // hover, at 75% white — and ~99% of this store's traffic is a phone, where
+    // there is no hover at all, so it was a faint glyph with no button around
+    // it. That is the report being answered, so the size and the resting fill
+    // are both requirements rather than styling.
+    const rule = noComments(CSS.slice(CSS.indexOf('.site-notice-x {'), CSS.indexOf('.site-notice-x:hover')));
+    const size = Number(/width:\s*(\d+)px/.exec(rule)?.[1]);
+    expect(size).toBeGreaterThanOrEqual(34);
+    expect(rule).toMatch(/height:\s*34px/);
+    // Visible at rest, not only on hover.
+    expect(rule).toMatch(/background:\s*rgba\(255, 255, 255, \.\d+\)/);
+    expect(rule).not.toMatch(/background:\s*none/);
+    expect(rule).toMatch(/color:\s*#fff\b/);
+    // And it is a real labelled control, not a bare glyph.
+    expect(COMPONENT).toMatch(/aria-label="Dismiss this notice"/);
   });
 });
 
 describe('it cannot shove the page down or eat the viewport', () => {
   it('🔴 switching it off renders NOTHING, not a hidden element', () => {
-    // This replaced an assertion on the `html[data-notice-done]` rule, which
-    // went with the dismiss. The property it existed for survives the removal
-    // and is what is checked here instead: off must mean absent.
-    //
-    // A hidden-but-laid-out bar reserves its full height at the top of every
-    // page — the AnimateIn failure, content occupying space it is not drawing —
-    // and `SITE_NOTICE.enabled` is now the ONLY thing that ends this message,
-    // so an early `return null` is the whole off switch.
+    // Both ways out of this bar have to remove it from the layout, not merely
+    // stop drawing it. A hidden-but-laid-out bar reserves its full height at
+    // the top of every page — the AnimateIn failure, content occupying space it
+    // is not drawing. The switch returns null; the dismiss uses `display: none`
+    // (asserted above, and in the pre-paint rule itself).
     const c = noComments(COMPONENT);
-    expect(c).toMatch(/if \(!SITE_NOTICE\.enabled\) return null;/);
+    expect(c).toMatch(/if \(!SITE_NOTICE\.enabled \|\| gone\) return null;/);
     // And nothing in its own rules may hide it the laid-out way.
-    const bar = noComments(CSS).slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
+    const bar = noComments(barRule());
     expect(bar).not.toMatch(/visibility:\s*hidden|opacity:\s*0/);
   });
 
@@ -187,7 +239,7 @@ describe('it cannot shove the page down or eat the viewport', () => {
     // over the bar. It looks correct until you scroll, and then the notice is
     // gone — the exact complaint this answers.
     expect(CSS).toMatch(/\.site-top \{ position: sticky; top: 0; z-index: 100; \}/);
-    const rule = CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
+    const rule = barRule();
     expect(rule).not.toMatch(/position:\s*(sticky|fixed)/);
   });
 
@@ -221,7 +273,7 @@ describe('it cannot shove the page down or eat the viewport', () => {
     // the rendered pixels by scratchpad/verify-notice-contrast.js at 320 / 390
     // / 768 / 1280. So this is the same rule the lead colour used to follow,
     // with figure and ground swapped.
-    const bar = CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
+    const bar = barRule();
     expect(bar).toMatch(/background:\s*var\(--forest-text\)/);
     // The failure this forbids is the tidy-looking one: "match the logo".
     expect(bar).not.toMatch(/background:\s*var\(--forest\)/);
@@ -266,15 +318,81 @@ describe('it cannot shove the page down or eat the viewport', () => {
     expect(CSS).toMatch(/@keyframes noticeBounce/);
   });
 
-  it('🔴 the amplitude stays under the side padding, so nothing is clipped', () => {
+  it('🔴 the amplitude clears the padding AND the gap before the ×', () => {
     // The bar is `overflow: hidden`, so an amplitude that overshoots does not
     // look broken — it quietly eats the end of the message the bar exists to
-    // deliver. The narrowest side padding is 14px (left, at ≤359px).
+    // deliver. Two walls, not one: the narrowest side padding is 14px, and the
+    // text also has to stop short of the dismiss button. The amplitude came
+    // down from 8px to 6px when the × returned and took that budget with it.
+    const rule = barRule();
     const amp = Number(/--notice-bounce:\s*(\d+(?:\.\d+)?)px/.exec(CSS)?.[1]);
+    const gap = Number(/gap:\s*(\d+(?:\.\d+)?)px/.exec(rule)?.[1]);
     expect(Number.isFinite(amp)).toBe(true);
+    expect(Number.isFinite(gap)).toBe(true);
     expect(amp).toBeLessThan(14);
-    const rule = CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
+    expect(amp).toBeLessThan(gap);
     expect(rule).toMatch(/overflow:\s*hidden/);
+  });
+
+  it('🔴 the pulse DARKENS — it never brightens, and it is slow', () => {
+    // Client, 2026-09-13: "it could still be overlooked, it still blends in.
+    // Needs something that flashes maybe".
+    //
+    // Two properties, both of which a flashing bar gets wrong by default.
+    //
+    // 1. It darkens. White on the ground measures 6.06:1; white on the LOGO red
+    //    is 4.23:1, under the AA floor for body text. A pulse toward the logo
+    //    red would therefore spend part of every cycle below AA, invisibly, on
+    //    every page. Darkening makes the measured figure the FLOOR of the
+    //    effect rather than its average. Resting opacity 0 is the other half:
+    //    a reduced-motion visitor gets the measured bar, not a dimmed one.
+    // 2. It is slow. WCAG 2.3.1 forbids more than three flashes per second —
+    //    a seizure risk, not a taste rule. `alternate` means one cycle is two
+    //    durations, so the floor here is deliberately generous.
+    const rule = noComments(CSS.slice(CSS.indexOf('.site-notice::before {'), CSS.indexOf('@keyframes noticePulse')));
+    expect(rule).toMatch(/background:\s*var\(--forest-darker\)/);
+    expect(rule).toMatch(/opacity:\s*0;/);
+    const frames = CSS.slice(CSS.indexOf('@keyframes noticePulse'), CSS.indexOf('@keyframes noticePulse') + 200);
+    expect(frames).toMatch(/from \{ opacity: 0; \}/);
+    // Anything that could lighten the ground is the failure being forbidden.
+    expect(rule).not.toMatch(/background:\s*(#fff|#ffffff|white|rgba\(255)/i);
+
+    const dur = Number(/\.site-notice::before \{ animation: noticePulse (\d+(?:\.\d+)?)s/.exec(CSS)?.[1]);
+    expect(Number.isFinite(dur)).toBe(true);
+    // 2 × 0.17s would be three flashes a second exactly. Well clear of it.
+    expect(dur).toBeGreaterThanOrEqual(0.8);
+    expect(CSS).toMatch(/\.site-notice::before \{ animation: noticePulse [\d.]+s ease-in-out infinite alternate; \}/);
+  });
+
+  it('🔴 the pulse is gated on no-preference too, not just the bounce', () => {
+    // A flashing banner is the single worst thing on this site to leave running
+    // for someone who asked their OS for less motion — it is sticky chrome on
+    // every page for the whole session. Both animations live in the one gated
+    // block for that reason, and nothing declares either outside it.
+    const block = motionBlock();
+    expect(block).toMatch(/\.site-notice::before\s*\{[^}]*animation:\s*noticePulse/);
+    const outside = CSS.replace(block, '');
+    expect(outside).not.toMatch(/\.site-notice::before\s*\{[^}]*animation:/);
+  });
+
+  it('🔴 the pulse layer paints under the words, and cannot escape the bar', () => {
+    // `z-index: -1` puts it above the bar's own background and below the text —
+    // but a negative index escapes its parent unless the parent makes a
+    // stacking context, and then it slides under the page instead, where it is
+    // both invisible and paints over whatever is there. `isolation: isolate` is
+    // what confines it; `position: relative` is what anchors `inset: 0`.
+    // 🔑 Comments stripped. The rule's own note names `isolation: isolate` while
+    // explaining why it is there, so deleting the declaration left the prose
+    // behind and this guard passed against the mutant. Fifth time in this repo
+    // (cron.test.ts, dbFallback.test.ts, and twice already in this file).
+    const bar = noComments(barRule());
+    expect(bar).toMatch(/position:\s*relative/);
+    expect(bar).toMatch(/isolation:\s*isolate/);
+    const rule = noComments(CSS.slice(CSS.indexOf('.site-notice::before {'), CSS.indexOf('@keyframes noticePulse')));
+    expect(rule).toMatch(/z-index:\s*-1/);
+    expect(rule).toMatch(/inset:\s*0/);
+    // And it must never eat the click that the × is there to receive.
+    expect(rule).toMatch(/pointer-events:\s*none/);
   });
 
   it('the copy stays bold, and the lead is bolder still', () => {
@@ -306,9 +424,9 @@ describe('it cannot shove the page down or eat the viewport', () => {
   });
 
   it('siteNotice.ts stays import-free', () => {
-    // Every page renders the bar, so this is read on every request. It used to
-    // matter more — layout.tsx interpolated NOTICE_KEY into a pre-paint script
-    // — but the rule stands on its own: same as shippingRates.ts, packStock.ts.
+    // `layout.tsx` interpolates NOTICE_KEY into a script that runs before first
+    // paint, and every page renders the bar — so this module is on the path of
+    // every request. Same rule as shippingRates.ts, packStock.ts, fx.ts.
     expect(CONFIG).not.toMatch(/^\s*import\s/m);
   });
 });

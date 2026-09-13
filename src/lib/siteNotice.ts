@@ -78,27 +78,41 @@ export const SITE_NOTICE = {
  */
 
 /**
- * 🔴 THERE IS NO DISMISSAL, AND THEREFORE NO STORAGE KEY (owner, 2026-09-13:
- * "remove close button in banner").
+ * 🔴 THE STORAGE KEY FOR A PERMANENT DISMISS.
  *
- * This file used to export `NOTICE_KEY = '7oh_notice_pricing_v1'`, read by a
- * pre-paint script in `layout.tsx` and by the × in `SiteNotice.tsx`. All three
- * are gone together: with no button, nothing writes the key, and a script still
- * reading it would be machinery the next reader has to disprove before touching
- * anything here.
+ * ⚠️ **This question has now been answered FOUR times, and it has come back to
+ * where it started.** Read the whole list before changing it a fifth:
+ *   1. shipped with × writing `localStorage` — one click retired the message
+ *      permanently in that browser;
+ *   2. Andrew: "the banner disappears after seeing it once" → `sessionStorage`,
+ *      so it returned on the next visit;
+ *   3. owner: "remove close button in banner" → no × at all, key deleted;
+ *   4. client, 2026-09-13: *"the banner needs to be a bit more annoying lol and
+ *      once it's clicked away it shouldn't come back for future visits"* —
+ *      **× back, `localStorage` back**, i.e. exactly (1).
  *
- * ⚠️ **`enabled` below is now the ONLY way this message ends.** A customer
- * cannot clear it, so leaving it on past its usefulness costs 63px of sticky
- * chrome on every page of a store whose traffic is ~99% phone. Switch it off
- * once the repricing has stopped being news.
+ * 🔑 What changed between (1) and (4) is not the mechanism but the BAR. (1) was
+ * a quiet tinted strip that a customer could miss without ever choosing to, so
+ * a permanent dismiss risked retiring a message nobody had read. (4) is a solid
+ * red band that bounces and pulses — it cannot be missed, so a click is a real
+ * decision and honouring it for ever is the courteous answer rather than the
+ * lossy one. **The trade is: harder to ignore, therefore easier to end.** Do
+ * not "restore" the sessionStorage reasoning from (2) on its own merits; it was
+ * written about a bar that no longer exists.
  *
- * 🔑 If a × is ever wanted back, it needs **all four pieces in one change** —
- * key, pre-paint script, the `html[data-notice-done]` rule in `globals.css`,
- * and the button. A button alone renders nothing on the server and pops the bar
- * in after hydration, shoving every page down on load; reading storage in a
- * state initialiser is a hydration mismatch. Both failures are what that design
- * existed to avoid, and both look like a working dismiss while you build them.
- * The versioned key mattered for the same reason it always did: dismissal was
- * sticky, so a later message reusing the key would reach nobody who had cleared
- * the last one.
+ * 🔴 **`v2`, and the bump is load-bearing.** `…_v1` was written by (1) during
+ * the day it was live, on the earlier wording and the earlier tinted design.
+ * Reusing it would mean the people who dismissed *that* bar never see this one
+ * at all — a new announcement reaching nobody who cleared the last, which is
+ * the whole reason this key carries a version. **Bump it whenever the message
+ * changes, not whenever the wording is tidied**: a static test cannot tell one
+ * from the other, so it is a judgement and it belongs here.
+ *
+ * ⚠️ **All FOUR pieces move together**: this key, the pre-paint script in
+ * `layout.tsx`, the `html[data-notice-done]` rule in `globals.css`, and the ×
+ * in `SiteNotice.tsx`. A button without the pre-paint hide pops the bar in
+ * after hydration and shoves every page down on load; reading storage in a
+ * state initialiser is a hydration mismatch instead (the `blogView.ts` trap).
+ * Both look like a working dismiss while you build them.
  */
+export const NOTICE_KEY = '7oh_notice_pricing_v2';

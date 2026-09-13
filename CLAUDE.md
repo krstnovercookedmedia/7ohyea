@@ -2789,41 +2789,94 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
   mismatch (the `blogView.ts` trap). `display: none`, never
   visibility/opacity — a hidden-but-laid-out bar reserves its height at the top
   of every page, which is the AnimateIn failure.
-- 🔴 **THERE IS NO DISMISS** (owner, 2026-09-13: *"remove close button in
-  banner"*). This question has now been answered three times, each answer making
-  the message harder to lose, which is the direction every report pushed:
+- 🔴 **THE × IS BACK AND THE DISMISS IS PERMANENT AGAIN** (client, 2026-09-13:
+  *"it could still be overlooked, it still blends in. Needs something that
+  flashes maybe and then a big X so that they can click it away like before"*,
+  then *"the banner needs to be a bit more annoying lol and once it's clicked
+  away it shouldn't come back for future visits"*).
+  ⚠️ **This question has now been answered FOUR times and has come back to where
+  it started. Read the whole list before changing it a fifth:**
   1. shipped with × writing `localStorage` — one click retired it permanently in
      that browser;
   2. Andrew: *"the banner disappears after seeing it once"* → `sessionStorage`,
      so it returned on the next visit;
-  3. no × at all.
-  **`SITE_NOTICE.enabled` is now the only thing that ends it.**
-  🔴 **All FOUR pieces were removed together** — the button, `NOTICE_KEY`, the
-  pre-paint script in `layout.tsx`, and the `html[data-notice-done]` rule in
-  `globals.css`. Nothing writes that key any more, so a script still reading it
-  is machinery the next reader has to disprove. **Re-adding a × means re-adding
-  all four in one change**: a button without the pre-paint hide pops the bar in
-  after hydration and shoves every page down, and reading storage in a state
-  initialiser is the `blogView.ts` hydration mismatch instead. Both look like a
-  working dismiss while you build them. The versioned key mattered for the
-  reason it always did — dismissal was sticky, so a later message reusing it
-  would reach nobody who had cleared the last one.
-  ✅ **It also got simpler and shorter.** With no state and no effect the
-  component renders on the **server** (`'use client'` came off), so nothing is
-  left that can hydrate mismatched — and the button had been setting the flex
-  row's height on desktop, so the bar went **768: 48 → 42px** and
-  **1280: 50 → 46px** for free. Phone widths are unchanged: two lines of text
-  were already taller than the 28px button.
-  ⚠️ **Accepted cost, stated rather than discovered: the bar is unconditional.**
-  63px of sticky chrome on every page on a phone, above a 56px header, with the
-  58px bottom nav below, and a customer cannot clear it. **Switching
-  `SITE_NOTICE.enabled` off once the repricing stops being news matters more
-  than it ever did**, because nothing else can.
-  ⚠️ Padding went `11px 16px 11px 20px` → **`11px 20px`**: the tighter right
-  side existed only to buy width back from the button.
-  ⚠️ `measure-notice.js` lost its dismiss-and-reload and next-visit columns with
-  the button. What replaces them is **`closers`** — a count of anything inside
-  the bar offering a way out, which must stay 0.
+  3. owner: *"remove close button in banner"* → no × at all, key deleted;
+  4. **× back, `localStorage` back** — i.e. exactly (1).
+  🔑 **What changed between (1) and (4) is not the mechanism but the BAR.** (1)
+  was a quiet tinted strip a customer could miss without ever choosing to, so a
+  permanent dismiss risked retiring a message nobody had read — which is what
+  Andrew's report in (2) actually described. (4) is a solid red band that
+  bounces *and* pulses: it cannot be missed, so a click is a real decision and
+  honouring it for ever is the courteous answer rather than the lossy one.
+  **The trade is: harder to ignore, therefore easier to end.** Do not
+  re-derive (2)'s reasoning on its own merits — it was written about a bar that
+  no longer exists.
+  🔴 **All FOUR pieces move together** — `NOTICE_KEY`, the pre-paint script in
+  `layout.tsx`, the `html[data-notice-done]` rule in `globals.css`, and the
+  button. Any three of them look like a working dismiss while you build them: a
+  button without the pre-paint hide pops the bar in after hydration and shoves
+  every page down on load, and reading storage in a state initialiser is the
+  `blogView.ts` hydration mismatch instead. A mismatched **storage area** is the
+  same trap as a mismatched key and fails identically — dismissing appears to
+  work and the bar is back on the next page load, for ever, with nothing
+  reporting it. Pinned on both halves.
+  🔴 **The key is `…_v2`, and the bump is load-bearing.** `_v1` was written by
+  (1) during the day it was live, on the earlier wording and the tinted design;
+  reusing it would mean the people who dismissed *that* bar never see this one.
+  **Bump whenever the MESSAGE changes, not whenever the wording is tidied** —
+  a static test cannot tell one from the other, so `siteNotice.test.ts` only
+  asserts the key carries a version at all. The judgement stays with the person.
+  ⚠️ The component is a client component again (state + a click handler), but
+  the bar must still reach the **server-rendered HTML** — that is what the
+  pre-paint script buys, and a test asserts `gone` starts `false` with nothing
+  reading storage to decide it.
+  ⚠️ Padding went back to **`11px 14px 11px 20px`** and the amplitude down from
+  8px to **6px**: the × takes that budget, and the text must clear the button as
+  well as the bar's edges. Measured worst clearance **8px** (1280) and **9px**
+  (320).
+  ⚠️ `measure-notice.js` has its dismiss and next-visit columns back, plus the
+  ×'s rendered size. **The permanence column opens a second page in the SAME
+  context, not a new one** — a `newContext()` wipes `localStorage` and would
+  report the bar back on every build, i.e. it would pass against a broken
+  `sessionStorage` one. A reload cannot tell them apart either; both survive it.
+- 🔴 **IT PULSES, AND THE PULSE ONLY EVER DARKENS.** That is the property that
+  makes "something that flashes" safe to ship on this bar. The ground is
+  `--forest-text` because white on it measures **6.06:1** while white on the
+  logo red is 4.23:1 — under the AA floor for body text, which is what this bar
+  is. A pulse *toward* the logo red would therefore spend part of every cycle
+  below AA, invisibly, on every page. It is a near-black `::before` at low
+  opacity instead, so the measured figure is the **floor** of the effect rather
+  than its average: **6.06–6.18:1 at rest, 7.96–8.11:1 at the peak**, read off
+  the rendered pixels at 320/390/768/1280. **Do not invert it to "make it
+  brighter".**
+  🔴 **Slow on purpose: WCAG 2.3.1 forbids more than three flashes per second**
+  — a seizure risk, not a taste rule. 1.1s each way is 0.45 cycles a second, and
+  `ease-in-out` makes it a throb rather than a strobe. **Do not speed it up to
+  make it more noticeable**; the size, the red ground, the bounce and the × are
+  where "more annoying" was bought. Pinned by a duration floor.
+  ⚠️ **`z-index: -1` needs `isolation: isolate` on the bar.** Without it the
+  negative index escapes to the nearest stacking context and the layer paints
+  *behind* the bar — the pulse simply does not happen, with nothing on screen
+  saying why. `pointer-events: none` for the obvious reason: it covers the ×.
+  🔑 **A single screenshot of this bar is now meaningless**, and
+  `verify-notice-contrast.js` was rewritten for it: an unseeked shot catches the
+  pulse at whatever opacity the clock reached, so both extremes are driven
+  deterministically by the same negative-`animation-delay` seek the bounce check
+  uses. It also reports whether peak ≥ rest — if that ever inverts, the layer
+  lightens and the measured 6:1 has stopped being a floor.
+  🔑 **That script's sweep had to be confined to each line's own x-range.** It
+  swept the full width of the bar at each line's height, which was harmless
+  while the bar held nothing but text and became wrong the moment a **white ×**
+  was added at the end: it sampled the glyph's own pixels and reported a
+  confident **1.00:1**. Exactly the `.pay-marks` trap `verify-timer.js` records.
+- 🔴 **The × is 34px with a filled disc, not a bare glyph** (client: *"a big
+  X"*). The version it replaces was 28px, `background: none` until hover, at 75%
+  white — and ~99% of traffic is a phone, where there is no hover at all, so it
+  was a faint mark with no button around it. **That is the report being
+  answered**, so the size and the resting fill are requirements rather than
+  styling; both are pinned. Negative margins pull it into the bar's padding so a
+  34px control does not make the band taller: phone heights are unchanged at
+  **58 / 63 / 63 / 63**, desktop 42 → **44** at 768 and 46 unchanged at 1280.
 - 🔴 **What it may say is governed by `taxCopy.test.ts`**: never that tax is
   *included* (prices are pre-tax), never a **named rate** — the rate is the
   province's and spans **5%** (AB/NT/NU/YT) to **15%** (NB/NL/PE), so any figure
@@ -2861,14 +2914,13 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
   wraps, and it is not meant to — it is what forces the sweep to be re-run
   instead of the height being guessed. Re-measure, *then* raise it to what you
   measured. Same rule as `shippingHolidays.test.ts`'s coverage floor.
-  ⚠️ **The dismissal key was not bumped for that reword** — and the whole
-  question is moot now that there is no dismiss at all (above). Kept because
-  the reasoning recurs: a key exists so a *new message* reaches someone who
-  cleared the last one, and the test is whether they have **missed** something,
-  not whether the string changed. Nothing can pin it — a static test cannot
-  tell a reworded sentence from a new announcement, and a comment in
-  `siteNotice.ts` once claimed the test did (same shape as the note that
-  claimed a direct table write "triggers the shipped email").
+  ⚠️ **The key was not bumped for that reword, and was bumped to `_v2` for the
+  redesign.** Both calls are the same rule: a key exists so a *new message*
+  reaches someone who cleared the last one, and the test is whether they have
+  **missed** something, not whether the string changed. Nothing can pin it — a
+  static test cannot tell a reworded sentence from a new announcement, and a
+  comment in `siteNotice.ts` once claimed the test did (same shape as the note
+  that claimed a direct table write "triggers the shipped email").
 - 🔴 **It STAYS ON SCREEN while scrolling** (owner, 2026-09-13, reversing the
   original call), and **the sticky lives on `.site-top` — the wrapper around the
   notice AND the header — never on `.site-notice` itself.** Sticking the bar
@@ -2889,11 +2941,12 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
   the header sits flush below it (gap 0 at 390 and 1280), and the bottom nav is
   still on top with the sheet open. `position: fixed` descendants are unaffected
   — sticky does not create a containing block for them.
-  ⚠️ **Accepted cost: the bar is now permanent chrome.** On a phone that is 63px
-  of notice + 56px of header pinned, plus the 58px bottom nav — so the dismiss
-  button is doing more work than it was, and **switching `SITE_NOTICE.enabled`
-  off once the message has done its job matters more than it did**, now that a
-  dismiss only lasts the session and the bar is a solid red band.
+  ⚠️ **Accepted cost: the bar is permanent chrome until it is dismissed.** On a
+  phone that is 63px of notice + 56px of header pinned, plus the 58px bottom
+  nav — so the × is doing more work than it looks like it is, which is half the
+  reason it had to come back at a size a thumb can find. **Switch
+  `SITE_NOTICE.enabled` off once the message has done its job** rather than
+  relying on every customer having clicked it away.
 - 🔴 **A SOLID RED BAND, not a tint** (client via Andrew, 2026-09-13: *"is it
   possible to make the banner bigger and more eye grabbing too"*). A tinted
   panel is this storefront's *quiet* voice — `.ship-compact` and every soft
@@ -2926,34 +2979,37 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
 - **One switch** (`SITE_NOTICE.enabled`) turns it off everywhere. Deliberately a
   code constant rather than an admin screen: `site_content` must not get a
   generic editor again, and the admin nav's vertical budget is spent.
-- Pinned by `src/lib/siteNotice.test.ts` (22 tests, **thirty mutations
-  verified**). Four browser checks, and each sees something the others cannot:
-  `scratchpad/measure-notice.js` (heights, that the bar is present on every
-  visit, and that `closers` is 0), `verify-notice-sticky.js`
-  (it stays put, plus a **hit test** at the bar's own coordinates, since a rect
-  says where a box *is* and only a hit test says whether something is painted
-  over it), `verify-notice-bounce.js` (the animation is really running — a typo
-  in a keyframe name is silent — that the text at both extremes stays inside
-  the bar, and that `prefers-reduced-motion: reduce` leaves it completely
-  still), and `verify-notice-contrast.js` (hides the glyphs, screenshots the
-  bar and reads the **real pixels** under every line — the figure the choice of
-  red rests on, so it is measured rather than computed from the token's hex).
-  ⚠️ **Tests here have been rewritten twice now**, both times in the same change
-  that made them false, per the standing rule — a test asserting removed
+- Pinned by `src/lib/siteNotice.test.ts` (27 tests, **forty-six mutations
+  verified** cumulatively). Four browser checks, and each sees something the
+  others cannot: `scratchpad/measure-notice.js` (heights, the ×'s rendered size,
+  that clicking it works, and that the bar stays gone on a *later* visit),
+  `verify-notice-sticky.js` (it stays put, plus a **hit test** at the bar's own
+  coordinates, since a rect says where a box *is* and only a hit test says
+  whether something is painted over it), `verify-notice-bounce.js` (the
+  animation is really running — a typo in a keyframe name is silent — that the
+  text at both extremes clears both the bar's edges **and the ×**, and that
+  `prefers-reduced-motion: reduce` leaves the bounce *and the pulse* completely
+  still), and `verify-notice-contrast.js` (hides the glyphs, screenshots the bar
+  and reads the **real pixels** under every line, at both ends of the pulse —
+  the figure the choice of red rests on, so it is measured rather than computed
+  from the token's hex).
+  ⚠️ **Tests here have now been rewritten THREE times**, each time in the same
+  change that made them false, per the standing rule — a test asserting removed
   behaviour goes red and then goes unread. Four went when the bar turned red
-  (they asserted the tint); six more went with the dismiss, replaced by absence
-  guards that are **stronger than what they replaced**: the button is gone from
-  the markup, nothing reads storage, the dead CSS rule is gone, off renders
-  `null` rather than a hidden box, and — the one that matters most — **the age
-  gate still has ITS pre-paint script**, which sat directly below the one
-  removed and is a two-line slip away from going with it. That failure is
-  silent: everyone who already passed the gate simply meets it again on every
-  load. Mutation-checked.
-  🔑 **Two of the new ones failed first on this file's own prose** — the
-  component explains that it *shipped* on localStorage, and the 344px block
-  quotes the 13px it overrides. `noComments()` now strips both files before any
-  absence check, which is the `cron.test.ts` / `dbFallback.test.ts` rule
-  arriving here for the third time.
+  (they asserted the tint); six went with the dismiss, becoming absence guards;
+  those six came back as presence guards when the × returned. **The property
+  being pinned never moved**: the four pieces of the dismiss have to agree,
+  whichever way the answer goes. One guard survives every round untouched and is
+  the one that matters most — **the age gate still has ITS pre-paint script**,
+  which sits directly below the notice's in `layout.tsx` and is a two-line slip
+  away from going with it. That failure is silent: everyone who already passed
+  the gate simply meets it again on every load.
+  🔑 **Five assertions here have now failed on this repo's own prose**, latest
+  being `isolation: isolate` — deleting the declaration left the comment that
+  explains it, and the guard passed against the mutant. `noComments()` is
+  applied before every absence *and* presence check on a CSS or component slice.
+  That is the `cron.test.ts` / `dbFallback.test.ts` rule arriving here for the
+  fifth time; assume it applies to any new check in this file.
 
 ## Per-pack-size out of stock (`products.sold_out_packs`)
 Owner, 2026-09-12: *"mark product/pack sizes out of stock"*. Whole-product out

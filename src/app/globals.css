@@ -2069,13 +2069,13 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
    instead needs a number that changes with wrapping (55px on a phone, 44 at
    768, 46 at 1280) and so is wrong at some width by construction. */
 .site-top { position: sticky; top: 0; z-index: 100; }
-/* 🔴 There is no `html[data-notice-done="1"] .site-notice { display: none }`
-   rule any more, and its absence is deliberate. The bar has no dismiss (owner,
-   2026-09-13: "remove close button in banner"), so nothing ever stamps that
-   attribute — the rule, the pre-paint script in layout.tsx and the NOTICE_KEY
-   export were removed together. Re-adding a × means re-adding all four in one
-   change; a button without this rule pops the bar in after hydration and shoves
-   every page down. See the note on `SiteNotice.tsx`. */
+/* 🔴 The pre-paint hide, stamped by the inline script in layout.tsx for anyone
+   who has dismissed the bar. `display: none`, never visibility/opacity — a
+   hidden-but-laid-out bar reserves its full height at the top of every page,
+   which is the AnimateIn failure (content occupying space it is not drawing).
+   One of the four pieces of the dismiss: this rule, the script, NOTICE_KEY and
+   the button all move together. See the note on `NOTICE_KEY`. */
+html[data-notice-done="1"] .site-notice { display: none !important; }
 /* 🔴 A SOLID RED BAND, not a tint (client via Andrew, 2026-09-13: "make the
    banner bigger and more eye grabbing too"). A tinted panel is the storefront's
    own quiet voice — it is what `.ship-compact` and every soft callout use — so
@@ -2092,19 +2092,26 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
    ⚠️ Do not "correct" this to var(--forest) to match the logo. The logo red is
    right for the button under it and wrong for a paragraph on top of it. */
 .site-notice {
-  display: flex; align-items: flex-start; gap: 14px;
-  /* Symmetric now that nothing sits on the right. It was `11px 16px 11px 20px`
-     — the tighter right side existed only to buy width back from the dismiss
-     button, and leaving it would read as a bar hung a few pixels off centre. */
-  padding: 11px 20px;
+  display: flex; align-items: flex-start; gap: 12px;
+  /* The tighter right side buys width back from the dismiss button, which is
+     deliberately large (see `.site-notice-x`) and is pulled into that padding
+     by its own negative margin. The bar is two lines at every phone width and
+     the × costs some of the budget that keeps it there, so this is not
+     cosmetic — measure with scratchpad/measure-notice.js before widening it. */
+  padding: 11px 14px 11px 20px;
   background: var(--forest-text);
+  /* Containing block + stacking context for the pulse layer below, which is a
+     `::before` at `z-index: -1`: it must paint ABOVE this background and BELOW
+     the text and the button. `isolation: isolate` is what stops that negative
+     index escaping the bar and sliding under the page. */
+  position: relative; isolation: isolate;
   /* No border. A solid red band against the white header below separates
      itself; a red line on a red ground is one more rule doing nothing. */
   /* 🔴 The bounce below must never paint outside the bar. The amplitude is set
      under the side padding so nothing is actually clipped — this is the belt to
      that braces, and it is what makes a later amplitude change safe to try. */
   overflow: hidden;
-  --notice-bounce: 8px;
+  --notice-bounce: 6px;
 }
 .site-notice-text {
   margin: 0; flex: 1 1 auto; min-width: 0;
@@ -2117,6 +2124,29 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
   font-size: 14px; line-height: 1.45; font-weight: 500; color: #fff;
 }
 .site-notice-text strong { font-weight: 800; }
+
+/* 🔴 A BIG X, and "big" is the requirement rather than a preference (client,
+   2026-09-13: "a big X so that they can click it away like before").
+   The version this replaces was 28px, transparent until hover and at 75% white
+   — so on a phone, where there is no hover at all, it was a faint glyph with no
+   button around it. It read as decoration, which is precisely the report.
+   Now: a filled translucent disc, full-strength white, 34px square — above the
+   44px touch guideline once its own padding is counted, and the largest control
+   the two-line budget at 320px will pay for.
+   ⚠️ The negative margins pull it into the bar's padding rather than adding to
+   the bar's height; without them a 34px control makes the whole band taller at
+   every width, which is height taken off the opening screen of every page. */
+.site-notice-x {
+  flex-shrink: 0; width: 34px; height: 34px; margin: -6px -6px -6px 0;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, .16); border: 0; cursor: pointer;
+  font-size: 24px; line-height: 1; color: #fff;
+  border-radius: 999px;
+}
+.site-notice-x:hover { background: rgba(255, 255, 255, .3); }
+/* The default focus ring is invisible against this red. Same reason the admin
+   drawer's toggle carries its own. */
+.site-notice-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* The side-to-side bounce (client, 2026-09-13: "make it move a bit from side to
    side … like some automation where the text bounces against a wall").
    `alternate` plus `ease-in-out` IS the bounce: it decelerates into each wall
@@ -2159,8 +2189,54 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
   from { transform: translateX(calc(var(--notice-bounce) * -1)); }
   to   { transform: translateX(var(--notice-bounce)); }
 }
+
+/* 🔴 THE PULSE — "something that flashes" (client, 2026-09-13: "it could still
+   be overlooked, it still blends in. Needs something that flashes maybe"), and
+   again "the banner needs to be a bit more annoying lol".
+
+   🔴 IT DARKENS, IT NEVER BRIGHTENS, and that is the property that makes a
+   flashing bar safe to ship here. The ground is --forest-text (#bf2220) because
+   white on it measures 6.06:1 while white on the logo red is 4.23:1 — under the
+   AA floor for body text, which is what this bar is. A pulse toward the logo
+   red would therefore spend a fraction of every cycle below AA, invisibly and
+   on every page. This layer is near-black at low opacity instead, so the
+   measured contrast is the FLOOR of the effect rather than its average:
+   6.06:1 at rest, ~7.9:1 at the peak. Do not invert it to "make it brighter".
+
+   🔴 SLOW ON PURPOSE — WCAG 2.3.1 forbids more than three flashes per second
+   (it is a seizure risk, not a taste rule). 1.1s each way is 0.45 cycles a
+   second, and `ease-in-out` makes it a throb rather than a strobe. **Do not
+   speed this up to make it more noticeable**; the size, the red ground, the
+   bounce and the × are where "more annoying" is bought.
+
+   It is a `::before` animating OPACITY rather than the bar animating its own
+   `background` or a `box-shadow`: opacity composites, and this element is
+   sticky chrome repainting on every page for the whole session. */
+.site-notice::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: var(--forest-darker);
+  /* At rest there is no layer at all — so a reduced-motion visitor, and any
+     browser that never runs the animation, gets exactly the measured 6.06:1
+     bar rather than a permanently darkened one. */
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes noticePulse {
+  from { opacity: 0; }
+  to   { opacity: .22; }
+}
+
+/* 🔴 Gated on `no-preference`, not switched off under `reduce`. Same shape as
+   `.rise` above, and it matters more here than anywhere else on the site — this
+   bar is sticky, so the motion is in permanent chrome on every page for the
+   whole session rather than something you scroll past once. Anyone who has
+   asked their OS for less motion gets a still bar, with no rule to override.
+   Both animations live in this one block for that reason: a flashing banner is
+   the single worst thing on this site to leave running for someone who asked
+   for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   .site-notice-text { animation: noticeBounce 1.8s ease-in-out infinite alternate; }
+  .site-notice::before { animation: noticePulse 1.1s ease-in-out infinite alternate; }
 }
 
 @media (min-width: 769px) {

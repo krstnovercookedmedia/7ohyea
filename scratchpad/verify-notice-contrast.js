@@ -35,7 +35,17 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       range.selectNodeContents(p);
       const lines = [...range.getClientRects()]
         .filter(r => r.height > 4)
-        .map(r => ({ top: Math.round(r.top - b.top), h: Math.round(r.height) }));
+        // 🔴 The X-RANGE is captured, not just the vertical band. The sweep
+        // below used to run the full width of the bar at each line's height,
+        // which was harmless while the bar held nothing but text — and became
+        // wrong the moment a WHITE × was added at the right-hand end: it
+        // sampled the glyph's own pixels and reported a confident 1.00:1 for
+        // something that is not white-on-background text at all. Exactly the
+        // trap verify-timer.js records for .pay-marks.
+        .map(r => ({
+          top: Math.round(r.top - b.top), h: Math.round(r.height),
+          left: Math.round(r.left - b.left), right: Math.round(r.right - b.left),
+        }));
       const strong = p.querySelector('strong');
       return {
         bar: { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) },
@@ -49,34 +59,72 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     // Now hide the glyphs and photograph the ground they sat on. The bounce is
     // paused at centre so the strip measured is the strip the words occupy.
     await page.addStyleTag({ content: `.site-notice-text { color: transparent !important; animation: none !important; transform: none !important; }` });
-    const shot = await page.locator('.site-notice').screenshot();
-    // sharp rather than pngjs — it is already a dependency here, and raw RGB
-    // out of it needs no PNG decoder of its own.
-    const sharp = require('sharp');
-    const { data, info: meta } = await sharp(shot).raw().toBuffer({ resolveWithObject: true });
-    const png = { width: meta.width, height: meta.height, channels: meta.channels, data };
-    const scale = png.width / info.bar.w;
 
     const textRGB = info.body.match(/\d+/g).map(Number);
     const tl = lum(textRGB[0], textRGB[1], textRGB[2]);
+    const sharp = require('sharp');
 
-    let worst = Infinity, worstAt = null;
-    for (const line of info.lines) {
-      for (let dy = 2; dy < line.h - 2; dy += 2) {
-        const y = Math.round((line.top + dy) * scale);
-        if (y < 0 || y >= png.height) continue;
-        for (let x = 4; x < png.width - 4; x += 3) {
-          const i = (png.width * y + x) * png.channels;
-          const r = ratio(tl, lum(png.data[i], png.data[i + 1], png.data[i + 2]));
-          if (r < worst) { worst = r; worstAt = `${Math.round(x / scale)},${line.top + dy}`; }
+    // 🔴 THE PULSE MAKES A SINGLE SCREENSHOT MEANINGLESS. The ::before layer
+    // darkens the ground on a 1.1s loop, so an unseeked shot catches it at
+    // whatever opacity the clock happened to be at — a different answer every
+    // run, and the run that matters (the lightest moment) is the one least
+    // likely to be sampled. Both extremes are driven deterministically instead,
+    // the same negative-delay seek verify-notice-bounce.js uses.
+    //
+    // The REST figure is the one that governs: the pulse only ever darkens, so
+    // rest is the floor of the effect and peak is the bonus. If peak ever comes
+    // back LOWER than rest, the layer has been inverted to lighten and the
+    // measured 6:1 is no longer a floor at all.
+    const measure = async (phase) => {
+      await page.evaluate((f) => {
+        const el = document.querySelector('.site-notice');
+        // The animation lives on ::before, which has no element to address —
+        // so seek it by re-declaring the property on the parent's own sheet.
+        const s = document.createElement('style');
+        s.id = 'pulse-seek';
+        document.getElementById('pulse-seek')?.remove();
+        const dur = 1.1;
+        s.textContent = `.site-notice::before { animation-play-state: paused !important; animation-delay: ${-dur * f}s !important; }`;
+        document.head.appendChild(s);
+        void el.offsetHeight;
+      }, phase === 'rest' ? 0 : 1);
+
+      const shot = await page.locator('.site-notice').screenshot();
+      // sharp rather than pngjs — it is already a dependency here, and raw RGB
+      // out of it needs no PNG decoder of its own.
+      const { data, info: meta } = await sharp(shot).raw().toBuffer({ resolveWithObject: true });
+      const png = { width: meta.width, height: meta.height, channels: meta.channels, data };
+      const scale = png.width / info.bar.w;
+
+      let worst = Infinity, worstAt = null;
+      for (const line of info.lines) {
+        for (let dy = 2; dy < line.h - 2; dy += 2) {
+          const y = Math.round((line.top + dy) * scale);
+          if (y < 0 || y >= png.height) continue;
+          // Inset by 2 CSS px either side: a glyph's own antialiased edge is
+          // neither text nor ground, and sampling it reports a ratio that
+          // describes the blend rather than the readability.
+          const x0 = Math.max(0, Math.round((line.left + 2) * scale));
+          const x1 = Math.min(png.width, Math.round((line.right - 2) * scale));
+          for (let x = x0; x < x1; x += 3) {
+            const i = (png.width * y + x) * png.channels;
+            const r = ratio(tl, lum(png.data[i], png.data[i + 1], png.data[i + 2]));
+            if (r < worst) { worst = r; worstAt = `${Math.round(x / scale)},${line.top + dy}`; }
+          }
         }
       }
-    }
+      return { worst, worstAt };
+    };
+
+    const rest = await measure('rest');
+    const peak = await measure('peak');
     console.log(
       `${String(w).padStart(4)}px  bar ${String(info.bar.h).padStart(3)}px  ${info.lines.length} line(s)` +
       `  text ${info.body}  on ${info.ground}` +
-      `  worst ${worst.toFixed(2)}:1 @${worstAt}` +
-      `  ${worst >= 4.5 ? '✓ AA' : worst >= 3 ? '△ large-text only' : '✗ FAILS'}`,
+      `  rest ${rest.worst.toFixed(2)}:1 @${rest.worstAt}` +
+      `  pulse-peak ${peak.worst.toFixed(2)}:1` +
+      `  ${rest.worst >= 4.5 ? '✓ AA' : rest.worst >= 3 ? '△ large-text only' : '✗ FAILS'}` +
+      `  ${peak.worst >= rest.worst ? '✓ pulse darkens' : '✗ PULSE LIGHTENS — rest is no longer the floor'}`,
     );
     await page.close();
   }
