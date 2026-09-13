@@ -181,11 +181,26 @@ export async function POST(req: NextRequest) {
       // tracking email at all, while the manual "enter tracking by hand" route
       // worked perfectly. Found by a real test order, 2026-09-12. The send is
       // now explicit, below.
-      await sb.from('orders').update({
+      //
+      // 🔴 THE ERROR IS CHECKED. It was not, and the failure that hides is the
+      // expensive one: the postage is already bought, and an unchecked write
+      // means the admin is told the label was purchased while the order sits
+      // unfulfilled with no carrier and no tracking — so it is bought again.
+      // supabase-js RETURNS `{ error }` rather than throwing, the shape this
+      // codebase keeps getting wrong (`/api/contact`, `/api/subscribe`,
+      // `sendEmail`). It is reported and named in the response rather than
+      // failing the request, because the label IS bought and everything below
+      // still has to run.
+      const { error: fulfilErr } = await sb.from('orders').update({
         carrier: label.carrier || null,
         tracking_number: label.tracking || null,
         fulfillment_status: 'fulfilled',
       }).eq('id', orderId);
+      if (fulfilErr) {
+        void reportError('shipping.label.fulfil_unsaved', fulfilErr.message, {
+          detail: { orderId, tracking: label.tracking || null, carrier: label.carrier || null, txn: label.txn || null },
+        });
+      }
 
       // Keep the transaction id: it's the only handle a refund accepts, so
       // without it a cancelled order's postage can never be reclaimed.
@@ -251,7 +266,10 @@ export async function POST(req: NextRequest) {
           alert: false,
         });
       }
-      return NextResponse.json({ ok: true, ...label, emailed });
+      // `saved` so the panel can say the postage is bought but the order did not
+      // record it — the one outcome where doing nothing is worse than retrying,
+      // and the one the admin cannot see from the row.
+      return NextResponse.json({ ok: true, ...label, emailed, saved: !fulfilErr });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not buy the label.' }, { status: 500 });
     }

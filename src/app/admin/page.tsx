@@ -2499,6 +2499,17 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'buy', orderId, provider: r.provider, rateId: r.id, carrier: r.carrier }) });
       const d = await res.json();
       if (!res.ok) { setBuyError(d.error || "Couldn't buy that label."); setBuyingRate(null); return; }
+      // 🔴 The postage is bought but the order did not record it. Silent, and
+      // the row looks exactly like a purchase that never happened — so the
+      // obvious next move is to buy a second label. Say so and stay open.
+      if (d.saved === false) {
+        setBuyError(
+          `The label WAS bought (tracking ${d.tracking || '—'}), but the order could not be updated. ` +
+          'Do not buy again — enter that tracking number by hand instead.',
+        );
+        setBuyingRate(null);
+        return;
+      }
       await load();
       setFulfillModal(null);
       // 🔴 AFTER the modal closes and the table has reloaded, and deliberately
@@ -2659,11 +2670,47 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     setExportOpen(false);
   };
 
+  /**
+   * 🔴 MARKING AN ORDER SHIPPED BY HAND, WITH NO TRACKING, NOW ASKS FIRST.
+   *
+   * Reported 2026-09-13: *"tried to buy a label for quinton moulton's order and
+   * nothing happened, it's marked as fulfilled but no tracking or label
+   * download. This stuff isnt showing up in shippo either."*
+   *
+   * This function is the only path that produces all three of those at once.
+   * Buying a label cannot: `shippoBuy` and `clickshipBuy` both THROW on every
+   * failure, so a failed purchase returns a 500 and writes nothing — the order
+   * stays unfulfilled. Pressing this button with the tracking box empty writes
+   * `fulfilled` with no carrier, no tracking and no label, and nothing reaches
+   * Shippo because no postage was ever bought.
+   *
+   * 🔑 **And the modal invites exactly that misclick.** The manual form is open
+   * by default whenever no rates loaded (`manualOpen || !canBuyLabel`), which is
+   * the correct behaviour — with no rates it is the only way to ship. But in
+   * that state "Mark as shipped" is the ONLY red button on the screen, so
+   * somebody who came to buy a label presses it. The rates half now says
+   * outright when it has nothing to sell (see the modal), and this confirms.
+   *
+   * ⚠️ **A confirm, not a refusal.** Shipping without a tracking number is a
+   * real workflow — a local drop-off, a hand delivery — so refusing would break
+   * it. What was missing is that the consequence was invisible: the PATCH sends
+   * the customer a "your order has shipped" email on the transition to
+   * fulfilled, and with no tracking number that email says one is "coming
+   * shortly" for a parcel that has no label at all.
+   */
   const submitFulfill = async () => {
     if (!fulfillModal) return;
+    const tn = trackingNum.trim();
+    if (!tn && !confirm(
+      'Mark this order shipped with NO tracking number?\n\n' +
+      'This does not buy a label — nothing will appear in Shippo or ClickShip.\n' +
+      'The customer is emailed that their order has shipped, and told a tracking ' +
+      'number will follow.\n\n' +
+      'To buy a label instead, close this and pick a rate above.'
+    )) return;
     await patch(fulfillModal, {
       fulfillment_status: 'fulfilled',
-      ...(trackingNum.trim() ? { tracking_number: trackingNum.trim(), carrier } : {}),
+      ...(tn ? { tracking_number: tn, carrier } : {}),
     });
     setFulfillModal(null);
   };
@@ -3190,6 +3237,24 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       paid; any difference is yours.
                     </p>
                   )}
+                  {/* 🔴 NO RATES IS A STATE THAT HAS TO SAY SO. It used to
+                      render an empty column: no rows, no message, just the
+                      manual form below it carrying the only red button on the
+                      screen. Someone who came to buy a label presses that and
+                      fulfils the order with no parcel behind it — which is the
+                      2026-09-13 report, and why `submitFulfill` now confirms.
+                      An empty list and a list nobody asked for look identical
+                      until one of them is named. */}
+                  {shipRates.length === 0 && !ratesError && (
+                    <p style={{ fontSize: 13, color: 'var(--warn)', margin: 0 }}>
+                      <strong>No carrier rates came back, so there is no label to buy here.</strong>{' '}
+                      Try Refresh rates. If it stays empty, the reason is in the
+                      error log — the usual causes are an address the carrier
+                      will not price and a carrier allow-list that excluded
+                      every quote. The form below marks the order shipped
+                      <em> without</em> buying anything.
+                    </p>
+                  )}
                   {buyError && <p style={{ fontSize: 13, color: 'var(--warn)' }}>{buyError}</p>}
                   {/* A quiet link: refreshing is a recovery action, and as a
                       full-width button it read as a step in the flow. */}
@@ -3252,7 +3317,11 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       </label>
                       <label>
                         <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Tracking number</span>
-                        <input value={trackingNum} onChange={e => setTrackingNum(e.target.value)} placeholder="Optional"
+                        {/* ⚠️ NOT "Optional". It is optional to the form and it
+                            is the difference between a shipped order and a
+                            fulfilled order with no parcel behind it — see the
+                            note on `submitFulfill`. */}
+                        <input value={trackingNum} onChange={e => setTrackingNum(e.target.value)} placeholder="Paste it from the carrier"
                           style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }} />
                       </label>
                     </>
