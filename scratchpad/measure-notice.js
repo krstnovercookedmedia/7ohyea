@@ -53,10 +53,27 @@ const WIDTHS = [320, 360, 390, 412, 768, 1280];
       };
     });
 
+    // 🔴 AND THEN THE OTHER HALF, which a reload cannot see. Dismissal is
+    // per-SESSION (Andrew, 2026-09-13: the bar "disappears after seeing it
+    // once"), so a reload staying hidden is correct and says nothing about
+    // whether the customer gets it back. A fresh context is a fresh
+    // sessionStorage, i.e. the next visit — and it is the only way to tell a
+    // session dismiss from the permanent one this replaced.
+    const fresh = await browser.newContext({ viewport: { width, height: 844 } });
+    const p2 = await fresh.newPage();
+    await p2.addInitScript(() => { try { localStorage.setItem('7oh_age', '1'); } catch {} });
+    await p2.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' });
+    const next = await p2.evaluate(() => {
+      const e = document.querySelector('.site-notice');
+      return e ? getComputedStyle(e).display : 'absent';
+    });
+    await fresh.close();
+
     console.log(
       `${String(width).padStart(4)}px  bar ${String(m.noticeH).padStart(3)}px (${m.lines} line${m.lines === 1 ? '' : 's'})` +
       `  firstCard ${m.firstCardTop}  overflow ${m.overflows ? 'YES' : 'no'}` +
-      `  | after dismiss+reload: ${after.display} (attr=${after.attr})`,
+      `  | same session: ${after.display} (attr=${after.attr})` +
+      `  | next visit: ${next} ${next === 'flex' ? '✓ returns' : '✗ STILL GONE'}`,
     );
     await page.close();
   }

@@ -82,10 +82,16 @@ export default function RootLayout({
           script would stop matching what the component writes, so dismissing
           would appear to work and the bar would be back on the next page load,
           for ever, with nothing anywhere reporting it.
+
+          🔴 sessionStorage, matching SiteNotice's write — the STORAGE AREA is
+          the second half of that same trap, and a mismatched one fails exactly
+          like a mismatched key. Dismissal is deliberately per-session rather
+          than permanent (Andrew, 2026-09-13: the bar "disappears after seeing
+          it once"); the reasoning is on `dismiss` in SiteNotice.tsx.
         */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem(${JSON.stringify(NOTICE_KEY)})==='1')document.documentElement.setAttribute('data-notice-done','1')}catch(e){}`,
+            __html: `try{if(sessionStorage.getItem(${JSON.stringify(NOTICE_KEY)})==='1')document.documentElement.setAttribute('data-notice-done','1')}catch(e){}`,
           }}
         />
       </head>

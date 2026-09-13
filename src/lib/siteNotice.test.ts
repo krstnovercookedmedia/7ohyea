@@ -16,6 +16,18 @@ const CSS = src('src/app/globals.css');
 const text = `${SITE_NOTICE.lead} ${SITE_NOTICE.detail}`;
 
 /**
+ * Strip `//` and block comments.
+ *
+ * 🔑 Every file here carries prose describing the bug it was fixed for, so an
+ * absence check over the raw source reports the explanation as the fault. The
+ * `dismissal lasts the SESSION` test below failed for exactly that reason
+ * before this existed. Precedent: cron.test.ts, dbFallback.test.ts.
+ */
+function noComments(s: string): string {
+  return s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
+/**
  * The `@media (prefers-reduced-motion: no-preference)` block that carries the
  * bounce.
  *
@@ -111,7 +123,41 @@ describe('the dismissal cannot silently reach nobody', () => {
   });
 
   it('the component writes the same key it was given', () => {
-    expect(COMPONENT).toMatch(/localStorage\.setItem\(NOTICE_KEY/);
+    expect(COMPONENT).toMatch(/sessionStorage\.setItem\(NOTICE_KEY/);
+  });
+
+  it('🔴 dismissal lasts the SESSION, not for ever', () => {
+    // Andrew, 2026-09-13: "one thing I noticed is that the banner disappears
+    // after seeing it once". It shipped on localStorage, so one click retired
+    // the message permanently in that browser — and the audience is the
+    // RETURNING customer, who comes back days later to moved prices with no
+    // explanation left on screen. Reading a notice once is not the same as
+    // having understood it.
+    //
+    // ⚠️ Asserted as the ABSENCE of localStorage as well as the presence of
+    // sessionStorage: the two are one character apart, both are real APIs, and
+    // a half-converted dismiss would keep working in every test that only
+    // looks for the new call.
+    //
+    // 🔑 Comments are stripped first, and this test failed without it — the
+    // component's own note explains that the bar SHIPPED on localStorage, so
+    // an absence check over the raw text reports the explanation as the bug.
+    // Same guard, same reason, as cron.test.ts and dbFallback.test.ts.
+    expect(noComments(COMPONENT)).not.toMatch(/\blocalStorage\b/);
+    expect(LAYOUT).toMatch(/sessionStorage\.getItem\(\$\{JSON\.stringify\(NOTICE_KEY\)\}/);
+  });
+
+  it('🔴 the script and the component read the SAME storage area', () => {
+    // The second half of the drifting-key trap, and it fails identically: the
+    // pre-paint script reading localStorage while the component writes
+    // sessionStorage means dismissing appears to work and the bar is back on
+    // the very next page load, for ever, with nothing reporting it.
+    const area = (s: string) => (/\bsessionStorage\b/.test(s) ? 'session' : /\blocalStorage\b/.test(s) ? 'local' : 'none');
+    // Slice the notice script out of layout.tsx — the age gate above it uses
+    // localStorage legitimately, so the whole file cannot be read as one.
+    const noticeScript = LAYOUT.slice(LAYOUT.indexOf('data-notice-done') - 400, LAYOUT.indexOf('data-notice-done') + 200);
+    expect(area(noticeScript)).toBe('session');
+    expect(area(COMPONENT.slice(COMPONENT.indexOf('const dismiss')))).toBe('session');
   });
 
   it('🔴 the write is wrapped, and the attribute is set FIRST', () => {
@@ -120,8 +166,8 @@ describe('the dismissal cannot silently reach nobody', () => {
     // visibly does nothing. Setting the attribute before the write means the
     // dismiss still works for the session either way.
     const fn = COMPONENT.slice(COMPONENT.indexOf('const dismiss'), COMPONENT.indexOf('return ('));
-    expect(fn).toMatch(/try\s*\{[\s\S]*localStorage\.setItem/);
-    expect(fn.indexOf('setAttribute')).toBeLessThan(fn.indexOf('localStorage.setItem'));
+    expect(fn).toMatch(/try\s*\{[\s\S]*sessionStorage\.setItem/);
+    expect(fn.indexOf('setAttribute')).toBeLessThan(fn.indexOf('sessionStorage.setItem'));
   });
 });
 
@@ -162,13 +208,31 @@ describe('it cannot shove the page down or eat the viewport', () => {
     expect(COMPONENT).toMatch(/if \(!SITE_NOTICE\.enabled/);
   });
 
-  it('🔴 the lead uses --forest-text, not the brand red', () => {
-    // The bar's ground is --forest-tint, where the logo shade measures 3.61:1 —
-    // under the AA floor at this size. --forest-text is 5.18:1 there. The rule
-    // is recorded in brand.ts: brand red for buttons and large type, this one
-    // when the red IS the words.
-    const rule = CSS.slice(CSS.indexOf('.site-notice-text strong'));
-    expect(rule.slice(0, 120)).toMatch(/var\(--forest-text\)/);
+  it('🔴 the GROUND is --forest-text, never the logo red', () => {
+    // Client via Andrew, 2026-09-13: "make the banner bigger and more eye
+    // grabbing too". The answer was to reverse figure and ground — a solid red
+    // band with white words, rather than a tint the eye reads as chrome.
+    //
+    // Which red is not a matter of taste. White on the brand --forest is
+    // 4.23:1, the trade-off brand.ts records as fine for buttons, badges and
+    // large type and explicitly NOT for body text — which is what this whole
+    // bar is. White on --forest-text (RED_DEEP) measures 5.95–6.02:1, read off
+    // the rendered pixels by scratchpad/verify-notice-contrast.js at 320 / 390
+    // / 768 / 1280. So this is the same rule the lead colour used to follow,
+    // with figure and ground swapped.
+    const bar = CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text'));
+    expect(bar).toMatch(/background:\s*var\(--forest-text\)/);
+    // The failure this forbids is the tidy-looking one: "match the logo".
+    expect(bar).not.toMatch(/background:\s*var\(--forest\)/);
+  });
+
+  it('🔴 the words on that ground are WHITE', () => {
+    // A red ground with the old --ink body colour is the same bar with its
+    // contrast thrown away (#131316 on #bf2220 is under 2:1), and it is what a
+    // half-applied revert leaves behind.
+    const rule = CSS.slice(CSS.indexOf('.site-notice-text {'), CSS.indexOf('.site-notice-text strong'));
+    expect(rule).toMatch(/color:\s*#fff\b/);
+    expect(rule).not.toMatch(/color:\s*var\(--ink/);
   });
 
   it('🔴 the motion is gated on no-preference, not switched off under reduce', () => {
@@ -212,16 +276,32 @@ describe('it cannot shove the page down or eat the viewport', () => {
     expect(rule).toMatch(/overflow:\s*hidden/);
   });
 
-  it('the copy is bolder without darkening the ground under it', () => {
-    // "A bit more bold" was answered with weight and ink. A heavier BACKGROUND
-    // would have taken the lead's 5.18:1 on --forest-tint back down, which is
-    // the one figure on this bar that was measured rather than chosen.
+  it('the copy stays bold, and the lead is bolder still', () => {
     const rule = CSS.slice(CSS.indexOf('.site-notice-text {'), CSS.indexOf('.site-notice-text strong'));
     expect(rule).toMatch(/font-weight:\s*500/);
-    expect(rule).toMatch(/color:\s*var\(--ink\)/);
-    expect(rule).not.toMatch(/color:\s*var\(--ink-2\)/);
-    expect(CSS.slice(CSS.indexOf('.site-notice {'), CSS.indexOf('.site-notice-text')))
-      .toMatch(/background:\s*var\(--forest-tint\)/);
+    const lead = CSS.slice(CSS.indexOf('.site-notice-text strong'));
+    expect(lead.slice(0, 120)).toMatch(/font-weight:\s*[78]00/);
+  });
+
+  it('🔴 the narrowest phone is exempted from the size rise', () => {
+    // Measured twice now, and 320px has paid both times. 13px wraps the
+    // message to THREE lines there (79px against 58px at 12.5px) — 21px off
+    // the opening screen of every page, on the device least able to spare it,
+    // to make type half a pixel bigger. The red ground is what carries "eye
+    // grabbing" at that width, and it costs no height at all.
+    //
+    // ⚠️ The exemption is ≤344px, NOT ≤359: a 360px screen fits 13px on two
+    // lines and keeps it. Both numbers come from
+    // scratchpad/measure-notice.js and neither should move without re-running
+    // it — this is the same tripwire as the character cap above, and the same
+    // rule: re-measure, then change the number to what you measured.
+    // Comments stripped, for the same reason as above — this block's own note
+    // quotes the 13px it exists to override.
+    const css = noComments(CSS);
+    const at = css.indexOf('@media (max-width: 344px)');
+    expect(at).toBeGreaterThan(-1);
+    const block = css.slice(at, css.indexOf('}', css.indexOf('}', at) + 1) + 1);
+    expect(block).toMatch(/\.site-notice-text\s*\{[^}]*font-size:\s*12\.5px/);
   });
 
   it('the dismiss button has a name of its own', () => {

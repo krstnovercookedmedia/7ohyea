@@ -2070,10 +2070,27 @@ html[data-age-ok="1"] .age-gate { display: none !important; }
    768, 46 at 1280) and so is wrong at some width by construction. */
 .site-top { position: sticky; top: 0; z-index: 100; }
 html[data-notice-done="1"] .site-notice { display: none !important; }
+/* 🔴 A SOLID RED BAND, not a tint (client via Andrew, 2026-09-13: "make the
+   banner bigger and more eye grabbing too"). A tinted panel is the storefront's
+   own quiet voice — it is what `.ship-compact` and every soft callout use — so
+   at the top of a white page it read as chrome and the eye went past it. This
+   reverses figure and ground: the red is now the band and the words are white.
+
+   🔴 THE GROUND IS --forest-text (RED_DEEP #bf2220), NOT the logo red, and the
+   reason is measured rather than aesthetic. White on the brand --forest is
+   4.23:1 — the trade-off `brand.ts` records as acceptable for buttons, badges
+   and large type, and explicitly NOT for body text, which is exactly what this
+   message is. White on the deeper red is 6.06:1. So this is the same rule the
+   old lead colour followed, with figure and ground swapped: reach for the
+   deeper shade whenever the red and the words are the same pixels.
+   ⚠️ Do not "correct" this to var(--forest) to match the logo. The logo red is
+   right for the button under it and wrong for a paragraph on top of it. */
 .site-notice {
   display: flex; align-items: flex-start; gap: 14px;
-  padding: 9px 16px 9px 20px;
-  background: var(--forest-tint); border-bottom: 1px solid var(--forest-line);
+  padding: 11px 16px 11px 20px;
+  background: var(--forest-text);
+  /* No border. A solid red band against the white header below separates
+     itself; a red line on a red ground is one more rule doing nothing. */
   /* 🔴 The bounce below must never paint outside the bar. The amplitude is set
      under the side padding so nothing is actually clipped — this is the belt to
      that braces, and it is what makes a later amplitude change safe to try. */
@@ -2083,26 +2100,22 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
 .site-notice-text {
   margin: 0; flex: 1 1 auto; min-width: 0;
   /* Client, 2026-09-13: "make it a bit more bold ... just don't want it getting
-     missed". Weight and ink rather than a heavier BACKGROUND: the lead is
-     --forest-text on --forest-tint at 5.18:1, and darkening the ground to make
-     the bar louder would take that straight back down. --ink is darker than the
-     --ink-2 it replaces, so this raises contrast rather than spending it. */
-  font-size: 13px; line-height: 1.45; font-weight: 500; color: var(--ink);
+     missed", then "bigger and more eye grabbing". Weight, then size, then the
+     ground — in that order, because each one costs more than the last: the bar
+     is sticky, so every pixel of height is taken off the opening screen of
+     every page for the whole session. 13px → 14px is the whole size rise here
+     and it was measured before it was kept. */
+  font-size: 14px; line-height: 1.45; font-weight: 500; color: #fff;
 }
-/* --forest-text, not --forest. The lead sits on --forest-tint, where the logo
-   red measures 3.61:1 — under the AA floor for text this size. The deeper red
-   is 5.18:1 on that same ground. This is the rule recorded in brand.ts: the
-   brand shade for buttons, badges and large type; this one when the red IS the
-   words. */
-.site-notice-text strong { color: var(--forest-text); font-weight: 700; }
+.site-notice-text strong { font-weight: 800; }
 .site-notice-x {
-  flex-shrink: 0; width: 28px; height: 28px; margin: -3px -4px 0 0;
+  flex-shrink: 0; width: 28px; height: 28px; margin: -2px -4px 0 0;
   display: grid; place-items: center;
   background: none; border: 0; cursor: pointer;
-  font-size: 19px; line-height: 1; color: var(--ink-3);
+  font-size: 19px; line-height: 1; color: rgba(255, 255, 255, .75);
   border-radius: 999px;
 }
-.site-notice-x:hover { color: var(--ink); background: var(--forest-line); }
+.site-notice-x:hover { color: #fff; background: rgba(255, 255, 255, .18); }
 /* The side-to-side bounce (client, 2026-09-13: "make it move a bit from side to
    side … like some automation where the text bounces against a wall").
    `alternate` plus `ease-in-out` IS the bounce: it decelerates into each wall
@@ -2123,6 +2136,20 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
    width. Measured, not guessed: 320 → 57px, same as 360/390/412. */
 @media (max-width: 359px) {
   .site-notice { padding-left: 14px; }
+  .site-notice-text { font-size: 13px; }
+}
+@media (max-width: 344px) {
+  /* 🔴 320px does NOT get the size rise, and this is the second time that
+     width has had to be exempted — the first was the weight-500 change, for
+     the same reason and with the same number. Measured: 13px wraps the
+     message to THREE lines there (79px), against two at 12.5px. A third line
+     is 16px off the opening screen of every page on the narrowest phone there
+     is, which is the device least able to spare it, to make type half a pixel
+     larger. The ground carries "eye grabbing" here instead — the red band is
+     the whole change at every width, and it costs no height at all.
+     ⚠️ The breakpoint is 344, not 359: a 360px screen fits 13px on two lines
+     and should keep it. Re-measure with scratchpad/measure-notice.js before
+     moving either number. */
   .site-notice-text { font-size: 12.5px; }
 }
 
@@ -2135,8 +2162,8 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
 }
 
 @media (min-width: 769px) {
-  .site-notice { justify-content: center; padding: 10px 20px; gap: 14px; }
-  .site-notice-text { flex: 0 1 auto; font-size: 13.5px; text-align: center; }
+  .site-notice { justify-content: center; padding: 12px 20px; gap: 14px; }
+  .site-notice-text { flex: 0 1 auto; font-size: 15px; text-align: center; }
 }
 
 /* ── Mobile primary navigation ────────────────────────────────────────────────

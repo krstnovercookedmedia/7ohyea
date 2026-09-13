@@ -28,6 +28,32 @@ export default function SiteNotice() {
 
   if (!SITE_NOTICE.enabled || gone) return null;
 
+  /**
+   * 🔴 DISMISSAL LASTS THE SESSION, NOT FOR EVER (Andrew, 2026-09-13: "one
+   * thing I noticed is that the banner disappears after seeing it once").
+   *
+   * It shipped on `localStorage`, which meant one click retired the message
+   * permanently in that browser — and the audience for it is the RETURNING
+   * customer, who comes back days later to a store whose prices have moved and
+   * no longer has any explanation on screen. Reading a notice once is not the
+   * same as having understood it, and a permanent dismiss quietly assumed the
+   * two were equal.
+   *
+   * `sessionStorage` is the fix and is the whole change: the bar stays gone
+   * while they browse — clicking × still has to mean something, and on a phone
+   * this is 55px of sticky chrome — and it is back on the next visit, for as
+   * long as `SITE_NOTICE.enabled` is true. That switch is what ends the
+   * message, not a click.
+   *
+   * ⚠️ It is per-TAB, which is a property rather than a compromise: a second
+   * tab is a second arrival, and this is a notice about the shop rather than a
+   * cookie banner. Nothing here needs to be remembered across them.
+   *
+   * ⚠️ The pre-paint script in `layout.tsx` must read the same storage area.
+   * Split them and the symptom is the one that hides itself — dismissing looks
+   * like it worked, and the bar is back on the very next page load, for ever.
+   * Pinned by `siteNotice.test.ts`.
+   */
   const dismiss = () => {
     // The attribute first, so the bar is gone on the next navigation even if
     // the write below throws — a browser with site data blocked should still
@@ -36,11 +62,12 @@ export default function SiteNotice() {
     document.documentElement.setAttribute('data-notice-done', '1');
     setGone(true);
     try {
-      localStorage.setItem(NOTICE_KEY, '1');
+      // 🔴 sessionStorage, NOT localStorage — see the note above `dismiss`.
+      sessionStorage.setItem(NOTICE_KEY, '1');
     } catch {
-      // Private mode, or site data blocked. The bar comes back next visit,
-      // which is the right failure: showing it again is a minor annoyance,
-      // and throwing here would take the page down with it.
+      // Private mode, or site data blocked. The bar comes back on the next
+      // page load, which is the right failure: showing it again is a minor
+      // annoyance, and throwing here would take the page down with it.
     }
   };
 

@@ -2789,13 +2789,34 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
   mismatch (the `blogView.ts` trap). `display: none`, never
   visibility/opacity — a hidden-but-laid-out bar reserves its height at the top
   of every page, which is the AnimateIn failure.
+- 🔴 **DISMISSAL LASTS THE SESSION, NOT FOR EVER** (Andrew, 2026-09-13: *"one
+  thing I noticed is that the banner disappears after seeing it once"*). It
+  shipped on `localStorage`, so one click retired the message permanently in
+  that browser — and the audience is the **returning** customer, who comes back
+  days later to moved prices with no explanation left on screen. **Reading a
+  notice once is not the same as having understood it**, and a permanent
+  dismiss quietly assumed the two were equal.
+  `sessionStorage` is the whole fix: gone while they browse (× still has to
+  mean something, and on a phone this is 63px of sticky chrome), back on the
+  next visit. **`SITE_NOTICE.enabled` is what ends the message, not a click.**
+  ⚠️ Per-**tab**, which is a property rather than a compromise — a second tab
+  is a second arrival, and this is a shop notice, not a cookie banner.
+  ⚠️ **A reload cannot test this.** sessionStorage survives one, so the bar
+  staying hidden after `page.reload()` is correct and says nothing.
+  `measure-notice.js` opens a **fresh browser context** for the "next visit"
+  column; that is the only thing separating a session dismiss from the
+  permanent one it replaced.
 - 🔴 **The key carries a version** (`7oh_notice_pricing_v1`) and the pre-paint
-  script **interpolates it** rather than retyping it. Dismissal is permanent per
-  browser, so a later message reusing this key would be invisible to everyone
-  who dismissed this one; and two copies of a storage key drift in the worst
-  direction — the script stops matching what the component writes, so dismissing
-  appears to work and the bar returns on every load, for ever. **Change the
-  message and the key in the same edit.**
+  script **interpolates it** rather than retyping it. A later message reusing
+  this key would be invisible to everyone who dismissed this one *in that
+  session*; and two copies of a storage key drift in the worst direction — the
+  script stops matching what the component writes, so dismissing appears to
+  work and the bar returns on every load, for ever. **Change the message and
+  the key in the same edit.**
+  ⚠️ **The STORAGE AREA is the second half of that same trap and fails
+  identically** — script on `localStorage` while the component writes
+  `sessionStorage` is a dismiss that never takes. Pinned by a test comparing
+  the area each one uses; mutation-checked by reverting the script alone.
 - 🔴 **What it may say is governed by `taxCopy.test.ts`**: never that tax is
   *included* (prices are pre-tax), never a **named rate** — the rate is the
   province's and spans **5%** (AB/NT/NU/YT) to **15%** (NB/NL/PE), so any figure
@@ -2861,27 +2882,66 @@ price, then tax added on top, and reads the second half as a bait-and-switch.
   the header sits flush below it (gap 0 at 390 and 1280), and the bottom nav is
   still on top with the sheet open. `position: fixed` descendants are unaffected
   — sticky does not create a containing block for them.
-  ⚠️ **Accepted cost: the bar is now permanent chrome.** On a phone that is 55px
+  ⚠️ **Accepted cost: the bar is now permanent chrome.** On a phone that is 63px
   of notice + 56px of header pinned, plus the 58px bottom nav — so the dismiss
-  button is doing more work than it was, and switching `SITE_NOTICE.enabled` off
-  once the message has done its job matters more than it did.
-- **The lead uses `--forest-text`, not `--forest`.** Its ground is
-  `--forest-tint`, where the logo red measures 3.61:1 — under the AA floor at
-  12.5px — against 5.18:1 for the deeper shade. The `brand.ts` rule: brand red
-  for buttons and large type, this one when the red *is* the words.
+  button is doing more work than it was, and **switching `SITE_NOTICE.enabled`
+  off once the message has done its job matters more than it did**, now that a
+  dismiss only lasts the session and the bar is a solid red band.
+- 🔴 **A SOLID RED BAND, not a tint** (client via Andrew, 2026-09-13: *"is it
+  possible to make the banner bigger and more eye grabbing too"*). A tinted
+  panel is this storefront's *quiet* voice — `.ship-compact` and every soft
+  callout use it — so at the top of a white page it read as chrome and the eye
+  went straight past. Figure and ground are reversed: the red is the band, the
+  words are white.
+  🔴 **The ground is `--forest-text` (RED_DEEP `#bf2220`), NOT the logo red,
+  and that is measured rather than aesthetic.** White on `--forest` is
+  **4.23:1** — the trade-off `brand.ts` records as fine for buttons, badges and
+  large type and explicitly **not** for body text, which is what this whole bar
+  is. White on the deeper red measures **5.95–6.02:1**, read off the rendered
+  pixels at 320/390/768/1280 by `scratchpad/verify-notice-contrast.js`. So it
+  is the *same* rule the old lead colour followed with figure and ground
+  swapped: reach for the deeper shade whenever the red and the words are the
+  same pixels. ⚠️ **Do not "correct" this to `var(--forest)` to match the
+  logo** — the logo red is right for the button under it and wrong for a
+  paragraph on top of it. Pinned both ways (ground is the deep red, ground is
+  never `var(--forest)`), plus that the words stay `#fff`: `--ink` on that
+  ground is under 2:1 and is what a half-applied revert leaves.
+  ⚠️ **Cost, measured:** 320 → **58px** (was 55) · 360–412 → **63px** (was 57)
+  · 768 → **48** (was 44) · 1280 → **50** (was 46). The bar is sticky, so that
+  comes off the opening screen of every page — `/shop`'s first card goes to
+  544px in sandbox terms, ~465 in production.
+  🔴 **320px is EXEMPTED from the size rise, and has now paid twice.** 13px
+  wraps the message to **three lines / 79px** there against two at 12.5px — 21px
+  off the narrowest phone there is, to make type half a pixel bigger. The red
+  ground carries "eye grabbing" at that width and costs no height at all. The
+  exemption is **≤344px, not ≤359**: 360 fits 13px on two lines and keeps it.
+  Both numbers come from `measure-notice.js`; re-measure before moving either.
 - **One switch** (`SITE_NOTICE.enabled`) turns it off everywhere. Deliberately a
   code constant rather than an admin screen: `site_content` must not get a
   generic editor again, and the admin nav's vertical budget is spent.
-- Pinned by `src/lib/siteNotice.test.ts` (19 tests, **twenty mutations
-  verified**). Three browser checks, and each sees something the others cannot:
-  `scratchpad/measure-notice.js` (heights, and that the bar is `display: none`
+- Pinned by `src/lib/siteNotice.test.ts` (23 tests, **twenty-five mutations
+  verified**). Four browser checks, and each sees something the others cannot:
+  `scratchpad/measure-notice.js` (heights, that the bar is `display: none`
   after a dismiss-and-reload — the pre-paint script doing its job is the whole
-  design), `verify-notice-sticky.js` (it stays put, plus a **hit test** at the
-  bar's own coordinates, since a rect says where a box *is* and only a hit test
-  says whether something is painted over it), and `verify-notice-bounce.js` (the
-  animation is really running — a typo in a keyframe name is silent — that the
-  text at both extremes stays inside the bar, and that
-  `prefers-reduced-motion: reduce` leaves it completely still).
+  design — **and that a fresh context gets it back**), `verify-notice-sticky.js`
+  (it stays put, plus a **hit test** at the bar's own coordinates, since a rect
+  says where a box *is* and only a hit test says whether something is painted
+  over it), `verify-notice-bounce.js` (the animation is really running — a typo
+  in a keyframe name is silent — that the text at both extremes stays inside
+  the bar, and that `prefers-reduced-motion: reduce` leaves it completely
+  still), and `verify-notice-contrast.js` (hides the glyphs, screenshots the
+  bar and reads the **real pixels** under every line — the figure the choice of
+  red rests on, so it is measured rather than computed from the token's hex).
+  ⚠️ Four of these tests had to be **rewritten** when the bar went red, because
+  they asserted the tinted design (`--forest-text` as the *lead colour*, the
+  ground as `--forest-tint`, "bolder without darkening the ground"). Rewritten
+  in the same change that made them false, per the standing rule — a test
+  asserting removed behaviour goes red and then goes unread.
+  🔑 **Two of the new ones failed first on this file's own prose** — the
+  component explains that it *shipped* on localStorage, and the 344px block
+  quotes the 13px it overrides. `noComments()` now strips both files before any
+  absence check, which is the `cron.test.ts` / `dbFallback.test.ts` rule
+  arriving here for the third time.
 
 ## Per-pack-size out of stock (`products.sold_out_packs`)
 Owner, 2026-09-12: *"mark product/pack sizes out of stock"*. Whole-product out
