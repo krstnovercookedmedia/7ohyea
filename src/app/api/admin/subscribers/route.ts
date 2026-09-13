@@ -2,16 +2,135 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { sendSubscriberDigest } from '@/lib/subscriberDigest';
+import { EMAIL_SHAPE, MAX_EMAIL_LENGTH, IMPORT_CHUNK } from '@/lib/subscriberImport';
 
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'subscribers')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const sb = createServiceClient();
-  const { data } = await sb.from('subscribers').select('email, subscribed_at').order('subscribed_at', { ascending: false }).limit(5000);
-  const rows = data || [];
+  // 🔴 `select('*')`, not a named column list, and that is what makes
+  // `2026_09_subscriber_source.sql` optional rather than load-bearing. Naming
+  // `source` before the migration is applied makes PostgREST reject the whole
+  // query, so the Subscribers tab would go blank on a deployment where the SQL
+  // had not been run by hand — and it is run by hand, every time. With `*` the
+  // column simply arrives or does not, and `r.source` is `undefined` until it
+  // does. Same reasoning as the `label_url` write being its own statement.
+  const { data } = await sb.from('subscribers').select('*').order('subscribed_at', { ascending: false }).limit(5000);
+  const rows = (data || []) as { email: string; subscribed_at: string; source?: string }[];
   const now = Date.now();
-  const week = rows.filter(r => now - +new Date(r.subscribed_at) <= 7 * 864e5).length;
-  const month = rows.filter(r => now - +new Date(r.subscribed_at) <= 30 * 864e5).length;
-  return NextResponse.json({ subscribers: rows, total: rows.length, week, month });
+  // 🔴 An IMPORTED address is not a new signup. Counting it would have made a
+  // 1,193-address import read as "1,193 new this week" on the owner's own
+  // dashboard and in the weekly digest email — a number that is simply false,
+  // arriving at the one moment somebody is looking at list growth.
+  // ⚠️ `!== 'import'` rather than `=== 'signup'`: before the migration every row
+  // has no `source` at all, and treating those as imports would zero both
+  // counters for the real signups the list already has.
+  const signups = rows.filter(r => r.source !== 'import');
+  const week = signups.filter(r => now - +new Date(r.subscribed_at) <= 7 * 864e5).length;
+  const month = signups.filter(r => now - +new Date(r.subscribed_at) <= 30 * 864e5).length;
+  const imported = rows.filter(r => r.source === 'import').length;
+  return NextResponse.json({
+    subscribers: rows.map(r => ({ email: r.email, subscribed_at: r.subscribed_at, source: r.source })),
+    total: rows.length, week, month, imported,
+  });
+}
+
+/**
+ * Add addresses to the list in bulk (`/admin` → Subscribers → Add subscribers).
+ *
+ * Jasmin, 2026-09-13: "we have a word doc from kyle for the 2000 extra
+ * subscribers but i couldnt seem to find a way to add those". There was no way
+ * in at all — the only writer was the public signup form.
+ *
+ * ⚠️ PUT, because POST on this route already sends the digest. Adding a mode
+ * flag to POST would put "email the team a CSV" and "write 500 rows" behind one
+ * verb distinguished by a field in the body, which is the shape a mis-typed
+ * request turns into the wrong operation.
+ */
+export async function PUT(req: NextRequest) {
+  if (!requirePerm(req, 'subscribers')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  let body: { emails?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+  }
+
+  // 🔴 Re-validated and re-normalised HERE, not trusted from the client. The
+  // admin page parses the paste to show a preview, but a preview is a courtesy;
+  // this route is what decides what goes on a list the store sends mail to.
+  // Lowercasing in particular has to happen on this side — `subscribers.email`
+  // is `unique` and compared case-sensitively, so an un-normalised address
+  // creates a SECOND row for one person, who then receives every campaign twice
+  // and can only unsubscribe the copy they clicked.
+  const asSent = Array.isArray(body.emails)
+    ? body.emails.filter((e): e is string => typeof e === 'string')
+    : [];
+  if (!asSent.length) return NextResponse.json({ error: 'No emails given' }, { status: 400 });
+  if (asSent.length > IMPORT_CHUNK) {
+    return NextResponse.json({ error: `Too many at once — send up to ${IMPORT_CHUNK} per request.` }, { status: 400 });
+  }
+
+  const emails = [...new Set(
+    asSent.map(e => e.trim().toLowerCase())
+      .filter(e => e.length <= MAX_EMAIL_LENGTH && EMAIL_SHAPE.test(e)),
+  )];
+  const rejected = asSent.length - emails.length;
+  if (!emails.length) return NextResponse.json({ error: 'None of those look like email addresses.', rejected }, { status: 400 });
+
+  const sb = createServiceClient();
+  const now = new Date().toISOString();
+
+  /**
+   * 🔴 `ignoreDuplicates`, NOT a plain upsert, and this is the whole reason the
+   * import cannot be a call to the same code the signup form uses.
+   *
+   * `/api/subscribe` upserts `{ email, subscribed_at: now }`, which refreshes
+   * the date — correct there, since a re-subscribe IS a fresh act of consent.
+   * Here it would rewrite the signup date of every address already on the list
+   * to today, silently, for every row the pasted document happens to overlap.
+   * That is not recoverable: the original dates are gone, and with them the
+   * only record of when anyone actually subscribed.
+   *
+   * It also makes the response honest. With `ON CONFLICT DO NOTHING`, `.select()`
+   * returns only the rows that were really inserted — so "added 812, already on
+   * the list 381" is read back from the database rather than assumed from the
+   * size of the paste.
+   */
+  const insert = (withSource: boolean) => sb.from('subscribers').upsert(
+    emails.map(email => (withSource
+      ? { email, subscribed_at: now, source: 'import' }
+      : { email, subscribed_at: now })),
+    { onConflict: 'email', ignoreDuplicates: true },
+  ).select('email');
+
+  let { data, error } = await insert(true);
+  let needsMigration = false;
+  // 🔴 The `source` column is optional. `2026_09_subscriber_source.sql` is
+  // applied by hand like every migration here, and a feature that is simply
+  // broken until somebody remembers to run SQL is a feature that gets reported
+  // as broken. PostgREST answers an unknown column with 42703 (and older builds
+  // with PGRST204), so the write is retried without it and the screen says the
+  // migration is pending — the same shape as the loyalty manual-adjustments
+  // route. The cost of running without it is only that imported addresses count
+  // as new signups in the two counters.
+  if (error && /42703|PGRST204|column .*source/i.test(`${error.code} ${error.message}`)) {
+    needsMigration = true;
+    ({ data, error } = await insert(false));
+  }
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  const added = (data || []).length;
+  return NextResponse.json({
+    ok: true,
+    added,
+    // Everything the caller sent that is already a subscriber. Worth stating
+    // separately from `added`: re-pasting the same document is the ordinary way
+    // this feature gets used, and "added 0" on its own reads as a failure.
+    existing: emails.length - added,
+    rejected,
+    needsMigration,
+  });
 }
 
 /**

@@ -17,11 +17,25 @@ export async function sendSubscriberDigest(period: 'week' | 'month'): Promise<{ 
   if (period === 'week') cutoff.setUTCDate(cutoff.getUTCDate() - 7);
   else cutoff.setUTCMonth(cutoff.getUTCMonth() - 1);
 
+  // 🔴 `select('*')`, not a named column list. This reads `source`, which
+  // `2026_09_subscriber_source.sql` adds by hand — and naming a column that does
+  // not exist yet makes PostgREST reject the whole query, which here means the
+  // weekly digest silently stops arriving on any deployment where the SQL has
+  // not been run. With `*` the column arrives or it does not.
   const { data } = await sb.from('subscribers')
-    .select('email, subscribed_at').gte('subscribed_at', cutoff.toISOString())
+    .select('*').gte('subscribed_at', cutoff.toISOString())
     .order('subscribed_at', { ascending: false });
   const { count: total } = await sb.from('subscribers').select('id', { count: 'exact', head: true });
-  const rows = data || [];
+  // 🔴 An IMPORTED address is NOT a new signup, and this subject line is read
+  // as a growth number. A 1,193-address paste would otherwise arrive as "1,193
+  // new weekly signups" with a 1,193-row CSV attached, describing an event that
+  // never happened — and it would do it on the digest immediately after the
+  // import, which is the one most likely to be read closely.
+  // ⚠️ `!== 'import'`, not `=== 'signup'`: before the migration no row carries a
+  // source at all, and treating those as imports would empty the digest of the
+  // real signups the list already has.
+  const rows = ((data || []) as { email: string; subscribed_at: string; source?: string }[])
+    .filter(r => r.source !== 'import');
   const label = period === 'week' ? 'weekly' : 'monthly';
   const list = rows.length
     ? `<table style="width:100%;border-collapse:collapse">${rows.map(r =>

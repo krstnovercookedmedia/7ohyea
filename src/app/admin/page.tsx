@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, useEffect, useCallback, useRef, useId, type DragEvent } from 'react';
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId, type DragEvent } from 'react';
 import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, toCsv, csvMoney, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
@@ -8,6 +8,7 @@ import { formatPhone } from '@/lib/phone';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
+import { parseEmailList, chunk, IMPORT_CHUNK } from '@/lib/subscriberImport';
 import {
   LOYALTY_FIELDS, LOYALTY_GROUPS, LOYALTY_KEYS, describeScheme, ledgerTypeLabel,
   minSpendToEarn, money, returnPct, spendPerPoint,
@@ -5620,7 +5621,7 @@ function UsersSection() {
 }
 
 
-interface Subscriber { email: string; subscribed_at: string; }
+interface Subscriber { email: string; subscribed_at: string; source?: string; }
 
 function SubscribersSection() {
   const [subs, setSubs] = useState<Subscriber[]>([]);
@@ -5635,6 +5636,17 @@ function SubscribersSection() {
   // every render, and the list runs to thousands.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [removing, setRemoving] = useState(false);
+  // The bulk-add panel. Closed by default: this screen's everyday job is
+  // reading and exporting the list, and an always-open textarea would put the
+  // one irreversible-ish action on it above everything else.
+  const [addOpen, setAddOpen] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [importing, setImporting] = useState('');
+  const [result, setResult] = useState<{ added: number; existing: number; rejected: number; needsMigration: boolean } | null>(null);
+  // Parsed on every keystroke so the preview is live. Pure and cheap — a
+  // regex over a few thousand short strings — and it is the whole point of the
+  // panel: the owner sees what will be written BEFORE writing it.
+  const parsed = useMemo(() => parseEmailList(paste), [paste]);
 
   const load = async () => {
     setLoading(true);
@@ -5706,6 +5718,54 @@ function SubscribersSection() {
     URL.revokeObjectURL(url);
   };
 
+  /**
+   * 🔴 Sent in chunks, SEQUENTIALLY, and the count of what landed is read back
+   * from each response rather than assumed.
+   *
+   * Jasmin's document is 1,193 addresses. One request would be a 40 KB body
+   * against a serverless time budget, and a failure halfway would leave nobody
+   * able to say which addresses made it. Chunked, a failure stops and reports
+   * how far it got, and re-running is safe because the route inserts with
+   * `ignoreDuplicates`.
+   *
+   * ⚠️ `res.ok` is checked on every chunk. `aFetch` does not throw on a 4xx, so
+   * a rejected write would otherwise be counted as a success — the same shape
+   * as the campaign sender and `sendEmail`.
+   */
+  const importPaste = async () => {
+    const emails = parsed.valid;
+    if (!emails.length || importing) return;
+    const batches = chunk(emails);
+    if (!confirm(
+      `Add ${emails.length} address${emails.length === 1 ? '' : 'es'} to the newsletter list?\n\n` +
+      'Only add people who agreed to hear from 7OHYEA. Everyone on this list receives campaigns.'
+    )) return;
+
+    setImporting('…'); setResult(null); setNotice('');
+    let added = 0, existing = 0, rejected = 0, needsMigration = false, failed = '';
+    for (let i = 0; i < batches.length; i++) {
+      setImporting(batches.length > 1 ? `Adding ${i * IMPORT_CHUNK + 1}–${i * IMPORT_CHUNK + batches[i].length} of ${emails.length}…` : 'Adding…');
+      try {
+        const res = await aFetch('/api/admin/subscribers', { method: 'PUT', body: JSON.stringify({ emails: batches[i] }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { failed = typeof d.error === 'string' ? d.error : `HTTP ${res.status}`; break; }
+        added += d.added || 0; existing += d.existing || 0; rejected += d.rejected || 0;
+        if (d.needsMigration) needsMigration = true;
+      } catch { failed = 'Could not reach the server.'; break; }
+    }
+    setImporting('');
+    if (failed) {
+      // Says how far it got, because the alternative is asking somebody to
+      // work out which of 1,193 addresses are already on the list.
+      setNotice(`${failed} — ${added} added before it stopped. Re-running is safe.`);
+      setTimeout(() => setNotice(''), 9000);
+    } else {
+      setResult({ added, existing, rejected, needsMigration });
+      setPaste('');
+    }
+    await load();
+  };
+
   const removeSelected = async () => {
     const emails = selectedShown;
     if (!emails.length || removing) return;
@@ -5743,10 +5803,87 @@ function SubscribersSection() {
           <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!shown.length}>
             ↓ Export CSV ({selectedShown.length || shown.length})
           </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => { setAddOpen(o => !o); setResult(null); }} aria-expanded={addOpen}>
+            {addOpen ? 'Close' : '+ Add subscribers'}
+          </button>
           <button className="btn btn-ghost btn-sm" onClick={() => sendDigest('week')} disabled={sending === 'week'}>{sending === 'week' ? 'Sending…' : 'Send weekly digest'}</button>
           <button className="btn btn-primary btn-sm" onClick={() => sendDigest('month')} disabled={sending === 'month'}>{sending === 'month' ? 'Sending…' : 'Send monthly digest'}</button>
         </div>
       </div>
+
+      {/* 🔴 Bulk add (Jasmin, 2026-09-13: "can you make a way on the 7ohyea admin
+          panel so that we can add subscribers in manually? we have a word doc
+          from kyle for the 2000 extra subscribers"). Until this, the only
+          writer to `subscribers` was the public signup form.
+
+          🔑 It PREVIEWS before it writes, and that is the feature rather than a
+          nicety. The input is a blob pasted out of somebody's Word document, so
+          the two things nobody can tell by looking at it are how many real
+          addresses are in there and which lines are not addresses at all. Both
+          are on screen before the button is pressed, and the rejected ones are
+          shown VERBATIM so they can be found in the original document — a
+          swallowed line is a customer who quietly never hears from the store
+          again, and nobody would know to go looking. */}
+      {addOpen && (
+        <div className="card" style={{ padding: 20, marginBottom: 24 }}>
+          <h3 style={{ fontSize: 15, marginBottom: 4 }}>Add subscribers</h3>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '0 0 12px' }}>
+            Paste addresses from anywhere — one per line, or separated by commas. Names
+            and <code>&lt;angle brackets&gt;</code> are fine; they are stripped.
+          </p>
+          {/* ⚠️ Stated on the screen where the action is taken, not in a doc
+              nobody opens. Everyone added here receives campaigns, and consent
+              is the importer's claim to make, not something the software can
+              check. It is one line and it is the only place it can be read at
+              the right moment. */}
+          <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '0 0 12px' }}>
+            Only add people who agreed to hear from 7OHYEA — everyone on this list receives campaigns.
+          </p>
+          <textarea
+            value={paste}
+            onChange={e => setPaste(e.target.value)}
+            rows={7}
+            placeholder={'someone@example.com\nanother@example.com'}
+            style={{ width: '100%', padding: '11px 14px', fontFamily: 'var(--mono)', fontSize: 12.5, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)', resize: 'vertical' }}
+          />
+          {paste.trim() && (
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 10 }}>
+              <strong style={{ color: 'var(--ink)' }}>{parsed.valid.length}</strong> address{parsed.valid.length === 1 ? '' : 'es'} found
+              {parsed.duplicates > 0 && <> · {parsed.duplicates} repeated in this paste</>}
+              {parsed.invalid.length > 0 && <> · <span style={{ color: 'var(--warn)' }}>{parsed.invalid.length} not an email</span></>}
+              {parsed.invalid.length > 0 && (
+                <div style={{ marginTop: 6, fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--warn)', maxHeight: 84, overflowY: 'auto' }}>
+                  {parsed.invalid.slice(0, 40).map((v, i) => <div key={i}>{v}</div>)}
+                  {parsed.invalid.length > 40 && <div>…and {parsed.invalid.length - 40} more</div>}
+                </div>
+              )}
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className="btn btn-primary btn-sm" onClick={importPaste} disabled={!parsed.valid.length || !!importing}>
+              {importing || `Add ${parsed.valid.length || ''} to the list`.trim()}
+            </button>
+            {!!paste && !importing && <button className="btn btn-ghost btn-sm" onClick={() => { setPaste(''); setResult(null); }}>Clear</button>}
+          </div>
+          {result && (
+            <div style={{ fontSize: 13, marginTop: 12, color: 'var(--forest)' }}>
+              {/* "Added 0" alone reads as a failure, and re-pasting the same
+                  document is the ordinary way this gets used — so what was
+                  already on the list is stated beside it, read back from the
+                  database rather than assumed. */}
+              Added <strong>{result.added}</strong>.
+              {result.existing > 0 && <> {result.existing} already on the list.</>}
+              {result.rejected > 0 && <> {result.rejected} rejected.</>}
+              {result.needsMigration && (
+                <div style={{ color: 'var(--warn)', marginTop: 6 }}>
+                  They were added, but <code>2026_09_subscriber_source.sql</code> has not been applied —
+                  so they count as new signups in the two boxes below and in the digest email.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid-4col-gap16" style={{ marginBottom: 24 }}>
         {([['Total list', counts.total], ['New this week', counts.week], ['New this month', counts.month]] as [string, number][]).map(([l, v]) => (

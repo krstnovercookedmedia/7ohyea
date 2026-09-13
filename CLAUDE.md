@@ -5209,6 +5209,90 @@ this supply** → `/about`.
   a supply-reliability page built on guesses is the worst possible place to be
   caught out.
 
+## Adding subscribers in bulk (`/admin` → Subscribers → **+ Add subscribers**)
+Jasmin, 2026-09-13: *"can you make a way on the 7ohyea admin panel so that we can
+add subscribers in manually? we have a word doc from kyle for the 2000 extra
+subscribers but i couldnt seem to find a way to add those"*. Until this, the only
+writer to `subscribers` was the public signup form — the table could be read,
+exported and deleted from, and not added to.
+- 🔴 **`PUT /api/admin/subscribers`, not POST.** POST on that route already emails
+  the team the digest CSV. One verb serving both, distinguished by a field in the
+  body, is how a mis-shaped request becomes the wrong operation.
+- 🔴 **It inserts with `ignoreDuplicates`, and that is the whole reason it cannot
+  reuse the signup route's code.** `/api/subscribe` upserts
+  `{ email, subscribed_at: now }`, which *refreshes* the date — correct there,
+  since a re-subscribe is a fresh act of consent. Here it would rewrite the
+  signup date of every address already on the list to today, silently, for every
+  row the pasted document happens to overlap, and the originals would be gone.
+  `ON CONFLICT DO NOTHING` also makes the response honest: `.select()` then
+  returns only the rows really inserted, so **"added 812, already on the list
+  381" is read back from the database** rather than assumed from the size of the
+  paste. Verified by replaying against a scratch Postgres — an existing row kept
+  its 2024 date while the new one landed.
+- 🔴 **An imported address is NOT a new signup**, so `products.featured`-style
+  provenance matters here: `2026_09_subscriber_source.sql` adds
+  `subscribers.source` (`signup` | `import`), and the **New this week / New this
+  month** counters and the **weekly digest** both exclude imports. Without it a
+  1,193-address paste reads as "1,193 new this week" on the dashboard and arrives
+  as a digest email with that subject and a 1,193-row CSV, describing an event
+  that never happened.
+  ⚠️ **`!== 'import'`, never `=== 'signup'`.** Before the migration no row carries
+  a source at all, and treating those as imports empties both counters and the
+  digest of the real signups the list already has.
+  🔴 **The column is OPTIONAL and the feature works without it.** Every migration
+  here is applied by hand, and a feature that is broken until somebody remembers
+  to run SQL gets reported as broken. The write retries without `source` on a
+  PostgREST 42703 and the screen says the migration is pending (the loyalty
+  manual-adjustments shape); the **read** paths use `select('*')`, so naming a
+  column that does not exist yet cannot 400 the Subscribers tab or silently stop
+  the digest.
+- 🔴 **Parsing is pure, in `src/lib/subscriberImport.ts`, and import-free** —
+  `/admin` is a client component and renders the preview from it. Same rule as
+  `upload.ts` / `loyaltyAdmin.ts` / `shippingRates.ts`.
+  🔴 **A SPACE IS NOT A TOP-LEVEL SEPARATOR**, and the first version got this
+  wrong. Splitting on `[\s,;]+` in one pass turns `Person 672 <p672@…>` into
+  three candidates, so **every display name in a contacts export is reported as a
+  rejected address** — hundreds of them beside a perfectly good import, which
+  reads as the feature being broken and makes the preview worth ignoring. Found
+  by testing against the real 1,193-row shape, not by reading it. The rule now:
+  split on line breaks / commas / semicolons / tabs, then within a chunk the
+  tokens containing `@` are the candidates and everything else is a **label**
+  dropped silently; a chunk with no `@` at all is reported **once, verbatim**, so
+  a stray sentence is one findable entry rather than one per word.
+  🔴 **Lowercased, matching the subscribe schema exactly.** `subscribers.email`
+  is `unique` and compared case-sensitively, so `BOB@example.com` beside an
+  existing `bob@example.com` is a SECOND row for one person: every campaign
+  twice, and unsubscribing removes only the copy they clicked. The DELETE route
+  already carries a note about legacy rows stored as typed — nothing new should
+  be adding to them.
+  ⚠️ **Rejects are reported, never dropped.** A swallowed line is a customer who
+  quietly never hears from the store again and nobody would know to look.
+- **Re-validated and re-normalised SERVER-SIDE.** The panel's preview is a
+  courtesy; the route is what writes to a list the store sends mail to, and it is
+  reachable with any body.
+- **Sent in chunks of `IMPORT_CHUNK` (500), sequentially**, checking `res.ok` on
+  each — `aFetch` does not throw on a 4xx, the campaign-sender rule. A failure
+  stops and reports **how far it got**, and re-running is safe by construction
+  because of `ignoreDuplicates`. 500 matches the DELETE cap: one number for how
+  many subscriber rows a request may touch, in either direction.
+- ⚠️ **Consent is the importer's claim and the screen says so**, in one amber
+  line above the box, because that is the only moment it can be read at the right
+  time. Nothing in software can check it.
+- Pinned by `src/lib/subscriberImport.test.ts` (28 tests, **fourteen mutations
+  verified**, one of them the existing `inquiries.test.ts` sweep catching an
+  unguarded route). Browser check: **`scratchpad/verify-subscriber-import.js`**
+  — panel, live preview, and the request bodies that actually leave the browser.
+  ⚠️ **It STUBS the write, and has to.** There is no Supabase in the sandbox, so
+  the first chunk genuinely fails — which is the route and the panel both
+  behaving correctly, and means the chunk loop never runs past request one. With
+  the stub: 3 requests, 500/500/193, 1,193 addresses, all lowercase and unique.
+  ⚠️ Doc-comment examples must use `@example.com` — `contactEmail.test.ts` sweeps
+  every `.ts` for address literals and does **not** strip comments.
+- ⏭️ **Still to do: the 1,193 addresses themselves.** Jasmin's
+  `unique_emails.docx` holds **1,193 unique addresses, not the ~2,000 she
+  mentioned** — worth saying before anyone reconciles a count. They are Kyle's
+  existing customers; paste them into this panel.
+
 ## Campaign sending (resumable — read this before touching it)
 **This is the newsletter feature: `/admin` → Marketing → Campaigns.** Subject,
 HTML body, an optional discount code, and it goes to every row in `subscribers`
