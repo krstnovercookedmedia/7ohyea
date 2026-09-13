@@ -2772,6 +2772,66 @@ silent bugs in nine lines.
 - Pinned by `src/lib/subscribeEmail.test.ts` (13 tests, **eight mutations
   verified**).
 
+## The site-wide notice bar (`src/lib/siteNotice.ts`)
+Owner, 2026-09-13: *"we might need a pop up or banner on the site to let people
+know that all prices have been lowered to accommodate taxes at checkout"*. The
+audience is the **returning Wix customer**, who otherwise sees a lower sticker
+price, then tax added on top, and reads the second half as a bait-and-switch.
+- 🔴 **A BAR, NOT A POPUP**, and that was a decision. The storefront already
+  overlays the age gate on a first visit, so a modal would be two things to
+  dismiss before anyone sees a product — and the second one carries less weight,
+  so it is the one clicked away unread.
+- 🔴 **Server-rendered and hidden BEFORE PAINT**, the same mechanism as the age
+  gate: an inline script in `layout.tsx` stamps `data-notice-done="1"` on
+  `<html>` and CSS hides it. Both alternatives are visibly wrong — rendering
+  nothing until an effect reads `localStorage` pops the bar in after hydration
+  and shoves every page down; reading it in the state initialiser is a hydration
+  mismatch (the `blogView.ts` trap). `display: none`, never
+  visibility/opacity — a hidden-but-laid-out bar reserves its height at the top
+  of every page, which is the AnimateIn failure.
+- 🔴 **The key carries a version** (`7oh_notice_pricing_v1`) and the pre-paint
+  script **interpolates it** rather than retyping it. Dismissal is permanent per
+  browser, so a later message reusing this key would be invisible to everyone
+  who dismissed this one; and two copies of a storage key drift in the worst
+  direction — the script stops matching what the component writes, so dismissing
+  appears to work and the bar returns on every load, for ever. **Change the
+  message and the key in the same edit.**
+- 🔴 **What it may say is governed by `taxCopy.test.ts`**: never that tax is
+  *included* (prices are pre-tax), never a **named rate** — the rate is the
+  province's and spans **5%** (AB/NT/NU/YT) to **15%** (NB/NL/PE), so any figure
+  is wrong for most of the country.
+  ⚠️ **The outcome claim is the one a customer can check against their own
+  receipt.** "About the same" is honest across that ten-point spread — a 12% cut
+  lands Alberta ~8% cheaper and New Brunswick ~1% dearer — but **if the
+  reduction was under about 10%, it is false for the Atlantic provinces**: drop
+  the outcome and state the mechanism alone. Pinned by a test that fails on
+  "always", "guarantee" or "lower in every".
+- 🔴 **The length was MEASURED and it decided the wording.**
+  `scratchpad/notice-candidates.js` swaps each candidate into the real element
+  in one page load. The first draft ran to **three lines / 73px at 320–360px**;
+  the shipped wording is **two lines / 55px at every phone width**. This bar is
+  at the top of every page, so its height comes straight off the opening screen
+  — `/shop` spent real work getting the first card to 421px, and this costs
+  **37px** of it (measured 458px in production terms; the sandbox reads 537
+  because the failed `/api/products` adds its own 79px notice). **Re-measure
+  before lengthening it**, the lesson the dispatch countdown already recorded.
+  "now" in "Tax is **now** added at checkout" is load-bearing: it is the word
+  that says something changed, which lets "Prices are lower" be read as lower
+  *than they were* without spending the characters.
+- **Not sticky** — it scrolls away above the sticky header rather than taking a
+  slice of every viewport for the session.
+- **The lead uses `--forest-text`, not `--forest`.** Its ground is
+  `--forest-tint`, where the logo red measures 3.61:1 — under the AA floor at
+  12.5px — against 5.18:1 for the deeper shade. The `brand.ts` rule: brand red
+  for buttons and large type, this one when the red *is* the words.
+- **One switch** (`SITE_NOTICE.enabled`) turns it off everywhere. Deliberately a
+  code constant rather than an admin screen: `site_content` must not get a
+  generic editor again, and the admin nav's vertical budget is spent.
+- Pinned by `src/lib/siteNotice.test.ts` (15 tests, **thirteen mutations
+  verified**). Measure with `scratchpad/measure-notice.js`, which also confirms
+  the bar is `display: none` after a dismiss-and-reload — the pre-paint script
+  doing its job is the whole design.
+
 ## Per-pack-size out of stock (`products.sold_out_packs`)
 Owner, 2026-09-12: *"mark product/pack sizes out of stock"*. Whole-product out
 of stock already worked two ways — `products.stock` at 0 and `active = false` —

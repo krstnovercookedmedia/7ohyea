@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
 import ClientWrapper from '@/components/ClientWrapper';
 import { SITE } from '@/config/site';
+import { NOTICE_KEY } from '@/lib/siteNotice';
 
 const hanken = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-hanken', display: 'swap' });
 const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono', display: 'swap' });
@@ -69,6 +70,22 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `try{if(localStorage.getItem('7oh_age')==='1')document.documentElement.setAttribute('data-age-ok','1')}catch(e){}`,
+          }}
+        />
+        {/*
+          Same mechanism, same reason, for the notice bar. It is server-rendered
+          so it cannot pop in and shove the page down after hydration; this hides
+          it before paint for anyone who already dismissed it.
+
+          🔴 The key is INTERPOLATED from siteNotice.ts rather than retyped. Two
+          copies of a storage key drift silently and in the worst direction: the
+          script would stop matching what the component writes, so dismissing
+          would appear to work and the bar would be back on the next page load,
+          for ever, with nothing anywhere reporting it.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem(${JSON.stringify(NOTICE_KEY)})==='1')document.documentElement.setAttribute('data-notice-done','1')}catch(e){}`,
           }}
         />
       </head>

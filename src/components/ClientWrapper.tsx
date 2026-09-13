@@ -9,6 +9,7 @@ import ChatWidget from './ChatWidget';
 import CatalogSync from './CatalogSync';
 import FavoritesSync from './FavoritesSync';
 import BottomNav from './BottomNav';
+import SiteNotice from './SiteNotice';
 import { captureAttribution } from '@/lib/attribution';
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
@@ -42,6 +43,11 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
           in the heart button: a product can be saved from a card, a product page
           or the buy row, and every future one would have to remember. */}
       <FavoritesSync />
+      {/* Above the header, and inside the flow rather than sticky — it scrolls
+          away with the top of the page instead of taking a slice of every
+          viewport. The header keeps `top: 0`, so it still pins to the very top
+          once the bar has gone past. */}
+      <SiteNotice />
       <Header />
       <main className="main-content">
         {children}

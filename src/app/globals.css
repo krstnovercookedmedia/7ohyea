@@ -2052,6 +2052,45 @@ body::after {
    it, every page load would flash the gate. React unmounts it on hydration. */
 html[data-age-ok="1"] .age-gate { display: none !important; }
 
+/* The site-wide notice bar.
+   🔴 Hidden before first paint by the inline script in layout.tsx, exactly as
+   the age gate above is. The markup is server-rendered for everyone, so a
+   returning visitor who dismissed it must never see it flash — and rendering it
+   only after an effect read localStorage would shove the page down on every
+   first load instead. `display: none`, never visibility/opacity: a
+   hidden-but-laid-out bar reserves its full height at the top of every page,
+   which is the AnimateIn failure (content occupying space it is not drawing).
+   ⚠️ It sits ABOVE the sticky header in the flow and is not itself sticky, so
+   it scrolls away and never eats viewport twice. */
+html[data-notice-done="1"] .site-notice { display: none !important; }
+.site-notice {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 9px 16px 9px 20px;
+  background: var(--forest-tint); border-bottom: 1px solid var(--forest-line);
+}
+.site-notice-text {
+  margin: 0; flex: 1 1 auto; min-width: 0;
+  font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
+}
+/* --forest-text, not --forest. The lead sits on --forest-tint, where the logo
+   red measures 3.61:1 — under the AA floor for text this size. The deeper red
+   is 5.18:1 on that same ground. This is the rule recorded in brand.ts: the
+   brand shade for buttons, badges and large type; this one when the red IS the
+   words. */
+.site-notice-text strong { color: var(--forest-text); font-weight: 700; }
+.site-notice-x {
+  flex-shrink: 0; width: 28px; height: 28px; margin: -3px -4px 0 0;
+  display: grid; place-items: center;
+  background: none; border: 0; cursor: pointer;
+  font-size: 19px; line-height: 1; color: var(--ink-3);
+  border-radius: 999px;
+}
+.site-notice-x:hover { color: var(--ink); background: var(--forest-line); }
+@media (min-width: 769px) {
+  .site-notice { justify-content: center; padding: 10px 20px; gap: 14px; }
+  .site-notice-text { flex: 0 1 auto; font-size: 13px; text-align: center; }
+}
+
 /* ── Mobile primary navigation ────────────────────────────────────────────────
    ~99% of this store's traffic is mobile, and every navigation control used to
    live in the sticky header — the hardest part of a 390×844 screen for a thumb
