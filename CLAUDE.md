@@ -973,6 +973,78 @@ what the programme owed. Both halves now live in one tab.
   purchase is noise. Pinned by a test in `shipping.test.ts` (four mutations
   verified) that also fails if anyone adds a fabricated `label_size` /
   `label_format` to the booking body.
+  🔴 **Asked again 2026-09-13** (client: *"if we could try to get the label
+  scaling correct for clickship/freightcom for 4x6 label printer for the PDF
+  download on the backend. Shippo labels are the correct scale"*) — **and it is
+  still blocked on evidence, not on effort.** Two things unblock it and neither
+  can be obtained from the sandbox:
+  - the `shipping.clickship.labelshape` row from a real Purolator booking
+    (`/admin/dev` → Errors, or `select … from error_log where scope =
+    'shipping.clickship.labelshape'`), which names the field or proves there is
+    only one size on offer;
+  - **failing that, the mis-scaled PDF itself.** With the actual file the label's
+    bounding box can be measured and the PDF re-cut to 4×6 by a proxy on our
+    side — which is a fix that needs nothing from Freightcom at all. Without it,
+    any crop rectangle is a guess in a different place.
+  ⚠️ **Do not "try" a field name.** Freightcom validates one field at a time and
+  names it only inside `data`, so each attempt is a deploy, a booking and a 400
+  — the `customs_invoice` day, repeated. Ask for the file.
+
+### Printing the label from `/admin` (`src/lib/labelPrint.ts`)
+Client, 2026-09-13: *"I'm not sure if it's possible to have it sent to the
+printer automatically when you hit 'buy label' in the backend, that would be
+sweet"*. Buying a label now opens the **print dialog** with the PDF already
+loaded, and every order with a label gets a **🖨 Print label** button beside the
+existing ⬇ Label PDF link.
+- 🔴 **What this is NOT, stated plainly because the gap is the whole answer.**
+  No browser will send a document to a printer without a dialog — deliberately,
+  and there is no API for it — and a serverless function on Vercel has no route
+  to a printer in a warehouse in Nanaimo. What is removed is every step *except*
+  the final confirmation: no download, no finding the file, no opening it.
+  **Genuinely unattended printing needs software running on the machine the
+  printer is attached to** (a local print agent such as PrintNode, or a printer
+  with its own cloud-print endpoint). That is a subscription and an install, and
+  it should be a decision rather than a surprise. The tickbox says "Open the
+  print dialog", never "print automatically" — pinned, because a screen that
+  overstates what the next click does is worse than one that does less.
+- 🔴 **`/api/admin/label?orderId=` exists because the carrier's URL cannot be
+  read by script.** `orders.label_url` points at Shippo or Freightcom, which
+  serve no CORS headers — the browser can *display* that and cannot turn it into
+  a Blob, and `print()` on a cross-origin frame is refused. So the bytes are
+  fetched server-side and streamed back from our own origin.
+- 🔴 **The session token is NEVER in the query string.** An `<iframe src>` cannot
+  send `x-admin-key`, so `?key=…` is the obvious shortcut and it would drop a
+  live admin credential into browser history, the Referer header and every
+  access log. Instead the client fetches the proxy with `aFetch` (header
+  intact), turns the response into a Blob, and points a hidden iframe at the
+  **`blob:` URL** — same-origin by construction, carrying no credential.
+- 🔴 **The URL comes from the DATABASE, never from the request.** Taking it from
+  a parameter would make this a general-purpose fetcher running with the service
+  key: any admin session could read any URL, internal ones included, from the
+  store's own network position. Guarded on `orders` (the permission that buys
+  the label), before `createServiceClient`, `.maybeSingle()` so a missing order
+  and an unreachable database are different answers.
+- 🔴 **`printed` and `opened` are different outcomes and are reported
+  differently.** Chrome and Firefox print a PDF in an iframe; Safari is
+  unreliable, and a refusal falls back to opening the file in a tab. Telling the
+  admin the label went to the printer when it did not is how a parcel ships with
+  no label on it. A popup blocker refusing even the tab reports `failed`.
+- ⚠️ **The print runs AFTER the order is saved and the modal closed, unawaited.**
+  The postage is bought by then; a printer problem must not be able to make a
+  successful purchase look like a failure. Gated on the provider actually
+  returning a PDF, or a 404 from the proxy would read as a fault.
+- ⚠️ The object URL is revoked on a **timer**, not straight after `print()` —
+  the dialog is modal but the document behind it still has to be readable, and
+  revoking immediately empties the preview or prints blank. The iframe stays in
+  the document for the same reason: removing it cancels the job in Chrome.
+- The preference is per-browser `localStorage`, **on by default** (it is what was
+  asked for), read in an **effect** rather than the state initialiser — the
+  `blogView.ts` hydration trap — and tolerant of a getter that throws.
+- ⚠️ **This does not fix the ClickShip scaling above.** A Purolator label printed
+  automatically at the wrong scale is the same wrong label, arriving faster.
+  Shippo's (Canada Post, the main carrier) are correct today.
+- Pinned by `src/lib/labelPrint.test.ts` (18 tests, **thirteen mutations
+  verified**, two of them caught by the existing `inquiries.test.ts` sweep).
 
 - **Label refunds:** `refundLabel()` + `orders.label_txn`. `buyLabel()` used to
   discard Shippo's transaction id, which is the only handle `/refunds/` accepts,

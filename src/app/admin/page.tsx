@@ -9,6 +9,7 @@ import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
 import { parseEmailList, chunk, IMPORT_CHUNK } from '@/lib/subscriberImport';
+import { labelProxyUrl, autoPrintEnabled, setAutoPrint, printPdfBlob } from '@/lib/labelPrint';
 import {
   LOYALTY_FIELDS, LOYALTY_GROUPS, LOYALTY_KEYS, describeScheme, ledgerTypeLabel,
   minSpendToEarn, money, returnPct, spendPerPoint,
@@ -1683,7 +1684,18 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
  * which silently misreports every order placed before a price change. The row
  * above already carries the real totals as charged.
  */
-function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) {
+/**
+ * ⚠️ `onPrint` / `printing` / `notice` come in as PROPS rather than this
+ * component owning them. The print path needs the admin session header, which
+ * lives in `aFetch` in the section above, and the outcome line has to sit beside
+ * the button that caused it. A second copy of that logic here is how two screens
+ * end up disagreeing about whether a label was printed — the `trackingUrl()`
+ * failure this codebase already records.
+ */
+function OrderDetail({ o, names, onPrint, printing, notice }: {
+  o: Order; names: Record<string, string>;
+  onPrint: (orderId: string) => void; printing: string; notice: string;
+}) {
   const [copied, setCopied] = useState(false);
   const a = o.address || {};
   const addressLines = [
@@ -1818,7 +1830,20 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
                   offer, so they still get told where the file is rather than a
                   dead button. */}
               {o.label_url ? (
-                <div style={{ marginTop: 4 }}>
+                <div style={{ marginTop: 4, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {/* 🔴 Print goes through OUR origin; the link goes straight to
+                      the carrier. Both are kept, and they are not redundant:
+                      the link is the one that still works if the print path is
+                      refused by the browser, and it is the only way to save the
+                      file rather than print it. */}
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: 11.5, padding: '4px 12px' }}
+                    onClick={() => onPrint(o.id)}
+                    disabled={printing === o.id}
+                  >
+                    {printing === o.id ? 'Opening…' : '🖨 Print label'}
+                  </button>
                   <a
                     href={o.label_url}
                     target="_blank"
@@ -1828,6 +1853,7 @@ function OrderDetail({ o, names }: { o: Order; names: Record<string, string> }) 
                   >
                     ⬇ Label PDF
                   </a>
+                  {notice && printing !== o.id && <span style={{ fontSize: 11.5, color: 'var(--warn)' }}>{notice}</span>}
                 </div>
               ) : (
                 <div style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 2 }}>
@@ -2248,6 +2274,22 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // tracked by `buyingRate`, which only exists once a rate is in hand.
   const [buyingChosen, setBuyingChosen] = useState(false);
   const [buyError, setBuyError] = useState('');
+  // Which order's label is being fetched for printing, and the one line that
+  // reports anything the print path could not do.
+  const [printing, setPrinting] = useState('');
+  const [notice, setNotice] = useState('');
+  /**
+   * Open the print dialog automatically after buying a label (client,
+   * 2026-09-13: "have it sent to the printer automatically when you hit buy
+   * label... that would be sweet").
+   *
+   * ⚠️ Read in an EFFECT, not in the state initialiser. `localStorage` does not
+   * exist during the server render, and reading it in the initialiser is the
+   * hydration mismatch `blogView.ts` records. Default `true`, because the client
+   * asked for it — an absent preference means yes.
+   */
+  const [autoPrint, setAutoPrintState] = useState(true);
+  useEffect(() => { setAutoPrintState(autoPrintEnabled()); }, []);
   // The customer already picked and paid for a service, so the alternatives
   // start collapsed — a menu of four Buy buttons invites shipping something
   // other than what was sold.
@@ -2415,15 +2457,57 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     setBuyingChosen(false);
   };
 
+  /**
+   * Fetch an order's label and open the print dialog on it.
+   *
+   * 🔴 The bytes are fetched with `aFetch`, so the `x-admin-key` header goes
+   * with them, and only then handed to `printPdfBlob` as a Blob. An
+   * `<iframe src="/api/admin/label?...">` cannot send that header, and the
+   * shortcut of putting the session token in the query string would drop a live
+   * admin credential into browser history, the Referer and every access log.
+   *
+   * ⚠️ Never throws and never blocks anything. The postage is already bought by
+   * the time this runs; a printer problem must not look like a failed purchase.
+   */
+  const printLabel = async (orderId: string): Promise<void> => {
+    setPrinting(orderId);
+    try {
+      const res = await aFetch(labelProxyUrl(orderId));
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setNotice(typeof d.error === 'string' ? d.error : `Could not load the label (HTTP ${res.status}).`);
+      } else {
+        const outcome = await printPdfBlob(await res.blob());
+        // 🔴 'printed' and 'opened' are reported DIFFERENTLY. Saying the label
+        // went to the printer when the browser only opened a tab is how a
+        // parcel ships with no label on it.
+        if (outcome === 'opened') setNotice('Your browser would not print from here — the label is open in a new tab.');
+        else if (outcome === 'failed') setNotice('Could not open the label to print — allow pop-ups, or use the Label PDF link.');
+      }
+    } catch {
+      setNotice('Could not load the label to print.');
+    }
+    setPrinting('');
+    setTimeout(() => setNotice(''), 7000);
+  };
+
   const buyRate = async (r: { provider: 'shippo' | 'clickship'; id: string; carrier: string }) => {
     if (!fulfillModal) return;
+    const orderId = fulfillModal;
     setBuyingRate(r.id); setBuyError('');
     try {
-      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'buy', orderId: fulfillModal, provider: r.provider, rateId: r.id, carrier: r.carrier }) });
+      const res = await aFetch('/api/admin/shipping', { method: 'POST', body: JSON.stringify({ action: 'buy', orderId, provider: r.provider, rateId: r.id, carrier: r.carrier }) });
       const d = await res.json();
       if (!res.ok) { setBuyError(d.error || "Couldn't buy that label."); setBuyingRate(null); return; }
       await load();
       setFulfillModal(null);
+      // 🔴 AFTER the modal closes and the table has reloaded, and deliberately
+      // not awaited into the purchase. The label is bought and the order is
+      // fulfilled at this point — a print dialog that never opens must not be
+      // able to make any of that look like it failed.
+      // ⚠️ Gated on `d.labelUrl`: a provider that returned no PDF has nothing to
+      // print, and asking the proxy for it would report a 404 as a fault.
+      if (autoPrint && d.labelUrl) void printLabel(orderId);
     } catch { setBuyError("Couldn't reach the shipping service."); }
     setBuyingRate(null);
   };
@@ -2895,7 +2979,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                 </div>
                 {open && (
                   <div id={`order-detail-${o.id}`}>
-                    <OrderDetail o={o} names={names} />
+                    <OrderDetail o={o} names={names} onPrint={printLabel} printing={printing} notice={notice} />
                   </div>
                 )}
                 </div>
@@ -3127,6 +3211,27 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
               const open = manualOpen || !canBuyLabel;
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {/* 🔴 The auto-print preference sits WITH the buy buttons,
+                      because that is the action it changes. It is on by default
+                      (the client asked for it) and it is a tickbox rather than
+                      a silent behaviour: a print dialog appearing on its own is
+                      startling the first time, and whoever does not want it
+                      needs somewhere obvious to say so.
+                      ⚠️ The label says "print dialog", not "print". Nothing in a
+                      browser can send a document to a printer unattended, and
+                      promising it here would be the screen lying about what the
+                      next click does. */}
+                  {canBuyLabel && (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--ink-3)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={autoPrint}
+                        onChange={e => { setAutoPrintState(e.target.checked); setAutoPrint(e.target.checked); }}
+                        style={{ accentColor: 'var(--forest)', cursor: 'pointer' }}
+                      />
+                      Open the print dialog as soon as the label is bought
+                    </label>
+                  )}
                   {canBuyLabel && !manualOpen && (
                     <button
                       onClick={() => setManualOpen(true)}
