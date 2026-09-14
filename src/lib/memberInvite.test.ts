@@ -12,6 +12,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { memberInviteHtml, MEMBER_INVITE_SUBJECT, MIGRATE_CHUNK, MIGRATE_SEND_GAP_MS } from './memberInvite';
+import { RED } from '../config/brand';
 
 const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 const SCRIPT = src('scripts/send-wix-invites.mjs');
@@ -209,5 +211,81 @@ describe('a recovery link that lands on the wrong page', () => {
   it('ignores an ordinary anchor', () => {
     // Every other #fragment on the site must be left alone.
     expect(clean(RR)).toMatch(/if \(!isAuthLink && !isAuthError\) return/);
+  });
+});
+
+describe('the admin panel that actually runs the migration', () => {
+  const ROUTE = src('src/app/api/admin/migrate-members/route.ts');
+  const ADMIN = src('src/app/admin/page.tsx');
+  const LIB = src('src/lib/memberInvite.ts');
+  const PANEL = ADMIN.slice(ADMIN.indexOf('function MigrateMembersPanel'), ADMIN.indexOf('function CustomersSection'));
+
+  it('🔴 checks email is configured BEFORE creating any account', () => {
+    // Otherwise it creates every account and fails on the first send, leaving
+    // people unable to register and told their address is taken.
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/RESEND_API_KEY \|\| !process\.env\.RESEND_FROM_EMAIL/);
+    expect(r.indexOf('RESEND_FROM_EMAIL')).toBeLessThan(r.indexOf('admin.createUser('));
+  });
+
+  it('🔴 is guarded before it reaches the service client', () => {
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/requirePerm\(req, 'customers'\)/);
+    expect(r.indexOf('requirePerm')).toBeLessThan(r.indexOf('createServiceClient()'));
+  });
+
+  it('🔴 refuses a batch it cannot finish in its own time budget', () => {
+    // Accepting 344 in one request is how it dies halfway with 200 accounts
+    // created and no record of which were mailed.
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/raw\.length > 25/);
+    expect(r).toMatch(/export const maxDuration = 60/);
+  });
+
+  it('🔴 returns the failed ADDRESSES, not just a count', () => {
+    // Nobody can pick three failures out of 344 from a number.
+    expect(noComments(ROUTE)).toMatch(/failed: results\.filter\(r => r\.outcome === 'failed'\),/);
+    expect(noComments(PANEL)).toMatch(/done\.failed\.map\(f => f\.email\)/);
+  });
+
+  it('🔴 an existing account is not counted as a failure', () => {
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/const already = createErr && \/already/);
+    expect(r).toMatch(/outcome: already \? 'existed' : 'created'/);
+  });
+
+  it('paces the sends, or the failure count stops meaning anything', () => {
+    // Resend's default is 2/s; over it sends are refused, and a refusal is
+    // indistinguishable from a bad address.
+    expect(noComments(ROUTE)).toMatch(/await sleep\(MIGRATE_SEND_GAP_MS\)/);
+    expect(MIGRATE_SEND_GAP_MS).toBeGreaterThanOrEqual(500);
+  });
+
+  it('🔴 the panel checks res.ok on every chunk', () => {
+    // aFetch does not throw on a 4xx — the campaign-sender rule.
+    expect(noComments(PANEL)).toMatch(/if \(!res\.ok\)/);
+  });
+
+  it('🔴 the confirm names what cannot be undone', () => {
+    const p = noComments(PANEL);
+    expect(p).toMatch(/CANNOT be undone/);
+    expect(p).toMatch(/address is taken/);
+  });
+
+  it('chunks smaller than the route will accept', () => {
+    expect(MIGRATE_CHUNK).toBeLessThanOrEqual(25);
+    expect(noComments(PANEL)).toMatch(/MIGRATE_CHUNK/);
+  });
+
+  it('the email says MOVED, not reset, and links twice', () => {
+    const html = memberInviteHtml('https://x.supabase.co/auth/v1/verify?token=t');
+    expect((html.match(/https:\/\/x\.supabase\.co/g) || []).length).toBe(2);
+    expect(MEMBER_INVITE_SUBJECT).toMatch(/moved/i);
+    expect(html).toMatch(/forgot-password/);
+    // The red comes from the brand token. No need to re-scan for stray hexes
+    // here — brand.test.ts already sweeps every .ts for those, and repeating it
+    // with a looser check just flags the greys this email is full of.
+    expect(noComments(LIB)).toMatch(/import \{ RED \} from '@\/config\/brand'/);
+    expect(html).toContain(RED);
   });
 });

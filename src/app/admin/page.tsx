@@ -9,6 +9,7 @@ import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type
 import { orderTotals } from '@/lib/orderTotals';
 import { validateUpload } from '@/lib/upload';
 import { parseEmailList, chunk, IMPORT_CHUNK } from '@/lib/subscriberImport';
+import { MIGRATE_CHUNK } from '@/lib/memberInvite';
 import { labelProxyUrl, autoPrintEnabled, setAutoPrint, printPdfBlob } from '@/lib/labelPrint';
 import {
   LOYALTY_FIELDS, LOYALTY_GROUPS, LOYALTY_KEYS, describeScheme, ledgerTypeLabel,
@@ -4516,6 +4517,146 @@ interface Customer {
 
 interface LoyaltySummary { enabled: boolean; redeemRate: number; outstandingPoints: number; liability: number }
 
+
+/**
+ * Migrate the old Wix site's members (owner's request, 2026-09-14).
+ *
+ * 🔴 **The most irreversible button in this panel.** Each address gets a real
+ * Supabase Auth account, and an Auth user cannot be cleanly un-created — worse,
+ * a pre-created account **blocks the ordinary "Create account" route** until its
+ * password is set. So an address created and then not mailed is left worse off
+ * than one never touched: told it is taken, holding no link, with no reason to
+ * suspect why. The confirm says so in those words.
+ *
+ * ⚠️ **Why this exists as a screen rather than only as a script.**
+ * `scripts/send-wix-invites.mjs` does the same three steps, but it needs node
+ * and the **service-role key** — a full-access credential — on the machine
+ * running it. The person who actually has to run this works from a phone. Here
+ * the key never leaves the server.
+ */
+function MigrateMembersPanel({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [busy, setBusy] = useState('');
+  const [done, setDone] = useState<{ created: number; existed: number; failed: { email: string; why?: string }[] } | null>(null);
+  const [notice, setNotice] = useState('');
+
+  const parsed = useMemo(() => parseEmailList(paste), [paste]);
+
+  const run = async () => {
+    const emails = parsed.valid;
+    if (!emails.length || busy) return;
+    if (!confirm(
+      `Create ${emails.length} account${emails.length === 1 ? '' : 's'} and email each a link to set a password?\n\n` +
+      'This CANNOT be undone. An account that is created but not emailed leaves that person ' +
+      'unable to register — the site will tell them their address is taken.\n\n' +
+      'Send a test to yourself first if you have not already.'
+    )) return;
+
+    // Chunked for the same reason the subscriber import is: one request cannot
+    // finish 344 of these inside a serverless time budget, and a run that dies
+    // halfway must still be able to say how far it got.
+    const batches: string[][] = [];
+    for (let i = 0; i < emails.length; i += MIGRATE_CHUNK) batches.push(emails.slice(i, i + MIGRATE_CHUNK));
+
+    setDone(null); setNotice('');
+    let created = 0, existed = 0;
+    const failed: { email: string; why?: string }[] = [];
+    for (let i = 0; i < batches.length; i++) {
+      setBusy(`Sending ${i * MIGRATE_CHUNK + 1}–${i * MIGRATE_CHUNK + batches[i].length} of ${emails.length}…`);
+      try {
+        const res = await aFetch('/api/admin/migrate-members', { method: 'POST', body: JSON.stringify({ emails: batches[i] }) });
+        const d = await res.json().catch(() => ({}));
+        // ⚠️ `aFetch` does not throw on a 4xx — an unchecked response would
+        // count a refused batch as sent.
+        if (!res.ok) {
+          setNotice(`${typeof d.error === 'string' ? d.error : `HTTP ${res.status}`} — stopped after ${created + existed} of ${emails.length}. Re-running is safe; anyone already done simply gets a second link.`);
+          break;
+        }
+        created += d.created || 0; existed += d.existed || 0;
+        if (Array.isArray(d.failed)) failed.push(...d.failed);
+      } catch {
+        setNotice(`Lost the connection after ${created + existed} of ${emails.length}. Re-running is safe.`);
+        break;
+      }
+    }
+    setBusy('');
+    setDone({ created, existed, failed });
+    onDone();
+  };
+
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <button onClick={() => setOpen(o => !o)} className="btn btn-ghost" style={{ fontSize: 13 }}>
+        {open ? 'Close' : '↗ Migrate old site members'}
+      </button>
+
+      {open && (
+        <div className="card" style={{ padding: 20, marginTop: 12 }}>
+          <h3 style={{ fontSize: 15, marginBottom: 4 }}>Migrate old site members</h3>
+          <p style={{ fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.6, marginBottom: 12 }}>
+            Creates an account for each address and emails them a link to set a password.
+            Passwords could not be exported from the old site, so this is how an old
+            member gets back in.
+          </p>
+
+          <p style={{ fontSize: 12.5, color: 'var(--warn)', lineHeight: 1.6, marginBottom: 12 }}>
+            ⚠️ This cannot be undone. Someone whose account is created but whose email
+            fails will be told their address is already taken when they try to register —
+            so send yourself one first and check it arrives.
+          </p>
+
+          <textarea
+            value={paste} onChange={e => setPaste(e.target.value)} rows={7}
+            placeholder={'Paste email addresses — one per line, or separated by commas.\n\nname@example.com\nanother@example.com'}
+            style={{ width: '100%', padding: '11px 13px', fontFamily: 'var(--mono)', fontSize: 12.5, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none', resize: 'vertical' }}
+          />
+
+          {paste.trim() !== '' && (
+            <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '8px 0 0' }}>
+              <strong style={{ color: 'var(--ink)' }}>{parsed.valid.length}</strong> address{parsed.valid.length === 1 ? '' : 'es'} ready
+              {parsed.duplicates > 0 && <> · {parsed.duplicates} duplicate{parsed.duplicates === 1 ? '' : 's'} collapsed</>}
+              {parsed.invalid.length > 0 && <> · <span style={{ color: 'var(--warn)' }}>{parsed.invalid.length} could not be read</span></>}
+            </p>
+          )}
+          {parsed.invalid.length > 0 && (
+            <p style={{ fontSize: 12, color: 'var(--warn)', margin: '4px 0 0', wordBreak: 'break-all' }}>
+              {parsed.invalid.slice(0, 5).join(' · ')}{parsed.invalid.length > 5 ? ` · and ${parsed.invalid.length - 5} more` : ''}
+            </p>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 14, flexWrap: 'wrap' }}>
+            <button onClick={run} disabled={!parsed.valid.length || !!busy} className="btn btn-primary" style={{ fontSize: 13.5 }}>
+              {busy || `Create ${parsed.valid.length || ''} account${parsed.valid.length === 1 ? '' : 's'} & send links`}
+            </button>
+            {busy && <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>Leave this page open.</span>}
+          </div>
+
+          {notice && <p style={{ fontSize: 12.5, color: 'var(--warn)', marginTop: 10, lineHeight: 1.6 }}>{notice}</p>}
+
+          {done && (
+            <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.7 }}>
+              <div><strong style={{ color: 'var(--forest)' }}>{done.created}</strong> account{done.created === 1 ? '' : 's'} created and emailed</div>
+              {done.existed > 0 && <div style={{ color: 'var(--ink-3)' }}>{done.existed} already had an account — emailed a link anyway</div>}
+              {done.failed.length > 0 && (
+                <>
+                  <div style={{ color: 'var(--warn)', marginTop: 6 }}>
+                    {done.failed.length} failed. Paste these back in to retry just them:
+                  </div>
+                  {/* 🔴 The addresses, not just a count. Nobody can pick three
+                      failures out of 344 from a number. */}
+                  <textarea readOnly rows={3} value={done.failed.map(f => f.email).join('\n')}
+                    style={{ width: '100%', marginTop: 6, padding: '8px 10px', fontFamily: 'var(--mono)', fontSize: 12, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }} />
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CustomersSection() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loyaltySummary, setLoyaltySummary] = useState<LoyaltySummary | null>(null);
@@ -4659,6 +4800,8 @@ function CustomersSection() {
           </div>
         ))}
       </div>
+
+      <MigrateMembersPanel onDone={load} />
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or email…"
