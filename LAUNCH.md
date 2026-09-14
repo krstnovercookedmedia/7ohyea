@@ -91,21 +91,32 @@ is gated on infrastructure that is not in place yet — see the prerequisites.
 
 #### Path B prerequisites
 
-1. ✅ **Supabase custom SMTP is configured** (done 2026-09-12; the owner set it
-   and confirmed a real password reset arrived and worked). Every invite, magic
-   link and password reset is sent by **Supabase**, not by our Resend code, so
-   verifying the Resend domain did not unblock this and this step was the thing
-   that did. Supabase's built-in sender is documented as testing-only and
-   rate-limited to a handful of emails per hour: a bulk invite through it
-   **silently drops most of the batch**, and nothing reports which.
+1. 🔴 **`Supabase custom SMTP is configured` was recorded here as ✅ DONE on
+   2026-09-12 — and it was NOT true.** Two days later the client reported that
+   password resets were *"not working for anyone, no one is getting the email"*,
+   which is the same pipeline. The note asserted a dashboard setting was in
+   place; nothing here could see it, and it wasn't.
+   🔑 **This is the worst possible place for that class of error.** Creating an
+   Auth user is not cleanly reversible, and a pre-created account blocks the
+   ordinary "Create account" route — so a run that creates 345 accounts and
+   mails a handful leaves hundreds of people holding an account they cannot get
+   into and were never told about.
+   ✅ **No longer a prerequisite at all.** `send-wix-invites.mjs` stopped asking
+   Supabase to send anything on 2026-09-14: it creates the account, mints the
+   link with `generateLink` (which sends no mail), and mails it **through
+   Resend**, the path every other email in this store uses. What it now needs is
+   `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in the shell, and it refuses to
+   start without them rather than creating accounts it cannot mail.
 2. **The redirect allowlist** must include `https://7ohyea.ca/account/reset-password`
    (Supabase → Auth → URL Configuration), or the link in every invite lands on
-   an error. **Unverified — check before the run.**
-3. 🔴 **The AUTH EMAIL RATE LIMIT must be raised**, Supabase → Authentication →
-   **Rate Limits** → "Rate limit for sending emails". It is low by default —
-   tens per hour — **even on Pro with custom SMTP**, and over it Supabase
-   refuses rather than queues. At the default, a 345-person run mostly fails,
-   and the only place that shows is the sender's own error count.
+   an error. **Still required, and still unverified — check before the run.**
+   ⚠️ A URL that is not on the list is not an error: Supabase substitutes the
+   project's Site URL, so the customer lands on the homepage already signed in
+   and never sees the password form.
+3. ✅ **The auth email rate limit no longer applies.** It was the third
+   prerequisite because `inviteUserByEmail` sends through Supabase, and the
+   limit is tens per hour even on Pro. `generateLink` sends nothing, so the only
+   throughput that matters now is Resend's, which the script paces with `--gap`.
 4. Send to yourself, then a handful, then the list — the same rule as §4.
 
 #### Path B mechanics — `scripts/send-wix-invites.mjs` (built 2026-09-12)
@@ -115,12 +126,26 @@ is gated on infrastructure that is not in place yet — see the prerequisites.
     node scripts/send-wix-invites.mjs invites.json --limit 5 --send     # a handful
     node scripts/send-wix-invites.mjs invites.json --send               # the list
 
-It takes what `import-wix-customers.mjs --invites out.json` writes and calls
-`admin.inviteUserByEmail`, which creates the user and sends a link on which they
-set a password. **Supabase renders the Invite template** from Authentication →
-Emails, i.e. the branded `supabase/email-templates/invite.html` — which is why
-this uses `inviteUserByEmail` rather than `generateLink` plus our own Resend
-send: the template work is already done and one path is better than two.
+It takes what `import-wix-customers.mjs --invites out.json` writes and, per
+address: `admin.createUser` (email pre-confirmed, no password) →
+`admin.generateLink({ type: 'recovery' })` → sends that link itself through
+Resend.
+
+🔑 **It used to call `inviteUserByEmail`, and the reasoning for that has
+inverted.** The argument was that Supabase renders the branded Invite template
+from Authentication → Emails, so the template work was already done and one path
+beat two. True — but that path is the one that was not delivering, and "one path
+is better than two" now points the other way: it should be the path that works,
+and that is the same Resend send the password reset was moved onto on
+2026-09-14. The Invite template in the dashboard is no longer used by this
+script; `supabase/email-templates/invite.html` still matters for anything
+invited from the Supabase dashboard by hand.
+
+⚠️ **`recovery`, not `invite`.** An invite link fires `SIGNED_IN` on the landing
+page while a recovery link fires `PASSWORD_RECOVERY`. `/account/reset-password`
+now accepts either (and an already-established session, which fires nothing),
+but recovery is the path the ordinary reset exercises daily, so it is the one
+under test.
 
 - 🔴 **Dry run is the DEFAULT; `--send` is required.** This reaches every past
   customer at once and cannot be recalled.

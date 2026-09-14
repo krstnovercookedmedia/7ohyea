@@ -1,0 +1,165 @@
+// Migrating the old Wix site's members onto the new store.
+//
+// ~345 people had accounts on the old 7ohyea.ca. Passwords cannot come across —
+// no platform exports hashes — so each of them gets an account here plus a link
+// on which they set a new one.
+//
+// 🔴 The whole batch is ONE irreversible action. An Auth user cannot be cleanly
+// un-created, and a pre-created account blocks the ordinary "Create account"
+// route until its password is set — so a customer who is created but never
+// successfully mailed is stranded: told the address is taken, holding no link,
+// and with no reason to suspect either. Everything below is about that.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
+const SCRIPT = src('scripts/send-wix-invites.mjs');
+const RESET = src('src/app/account/reset-password/page.tsx');
+const noComments = (s: string) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+describe('the invite is sent by US, not by Supabase', () => {
+  it('🔴 inviteUserByEmail is gone', () => {
+    // It asks Supabase to send the mail, and that is the same pipeline the
+    // customer password reset used until 2026-09-14, when it was reported as
+    // "not working for anyone, no one is getting the email". Supabase's sender
+    // is testing-only and rate limited to a handful an hour, so a 345-person
+    // run delivers to the first few and silently drops the rest — while
+    // creating all 345 accounts.
+    expect(noComments(SCRIPT)).not.toMatch(/inviteUserByEmail/);
+  });
+
+  it('🔴 creates the account, mints the link, and mails it itself', () => {
+    const s = noComments(SCRIPT);
+    expect(s).toMatch(/admin\.createUser\(/);
+    expect(s).toMatch(/admin\.generateLink\(/);
+    expect(s).toMatch(/api\.resend\.com\/emails/);
+  });
+
+  it('🔴 refuses to start without the keys it needs to send', () => {
+    // Otherwise it creates every account and then fails on the first send —
+    // the exact half-migrated state that strands people.
+    const s = noComments(SCRIPT);
+    expect(s).toMatch(/if \(!FROM \|\| !RESEND_KEY\)/);
+    expect(s.indexOf('RESEND_KEY)')).toBeLessThan(s.indexOf('admin.createUser('));
+  });
+
+  it('⚠️ uses a RECOVERY link, and the landing page accepts it', () => {
+    // An invite link fires SIGNED_IN and a recovery link fires
+    // PASSWORD_RECOVERY. Recovery is the path the ordinary reset exercises
+    // every day, so it is the one under test.
+    expect(noComments(SCRIPT)).toMatch(/type: 'recovery'/);
+    expect(noComments(SCRIPT)).toMatch(/redirectTo: REDIRECT/);
+  });
+});
+
+describe('the landing page takes a session however it arrives', () => {
+  it('🔴 not PASSWORD_RECOVERY alone', () => {
+    // `updateUser({ password })` needs a session and does not care how it was
+    // obtained. Listening for one event meant an invited customer waited out
+    // the 6s timeout and was told the link was invalid — on the single click
+    // the whole migration depends on.
+    const r = noComments(RESET);
+    expect(r).toMatch(/event === 'PASSWORD_RECOVERY' \|\| event === 'SIGNED_IN'/);
+    expect(r).toMatch(/session &&/);
+  });
+
+  it('🔴 asks for an existing session too, since that fires no event', () => {
+    const r = noComments(RESET);
+    expect(r).toMatch(/supabase\.auth\.getSession\(\)/);
+  });
+
+  it('still fails closed on a link that yields nothing', () => {
+    // A malformed or expired token must still say so rather than spin.
+    const r = noComments(RESET);
+    expect(r).toMatch(/if \(!recovered\) setInvalid\(true\)/);
+    expect(r).toMatch(/hash\.get\('error'\)/);
+  });
+});
+
+describe('the run cannot half-migrate somebody quietly', () => {
+  it('🔴 dry run is the DEFAULT', () => {
+    // It reaches every past customer at once and cannot be recalled.
+    const s = noComments(SCRIPT);
+    expect(s).toMatch(/const SEND = has\('--send'\)/);
+    expect(s).toMatch(/if \(!SEND\)/);
+  });
+
+  it('🔴 a failure is NOT recorded, so a re-run retries exactly those', () => {
+    // Writing a failure off drops a real customer from the migration with
+    // nothing left to say so.
+    const s = noComments(SCRIPT);
+    const loop = s.slice(s.indexOf('for (const [i, p] of queue.entries())'));
+    // Three failure paths — create, link, send.
+    expect([...loop.matchAll(/failed\+\+;/g)]).toHaveLength(3);
+    // And exactly ONE place records anything, which is the success branch.
+    // Counting is the precise form: a window around each `failed++` picks up
+    // the adjacent success branch and proves nothing either way.
+    const records = [...loop.matchAll(/record\(email/g)];
+    expect(records).toHaveLength(1);
+    expect(loop.slice(loop.indexOf('if (ok) {'), records[0].index!)).not.toMatch(/failed\+\+/);
+  });
+
+  it('🔴 the send is recorded only once the mail is actually away', () => {
+    // The account exists either way; the progress file answers "who has been
+    // told", which is the question a resumed run needs.
+    const s = noComments(SCRIPT);
+    expect(s).toMatch(/if \(ok\) \{[\s\S]{0,400}?record\(email/);
+  });
+
+  it('⚠️ an existing account still gets its link', () => {
+    // Someone who registered on the new store since the export does not need
+    // one, but someone left half-migrated by an earlier failed run does — and
+    // from here the two are indistinguishable. A wasted email beats a stranded
+    // customer.
+    const s = noComments(SCRIPT);
+    expect(s).toMatch(/const already = createErr && \/already/);
+    expect(s).toMatch(/if \(createErr && !already\)/);
+  });
+});
+
+describe('the email itself', () => {
+  it('🔴 the brand red is READ from its source, never pasted', () => {
+    // brand.test.ts scans .ts/.tsx/.css and cannot see a .mjs, so a literal
+    // here is precisely the unguarded drift it exists to prevent — the site
+    // once ran four different reds because an email hand-matched one.
+    const s = noComments(SCRIPT);
+    expect(s).toMatch(/src\/config\/brand\.ts/);
+    expect(s).toMatch(/export const RED/);
+    // Greys and near-blacks are fine and the email is full of them — what must
+    // not appear is a RED, which is the shade that drifts. Same hue window
+    // brand.test.ts uses: red dominant, and not far enough toward orange to be
+    // the warning amber.
+    for (const [, hex] of s.matchAll(/#([0-9a-fA-F]{6})/g)) {
+      const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+      const reddish = r > 150 && r - g > 40 && r - b > 40 && Math.abs(g - b) < 30;
+      expect(reddish, `#${hex} is a red literal — read it from brand.ts`).toBe(false);
+    }
+    // And it stops rather than guessing if the read ever fails.
+    expect(s).toMatch(/if \(!RED\)/);
+  });
+
+  it('says it is a migration, not a password reset out of nowhere', () => {
+    // An unexpected "reset your password" from a site someone has not seen
+    // since it was rebuilt reads as phishing.
+    expect(SCRIPT).toMatch(/account has moved/i);
+    expect(SCRIPT).not.toMatch(/subject: '[^']*[Rr]eset your password/);
+  });
+
+  it('🔑 renders the link twice and names the way out when it expires', () => {
+    // The link lasts an hour; this email will be opened over days. Some clients
+    // also strip the href off a styled anchor, leaving no address to retype.
+    const body = SCRIPT.slice(SCRIPT.indexOf('function inviteHtml'));
+    expect((body.match(/\$\{link\}/g) || []).length).toBeGreaterThanOrEqual(2);
+    expect(body).toMatch(/forgot-password/);
+    expect(body).toMatch(/expires/i);
+    expect(body).toMatch(/word-break:break-all/);
+  });
+
+  it('carries the CASL mailing address', () => {
+    // emailWrapper() normally supplies it; this script builds its own shell
+    // because src/lib/email.ts cannot be imported from a plain node script.
+    expect(SCRIPT).toMatch(/BUSINESS_ADDRESS/);
+  });
+});

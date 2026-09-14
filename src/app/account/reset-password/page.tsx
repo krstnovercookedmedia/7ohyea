@@ -24,11 +24,27 @@ export default function ResetPasswordPage() {
     if (hash.get('error')) { setInvalid(true); return; }
 
     let recovered = false;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') { recovered = true; setReady(true); }
+    const arrive = () => { if (!recovered) { recovered = true; setReady(true); } };
+
+    // 🔴 ANY event that hands us a session, not `PASSWORD_RECOVERY` alone.
+    // `updateUser({ password })` needs a session and does not care how it was
+    // obtained, and the link that lands here is not always a recovery link: an
+    // **invite** link — which is what the Wix member migration mails to ~345
+    // people who have never signed in — fires `SIGNED_IN` instead. Listening
+    // for one event only meant an invited customer waited out the timeout and
+    // was told their link was invalid, on the single click the whole migration
+    // depends on.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) arrive();
     });
-    // A malformed/missing token never fires PASSWORD_RECOVERY at all, so
-    // fall back to an explicit error instead of spinning forever.
+
+    // ⚠️ And a session that was already established before this component
+    // mounted fires nothing at all — the listener would wait for an event that
+    // has already happened. Ask once, directly.
+    void supabase.auth.getSession().then(({ data }) => { if (data.session) arrive(); });
+
+    // A malformed or missing token produces no session by any route, so fall
+    // back to an explicit error rather than spinning forever.
     const timeout = setTimeout(() => { if (!recovered) setInvalid(true); }, 6000);
     return () => { subscription.unsubscribe(); clearTimeout(timeout); };
   }, []);
