@@ -290,3 +290,51 @@ describe('the admin panel that actually runs the migration', () => {
     expect(tpl.subject).not.toMatch(/reset your password/i);
   });
 });
+
+describe('re-sending one person their link', () => {
+  const ADMIN2 = src('src/app/admin/page.tsx');
+  // 🔑 Sliced to the FUNCTION, not to "CustomersSection onwards" — that ran to
+  // the end of the file and matched `if (!res.ok)` in a later section, so two
+  // of these assertions passed against code they were not about. Caught by
+  // mutation testing: deleting the real guard changed nothing.
+  const CUST = ADMIN2.slice(
+    ADMIN2.indexOf('const resendLinks = async'),
+    ADMIN2.indexOf('const exportCsv = () => {', ADMIN2.indexOf('const resendLinks = async')),
+  );
+  const clean = (s: string) =>
+    s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+
+  it('🔴 goes through the SAME route as the migration', () => {
+    // A second implementation would drift on what it says about the same link,
+    // and would need its own copy of the create-then-mail ordering that keeps
+    // an account from existing unmailed.
+    expect(clean(CUST)).toMatch(/aFetch\('\/api\/admin\/migrate-members'/);
+  });
+
+  it('🔴 says an account will be CREATED for anyone without one', () => {
+    // The same route, so for a guest who only ever checked out this is not a
+    // resend at all — it creates an account, and that cannot be undone. Calling
+    // it "resend" and leaving the rest implied is how somebody presses it
+    // expecting nothing to change.
+    const c = clean(CUST);
+    expect(c).toMatch(/const noAccount = chosen\(\)\.filter\(c => !c\.hasAccount\)\.length/);
+    expect(c).toMatch(/cannot be undone/);
+  });
+
+  it('⚠️ warns that the old link stops working', () => {
+    // Minting a new recovery link invalidates the previous one. Someone who
+    // then finds the first email and clicks it gets an error.
+    expect(clean(CUST)).toMatch(/old link stops working/);
+  });
+
+  it('🔴 checks res.ok, and chunks like the migration', () => {
+    const c = clean(CUST);
+    expect(c).toMatch(/if \(!res\.ok\)/);
+    expect(c).toMatch(/i \+= MIGRATE_CHUNK/);
+  });
+
+  it('names the addresses that failed', () => {
+    // "3 failed" with no names leaves nobody able to act on it.
+    expect(clean(CUST)).toMatch(/failed\.slice\(0, 3\)\.join/);
+  });
+});

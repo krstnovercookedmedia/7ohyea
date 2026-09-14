@@ -4670,6 +4670,7 @@ function CustomersSection() {
   // here is an auth user OR just an address that has ordered.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState('');
+  const [resending, setResending] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -4739,6 +4740,61 @@ function CustomersSection() {
       setNotice('Could not copy — your browser blocked clipboard access. Use Export CSV instead.');
     }
     setTimeout(() => setNotice(''), 4000);
+  };
+
+  /**
+   * Re-send the set-password link to the selected customers.
+   *
+   * The case it exists for: someone says the migration email never arrived, or
+   * they deleted it, or their link expired days ago. Before this the only
+   * answer was to re-run the bulk migration over one address, which meant
+   * finding it in a list of 344.
+   *
+   * ⚠️ It goes through the SAME route as the migration, so for anyone with no
+   * account yet it CREATES one. That is the right behaviour — a guest who only
+   * ever checked out has nothing to sign in to, and this gives them it — but it
+   * is why the confirm says so rather than calling this a resend and leaving
+   * the rest implied.
+   *
+   * 🔴 Chunked and `res.ok`-checked for the same reasons as the migration.
+   * `aFetch` does not throw on a 4xx, and a refused batch counted as sent is
+   * how somebody is told their link is on its way when it is not.
+   */
+  const resendLinks = async () => {
+    const emails = selectedShown;
+    if (!emails.length || resending) return;
+    const noAccount = chosen().filter(c => !c.hasAccount).length;
+    if (!confirm(
+      `Email a set-password link to ${emails.length} customer${emails.length === 1 ? '' : 's'}?\n\n` +
+      (noAccount
+        ? `${noAccount} of them have no account yet — one will be created, which cannot be undone.\n\n`
+        : '') +
+      'Anyone who already had a link gets a fresh one; their old link stops working.'
+    )) return;
+
+    setResending('…'); setNotice('');
+    let created = 0, existed = 0;
+    const failed: string[] = [];
+    for (let i = 0; i < emails.length; i += MIGRATE_CHUNK) {
+      const batch = emails.slice(i, i + MIGRATE_CHUNK);
+      setResending(emails.length > MIGRATE_CHUNK ? `Sending ${i + 1}–${i + batch.length} of ${emails.length}…` : 'Sending…');
+      try {
+        const res = await aFetch('/api/admin/migrate-members', { method: 'POST', body: JSON.stringify({ emails: batch }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { setNotice(typeof d.error === 'string' ? d.error : `HTTP ${res.status}`); break; }
+        created += d.created || 0; existed += d.existed || 0;
+        if (Array.isArray(d.failed)) failed.push(...d.failed.map((f: { email: string }) => f.email));
+      } catch { setNotice('Lost the connection — some may not have been sent.'); break; }
+    }
+    setResending('');
+    const sent = created + existed;
+    setNotice(
+      failed.length
+        ? `Sent ${sent}. ${failed.length} failed: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''}`
+        : `Set-password link sent to ${sent} customer${sent === 1 ? '' : 's'}.`
+    );
+    setTimeout(() => setNotice(''), 9000);
+    await load();
   };
 
   const exportCsv = () => {
@@ -4835,6 +4891,11 @@ function CustomersSection() {
             <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5 }} onClick={() => setSelected(new Set())}>Clear selection</button>
             <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5 }} onClick={copyEmails}>Copy emails ({selectedShown.length})</button>
             <button className="btn btn-ghost btn-sm" style={{ fontSize: 12.5 }} onClick={exportCsv}>Export selected ({selectedShown.length})</button>
+            {/* The same email the migration sends, to whoever is ticked — for
+                the customer who says it never arrived or whose link expired. */}
+            <button className="btn btn-sm" style={{ fontSize: 12.5 }} disabled={!!resending} onClick={resendLinks}>
+              {resending || `✉ Send set-password link (${selectedShown.length})`}
+            </button>
           </div>
         </div>
       )}
