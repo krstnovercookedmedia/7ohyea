@@ -1,65 +1,193 @@
+// Customer password reset.
+//
+// Reported 2026-09-14 by the client: *"doesn't look like the password reset is
+// working for anyone, no one is getting the email, can we please try to sort
+// this asap"*.
+//
+// 🔑 The cause was never in this repo's email code. `resetPasswordForEmail()`
+// asks SUPABASE to send the mail, and Supabase's built-in SMTP is documented as
+// development-only and rate limited to a couple of messages an hour — so it
+// delivers to the first person who asks and to nobody after. Every other email
+// the store sends goes through Resend; this one alone did not, which is exactly
+// why verifying the sending domain at the cutover fixed everything except this.
+//
+// The tests below are mostly about the two ways the replacement could be worse
+// than the bug: a recovery token mailed to an attacker's page, and a failure
+// that goes unreported all over again.
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, it, expect } from 'vitest';
+import { resetRedirectTo, resetEmailHtml, RESET_SUBJECT } from './passwordReset';
+import { LIMITS } from './rateLimitPublic';
 
-// Customer password reset is a DIFFERENT PIPELINE from every other email the
-// store sends. `resetPasswordForEmail` is delivered by Supabase, not by Resend
-// through sendEmail — so verifying the Resend domain fixed order confirmations
-// and left this just as broken, and none of the fail-open reporting that covers
-// the rest of the store can see it.
-//
-// The failure is silent in both directions: the form deliberately says "check
-// your inbox" whether or not the account exists (otherwise it is a way to test
-// which of your customers shop here), and the mail is sent elsewhere. So the
-// only symptom is a customer locked out of their account who never reports it.
-//
-// The browser holds the one piece of evidence, and these pin that it is kept.
+const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
+const ROUTE = src('src/app/api/account/forgot-password/route.ts');
+const PAGE = src('src/app/account/forgot-password/page.tsx');
+const noComments = (s: string) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
 
-const strip = (s: string) => s.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
-const read = (...p: string[]) => strip(readFileSync(join(__dirname, '..', ...p), 'utf8'));
-
-describe('the reset form keeps the error Supabase hands back', () => {
-  const page = read('app', 'account', 'forgot-password', 'page.tsx');
-
-  it('does not discard the result of resetPasswordForEmail', () => {
-    // It was `await supabase.auth.resetPasswordForEmail(...)` with the return
-    // value dropped, so an SMTP misconfiguration produced a confident "check
-    // your inbox" and no trace anywhere.
-    expect(page).toMatch(/const \{ error \} = await supabase\.auth\.resetPasswordForEmail/);
+describe('where the reset link is allowed to land', () => {
+  it('🔴 the redirect is built from CONFIG, never from the request', () => {
+    // This value receives a WORKING recovery token in its URL fragment. Taking
+    // it from the request body — or from the Origin header, equally
+    // attacker-controlled on a public endpoint — mails a live token for
+    // somebody else's account to a page the attacker chose. Account takeover
+    // with no credential at all.
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/redirectTo: resetRedirectTo\(\)/);
+    // Nothing may read a destination off the caller.
+    expect(r).not.toMatch(/redirectTo:\s*(body|req|origin|headers)/i);
+    expect(r).not.toMatch(/headers\.get\(['"]origin/i);
+    // And the helper itself reads only the environment.
+    const lib = noComments(src('src/lib/passwordReset.ts'));
+    expect(lib).toMatch(/process\.env\.NEXT_PUBLIC_SITE_URL/);
+    expect(lib).not.toMatch(/function resetRedirectTo\([^)]+\)/);
   });
 
-  it('reports the failure', () => {
-    expect(page).toMatch(/kind: 'auth-reset'/);
+  it('lands on the page that can actually set a password', () => {
+    // A link that lands anywhere else signs the customer in and never shows
+    // them the form, which reads as the reset silently not working.
+    expect(resetRedirectTo()).toMatch(/\/account\/reset-password$/);
   });
 
-  it('still tells every visitor the same thing', () => {
-    // Enumeration protection. `setSent(true)` must NOT be inside the error
-    // branch or behind a success check — a form that answers differently for a
-    // known address is a way to test which of your customers shop here.
-    expect(page).toMatch(/\n\s*setSent\(true\);/);
-    expect(page).not.toMatch(/if\s*\(!error\)[^}]*setSent\(true\)/);
-    expect(page).not.toMatch(/setSent\(!error\)/);
-  });
-
-  it('does not put the customer\'s address in the report', () => {
-    // The fault is about configuration, not about them; logging the address
-    // would record a customer's email to describe someone else's bug.
-    const report = /fetch\('\/api\/report'[\s\S]*?\}\)/.exec(page)?.[0] || '';
-    expect(report).not.toMatch(/\bemail\b/);
-  });
-
-  it('cannot break the form if the report itself fails', () => {
-    expect(page).toMatch(/\.catch\(\(\) =>/);
+  it('does not double the slash when SITE_URL carries a trailing one', () => {
+    const prev = process.env.NEXT_PUBLIC_SITE_URL;
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://7ohyea.ca/';
+    expect(resetRedirectTo()).toBe('https://7ohyea.ca/account/reset-password');
+    process.env.NEXT_PUBLIC_SITE_URL = prev;
   });
 });
 
-describe('the report endpoint accepts the reset scope', () => {
-  const route = read('app', 'api', 'report', 'route.ts');
+describe('the route cannot be used to enumerate customers', () => {
+  it('🔴 answers the same on every path', () => {
+    // "No account with that address" turns this form into a way to test which
+    // of your customers shop here, and for this store that discloses a drug
+    // purchase. The page already promises the same thing in words.
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/const ok = \(\) => NextResponse\.json\(\{ ok: true \}\)/);
+    // Every early return goes through it — no bare error responses.
+    expect(r).not.toMatch(/status:\s*(400|404|500)/);
+    expect(r).not.toMatch(/NextResponse\.json\(\{\s*error/);
+  });
 
-  it('allows auth-reset', () => {
-    // The scope is forced into the client.* namespace and gated by an
-    // allow-list, so a scope missing from it is silently rewritten to 'render'
-    // and the row becomes indistinguishable from a page crash.
-    expect(route).toMatch(/ALLOWED_SCOPES[^)]*'auth-reset'/);
+  it('🔑 a missing account is not reported as a fault', () => {
+    // Otherwise error_log fills with other people's typos and buries the
+    // configuration failure the reporting exists to surface.
+    expect(noComments(ROUTE)).toMatch(/not found\|no user\|does not exist/);
+  });
+});
+
+describe('the failure is visible this time', () => {
+  it('🔴 both halves report to error_log', () => {
+    // The whole reason this bug survived so long: Supabase sent the mail, so
+    // nothing on our server ever saw it fail and the only symptom was a
+    // customer who could not get in and did not tell anyone.
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/reportError\('auth\.reset\.generate'/);
+    expect(r).toMatch(/reportError\('auth\.reset\.send'/);
+  });
+
+  it('🔴 sendEmail’s RETURN is checked, not just awaited', () => {
+    // It returns false rather than throwing — the shape this repo keeps
+    // getting wrong. Unchecked, the customer is told to check their inbox and
+    // nothing was ever sent: the original bug, in a new place.
+    const r = noComments(ROUTE);
+    expect(r).toMatch(/const sent = await sendEmail\(/);
+    expect(r).toMatch(/if \(!sent\)/);
+  });
+
+  it('⚠️ neither report names the customer’s address', () => {
+    // It records that reset mail is failing — a fact about the store's
+    // configuration — and putting a customer's email in error_log to describe
+    // a fault that is not about them is not a trade worth making.
+    const r = noComments(ROUTE);
+    // `[\s\S]` rather than the `s` flag — this project's tsc target predates it.
+    const reports = [...r.matchAll(/reportError\([^;]*?\);/g)].map(m => m[0]);
+    expect(reports.length).toBeGreaterThanOrEqual(3);
+    for (const call of reports) {
+      // String literals are stripped first: the human-readable message is
+      // allowed to contain the WORD "email" ("Resend refused the password reset
+      // email"). What must not appear is the VARIABLE holding the address.
+      const code = call.replace(/'[^']*'/g, "''").replace(/"[^"]*"/g, '""').replace(/`[^`]*`/g, '``');
+      expect(code, call).not.toMatch(/\bemail\b/);
+    }
+  });
+});
+
+describe('the page no longer asks Supabase to send it', () => {
+  it('🔴 resetPasswordForEmail is gone', () => {
+    // Leaving it in place beside the new call would send two resets, and the
+    // Supabase one would keep failing.
+    const p = noComments(PAGE);
+    expect(p).not.toMatch(/resetPasswordForEmail/);
+    expect(p).toMatch(/fetch\('\/api\/account\/forgot-password'/);
+  });
+
+  it('still confirms unconditionally', () => {
+    // A network failure must not turn into "that address has no account",
+    // which is the enumeration leak arriving by the back door.
+    const p = noComments(PAGE);
+    expect(p).toMatch(/\.catch\(\(\) => \{[\s\S]*?\}\);\s*\n[\s\S]*?setSent\(true\)/);
+  });
+});
+
+describe('the email itself', () => {
+  const html = resetEmailHtml('https://x.supabase.co/auth/v1/verify?token=abc&type=recovery');
+
+  it('🔑 renders the link TWICE — button and plain text', () => {
+    // Some clients strip the href off a styled anchor, and a reset email whose
+    // only link is dead leaves no way back into the account at all; the
+    // customer cannot even read the address out to type it. Same reasoning as
+    // the five Supabase Auth templates in supabase/email-templates/.
+    const hrefs = (html.match(/https:\/\/x\.supabase\.co/g) || []).length;
+    expect(hrefs).toBe(2);
+    expect(html).toMatch(/<a href="https:\/\/x\.supabase\.co/);
+    expect(html).toMatch(/copy this address into your browser/i);
+  });
+
+  it('says it expires, and what to do if it was not you', () => {
+    expect(html).toMatch(/expires in 1 hour/);
+    expect(html).toMatch(/didn't ask for this/i);
+  });
+
+  it('⚠️ the plain-text copy can wrap — a long token must not overflow', () => {
+    // Without this the address runs off the side of the card in most clients
+    // and the half that is visible cannot be retyped.
+    expect(html).toMatch(/word-break:break-all/);
+  });
+
+  it('names the brand in the subject, so it is findable in a full inbox', () => {
+    expect(RESET_SUBJECT).toMatch(/7OHYEA/);
+  });
+});
+
+describe('rate limiting', () => {
+  it('🔴 the route is limited BEFORE it does anything', () => {
+    // Each call mints a working recovery token for whatever address is named
+    // and mails it, so an unthrottled endpoint floods a customer's inbox with
+    // live tokens and spends the store's sending reputation doing it.
+    // Sliced to the handler BODY — `createServiceClient` also appears in the
+    // import list at the top of the file, which would make this pass or fail on
+    // where the imports happen to sit.
+    const r = noComments(ROUTE);
+    const body = r.slice(r.indexOf('export async function POST'));
+    expect(body).toMatch(/const limited = await enforce\(req, LIMITS\.passwordReset\)/);
+    expect(body.indexOf('enforce(req')).toBeLessThan(body.indexOf('createServiceClient('));
+    expect(body.indexOf('enforce(req')).toBeLessThan(body.indexOf('req.json'));
+  });
+
+  it('is tight, but still allows a few tries at the right address', () => {
+    // The customer who reported this tried each of their addresses in turn
+    // because they could not remember which one the account used.
+    expect(LIMITS.passwordReset.max).toBeGreaterThanOrEqual(3);
+    expect(LIMITS.passwordReset.max).toBeLessThanOrEqual(10);
+    expect(LIMITS.passwordReset.windowMs).toBeGreaterThanOrEqual(30 * 60_000);
+  });
+
+  it('has its OWN bucket', () => {
+    // Sharing one with another form would let a fumbled contact submission
+    // consume the allowance somebody needs to get back into their account.
+    const keys = Object.values(LIMITS).map(l => l.key);
+    expect(keys.filter(k => k === LIMITS.passwordReset.key)).toHaveLength(1);
   });
 });

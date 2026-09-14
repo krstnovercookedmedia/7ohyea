@@ -70,4 +70,12 @@ export const LIMITS = {
   // the endpoint already requires a valid access token, so this is a backstop
   // against a loop, not the access control.
   favorites: { key: 'favorites', max: 120, windowMs: 10 * 60_000, message: 'Too many changes just now. Please try again in a moment.' },
+  // Password reset. Tight on purpose: each call mints a WORKING recovery token
+  // for whatever address is named and mails it, so an unthrottled endpoint is
+  // both a way to flood a customer's inbox with live tokens and a way to spend
+  // the store's sending reputation on somebody else's address. 5 an hour still
+  // covers a person who mistypes their address a few times — which is exactly
+  // what the customer who reported this did, trying each of their addresses in
+  // turn because they could not remember which one the account used.
+  passwordReset: { key: 'passwordReset', max: 5, windowMs: 60 * 60_000, message: 'Too many reset requests. Please try again in a little while.' },
 } as const satisfies Record<string, PublicLimit>;

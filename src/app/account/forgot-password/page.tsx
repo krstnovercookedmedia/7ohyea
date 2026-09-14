@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -11,38 +10,29 @@ export default function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const base = typeof window !== 'undefined' ? window.location.origin : 'https://7ohyea.ca';
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: `${base}/account/reset-password`,
-    });
+
+    // 🔴 OUR route, not `supabase.auth.resetPasswordForEmail`. That call asks
+    // SUPABASE to send the mail, and Supabase's built-in SMTP is development-
+    // only and rate limited to a couple of messages an hour — so on a live
+    // store it delivers to the first person who asks and silently to nobody
+    // after. Reported 2026-09-14 as "no one is getting the email", which is
+    // precisely that. Every other email this store sends goes through Resend;
+    // this one alone did not, which is why verifying the sending domain never
+    // fixed it. See `src/app/api/account/forgot-password/route.ts`.
+    //
+    // ⚠️ The failure is now visible SERVER-side (`auth.reset.*` in error_log),
+    // so the client no longer has to be the only witness.
+    await fetch('/api/account/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    }).catch(() => { /* the confirmation below is deliberately unconditional */ });
 
     // 🔴 The visitor is told the same thing either way, ON PURPOSE — saying
     // "no account with that address" turns this form into a way to test which
-    // of your customers shop here. That is correct, and it is also why this
-    // failure has been invisible: the reset mail is sent by SUPABASE, not by
-    // our code, so a broken SMTP setup never reaches reportError on the server
-    // and the only symptom is a customer who cannot get back into their
-    // account and does not tell anyone.
-    //
-    // The browser holds the only evidence there is. Send it on.
-    //
-    // Deliberately without the address: it would put a customer's email in
-    // error_log to record a fault that is not about them. The likely messages
-    // are configuration ("Error sending recovery email") or Supabase's own
-    // rate limit, and neither needs to name anyone.
-    if (error) {
-      void fetch('/api/report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'auth-reset',
-          message: error.message || 'resetPasswordForEmail failed',
-          path: '/account/forgot-password',
-        }),
-        keepalive: true,
-      }).catch(() => { /* a report that cannot be sent must not break the form */ });
-    }
-
+    // of your customers shop here, and for this store that discloses a drug
+    // purchase. The route answers `{ ok: true }` on every path for the same
+    // reason, so there is nothing here worth branching on.
     setSent(true);
     setLoading(false);
   };
