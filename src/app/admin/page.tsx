@@ -30,6 +30,9 @@ import type { ChatMsg } from '@/lib/chatThread';
 import {
   FEATURED_LIMIT, validateSalePercent, parseSalePercent,
   applySale, packListPrice, packTierLabel, salePercentFor,
+  // `packTierLabel` is also what the order rows use, so the packing screen and
+  // the customer's receipt describe the same parcel in the same words.
+  cleanUnit,
 } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { cleanSoldOutPacks } from '@/lib/packStock';
@@ -86,6 +89,15 @@ interface DbProduct {
   sale_percent?: number | null;
   /** Pack quantities taken off sale, e.g. [100, 200]. Empty = all on sale. */
   sold_out_packs?: number[] | null;
+  /**
+   * How a quantity is labelled. `{"label":"g","per":10}` means pack 10 is 1 g.
+   * NULL = sold by the item, which is every tablet.
+   *
+   * ⚠️ Raw from the row, so pass it through `cleanUnit()` before use — the
+   * fourth column whose absence from a mapping would be silent, after `unit`
+   * itself in `dbToProduct`, `sale_percent` and `sold_out_packs`.
+   */
+  unit?: { label: string; per: number } | null;
 }
 
 interface DbPost {
@@ -1693,8 +1705,8 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
  * end up disagreeing about whether a label was printed — the `trackingUrl()`
  * failure this codebase already records.
  */
-function OrderDetail({ o, names, onPrint, printing, notice }: {
-  o: Order; names: Record<string, string>;
+function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
+  o: Order; names: Record<string, string>; catalogUnits: Record<string, Product['unit']>;
   onPrint: (orderId: string) => void; printing: string; notice: string;
 }) {
   const [copied, setCopied] = useState(false);
@@ -1744,6 +1756,7 @@ function OrderDetail({ o, names, onPrint, printing, notice }: {
             {items.map((it, i) => {
               const pack = it.pack ?? 1;
               const units = it.qty * pack;
+              const unit = catalogUnits[it.id];
               return (
                 <div key={`${it.id}::${pack}::${i}`} style={{ display: 'flex', alignItems: 'baseline', gap: 10, fontSize: 13 }}>
                   <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)', flexShrink: 0 }}>{it.qty}×</span>
@@ -1752,8 +1765,18 @@ function OrderDetail({ o, names, onPrint, printing, notice }: {
                         was placed still has to be identifiable to pick it. */}
                     {names[it.id] || it.id}
                   </span>
+                  {/* 🔴 `packTierLabel`, not the raw number. This printed
+                      `${pack}-pack · ${units} units` for everything, so a 1 g
+                      powder (pack 10, because quantities are stored in tenths
+                      of a gram) read "10-pack · 10 units" — which on the screen
+                      used to PACK THE PARCEL reads as ten grams, ten times what
+                      was bought. Reported 2026-09-14. A powder says "1 g"; a
+                      tablet keeps its pack count and the unit total beside it,
+                      which is the number the picker actually counts out. */}
                   <span style={{ fontSize: 12, color: 'var(--ink-3)', flexShrink: 0 }}>
-                    {pack > 1 ? `${pack}-pack · ${units} units` : '1 unit'}
+                    {unit
+                      ? packTierLabel(pack, unit)
+                      : pack > 1 ? `${pack}-pack · ${units} units` : '1 unit'}
                   </span>
                 </div>
               );
@@ -2314,6 +2337,10 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // one hides inactive products and a discontinued item still has to be named on
   // the order that bought it.
   const [names, setNames] = useState<Record<string, string>>({});
+  // How each product's quantities are labelled, so a powder's line reads "1 g"
+  // rather than "10-pack · 10 units". Fetched alongside the names from the same
+  // response — a second request for one field on the same rows.
+  const [catalogUnits, setCatalogUnits] = useState<Record<string, Product['unit']>>({});
   const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled' | 'delivered' | 'problem'>('all');
   const [osort, setOsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
 
@@ -2325,6 +2352,11 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       .then(d => {
         if (!Array.isArray(d.products)) return;
         setNames(Object.fromEntries(d.products.map((p: DbProduct) => [p.id, p.name])));
+        // `cleanUnit`, not the raw value: a malformed row would otherwise
+        // divide by zero and print "Infinity g" on the packing screen.
+        setCatalogUnits(Object.fromEntries(
+          d.products.map((p: DbProduct) => [p.id, cleanUnit(p.unit)]),
+        ));
       })
       .catch(() => {});
   }, []);
@@ -3027,7 +3059,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                 </div>
                 {open && (
                   <div id={`order-detail-${o.id}`}>
-                    <OrderDetail o={o} names={names} onPrint={printLabel} printing={printing} notice={notice} />
+                    <OrderDetail o={o} names={names} catalogUnits={catalogUnits} onPrint={printLabel} printing={printing} notice={notice} />
                   </div>
                 )}
                 </div>

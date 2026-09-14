@@ -4523,6 +4523,77 @@ are all called with the service key; none is meant to be reachable from a browse
 - Not yet done: showing it on the customer's own order page, and a
   "your order was delivered" email (queued behind Resend).
 
+## 🔴 An order line is `qty` PACKS of `pack` UNITS (`src/lib/orderLine.ts`)
+Reported by a real customer via Kyle, 2026-09-14: *"the receipts are not coming
+out right… the tabs are only showing a single tablet like 2$ for example but the
+total shows $200 because we actually have lets say 100 tablets purchased"*, and
+*"listing unit amounts instead of grams for the powder both on site and on the
+receipt"*. The receipt read:
+
+    15 mg 7OH Tablet - Pineapple × 1      $2.65
+    30 mg 7OH Tablet - Strawberry Lime × 1  $5.25
+    15 mg 7OH Tablet - Berry Cherry × 1   $2.65
+    Total                               $238.13 CAD
+
+🔑 **One expression, written out five times, wrong in four of them.** `qty`
+counts **packs** and `pack` is **units per pack** — so `× ${qty}` is the number
+of boxes, not the number of tablets, and `price × qty` multiplies the **per-unit**
+price by the number of boxes. Every surface that lists an order had its own copy:
+the confirmation email, the abandoned-cart email, `/account`'s order list, the
+order detail page and the admin's expanded row. This is the `trackingUrl()`
+failure again, and the receipt is where it finally cost something — three lines
+adding to $10.55 under a $238.13 total reads as the store having charged for
+something it did not send.
+- **`orderLines(items, catalog)` is now the only place either half is worked
+  out**, and `orderItemsHtml` **does no arithmetic at all** — it takes
+  `{label, amount}` and prints them. That is deliberate: the two email callers
+  had *disagreed about what `price` meant* (abandoned-cart passed a pack price,
+  the orders route a per-unit one), so a renderer that multiplies could only
+  ever be right for one of them. There is nothing left there to get wrong.
+- 🔴 **The size is `packTierLabel`, the wording on the tile the customer
+  clicked** — "100-pack" for a tablet, **"1 g" for a powder**. Powder quantities
+  are stored in **tenths of a gram**, so `pack: 10` is one gram; the admin row
+  printed `${pack}-pack · ${units} units` for everything and therefore read
+  **"10-pack · 10 units"**, which on the screen used to pack the parcel reads as
+  ten grams — ten times what was bought.
+  ⚠️ Kristine read that as "should say 10 grams". It should say **1 g**; the
+  `10` is tenths. Don't ship the tenfold reading.
+- ⚠️ **A single unit of an item-sold product keeps the plain `name × qty`
+  form.** "Berry Cherry — Single × 3" is worse than "Berry Cherry × 3", and that
+  is the common case. `unit` decides on its own, so a powder at `pack: 1` is
+  still "0.1 g" rather than a bare item.
+- 🔑 **`orderLineAmount` is `packPrice(p, pack) × qty`, which is exactly what
+  `priceOrder` sums** — so a receipt built from it reconciles to its own footer
+  instead of contradicting it. Pinned by a test that walks both.
+- **An unknown product keeps its line with a null amount**, never dropped: a
+  line vanishing is how a total stops adding up with nothing to explain it, and
+  eight products are `active = false` on purpose.
+- ⚠️ **The same slip was in `handleReorder` on the order detail page** —
+  `addItem(item.id, item.qty)` with no pack, so reordering one 100-pack rebuilt
+  the cart as a **single tablet**. `/account`'s own Buy-it-again already passed
+  it; that copy did not. Pinned.
+- **`DbProduct` now carries `unit`.** The admin fetches it beside the names and
+  runs it through `cleanUnit()` — a malformed row would otherwise divide by zero
+  and print "Infinity g" on the packing screen. It is the **fourth** column
+  whose absence from a mapping would be silent, after `unit` in `dbToProduct`,
+  `sale_percent` and `sold_out_packs`; a test asserts the interface declares it,
+  because without it the map is silently all-empty and every powder goes back to
+  "10-pack · 10 units".
+- **`orderItemsHtml` escapes the label.** Product names are admin-editable and
+  an unescaped `<` in one breaks the markup of every order confirmation.
+- ⚠️ **The template preview's `itemsTable` sample is a PACK line and a powder
+  line**, not two singles. The old "Berry Cherry × 2" sample is the one shape
+  that cannot show whether the pack wording is right, which is how a test send
+  would have gone on hiding this.
+- The chat widget's cart summary goes through `orderLineLabel` too — whoever
+  answers has to see the real cart, and `(10-pack)` on a powder is one gram.
+- Pinned by `src/lib/orderLine.test.ts` (21 tests, **twelve mutations
+  verified**). ⚠️ One assertion had to be widened during that: `not.toMatch(/\*\s*(i|l)\.qty/)`
+  let `* (l.qty ?? 1)` straight through. The rule is that **quantities are not
+  the renderer's business at all**, so it now forbids `qty` anywhere in that
+  function body — a check narrowed to one spelling of a mistake catches one
+  spelling of a mistake.
+
 ## Orders table + shipment details
 - **Tracking lives in the FULFILMENT column, not Actions.** It was a fourth item
   in a fixed 168px actions cell beside two or three buttons, so a shipped order's

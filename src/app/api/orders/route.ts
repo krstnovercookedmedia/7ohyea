@@ -14,6 +14,7 @@ import { SITE } from '@/config/site';
 import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
 import { reportError } from '@/lib/report';
 import { statusEffects } from '@/lib/orderStatus';
+import { orderLines, type OrderLineItem } from '@/lib/orderLine';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import { isCanadianPostal, formatPostal } from '@/lib/postal';
 import { sendShippedEmail } from '@/lib/shippedEmail';
@@ -223,11 +224,13 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const enrichedItems = (body.items as { id: string; qty: number }[]).map(item => {
-      const product = catalog.find(p => p.id === item.id);
-      return { ...item, name: product?.name || item.id, price: product?.price };
-    });
-    const itemsTable = orderItemsHtml(enrichedItems);
+    // 🔴 Through `orderLines`, never by hand. This used to read
+    // `price: product?.price` — the PER-UNIT figure — and `orderItemsHtml` then
+    // multiplied it by `qty`, which counts PACKS. So a customer who bought one
+    // 100-pack was sent a receipt reading "× 1 · $2.65" under a $238.13 total,
+    // and three of them in a row looked like the store had charged for
+    // something it had not sent. Reported by a real customer 2026-09-14.
+    const itemsTable = orderItemsHtml(orderLines(body.items as OrderLineItem[], catalog));
     const addressLine = [body.address?.street, body.address?.unit, body.address?.city, body.address?.province, body.address?.postal].filter(Boolean).join(', ');
 
     if (paymentMethod === 'etransfer') {

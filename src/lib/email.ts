@@ -124,12 +124,24 @@ export function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export function orderItemsHtml(items: { id: string; qty: number; name?: string; price?: number }[]) {
-  return items.map(i => {
-    const label = i.name ? `${i.name} × ${i.qty}` : `${i.id} × ${i.qty}`;
-    const price = i.price != null ? ` · $${(i.price * i.qty).toFixed(2)}` : '';
+/**
+ * Render already-computed order lines as the email's item table.
+ *
+ * 🔴 **It takes `OrderLine`s and does NO arithmetic of its own.** It used to
+ * take `{name, qty, price}` and multiply, and the two callers disagreed about
+ * what `price` meant — the abandoned-cart route passed a pack price, the orders
+ * route a per-unit one — so the receipt for a 100-pack read "× 1 · $2.65"
+ * beside a $238.13 total. There is nothing left here to multiply wrongly;
+ * `orderLines()` is the single place that knows what a line costs.
+ *
+ * ⚠️ The label is **escaped**. Product names are admin-editable, and an
+ * unescaped `<` in one breaks the markup of every order confirmation.
+ */
+export function orderItemsHtml(lines: { label: string; amount?: number | null }[]) {
+  return lines.map(l => {
+    const price = l.amount != null ? ` · $${l.amount.toFixed(2)}` : '';
     return `<tr>
-      <td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">${label}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">${escapeHtml(l.label)}</td>
       <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111">${price}</td>
     </tr>`;
   }).join('');

@@ -4,7 +4,8 @@ import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
-import { PRODUCTS } from '@/lib/products';
+import { PRODUCTS, packTierLabel } from '@/lib/products';
+import { orderLineAmount } from '@/lib/orderLine';
 import type { Product } from '@/lib/products';
 import { trackingUrl } from '@/app/account/page';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -18,7 +19,9 @@ interface Order {
   email: string;
   name: string;
   address?: { street?: string; unit?: string; city?: string; province?: string; postal?: string };
-  items: { id: string; qty: number }[];
+  /** `qty` counts PACKS; `pack` is units per pack. Both are needed to
+   *  price or describe a line — see `orderLine.ts`. */
+  items: { id: string; qty: number; pack?: number | null }[];
   subtotal?: number;
   shipping?: number;
   tax?: number;
@@ -80,7 +83,11 @@ export default function OrderDetailPage() {
     setReordering(true);
     clearCart();
     order.items.forEach(item => {
-      if (catalog.find(p => p.id === item.id)) addItem(item.id, item.qty);
+      // ⚠️ `item.pack` must be passed. Without it a reorder of one 100-pack
+      // rebuilt the cart as a SINGLE tablet at a hundredth of the price — the
+      // same "qty is packs, not units" slip as the receipt. `/account`'s own
+      // Buy-it-again already passed it; this copy did not.
+      if (catalog.find(p => p.id === item.id)) addItem(item.id, item.qty, item.pack ?? 1);
     });
     setTimeout(() => router.push('/cart?checkout=1'), 80);
   };
@@ -239,8 +246,17 @@ export default function OrderDetailPage() {
           </p>
         </div>
         <div>
-          {orderProducts.map(({ id, qty, product }, i) => product && (
-            <div key={id} style={{
+          {/* 🔴 Priced and labelled BY THE PACK. This read
+              `product.price × qty` with `×{qty} @ ${product.price}` beside it —
+              `price` is the per-UNIT figure and `qty` counts PACKS, so someone
+              who bought one 100-pack saw "$2.65 · ×1 @ $2.65" on a $238 order.
+              The same expression was on the receipt and a customer reported it
+              2026-09-14; `orderLine.ts` is now the only place either is worked
+              out. */}
+          {orderProducts.map(({ id, qty, pack, product }, i) => product && (
+            // Keyed on the pack too: the same product at two sizes is two
+            // legitimate lines, and a duplicate key drops one of them.
+            <div key={`${id}::${pack ?? 1}::${i}`} style={{
               display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px',
               borderBottom: i < orderProducts.length - 1 ? '1px solid var(--line-2)' : 'none',
             }}>
@@ -250,8 +266,12 @@ export default function OrderDetailPage() {
                 <p style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>{product.sub}</p>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <p style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)', marginBottom: 2 }}>${(product.price * qty).toFixed(2)}</p>
-                <p style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>×{qty} @ ${product.price.toFixed(2)}</p>
+                <p style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)', marginBottom: 2 }}>
+                  ${orderLineAmount(product, qty, pack).toFixed(2)}
+                </p>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>
+                  ×{qty} @ {packTierLabel(pack ?? 1, product.unit ?? undefined)}
+                </p>
               </div>
             </div>
           ))}

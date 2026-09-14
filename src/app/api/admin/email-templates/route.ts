@@ -21,7 +21,15 @@ const SAMPLE: Record<string, string> = {
   // base to resolve against and the link is dead on arrival.
   shopUrl: absoluteUrl('/shop'),
   cartUrl: absoluteUrl('/cart'),
-  itemsTable: '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">15 mg 7OH Tablet - Berry Cherry × 2</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> — $6.00</td></tr>',
+  // ⚠️ A PACK line and a powder line, not two singles. A preview built from
+  // single tablets is the one shape that cannot show whether the pack wording
+  // is right — which is exactly the bug a customer reported on a real receipt
+  // 2026-09-14, and which a sample like the old "Berry Cherry × 2" would have
+  // gone on hiding.
+  itemsTable: [
+    '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">15 mg 7OH Tablet - Berry Cherry — 100-pack</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> · $238.00</td></tr>',
+    '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">81% pure 7OH powder — 1 g</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> · $97.00</td></tr>',
+  ].join(''),
   trackingBlock: '<p style="margin:0 0 6px;color:#374151">Tracking number:</p><p style="margin:0;font-family:monospace;font-weight:700;color:#111">1Z-DEMO-123</p>',
   // 🔴 The two AUTH placeholders need samples or a test send renders the button
   // with an EMPTY href and a blank line where the address should be — an email

@@ -3,7 +3,7 @@ import { cronAuthorized, reportMissingCronSecret } from '@/lib/cron';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
-import { packPrice } from '@/lib/products';
+import { orderLines } from '@/lib/orderLine';
 import { getProducts } from '@/lib/productsServer';
 
 const RECOVERY_CODE = 'COMEBACK5';
@@ -42,13 +42,12 @@ export async function GET(req: NextRequest) {
   let sent = 0;
 
   for (const cart of carts || []) {
-    const items = (cart.items as CartItem[])
-      .map((i) => {
-        const p = catalog.find((x) => x.id === i.id);
-        if (!p) return null;
-        return { id: i.id, qty: i.qty, name: p.name, price: packPrice(p, i.pack ?? 1) };
-      })
-      .filter(Boolean) as { id: string; qty: number; name: string; price: number }[];
+    // Same builder as the order confirmation. This route already priced by the
+    // pack correctly and still labelled every line `× qty`, so a 100-pack read
+    // "× 1" beside its full price — half of the receipt bug, and exactly why
+    // there is now one implementation rather than four.
+    const items = orderLines(cart.items as CartItem[], catalog)
+      .filter((l) => l.amount != null);
 
     if (items.length === 0) continue;
 

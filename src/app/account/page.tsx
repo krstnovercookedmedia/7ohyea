@@ -8,7 +8,8 @@ import { supabase } from '@/lib/supabase';
 import { leakedPasswordError, MIN_PASSWORD } from '@/lib/password';
 import { isCanadianPostal } from '@/lib/postal';
 import { useCart } from '@/lib/cart';
-import { PRODUCTS } from '@/lib/products';
+import { PRODUCTS, packTierLabel } from '@/lib/products';
+import { orderLineAmount } from '@/lib/orderLine';
 import type { Product } from '@/lib/products';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ProductCard from '@/components/ProductCard';
@@ -177,12 +178,19 @@ function OrdersSection({ user }: { user: User }) {
 
             {orderProducts.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 14, borderBottom: '1px solid var(--line-2)', marginBottom: 14 }}>
-                {orderProducts.map(({ id, qty, product }) => product && (
-                  <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5 }}>
+                {/* Pack-aware, like the receipt and the order page — see
+                    `orderLine.ts`. `product.price × qty` priced one 100-pack as
+                    a single tablet. */}
+                {orderProducts.map(({ id, qty, pack, product }, i) => product && (
+                  <div key={`${id}::${pack ?? 1}::${i}`} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5 }}>
                     <OrderItemThumb product={product} size={32} />
                     <span style={{ color: 'var(--ink-2)', flex: 1, minWidth: 0 }}>{product.name}</span>
-                    <span style={{ color: 'var(--ink-4)', flexShrink: 0 }}>×{qty}</span>
-                    <span style={{ fontWeight: 600, flexShrink: 0, color: 'var(--ink)' }}>${(product.price * qty).toFixed(2)}</span>
+                    <span style={{ color: 'var(--ink-4)', flexShrink: 0 }}>
+                      ×{qty} {packTierLabel(pack ?? 1, product.unit ?? undefined)}
+                    </span>
+                    <span style={{ fontWeight: 600, flexShrink: 0, color: 'var(--ink)' }}>
+                      ${orderLineAmount(product, qty, pack).toFixed(2)}
+                    </span>
                   </div>
                 ))}
               </div>

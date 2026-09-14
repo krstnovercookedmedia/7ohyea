@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { SITE } from '@/config/site';
 import { PRODUCTS } from '@/lib/products';
+import { orderLineLabel } from '@/lib/orderLine';
 import type { Product } from '@/lib/products';
 import { DEFAULT_FAQS, type ChatFaq } from '@/lib/chatDefaults';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -125,9 +126,12 @@ export default function ChatWidget() {
 
   function cartSummary(): string {
     if (!cartItems.length) return '';
+    // The same wording as the receipt and the packing screen — `(10-pack)` on a
+    // powder means 1 g, and the person reading this summary has to answer a
+    // question about the actual cart.
     return cartItems.map(i => {
       const p = catalog.find(x => x.id === i.id);
-      return `${i.qty}× ${p?.name || i.id}${i.pack && i.pack > 1 ? ` (${i.pack}-pack)` : ''}`;
+      return orderLineLabel(p?.name || i.id, i.qty, i.pack, p?.unit);
     }).join(', ');
   }
 
