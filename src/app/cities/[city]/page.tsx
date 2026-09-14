@@ -44,31 +44,45 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
   const allProducts = await getProducts();
   const featured = allProducts.filter(p => FEATURED_IDS.includes(p.id));
   const others = CITIES.filter(x => x.slug !== c.slug).slice(0, 4);
-  const url = `${SITE_URL}/cities/${c.slug}`;
+  // (`url` lived here only for the Product schema's Offer. `generateMetadata`
+  //  builds its own for the canonical.)
 
   // Split the body into readable paragraphs (2 sentences each).
   const sentences = c.body.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean);
   const paras: string[] = [];
   for (let i = 0; i < sentences.length; i += 2) paras.push(sentences.slice(i, i + 2).join(' '));
 
-  // JSON-LD (no aggregateRating per content-package instructions).
-  const productSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: `7OH Tablets — ${c.name}`,
-    description: `Premium lab-tested 7-hydroxymitragynine tablets with fast shipping to ${c.name}, Canada.`,
-    brand: { '@type': 'Brand', name: '7OHYEA' },
-    offers: {
-      '@type': 'Offer',
-      url,
-      priceCurrency: 'CAD',
-      availability: 'https://schema.org/InStock',
-      shippingDetails: {
-        '@type': 'OfferShippingDetails',
-        shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'CA', addressRegion: c.province },
-      },
-    },
-  };
+  // 🔴 There is NO Product schema on this page, and that is the fix for every
+  // structured-data error Google reported on 2026-09-14 — 5 Merchant listing
+  // issues and 1 Product snippet issue, all six of them from the block that
+  // used to sit here:
+  //
+  //   Missing field "price" (in "offers")              ← the Offer had no price
+  //   Either "price" or "priceSpecification.price"     ← the same thing
+  //   Missing field "image"                            ← there was no image key
+  //   Missing "shippingRate" (offers.shippingDetails)  ← shippingDestination only
+  //   Missing "deliveryTime" (offers.shippingDetails)  ← likewise
+  //   Missing field "validFrom" (in "offers")          ← likewise
+  //
+  // 🔑 **It was removed rather than completed, because there is no product
+  // here to describe.** "7OH Tablets — Toronto" is not something anyone can
+  // buy: no SKU, no price, no photograph, and the `url` pointed at this landing
+  // page rather than at any product. Filling the missing fields in would mean
+  // inventing a price and an image for a product that does not exist — and
+  // structured data that disagrees with the page is how a rich result gets
+  // pulled and a Merchant listing suspended, silently, because the markup
+  // validates perfectly while being false. Every real product already carries
+  // correct `Product` markup on its own page (`product/[id]/layout.tsx`),
+  // which is where a shopping result should land.
+  //
+  // ⚠️ It also carried a claim the 2026-09-06 testing sweep would have struck:
+  // "Premium lab-tested 7-hydroxymitragynine TABLETS". Only the powders are
+  // tested. It survived because it sat in a schema object rather than in page
+  // copy — which is the argument for `testingCopy.test.ts` having a pattern
+  // for it rather than relying on a re-read.
+  //
+  // ⚠️ **The FAQPage schema below is legitimate and stays** — those questions
+  // and answers really are on this page. Don't remove it with the Product one.
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -77,14 +91,18 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
 
   return (
     <div className="rise">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
 
       {/* HERO */}
       <section style={{ position: 'relative', background: 'linear-gradient(180deg, #141418 0%, #17171c 60%, #1d1d23 100%)' }}>
         <div className="wrap" style={{ paddingTop: 64, paddingBottom: 60, textAlign: 'center' }}>
           <AnimateIn>
-            <span className="eyebrow" style={{ marginBottom: 16, display: 'inline-block', color: '#df413f' }}>Lab-tested · Ships across Canada</span>
+            {/* ⚠️ "Lab-tested POWDERS", never a bare "Lab-tested". On a page
+                selling tablets the short form reads as a claim about the
+                tablet, which is false — see WHERE THE TESTING ACTUALLY HAPPENS.
+                The 2026-09-06 sweep corrected 36 of these in `cities.ts` and
+                missed both of this file's. */}
+            <span className="eyebrow" style={{ marginBottom: 16, display: 'inline-block', color: '#df413f' }}>Lab-tested powders · Ships across Canada</span>
           </AnimateIn>
           <AnimateIn delay={1}>
             <h1 className="display" style={{ fontSize: 'clamp(2.1rem, 5vw, 3.6rem)', fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.03em', color: '#fff', marginBottom: 18, maxWidth: 780, marginLeft: 'auto', marginRight: 'auto' }}>

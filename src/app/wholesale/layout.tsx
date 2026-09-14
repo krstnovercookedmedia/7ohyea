@@ -12,12 +12,12 @@ import { OG_IMAGE } from '@/lib/seo';
 export const metadata: Metadata = {
   title: 'Wholesale & Bulk Orders',
   description:
-    "Wholesale pricing on lab-tested 7OH tablets for laboratories and retailers in Canada. Tell us your volumes and documentation needs for a quote.",
+    "Wholesale pricing on 7OH tablets pressed in BC from third-party lab-tested powders, for laboratories and retailers in Canada. Tell us your volumes and documentation needs for a quote.",
   alternates: { canonical: '/wholesale' },
   openGraph: {
     title: 'Wholesale & Bulk Orders — 7OHYEA',
     description:
-      "Wholesale pricing on lab-tested 7OH tablets for laboratories and retailers in Canada. Tell us your volumes and documentation needs for a quote.",
+      "Wholesale pricing on 7OH tablets pressed in BC from third-party lab-tested powders, for laboratories and retailers in Canada. Tell us your volumes and documentation needs for a quote.",
     url: '/wholesale',
     type: 'website',
     // Next REPLACES the root layout's openGraph rather than merging it, so a

@@ -4594,6 +4594,83 @@ something it did not send.
   function body — a check narrowed to one spelling of a mistake catches one
   spelling of a mistake.
 
+## 🔴 Product JSON-LD belongs on a PRODUCT page and nowhere else
+Google Search Console, 2026-09-14: **5 Merchant listing issues and 1 Product
+snippet issue on `7ohyea.ca`** — missing `price` (twice, under two names),
+missing `image`, and missing `shippingRate` / `deliveryTime` / `validFrom`.
+
+🔑 **All six came from ONE block, and it was not on a product page.** The city
+landing pages (`app/cities/[city]/page.tsx`) emitted a `Product` schema named
+`7OH Tablets — Toronto` with an Offer carrying `priceCurrency` and
+`availability` and **no price**, no `image` key at all, and a `shippingDetails`
+holding only a `shippingDestination`. The product pages' own markup was correct
+throughout — which is why nothing on screen looked wrong.
+- 🔴 **It was DELETED, not completed.** There is no product there to describe:
+  no SKU, no price, no photograph, and the Offer's `url` pointed at the landing
+  page rather than at anything buyable. Filling the fields in means **inventing
+  a price and an image for a product that does not exist**, and structured data
+  that disagrees with the page is how a rich result gets pulled and a Merchant
+  listing suspended — silently, because it validates perfectly while being
+  false. Same rule as the standing ban on publishing `products.rating` as
+  `aggregateRating`.
+- ⚠️ **The `FAQPage` schema on those pages is legitimate and stays.** Those
+  questions really are on the page. Pinned, so "remove the structured data from
+  the city pages" cannot take it too.
+- 🔴 **A half-filled `shippingDetails` is worse than none**, and completing this
+  one honestly is impossible: no page here may name a shipping price
+  (`shippingCopy.test.ts`), because the real figure comes from the customer's
+  address at checkout and `FLAT_RATE_FALLBACK` fires only when a carrier cannot
+  be asked. `productSchema.test.ts` therefore says: a `shippingDetails` carries
+  a rate **and** a delivery time, or it does not exist. Today it does not exist.
+- ⚠️ **`image` on the product page is conditional ON PURPOSE and is NOT the
+  bug.** Eleven catalogue products carry no photograph, so `absoluteImageUrl`
+  returns nothing and the key is omitted. **The remedy is photographs, a content
+  task.** Pinned against a "fix" that substitutes the OG plate or another
+  product's picture — the rule that stopped the SR17018 tablet being given the
+  7OH Orange tablet's photo. Those eleven get no product rich result until they
+  have one of their own, and that is the honest state.
+- Pinned by `src/lib/productSchema.test.ts` (10 tests, **nine mutations
+  verified**): exactly one file may declare a `Product` schema, the offer states
+  price / currency / availability, the price is the **sale** price
+  (`unitPrice(p)`, never `p.price`), the rating still comes from
+  `getReviewAggregate`, and the city pages keep their FAQ.
+
+### 🔴 Two false testing claims were found in the same pass
+The deleted schema's description read *"Premium **lab-tested**
+7-hydroxymitragynine **tablets** with fast shipping to Toronto"*, and the city
+hero's eyebrow read *"Lab-tested · Ships across Canada"* on a page selling
+tablets. Both are the claim the 2026-09-06 sweep removed from ~50 places — only
+the **powders** are tested.
+- 🔑 **They survived that sweep because they were not page copy.** One was
+  inside a JSON-LD object, one was a two-word eyebrow. The sweep corrected 36
+  instances in `cities.ts` and read past both in the file beside it. A third,
+  `"Wholesale pricing on lab-tested 7OH tablets"`, was in
+  `wholesale/layout.tsx`'s **metadata** — the sweep's notes name
+  `wholesale/page.tsx`, not its layout.
+- **`testingCopy.test.ts` now has a pattern for the one shape that cannot be
+  read both ways**: `lab-tested` sitting directly on `tablet`.
+  🔴 **The 30-character budget was MEASURED and a looser one flags the CORRECT
+  sentence.** `"lab-tested 7OH tablets"` is 5 characters between the two words
+  and `"lab-tested 7-hydroxymitragynine tablets"` is 22; the true wording on
+  `/about` and `/` — *"lab-tested for purity and alkaloid content before a
+  tablet is made"* — is 41, and *"...before they go into a tablet"* is 47. At 60
+  both true sentences fail. **Re-measure before widening it.** The character
+  class also excludes quotes and commas, so `purity: 'Lab-tested', form:
+  'Pressed tablet'` in `products.ts` is not a phrase — that field renders under
+  the label "Purity of the input powder".
+- ⏭️ **STILL OUTSTANDING, and it needs the owner's wording: 7 of 25 product
+  BLURBS make the banned claim.** `berry-cherry-15`, `grape-15`, `mojito-15`
+  and four others read *"Research-grade and lab-tested for consistent,
+  reproducible alkaloid content batch to batch"* — a **measured alkaloid content
+  per tablet**, batch by batch, which is explicitly on the false list. It is
+  served in the product page's JSON-LD `description`, so Google has it.
+  🔴 **`blurb` is a DB column edited in /admin; `products.ts` is only the outage
+  fallback**, so this is a SQL `UPDATE` plus the fallback in the same pass — the
+  `products.sub` trap. Not guessed at here: rewriting seven product
+  descriptions is the owner's copy decision. **Add the guard pattern in the same
+  change that fixes them**, never before, or the build goes red and then goes
+  unread.
+
 ## Orders table + shipment details
 - **Tracking lives in the FULFILMENT column, not Actions.** It was a fourth item
   in a fixed 168px actions cell beside two or three buttons, so a shipped order's

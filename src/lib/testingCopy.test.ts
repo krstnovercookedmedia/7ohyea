@@ -106,6 +106,43 @@ describe('testing claims describe the powder, never the tablet', () => {
     expect(offenders(/batches lab-tested/i)).toEqual([]);
   });
 
+  it('🔴 "lab-tested" never sits directly on the word TABLET', () => {
+    // 🔑 The header above explains why a bare "lab-tested" is not banned: the
+    // true claim and the false one share the phrase. This is the one shape
+    // that cannot be read either way — the adjective attached to the noun it
+    // is false about.
+    //
+    // Found live 2026-09-14, in a city page's Product JSON-LD: "Premium
+    // lab-tested 7-hydroxymitragynine tablets with fast shipping to Toronto".
+    // The 2026-09-06 sweep corrected 36 instances in `cities.ts` and missed
+    // this one because it sat inside a schema object rather than in page copy
+    // — which is precisely the argument for a pattern rather than a re-read.
+    // ⚠️ **The budget is 30 characters and it was MEASURED, because a looser
+    // one flags the correct sentence.** The window has to separate the
+    // adjective sitting on the noun from a true sentence that happens to name
+    // both, and those are much further apart than they look:
+    //
+    //   "lab-tested 7OH tablets"                              →  5 chars  ✗ banned
+    //   "lab-tested 7-hydroxymitragynine tablets"             → 22 chars  ✗ banned
+    //   "lab-tested for purity and alkaloid content
+    //      before a tablet is made"                           → 41 chars  ✓ true
+    //   "lab-tested for alkaloid content and purity
+    //      before they go into a tablet"                      → 47 chars  ✓ true
+    //
+    // At 60 the two `/about` and `/` sentences — which are the *correct*
+    // wording, naming the powder and using "tablet" only to say WHEN — both
+    // fail. 30 sits in the gap with margin at either end. **Re-measure before
+    // widening it**; the same lesson as the shipping tier check, in the
+    // opposite direction.
+    //
+    // ⚠️ The character class excludes quotes, commas and braces, so adjacent
+    // object keys are not a phrase: `purity: 'Lab-tested', form: 'Pressed
+    // tablet'` in `products.ts` is a field value labelled "Purity of the input
+    // powder" on screen, not a sentence about a tablet.
+    expect(offenders(/\blab[- ]tested[\w\s-]{0,30}\btablets?\b/i)).toEqual([]);
+    expect(offenders(/\btablets?\b[^.!?]{0,40}\bare lab[- ]tested\b/i)).toEqual([]);
+  });
+
   it('🔴 no microbial-screen result, because the COA does not carry one', () => {
     // Removed from the product page's Lab report tab 2026-09-12, after a
     // customer asked to see "Salmonella / E. coli — Not detected" on the
