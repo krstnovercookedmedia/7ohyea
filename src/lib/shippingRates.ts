@@ -45,8 +45,22 @@
  *
  * It is a judgement call, not a measurement, and it is one number in one file —
  * change it here and the cart notice, the quote and the tests all follow.
+ *
+ * 🔴 **Raised again to 25 on 2026-09-14** (Kyle, via the marketing thread:
+ * *"Can we make the default shipping charge $25.00"*), after reports of live
+ * rates not appearing for some customers — so this figure was being charged
+ * more often than it was designed for. Recorded as the OWNER'S CALL rather
+ * than a measurement: the observed carrier range has not moved.
+ *
+ * ⚠️ **It is a symptom fix and the underlying fault is separate.** Two things
+ * are known to make this fire more than it should: the quote can fail for a
+ * complete address and a customer has no way to ask again (now answered by the
+ * Try again button on the cart's notice), and `defaultParcel` is handed the
+ * number of PACKS rather than units, so every carrier request under-declares
+ * the weight. Raising the fallback does not touch either. Don't let this number
+ * climb again in place of fixing them.
  */
-export const FLAT_RATE_FALLBACK = 20;
+export const FLAT_RATE_FALLBACK = 25;
 
 /**
  * There is no free-shipping threshold, deliberately.

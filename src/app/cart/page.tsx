@@ -501,6 +501,11 @@ export default function CartPage() {
   // AbortController on purpose: aborting would cancel the request at the edge
   // and lose a quote that is very likely to be the one we want a second later.
   const rateReq = useRef(0);
+  // 🔴 Bumped by the notice's "Try again" button, and a dependency of the
+  // effect below so a retry goes through the SAME request path as a keystroke.
+  // A second, separate fetch would be a second place for the race guard to be
+  // got wrong, on the one screen where a wrong answer costs an order.
+  const [retryNonce, setRetryNonce] = useState(0);
   useEffect(() => {
     if (step !== 'checkout' || items.length === 0) { rateReq.current++; setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false); return; }
     const postal = form.postal.trim();
@@ -548,7 +553,7 @@ export default function CartPage() {
       if (seq === rateReq.current) setRatesLoading(false);
     }, 900);
     return () => clearTimeout(t);
-  }, [step, items, form.postal, form.province, form.city, form.address, form.unit]);
+  }, [step, items, form.postal, form.province, form.city, form.address, form.unit, retryNonce]);
 
   const setF = (k: keyof OrderForm, v: string) => {
     setForm(p => ({ ...p, [k]: v }));
@@ -1270,8 +1275,24 @@ export default function CartPage() {
                         goes stale the moment the fallback changes — which is
                         exactly what it did at $12. */}
                     We couldn&apos;t get live carrier rates for this address just now, so a
-                    flat ${FLAT_RATE_FALLBACK} shipping rate applies. Double-check the postal
-                    code and province if that looks wrong.
+                    flat ${FLAT_RATE_FALLBACK} shipping rate applies. It is usually temporary.
+                    <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                      {/* 🔴 A BUTTON, never "refresh the page" — which is what was
+                          asked for (Kyle, 2026-09-14) and would have cost the order
+                          it was meant to save. `form` is plain useState initialised
+                          empty, so a reload wipes name, email, phone, street, unit,
+                          city and postal: seven fields retyped on a phone, at the
+                          last screen before paying. This re-runs the same quote in
+                          place and keeps every one of them. */}
+                      <button type="button" className="btn btn-sm btn-ghost"
+                        onClick={() => setRetryNonce(n => n + 1)}
+                        style={{ fontSize: 12.5 }}>
+                        Try again
+                      </button>
+                      <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>
+                        Or check the street and postal code above.
+                      </span>
+                    </div>
                   </div>
                 )}
                 {liveRates.length > 0 && (

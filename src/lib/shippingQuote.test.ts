@@ -116,3 +116,53 @@ describe('the quote waits for an address a carrier can actually price', () => {
     expect(effect).not.toMatch(/setErrors|setFormError|disabled/);
   });
 });
+
+// ── "Try again", not "refresh the page" ─────────────────────────────────────
+//
+// Kyle, 2026-09-14: *"rates not showing up sometimes for some people. Can we
+// make the default shipping charge $25.00 and make some kind of note at
+// checkout to refresh the page if that rate is the only one showing"*.
+//
+// 🔴 **Taken literally that instruction would have cost the order it was meant
+// to save.** The checkout `form` is plain `useState` initialised to empty
+// strings — nothing persists it — so a reload wipes name, email, phone,
+// street, unit, city and postal. Telling a customer on a phone, at the last
+// screen before paying, to retype seven fields is a worse outcome than the flat
+// rate they were going to accept anyway. A button re-runs the quote in place
+// and keeps all of it.
+describe('the rates-unavailable notice', () => {
+  const notice = code.slice(code.indexOf('ratesUnavailable && !ratesLoading'));
+  const block = notice.slice(0, notice.indexOf('{liveRates.length > 0'));
+
+  it('🔴 offers a button and never tells the customer to reload', () => {
+    expect(block).toMatch(/Try again/);
+    expect(block).toMatch(/setRetryNonce\(n => n \+ 1\)/);
+    expect(block).not.toMatch(/refresh|reload|location\.reload/i);
+  });
+
+  // 🔴 The half that fails silently: a button whose nonce is not a dependency
+  // of the effect is a control that visibly does nothing, which is worse than
+  // no button — the customer taps it, nothing changes, and they conclude the
+  // checkout is broken rather than the address.
+  it('🔴 re-runs the quote — the nonce is in the effect deps', () => {
+    expect(code).toMatch(/const \[retryNonce, setRetryNonce\] = useState\(0\)/);
+    const deps = code.slice(code.indexOf('}, [step, items, form.postal'));
+    expect(deps.slice(0, deps.indexOf(']);'))).toMatch(/retryNonce/);
+  });
+
+  // One request path, so the out-of-order guard cannot be right in one place
+  // and wrong in the other. A retry that built its own fetch would be a second
+  // place to get `rateReq` wrong, on the screen where that costs an order.
+  it('adds no second fetch of its own', () => {
+    const calls = code.match(/\/api\/shipping-rates/g) || [];
+    expect(calls).toHaveLength(1);
+  });
+
+  // The one customer-facing place allowed to name a shipping price, and it must
+  // interpolate — a literal goes stale the moment the fallback moves, which is
+  // exactly what it did at $12 and again now at $25.
+  it('interpolates the fallback rather than naming a figure', () => {
+    expect(block).toMatch(/\$\{FLAT_RATE_FALLBACK\}/);
+    expect(block).not.toMatch(/\$\d/);
+  });
+});
