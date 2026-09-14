@@ -163,3 +163,51 @@ describe('the email itself', () => {
     expect(SCRIPT).toMatch(/BUSINESS_ADDRESS/);
   });
 });
+
+describe('a recovery link that lands on the wrong page', () => {
+  const RR = src('src/components/RecoveryRedirect.tsx');
+  const LAYOUT = src('src/app/layout.tsx');
+  const clean = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+
+  it('🔴 is forwarded to the page that can spend it', () => {
+    // Supabase substitutes its Site URL when a redirect does not match the
+    // allow list, and does not error — so the customer lands on the homepage,
+    // silently signed in, with a valid token and no password form. Observed
+    // live across three dashboard changes on 2026-09-14.
+    const r = clean(RR);
+    expect(r).toMatch(/window\.location\.replace\(`\/account\/reset-password\$\{hash\}`\)/);
+    expect(r).toMatch(/type === 'recovery' \|\| type === 'invite'/);
+  });
+
+  it('🔴 runs on EVERY page, not just one', () => {
+    // The whole point is that we do not control where the link lands.
+    expect(clean(LAYOUT)).toMatch(/<RecoveryRedirect \/>/);
+  });
+
+  it('🔴 cannot loop', () => {
+    // Forwarding from the destination to itself would spin for ever.
+    expect(clean(RR)).toMatch(/pathname === '\/account\/reset-password'\) return/);
+    // `replace`, so Back does not return to a URL that forwards again.
+    expect(clean(RR)).not.toMatch(/location\.href\s*=|router\.push/);
+  });
+
+  it('forwards an expired link too, rather than dropping it on the homepage', () => {
+    // The reset page explains it and offers a fresh one; the homepage looks
+    // like the link did nothing.
+    expect(clean(RR)).toMatch(/error_code/);
+  });
+
+  it('⚠️ reads the HASH, which never reaches the server', () => {
+    // A fragment is client-only by design — that is what keeps the token out of
+    // access logs — so this cannot be middleware or a server redirect.
+    const r = clean(RR);
+    expect(r).toMatch(/window\.location\.hash/);
+    expect(r).toMatch(/useEffect\(/);
+    expect(RR).toMatch(/^'use client';/);
+  });
+
+  it('ignores an ordinary anchor', () => {
+    // Every other #fragment on the site must be left alone.
+    expect(clean(RR)).toMatch(/if \(!isAuthLink && !isAuthError\) return/);
+  });
+});

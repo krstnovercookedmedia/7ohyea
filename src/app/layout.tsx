@@ -3,6 +3,7 @@ import { Hanken_Grotesk, Space_Mono, Cormorant_Garamond } from 'next/font/google
 import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
 import ClientWrapper from '@/components/ClientWrapper';
+import RecoveryRedirect from '@/components/RecoveryRedirect';
 import { SITE } from '@/config/site';
 import { NOTICE_KEY } from '@/lib/siteNotice';
 
@@ -97,6 +98,11 @@ export default function RootLayout({
         />
       </head>
       <body>
+        {/* 🔴 OUTSIDE ClientWrapper and above everything, because a recovery
+            link can land on ANY page — Supabase substitutes its Site URL when
+            it does not match a redirect, and the customer then arrives on the
+            homepage holding a valid token and no password form. */}
+        <RecoveryRedirect />
         <ClientWrapper>
           {children}
         </ClientWrapper>
