@@ -113,16 +113,16 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
 
   shipped: {
     label: 'Order shipped',
-    description: 'Sent when you mark an order fulfilled in the admin.',
+    description: 'Sent when you buy a label or mark an order fulfilled. It fires when the LABEL exists, which is before the carrier has the parcel — the copy must not promise a scan that has not happened.',
     placeholders: [
       { key: 'orderNumber', desc: 'Order number' },
       { key: 'carrierText', desc: '" via Canada Post" (auto, may be blank)' },
       { key: 'trackingBlock', desc: 'Tracking number + track button (auto-generated)' },
     ],
-    subject: 'Your order has shipped: {{orderNumber}}',
+    subject: 'Your order is packed and on its way: {{orderNumber}}',
     body: `
-      <h1 style="margin:0 0 12px;font-size:22px;color:#111">Your order is on its way 📦</h1>
-      <p style="margin:0 0 14px;color:#374151;line-height:1.6">Order <strong>{{orderNumber}}</strong> has shipped{{carrierText}}.</p>
+      <h1 style="margin:0 0 12px;font-size:22px;color:#111">Your order is packed 📦</h1>
+      <p style="margin:0 0 14px;color:#374151;line-height:1.6">Order <strong>{{orderNumber}}</strong> has been processed and is going out{{carrierText}}.</p>
       {{trackingBlock}}`,
   },
 

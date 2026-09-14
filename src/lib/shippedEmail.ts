@@ -47,7 +47,8 @@ export async function sendShippedEmail(o: ShippedOrder | null | undefined): Prom
   const trackingBlock = tn
     ? `<p style="margin:0 0 6px;color:#374151">Tracking number:</p>
        <p style="margin:0 0 18px;font-family:monospace;font-weight:700;color:#111">${tn}</p>
-       <p style="margin:0"><a href="${trackingUrl(carrier, tn)}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">Track your package →</a></p>`
+       <p style="margin:0 0 14px"><a href="${trackingUrl(carrier, tn)}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">Track your package →</a></p>
+       <p style="margin:0;color:#6b7280;font-size:13px;line-height:1.6">Tracking usually goes live once ${carrier || 'the carrier'} scans the parcel, which can take up to a business day. It is normal for the link to show nothing before then.</p>`
     : `<p style="margin:0;color:#374151">Your tracking number will follow shortly.</p>`;
 
   try {

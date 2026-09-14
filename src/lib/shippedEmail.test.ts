@@ -213,3 +213,48 @@ describe('the email header carries the logo LOCKUP', () => {
     }
   });
 });
+
+// ── The email fires when the LABEL exists, not when the parcel moves ────────
+//
+// A real customer replied to one asking *"Was order shipped? Don't see any
+// confirmation from purolator"* (ORD-MTYVW26V, 2026-09-14). Kyle, relaying it:
+// *"don't want people thinking the order has been shipped just because the
+// label has been printed"*.
+//
+// 🔴 **Both send paths run at label time**, and that is not a bug to fix in the
+// trigger: buying the label is the moment the admin is at the screen, and
+// waiting for a carrier scan would mean a second job and a customer told
+// nothing for a day. What has to change is the PROMISE. "Your order has
+// shipped" is a claim about the carrier; the carrier has not seen it yet, so
+// the customer checks the tracking link, finds nothing, and emails.
+describe('the shipped email promises only what has happened', () => {
+  const templates = read('lib', 'emailTemplates.ts');
+  const tpl = templates.slice(templates.indexOf('shipped: {'));
+  const shipped = tpl.slice(0, tpl.indexOf('abandoned_cart:'));
+
+  it('🔴 does not claim the parcel has shipped', () => {
+    expect(shipped).not.toMatch(/has shipped/i);
+    expect(shipped).not.toMatch(/on its way 📦<\/h1>/);
+  });
+
+  it('🔴 says processed and going out, which is what is true at label time', () => {
+    expect(shipped).toMatch(/has been processed and is going out/i);
+    expect(shipped).toMatch(/packed/i);
+  });
+
+  // 🔑 The half that actually answers the customer's question. Kyle asked only
+  // for the headline, but the headline is not what made him write in — he
+  // clicked a tracking link that showed nothing. A `pre_transit` parcel is
+  // normal (`trackingStatus.ts` treats a Shippo 404 as exactly that), and
+  // saying so in the email is the difference between a support reply and none.
+  it('🔴 sets the expectation that tracking lags the label', () => {
+    const src = readFileSync(join(process.cwd(), 'src/lib/shippedEmail.ts'), 'utf8');
+    const block = src.slice(src.indexOf('const trackingBlock'));
+    const body = block.slice(0, block.indexOf('try {'));
+    expect(body).toMatch(/scans the parcel/i);
+    expect(body).toMatch(/normal for the link to show nothing/i);
+    // Named from the order, never a literal — the store ships three carriers.
+    expect(body).toMatch(/\$\{carrier \|\| 'the carrier'\}/);
+    expect(body).not.toMatch(/Purolator|Canada Post|UPS/);
+  });
+});
