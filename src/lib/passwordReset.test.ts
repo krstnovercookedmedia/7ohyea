@@ -241,3 +241,32 @@ describe('how long the link lasts is stated in ONE place', () => {
     expect(route).toMatch(/!String\(body\)\.includes\('\{\{link\}\}'\)/);
   });
 });
+
+describe('a test send of the auth emails is not a broken-looking email', () => {
+  const TROUTE = src('src/app/api/admin/email-templates/route.ts');
+
+  it('🔴 every placeholder in these two templates has a sample', () => {
+    // `fill()` substitutes '' for anything missing from SAMPLE, so a template
+    // placeholder with no sample renders the button with an EMPTY href and a
+    // blank line where the address should be. The person testing then
+    // reasonably concludes the template is faulty — the opposite of what a
+    // preview is for.
+    const sample = TROUTE.slice(TROUTE.indexOf('const SAMPLE'), TROUTE.indexOf('export async function GET'));
+    for (const k of ['password_reset', 'member_invite'] as const) {
+      for (const p of DEFAULT_TEMPLATES[k].placeholders) {
+        expect(sample, `${k} → {{${p.key}}}`).toMatch(new RegExp(`\\b${p.key}:`));
+      }
+    }
+  });
+
+  it('the sample link is the real landing page, with no token', () => {
+    // A plausible-looking fake token would fail in a way that looks like the
+    // real thing failing. No token says "this link is invalid", which is true
+    // of a sample and explains itself.
+    expect(TROUTE).toMatch(/link: absoluteUrl\('\/account\/reset-password'\)/);
+  });
+
+  it('a test is labelled as one, so it cannot be mistaken for a real send', () => {
+    expect(TROUTE).toMatch(/\[TEST\] \$\{outSubject\}/);
+  });
+});

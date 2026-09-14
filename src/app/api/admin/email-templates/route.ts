@@ -4,6 +4,7 @@ import { requirePerm } from '@/lib/admin-auth';
 import { sendEmail } from '@/lib/email';
 import { DEFAULT_TEMPLATES, renderEmail, type TemplateKey } from '@/lib/emailTemplates';
 import { SITE } from '@/config/site';
+import { RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
 import { absoluteUrl } from '@/lib/seo';
 
 const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
@@ -22,6 +23,18 @@ const SAMPLE: Record<string, string> = {
   cartUrl: absoluteUrl('/cart'),
   itemsTable: '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">15 mg 7OH Tablet - Berry Cherry × 2</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> — $6.00</td></tr>',
   trackingBlock: '<p style="margin:0 0 6px;color:#374151">Tracking number:</p><p style="margin:0;font-family:monospace;font-weight:700;color:#111">1Z-DEMO-123</p>',
+  // 🔴 The two AUTH placeholders need samples or a test send renders the button
+  // with an EMPTY href and a blank line where the address should be — an email
+  // that looks broken, which is the opposite of what a preview is for. Without
+  // these, `fill()` substitutes '' and the person testing reasonably concludes
+  // the template is faulty.
+  //
+  // ⚠️ It points at the real landing page with NO token, so a test click says
+  // "this link is invalid" — which is true of a sample and explains itself. A
+  // plausible-looking fake token would be worse: it would fail in a way that
+  // looks like the real thing failing.
+  link: absoluteUrl('/account/reset-password'),
+  expiry: RESET_EXPIRY_TEXT,
 };
 
 export async function GET(req: NextRequest) {
