@@ -8,8 +8,27 @@ import { RED } from '@/config/brand';
 
 export const RESET_SUBJECT = 'Reset your 7OHYEA password';
 
-/** How long Supabase's recovery links last, stated to the customer. */
-export const RESET_EXPIRY_TEXT = '1 hour';
+/**
+ * How long a recovery link lasts, as told to the customer.
+ *
+ * 🔴 **This MIRRORS a Supabase dashboard setting that nothing here can read**
+ * — Authentication → Providers → Email → "Email OTP Expiration". No test can
+ * check the two agree, so the only thing keeping them honest is changing this
+ * line in the same sitting as the dashboard. It was `1 hour` until the owner
+ * raised the setting to 24 on 2026-09-14, and the member-invite email went out
+ * that day still promising an hour.
+ *
+ * ⚠️ **One constant for BOTH emails.** The reset and the Wix member invite send
+ * the same kind of link and had the duration written out separately; they had
+ * already drifted by the time anyone looked. If this is ever wrong again it
+ * should be wrong in one place.
+ *
+ * 🔑 Erring LONG is the harmful direction: a customer told 24 hours who finds a
+ * dead link at hour two concludes the site is broken. Told an hour when they
+ * have a day, they simply hurry. If the dashboard value is ever uncertain,
+ * under-promise here.
+ */
+export const RESET_EXPIRY_TEXT = '24 hours';
 
 /**
  * Where the recovery link lands.

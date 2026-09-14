@@ -17,7 +17,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { resetRedirectTo, resetEmailHtml, RESET_SUBJECT } from './passwordReset';
+import { resetRedirectTo, resetEmailHtml, RESET_SUBJECT, RESET_EXPIRY_TEXT } from './passwordReset';
+import { memberInviteHtml } from './memberInvite';
 import { LIMITS } from './rateLimitPublic';
 
 const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
@@ -146,7 +147,11 @@ describe('the email itself', () => {
   });
 
   it('says it expires, and what to do if it was not you', () => {
-    expect(html).toMatch(/expires in 1 hour/);
+    // Asserted against the CONSTANT, not a literal duration. This test read
+    // `expires in 1 hour` until 2026-09-14, when the owner raised Supabase's
+    // expiry to 24 — at which point the test was pinning a promise the email
+    // should no longer have been making.
+    expect(html).toContain(`expires in ${RESET_EXPIRY_TEXT}`);
     expect(html).toMatch(/didn't ask for this/i);
   });
 
@@ -189,5 +194,40 @@ describe('rate limiting', () => {
     // consume the allowance somebody needs to get back into their account.
     const keys = Object.values(LIMITS).map(l => l.key);
     expect(keys.filter(k => k === LIMITS.passwordReset.key)).toHaveLength(1);
+  });
+});
+
+describe('how long the link lasts is stated in ONE place', () => {
+  const RESET_LIB = src('src/lib/passwordReset.ts');
+  const INVITE_LIB = src('src/lib/memberInvite.ts');
+  const strip = (s: string) =>
+    s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('🔴 both emails read the same constant', () => {
+    // The reset and the Wix member invite send the same kind of link and had
+    // the duration written out separately. They had already drifted by the time
+    // anyone looked: the owner raised Supabase's expiry to 24 hours on
+    // 2026-09-14 and the invite went out that day still promising an hour.
+    expect(strip(RESET_LIB)).toMatch(/\$\{RESET_EXPIRY_TEXT\}/);
+    expect(strip(INVITE_LIB)).toMatch(/\$\{RESET_EXPIRY_TEXT\}/);
+    expect(strip(INVITE_LIB)).toMatch(/import \{ RESET_EXPIRY_TEXT \}/);
+  });
+
+  it('🔴 neither writes a duration out by hand', () => {
+    // This is the whole failure: a figure that mirrors a Supabase dashboard
+    // setting nothing here can read, spelled out in prose that nothing updates.
+    for (const [name, body] of [['reset', RESET_LIB], ['invite', INVITE_LIB]] as const) {
+      // Only the rendered copy — the constant's own definition is the one
+      // legitimate place a duration appears.
+      const html = strip(body).slice(strip(body).indexOf('return `'));
+      expect(html, name).not.toMatch(/\b(an?|\d+)\s+(hour|day|minute)s?\b/i);
+    }
+  });
+
+  it('the two emails therefore agree', () => {
+    const a = resetEmailHtml('https://x/1');
+    const b = memberInviteHtml('https://x/1');
+    expect(a).toContain(RESET_EXPIRY_TEXT);
+    expect(b).toContain(RESET_EXPIRY_TEXT);
   });
 });

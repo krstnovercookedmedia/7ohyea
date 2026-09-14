@@ -5,6 +5,7 @@
 // renders the preview of this.
 
 import { RED } from '@/config/brand';
+import { RESET_EXPIRY_TEXT } from './passwordReset';
 
 export const MEMBER_INVITE_SUBJECT = 'Your 7OHYEA account has moved — set a password';
 
@@ -34,8 +35,11 @@ export const MIGRATE_SEND_GAP_MS = 550;
  * link leaves the recipient with no way forward at all: they cannot even read
  * the address out to type it.
  *
- * ⚠️ **It names the way back when the link has expired.** These last an hour and
- * this email gets opened over days, so most recipients will arrive late.
+ * ⚠️ **It names the way back when the link has expired.** The duration comes
+ * from `RESET_EXPIRY_TEXT`, shared with the ordinary reset email — it mirrors a
+ * Supabase dashboard setting nothing here can read, and the two had already
+ * drifted once. This email gets opened over days, so some recipients arrive
+ * late whatever the setting says.
  * "Forgot password" genuinely works for them the moment the account exists —
  * which, by the time they are reading this, it does.
  */
@@ -56,7 +60,7 @@ export function memberInviteHtml(link: string): string {
     </p>
     <p style="margin:0 0 22px;font-size:12px;color:#374151;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace">${link}</p>
     <p style="margin:0;font-size:13px;color:#6b7280;line-height:1.6">
-      <strong style="color:#374151">This link expires after an hour.</strong>
+      <strong style="color:#374151">This link expires after ${RESET_EXPIRY_TEXT}.</strong>
       If it has, use <a href="https://7ohyea.ca/account/forgot-password" style="color:${RED}">Forgot password</a>
       on the site and we will send a fresh one — your account is there waiting either way.
     </p>
