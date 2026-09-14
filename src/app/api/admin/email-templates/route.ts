@@ -57,6 +57,18 @@ export async function PUT(req: NextRequest) {
   if (!key || !(KEYS as string[]).includes(key) || !subject || !body) {
     return NextResponse.json({ error: 'Missing key, subject, or body' }, { status: 400 });
   }
+
+  // 🔴 The two AUTH templates are the only ones whose body carries something
+  // load-bearing. `{{link}}` is the set-password link: edit it out and password
+  // reset silently stops working for every customer, and the member migration
+  // mails 344 people a dead end — with nothing anywhere reporting either, since
+  // the send itself still succeeds. Every other template can lose a placeholder
+  // and only look worse.
+  if ((key === 'password_reset' || key === 'member_invite') && !String(body).includes('{{link}}')) {
+    return NextResponse.json({
+      error: 'This email must contain {{link}} — without it the customer has no way to set a password.',
+    }, { status: 400 });
+  }
   const sb = createServiceClient();
   const { error } = await sb.from('email_templates').upsert(
     { key, subject, body, updated_at: new Date().toISOString() },

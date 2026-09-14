@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
-import { sendEmail, emailWrapper } from '@/lib/email';
+import { sendEmail } from '@/lib/email';
 import { reportError } from '@/lib/report';
-import { memberInviteHtml, MEMBER_INVITE_SUBJECT, MIGRATE_SEND_GAP_MS } from '@/lib/memberInvite';
-import { resetRedirectTo } from '@/lib/passwordReset';
+import { MIGRATE_SEND_GAP_MS } from '@/lib/memberInvite';
+import { renderEmail } from '@/lib/emailTemplates';
+import { resetRedirectTo, RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
 
 // 🔴 Both calls per address are slow (an Auth write, then a link mint, then a
 // Resend POST) and they are deliberately SEQUENTIAL, so the chunk has to fit
@@ -96,7 +97,10 @@ export async function POST(req: NextRequest) {
     }
 
     // 3 · Send it. ⚠️ `sendEmail` returns false rather than throwing.
-    const sent = await sendEmail(email, MEMBER_INVITE_SUBJECT, emailWrapper(memberInviteHtml(link)));
+    // Admin-editable, like every other customer email: /admin → Emails →
+    // "Old site member — account moved".
+    const mail = await renderEmail('member_invite', { link, expiry: RESET_EXPIRY_TEXT });
+    const sent = await sendEmail(email, mail.subject, mail.html);
     if (!sent) {
       results.push({ email, outcome: 'failed', why: 'email refused' });
       void reportError('members.migrate.send', 'Resend refused a member invite');

@@ -1,4 +1,5 @@
 import { createServiceClient } from './supabase';
+import { RED } from '@/config/brand';
 import { emailWrapper } from './email';
 
 // ── Editable customer emails ────────────────────────────────────────────────
@@ -13,7 +14,9 @@ export type TemplateKey =
   | 'order_confirmation'
   | 'payment_received'
   | 'shipped'
-  | 'abandoned_cart';
+  | 'abandoned_cart'
+  | 'password_reset'
+  | 'member_invite';
 
 export interface TemplateMeta {
   label: string;
@@ -151,6 +154,44 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       <p style="margin:20px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
         If you've already ordered, please ignore this email. Products are for laboratory and research use only.
       </p>`,
+  },
+  // 🔴 THE TWO BELOW ARE AUTH EMAILS, and they carry a risk the others do not:
+  // if `{{link}}` is edited out of one, password reset silently stops working
+  // for every customer and nothing anywhere reports it. `/api/admin/email-templates`
+  // refuses to save either without it, for that reason.
+
+  password_reset: {
+    label: 'Password reset',
+    description: 'Sent when a customer uses "Forgot password". Must contain {{link}}.',
+    placeholders: [
+      { key: 'link', desc: 'The set-password link (required — include it at least twice)' },
+      { key: 'expiry', desc: 'How long the link lasts, e.g. 24 hours (auto)' },
+    ],
+    subject: 'Reset your 7OHYEA password',
+    body: `
+      <p style="margin:0 0 16px;font-size:15px;color:#111">Hi,</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#374151;line-height:1.6">Someone asked to reset the password on your 7OHYEA account. Tap the button below to choose a new one.</p>
+      <p style="margin:0 0 22px"><a href="{{link}}" style="display:inline-block;background:${RED};color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:8px;font-size:15px">Choose a new password</a></p>
+      <p style="margin:0 0 8px;font-size:13px;color:#6b7280">If the button does not work, copy this address into your browser:</p>
+      <p style="margin:0 0 24px;font-size:12px;color:#374151;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace">{{link}}</p>
+      <p style="margin:0;font-size:13px;color:#6b7280;line-height:1.6">This link expires in {{expiry}} and can be used once. <strong style="color:#374151">If you didn't ask for this, you can ignore this email</strong> — your password stays as it is.</p>`,
+  },
+
+  member_invite: {
+    label: 'Old site member — account moved',
+    description: 'Sent by Customers → Migrate old site members. Must contain {{link}}.',
+    placeholders: [
+      { key: 'link', desc: 'The set-password link (required — include it at least twice)' },
+      { key: 'expiry', desc: 'How long the link lasts, e.g. 24 hours (auto)' },
+    ],
+    subject: 'Your 7OHYEA account has moved — set a password',
+    body: `
+      <p style="margin:0 0 16px;font-size:15px;color:#111">Hi,</p>
+      <p style="margin:0 0 18px;font-size:15px;color:#374151;line-height:1.6">We have rebuilt the 7OHYEA store, and your account has moved across with it. The one thing that could not come with it is your password — those are stored scrambled and cannot be transferred — so you will need to set a new one before you can sign in.</p>
+      <p style="margin:0 0 22px"><a href="{{link}}" style="display:inline-block;background:${RED};color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:8px;font-size:15px">Set your password</a></p>
+      <p style="margin:0 0 8px;font-size:13px;color:#6b7280">If the button does not work, copy this address into your browser:</p>
+      <p style="margin:0 0 22px;font-size:12px;color:#374151;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace">{{link}}</p>
+      <p style="margin:0;font-size:13px;color:#6b7280;line-height:1.6"><strong style="color:#374151">This link expires after {{expiry}}.</strong> If it has, use <a href="https://7ohyea.ca/account/forgot-password" style="color:${RED}">Forgot password</a> on the site and we will send a fresh one — your account is there waiting either way.</p>`,
   },
 };
 

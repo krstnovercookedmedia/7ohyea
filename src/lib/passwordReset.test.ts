@@ -17,8 +17,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { resetRedirectTo, resetEmailHtml, RESET_SUBJECT, RESET_EXPIRY_TEXT } from './passwordReset';
-import { memberInviteHtml } from './memberInvite';
+import { resetRedirectTo, RESET_EXPIRY_TEXT } from './passwordReset';
+import { DEFAULT_TEMPLATES } from './emailTemplates';
 import { LIMITS } from './rateLimitPublic';
 
 const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
@@ -133,7 +133,17 @@ describe('the page no longer asks Supabase to send it', () => {
 });
 
 describe('the email itself', () => {
-  const html = resetEmailHtml('https://x.supabase.co/auth/v1/verify?token=abc&type=recovery');
+  // 🔴 The LIVE copy, which is the admin-editable template — not a second copy
+  // in a lib file. This suite pinned one of those for a few hours after the
+  // template existed, which is the worst kind of green: the assertions passed
+  // against text nothing sent.
+  //
+  // ⚠️ It checks the DEFAULT. An admin can edit this in /admin → Emails, and
+  // the only thing that survives their editing is the `{{link}}` guard on the
+  // save route, which is tested separately.
+  const tpl = DEFAULT_TEMPLATES.password_reset;
+  const html = tpl.body.replace(/\{\{link\}\}/g, 'https://x.supabase.co/auth/v1/verify?token=abc&type=recovery')
+                       .replace(/\{\{expiry\}\}/g, RESET_EXPIRY_TEXT);
 
   it('🔑 renders the link TWICE — button and plain text', () => {
     // Some clients strip the href off a styled anchor, and a reset email whose
@@ -162,7 +172,7 @@ describe('the email itself', () => {
   });
 
   it('names the brand in the subject, so it is findable in a full inbox', () => {
-    expect(RESET_SUBJECT).toMatch(/7OHYEA/);
+    expect(tpl.subject).toMatch(/7OHYEA/);
   });
 });
 
@@ -198,36 +208,36 @@ describe('rate limiting', () => {
 });
 
 describe('how long the link lasts is stated in ONE place', () => {
-  const RESET_LIB = src('src/lib/passwordReset.ts');
-  const INVITE_LIB = src('src/lib/memberInvite.ts');
-  const strip = (s: string) =>
-    s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('🔴 both emails read the same constant', () => {
     // The reset and the Wix member invite send the same kind of link and had
     // the duration written out separately. They had already drifted by the time
     // anyone looked: the owner raised Supabase's expiry to 24 hours on
     // 2026-09-14 and the invite went out that day still promising an hour.
-    expect(strip(RESET_LIB)).toMatch(/\$\{RESET_EXPIRY_TEXT\}/);
-    expect(strip(INVITE_LIB)).toMatch(/\$\{RESET_EXPIRY_TEXT\}/);
-    expect(strip(INVITE_LIB)).toMatch(/import \{ RESET_EXPIRY_TEXT \}/);
+    // Both templates take it as a placeholder the sender fills from the one
+    // constant, rather than spelling a duration out in their own prose.
+    expect(DEFAULT_TEMPLATES.password_reset.body).toContain('{{expiry}}');
+    expect(DEFAULT_TEMPLATES.member_invite.body).toContain('{{expiry}}');
+    for (const r of [src('src/app/api/account/forgot-password/route.ts'),
+                     src('src/app/api/admin/migrate-members/route.ts')]) {
+      expect(r).toMatch(/expiry: RESET_EXPIRY_TEXT/);
+    }
   });
 
   it('🔴 neither writes a duration out by hand', () => {
     // This is the whole failure: a figure that mirrors a Supabase dashboard
     // setting nothing here can read, spelled out in prose that nothing updates.
-    for (const [name, body] of [['reset', RESET_LIB], ['invite', INVITE_LIB]] as const) {
-      // Only the rendered copy — the constant's own definition is the one
-      // legitimate place a duration appears.
-      const html = strip(body).slice(strip(body).indexOf('return `'));
-      expect(html, name).not.toMatch(/\b(an?|\d+)\s+(hour|day|minute)s?\b/i);
+    for (const k of ['password_reset', 'member_invite'] as const) {
+      expect(DEFAULT_TEMPLATES[k].body, k).not.toMatch(/\b(an?|\d+)\s+(hour|day|minute)s?\b/i);
     }
   });
 
-  it('the two emails therefore agree', () => {
-    const a = resetEmailHtml('https://x/1');
-    const b = memberInviteHtml('https://x/1');
-    expect(a).toContain(RESET_EXPIRY_TEXT);
-    expect(b).toContain(RESET_EXPIRY_TEXT);
+  it('🔴 neither can be saved without the link', () => {
+    // The one thing an admin editing these in /admin must not be able to remove:
+    // without {{link}} the customer has no way to set a password, the send still
+    // succeeds, and nothing reports it.
+    const route = src('src/app/api/admin/email-templates/route.ts');
+    expect(route).toMatch(/key === 'password_reset' \|\| key === 'member_invite'/);
+    expect(route).toMatch(/!String\(body\)\.includes\('\{\{link\}\}'\)/);
   });
 });

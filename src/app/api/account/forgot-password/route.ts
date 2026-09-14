@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { sendEmail, emailWrapper } from '@/lib/email';
+import { sendEmail } from '@/lib/email';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { reportError } from '@/lib/report';
-import { resetEmailHtml, resetRedirectTo, RESET_SUBJECT } from '@/lib/passwordReset';
+import { resetRedirectTo, RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
+import { renderEmail } from '@/lib/emailTemplates';
 
 /**
  * Customer password reset — sent by US, through Resend.
@@ -87,7 +88,11 @@ export async function POST(req: NextRequest) {
   // keeps getting wrong (/api/contact, /api/subscribe, the campaign sender).
   // A swallowed false here is the whole original bug in a new place: the
   // customer is told to check their inbox and nothing was ever sent.
-  const sent = await sendEmail(email, RESET_SUBJECT, emailWrapper(resetEmailHtml(link)));
+  // Through the admin-editable template, like every other customer email —
+  // `/admin` → Emails → Password reset. `renderEmail` falls back to the default
+  // in `emailTemplates.ts` if nothing is saved or the table cannot be read.
+  const mail = await renderEmail('password_reset', { link, expiry: RESET_EXPIRY_TEXT });
+  const sent = await sendEmail(email, mail.subject, mail.html);
   if (!sent) {
     // Deliberately without the address. It records that RESET MAIL is failing,
     // which is a fact about the store's configuration, and putting a customer's

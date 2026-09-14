@@ -12,8 +12,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { memberInviteHtml, MEMBER_INVITE_SUBJECT, MIGRATE_CHUNK, MIGRATE_SEND_GAP_MS } from './memberInvite';
-import { RED } from '../config/brand';
+import { MIGRATE_CHUNK, MIGRATE_SEND_GAP_MS } from './memberInvite';
+import { DEFAULT_TEMPLATES } from './emailTemplates';
 
 const src = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 const SCRIPT = src('scripts/send-wix-invites.mjs');
@@ -217,7 +217,6 @@ describe('a recovery link that lands on the wrong page', () => {
 describe('the admin panel that actually runs the migration', () => {
   const ROUTE = src('src/app/api/admin/migrate-members/route.ts');
   const ADMIN = src('src/app/admin/page.tsx');
-  const LIB = src('src/lib/memberInvite.ts');
   const PANEL = ADMIN.slice(ADMIN.indexOf('function MigrateMembersPanel'), ADMIN.indexOf('function CustomersSection'));
 
   it('🔴 checks email is configured BEFORE creating any account', () => {
@@ -278,14 +277,16 @@ describe('the admin panel that actually runs the migration', () => {
   });
 
   it('the email says MOVED, not reset, and links twice', () => {
-    const html = memberInviteHtml('https://x.supabase.co/auth/v1/verify?token=t');
+    // 🔴 The LIVE copy — the admin-editable template, not a second copy in a
+    // lib file. `memberInvite.ts` briefly held one; the assertions here passed
+    // against text nothing sent for as long as it did.
+    const tpl = DEFAULT_TEMPLATES.member_invite;
+    const html = tpl.body.replace(/\{\{link\}\}/g, 'https://x.supabase.co/auth/v1/verify?token=t');
     expect((html.match(/https:\/\/x\.supabase\.co/g) || []).length).toBe(2);
-    expect(MEMBER_INVITE_SUBJECT).toMatch(/moved/i);
+    expect(tpl.subject).toMatch(/moved/i);
     expect(html).toMatch(/forgot-password/);
-    // The red comes from the brand token. No need to re-scan for stray hexes
-    // here — brand.test.ts already sweeps every .ts for those, and repeating it
-    // with a looser check just flags the greys this email is full of.
-    expect(noComments(LIB)).toMatch(/import \{ RED \} from '@\/config\/brand'/);
-    expect(html).toContain(RED);
+    // An unexpected "reset your password" from a store somebody has not seen
+    // since it was rebuilt reads as phishing, and would also be false.
+    expect(tpl.subject).not.toMatch(/reset your password/i);
   });
 });
