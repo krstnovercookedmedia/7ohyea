@@ -140,7 +140,24 @@ function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
     paid:        { bg: 'var(--sage-tint)',  color: 'var(--forest-deep)' },
     failed:      { bg: '#fce8e8',           color: '#c0392b' },
     refunded:    { bg: 'var(--paper-2)',    color: 'var(--ink-3)' },
-    unfulfilled: { bg: 'var(--paper-2)',    color: 'var(--ink-3)' },
+    // 🔴 Bright yellow with black text, asked for 2026-09-15: *"can we have the
+    // 'unfulfilled' order icon be in a bright color like yellow with black text
+    // so it stands out more"*. It was `--paper-2` on `--ink-3` — grey on
+    // near-grey, the same treatment as `refunded`, which is a settled state
+    // nobody has to act on. This is the opposite: it is the WORK QUEUE, the one
+    // badge in the table that means somebody still has to do something, and it
+    // was the quietest thing on the row.
+    //
+    // ⚠️ Not `--warn`, which is the muted amber `pending` already uses — most
+    // orders are pending AND unfulfilled at once, and two identical badges side
+    // by side would say nothing. A saturated fill reads as a different kind of
+    // thing at a glance.
+    //
+    // Black on #ffd60a measures ~13:1, so it clears AA comfortably at this
+    // size; the old grey-on-grey pairing did not. It is also outside
+    // `brand.test.ts`'s red window (r is not > g + 45), so it cannot be
+    // mistaken for the brand red drifting.
+    unfulfilled: { bg: '#ffd60a',           color: '#111' },
     fulfilled:   { bg: 'var(--sage-tint)',  color: 'var(--forest-deep)' },
     cancelled:   { bg: '#fce8e8',           color: '#c0392b' },
   };

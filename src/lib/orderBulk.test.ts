@@ -103,3 +103,56 @@ describe('the write path', () => {
     expect(ORDERS).toMatch(/failed\.length \? |if \(failed\.length\)/);
   });
 });
+
+// ── The status badges ───────────────────────────────────────────────────────
+//
+// 🔴 "unfulfilled" is the WORK QUEUE — the one badge in the table that means
+// somebody still has to do something. It was `--paper-2` on `--ink-3`: grey on
+// near-grey, the same treatment as `refunded`, which is a settled state nobody
+// has to act on. Asked for 2026-09-15: *"can we have the 'unfulfilled' order
+// icon be in a bright color like yellow with black text so it stands out
+// more"*.
+//
+// Pinned because the failure is silent in the worst way: a badge that stops
+// standing out looks completely fine on screen, and what goes wrong is that an
+// order does not get packed.
+describe('the unfulfilled badge is loud', () => {
+  const badge = sectionBody('Badge');
+  const line = badge.split('\n').find(l => /^\s*unfulfilled:/.test(l)) || '';
+
+  it('🔴 is a bright fill with black text, not grey on grey', () => {
+    expect(line).toMatch(/bg:\s*'#ffd60a'/);
+    expect(line).toMatch(/color:\s*'#111'/);
+    // The pairing it replaced. Either half coming back is the regression.
+    expect(line).not.toMatch(/--paper-2/);
+    expect(line).not.toMatch(/--ink-3/);
+  });
+
+  it('⚠️ does not reuse the muted amber that `pending` already wears', () => {
+    // Most orders are pending AND unfulfilled at once, so two identical badges
+    // side by side would say nothing at all.
+    expect(line).not.toMatch(/--warn/);
+  });
+
+  it('🔑 stays visibly different from the settled states', () => {
+    // `refunded` is the state it used to be confusable with — settled, nothing
+    // to do. If someone "tidies" the map by giving them one style again, this
+    // fails.
+    const refunded = badge.split('\n').find(l => /^\s*refunded:/.test(l)) || '';
+    expect(refunded).toMatch(/--paper-2/);
+    expect(refunded).not.toMatch(/#ffd60a/);
+  });
+
+  it('black on that yellow clears the AA contrast floor', () => {
+    // Measured rather than asserted by eye, because the whole request is about
+    // legibility: #111 on #ffd60a is ~13:1. The old grey-on-grey pairing was
+    // roughly 3:1, which is under the floor for 11px text.
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (lum('#ffd60a') + 0.05) / (lum('#111111') + 0.05);
+    expect(ratio).toBeGreaterThan(4.5);
+  });
+});
