@@ -36,6 +36,7 @@ import {
 } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { cleanSoldOutPacks } from '@/lib/packStock';
+import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -2276,6 +2277,11 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // toggleAllShown.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState('');
+  // Deleting has its own flag rather than borrowing bulkBusy, whose label reads
+  // "Updating N / M" — a permanent delete announcing itself as an update is the
+  // one place in this panel where the wrong word could stop somebody cancelling
+  // it in time.
+  const [deleting, setDeleting] = useState(false);
   const [exportFrom, setExportFrom] = useState('');
   const [exportTo, setExportTo] = useState('');
 
@@ -2411,6 +2417,71 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       alert(`Order cancelled, but the shipping label refund failed:\n\n${r.message || 'unknown error'}\n\nRefund it by hand in the Shippo dashboard — the postage is already paid.`);
     } else if (r?.state === 'queued') {
       alert('Order cancelled. The label refund is queued with Shippo — it can take a few days to appear.');
+    }
+  };
+
+  /**
+   * Delete cancelled orders for good.
+   *
+   * 🔴 The only action in this panel with no undo whatsoever — Cancel can be
+   * re-paid, "Mark paid" has "Not paid", and this has nothing. So the confirm
+   * lists what does and does not move, and is written to be *read*: every line
+   * is a consequence that actually applies to these rows, because a dialog
+   * padded with warnings that cannot happen is one people learn to dismiss.
+   *
+   * ⚠️ The filter is `canDeleteOrder`, the SAME rule the route re-applies to the
+   * stored row. One copy, so the button and the server cannot disagree about
+   * what is deletable — and the server is the one that decides, since a request
+   * naming an order id is trivial to shape by hand.
+   */
+  const deleteOrders = async (list: Order[]) => {
+    if (deleting) return;
+    const ok = list.filter(canDeleteOrder);
+    if (!ok.length) return;
+    const n = ok.length;
+    const paid = ok.filter(o => o.payment_status === 'paid').length;
+    const lines = [
+      n === 1
+        ? `Permanently delete order ${ok[0].order_number}?`
+        : `Permanently delete ${n} cancelled orders?`,
+      '',
+      'This CANNOT be undone. The order, the customer’s address and what they bought are gone for good.',
+      '',
+      '· Stock is not affected — cancelling already put it back on the shelf.',
+      '· Loyalty balances are not affected.',
+      '· Any discount code used on them is freed, so that customer can use it again.',
+    ];
+    // Named because it is the one consequence that shows up somewhere else
+    // entirely, days later, as a number that no longer matches: Reports counts
+    // every order marked paid, cancelled or not.
+    if (paid) {
+      lines.push('', `⚠ ${paid} of ${n === 1 ? 'these' : 'them'} ${paid === 1 ? 'is' : 'are'} marked PAID, so Reports will show that much less revenue afterwards.`);
+    }
+    if (!confirm(lines.join('\n'))) return;
+
+    setDeleting(true);
+    const res = await aFetch('/api/orders', { method: 'DELETE', body: JSON.stringify({ ids: ok.map(o => o.id) }) });
+    // ⚠️ aFetch does NOT throw on a 4xx. Reading the body and reloading without
+    // checking is how a delete that the server refused outright reports itself
+    // as done — the shape this panel keeps getting wrong.
+    const out = await res.json().catch(() => ({})) as { deleted?: number; error?: string; refused?: { id: string; message: string }[] };
+    setDeleting(false);
+    // Only the rows that really went leave the selection, and they are named by
+    // the SERVER rather than assumed from the count — a refusal is not
+    // necessarily the last row in the batch, and dropping the wrong ids would
+    // silently deselect an order that is still sitting there.
+    if (out.deleted) {
+      const kept = new Set((out.refused || []).map(r => r.id));
+      setSelected(prev => {
+        const next = new Set(prev);
+        for (const o of ok) if (!kept.has(o.id)) next.delete(o.id);
+        return next;
+      });
+    }
+    await load();
+    if (!res.ok) { alert(out.error || 'Delete failed.'); return; }
+    if (out.refused?.length) {
+      alert(`${out.deleted} deleted. ${out.refused.length} kept:\n\n· ${out.refused.map(r => r.message).join('\n· ')}`);
     }
   };
 
@@ -2601,6 +2672,10 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const shownIds = sorted.map(o => o.id);
   const selectedShown = shownIds.filter(id => selected.has(id));
   const allShownSelected = sorted.length > 0 && selectedShown.length === sorted.length;
+  // Which of those may actually be deleted. Derived from `sorted` for the same
+  // reason every other bulk action reads `selectedShown`: a row off screen is
+  // never acted on — and here that matters more, because there is no undo.
+  const deletableSelected = sorted.filter(o => selected.has(o.id) && canDeleteOrder(o));
 
   const toggleOne = (id: string) => setSelected(prev => {
     const next = new Set(prev);
@@ -2866,9 +2941,24 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           <span style={{ flex: 1 }} />
           {bulkBusy ? (
             <span style={{ fontSize: 13, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }}>Updating {bulkBusy}…</span>
+          ) : deleting ? (
+            <span style={{ fontSize: 13, color: '#c0392b', fontFamily: 'var(--mono)' }}>Deleting…</span>
           ) : (
             <>
               <button className="btn btn-sm btn-ghost" style={{ fontSize: 12.5 }} onClick={() => setSelected(new Set())}>Clear</button>
+              {/* Counts only the rows this would actually delete, and is absent
+                  when that is none — a "Delete (12)" that deletes 3 of them is
+                  the same lie as a select-all that reaches past the filter. */}
+              {deletableSelected.length > 0 && (
+                <button
+                  className="btn btn-sm btn-ghost"
+                  style={{ fontSize: 12.5, color: '#c0392b', borderColor: '#fce8e8' }}
+                  onClick={() => deleteOrders(deletableSelected)}
+                  title="Delete the selected cancelled orders that have no shipping number"
+                >
+                  Delete ({deletableSelected.length})
+                </button>
+              )}
               <button className="btn btn-sm btn-ghost" style={{ fontSize: 12.5 }} onClick={() => bulkPay(false)}>Mark not paid</button>
               <button className="btn btn-sm btn-primary" style={{ fontSize: 12.5 }} onClick={() => bulkPay(true)}>Mark paid</button>
             </>
@@ -3054,6 +3144,37 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '6px 10px', color: 'var(--warn)' }} onClick={() => cancelOrder(o)} disabled={updating === o.id} title="Cancel this order, release its stock and refund any shipping label">
                         {updating === o.id ? '…' : 'Cancel'}
                       </button>
+                    )}
+                    {/* 🔴 Only on a cancelled row with no shipping number —
+                        `canDeleteOrder` is the same rule the route re-applies
+                        server-side. A cancelled row's Actions cell is otherwise
+                        EMPTY (Cancel, Ship and Not paid are all hidden on one),
+                        so this crowds nothing: the mobile-row trap is that cell
+                        needing ~415px inside a ~320px card, and a cancelled row
+                        spends none of it. */}
+                    {canDeleteOrder(o) && (
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        style={{ fontSize: 11, padding: '6px 10px', color: '#c0392b', borderColor: '#fce8e8' }}
+                        onClick={() => deleteOrders([o])}
+                        disabled={deleting}
+                        title="Delete this cancelled order for good. It cannot be undone."
+                      >
+                        {deleting ? '…' : 'Delete'}
+                      </button>
+                    )}
+                    {/* Why the button is absent on the cancelled orders that DO
+                        have one. Without this the cell is simply empty and the
+                        rule reads as the button being broken on some rows — the
+                        complaint that started this ("the clear button doesn't
+                        work"). */}
+                    {o.fulfillment_status === 'cancelled' && !canDeleteOrder(o) && (
+                      <span style={{ fontSize: 11, color: 'var(--ink-3)' }} title={`Shipping number ${shippingRef(o)} — postage was paid, so this order is kept as the record of it.`}>
+                        {/* Short enough for the 168px Actions cell on one line;
+                            the tooltip carries the number. Two wrapped lines of
+                            grey there read as a fault in the row. */}
+                        Kept (has a shipping #)
+                      </span>
                     )}
                   </div>
                 </div>

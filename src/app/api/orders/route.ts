@@ -14,6 +14,7 @@ import { SITE } from '@/config/site';
 import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
 import { reportError } from '@/lib/report';
 import { statusEffects } from '@/lib/orderStatus';
+import { partitionDeletable, MAX_DELETE, type DeletableOrder } from '@/lib/orderDelete';
 import { orderLines, type OrderLineItem } from '@/lib/orderLine';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import { isCanadianPostal, formatPostal } from '@/lib/postal';
@@ -511,6 +512,135 @@ export async function PATCH(req: NextRequest) {
     // labelRefund rides along so the admin can be told the postage is being
     // reclaimed — or that it isn't, which needs a human in the Shippo dashboard.
     return NextResponse.json({ order: data, labelRefund });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+/**
+ * Delete cancelled orders outright.
+ *
+ * Asked for 2026-09-15: *"a way to delete cancelled orders in the backend, only
+ * allow deletion of orders that has no shipping#"*. The rules live in
+ * `orderDelete.ts` and are re-applied HERE against the stored row — the panel
+ * only offers the button on rows that pass, but a button is a hint and this is
+ * the one admin action with no undo at all.
+ *
+ * 🔴 **Deleting the row is the easy half. The rows that POINT AT IT are the
+ * reason this is a route and not a `delete from orders`.**
+ *
+ * `coupon_redemptions` records a redemption by `order_number` as plain text with
+ * **no foreign key**, and `increment_discount_uses` bumps
+ * `discount_codes.uses_count` with nothing anywhere that decrements it. So a
+ * bare delete leaves, for an order that no longer exists: a redemption still
+ * consuming that customer's one-per-account allowance, and a use still counted
+ * against `max_uses` for everybody. Both are invisible — the customer simply
+ * finds a code refused, and nothing reports it. This was cleaned up by hand the
+ * last two times the table was cleared; doing it in code is the whole point.
+ *
+ * 🔴 **The ORDER row goes first, then the redemptions.** Backwards, a failure
+ * between the two frees a coupon on an order that still exists, and a
+ * one-per-account code becomes usable twice — that costs money. This way round
+ * the worst case is an orphaned redemption, which is exactly the state we are
+ * already in today and is fixable by hand. It is reported so it can be found.
+ *
+ * ⚠️ **`loyalty_points` is deliberately left alone.** `order_id` is
+ * `on delete set null`, so the ledger keeps every row and no balance moves. That
+ * is the point: a cancelled order's earn was already negated by a `reverse` row,
+ * so the pair nets to zero and deleting them would change nothing — while
+ * deleting them when a reversal had FAILED (it is best-effort) silently moves a
+ * customer's balance. Deleting an order must not be a way to adjust points.
+ *
+ * ⚠️ **Nothing here touches stock.** A cancelled order has already released it.
+ * `orderDelete.ts` refusing anything not cancelled is what makes that safe:
+ * deleting a pending order would strand its reservation with nothing left that
+ * could ever hand the units back.
+ */
+export async function DELETE(req: NextRequest) {
+  if (!requirePerm(req, 'orders')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const body = await req.json().catch(() => ({}));
+    // One shape for one row and for a batch, so the single-row button and the
+    // bulk bar cannot drift into two code paths with different rules.
+    const raw: unknown[] = Array.isArray(body?.ids) ? body.ids : [body?.id];
+    const ids: string[] = Array.from(new Set(
+      raw.map(v => String(v ?? '').trim()).filter(Boolean),
+    ));
+    if (!ids.length) return NextResponse.json({ error: 'No orders given' }, { status: 400 });
+    if (ids.length > MAX_DELETE) {
+      return NextResponse.json({ error: `Too many orders in one request (max ${MAX_DELETE}).` }, { status: 400 });
+    }
+
+    const supabase = createServiceClient();
+    // `select('*')` on purpose: `label_txn` and `label_url` arrive with
+    // hand-applied migrations, and naming a column Postgres does not have
+    // errors the WHOLE select — which here would refuse every delete on a
+    // database that is one migration behind, with a message about a column.
+    const { data: rows, error: readErr } = await supabase.from('orders').select('*').in('id', ids);
+    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
+
+    const found = new Map<string, DeletableOrder>();
+    for (const r of (rows || []) as DeletableOrder[]) if (r?.id) found.set(String(r.id), r);
+
+    // The rule, applied by the same pure function the tests exercise directly —
+    // an inline loop here could be disabled by a one-word edit with nothing but
+    // a text-matching assertion to notice.
+    const { deletable, refused } = partitionDeletable(ids, found);
+
+    if (!deletable.length) {
+      // 400 rather than 200: nothing happened, and a bulk action that reports
+      // success over rows it never touched is the shape this panel keeps
+      // getting wrong (`aFetch` does not throw on a 4xx, so the caller checks).
+      return NextResponse.json({ error: refused[0]?.message || 'Nothing to delete.', deleted: 0, refused }, { status: 400 });
+    }
+
+    const okIds = deletable.map(o => String(o.id));
+    const { error: delErr } = await supabase.from('orders').delete().in('id', okIds);
+    if (delErr) return NextResponse.json({ error: delErr.message, deleted: 0, refused }, { status: 500 });
+
+    // ── Now the rows that pointed at them, per the note above.
+    const numbers = deletable.map(o => String(o.order_number || '').trim()).filter(Boolean);
+    let couponsFreed = 0;
+    if (numbers.length) {
+      try {
+        // `.select()` so the count is what the database actually removed rather
+        // than what we hoped it would — the same reason the subscriber import
+        // reads its "already on the list" figure back instead of assuming it.
+        const { data: reds, error: redErr } = await supabase
+          .from('coupon_redemptions').delete().in('order_number', numbers).select('code');
+        if (redErr) throw new Error(redErr.message);
+        const removed = (reds || []) as { code?: string | null }[];
+        couponsFreed = removed.length;
+
+        // Give the use back on each code. There is no decrement RPC — only
+        // `increment_discount_uses` — so this is a read and a write, which is
+        // fine for an admin action on a handful of rows. Floored at zero: a
+        // count that has already been corrected by hand must not go negative
+        // and start handing out extra uses.
+        const perCode = new Map<string, number>();
+        for (const r of removed) {
+          const code = String(r.code || '').trim().toUpperCase();
+          if (code) perCode.set(code, (perCode.get(code) || 0) + 1);
+        }
+        for (const [code, n] of perCode) {
+          const { data: dc } = await supabase
+            .from('discount_codes').select('code,uses_count').eq('code', code).maybeSingle();
+          if (!dc) continue;
+          const next = Math.max(0, (Number((dc as { uses_count?: number }).uses_count) || 0) - n);
+          await supabase.from('discount_codes').update({ uses_count: next }).eq('code', code);
+        }
+      } catch (e) {
+        // The orders are gone and that cannot be undone, so this never fails the
+        // request — but an orphaned redemption silently refuses a customer's
+        // coupon later, so it has to be findable.
+        await reportError('orders.delete.coupon_cleanup', e, {
+          detail: { orders: numbers, hint: 'Delete the coupon_redemptions rows for these order numbers by hand and decrement discount_codes.uses_count.' },
+        });
+      }
+    }
+
+    return NextResponse.json({ deleted: okIds.length, refused, couponsFreed });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });
