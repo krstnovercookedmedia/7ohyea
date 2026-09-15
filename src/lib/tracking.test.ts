@@ -11,13 +11,29 @@ import { trackingUrl } from './tracking';
 // and neither looks wrong on its own.
 
 describe('trackingUrl', () => {
+  // 🔴 Asserts the PATH, not the hostname, and that is the whole point of this
+  // test now. The old version checked `toContain('purolator.com')` — which the
+  // dead `eshiponline.purolator.com/ShipOnline/Public/Track.aspx?piecePIN=`
+  // satisfies perfectly, so it passed for months while every Purolator customer
+  // who pressed "Track your package" landed on a login form for Purolator's
+  // legacy E-Ship Online portal. A hostname is not a destination; the path and
+  // the query parameter are the parts that rot.
   it('links to the carrier for each carrier it knows', () => {
     const t = '1028972140765275';   // a real Canada Post number from a live label
-    expect(trackingUrl('Canada Post', t)).toContain('canadapost-postescanada.ca');
-    expect(trackingUrl('UPS', t)).toContain('ups.com');
-    expect(trackingUrl('FedEx', t)).toContain('fedex.com');
-    expect(trackingUrl('Purolator', t)).toContain('purolator.com');
-    expect(trackingUrl('DHL', t)).toContain('dhl.com');
+    expect(trackingUrl('Canada Post', t)).toContain('canadapost-postescanada.ca/cpotools/apps/track/personal/findByTrackNumber?trackingNumber=');
+    expect(trackingUrl('UPS', t)).toContain('ups.com/track?tracknum=');
+    expect(trackingUrl('FedEx', t)).toContain('fedex.com/apps/fedextrack/?tracknumbers=');
+    expect(trackingUrl('DHL', t)).toContain('dhl.com/ca-en/home/tracking.html?tracking-id=');
+  });
+
+  it('🔴 sends Purolator to the PUBLIC tracker, not the E-Ship Online portal', () => {
+    // Reported live 2026-09-15. Two things have to hold and both are easy to
+    // lose: the public host (`www.`, never `eshiponline.`), and the parameter
+    // name, which is `pins` — PLURAL. `?pin=` silently loads the empty tracker,
+    // which reads as "the carrier has no record of this parcel".
+    const u = trackingUrl('Purolator', '520726276105'); // a real PIN from a live label
+    expect(u).toBe('https://www.purolator.com/en/shipping/tracker?pins=520726276105');
+    expect(u).not.toContain('eshiponline');
   });
 
   it('matches the carrier name case-insensitively', () => {
@@ -26,6 +42,22 @@ describe('trackingUrl', () => {
     // is a worse link for no reason.
     expect(trackingUrl('canada post', '123')).toContain('canadapost');
     expect(trackingUrl('CANADA POST', '123')).toContain('canadapost');
+  });
+
+  it('ignores spacing and separators, like the other carrier matchers do', () => {
+    // `carrierAllowed()` and `shippoCarrierSlug()` have always normalised these.
+    // Without it an order could read its delivery status from the carrier and
+    // still hand the customer a Google search.
+    expect(trackingUrl('canada_post', '123')).toContain('canadapost-postescanada.ca');
+    expect(trackingUrl('Canada-Post', '123')).toContain('canadapost-postescanada.ca');
+    expect(trackingUrl('CanadaPost', '123')).toContain('canadapost-postescanada.ca');
+  });
+
+  it('resolves a carrier name with a suffix on it', () => {
+    // Freightcom and Shippo each label the carrier themselves, so a value one
+    // word longer than the bare name must not fall through to a search.
+    expect(trackingUrl('Purolator Courier', '999')).toContain('purolator.com/en/shipping/tracker');
+    expect(trackingUrl('UPS Canada', '999')).toContain('ups.com/track');
   });
 
   it('carries the tracking number through, encoded', () => {
