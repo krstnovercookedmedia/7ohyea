@@ -112,17 +112,28 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
   },
 
   shipped: {
-    label: 'Order shipped',
+    label: 'Order processed',
     description: 'Sent when you buy a label or mark an order fulfilled. It fires when the LABEL exists, which is before the carrier has the parcel — the copy must not promise a scan that has not happened.',
     placeholders: [
       { key: 'orderNumber', desc: 'Order number' },
       { key: 'carrierText', desc: '" via Canada Post" (auto, may be blank)' },
       { key: 'trackingBlock', desc: 'Tracking number + track button (auto-generated)' },
     ],
-    subject: 'Your order is packed and on its way: {{orderNumber}}',
+    // 🔴 Kyle's own words, asked for twice (2026-09-14 and again, marked URGENT,
+    // 2026-09-15): *"needs to say something like 'your order has been processed
+    // and will ship soon'"*. The first pass wrote "packed and on its way", which
+    // is closer than "has shipped" and still says the parcel is MOVING — which
+    // is the exact claim he is objecting to, because this email fires when the
+    // label is printed and the carrier has not collected anything yet. A
+    // customer who reads "on its way", clicks tracking and sees nothing writes
+    // in; that is the support reply this copy exists to prevent.
+    //
+    // ⚠️ Do not put "shipped", "on its way" or "dispatched" back. The state
+    // being described is: label bought, parcel not yet handed over.
+    subject: 'Your order has been processed: {{orderNumber}}',
     body: `
-      <h1 style="margin:0 0 12px;font-size:22px;color:#111">Your order is packed 📦</h1>
-      <p style="margin:0 0 14px;color:#374151;line-height:1.6">Order <strong>{{orderNumber}}</strong> has been processed and is going out{{carrierText}}.</p>
+      <h1 style="margin:0 0 12px;font-size:22px;color:#111">Your order has been processed 📦</h1>
+      <p style="margin:0 0 14px;color:#374151;line-height:1.6">Order <strong>{{orderNumber}}</strong> has been processed and will ship soon{{carrierText}}.</p>
       {{trackingBlock}}`,
   },
 

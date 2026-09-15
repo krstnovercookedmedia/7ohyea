@@ -228,18 +228,50 @@ describe('the email header carries the logo LOCKUP', () => {
 // shipped" is a claim about the carrier; the carrier has not seen it yet, so
 // the customer checks the tracking link, finds nothing, and emails.
 describe('the shipped email promises only what has happened', () => {
-  const templates = read('lib', 'emailTemplates.ts');
+  // 🔑 Comments stripped FIRST. The template now carries a note explaining that
+  // "has shipped" and "on its way" are the wordings being banned — and an
+  // absence check reads that note as the bug. This repo has tripped over its
+  // own prose five times (`cron.test.ts`, `dbFallback.test.ts`,
+  // `shippingCopy.test.ts`, `siteNotice.test.ts`, and here); assume it applies
+  // to any new absence assertion.
+  const templates = strip(read('lib', 'emailTemplates.ts'));
   const tpl = templates.slice(templates.indexOf('shipped: {'));
   const shipped = tpl.slice(0, tpl.indexOf('abandoned_cart:'));
 
-  it('🔴 does not claim the parcel has shipped', () => {
+  // ⚠️ Rewritten 2026-09-15 in the same change that made it false, per the
+  // standing rule. The first pass at this said "packed and on its way", and
+  // Kyle asked again — marked URGENT — for *"your order has been processed and
+  // will ship soon"*. He was right and the first wording was half a fix: "on
+  // its way" still says the parcel is MOVING, which is the exact claim he
+  // objected to. The property being pinned has not moved, only the sentence
+  // that satisfies it.
+  it('🔴 does not claim the parcel has shipped or is moving', () => {
     expect(shipped).not.toMatch(/has shipped/i);
-    expect(shipped).not.toMatch(/on its way 📦<\/h1>/);
+    expect(shipped).not.toMatch(/on its way/i);
+    expect(shipped).not.toMatch(/\bdispatched\b/i);
   });
 
-  it('🔴 says processed and going out, which is what is true at label time', () => {
-    expect(shipped).toMatch(/has been processed and is going out/i);
-    expect(shipped).toMatch(/packed/i);
+  it('🔴 says processed and will ship soon, which is what is true at label time', () => {
+    expect(shipped).toMatch(/has been processed and will ship soon/i);
+    expect(shipped).toMatch(/subject: 'Your order has been processed/);
+  });
+
+  // 🔴 A saved row in `email_templates` BEATS the code (renderEmail reads it and
+  // falls back to the default only when there is none), so a template that was
+  // ever opened and saved in /admin → Emails would keep sending the old wording
+  // no matter what this file says — the change would deploy and nothing would
+  // happen, with nothing anywhere reporting it. The migration clears it.
+  it('🔴 ships a migration that clears any saved override of this template', () => {
+    const sql = readFileSync(
+      join(process.cwd(), 'supabase/migrations/2026_09_shipped_email_template_reset.sql'), 'utf8');
+    expect(sql).toMatch(/from public\.email_templates/);
+    expect(sql).toMatch(/key = 'shipped'/);
+    // Scoped to this one key: the other six templates may have been customised
+    // on purpose and are none of this migration's business.
+    expect(sql).not.toMatch(/delete from public\.email_templates\s*;/i);
+    // Guarded, so replaying onto a fresh project where the table does not exist
+    // yet does not abort the run.
+    expect(sql).toMatch(/to_regclass\('public\.email_templates'\)/);
   });
 
   // 🔑 The half that actually answers the customer's question. Kyle asked only
