@@ -703,6 +703,100 @@ describe('defaultParcel', () => {
   });
 });
 
+// ── defaultParcel DIMENSIONS ────────────────────────────────────────────────
+//
+// 🔴 The declared size is a PRICE, not a description. Couriers bill the GREATER
+// of actual and volumetric weight, so an oversized box is charged as a heavy
+// one however light the contents are — and this store shipped 20 × 15 × 8 cm
+// (7.87 × 5.91 × 3.15 in, 146.5 in³) when the real mailer is 6 × 9 × 2 in.
+//
+//   146.5 in³ / 139 = 1.05 lb volumetric  → billed at 2 lb  → $37.61
+//   108.0 in³ / 139 = 0.78 lb             → billed at 1 lb  → $33.92
+//
+// 🔑 The parcel was never *weighed* at 2 lb, it was *measured* at 2 lb — which
+// is why the weight arithmetic never explained it, and why nothing in the rate
+// code, the carrier accounts or error_log had anything to say. Reported by the
+// owner 2026-09-15 with both figures off his own ClickShip account.
+describe('defaultParcel dimensions', () => {
+  const IN = 2.54;
+
+  it('🔴 is the 6 × 9 × 2 inch mailer the store actually ships in', async () => {
+    const { defaultParcel } = await import('./shipping');
+    const p = defaultParcel(1);
+    expect(p.distanceUnit).toBe('cm');
+    expect(p.length).toBeCloseTo(9 * IN, 2);
+    expect(p.width).toBeCloseTo(6 * IN, 2);
+    expect(p.height).toBeCloseTo(2 * IN, 2);
+  });
+
+  it('🔴 measures under one pound volumetric, which is the billed tier', async () => {
+    // The property that actually costs money, asserted as the outcome rather
+    // than as three numbers — a future mailer change is fine as long as it
+    // still lands in the 1 lb band, and is a regression the moment it does not.
+    const { defaultParcel } = await import('./shipping');
+    const p = defaultParcel(1);
+    const cubicInches = (p.length / IN) * (p.width / IN) * (p.height / IN);
+    expect(cubicInches / 139).toBeLessThan(1);
+    // The box we shipped before was 1.05 lb. Pin the gap, so a change that
+    // creeps back over the line fails here rather than on an invoice.
+    expect(cubicInches).toBeLessThan(139);
+  });
+
+  it('🔴 is NOT overridable by an env var', async () => {
+    // `SHIP_FROM_COUNTRY` reading "Canada" instead of "CA" cost a day of
+    // refused bookings precisely because it lived in Vercel where no screen
+    // showed it. The mailer is a fact about what is on the shelf, and the ask
+    // was "make sure it's set to that size for all couriers" — a guarantee a
+    // variable somebody may already have set cannot give.
+    vi.resetModules();
+    process.env.SHIP_PARCEL_L = '99';
+    process.env.SHIP_PARCEL_W = '99';
+    process.env.SHIP_PARCEL_H = '99';
+    try {
+      const { defaultParcel } = await import('./shipping');
+      const p = defaultParcel(1);
+      expect(p.length).toBeCloseTo(9 * IN, 2);
+      expect(p.width).toBeCloseTo(6 * IN, 2);
+      expect(p.height).toBeCloseTo(2 * IN, 2);
+    } finally {
+      delete process.env.SHIP_PARCEL_L;
+      delete process.env.SHIP_PARCEL_W;
+      delete process.env.SHIP_PARCEL_H;
+      vi.resetModules();
+    }
+  });
+
+  it('emits no float artefact in a dimension either', async () => {
+    // ⚠️ Honest note: 9, 6 and 2 inches are all EXACT in binary (22.86 / 15.24
+    // / 5.08), so this passes with or without the rounding in `defaultParcel` —
+    // mutation-checked, and the mutant survives. It is kept because the
+    // rounding is insurance for the next mailer (16.5 in is
+    // 41.910000000000004), `shippoShipmentBody()` does String() on each
+    // dimension, and both carriers reject one like that — zero rates and a
+    // silent fall back to the flat rate, the trap the weight already paid for.
+    // This assertion is what fails if a future size is set without it.
+    const { defaultParcel } = await import('./shipping');
+    const p = defaultParcel(1);
+    for (const [name, v] of [['length', p.length], ['width', p.width], ['height', p.height]] as const) {
+      const s = String(v);
+      const decimals = s.includes('.') ? s.split('.')[1].length : 0;
+      expect(decimals, `${name}=${s}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('🔴 sends the SAME box to both carriers', async () => {
+    // "Make sure it's set to that size for all couriers." Shippo takes
+    // length/width/height + distance_unit; Freightcom takes a `cuboid` with its
+    // own unit key. One builder feeds both, and a test that only checked one
+    // would miss exactly the half that is wrong.
+    const src = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/length: String\(s\.parcel\.length\)/);
+    expect(src).toMatch(/cuboid: \{ unit: s\.parcel\.distanceUnit, l: s\.parcel\.length, w: s\.parcel\.width, h: s\.parcel\.height \}/);
+    // Neither may invent its own numbers.
+    expect(src).not.toMatch(/cuboid: \{ unit: '[a-z]+', l: \d/);
+  });
+});
+
 // ── partial carrier failure ─────────────────────────────────────────────────
 // "Canada Post stopped appearing but UPS still works" had no recorded reason,
 // because the messages block only ran when the whole response was empty.

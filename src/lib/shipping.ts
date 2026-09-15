@@ -112,6 +112,51 @@ export function shipFrom(): ShipAddress {
   };
 }
 
+/**
+ * The mailer this store actually ships in: **6 × 9 × 2 inches**.
+ *
+ * 🔴 **Declared size is a PRICE, not a description, and this one was costing
+ * real money on every Purolator order.** Owner, 2026-09-15: *"Should be a
+ * 6"x9"x2" package and everything should be under 1lb… customer paid $37.67 and
+ * my click ship account comes up at $33.92. $37.61 is the rate for a 2lb
+ * package"*, then *"if I make the package 6x10x3 it gives me that rate so it's
+ * probably set wrong"*. He was right, and the mechanism is dimensional weight:
+ * couriers bill the GREATER of actual and volumetric weight, so an oversized box
+ * is charged as a heavy one however light the contents are.
+ *
+ *   what we sent   20 × 15 × 8 cm  = 7.87 × 5.91 × 3.15 in = 146.5 in³
+ *                  → 146.5 / 139 = 1.05 lb volumetric → billed at 2 lb
+ *   his 6×10×3 test                                   = 180.0 in³
+ *                  → 1.29 lb → billed at 2 lb  ← reproduced the $37.61 exactly
+ *   6 × 9 × 2                                         = 108.0 in³
+ *                  → 0.78 lb → billed at 1 lb  → $33.92
+ *
+ * 🔑 **The parcel was never weighed at 2 lb — it was MEASURED at 2 lb.** That is
+ * why it looked like a weight bug and why nothing in the weight arithmetic
+ * explained it: a 0.55 lb parcel and a 1.05 lb box quote identically, because
+ * the box is the bigger of the two.
+ *
+ * ⚠️ **Not overridable by an env var any more, on purpose.** These were
+ * `SHIP_PARCEL_L/W/H`, and this is the second time in this file that a value
+ * which decides a carrier's answer sat in Vercel where no screen shows it
+ * (`SHIP_FROM_COUNTRY` reading `Canada` cost a day of refused bookings). The
+ * mailer is a fact about what is on the shelf, not a per-deployment setting, and
+ * the request was *"Make sure it's set to that size for all couriers"* — a
+ * guarantee, which a variable somebody may already have set cannot give. Same
+ * reasoning as `shipServices.ts`: a decision belongs in code. If the mailer ever
+ * changes, change it here and buy one label to confirm the new rate.
+ *
+ * ⚠️ **Sent in CENTIMETRES even though the spec is in inches.** `distanceUnit`
+ * allows `'in'` and nothing has ever sent it to Freightcom — and this
+ * integration has produced five separate rejections over field values it had
+ * never been given before, each costing a deploy. The carrier's volumetric
+ * maths is unit-agnostic, so the exact metric equivalent quotes identically at
+ * zero risk. Decimals are safe: `weight` in the same `measurements` object is
+ * already a decimal and ClickShip quotes 23 rates live with it.
+ */
+const PARCEL_IN = { length: 9, width: 6, height: 2 } as const;
+const IN_TO_CM = 2.54;
+
 // A sensible default box for tablet/powder orders; scales weight by item count.
 //
 // The estimate matters in one direction only: under-declaring weight gets you a
@@ -119,16 +164,24 @@ export function shipFrom(): ShipAddress {
 // old cap of 2 kg silently flattened every large order (100 tablets estimated to
 // 5.2 kg, quoted as 2 kg), so the ceiling is now the carrier's practical limit
 // rather than a number small enough to be wrong on a real order.
-// Override any of these per-store; set SHIP_PARCEL_MAX_KG if you use a courier
-// with a lower cap.
+// Set SHIP_PARCEL_MAX_KG if you use a courier with a lower cap. The DIMENSIONS
+// are deliberately not env-overridable — see PARCEL_IN above.
 export function defaultParcel(itemCount = 1): Parcel {
   const perItem = Number(process.env.SHIP_PARCEL_PER_ITEM_KG || 0.05);
   const base    = Number(process.env.SHIP_PARCEL_BASE_KG || 0.2);
   const maxKg   = Number(process.env.SHIP_PARCEL_MAX_KG || 30);
+  // ⚠️ Rounded to 2dp as INSURANCE, not because 9/6/2 need it — all three are
+  // exact in binary (22.86 / 15.24 / 5.08), so removing this changes nothing
+  // today and no test can catch its removal. It is here for the next mailer:
+  // 16.5 in is 41.910000000000004, `shippoShipmentBody()` does String() on each
+  // dimension, and both carriers reject one like that — producing zero rates
+  // and a silent fall back to the flat rate. Exactly the trap the weight below
+  // already paid for, one field along.
+  const cm = (inches: number) => Math.round(inches * IN_TO_CM * 100) / 100;
   return {
-    length: Number(process.env.SHIP_PARCEL_L || 20),
-    width: Number(process.env.SHIP_PARCEL_W || 15),
-    height: Number(process.env.SHIP_PARCEL_H || 8),
+    length: cm(PARCEL_IN.length),
+    width: cm(PARCEL_IN.width),
+    height: cm(PARCEL_IN.height),
     distanceUnit: 'cm',
     // Rounded to whole grams. Unrounded this is binary floating point: with the
     // default 0.2 base and 0.05 per item, two items give 0.30000000000000004 and
