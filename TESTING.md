@@ -96,22 +96,11 @@ Billed weight   1 lb — box measures 0.78 lb, contents weigh 0.55 lb (1 pack)
 | 7.1 | `7ohyea.ca/blog` | Articles listed, each with its own photo |
 | 7.2 | Open one | Real text and headings, no raw `<p>` tags on screen |
 
-## 8. Kyle only
+## 8. Inform Kyle
+
+These need him — each costs money or touches a real customer:
 
 - Buy a real label and check it **prints correctly on the 4×6 printer**
 - The **"your order has been processed"** email, and whether its **Purolator
   tracking link opens a real tracking page** (not a login screen)
 - Re-quote a real order in ClickShip against what checkout charged
-
----
-
-## Reporting
-
-Send: **the number** (e.g. 5.2), **a screenshot**, **the order number** if any,
-and **expected vs actual**.
-
-⚠️ Crop out any password or API key before screenshotting. Keys pasted into chat
-have had to be replaced twice here.
-
-⚠️ Re-check against **"fresh, not frozen"** above before reporting. Most faults
-raised so far were correct fixes checked against an old email or an old order.
