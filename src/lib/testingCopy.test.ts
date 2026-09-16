@@ -63,6 +63,14 @@ const FILES = walk(join(process.cwd(), 'src'))
   // general, not this store's process claims, and they are stored in the
   // database anyway — these routes only hold the six shipped fallbacks.
   .filter(f => !f.includes('/api/blog/'))
+  // ⚠️ `blogIngest.ts` DEFINES the banned claims, as regexes, so the sweep reads
+  // its own patterns as offences — the guard tripping on the guard. Skipped for
+  // the same reason `brand.test.ts` skips `src/config/brand.ts`: that is where
+  // the forbidden values live, and a mutation planted there proves nothing.
+  // Safe because the file holds no customer-facing prose — it turns an incoming
+  // webhook into a row, and the claims it carries are patterns to match, not
+  // sentences anyone reads. Its own coverage is in `blogIngest.test.ts`.
+  .filter(f => !/\/blogIngest\.(ts|test\.ts)$/.test(f))
   .map(f => ({ f: f.replace(process.cwd() + '/', ''), src: strip(readFileSync(f, 'utf8')) }));
 
 const offenders = (re: RegExp) =>
