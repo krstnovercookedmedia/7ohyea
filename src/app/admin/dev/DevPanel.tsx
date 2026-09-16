@@ -349,6 +349,8 @@ export function ShippingSection() {
       setD({
         ...raw,
         missingFrom: raw.missingFrom ?? [],
+        parcel: { size: '—', volumetricLb: 0, weightKg: 0, weightLb: 0, billedLb: 0,
+          weightEnv: { base: '', perItem: '', max: '' }, warning: null, ...raw.parcel },
         carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null, ...raw.carrierAccounts },
         allowlist: { raw: '', entries: [], ...raw.allowlist },
         test: {
@@ -429,6 +431,20 @@ export function ShippingSection() {
             />
             <ShipRow label="Ships from" value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`} bad={d.missingFrom.length > 0} />
             <ShipRow label="Origin phone" value={d.from.phone || 'not set — some carriers require one to buy a label'} bad={!d.from.phone} />
+            {/* 🔴 The BOX. An oversized parcel bills as a heavy one — 20 × 15 × 8 cm
+                measured 1.05 lb volumetric and Purolator charged the 2 lb tier on
+                half-pound parcels, with nothing on any screen saying what size we
+                sent. Same shape as the origin above: a check that reports only
+                which fields are EMPTY cannot find a wrong value. */}
+            <ShipRow label="Parcel" value={d.parcel.size} />
+            <ShipRow
+              label="Billed weight"
+              value={`${d.parcel.billedLb} lb  —  box measures ${d.parcel.volumetricLb} lb, contents weigh ${d.parcel.weightLb} lb (1 pack)`}
+              bad={d.parcel.billedLb > 1}
+            />
+            {d.parcel.warning && (
+              <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>{d.parcel.warning}</p>
+            )}
             {d.missingFrom.length > 0 && (
               <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>
                 Missing: {d.missingFrom.join(', ')}. Set SHIP_FROM_STREET / _CITY / _POSTAL in the hosting environment, then redeploy.
@@ -557,6 +573,8 @@ function ClickshipCheck() {
         base: '', baseIsTest: false, attempted: false, rateCount: 0, error: null,
         ...raw,
         missingFrom: raw.missingFrom ?? [],
+        parcel: { size: '—', volumetricLb: 0, weightKg: 0, weightLb: 0, billedLb: 0,
+          weightEnv: { base: '', perItem: '', max: '' }, warning: null, ...raw.parcel },
         carriers: raw.carriers ?? [],
         offered: raw.offered ?? [],
         blocked: raw.blocked ?? [],
@@ -644,6 +662,20 @@ function ClickshipCheck() {
               value={d.base + (d.baseIsTest ? '  ← SANDBOX, not production' : '')}
               bad={d.baseIsTest}
             />
+            {/* 🔴 The BOX. An oversized parcel bills as a heavy one — 20 × 15 × 8 cm
+                measured 1.05 lb volumetric and Purolator charged the 2 lb tier on
+                half-pound parcels, with nothing on any screen saying what size we
+                sent. Same shape as the origin above: a check that reports only
+                which fields are EMPTY cannot find a wrong value. */}
+            <ShipRow label="Parcel" value={d.parcel.size} />
+            <ShipRow
+              label="Billed weight"
+              value={`${d.parcel.billedLb} lb  —  box measures ${d.parcel.volumetricLb} lb, contents weigh ${d.parcel.weightLb} lb (1 pack)`}
+              bad={d.parcel.billedLb > 1}
+            />
+            {d.parcel.warning && (
+              <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>{d.parcel.warning}</p>
+            )}
             {d.missingFrom.length > 0 && (
               <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0' }}>
                 Missing: {d.missingFrom.map(f => `SHIP_FROM_${f.toUpperCase()}`).join(', ')}. Set them in the hosting environment, then redeploy.

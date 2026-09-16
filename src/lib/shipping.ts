@@ -196,6 +196,119 @@ export function defaultParcel(itemCount = 1): Parcel {
   };
 }
 
+/**
+ * What the carrier is actually told about the box — as a report, for a screen.
+ *
+ * 🔴 **This exists because the check could not answer "what size are we
+ * sending?", and the answer was costing money on every order.** The parcel went
+ * out at 20 × 15 × 8 cm, which measures 1.05 lb volumetric, so Purolator billed
+ * the 2 lb tier on parcels weighing half a pound — and nothing on any screen
+ * said what the box was. The owner had to reverse it out by re-quoting sizes by
+ * hand in his own ClickShip account until one matched.
+ *
+ * 🔑 Same shape as the `SHIP_FROM_COUNTRY` incident, which cost a day: the
+ * report listed which origin fields were EMPTY and never what the non-empty
+ * ones contained, so `Canada` instead of `CA` was invisible. A diagnostic that
+ * only reports absences cannot find a wrong value. Both checks print this now.
+ *
+ * ⚠️ The **weight** halves are still env-overridable (`SHIP_PARCEL_BASE_KG`,
+ * `_PER_ITEM_KG`, `_MAX_KG`) where the dimensions are not, so their raw values
+ * are printed too: a weight set once in Vercel and forgotten is the remaining
+ * way this can be wrong without anything showing it.
+ */
+export interface ParcelReport {
+  /** "9 × 6 × 2 in  (22.86 × 15.24 × 5.08 cm)" — what the carrier receives. */
+  size: string;
+  /** Volumetric ("dimensional") weight in lb — what the box alone bills at. */
+  volumetricLb: number;
+  /** Declared weight for the sample order, both ways round. */
+  weightKg: number;
+  weightLb: number;
+  /** The tier a carrier charges: the greater of the two, rounded up. */
+  billedLb: number;
+  /** Raw env values for the weight, blank when unset. */
+  weightEnv: { base: string; perItem: string; max: string };
+  /** Rates work and the setup still costs money — separate from an error. */
+  warning: string | null;
+}
+
+// Couriers in Canada quote volumetric weight as cubic inches over 139 for
+// imperial billing. It is the carrier's divisor, not ours — used here only to
+// report the tier the box lands in, never to price anything.
+const DIM_DIVISOR_IN3_PER_LB = 139;
+const KG_PER_LB = 0.45359237;
+
+/**
+ * The tier a carrier charges: the greater of volumetric and actual, rounded up.
+ *
+ * 🔑 Exported and pure so the RULE can be tested apart from the constants.
+ * Inlined, `Math.max` here is unobservable while the box is correctly sized —
+ * both weights sit under a pound, so dropping the volumetric side changes
+ * nothing and a mutation survives every test. It is precisely the half that
+ * mattered when the box was wrong, so it is pinned on synthetic values instead.
+ */
+export function billedTierLb(volumetricLb: number, actualLb: number): number {
+  return Math.max(1, Math.ceil(Math.max(volumetricLb, actualLb)));
+}
+
+/**
+ * Everything wrong with the declared parcel, in plain words.
+ *
+ * 🔑 Pure, and separate from `describeParcel`, for the reason `billedTierLb` is:
+ * with the box correctly sized these branches are UNREACHABLE through the real
+ * constants, so deleting the most important one — the oversized-box warning,
+ * the very line that would have caught the Purolator overcharge — fails no test
+ * at all. Synthetic inputs are the only way to pin a guard whose whole purpose
+ * is a state the code is not currently in.
+ */
+export function parcelWarnings(
+  volumetricLb: number,
+  weightLb: number,
+  weightEnv: { base: string; perItem: string; max: string },
+): string | null {
+  const warnings: string[] = [];
+  // The fault this whole report exists for, stated as the number that decides
+  // the bill rather than as three dimensions somebody has to multiply.
+  if (volumetricLb > 1) {
+    warnings.push(`The BOX alone measures ${volumetricLb} lb volumetric, so the carrier bills at least the ${Math.ceil(volumetricLb)} lb tier however light the parcel is.`);
+  }
+  if (weightLb > 1 && weightLb > volumetricLb) {
+    warnings.push(`The declared WEIGHT for this order is ${weightLb} lb, over the 1 lb tier.`);
+  }
+  const set = Object.entries(weightEnv).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`);
+  if (set.length) {
+    warnings.push(`Weight is overridden in the environment (${set.join(', ')}) — the code defaults are 0.2 kg base + 0.05 kg per pack.`);
+  }
+  return warnings.length ? warnings.join(' ') : null;
+}
+
+export function describeParcel(itemCount = 1): ParcelReport {
+  const p = defaultParcel(itemCount);
+  const inches = (cm: number) => Math.round((cm / 2.54) * 100) / 100;
+  const [l, w, h] = [inches(p.length), inches(p.width), inches(p.height)];
+  const volumetricLb = Math.round((l * w * h / DIM_DIVISOR_IN3_PER_LB) * 100) / 100;
+  const weightLb = Math.round((p.weight / KG_PER_LB) * 100) / 100;
+  const billedLb = billedTierLb(volumetricLb, weightLb);
+
+  const weightEnv = {
+    base: String(process.env.SHIP_PARCEL_BASE_KG || ''),
+    perItem: String(process.env.SHIP_PARCEL_PER_ITEM_KG || ''),
+    max: String(process.env.SHIP_PARCEL_MAX_KG || ''),
+  };
+
+  const warning = parcelWarnings(volumetricLb, weightLb, weightEnv);
+
+  return {
+    size: `${l} × ${w} × ${h} in  (${p.length} × ${p.width} × ${p.height} ${p.distanceUnit})`,
+    volumetricLb,
+    weightKg: p.weight,
+    weightLb,
+    billedLb,
+    weightEnv,
+    warning,
+  };
+}
+
 // Everything on the storefront is priced and charged in CAD, so a rate quoted in
 // any other currency must not be used as-is — Shippo returns rates in the
 // currency of the carrier account, and a USD account would hand back a smaller
@@ -787,6 +900,10 @@ export interface ClickshipDiagnosis {
     name: string; street1: string; city: string; province: string;
     postal: string; country: string; phone: string; email: string;
   };
+  /** The box being declared — the same report the Shippo check prints, because
+   *  "make sure it's set to that size for all couriers" is answerable only if
+   *  both screens can be read. */
+  parcel: ParcelReport;
   /**
    * Whether the configured payment method id actually exists on the account.
    *
@@ -871,6 +988,7 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
       name: a.name, street1: a.street1, city: a.city, province: a.province,
       postal: a.postal, country: a.country, phone: a.phone || '', email: a.email || '',
     },
+    parcel: describeParcel(1),
     paymentMethod: { checked: false, id: pmId, found: false, count: 0, error: null },
     attempted: false,
     httpStatus: null,
@@ -2221,6 +2339,9 @@ export interface ShippingDiagnosis {
     raw: string;
     entries: string[];
   };
+  /** The box being declared. See describeParcel — an oversized one bills as a
+   *  heavy one, and until 2026-09-16 no screen said what size we sent. */
+  parcel: ParcelReport;
   test: {
     attempted: boolean;
     httpStatus: number | null;
@@ -2267,6 +2388,7 @@ export async function diagnoseShipping(): Promise<ShippingDiagnosis> {
     },
     carrierAccounts: { checked: false, total: 0, active: 0, list: [], error: null },
     allowlist: carrierAllowlistFor('shippo'),
+    parcel: describeParcel(1),
     test: {
       attempted: false, httpStatus: null, rateCount: 0, carriers: [],
       offered: [], blocked: [], currencies: [], messages: [], error: null, warning: null,

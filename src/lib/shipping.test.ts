@@ -2788,3 +2788,97 @@ describe('SHIP_FROM_COUNTRY is normalised to an ISO-2 code', () => {
     expect(d.warning).toMatch(/customs_invoice/);
   });
 });
+
+// ── describeParcel: what the check tells a human ────────────────────────────
+//
+// 🔴 Built 2026-09-16, after the owner reported Purolator still being too high
+// and asked whether the dimensions had been changed at all. The code was right
+// and deployed — and there was NO WAY TO SEE THAT from any screen, so the only
+// way to answer was to re-quote sizes by hand in his own ClickShip account.
+// Same shape as the SHIP_FROM_COUNTRY incident, which cost a day: the report
+// listed which origin fields were EMPTY and never what the non-empty ones
+// contained. A diagnostic that reports only absences cannot find a wrong value.
+describe('describeParcel', () => {
+  it('prints the size in inches AND the units actually sent', async () => {
+    const { describeParcel } = await import('./shipping');
+    const p = describeParcel(1);
+    expect(p.size).toContain('9 × 6 × 2 in');
+    expect(p.size).toContain('cm');
+  });
+
+  it('🔴 reports the tier the carrier BILLS, not just the weight declared', async () => {
+    // The number the whole fault turned on: a 0.55 lb parcel in a 1.05 lb box
+    // is charged at 2 lb, and reading the weight alone says nothing about it.
+    const { describeParcel } = await import('./shipping');
+    const p = describeParcel(1);
+    expect(p.weightLb).toBeLessThan(1);
+    expect(p.volumetricLb).toBeLessThan(1);
+    expect(p.billedLb).toBe(1);
+  });
+
+  it('🔴 warns when the BOX alone pushes past a tier', async () => {
+    // 🔑 Driven with synthetic numbers, because with the box correctly sized
+    // this branch is UNREACHABLE through the real constants — deleting it fails
+    // nothing otherwise, and it is the very line that would have caught the
+    // Purolator overcharge. The same reason billedTierLb is exported.
+    const { parcelWarnings, describeParcel } = await import('./shipping');
+    const noEnv = { base: '', perItem: '', max: '' };
+    const bad = parcelWarnings(1.05, 0.55, noEnv) || '';
+    expect(bad).toMatch(/BOX alone measures 1\.05 lb/);
+    expect(bad).toMatch(/at least the 2 lb tier/);
+    // The contents driving it is a different sentence — one says re-size the
+    // mailer, the other says take something out of it.
+    expect(parcelWarnings(0.78, 2.2, noEnv) || '').toMatch(/declared WEIGHT/);
+    // Healthy stays silent, or the warnings become noise nobody reads.
+    expect(parcelWarnings(0.78, 0.55, noEnv)).toBeNull();
+    // And the real parcel today is the healthy case.
+    const p = describeParcel(1);
+    expect(p.warning ?? '').not.toMatch(/BOX alone/);
+    expect(p.volumetricLb * 139).toBeCloseTo(108, 0);
+  });
+
+  it('🔴 bills on the GREATER of the box and the contents', async () => {
+    // The half the whole fault turned on, and unobservable through
+    // describeParcel() now that the box is correctly sized — both weights sit
+    // under a pound, so the max() can be deleted without failing anything.
+    // Pinned on synthetic values for that reason.
+    const { billedTierLb } = await import('./shipping');
+    expect(billedTierLb(1.05, 0.55)).toBe(2);   // the box wins — the real bug
+    expect(billedTierLb(0.78, 2.20)).toBe(3);   // the contents win
+    expect(billedTierLb(0.78, 0.55)).toBe(1);   // both under, floor of 1
+    expect(billedTierLb(0, 0)).toBe(1);         // never quotes a 0 lb tier
+  });
+
+  it('⚠️ names a weight override, because that half IS still env-settable', async () => {
+    // The dimensions are code constants now; the weight is not. A base weight
+    // set once in Vercel and forgotten is the remaining way this can be wrong
+    // with nothing on screen showing it.
+    vi.resetModules();
+    process.env.SHIP_PARCEL_BASE_KG = '0.9';
+    try {
+      const { describeParcel } = await import('./shipping');
+      const p = describeParcel(1);
+      expect(p.weightEnv.base).toBe('0.9');
+      expect(p.warning || '').toMatch(/overridden in the environment/i);
+      // 0.9 + 0.05 = 0.95 kg = 2.09 lb, so it must also report the tier jump.
+      expect(p.billedLb).toBeGreaterThan(1);
+    } finally {
+      delete process.env.SHIP_PARCEL_BASE_KG;
+      vi.resetModules();
+    }
+  });
+
+  it('🔴 both checks report it — "for all couriers" is only answerable if both do', async () => {
+    const src = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    // Each function's own body, bounded by the next top-level `export`, so a
+    // single call in one of them cannot satisfy the check for both.
+    const body = (name: string) => {
+      const start = src.indexOf(`export async function ${name}`);
+      expect(start, `${name} not found`).toBeGreaterThan(-1);
+      const end = src.indexOf('\nexport ', start + 1);
+      return src.slice(start, end < 0 ? undefined : end);
+    };
+    expect(body('diagnoseShipping'), 'Shippo check').toContain('describeParcel(');
+    expect(body('diagnoseClickship'), 'ClickShip check').toContain('describeParcel(');
+  });
+});
