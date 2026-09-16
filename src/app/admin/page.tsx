@@ -1728,6 +1728,33 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
   onPrint: (orderId: string) => void; printing: string; notice: string;
 }) {
   const [copied, setCopied] = useState(false);
+  /**
+   * Re-send the "your order has been processed" email.
+   *
+   * 🔴 Here because a failed send could not be retried at all. Both send paths
+   * treat email as best-effort — `sendEmail` returns false rather than throwing,
+   * so the mail provider refusing never fails a label purchase — and the order
+   * is left `fulfilled` either way. The orders PATCH then will not re-send,
+   * because it gates on the TRANSITION to fulfilled and that already happened.
+   * So the customer simply never got it, permanently, and the only trace was an
+   * `error_log` row nobody was looking at. Reported 2026-09-16: about four
+   * customers in one day.
+   */
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState('');
+  const resendShipped = async () => {
+    if (resending) return;
+    setResending(true); setResent('');
+    const res = await aFetch('/api/admin/shipping', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'resend-shipped-email', orderId: o.id }),
+    });
+    // aFetch does not throw on a 4xx, and reporting a send that the provider
+    // refused as done is the whole failure this button exists to undo.
+    const out = await res.json().catch(() => ({}));
+    setResending(false);
+    setResent(res.ok ? `Sent to ${out.to || o.email}` : (out.error || 'Could not send it.'));
+  };
   const a = o.address || {};
   const addressLines = [
     o.name,
@@ -1901,6 +1928,27 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
                 <div style={{ fontSize: 11.5, color: 'var(--ink-4)', marginTop: 2 }}>
                   No label saved for this order — if one was bought, the PDF is in
                   your Shippo account under this tracking number.
+                </div>
+              )}
+              {/* Outside the label branch on purpose: an order marked shipped by
+                  hand has no label PDF and its customer is just as likely to be
+                  missing the email. */}
+              {o.fulfillment_status === 'fulfilled' && (
+                <div style={{ marginTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: 11.5, padding: '4px 12px' }}
+                    onClick={resendShipped}
+                    disabled={resending}
+                    title="Send the shipping confirmation to the customer again"
+                  >
+                    {resending ? 'Sending…' : '✉ Resend email'}
+                  </button>
+                  {resent && (
+                    <span style={{ fontSize: 11.5, color: resent.startsWith('Sent') ? 'var(--forest-deep)' : 'var(--warn)' }}>
+                      {resent}
+                    </span>
+                  )}
                 </div>
               )}
               {/* Where the parcel actually is. Until this existed the panel knew

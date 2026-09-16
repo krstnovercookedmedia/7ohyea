@@ -93,6 +93,62 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ diagnosis: await diagnoseClickship() });
   }
 
+  /**
+   * Send the "your order has been processed" email again.
+   *
+   * 🔴 **Built 2026-09-16 because a failed send could never be retried.** The
+   * owner reported roughly four customers in one day not receiving it. Both
+   * send paths are best-effort by design — `sendEmail` returns false rather
+   * than throwing, so a rejection by the mail provider never fails a label
+   * purchase — and the order is left `fulfilled` either way. The orders PATCH
+   * then refuses to re-send because it gates on the TRANSITION to fulfilled,
+   * which has already happened. So the email was lost permanently, for that
+   * customer, with only an `error_log` row to say so.
+   *
+   * This is the recovery. It deliberately does NOT touch the order: no status
+   * changes, no stock, no points — it re-renders the same email from the same
+   * `sendShippedEmail()` both paths use and sends it. Safe to press twice; the
+   * worst case is a customer receiving the same tracking number again.
+   *
+   * ⚠️ It refuses on an unfulfilled order rather than sending anyway. "Your
+   * order has been processed" for a parcel nobody has packed is a worse message
+   * than none, and it is the mistake a button next to a row invites.
+   */
+  if (action === 'resend-shipped-email') {
+    if (!orderId) return NextResponse.json({ error: 'Missing order' }, { status: 400 });
+    const sb0 = createServiceClient();
+    const { data: o } = await sb0
+      .from('orders')
+      .select('id,email,order_number,carrier,tracking_number,fulfillment_status')
+      .eq('id', orderId).maybeSingle();
+    if (!o) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    if (o.fulfillment_status !== 'fulfilled') {
+      return NextResponse.json(
+        { error: 'That order is not marked fulfilled yet, so there is nothing to tell the customer.' },
+        { status: 400 },
+      );
+    }
+    if (!String(o.email || '').trim()) {
+      return NextResponse.json({ error: 'That order has no email address on it.' }, { status: 400 });
+    }
+
+    const emailed = await sendShippedEmail(o);
+    if (!emailed) {
+      // The reason lives in `email.rejected`, which sendEmail writes with the
+      // provider's own status — a 429 (rate limit) and a 403 (unverified
+      // domain) need completely different fixes and look identical here.
+      void reportError('shipping.label.email_unsent', 'resend of the shipped email failed', {
+        detail: { orderId, orderNumber: o.order_number, tracking: o.tracking_number || null },
+        alert: false,
+      });
+      return NextResponse.json(
+        { error: 'The mail provider refused it. Check Errors for `email.rejected` — it carries the reason.' },
+        { status: 502 },
+      );
+    }
+    return NextResponse.json({ ok: true, emailed: true, to: o.email });
+  }
+
   // Tracking needs the order, so it sits after the lookup below — but it must
   // NOT be gated on providersEnabled(): a parcel already in the post is still
   // trackable when ClickShip has since been switched off, and a label bought

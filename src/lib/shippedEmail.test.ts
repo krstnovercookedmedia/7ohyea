@@ -45,8 +45,14 @@ describe('buying a label emails the customer', () => {
   });
 
   it('sends AFTER the fulfilment write, so a failed write cannot be announced', () => {
+    // ⚠️ Anchored on `sendShippedEmail({` — the BUY path's object-literal call —
+    // not on the first occurrence in the file. The resend action added
+    // 2026-09-16 calls `sendShippedEmail(o)` higher up, so the loose pattern
+    // started measuring the wrong one and failed. It found a real ordering
+    // (the resend does sit above the write) and drew the wrong conclusion from
+    // it; narrowed to the path this test is about, not relaxed.
     const write = BUY.indexOf("fulfillment_status: 'fulfilled'");
-    const send = BUY.indexOf('sendShippedEmail(');
+    const send = BUY.indexOf('sendShippedEmail({');
     expect(write).toBeGreaterThan(-1);
     expect(send).toBeGreaterThan(write);
   });
@@ -288,5 +294,77 @@ describe('the shipped email promises only what has happened', () => {
     // Named from the order, never a literal — the store ships three carriers.
     expect(body).toMatch(/\$\{carrier \|\| 'the carrier'\}/);
     expect(body).not.toMatch(/Purolator|Canada Post|UPS/);
+  });
+});
+
+// ── Re-sending it ──────────────────────────────────────────────────────────
+//
+// 🔴 A failed send could not be retried AT ALL. Both paths treat email as
+// best-effort — `sendEmail` returns false rather than throwing, so a rejection
+// never fails a label purchase — and the order is left `fulfilled` either way.
+// The orders PATCH then refuses to re-send, because it gates on the TRANSITION
+// to fulfilled and that has already happened. So the customer never got it,
+// permanently, with only an `error_log` row to say so. Reported 2026-09-16:
+// about four customers in one day.
+describe('resending the shipped email', () => {
+  const ROUTE = strip(read('app', 'api', 'admin', 'shipping', 'route.ts'));
+  const PANEL = strip(read('app', 'admin', 'page.tsx'));
+  const block = ROUTE.slice(ROUTE.indexOf("action === 'resend-shipped-email'"), ROUTE.indexOf("action === 'track'"));
+
+  it('exists, and goes through the one shared sender', () => {
+    // A second copy of the email would drift on what it says about the same
+    // parcel — the failure `trackingUrl()` already taught this codebase.
+    expect(block).toContain('sendShippedEmail(o)');
+    expect(block).not.toMatch(/renderEmail\(/);
+  });
+
+  it('🔴 changes nothing about the order', () => {
+    // It is a recovery, not a state change: no status, no stock, no points. A
+    // re-send that re-ran the fulfilment side effects would hand back stock or
+    // re-award points on an order that never moved.
+    expect(block).not.toMatch(/\.update\(/);
+    expect(block).not.toMatch(/releaseStock|awardOrderPoints|statusEffects/);
+  });
+
+  it('🔴 refuses on an order that is not fulfilled', () => {
+    // "Your order has been processed" for a parcel nobody has packed is worse
+    // than no email, and it is the mistake a button beside a row invites.
+    expect(block).toMatch(/fulfillment_status !== 'fulfilled'/);
+    expect(block).toMatch(/status: 400/);
+  });
+
+  it('reports a refusal instead of claiming it sent', () => {
+    // sendEmail returns false; treating that as success is the exact bug this
+    // button exists to undo.
+    expect(block).toMatch(/if \(!emailed\)/);
+    expect(block).toMatch(/email\.rejected/);
+  });
+
+  it('is gated on the orders permission, not the developer one', () => {
+    // Whoever fulfils orders has to be able to press it. DEV_ACTIONS is the
+    // list that would push it behind the developer password.
+    expect(ROUTE).not.toMatch(/DEV_ACTIONS = new Set\(\[[^\]]*resend-shipped-email/);
+  });
+
+  it('🔴 the panel checks the response rather than assuming it worked', () => {
+    const fn = PANEL.slice(PANEL.indexOf('const resendShipped ='), PANEL.indexOf('const a = o.address'));
+    expect(fn).toContain('res.ok');
+    expect(fn).toContain("action: 'resend-shipped-email'");
+  });
+
+  it('⚠️ offers the button on a hand-fulfilled order too', () => {
+    // Those have no label PDF, and their customer is just as likely to be
+    // missing the email — so it must NOT live inside the `label_url` branch.
+    //
+    // ⚠️ Asserted on the slice immediately before the button, not on the whole
+    // panel: `o.fulfillment_status === 'fulfilled' && (` also opens the
+    // SHIPMENT block ninety lines above, so a whole-file check is satisfied by
+    // the wrong occurrence and a mutation moving this button inside the label
+    // branch survived it. The same wrong-occurrence trap as `sendArgs` above.
+    const at = PANEL.indexOf('✉ Resend email');
+    expect(at, 'Resend button not found').toBeGreaterThan(-1);
+    const gate = PANEL.slice(PANEL.indexOf('No label saved'), at);
+    expect(gate).toMatch(/o\.fulfillment_status === 'fulfilled' && \(/);
+    expect(gate, 'the button is inside the label_url branch').not.toMatch(/o\.label_url/);
   });
 });
