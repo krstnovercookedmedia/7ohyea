@@ -17,7 +17,7 @@ import { statusEffects } from '@/lib/orderStatus';
 import { partitionDeletable, MAX_DELETE, type DeletableOrder } from '@/lib/orderDelete';
 import { orderLines, type OrderLineItem } from '@/lib/orderLine';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
-import { isCanadianPostal, formatPostal } from '@/lib/postal';
+import { isCanadianPostal, formatPostal, provinceMismatch } from '@/lib/postal';
 import { sendShippedEmail } from '@/lib/shippedEmail';
 import { absoluteUrl } from '@/lib/seo';
 
@@ -86,6 +86,23 @@ export async function POST(req: NextRequest) {
       // leave them re-reading a field that looks filled.
       return NextResponse.json(
         { error: 'Please enter your full postal code, like V9R 1A1. Autofill sometimes only fills the first three characters, which isn’t enough to deliver to.' },
+        { status: 400 },
+      );
+    }
+
+    // 🔴 The province must agree with the postal code, because the PROVINCE is
+    // what sets the tax rate and the form pre-selects BC. Left alone, an
+    // Alberta customer who never opens the dropdown pays 12% instead of 5% —
+    // PST collected from someone who does not owe it — and the label carries a
+    // province that contradicts its own postal code.
+    //
+    // Checked after the postal rule above, never before: an incomplete code
+    // cannot name a province, so reporting this first would point the customer
+    // at the wrong field.
+    const mismatch = provinceMismatch(body.address?.province, postal);
+    if (mismatch) {
+      return NextResponse.json(
+        { error: `${postal} is a ${mismatch} postal code, but the province is set to ${String(body.address?.province || '').trim().toUpperCase()}. Please pick the province that matches your address — it decides the tax you’re charged.` },
         { status: 400 },
       );
     }

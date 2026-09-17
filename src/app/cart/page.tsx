@@ -13,7 +13,7 @@ import { FLAT_RATE_FALLBACK } from '@/lib/shippingRates';
 // Import-free by design — see the header of shipServices.ts. Pulling this from
 // shipping.ts instead would ship the whole carrier integration to every visitor.
 import { carrierNote } from '@/lib/shipServices';
-import { isCanadianPostal } from '@/lib/postal';
+import { isCanadianPostal, provinceMismatch } from '@/lib/postal';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import DiscreetPackaging from '@/components/DiscreetPackaging';
 import { supabase } from '@/lib/supabase';
@@ -697,6 +697,16 @@ export default function CartPage() {
     // pressing Place order rather than after.
     if (!form.postal.trim()) e.postal = 'Please enter your postal code';
     else if (!isCanadianPostal(form.postal)) e.postal = 'Please enter the full postal code, like V9R 1A1';
+    // 🔴 The province sets the TAX RATE and this form pre-selects BC, so an
+    // Alberta customer who never opens the dropdown is billed 12% instead of
+    // 5%. Reported on the PROVINCE, not the postal code: the postal code is
+    // the part they typed and the province is the part they left alone, and
+    // blaming the field they got right is the mistake the "empty vs
+    // incomplete" postal messages already exist to avoid.
+    else {
+      const should = provinceMismatch(form.province, form.postal);
+      if (should) e.province = `${form.postal.trim().toUpperCase()} is in ${should}. Please pick the province that matches — it sets the tax you pay.`;
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -1220,15 +1230,37 @@ export default function CartPage() {
                     <div className="grid-3col-cart">
                       <FormField label="City" name="city" autoComplete="address-level2" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />
                       <div>
-                        <label style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Province</label>
-                        <select value={form.province} onChange={e => setF('province', e.target.value)} style={{
-                          width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5,
-                          border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)',
-                        }}>
+                        {/* ⚠️ This select is hand-rolled rather than a FormField
+                            (it holds a <select>), so its error state has to be
+                            written out here — it previously had NONE, which
+                            meant a province error could be set and never
+                            rendered: the customer would press Place order and
+                            see nothing change. Same a11y wiring as FormField,
+                            spelled out for the same reason. */}
+                        <label htmlFor="province" style={{ fontSize: 12.5, color: errors.province ? 'var(--warn)' : 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Province</label>
+                        <select
+                          id="province"
+                          name="province"
+                          autoComplete="address-level1"
+                          value={form.province}
+                          onChange={e => setF('province', e.target.value)}
+                          aria-invalid={errors.province ? true : undefined}
+                          aria-describedby={errors.province ? 'province-msg' : undefined}
+                          style={{
+                            width: '100%', padding: '11px 14px', fontFamily: 'var(--sans)', fontSize: 14.5,
+                            border: `1px solid ${errors.province ? 'var(--warn)' : 'var(--line)'}`,
+                            borderRadius: 'var(--r-sm)', background: 'var(--card)', color: 'var(--ink)',
+                          }}
+                        >
                           {['AB','BC','MB','NB','NL','NS','NT','NU','ON','PE','QC','SK','YT'].map(p => (
                             <option key={p}>{p}</option>
                           ))}
                         </select>
+                        {errors.province && (
+                          <span id="province-msg" style={{ fontSize: 12, color: 'var(--warn)', display: 'block', marginTop: 5, lineHeight: 1.45 }}>
+                            {errors.province}
+                          </span>
+                        )}
                       </div>
                       <FormField label="Postal code" name="postal-code" autoComplete="postal-code" required value={form.postal} onChange={v => setF('postal', v)} placeholder="V9R 1A1" error={errors.postal} />
                     </div>

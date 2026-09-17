@@ -50,3 +50,61 @@ export function formatPostal(v: string): string {
   const n = normalizePostal(v);
   return CA_POSTAL.test(n) ? `${n.slice(0, 3)} ${n.slice(3)}` : v.trim();
 }
+
+/**
+ * Which province a postal code belongs to, from its first letter.
+ *
+ * 🔴 Why this is needed: **the checkout form pre-selects `BC`**, and the
+ * province is what `calcTax` charges from. An Alberta customer who never
+ * touches the dropdown is billed 12% instead of 5% — $14 too much on a $200
+ * order, and PST collected from someone who does not owe it. Ontario runs the
+ * other way and the store absorbs a point.
+ *
+ * ⚠️ **No order has ever actually done this** — checked against the live
+ * `orders` table 2026-09-17, zero province/postal mismatches across the whole
+ * history. Customers do change the dropdown. So this is a guard on a hazard,
+ * not a repair of a live fault, and that is exactly why it is a CHECK and not a
+ * removal of the default: dropping the pre-selection would add a required step
+ * to checkout on the phone path that carries ~99% of traffic, to prevent
+ * something that has not happened, while this costs nothing to anyone who fills
+ * the form correctly.
+ *
+ * 🔑 The evidence it can happen at all is in `error_log`: fourteen live rate
+ * quotes went out with province `BC` and a postal code from somewhere else
+ * (`T5G2L7` Edmonton, `M4P1P9` Toronto, `B2H1X3` Nova Scotia…), each rejected
+ * by UPS with "invalid for BC Canada". Those were people mid-typing who fixed
+ * it before paying. Nothing guarantees the next one does.
+ *
+ * The first letter is assigned strictly by province, so this is decisive rather
+ * than a guess. Returns null for anything it cannot place, which the callers
+ * treat as "no opinion" — the same permissive direction as `cleanSoldOutPacks`.
+ * ⚠️ `X` is NT **and** NU and `Y` is YT, so X is deliberately absent: a code
+ * that maps to two provinces cannot contradict either of them.
+ */
+const POSTAL_PROVINCE: Record<string, string> = {
+  A: 'NL', B: 'NS', C: 'PE', E: 'NB',
+  G: 'QC', H: 'QC', J: 'QC',
+  K: 'ON', L: 'ON', M: 'ON', N: 'ON', P: 'ON',
+  R: 'MB', S: 'SK', T: 'AB', V: 'BC', Y: 'YT',
+};
+
+export function provinceForPostal(postal: unknown): string | null {
+  if (!isCanadianPostal(postal)) return null;
+  return POSTAL_PROVINCE[normalizePostal(String(postal))[0]] || null;
+}
+
+/**
+ * True when the province and the postal code name different places.
+ *
+ * Both have to be readable before this can say anything: an incomplete postal
+ * code is already refused by its own rule, and reporting a second, vaguer
+ * problem on top of it would send the customer looking at the wrong field —
+ * the mistake the "empty vs incomplete" messages exist to avoid.
+ */
+export function provinceMismatch(province: unknown, postal: unknown): string | null {
+  const expected = provinceForPostal(postal);
+  if (!expected) return null;
+  const got = String(province || '').trim().toUpperCase();
+  if (!got || got === expected) return null;
+  return expected;
+}

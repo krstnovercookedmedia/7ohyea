@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { leakedPasswordError, MIN_PASSWORD } from '@/lib/password';
-import { isCanadianPostal } from '@/lib/postal';
+import { isCanadianPostal, provinceMismatch } from '@/lib/postal';
 import { useCart } from '@/lib/cart';
 import { PRODUCTS, packTierLabel } from '@/lib/products';
 import { orderLineAmount } from '@/lib/orderLine';
@@ -708,6 +708,15 @@ function AddressesSection({ user, onUpdate }: { user: User; onUpdate: (u: User) 
     // reported on 2026-09-10; caught at the point of entry as well.
     if (!isCanadianPostal(form.postal)) {
       setPostalError('Please enter the full postal code, like V6B 1A1');
+      return;
+    }
+    // Same reason, one field along: the province is what sets the tax rate at
+    // checkout, so an address saved with the wrong one is a wrong tax bill
+    // every time it is reused — and the rejection would otherwise land at the
+    // till rather than here, where it was typed.
+    const should = provinceMismatch(form.province, form.postal);
+    if (should) {
+      setPostalError(`${form.postal.trim().toUpperCase()} is in ${should}, but this address says ${String(form.province || '').trim().toUpperCase()}. Please pick the province that matches.`);
       return;
     }
     setPostalError('');

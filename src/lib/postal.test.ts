@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { isCanadianPostal, normalizePostal, formatPostal } from './postal';
+import { isCanadianPostal, normalizePostal, formatPostal, provinceForPostal, provinceMismatch } from './postal';
 
 const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf8');
 /** Comments first — the files below describe the bug in prose right beside it. */
@@ -141,5 +141,125 @@ describe('a complete postal code is required to place an order', () => {
     const SCHEMAS = strip(read('lib', 'schemas.ts'));
     expect(SCHEMAS).toMatch(/postal: shortText\(12\)\.optional\(\)/);
     expect(SCHEMAS).not.toMatch(/isCanadianPostal/);
+  });
+});
+
+// ── Province vs postal code ─────────────────────────────────────────────────
+// 🔴 The province sets the TAX RATE and the checkout form pre-selects BC, so an
+// Alberta customer who never opens the dropdown pays 12% instead of 5% — PST
+// collected from someone who does not owe it.
+//
+// ⚠️ Zero live orders have ever done this (checked against the `orders` table
+// 2026-09-17). This is a guard on a hazard, not a repair — which is exactly why
+// the pre-selected BC was KEPT rather than removed: dropping it would add a
+// required step to checkout on the ~99% phone path to prevent something that
+// has not happened, while this costs nothing to anyone who fills the form in.
+
+describe('provinceForPostal', () => {
+  it('places a code by its first letter', () => {
+    const cases: [string, string][] = [
+      ['V9T 5V3', 'BC'], ['T5G 2L7', 'AB'], ['M4P 1P9', 'ON'], ['K7L 1L2', 'ON'],
+      ['H1W 0B2', 'QC'], ['J4P 0A3', 'QC'], ['B2H 1X3', 'NS'], ['A1A 1A1', 'NL'],
+      ['C1A 1A1', 'PE'], ['E1A 1A1', 'NB'], ['R0K 0N0', 'MB'], ['S7K 1A1', 'SK'],
+      ['Y1A 5G5', 'YT'],
+    ];
+    for (const [postal, prov] of cases) expect(provinceForPostal(postal), postal).toBe(prov);
+  });
+
+  it('is case- and separator-insensitive, like the rest of this file', () => {
+    // Real values off the live log: `b2h1x3`, `K7L 1l2`, `T6X2V7`.
+    expect(provinceForPostal('b2h1x3')).toBe('NS');
+    expect(provinceForPostal('K7L 1l2')).toBe('ON');
+    expect(provinceForPostal('T6X2V7')).toBe('AB');
+  });
+
+  it('⚠️ has NO opinion about X, which is two provinces', () => {
+    // X covers NT and NU. A code that maps to two places cannot contradict
+    // either of them, so it must not be guessed at.
+    expect(provinceForPostal('X1A 1A1')).toBeNull();
+  });
+
+  it('says nothing about an incomplete or junk code', () => {
+    for (const v of ['V9T', '', 'nonsense', 'V9T 5V', null, undefined, 12345]) {
+      expect(provinceForPostal(v as unknown), String(v)).toBeNull();
+    }
+  });
+});
+
+describe('provinceMismatch', () => {
+  it('names the province the postal code really belongs to', () => {
+    expect(provinceMismatch('BC', 'T5G 2L7')).toBe('AB');
+    expect(provinceMismatch('BC', 'M4P 1P9')).toBe('ON');
+  });
+
+  it('is silent when they agree', () => {
+    expect(provinceMismatch('BC', 'V9T 5V3')).toBeNull();
+    expect(provinceMismatch('bc', 'v9t5v3')).toBeNull();
+    expect(provinceMismatch(' ON ', 'K7L 1L2')).toBeNull();
+  });
+
+  it('🔴 is silent when the postal code cannot be read', () => {
+    // The incomplete-postal rule owns that case and reports it against the
+    // postal field. Raising a second, vaguer complaint on top would send the
+    // customer to look at the province — the field they got right.
+    expect(provinceMismatch('BC', 'V9T')).toBeNull();
+    expect(provinceMismatch('BC', '')).toBeNull();
+    // ⚠️ The province here must NOT be BC. Both cases above passed against a
+    // mutant that fell back to `provinceForPostal(postal) ?? 'BC'` — because a
+    // BC form value equals the invented answer, so neither could tell the two
+    // apart. An Ontario customer mid-typing is what that mutant actually
+    // breaks: they would be told their own address "is in BC".
+    expect(provinceMismatch('ON', 'K7L')).toBeNull();
+    expect(provinceMismatch('AB', '')).toBeNull();
+  });
+
+  it('is silent when no province was given at all', () => {
+    // Empty is the "required field" rule's job, not this one's.
+    expect(provinceMismatch('', 'T5G 2L7')).toBeNull();
+    expect(provinceMismatch(null, 'T5G 2L7')).toBeNull();
+  });
+});
+
+describe('the province rule is enforced where it decides', () => {
+  const ROUTE = strip(read('app', 'api', 'orders', 'route.ts'));
+  const CART2 = strip(read('app', 'cart', 'page.tsx'));
+  const ACCOUNT2 = strip(read('app', 'account', 'page.tsx'));
+
+  it('🔴 the route refuses BEFORE the order is written', () => {
+    const at = ROUTE.indexOf('provinceMismatch(');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(ROUTE.indexOf(".from('orders').insert"));
+  });
+
+  it('🔴 it is checked AFTER the postal rule, not before', () => {
+    // An incomplete code cannot name a province, so this must never be the
+    // message a customer sees first.
+    expect(ROUTE.indexOf('provinceMismatch(')).toBeGreaterThan(ROUTE.indexOf('isCanadianPostal(postal)'));
+  });
+
+  it('the cart reports it on the PROVINCE field, which is the one to change', () => {
+    expect(CART2).toMatch(/e\.province\s*=/);
+    expect(CART2).toMatch(/provinceMismatch\(form\.province, form\.postal\)/);
+  });
+
+  it('🔴 the province select actually RENDERS its error', () => {
+    // It had none at all: an error could be set and never drawn, so pressing
+    // Place order would appear to do nothing. Same failure shape as the
+    // dangling aria-describedby FormField's own tests exist for.
+    expect(CART2).toMatch(/errors\.province &&/);
+    expect(CART2).toMatch(/aria-describedby=\{errors\.province \? 'province-msg' : undefined\}/);
+    expect(CART2).toMatch(/id="province-msg"/);
+  });
+
+  it('the saved-address form refuses it too', () => {
+    expect(ACCOUNT2).toMatch(/provinceMismatch\(form\.province, form\.postal\)/);
+  });
+
+  it('⚠️ the shared address schema stays permissive here as well', () => {
+    // Same reason as the postal code: /api/shipping-rates validates the same
+    // shape on every keystroke, and a customer who has typed their postal code
+    // but not yet changed the province must still get a quote.
+    const SCHEMAS = strip(read('lib', 'schemas.ts'));
+    expect(SCHEMAS).not.toMatch(/provinceMismatch/);
   });
 });
