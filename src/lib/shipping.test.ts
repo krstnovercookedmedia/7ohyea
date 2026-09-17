@@ -852,6 +852,67 @@ describe('getRates partial carrier failure', () => {
     });
     expect(reports.find(r => r.scope === 'shipping.shippo.carrier')).toBeUndefined();
   });
+
+  it('says nothing about a carrier the ALLOW-LIST excludes', async () => {
+    // 🔴 Read off the live error_log, 2026-09-17: ~40 of ~45 shipping rows over
+    // four days were Shippo's UPS refusing a PO box or an out-of-province
+    // postal code — while SHIPPO_CARRIERS is `Canada Post`, so UPS is never
+    // offered from Shippo at all and its silence is the configured outcome.
+    // A log that full is a log nobody reads, which is how the e2e suite went
+    // unwatched for four days in the same repo.
+    process.env.SHIPPO_CARRIERS = 'Canada Post';
+    try {
+      const { reports } = await ratesWithMessages({
+        rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } }],
+        messages: [{ source: 'UPS', text: 'Shipments to P.O. Boxes are not supported' }],
+      });
+      expect(reports.find(r => r.scope === 'shipping.shippo.carrier')).toBeUndefined();
+    } finally {
+      delete process.env.SHIPPO_CARRIERS;
+    }
+  });
+
+  it('still reports an ALLOWED carrier that goes silent', async () => {
+    // The other half, and the one that matters: excluding UPS must not buy
+    // silence for Canada Post, which is the carrier this store actually sells
+    // and the only one that delivers to a PO box.
+    process.env.SHIPPO_CARRIERS = 'Canada Post';
+    try {
+      const { reports } = await ratesWithMessages({
+        rates: [{ object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } }],
+        messages: [{ source: 'CanadaPost', text: 'Account not authorised for this origin' }],
+      });
+      expect(reports.find(r => r.scope === 'shipping.shippo.carrier')?.msg).toMatch(/not authorised/i);
+    } finally {
+      delete process.env.SHIPPO_CARRIERS;
+    }
+  });
+
+  it("drops RatedShipmentAlert even when that carrier quoted NOTHING", async () => {
+    // The `!quoted` guard only kept UPS's advisories out while UPS was quoting.
+    // The moment it went silent, three surcharge notices became the bulk of the
+    // recorded "reason" around the one line that says why — exactly what the
+    // live rows look like.
+    const { reports } = await ratesWithMessages({
+      rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } }],
+      messages: [
+        { source: 'UPS', text: 'RatedShipmentAlert: Your invoice may vary from the displayed reference rates' },
+        { source: 'UPS', text: 'RatedShipmentAlert: Modifier is not applied on Package(s).' },
+        { source: 'UPS', text: 'Hard: The postal code T5G2L7 is invalid for BC Canada.' },
+      ],
+    });
+    const hit = reports.find(r => r.scope === 'shipping.shippo.carrier');
+    expect(hit?.msg).toMatch(/invalid for BC/);
+    expect(hit?.msg).not.toMatch(/RatedShipmentAlert/);
+  });
+
+  it('reports nothing at all when every message was an advisory', async () => {
+    const { reports } = await ratesWithMessages({
+      rates: [{ object_id: 'r1', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } }],
+      messages: [{ source: 'UPS', text: 'RatedShipmentAlert: A Delivery Area surcharge has been added.' }],
+    });
+    expect(reports.find(r => r.scope === 'shipping.shippo.carrier')).toBeUndefined();
+  });
 });
 
 describe('SHIP_CARRIERS allowlist', () => {
@@ -1630,6 +1691,45 @@ describe('ClickShip label purchase', () => {
     // 400 on the poll, so this is the only place that failure can be seen.
     buyStub({ shipPoll: [{ status: 400, body: { message: 'Carrier rejected the shipment' } }] });
     await expect(buy()).rejects.toThrow(/Carrier rejected the shipment/);
+  });
+
+  it('records the FIELD Freightcom refused when the poll rejects the booking', async () => {
+    // 🔴 The live failure this exists for. ORD-MU4KCAMD refused four times on
+    // 2026-09-16 and `error_log` held only
+    // `{shipmentId, order, status: 400}` under "bad or missing data" — which is
+    // Freightcom's generic envelope and names nothing. The field it refused
+    // sits in `data`, and the SUBMIT path had always extracted it while this
+    // one did not; this is the path a booking takes once the submit has been
+    // accepted, i.e. the likelier of the two. CLAUDE.md promised the detail
+    // carried the response body, and on this path it never had.
+    const reports: { scope: string; detail?: unknown }[] = [];
+    vi.doMock('./report', () => ({
+      reportError: (scope: string, _m: unknown, opts?: { detail?: unknown }) =>
+        { reports.push({ scope, detail: opts?.detail }); },
+    }));
+    vi.resetModules();
+    const { buyLabel: buyL } = await import('./shipping');
+    clickshipOn();
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_net_terms';
+    stubClickship({
+      shipSubmit: { status: 202, body: { id: 'shp_1', previously_created: false } },
+      shipPoll: [{ status: 400, body: {
+        message: 'bad or missing data',
+        data: { 'details.destination.contact_name': 'contact-name-required' },
+      } }],
+    });
+    await expect(withFakeClock(() => buyL('clickship', 'req_1:svc_xpresspost', 'Canada Post', {
+      shipment: CS_SHIPMENT(), reference: 'ORD-MU4KCAMD',
+    }))).rejects.toThrow(/contact.?name/i);
+    vi.doUnmock('./report');
+
+    const hit = reports.find(r => r.scope === 'shipping.clickship.buy');
+    const detail = hit?.detail as { fields?: string[]; body?: string } | undefined;
+    // The field map, named rather than left in a blob...
+    expect(detail?.fields?.join(' ')).toMatch(/contact.?name/i);
+    // ...and the raw body too, because the next failure will name a field
+    // nothing here has ever seen — which in this integration is the usual case.
+    expect(detail?.body).toMatch(/contact-name-required/);
   });
 
   it('names the shipment and says a retry is safe when the label never arrives', async () => {
@@ -2740,7 +2840,21 @@ describe('the two carrier checks read the same way', () => {
   it('both separate a warning from an error in the summary banner', () => {
     // `live && !warn` is the three-state banner: working, working-but-wrong,
     // not working. The middle one is the dangerous state.
-    expect(PANEL.match(/live && !warn \? 'var\(--forest\)' : 'var\(--warn\)'/g)?.length ?? 0).toBe(2);
+    expect(PANEL.match(/live && !warn \? 'var\(--ok\)' : 'var\(--warn\)'/g)?.length ?? 0).toBe(2);
+  });
+
+  it('a PASSING check is not painted in the brand red', () => {
+    // 🔴 This assertion used to demand `var(--forest)` for the healthy state —
+    // it encoded the bug. The brand red is this site's stop/danger colour
+    // everywhere else, so "Live rates are working" rendered as a red bar and
+    // was reported as an error on the shipping screen. Rewritten here rather
+    // than deleted: the property it existed for (three states, warning kept
+    // separate from error) is still true and still checked above.
+    expect(PANEL).not.toMatch(/live && !warn \? 'var\(--forest\)'/);
+    // And the success token has to be a real one, or the border disappears and
+    // the healthy state becomes indistinguishable from no border at all.
+    expect(readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8'))
+      .toMatch(/--ok:\s*#[0-9a-f]{6}/i);
   });
 });
 

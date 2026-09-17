@@ -76,6 +76,14 @@
   --amber:     #df413f;   /* rating stars → brand red */
   --warn:      #a05208;   /* genuine warnings stay amber so they read as warnings */
   --warn-bg:   #fef5e0;
+  /* 🔴 A PASSING CHECK MUST NOT BE PAINTED IN THE BRAND RED. The dev panel's
+     "Live rates are working" banner used var(--forest) for its healthy state,
+     and the brand red is what this site uses for stop/danger everywhere else —
+     so a green-meaning banner rendered as a red bar and was reported as "there's
+     an error on shipping". The palette simply had no success colour, which is
+     how the brand red got borrowed for one. Status is not brand: red = wrong,
+     amber = works but misconfigured, green = fine. 5.12:1 on white. */
+  --ok:        #1a7f37;
   --amber-vivid: #df413f;  /* badges → brand red */
 
   /* --- Theme surfaces --- */

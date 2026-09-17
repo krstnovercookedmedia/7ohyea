@@ -568,8 +568,23 @@ async function shippoRates(s: Shipment): Promise<ShipRate[]> {
   if (rates.length > 0 && Array.isArray(d.messages) && d.messages.length) {
     const key = (v: unknown) => String(v || '').toLowerCase().replace(/[^a-z]/g, '');
     const quoted = new Set(rates.map(r => key(r.carrier)));
+    // 🔴 A carrier the ALLOW-LIST excludes is one we deliberately never offer
+    // from this provider, so its silence is the configured outcome, not a
+    // fault. Without this, every quote to a PO box or to another province
+    // logged Shippo's UPS refusing — and UPS is excluded here on purpose,
+    // because its labels cannot be bought on that account. It produced ~40 of
+    // the ~45 shipping rows in `error_log` over four days, which is how a log
+    // stops being read. Same rule as the permanently-red pipeline.
+    const allow = allowedCarriersFor('shippo');
     const failed = (d.messages as { text?: string; source?: string }[])
       .filter(m => m.source && !quoted.has(key(m.source)))
+      .filter(m => carrierAllowed(String(m.source), allow))
+      // ⚠️ `RatedShipmentAlert` is UPS's ADVISORY, not a reason. It rides along
+      // with perfectly good quotes, and the existing `!quoted` guard only kept
+      // it out while that carrier quoted something — so the moment a carrier
+      // went silent its alerts became the bulk of the recorded "reason", three
+      // lines of surcharge notices around the one line that says why.
+      .filter(m => !/ratedshipmentalert/i.test(String(m.text || '')))
       .map(m => [m.source, m.text].filter(Boolean).join(': '))
       .filter(Boolean);
     if (failed.length) {
@@ -1808,10 +1823,27 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
       // The spec gives GET no error *state* — a booking that failed comes back
       // as a 400 with a message — so this is the one place a failure surfaces.
       const msg = typeof pd.message === 'string' ? pd.message : `HTTP ${poll.status}`;
+      // 🔴 The field map and the body, exactly as the SUBMIT path records them.
+      // This path had neither, and that is the whole reason ORD-MU4KCAMD's four
+      // failures on 2026-09-16 could not be diagnosed: the row read
+      // `{shipmentId, order, status: 400}` under the message "bad or missing
+      // data", which is Freightcom's generic envelope and names nothing. The
+      // field it refused sits in `data`, and this is the path a booking takes
+      // once the SUBMIT has been accepted — i.e. the likelier of the two.
+      const fields = clickshipFieldErrors(pd);
       void reportError('shipping.clickship.buy', `booking failed: ${msg}`, {
-        detail: { shipmentId, order: uniqueId, status: poll.status },
+        detail: {
+          shipmentId, order: uniqueId, status: poll.status,
+          fields,
+          body: JSON.stringify(pd).slice(0, 500),
+        },
       });
-      throw new Error(`ClickShip could not complete the booking: ${msg}`);
+      throw new Error(
+        `ClickShip could not complete the booking: ${msg}.`
+        + (fields.length
+          ? ` It named: ${fields.join('; ')}.`
+          : ' It named no field. The full response is in the error log under shipping.clickship.buy → detail.'),
+      );
     }
     const sh = (pd.shipment || {}) as Record<string, unknown>;
     const labels = Array.isArray(sh.labels) ? sh.labels as ClickshipLabel[] : [];

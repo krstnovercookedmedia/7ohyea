@@ -390,7 +390,7 @@ export function ShippingSection() {
 
       {d && (
         <>
-          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live && !warn ? 'var(--forest)' : 'var(--warn)'}` }}>
+          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live && !warn ? 'var(--ok)' : 'var(--warn)'}` }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
               {!live ? 'Live rates are NOT working'
                 : warn ? 'Live rates are working, but the wrong carriers are offered'
@@ -616,7 +616,7 @@ function ClickshipCheck() {
 
       {d && (
         <>
-          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live && !warn ? 'var(--forest)' : 'var(--warn)'}` }}>
+          <div className="card" style={{ padding: '18px 22px', marginBottom: 16, borderLeft: `3px solid ${live && !warn ? 'var(--ok)' : 'var(--warn)'}` }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
               {!d.enabled ? 'ClickShip is switched OFF'
                 : !live ? 'Live rates are NOT working'
