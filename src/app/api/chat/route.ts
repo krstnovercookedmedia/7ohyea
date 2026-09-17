@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, emailWrapper } from '@/lib/email';
 import { SITE } from '@/config/site';
+import { DEFAULT_AUTOREPLY } from '@/lib/chatDefaults';
 import { reportError } from '@/lib/report';
 
 // Don't spam the admin inbox — at most one alert per conversation per window.
@@ -15,8 +16,6 @@ const NOTIFY_THROTTLE_MS = 5 * 60 * 1000;
 const SEND_FAILED = "That didn't send.";
 
 // Shown automatically as the first reply unless the admin edits/disables it.
-const DEFAULT_AUTOREPLY =
-  `Thanks for reaching out! 🌿 A team member will get back to you as soon as possible, usually within a few hours. For anything urgent, email ${SITE.contactEmail}.`;
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

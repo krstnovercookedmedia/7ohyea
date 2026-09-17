@@ -1,6 +1,34 @@
 // Default chat FAQ + canned replies. Used as fallbacks when the admin hasn't
 // customised them in site_content (keys: chat_faqs, chat_canned).
 
+import { SITE } from '../config/site';
+
+/**
+ * The widget's automatic first reply.
+ *
+ * 🔴 **It was written out in TWO files and had already drifted** — the admin
+ * editor's copy said "as soon as possible — usually within a few hours" and the
+ * chat route's said "as soon as possible, usually within a few hours". So the
+ * text the owner previewed in /admin was not the text a customer received.
+ * Same shape as every other duplicated string in this codebase.
+ *
+ * 🔴 **The address is `SITE.contactEmail` and must never be a literal.**
+ * `contactEmail.test.ts` sweeps every `.ts`/`.tsx` for email literals for
+ * exactly this reason: an address hardcoded here is one nobody finds when it
+ * changes, and a customer writes to a dead mailbox.
+ *
+ * ⚠️ **A STORED `site_content` row overrides this**, and that is how an old
+ * `marketing…` address survived on the live widget while every file in `src/`
+ * pointed at the right one (reported 2026-09-17). No code search reaches the
+ * database. `2026_09_chat_autoreply_address.sql` repairs the stored row —
+ * and this is the THIRD time a retired value has outlived the code in these
+ * same rows, after free shipping and the Standard/Express service menu.
+ * **When anything customer-facing changes, read `site_content` in the same
+ * pass.**
+ */
+export const DEFAULT_AUTOREPLY =
+  `Thanks for reaching out! 🌿 A team member will get back to you as soon as possible, usually within a few hours. For anything urgent, email ${SITE.contactEmail}.`;
+
 export interface ChatFaq { q: string; a: string; }
 export interface ChatCanned { label: string; text: string; }
 

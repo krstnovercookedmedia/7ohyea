@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId, type DragEvent } from 'react';
-import { DEFAULT_FAQS, DEFAULT_CANNED, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
+import { DEFAULT_FAQS, DEFAULT_CANNED, DEFAULT_AUTOREPLY, parseFaqs, parseCanned, type ChatFaq, type ChatCanned } from '@/lib/chatDefaults';
 import { ordersToCsv, toCsv, csvMoney, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
 import { formatPhone } from '@/lib/phone';
@@ -982,7 +982,6 @@ function BreakdownCard({ title, caption, rows, money }: { title: string; caption
   );
 }
 
-const DEFAULT_AUTOREPLY = `Thanks for reaching out! 🌿 A team member will get back to you as soon as possible — usually within a few hours. For anything urgent, email ${SITE.contactEmail}.`;
 
 interface OverviewData {
   revenueToday: number; paidToday: number; ordersToday: number;
