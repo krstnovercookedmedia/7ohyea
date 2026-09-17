@@ -13,15 +13,42 @@ describe('service allow-list', () => {
     expect(serviceAllowed('Canada Post', 'Priority')).toBe(false);
   });
 
-  it('offers Purolator Express and not Ground', () => {
+  it('offers PLAIN Purolator Express, and not Ground or the timed tiers', () => {
+    // 🔴 Rewritten 2026-09-17 in the same change that narrowed the rule. It
+    // used to assert the timed variants STAYED offered, on the reasoning that
+    // "they are all Express service" — so it encoded the decision it was meant
+    // to check, which is how this file's UPS rule shipped inverted for two days.
+    // Read off the live account that day, Nanaimo → Vancouver: plain Express
+    // $16.33, Express 10:30 AM $34.06, Express 9 AM $47.12.
     expect(serviceAllowed('Purolator', 'Express')).toBe(true);
+    // ⚠️ Both spellings. Some responses name the service "Purolator Express"
+    // rather than "Express", and a bare `^express$` would drop the carrier
+    // entirely there — which `applyServiceRules` answers by RESCUING its
+    // cheapest quote, i.e. Ground, the one service this rule exists to block.
     expect(serviceAllowed('Purolator', 'Purolator Express')).toBe(true);
-    // The timed variants are all Express service and stay offered.
-    expect(serviceAllowed('Purolator', 'Express 9AM')).toBe(true);
-    expect(serviceAllowed('Purolator', 'Express 10:30AM')).toBe(true);
-    expect(serviceAllowed('Purolator', 'Express Evening')).toBe(true);
+    for (const timed of ['Express 9AM', 'Express 9 AM', 'Express 10:30AM',
+                         'Express 10:30 AM', 'Express Evening',
+                         'Purolator Express 9 AM']) {
+      expect(serviceAllowed('Purolator', timed), timed).toBe(false);
+    }
     expect(serviceAllowed('Purolator', 'Ground')).toBe(false);
     expect(serviceAllowed('Purolator', 'Purolator Ground')).toBe(false);
+  });
+
+  it('🔴 narrowing Purolator must not make GROUND the rescued service', () => {
+    // The trap the prefix spelling above opens. If the rule stops matching
+    // anything Purolator quotes, applyServiceRules falls back to that carrier's
+    // CHEAPEST quoted service so a carrier is never dropped entirely — and
+    // Purolator's cheapest is Ground. A rule tightened past its own carrier
+    // therefore starts selling exactly what it was tightened to prevent.
+    const rates = [
+      { carrier: 'Purolator', service: 'Purolator Express', amount: 16.33 },
+      { carrier: 'Purolator', service: 'Purolator Express 9 AM', amount: 47.12 },
+      { carrier: 'Purolator', service: 'Purolator Ground', amount: 12.84 },
+    ];
+    const { kept, rescued } = applyServiceRules(rates);
+    expect(rescued).toHaveLength(0);
+    expect(kept.map(r => r.service)).toEqual(['Purolator Express']);
   });
 
   it('leaves a carrier with no rule completely unrestricted', () => {

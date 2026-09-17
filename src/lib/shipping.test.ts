@@ -615,15 +615,20 @@ describe('refundLabel', () => {
 
 describe('validateShipping label', () => {
   const addr = { street: '7777 Ethel St', city: 'Niagara Falls', province: 'ON', postal: 'L2H 2M9' };
-  // Two services from one carrier at the SAME price, which is the whole point of
-  // the tie-break. It used to be Canada Post Expedited vs Regular; the store now
-  // sells only Xpresspost from Canada Post (see shipServices.ts), so the same
-  // scenario is expressed with Purolator's timed Express variants — both real,
-  // both offered, and equally priced often enough.
+  // Two SOLD services at the same price, which is the whole point of the
+  // tie-break: price alone cannot say which one the customer picked.
+  //
+  // ⚠️ This fixture has now been moved TWICE, and the reason is the same both
+  // times — it kept being written from services the store had stopped selling.
+  // First Canada Post Expedited vs Regular, then Purolator's timed Express
+  // variants, which 2026-09-17 narrowed away. Each carrier now sells exactly
+  // one service, so a same-carrier tie cannot arise through the rules at all;
+  // the tie is expressed across two carriers instead. **A fixture naming a
+  // service the store does not sell tests a path no customer can reach.**
   const cpRates = {
     rates: [
       { object_id: 'r1', provider: 'Purolator', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Express' }, estimated_days: 7 },
-      { object_id: 'r2', provider: 'Purolator', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Express 9AM' }, estimated_days: 8 },
+      { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' }, estimated_days: 8 },
     ],
   };
 
@@ -634,8 +639,8 @@ describe('validateShipping label', () => {
     goodOrigin();
     stubShippo(201, cpRates);
     const { validateShipping } = await import('./shipping');
-    const out = await validateShipping(18.85, 'Purolator · Express 9AM', addr, 1);
-    expect(out.label).toBe('Purolator · Express 9AM');
+    const out = await validateShipping(18.85, 'Canada Post · Xpresspost', addr, 1);
+    expect(out.label).toBe('Canada Post · Xpresspost');
     expect(out.amount).toBe(18.85);
   });
 

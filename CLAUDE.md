@@ -1678,6 +1678,33 @@ Purolator: Express only. UPS: Standard only.** Expedited, Regular, Priority and
 Ground are no longer offered. Expedited mattered most — it was usually the
 cheapest Canada Post rate and therefore the pre-selected default on most orders.
 
+🔴 **Purolator is PLAIN Express only — the timed tiers were removed
+2026-09-17** (owner, asked directly). The rule was `/express/i`, on a code
+comment reasoning that the timed variants *"are all Express service"* — an
+inference, and an expensive one. Read off the live account that day, Nanaimo →
+Vancouver: plain **Express $16.33**, **Express 10:30 AM $34.06** (2.1×),
+**Express 9 AM $47.12** (2.9×), while the owner was reporting Purolator as too
+expensive. It is `/^(purolator\s+)?express$/i` now.
+- 🔑 **They were not reaching checkout, and that was luck.** `bestRateChoices()`
+  keeps the cheapest per carrier and drops an option beaten on price without
+  being faster, so all three quoting ~1 day meant plain Express won. One rate
+  change, or one address where 9 AM estimates a shorter time, and the $47 option
+  is the Purolator a customer sees.
+- 🔴 **The optional `purolator ` prefix is load-bearing.** Some responses name
+  the service "Purolator Express" rather than "Express", so a bare `^express$`
+  drops the carrier entirely there — and `applyServiceRules` then **RESCUES its
+  cheapest quote, which is Ground**. Tightening the rule would have started
+  selling the exact service it exists to block. Mutation-verified.
+- ⚠️ **This file has now shipped TWO rules on an inference about what "Express"
+  covers**, this one and the UPS inversion below. Both times the narrow reading
+  was the right one.
+- ⚠️ The equally-priced tie-break fixture in `shipping.test.ts` has been moved
+  **twice** for this reason — Canada Post Expedited/Regular, then Purolator's
+  timed variants. Each carrier now sells exactly one service, so a same-carrier
+  tie cannot arise through the rules at all and the tie is expressed across two
+  carriers. **A fixture naming a service the store does not sell tests a path no
+  customer can reach.**
+
 🔴 **The UPS rule was INVERTED for two days and shipped that way — read this
 before changing it a third time.** Owner, 2026-09-11: *"UPS is wrong again, it
 has to be UPS Standard not express."*

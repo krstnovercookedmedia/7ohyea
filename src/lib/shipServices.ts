@@ -45,11 +45,45 @@ export const SERVICE_RULES: { carrier: RegExp; allow: RegExp[]; why: string; res
   {
     // Purolator Ground and Express both quote. Ground is cheaper and slower and
     // was winning the default slot; Express is what the store wants to sell.
-    // `/express/i` deliberately also matches the timed variants (Express 9AM,
-    // Express 10:30AM, Express Evening) — those are all Express service.
+    //
+    // 🔴 **PLAIN Express, and only plain Express** (owner, 2026-09-17, asked
+    // directly). This was `/express/i`, on the reasoning that the timed variants
+    // "are all Express service" — an INFERENCE, and an expensive one. Read off
+    // the live account the same day, Nanaimo → Vancouver:
+    //
+    //     $16.33  Purolator · Express            ← the one that is sold
+    //     $34.06  Purolator · Express 10:30 AM   ← 2.1×
+    //     $47.12  Purolator · Express 9 AM       ← 2.9×
+    //
+    // Those two are guaranteed-delivery-*time* products, a different thing from
+    // the next-day service the store decided to sell, on a store whose owner was
+    // at that moment reporting Purolator as too expensive.
+    //
+    // 🔑 They were not reaching checkout, and that was LUCK rather than design:
+    // `bestRateChoices()` keeps the cheapest per carrier and drops an option
+    // beaten on price without being faster, so all three quoting ~1 day meant
+    // plain Express won. One rate change, or one address where 9 AM quotes a
+    // shorter estimate, and the $47 option is the Purolator a customer sees.
+    //
+    // ⚠️ This is the SECOND rule in this file to have shipped on an inference
+    // about what "Express" covers — see the UPS note below, which was an
+    // outright inversion. Both times the safe reading was the narrow one.
+    //
+    // The regex is ANCHORED, because `norm()` collapses whitespace but keeps
+    // it: "Express 9 AM" stays more than one word and fails. `Express
+    // Evening` and any future timed tier fail too, which is the point — a new
+    // premium variant must be added deliberately rather than inherited by a
+    // loose match.
+    // ⚠️ The optional `purolator ` prefix is load-bearing and a bare
+    // `^express$` broke it: some responses name the service "Purolator
+    // Express" rather than "Express", so anchoring without it would have
+    // dropped the carrier entirely wherever that spelling is used — and
+    // `applyServiceRules` would then have RESCUED its cheapest quote, which is
+    // Ground. Tightening the rule would have started selling the exact service
+    // it exists to block. Caught by a test that already covered both spellings.
     carrier: /purolator/i,
-    allow: [/express/i],
-    why: 'Purolator: Express only',
+    allow: [/^(purolator\s+)?express$/i],
+    why: 'Purolator: plain Express only (not the timed 9 AM / 10:30 AM tiers)',
   },
   {
     // 🔴 **UPS STANDARD, and only Standard.** Owner, 2026-09-11: *"UPS is wrong
