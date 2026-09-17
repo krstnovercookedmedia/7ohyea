@@ -4600,6 +4600,17 @@ function PromotionsSection() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<Partial<DiscountCode>>(BLANK_CODE);
+  /**
+   * The code being edited, or null when creating one.
+   *
+   * 🔴 Added 2026-09-17. Until now the only way to change a live code was to
+   * delete it and make a new one — which loses `uses_count` and, because
+   * `coupon_redemptions` references a code by its TEXT rather than by id, also
+   * loses every "one per account" record against it. So the customers who had
+   * already used it could use it again. Editing MOJITO15 to scope it to its own
+   * products had no safe route at all.
+   */
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -4625,6 +4636,18 @@ function PromotionsSection() {
   }, []);
 
   const setF = (k: keyof DiscountCode, v: unknown) => setForm(f => ({ ...f, [k]: v }));
+
+  const startNewCode = () => { setEditingId(null); setForm(BLANK_CODE); setShowForm(true); setNotice(''); };
+  const startEditCode = (c: DiscountCode) => {
+    // Copied, not referenced — editing the row in place would rewrite the table
+    // under the reader while they typed, and Cancel would have nothing to
+    // restore from.
+    setEditingId(c.id);
+    setForm({ ...c, product_ids: c.product_ids ?? [] });
+    setShowForm(true);
+    setNotice('');
+  };
+  const closeForm = () => { setShowForm(false); setEditingId(null); setForm(BLANK_CODE); };
 
   const scoped = form.product_ids ?? [];
   const toggleProduct = (id: string) => setF(
@@ -4655,9 +4678,30 @@ function PromotionsSection() {
       // nothing — the clearableFields.test.ts rule.
       product_ids: form.product_ids?.length ? form.product_ids : [],
     };
-    const res = await aFetch('/api/admin/discount-codes', { method: 'POST', body: JSON.stringify(payload) });
+    // 🔴 On an edit the CODE ITSELF is never sent. `coupon_redemptions` records a
+    // redemption against the code's TEXT, not its id, so renaming a live code
+    // orphans every one of those rows — the per-account limit silently stops
+    // applying and customers who already used it can use it again. Same reason
+    // a product's id is read-only after creation. The field is disabled in the
+    // form; this is the rule behind it.
+    const body = editingId
+      ? { id: editingId, ...payload, code: undefined }
+      : payload;
+    const res = await aFetch('/api/admin/discount-codes', {
+      method: editingId ? 'PATCH' : 'POST',
+      body: JSON.stringify(body),
+    });
     const d = await res.json();
-    if (d.error) { setNotice('Error: ' + d.error); } else { setNotice('Code created!'); setShowForm(false); setForm(BLANK_CODE); await load(); }
+    // aFetch does not throw on a 4xx, so the response is read before claiming
+    // anything — a rejected save that reported success would send the owner off
+    // believing a code was scoped when it still applied to everything.
+    if (!res.ok || d.error) {
+      setNotice('Error: ' + (d.error || 'that did not save'));
+    } else {
+      setNotice(editingId ? 'Code updated!' : 'Code created!');
+      closeForm();
+      await load();
+    }
     setSaving(false);
     setTimeout(() => setNotice(''), 3000);
   };
@@ -4692,15 +4736,37 @@ function PromotionsSection() {
         <div style={{ display: 'flex', gap: 10 }}>
           {notice && <span style={{ fontSize: 13, color: notice.startsWith('Error') ? 'var(--warn)' : 'var(--forest)', padding: '8px 0' }}>{notice}</span>}
           <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
-          {!showForm && <button className="btn btn-primary btn-sm" onClick={() => setShowForm(true)}>+ New code</button>}
+          {!showForm && <button className="btn btn-primary btn-sm" onClick={startNewCode}>+ New code</button>}
         </div>
       </div>
 
       {showForm && (
         <div className="card" style={{ padding: 24, marginBottom: 24 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 18 }}>New discount code</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 18 }}>
+            {editingId ? `Edit ${form.code}` : 'New discount code'}
+          </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14 }}>
-            <Field label="Code (auto-uppercased)" value={form.code || ''} onChange={v => setF('code', v)} placeholder="SAVE10" />
+            {/* 🔴 Read-only once the code exists. `coupon_redemptions` files a
+                redemption under the code's TEXT, with no foreign key, so
+                renaming a live code orphans every record of who has used it —
+                the per-account limit stops applying and anyone who already
+                redeemed it can redeem it again. Same rule, and the same reason,
+                as a product's id being fixed after creation. */}
+            {editingId ? (
+              <label style={{ display: 'block' }}>
+                <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Code</span>
+                <input
+                  value={form.code || ''}
+                  readOnly
+                  style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--mono)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper-2)', color: 'var(--ink-3)' }}
+                />
+                <span style={{ fontSize: 11.5, color: 'var(--ink-3)', display: 'block', marginTop: 4 }}>
+                  A code cannot be renamed — it would lose the record of who has already used it. To use a different word, create a new code.
+                </span>
+              </label>
+            ) : (
+              <Field label="Code (auto-uppercased)" value={form.code || ''} onChange={v => setF('code', v)} placeholder="SAVE10" />
+            )}
             <label style={{ display: 'block' }}>
               <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Type</span>
               <select value={form.type || 'percent'} onChange={e => setF('type', e.target.value)} style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
@@ -4775,8 +4841,10 @@ function PromotionsSection() {
             <span><strong>One-time use per account</strong> — customer must be signed in; blocks reuse even if they change their name or tweak their email.</span>
           </label>
           <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-            <button className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Create code'}</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => { setShowForm(false); setForm(BLANK_CODE); }}>Cancel</button>
+            <button className="btn btn-primary btn-sm" onClick={save} disabled={saving}>
+              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Create code'}
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={closeForm}>Cancel</button>
           </div>
         </div>
       )}
@@ -4842,7 +4910,8 @@ function PromotionsSection() {
                   padding: '3px 8px', borderRadius: 4, justifySelf: 'start',
                   ...PROMO_STATE_STYLE[promoState(c)],
                 }}>{PROMO_STATE_LABEL[promoState(c)]}</span>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '5px 9px' }} onClick={() => startEditCode(c)}>Edit</button>
                   <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '5px 9px' }} onClick={() => toggle(c)}>
                     {c.active ? 'Disable' : 'Enable'}
                   </button>

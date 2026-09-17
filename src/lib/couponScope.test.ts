@@ -175,3 +175,70 @@ describe('the admin order screen shows the money', () => {
     expect(detail).toMatch(/value=\{o\.total\}/);
   });
 });
+
+// ── Editing an existing code ───────────────────────────────────────────────
+//
+// 🔴 There was no edit at all. The only way to change a live code was to delete
+// it and make a new one — which loses `uses_count` and, because
+// `coupon_redemptions` files a redemption under the code's TEXT rather than its
+// id, every record of who had already used it. So scoping MOJITO15 to its own
+// products had no safe route: recreating it would have let every customer who
+// had already redeemed it redeem it again.
+describe('editing a discount code', () => {
+  const PANEL = strip(read('app', 'admin', 'page.tsx'));
+  const ROUTE = strip(read('app', 'api', 'admin', 'discount-codes', 'route.ts'));
+  const promos = (() => {
+    const start = PANEL.indexOf('function PromotionsSection');
+    expect(start, 'PromotionsSection not found').toBeGreaterThan(-1);
+    const end = PANEL.indexOf('\nfunction ', start + 1);
+    return PANEL.slice(start, end < 0 ? undefined : end);
+  })();
+
+  it('offers an Edit button on each code', () => {
+    expect(promos).toMatch(/onClick=\{\(\) => startEditCode\(c\)\}/);
+  });
+
+  it('🔴 updates the code it opened instead of creating a second one', () => {
+    // A PATCH, with the row's id. Posting would mint a duplicate of a live code
+    // and leave the original running.
+    expect(promos).toMatch(/method: editingId \? 'PATCH' : 'POST'/);
+    expect(promos).toMatch(/id: editingId/);
+  });
+
+  it('🔴 never sends the code text on an edit', () => {
+    expect(promos).toMatch(/code: undefined/);
+  });
+
+  it('🔴 and the ROUTE drops it too, so the form is not the only guard', () => {
+    // Hiding a field is a hint to a browser; this is the rule. The order-delete
+    // route follows the same pattern for the same reason.
+    expect(ROUTE).toMatch(/delete \(fields as Record<string, unknown>\)\.code;/);
+    expect(ROUTE).toMatch(/delete \(fields as Record<string, unknown>\)\.uses_count;/);
+  });
+
+  it('shows the code read-only while editing, with the reason', () => {
+    // An input that silently ignores what you type is worse than one that
+    // explains itself.
+    expect(promos).toMatch(/editingId \? \(/);
+    expect(promos).toMatch(/readOnly/);
+    expect(promos).toMatch(/cannot be renamed/i);
+  });
+
+  it('⚠️ checks the response rather than reporting success blindly', () => {
+    // aFetch does not throw on a 4xx. A rejected save reported as done would
+    // send the owner off believing a code was scoped while it still applied to
+    // everything — the exact bug being fixed.
+    expect(promos).toMatch(/if \(!res\.ok \|\| d\.error\)/);
+  });
+
+  it('opens on a COPY of the row, and Cancel restores nothing to the table', () => {
+    // Editing the row object in place would rewrite the table under the reader
+    // as they typed, and Cancel would have nothing to restore from.
+    expect(promos).toMatch(/setForm\(\{ \.\.\.c, product_ids: c\.product_ids \?\? \[\] \}\)/);
+    expect(promos).toMatch(/const closeForm = \(\) =>/);
+  });
+
+  it('a new code still starts blank, not on the last one edited', () => {
+    expect(promos).toMatch(/const startNewCode = \(\) => \{ setEditingId\(null\); setForm\(BLANK_CODE\);/);
+  });
+});

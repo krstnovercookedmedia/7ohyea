@@ -40,6 +40,21 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   if (!auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id, ...fields } = await req.json();
+  // 🔴 A code is NEVER renamed, and this is the rule rather than the form
+  // hiding a field. `coupon_redemptions` files each redemption under the code's
+  // TEXT, with no foreign key — so renaming a live code orphans every record of
+  // who has used it: the per-account limit silently stops applying and anyone
+  // who already redeemed it can redeem it again. Same reasoning as a product's
+  // id being fixed after creation, and the same reason the order-delete route
+  // re-checks its own rule instead of trusting the button.
+  //
+  // Dropped quietly rather than refused: the panel never sends it, so a request
+  // that does is either an old client or someone poking at the API, and
+  // neither is worth failing an otherwise valid edit over.
+  delete (fields as Record<string, unknown>).code;
+  // Likewise the counter — it is the store's own record of how many times the
+  // code has been redeemed, not an editable field.
+  delete (fields as Record<string, unknown>).uses_count;
   const sb = createServiceClient();
   const { data, error } = await sb.from('discount_codes').update(withCleanScope(fields)).eq('id', id).select().single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
