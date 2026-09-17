@@ -1,7 +1,7 @@
 import { reportError } from './report';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { contentWeightKg, type WeighedItem } from './parcelWeight';
-import { applyServiceRules, SERVICE_RULES } from './shipServices';
+import { applyServiceRules, SERVICE_RULES, serviceAllowed } from './shipServices';
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
 import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
@@ -973,6 +973,31 @@ export interface ClickshipDiagnosis {
   offered: string[];
   /** Carriers ClickShip quoted that the allow-list drops. */
   blocked: string[];
+  /**
+   * 🔴 **Every rate ClickShip returned, with its PRICE and whether we sell it.**
+   *
+   * The check reported carrier NAMES and nothing else, which is why "the rates
+   * are too high on Purolator" could not be answered from any screen: there was
+   * no way to see what Freightcom actually quoted, at which service, for how
+   * much, or which of them our own rules then dropped. The conversation ran for
+   * days on two numbers nobody could line up (Kyle, 2026-09-17: *"we are still
+   * checking it why the rates are high"*).
+   *
+   * 🔑 It matters most for the services we deliberately do NOT sell. Purolator
+   * is **Express only** and UPS is **Standard only** (owner's instruction,
+   * 2026-09-06), so a cheaper Purolator Ground can be quoted, dropped, and
+   * never appear — and from the cart that is indistinguishable from Freightcom
+   * quoting an expensive rate. That exact blindness is what let the UPS rule
+   * ship INVERTED for two days, selling the expensive air tier while the
+   * service the owner asked for was explicitly blocked.
+   *
+   * `sold` is the whole point: false means we had this price and chose not to
+   * offer it, and `reason` says which rule made that choice.
+   */
+  quotes: {
+    carrier: string; service: string; amount: number; days: number | null;
+    sold: boolean; reason: string | null;
+  }[];
   /** `source` names which variable is in force: CLICKSHIP_CARRIERS or SHIP_CARRIERS. */
   allowlist: { source: string; raw: string; entries: string[] };
   error: string | null;
@@ -1036,6 +1061,7 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     messages: [],
     offered: [],
     blocked: [],
+    quotes: [],
     allowlist: list,
     error: null,
     warning: null,
@@ -1094,6 +1120,32 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     d.carriers = [...new Set(rates.map(r => r.carrier).filter(Boolean))];
     d.offered = d.carriers.filter(c => carrierAllowed(c, allow));
     d.blocked = d.carriers.filter(c => !carrierAllowed(c, allow));
+    // 🔴 Every quote with its price and whether we actually sell it. Reported
+    // in the order Freightcom returned them, NOT sorted by price: the whole
+    // question being answered is "why is the cheap one not on my checkout",
+    // and re-ordering the list hides which ones arrived together.
+    //
+    // ⚠️ The carrier rule is checked BEFORE the service rule, because that is
+    // the order getRates() applies them in — a screen that reports the reasons
+    // in a different order than the code applies them will eventually name the
+    // wrong one.
+    d.quotes = rates.map(r => {
+      const carrierOk = carrierAllowed(r.carrier, allow);
+      const serviceOk = serviceAllowed(r.carrier, r.service);
+      return {
+        carrier: r.carrier, service: r.service, amount: r.amount, days: r.days,
+        sold: carrierOk && serviceOk,
+        reason: !carrierOk
+          ? `${r.carrier} is not in ${list.source}`
+          : !serviceOk
+            // The rule's own `why` string — "Purolator: Express only" — rather
+            // than a sentence assembled here, so the screen and the rule can
+            // never describe the policy differently.
+            ? (SERVICE_RULES.find(x => x.carrier.test(r.carrier))?.why
+                || `${r.service} is not sold`)
+            : null,
+      };
+    });
 
     if (!rates.length) {
       // Prefer a fact over the generic pointer, the way the Shippo check

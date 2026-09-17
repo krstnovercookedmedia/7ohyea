@@ -3158,3 +3158,75 @@ describe('residential surcharge', () => {
     expect(d.surcharges.signature).toBe('not-required');
   });
 });
+
+// ── "Why are the rates too high?" needs a service-by-service answer ─────────
+// 🔴 The ClickShip check reported carrier NAMES and nothing else, so nobody
+// could see what Freightcom quoted, at which service, for how much, or which of
+// them our own rules dropped. Kyle spent days comparing two numbers that could
+// not be lined up (2026-09-17: "we are still checking it why the rates are
+// high"). It matters most for the services we deliberately DON'T sell —
+// Purolator is Express only — because a cheaper Ground quote can be dropped by
+// us and look exactly like Freightcom being expensive.
+
+describe('the ClickShip check shows every quote and whether we sell it', () => {
+  const bare = () => readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('records the price, not just the carrier name', () => {
+    const lib = bare();
+    expect(lib).toMatch(/d\.quotes = rates\.map\(/);
+    const at = lib.indexOf('d.quotes = rates.map(');
+    const block = lib.slice(at, at + 900);
+    expect(block).toMatch(/amount: r\.amount/);
+    expect(block).toMatch(/service: r\.service/);
+    expect(block).toMatch(/carrier: r\.carrier/);
+  });
+
+  it('🔴 marks a rate we chose NOT to offer, and says which rule did it', () => {
+    // `sold: false` is the whole point — it means we had this price and did not
+    // show it. Without the reason the screen raises a question it cannot answer.
+    const lib = bare();
+    const at = lib.indexOf('d.quotes = rates.map(');
+    const block = lib.slice(at, at + 900);
+    expect(block).toMatch(/sold: carrierOk && serviceOk/);
+    expect(block).toMatch(/serviceAllowed\(r\.carrier, r\.service\)/);
+    expect(block).toMatch(/carrierAllowed\(r\.carrier, allow\)/);
+  });
+
+  it('⚠️ reports the reasons in the order getRates APPLIES them', () => {
+    // Carrier allow-list first, then the service rule. A screen that reports
+    // them in a different order than the code applies them eventually names the
+    // wrong one on a rate that fails both.
+    const lib = bare();
+    const at = lib.indexOf('d.quotes = rates.map(');
+    const block = lib.slice(at, at + 900);
+    // ⚠️ Both must be PRESENT before their order means anything. The first
+    // version asserted only `indexOf(a) < indexOf(b)` and a mutant that deleted
+    // `!carrierOk` entirely walked straight through, because indexOf returns
+    // -1 and -1 is less than everything. An ordering check on a value that may
+    // not exist is not an ordering check.
+    expect(block).toContain('!carrierOk');
+    expect(block).toContain('!serviceOk');
+    expect(block.indexOf('!carrierOk')).toBeLessThan(block.indexOf('!serviceOk'));
+  });
+
+  it('uses the RULE’s own wording rather than a sentence built here', () => {
+    // So the screen and the rule cannot describe the same policy differently.
+    const lib = bare();
+    const at = lib.indexOf('d.quotes = rates.map(');
+    // ⚠️ Lazy across the whole call, not `[^)]*` — the finder is an arrow
+    // function carrying its own parens, so a "not a )" match stops dead at the
+    // first inner one and reports correct code as missing. The same slip the
+    // formField() helper in addressUnit.test.ts records.
+    expect(lib.slice(at, at + 900)).toMatch(/SERVICE_RULES\.find\([\s\S]*?\)\?\.why/);
+  });
+
+  it('the panel renders the price and strikes through what is not sold', () => {
+    const panel = readFileSync(new URL('../app/admin/dev/DevPanel.tsx', import.meta.url), 'utf8')
+      .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    expect(panel).toMatch(/d\.quotes\.map\(/);
+    expect(panel).toMatch(/\$\{?q\.amount\.toFixed\(2\)/);
+    expect(panel).toMatch(/line-through/);
+    expect(panel).toMatch(/not sold/);
+  });
+});

@@ -751,6 +751,45 @@ function ClickshipCheck() {
                   value={d.currencies.length ? d.currencies.join(', ') : 'none'}
                   bad={d.currencies.length > 0 && !d.currencies.includes(d.storeCurrency)}
                 />
+                {/* 🔴 Every rate with its PRICE and whether we sell it. The rows
+                    above name carriers only, which is why "the rates are too
+                    high on Purolator" could not be checked against anything:
+                    a cheaper Purolator Ground can be quoted and dropped by our
+                    own service rule, and from the cart that looks identical to
+                    Freightcom quoting an expensive rate. A struck-through row
+                    is a price we HAD and chose not to offer. */}
+                {d.quotes.length > 0 && (
+                  <div style={{ marginTop: 14 }}>
+                    <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 6 }}>
+                      Every rate quoted ({d.quotes.filter(q => q.sold).length} of {d.quotes.length} reach checkout)
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {d.quotes.map((q, i) => (
+                        <div key={i} style={{
+                          display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap',
+                          fontSize: 13, lineHeight: 1.5,
+                          color: q.sold ? 'var(--ink)' : 'var(--ink-3)',
+                        }}>
+                          <span style={{ fontFamily: 'var(--mono)', minWidth: 72 }}>
+                            ${q.amount.toFixed(2)}
+                          </span>
+                          <span style={{
+                            fontWeight: q.sold ? 600 : 400,
+                            textDecoration: q.sold ? 'none' : 'line-through',
+                          }}>
+                            {q.carrier} · {q.service}
+                          </span>
+                          {q.days != null && (
+                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>~{q.days}d</span>
+                          )}
+                          {!q.sold && q.reason && (
+                            <span style={{ fontSize: 12, color: 'var(--warn)' }}>not sold — {q.reason}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {/* Freightcom names the offending field as a KEY inside `data`
                     and puts nothing readable in `message`, so these are usually
                     the only useful part of a rejection. */}
