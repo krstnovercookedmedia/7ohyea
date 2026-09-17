@@ -1,0 +1,177 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanProductIds, isScoped, eligibleSubtotal, couponSavings } from './couponScope';
+
+// 🔴 Every discount code discounted the WHOLE subtotal and there was no way to
+// say otherwise. MOJITO15 — named after one product — came off a $139 order of
+// Fruit Punch tablets. Owner, 2026-09-17: "The mojito15 code has been applying
+// to everything…. codes like this need to apply to specific products."
+//
+// 🔑 It hid for weeks because the admin order screen showed NO MONEY: quantities
+// but no prices, no code, no total. The money block and this rule shipped
+// together on purpose — a rule nobody can audit is how this happened.
+
+const read = (...p: string[]) => readFileSync(join(process.cwd(), 'src', ...p), 'utf8');
+const strip = (s: string) => s.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+const LINES = [
+  { id: 'mojito-15', amount: 30 },
+  { id: 'fruit-punch-50', amount: 139 },
+  { id: 'berry-cherry-15', amount: 12.5 },
+];
+const SUBTOTAL = 181.5;
+
+describe('reading the stored scope', () => {
+  it('⚠️ an absent or empty column means the WHOLE order', () => {
+    // What every code that predates this has. Nothing working today may change.
+    for (const v of [null, undefined, [], 'nonsense', 42, {}]) {
+      expect(cleanProductIds(v), String(v)).toEqual([]);
+      expect(isScoped(v), String(v)).toBe(false);
+    }
+  });
+
+  it('lower-cases and de-duplicates', () => {
+    // Matching is case-insensitive, so a stored `Mojito-15` that never matched
+    // would make the code silently refuse every cart.
+    expect(cleanProductIds(['Mojito-15', ' MOJITO-15 ', 'mojito-15'])).toEqual(['mojito-15']);
+  });
+
+  it('drops blanks rather than storing them', () => {
+    expect(cleanProductIds(['mojito-15', '', '   ', null])).toEqual(['mojito-15']);
+  });
+});
+
+describe('what a code is allowed to discount', () => {
+  it('an unscoped code still gets the whole subtotal', () => {
+    expect(eligibleSubtotal(LINES, [], SUBTOTAL)).toBe(SUBTOTAL);
+    expect(eligibleSubtotal(undefined, null, SUBTOTAL)).toBe(SUBTOTAL);
+  });
+
+  it('🔴 a scoped code gets ONLY its own products lines', () => {
+    expect(eligibleSubtotal(LINES, ['mojito-15'], SUBTOTAL)).toBe(30);
+    expect(eligibleSubtotal(LINES, ['mojito-15', 'berry-cherry-15'], SUBTOTAL)).toBe(42.5);
+  });
+
+  it('🔴 a scoped code with NO lines gets ZERO, never the subtotal', () => {
+    // The whole bug, as a fallback: a caller that forgot to pass its lines
+    // would otherwise get the code applied to everything — silently, which is
+    // exactly how it behaved for its entire life. Fail closed on money.
+    expect(eligibleSubtotal(undefined, ['mojito-15'], SUBTOTAL)).toBe(0);
+    expect(eligibleSubtotal([], ['mojito-15'], SUBTOTAL)).toBe(0);
+  });
+
+  it('matches ids case-insensitively on both sides', () => {
+    expect(eligibleSubtotal([{ id: 'MOJITO-15', amount: 30 }], ['mojito-15'], 30)).toBe(30);
+  });
+
+  it('is zero when the cart holds none of the named products', () => {
+    expect(eligibleSubtotal(LINES, ['grape-15'], SUBTOTAL)).toBe(0);
+  });
+});
+
+describe('what it takes off', () => {
+  it('🔴 a percentage applies to the eligible part, not the order', () => {
+    // The reported bug in one number: 15% of a $30 mojito line is $4.50, not
+    // 15% of the $181.50 order.
+    expect(couponSavings('percent', 15, 30)).toBe(4.5);
+    expect(couponSavings('percent', 15, SUBTOTAL)).toBe(27.23);
+  });
+
+  it('🔴 a fixed amount is capped at the eligible part', () => {
+    // "$20 off mojito" must not take $20 off an order holding $6 of mojito and
+    // $200 of something else.
+    expect(couponSavings('fixed', 20, 6)).toBe(6);
+    expect(couponSavings('fixed', 20, 100)).toBe(20);
+  });
+
+  it('takes nothing off when nothing qualifies', () => {
+    expect(couponSavings('percent', 15, 0)).toBe(0);
+    expect(couponSavings('fixed', 20, 0)).toBe(0);
+  });
+});
+
+describe('the pipeline applies it', () => {
+  const COUPONS = strip(read('lib', 'coupons.ts'));
+  const CHECKOUT = strip(read('lib', 'checkout.ts'));
+  const DISCOUNT_ROUTE = strip(read('app', 'api', 'discount', 'route.ts'));
+  const PANEL = strip(read('app', 'admin', 'page.tsx'));
+
+  it('🔴 validateDiscount computes the saving on the ELIGIBLE part', () => {
+    expect(COUPONS).toContain('eligibleSubtotal(lines, productIds, subtotal)');
+    expect(COUPONS).toContain('couponSavings(data.type, data.value, eligible)');
+    // The expression it replaces. Either half coming back reinstates the bug.
+    expect(COUPONS).not.toMatch(/subtotal \* \(data\.value \/ 100\)/);
+    expect(COUPONS).not.toMatch(/Math\.min\(Number\(data\.value\), subtotal\)/);
+  });
+
+  it('🔴 refuses a scoped code the cart does not qualify for', () => {
+    expect(COUPONS).toMatch(/productIds\.length && eligible <= 0/);
+    // Named as a scope problem, not a bad code — the customer typed it right.
+    expect(COUPONS).toMatch(/only applies to certain products/i);
+  });
+
+  it('🔴 checkout passes the priced lines, built from the CATALOGUE', () => {
+    // Without them a scoped code refuses every order; with client-sent amounts
+    // a crafted request would decide its own saving.
+    expect(CHECKOUT).toMatch(/validateDiscount\(sb, input\.discount_code, subtotal, input\.token, pricedLines\)/);
+    expect(CHECKOUT).toMatch(/pricedLines\.push\(\{ id: p\.id, amount: lineAmount \}\)/);
+    expect(CHECKOUT).toMatch(/packPrice\(p, pack\) \* qty/);
+  });
+
+  it('🔴 the live check prices the cart server-side, never from the body', () => {
+    expect(DISCOUNT_ROUTE).toContain('await getProducts()');
+    expect(DISCOUNT_ROUTE).toMatch(/packPrice\(p, it\.pack \?\? 1\) \* it\.qty/);
+    // An amount arriving in the request must not be believed.
+    expect(DISCOUNT_ROUTE).not.toMatch(/amount: it\.amount/);
+  });
+
+  it('the admin always sends an ARRAY, so the last product can be cleared', () => {
+    // JSON.stringify drops undefined keys, so unticking the last box would
+    // appear to save and change nothing — the clearableFields.test.ts rule.
+    expect(PANEL).toMatch(/product_ids: form\.product_ids\?\.length \? form\.product_ids : \[\]/);
+  });
+
+  it('⚠️ the codes LIST shows the scope, not only the editor', () => {
+    // A restriction you must open a form to discover is one nobody checks,
+    // which is how this ran against every order for weeks.
+    // ⚠️ Matched on the JSX, not on the rendered sentence: the label is
+    // `{n} product{n === 1 ? '' : 's'} only`, so the literal "products only"
+    // never appears in the source and the obvious assertion fails against
+    // correct markup.
+    expect(PANEL).toMatch(/c\.product_ids\?\.length \?/);
+    expect(PANEL).toMatch(/\} only/);
+    expect(PANEL).toMatch(/whole order/);
+  });
+});
+
+describe('the admin order screen shows the money', () => {
+  const PANEL = strip(read('app', 'admin', 'page.tsx'));
+  // Bounded by the next top-level function, not by a named one — `ImageField`
+  // sits ABOVE OrderDetail in the file, so slicing to it produced an empty
+  // string and every assertion below "passed" against nothing.
+  const detail = (() => {
+    const start = PANEL.indexOf('function OrderDetail');
+    expect(start, 'OrderDetail not found').toBeGreaterThan(-1);
+    const end = PANEL.indexOf('\nfunction ', start + 1);
+    return PANEL.slice(start, end < 0 ? undefined : end);
+  })();
+
+  it('🔴 prints the discount, the code, and the total', () => {
+    // Its absence is why this went unnoticed: quantities were listed, money was
+    // not, so the only way to see what a customer paid was their own screenshot.
+    for (const label of ['Subtotal', 'Discount', 'Shipping', 'Tax', 'Total']) {
+      expect(detail, label).toContain(label);
+    }
+    expect(detail).toMatch(/o\.discount_code/);
+    expect(detail).toMatch(/o\.discount_amount/);
+  });
+
+  it('⚠️ reads the stored figures rather than recomputing them', () => {
+    // A second implementation of the pricing would eventually disagree with
+    // priceOrder, and then this screen would be confidently wrong instead of
+    // merely silent.
+    expect(detail).not.toMatch(/packPrice\(/);
+    expect(detail).toMatch(/value=\{o\.total\}/);
+  });
+});

@@ -1,3 +1,5 @@
+import { cleanProductIds, eligibleSubtotal, couponSavings, type ScopedLine } from './couponScope';
+
 // Normalize an email so address tricks (dots and +tags on Gmail, plus-tags
 // elsewhere) can't be used to dodge one-per-account coupon limits.
 export function normalizeEmail(email: string): string {
@@ -23,7 +25,24 @@ export async function validateDiscount(
   code: string | undefined,
   subtotal: number,
   token?: string,
-): Promise<{ valid: boolean; error?: string; id?: string; code?: string; type?: string; value?: number; savings: number }> {
+  /**
+   * The priced lines of the order.
+   *
+   * 🔴 Required for a code restricted to particular products — without them
+   * nothing can be shown to qualify and the code is refused rather than applied
+   * to the whole order. That is the fix for `MOJITO15` coming off a $139 order
+   * of Fruit Punch. An unscoped code ignores this entirely, so every existing
+   * caller and every existing code behaves exactly as before.
+   */
+  lines?: ScopedLine[],
+): Promise<{
+  valid: boolean; error?: string; id?: string; code?: string; type?: string;
+  value?: number; savings: number;
+  /** Which products it was allowed to touch — empty means the whole order. */
+  productIds?: string[];
+  /** The part of the subtotal it actually applied to. */
+  eligible?: number;
+}> {
   if (!code) return { valid: false, savings: 0 };
 
   const { data, error } = await sb
@@ -75,9 +94,22 @@ export async function validateDiscount(
     if (used >= limit) return { valid: false, error: "You've already used this code.", savings: 0 };
   }
 
-  const savings = data.type === 'percent'
-    ? Math.round(subtotal * (data.value / 100) * 100) / 100
-    : Math.min(Number(data.value), subtotal);
+  // 🔴 The saving is computed on the part of the order this code is ALLOWED to
+  // discount, which for an unscoped code is the whole subtotal — unchanged —
+  // and for a scoped one is only its own products' lines.
+  const productIds = cleanProductIds(data.product_ids);
+  const eligible = eligibleSubtotal(lines, productIds, subtotal);
+  if (productIds.length && eligible <= 0) {
+    // Named as a scope problem, not as a bad code: the customer typed it
+    // correctly and it is real, it just does not cover what is in their cart.
+    // "That code doesn't look right" would send them hunting for a typo.
+    return { valid: false, error: 'That code only applies to certain products, and none of them are in your cart.', savings: 0 };
+  }
 
-  return { valid: true, id: data.id, code: data.code, type: data.type, value: data.value, savings };
+  const savings = couponSavings(data.type, data.value, eligible);
+
+  return {
+    valid: true, id: data.id, code: data.code, type: data.type, value: data.value,
+    savings, productIds, eligible,
+  };
 }

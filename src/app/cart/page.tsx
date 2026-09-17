@@ -642,7 +642,15 @@ export default function CartPage() {
       const res = await fetch('/api/discount', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: promoCode, subtotal, token: ps?.access_token }),
+        // `items` so a product-scoped code can be checked against what is
+        // actually in the cart. Ids and quantities only — the route prices them
+        // from the catalogue.
+        body: JSON.stringify({
+          code: promoCode,
+          subtotal,
+          token: ps?.access_token,
+          items: items.map(i => ({ id: i.id, qty: i.qty, pack: i.pack ?? 1 })),
+        }),
       });
       if (!res.ok) { setPromoError("That didn't go through. Please try again."); return; }
       const data = await res.json();

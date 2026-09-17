@@ -1,6 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
+import { cleanProductIds } from '@/lib/couponScope';
+
+/**
+ * Normalise the product scope on the way in.
+ *
+ * Ids are lower-cased and de-duplicated here, not just in the browser, because
+ * this decides money: `eligibleSubtotal` matches case-insensitively, and a
+ * stored `Mojito-15` that never matches would silently make a code refuse every
+ * cart. Absent stays absent — only a value that was sent is rewritten, so a
+ * PATCH that does not mention the field cannot blank it.
+ */
+function withCleanScope(body: Record<string, unknown>): Record<string, unknown> {
+  if (!('product_ids' in body)) return body;
+  return { ...body, product_ids: cleanProductIds(body.product_ids) };
+}
 
 const auth = (req: NextRequest) => requirePerm(req, 'promotions');
 
@@ -15,7 +30,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await req.json();
-  const code = { ...body, code: String(body.code || '').toUpperCase().trim() };
+  const code = withCleanScope({ ...body, code: String(body.code || '').toUpperCase().trim() });
   const sb = createServiceClient();
   const { data, error } = await sb.from('discount_codes').insert(code).select().single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -26,7 +41,7 @@ export async function PATCH(req: NextRequest) {
   if (!auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id, ...fields } = await req.json();
   const sb = createServiceClient();
-  const { data, error } = await sb.from('discount_codes').update(fields).eq('id', id).select().single();
+  const { data, error } = await sb.from('discount_codes').update(withCleanScope(fields)).eq('id', id).select().single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ code: data });
 }

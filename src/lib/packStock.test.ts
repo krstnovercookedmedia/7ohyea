@@ -244,10 +244,18 @@ describe('the source rules that keep this honest', () => {
     // the tier list, so greying a tile is a hint to a browser and this is the
     // rule. The refusal must also sit before the subtotal line, or the order is
     // priced from a size it is about to refuse.
+    //
+    // ⚠️ Anchored on the pack-price CALL, not on `subtotal += packPrice`. That
+    // one line became two on 2026-09-17, when product-scoped discount codes
+    // needed each line's amount kept as well as summed, and the old pattern
+    // then matched nothing and returned -1 — which passed the "greater than"
+    // test backwards and failed for the right reason by luck. Narrowed to the
+    // thing that actually prices a line, which cannot be renamed away.
     const s = src('src/lib/checkout.ts');
     const refuse = s.indexOf('packSoldOut(p, pack)');
-    const price = s.indexOf('subtotal += packPrice');
-    expect(refuse).toBeGreaterThan(-1);
+    const price = s.indexOf('packPrice(p, pack) * qty');
+    expect(refuse, 'the sold-out refusal is gone').toBeGreaterThan(-1);
+    expect(price, 'nothing prices a line any more').toBeGreaterThan(-1);
     expect(price).toBeGreaterThan(refuse);
   });
 

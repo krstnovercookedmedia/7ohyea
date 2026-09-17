@@ -88,6 +88,7 @@ export async function priceOrder(
   // Subtotal from the catalogue's own prices — the client's numbers are never
   // read. packPrice applies the bulk tier for the chosen pack size.
   let subtotal = 0;
+  const pricedLines: { id: string; amount: number }[] = [];
   for (const { id, qty, pack = 1 } of items) {
     const p = catalog.find(x => x.id === id);
     if (!p) return { ok: false, error: `Product not found: ${id}` };
@@ -107,7 +108,12 @@ export async function priceOrder(
         error: `${packTierLabel(pack, p.unit)} of ${p.name} is sold out. Please choose another size.`,
       };
     }
-    subtotal += packPrice(p, pack) * qty;
+    const lineAmount = Math.round(packPrice(p, pack) * qty * 100) / 100;
+    subtotal += lineAmount;
+    // Kept so a product-scoped discount can be priced against its own lines
+    // rather than against the order. Built from the CATALOGUE price, like the
+    // subtotal itself — never from anything the client sent.
+    pricedLines.push({ id: p.id, amount: lineAmount });
   }
 
   const itemCount = items.reduce((s, i) => s + (Number(i.qty) || 1), 0);
@@ -129,7 +135,7 @@ export async function priceOrder(
   const shipping = quotedShipping;
 
   const discountResult = input.discount_code
-    ? await validateDiscount(sb, input.discount_code, subtotal, input.token)
+    ? await validateDiscount(sb, input.discount_code, subtotal, input.token, pricedLines)
     : null;
   const discount = discountResult?.valid ? discountResult : null;
   const discountAmount = discount?.savings || 0;

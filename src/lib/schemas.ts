@@ -84,6 +84,14 @@ export const discountCheckSchema = z.object({
   code: shortText(40).min(1),
   subtotal: z.coerce.number().min(0).max(1_000_000).optional(),
   token: z.string().max(4000).optional(),
+  // What is in the cart, so a product-scoped code can be priced against its own
+  // lines. Ids and quantities only — the route prices them from the catalogue,
+  // never from anything the browser claims a line is worth.
+  items: z.array(z.object({
+    id: shortText(80).min(1),
+    qty: z.coerce.number().int().min(1).max(1000),
+    pack: z.coerce.number().int().min(1).max(1000).optional(),
+  })).max(100).optional(),
 });
 
 export const reviewSchema = z.object({

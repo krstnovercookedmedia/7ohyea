@@ -1723,6 +1723,31 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
  * end up disagreeing about whether a label was printed — the `trackingUrl()`
  * failure this codebase already records.
  */
+/**
+ * One line of the order's money column.
+ *
+ * At module scope deliberately: a component declared inside another is a new
+ * type on every render, so React unmounts and remounts the subtree — the
+ * `ReadRow` lesson from the account page.
+ *
+ * An undefined amount prints "—" rather than "$0.00". Orders placed before a
+ * column existed genuinely have no value, and a confident zero is worse than an
+ * honest blank on a screen someone is reconciling against a bank statement.
+ */
+function MoneyRow({ label, value, strong, tone }: {
+  label: string; value?: number | null; strong?: boolean; tone?: string;
+}) {
+  const n = value === null || value === undefined ? null : Number(value);
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '3px 0' }}>
+      <span style={{ color: strong ? 'var(--ink)' : 'var(--ink-3)', fontWeight: strong ? 700 : 400, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+      <span className="mono" style={{ fontWeight: strong ? 700 : 600, color: tone || (strong ? 'var(--ink)' : 'var(--ink-2)'), flexShrink: 0 }}>
+        {n === null || Number.isNaN(n) ? '—' : `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`}
+      </span>
+    </div>
+  );
+}
+
 function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
   o: Order; names: Record<string, string>; catalogUnits: Record<string, Product['unit']>;
   onPrint: (orderId: string) => void; printing: string; notice: string;
@@ -1828,6 +1853,39 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
             })}
           </div>
         )}
+
+        {/* 🔴 THE MONEY. This block did not exist, and its absence is why a
+            discount code applying to the wrong products went unnoticed for
+            weeks: the panel listed quantities and no prices, no code and no
+            total, so the only way to see what a customer was actually charged
+            was to read it off their own screenshot. Owner, 2026-09-17: "this
+            took me a bit to catch this because dollar amounts and discounts
+            don't show in the backend".
+
+            Read straight off the stored columns — the figures the customer was
+            charged — never recomputed here. A second implementation of the
+            pricing would eventually disagree with `priceOrder`, and then this
+            screen would be confidently wrong instead of merely silent. */}
+        <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--line-2)', fontSize: 13 }}>
+          <MoneyRow label="Subtotal" value={o.subtotal} />
+          {Number(o.discount_amount) > 0 && (
+            <MoneyRow
+              label={o.discount_code ? `Discount · ${o.discount_code}` : 'Discount'}
+              value={-Number(o.discount_amount)}
+              tone="var(--forest-deep)"
+            />
+          )}
+          {Number(o.points_discount) > 0 && (
+            <MoneyRow
+              label={`Points${o.points_redeemed ? ` · ${o.points_redeemed} redeemed` : ''}`}
+              value={-Number(o.points_discount)}
+              tone="var(--forest-deep)"
+            />
+          )}
+          <MoneyRow label={o.shipping_method ? `Shipping · ${o.shipping_method}` : 'Shipping'} value={o.shipping} />
+          <MoneyRow label="Tax" value={o.tax} />
+          <MoneyRow label="Total" value={o.total} strong />
+        </div>
         {o.shipping_method && (
           <div style={{ marginTop: 12, fontSize: 12, color: 'var(--ink-3)' }}>
             Chose <strong style={{ color: 'var(--ink-2)' }}>{o.shipping_method}</strong> at checkout
@@ -4525,12 +4583,17 @@ interface DiscountCode {
   // never ends, so every code that predates the schedule column is unaffected.
   starts_at: string | null; expires_at: string | null;
   login_required?: boolean; per_account_limit?: number | null;
+  /** Products this code may discount. NULL/empty = the whole order. */
+  product_ids?: string[] | null;
 }
 
-const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1 };
+const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1, product_ids: [] };
 
 function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
+  // For the product picker. Read from /api/products so a product added through
+  // this panel is pickable without a deploy — the FEATURED_IDS mistake.
+  const [catalog, setCatalog] = useState<{ id: string; name: string }[]>([]);
   const [csearch, setCsearch] = useState('');
   const [cfilter, setCfilter] = useState<'all' | 'active' | 'scheduled' | 'expired'>('all');
   const [csort, setCsort] = useState<'new' | 'used'>('new');
@@ -4552,7 +4615,22 @@ function PromotionsSection() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    // Failure is not fatal: the picker falls back to "every product", which is
+    // the behaviour every code had before this existed.
+    fetch('/api/products')
+      .then(r => r.json())
+      .then(d => setCatalog((d.products || []).map((p: { id: string; name: string }) => ({ id: p.id, name: p.name }))))
+      .catch(() => {});
+  }, []);
+
   const setF = (k: keyof DiscountCode, v: unknown) => setForm(f => ({ ...f, [k]: v }));
+
+  const scoped = form.product_ids ?? [];
+  const toggleProduct = (id: string) => setF(
+    'product_ids',
+    scoped.includes(id) ? scoped.filter(x => x !== id) : [...scoped, id],
+  );
 
   const save = async () => {
     if (!form.code?.trim()) { setNotice('Code is required.'); return; }
@@ -4572,6 +4650,10 @@ function PromotionsSection() {
       expires_at: form.expires_at || null,
       login_required: form.login_required !== false,
       per_account_limit: form.login_required !== false ? 1 : null,
+      // 🔴 Always an ARRAY, never undefined. JSON.stringify drops undefined
+      // keys, so clearing the last product would appear to save and change
+      // nothing — the clearableFields.test.ts rule.
+      product_ids: form.product_ids?.length ? form.product_ids : [],
     };
     const res = await aFetch('/api/admin/discount-codes', { method: 'POST', body: JSON.stringify(payload) });
     const d = await res.json();
@@ -4654,6 +4736,40 @@ function PromotionsSection() {
               </strong>
             )}
           </p>
+          {/* 🔴 Which products the code may discount. Added 2026-09-17: MOJITO15
+              was named after one product and took its percentage off the whole
+              order, because there was no way to say otherwise. Nothing ticked
+              means the whole order, which is what every existing code does — so
+              this is opt-in and cannot change a code that works today. */}
+          <div style={{ marginTop: 18 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>Applies to</div>
+            <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '0 0 8px' }}>
+              {scoped.length === 0
+                ? 'Every product — the discount comes off the whole order.'
+                : `Only the ${scoped.length} product${scoped.length === 1 ? '' : 's'} ticked below. The discount is worked out on those lines only, not on the rest of the order.`}
+            </p>
+            {catalog.length === 0 ? (
+              <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: 0 }}>Loading products…</p>
+            ) : (
+              <>
+                {scoped.length > 0 && (
+                  <button className="btn btn-ghost btn-sm" style={{ fontSize: 12, marginBottom: 8 }} onClick={() => setF('product_ids', [])}>
+                    Clear — apply to everything
+                  </button>
+                )}
+                {/* Capped and scrollable: 25 products would otherwise push the
+                    Create button off the screen, and this form is already tall. */}
+                <div style={{ maxHeight: 190, overflowY: 'auto', border: '1px solid var(--line-2)', borderRadius: 8, padding: '8px 12px' }}>
+                  {catalog.map(p => (
+                    <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '4px 0', cursor: 'pointer', fontSize: 13 }}>
+                      <input type="checkbox" checked={scoped.includes(p.id)} onChange={() => toggleProduct(p.id)} />
+                      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, cursor: 'pointer', fontSize: 13.5 }}>
             <input type="checkbox" checked={form.login_required !== false} onChange={e => setF('login_required', e.target.checked)} style={{ marginTop: 3 }} />
             <span><strong>One-time use per account</strong> — customer must be signed in; blocks reuse even if they change their name or tweak their email.</span>
@@ -4694,7 +4810,24 @@ function PromotionsSection() {
             </div>
             {[...vCodes].sort((a, b) => csort === 'used' ? b.uses_count - a.uses_count : +new Date(b.created_at) - +new Date(a.created_at)).map((c, i) => (
               <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 1fr 0.9fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
-                <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest-deep)' }}>{c.code}</span>
+                <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest-deep)', minWidth: 0 }}>
+                  {c.code}
+                  {/* Visible in the LIST, not only in the editor. A code whose
+                      scope you have to open a form to discover is one nobody
+                      checks — which is how MOJITO15 ran against every order. */}
+                  {c.product_ids?.length ? (
+                    <span
+                      title={`Only applies to: ${c.product_ids.join(', ')}`}
+                      style={{ display: 'block', fontFamily: 'var(--sans)', fontWeight: 600, fontSize: 10.5, color: '#a05208', letterSpacing: 0, textTransform: 'none' }}
+                    >
+                      {c.product_ids.length} product{c.product_ids.length === 1 ? '' : 's'} only
+                    </span>
+                  ) : (
+                    <span style={{ display: 'block', fontFamily: 'var(--sans)', fontWeight: 400, fontSize: 10.5, color: 'var(--ink-4)', letterSpacing: 0, textTransform: 'none' }}>
+                      whole order
+                    </span>
+                  )}
+                </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
                 <span style={{ fontWeight: 600 }}>{c.type === 'percent' ? `${c.value}%` : `$${Number(c.value).toFixed(2)}`}</span>
                 <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''}</span>
