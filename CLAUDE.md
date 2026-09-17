@@ -830,7 +830,7 @@ what the programme owed. Both halves now live in one tab.
   `FLAT_RATE_FALLBACK` still applies when the address is incomplete, the carrier
   call fails, or every quote is filtered out — a real path, just not the usual
   one. **ClickShip is built to spec too** — see the ClickShip section below.
-- 🔴 **The fallback is $20, raised from $12 on 2026-08-29.** It fires exactly
+- 🔴 **The fallback is $25.** It fires exactly
   when the carrier could not be asked, which is when the true cost is least
   knowable, so it sits at the TOP of the observed range rather than below it
   (UPS Standard $15.35 to Niagara Falls; $15–20 typical per the owner). At $12
@@ -843,6 +843,40 @@ what the programme owed. Both halves now live in one tab.
   the shape of that mention rather than exempting the file. The checkout and
   shipping tests read the constant too; hardcoded `12`s in them read as verified
   arithmetic while encoding a rate that had moved.
+- 🔴 **THE ORDER'S RE-QUOTE MUST OUTLAST THE SLOWEST PROVIDER** — the reason
+  orders were landing on the flat rate while the cart had shown a real carrier
+  price. Kyle, 2026-09-17: *"Still seeing quite a few orders coming through with
+  the default $25 shipping charge, calculator is still not working properly all
+  the time"*. The calculator was working.
+  **The cart and the order asked the same question with different clocks.**
+  `/api/shipping-rates` allows 17s, so the customer was shown Purolator or UPS
+  and picked it. `validateShipping` then re-quotes to verify that claim and
+  capped the whole thing at **7000ms** — below the ~12s ClickShip needs when it
+  polls three or four times, which is its NORMAL behaviour. Nothing matched, so
+  the order silently recorded `FLAT_RATE_FALLBACK`. Every step was individually
+  correct, which is why `error_log` was clean and why the customer's screen
+  looked right the whole way through.
+  🔑 **It is the same fault recorded two bullets up for the cart route** — *"a
+  single 6s cap for both cut ClickShip off while it was working normally, every
+  time"* — fixed there 2026-09-01, and this backstop was never moved with it.
+  **Fixing one instance of a shared clock and leaving the other is how a symptom
+  migrates instead of going away**: it stopped presenting as "no rates at
+  checkout" and started presenting as "the wrong price on the order", which
+  nobody is looking at a screen to notice.
+  🔴 **The orders route had NO `maxDuration`**, so it ran on the platform's 10s
+  default — that is what forced the backstop down to 7s in the first place. Both
+  move together: `maxDuration = 30`, and `ORDER_QUOTE_BACKSTOP_MS` is **derived**
+  from `Math.max(...PROVIDER_QUOTE_TIMEOUT_MS) + 3000`, never a literal. A
+  literal goes stale the moment a provider's cap moves, exactly as 7000 did.
+  ⚠️ `maxDuration` is build output, not an env var — it needs a deploy.
+- 🔴 **Falling back to the flat rate is REPORTED (`shipping.fallback`).** It used
+  to happen in silence, which is why "quite a few orders" could not be turned
+  into a list. The row carries the destination, the customer's claim and every
+  rate that came back, and separates **"no rates returned"** from **"rates
+  returned and none matched"** — a carrier outage and a stale cart need opposite
+  fixes. `shipping.clickship.norates` now records the destination too: it fired
+  52 times in four days with every row identical, so "no carrier serves this
+  pair" could not be checked against a single real address.
 - **No customer-facing page may name a shipping price** (added 2026-08-29). No
   page can know whether a live rate or the fallback will apply, so any figure is
   a coin flip. Copy says "calculated from your address at checkout" instead, and
@@ -4371,6 +4405,36 @@ on purpose, so this is reachable by anyone whose cart predates a retirement.
     **empty string** — lazy plus an end anchor is satisfied by matching nothing
     — so the first version reported no message for every case and read as the
     copy being missing.
+- 🔴 **The PROVINCE must agree with the postal code** (`provinceMismatch` in
+  `postal.ts`, added 2026-09-17). The checkout form pre-selects **BC** and the
+  province is what `calcTax` charges from, so an Alberta customer who never
+  opens the dropdown is billed **12% instead of 5%** — PST collected from
+  someone who does not owe it — and the label carries a province that
+  contradicts its own postal code.
+  ⚠️ **No order has ever done this.** Checked against the live `orders` table:
+  zero mismatches across the whole history, so customers do change the dropdown.
+  **That result is why the pre-selected BC was KEPT rather than removed** —
+  dropping it adds a required step to checkout on the ~99% phone path to prevent
+  something that has not happened, while a check costs nothing to anyone filling
+  the form in correctly. `error_log` is what shows it *can* happen: fourteen live
+  quotes went out as BC with a postal code from Edmonton, Toronto, Nova Scotia,
+  Quebec, Kingston or Calgary, each refused by UPS with "invalid for BC Canada".
+  Those were people mid-typing who fixed it in time. Nothing guarantees the next.
+  - The first letter of a Canadian postal code is assigned strictly by province,
+    so this is decisive. **`X` is deliberately absent** — it covers NT *and* NU,
+    and a code mapping to two provinces cannot contradict either.
+  - **Checked AFTER the incomplete-postal rule, never before**: a code that
+    cannot be read cannot name a province, and reporting this first sends the
+    customer to the field they got right.
+  - 🔴 **The province `<select>` rendered no error at all.** It is hand-rolled
+    rather than a `FormField`, so an error could be set and never drawn —
+    pressing Place order would appear to do nothing. Its a11y wiring is written
+    out like `FormField`'s, for the same reason.
+  - Pinned by `postal.test.ts`, **seven mutations verified**. ⚠️ One test had to
+    be widened: both incomplete-postal cases used `'BC'`, which is exactly what a
+    mutant falling back to `?? 'BC'` invents, so neither could tell them apart.
+    What that mutant breaks is an **Ontario** customer mid-typing being told
+    their own address is in BC.
 - 🔴 **The unit line and the notes field say, in their own labels, which one
   reaches the driver** (client, 2026-09-13: put *"Apartment or unit
   number/additional delivery instructions"*, and change *"Additional notes"* to
@@ -4388,8 +4452,14 @@ on purpose, so this is reachable by anyone whose cart predates a retirement.
   same sentence twice a few pixels apart once the label carried it, which is the
   Ship modal trap. What is left is the half the label does not say — where
   instructions *do* go.
-  🔴 **`maxLength={80}` on the unit field matches the `slice(0, 80)`
+  🔴 **`maxLength={30}` on the unit field matches the `slice(0, 30)`
   `shipping.ts` applies to `street2`, and the test asserts the two are equal.**
+  🔴 **30 is CLICKSHIP'S limit, not a layout choice** (owner via Kyle,
+  2026-09-17: *"clickship doesn't allow any more and the label won't print if
+  someone puts more in there"*). It was 80, and the two call sites agreed at 80
+  — agreeing is not the same as being right, so `addressUnit.test.ts` now names
+  the ceiling as well as tying the two together. The hint states the number: a
+  `maxLength` that silently stops the typing reads as a broken field.
   Without the cap a long instruction is accepted, stored on the order in full,
   shown in `/admin` in full — and silently cut on the label, so the customer,
   the screen and the parcel disagree and only the parcel is wrong. The zod
@@ -4704,6 +4774,32 @@ the **powders** are tested.
   descriptions is the owner's copy decision. **Add the guard pattern in the same
   change that fixes them**, never before, or the build goes red and then goes
   unread.
+
+## The customer is told PROCESSED, never shipped (`src/lib/fulfilmentCopy.ts`)
+Owner via Kyle, 2026-09-17: *"orders do not show as shipped on peoples accounts
+on the site when labels have been printed. Needs to say 'order processed and
+shipping soon, please keep an eye on your tracking'"*.
+
+🔴 **`fulfillment_status = 'fulfilled'` means A LABEL WAS BOUGHT and nothing
+more.** The parcel sits in Nanaimo until it is handed over — next business day,
+or Tuesday over a long weekend. The account pages said "Shipped", so a customer
+watched a tracking number report nothing for two days and concluded the parcel
+was lost. There IS a real delivery status (`orders.delivery_status`, filled by
+`/api/cron/track-shipments`) but **no customer-facing page reads it yet**, so
+`fulfilled` cannot honestly be narrowed to "in transit" here.
+- 🔑 **One module because the wording is on FOUR surfaces** — the account order
+  list, the detail pill, its shipment block and its no-tracking line — plus the
+  shipped email in its own file. It had **already drifted**: the email was
+  corrected 2026-09-14 and the account pages went on saying "Shipped" for three
+  more days, which is exactly what Kyle reported.
+- ⚠️ **The no-tracking line must not promise a number that may never come.** It
+  said *"Tracking info will appear here once available"* — "once", not "if" —
+  and a local drop-off has no tracking number ever (`fulfilGuard.test.ts` exists
+  because hand-fulfilling with an empty box is supported). The first replacement
+  made the same promise in softer words and the test caught it, which is why
+  that assertion is written against the **promise**, not the verb.
+- ⚠️ **Import-free** — both readers are client components.
+- Pinned by `fulfilmentCopy.test.ts` (9 tests, **eight mutations verified**).
 
 ## Orders table + shipment details
 - **Tracking lives in the FULFILMENT column, not Actions.** It was a fourth item
@@ -5978,6 +6074,37 @@ Supabase project settings, not the owner's.
   entry count and shape are unchanged, and confirm it still parses before
   writing — a malformed value breaks the chat widget rather than just looking
   stale.
+- ✅ **Four migrations applied 2026-09-17** (owner ran them; recorded on her
+  word — the sandbox cannot read this database):
+  `2026_09_discount_product_scope.sql` (`discount_codes.product_ids`),
+  `2026_09_discount_cap_and_sale.sql` (`max_discount`, `exclude_sale`),
+  `2026_09_shipped_email_template_reset.sql` and
+  `2026_09_chat_autoreply_address.sql`.
+  🔴 **The email-template reset is the one whose absence was invisible.**
+  `renderEmail()` reads `email_templates` first, so a template ever opened and
+  saved in /admin keeps sending the saved copy for ever — a code change deploys
+  and does nothing, with nothing anywhere saying why. If the shipped email still
+  reads "has shipped", that row came back.
+- 🔴 **The chat auto-reply address lived in `site_content`, not in code.** Kyle
+  reported the widget naming an old `marketing…` address while every file in
+  `src/` already used `SITE.contactEmail`. **That is the THIRD time a retired
+  value has outlived the code in these same rows**, after "free shipping over
+  $300" and the Standard/Express service menu. The standing lesson —
+  *`site_content` is part of the search* — keeps being learned after the fact,
+  so it now sits on `DEFAULT_AUTOREPLY` itself rather than only here.
+  ⚠️ That constant was also written out in **two** files and had drifted: the
+  admin editor previewed "as soon as possible — usually" while the route sent
+  "as soon as possible, usually". The owner was proof-reading text no customer
+  received. One export now, in `chatDefaults.ts`.
+- 🔴 **A PASSING carrier check was painted in the brand red.** `/admin/dev` →
+  Shipping drew its healthy banner with `var(--forest)`, which is this site's
+  stop/danger colour everywhere else, so "Live rates are working" read as an
+  error and was reported as one. The palette simply had **no success colour** —
+  that is how the brand red got borrowed for one. `--ok` (`#1a7f37`, 5.12:1 on
+  white) now exists: red = broken, amber = works but misconfigured, green = fine.
+  ⚠️ The test asserted the old literal, so it **encoded the bug**; rewritten in
+  the same change, keeping the property it existed for (three states, warning
+  separate from error).
 - **`2026_08_review_images.sql` is applied** — run by the owner 2026-08-15 and
   verified against `information_schema.columns`: `images | ARRAY | NO |
   '{}'::text[]`. The `review-images` storage bucket is still uncreated; the
