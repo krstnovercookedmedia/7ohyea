@@ -4585,9 +4585,11 @@ interface DiscountCode {
   login_required?: boolean; per_account_limit?: number | null;
   /** Products this code may discount. NULL/empty = the whole order. */
   product_ids?: string[] | null;
+  /** Smallest order subtotal the code works on. NULL = no minimum. */
+  min_order?: number | null;
 }
 
-const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1, product_ids: [] };
+const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1, product_ids: [], min_order: null };
 
 function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
@@ -4662,6 +4664,20 @@ function PromotionsSection() {
     // as Scheduled, so nothing ever tells you the code is dead.
     const windowError = promoWindowError(form.starts_at ?? null, form.expires_at ?? null);
     if (windowError) { setNotice('Error: ' + windowError); return; }
+    // 🔴 Strict, and NOT parseFloat — the same reason validateLoyaltySettings
+    // and validateSalePercent refuse it. `parseFloat('100%')` is 100 and
+    // `Number('1e3')` is 1000: both are finite, both pass a lazy check, and
+    // neither is a number anybody typed. A wrong minimum here silently locks a
+    // live code out of every order, or opens it on all of them.
+    const minRaw = String(form.min_order ?? '').trim();
+    if (minRaw && !/^\d*\.?\d+$/.test(minRaw)) {
+      setNotice('Error: minimum order must be a plain number, like 100 or 99.99.');
+      return;
+    }
+    if (minRaw && Number(minRaw) <= 0) {
+      setNotice('Error: leave the minimum blank rather than setting it to zero.');
+      return;
+    }
     setSaving(true);
     const payload = {
       code: form.code.toUpperCase().trim(),
@@ -4677,6 +4693,10 @@ function PromotionsSection() {
       // keys, so clearing the last product would appear to save and change
       // nothing — the clearableFields.test.ts rule.
       product_ids: form.product_ids?.length ? form.product_ids : [],
+      // NULL, never undefined — JSON.stringify drops undefined keys, so
+      // clearing the minimum would appear to save and change nothing
+      // (clearableFields.test.ts). Null is what "no minimum" means in the DB.
+      min_order: minRaw ? Number(minRaw) : null,
     };
     // 🔴 On an edit the CODE ITSELF is never sent. `coupon_redemptions` records a
     // redemption against the code's TEXT, not its id, so renaming a live code
@@ -4776,6 +4796,16 @@ function PromotionsSection() {
             </label>
             <Field label={form.type === 'fixed' ? 'Discount amount ($)' : 'Discount (%)'} value={String(form.value || '')} onChange={v => setF('value', v)} placeholder={form.type === 'fixed' ? '5.00' : '10'} />
             <Field label="Max uses (blank = unlimited)" value={form.max_uses ? String(form.max_uses) : ''} onChange={v => setF('max_uses', v || null)} placeholder="e.g. 100" />
+            {/* Spend-this-much-to-use-it. The column and the checkout check have
+                existed since 2026-08-26 — `validateDiscount` refuses the code
+                below this figure — but there was no way to SET it, so the rule
+                could only ever be applied by writing SQL by hand. */}
+            <Field
+              label="Minimum order (blank = none)"
+              value={form.min_order === null || form.min_order === undefined ? '' : String(form.min_order)}
+              onChange={v => setF('min_order', v === '' ? null : v)}
+              placeholder="e.g. 100"
+            />
             {/* Both ends of the window, as datetime-local rather than date.
                 The old field was a bare `type="date"`, whose YYYY-MM-DD value
                 went into a timestamptz as midnight UTC — so a code set to expire
@@ -4836,6 +4866,19 @@ function PromotionsSection() {
               </>
             )}
           </div>
+          {/* ⚠️ Says WHAT the minimum is measured against, because with a product
+              scope there are now two plausible readings and they differ by a
+              lot. It is the ORDER subtotal — everything in the cart, before any
+              discount, shipping or tax — not the scoped part. "Spend $100, get
+              15% off mojito" is the natural reading of a minimum and is what
+              `validateDiscount` does. */}
+          {form.min_order ? (
+            <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '10px 0 0' }}>
+              The customer needs <strong>${Number(form.min_order || 0).toFixed(2)}</strong> of products in the cart
+              before this code works — counted across the whole order, before discounts, shipping and tax
+              {scoped.length > 0 ? ', even though the discount itself only comes off the products ticked above' : ''}.
+            </p>
+          ) : null}
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, cursor: 'pointer', fontSize: 13.5 }}>
             <input type="checkbox" checked={form.login_required !== false} onChange={e => setF('login_required', e.target.checked)} style={{ marginTop: 3 }} />
             <span><strong>One-time use per account</strong> — customer must be signed in; blocks reuse even if they change their name or tweak their email.</span>
@@ -4883,18 +4926,17 @@ function PromotionsSection() {
                   {/* Visible in the LIST, not only in the editor. A code whose
                       scope you have to open a form to discover is one nobody
                       checks — which is how MOJITO15 ran against every order. */}
-                  {c.product_ids?.length ? (
-                    <span
-                      title={`Only applies to: ${c.product_ids.join(', ')}`}
-                      style={{ display: 'block', fontFamily: 'var(--sans)', fontWeight: 600, fontSize: 10.5, color: '#a05208', letterSpacing: 0, textTransform: 'none' }}
-                    >
-                      {c.product_ids.length} product{c.product_ids.length === 1 ? '' : 's'} only
-                    </span>
-                  ) : (
-                    <span style={{ display: 'block', fontFamily: 'var(--sans)', fontWeight: 400, fontSize: 10.5, color: 'var(--ink-4)', letterSpacing: 0, textTransform: 'none' }}>
-                      whole order
-                    </span>
-                  )}
+                  {/* One sub-line, not two: the row is already eight columns on
+                      a 700px minimum, and a second stacked line makes every row
+                      taller for a value most codes do not set. */}
+                  <span style={{ display: 'block', fontFamily: 'var(--sans)', fontWeight: c.product_ids?.length ? 600 : 400, fontSize: 10.5, color: c.product_ids?.length ? '#a05208' : 'var(--ink-4)', letterSpacing: 0, textTransform: 'none' }}
+                    title={c.product_ids?.length ? `Only applies to: ${c.product_ids.join(', ')}` : undefined}
+                  >
+                    {c.product_ids?.length
+                      ? `${c.product_ids.length} product${c.product_ids.length === 1 ? '' : 's'} only`
+                      : 'whole order'}
+                    {c.min_order ? ` · min $${Number(c.min_order).toFixed(2)}` : ''}
+                  </span>
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
                 <span style={{ fontWeight: 600 }}>{c.type === 'percent' ? `${c.value}%` : `$${Number(c.value).toFixed(2)}`}</span>

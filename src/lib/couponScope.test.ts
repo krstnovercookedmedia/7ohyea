@@ -242,3 +242,74 @@ describe('editing a discount code', () => {
     expect(promos).toMatch(/const startNewCode = \(\) => \{ setEditingId\(null\); setForm\(BLANK_CODE\);/);
   });
 });
+
+// ── Minimum order ──────────────────────────────────────────────────────────
+//
+// Asked for 2026-09-17: a code that only works once the customer has spent a
+// certain amount. 🔑 The RULE already existed — `min_order` has been a column
+// since 2026-08-26 and `validateDiscount` has always refused a code below it —
+// but there was no field anywhere to set it, so it could only ever be applied
+// by writing SQL by hand. A validator wired to nothing is not a rule the store
+// enforces, and the two look identical from outside: the same lesson
+// `isCanadianPostal` taught when it gated one decision and nothing else.
+describe('a code that needs a minimum spend', () => {
+  const COUPONS = strip(read('lib', 'coupons.ts'));
+  const PANEL = strip(read('app', 'admin', 'page.tsx'));
+  const promos = (() => {
+    const start = PANEL.indexOf('function PromotionsSection');
+    const end = PANEL.indexOf('\nfunction ', start + 1);
+    return PANEL.slice(start, end < 0 ? undefined : end);
+  })();
+
+  it('checkout still refuses the code below the minimum', () => {
+    expect(COUPONS).toMatch(/data\.min_order && subtotal < Number\(data\.min_order\)/);
+    // Tells them how much more, rather than "that code doesn't look right" —
+    // the code is real and they typed it correctly.
+    expect(COUPONS).toMatch(/works on orders over/i);
+  });
+
+  it('🔴 is measured on the ORDER subtotal, not the scoped part', () => {
+    // With a product scope there are two plausible readings and they differ by
+    // a lot. "Spend $100, get 15% off mojito" is the natural one, and it is
+    // what the check does — the minimum test reads `subtotal`, never
+    // `eligible`, and it sits ABOVE the scope maths that computes it.
+    const min = COUPONS.indexOf('data.min_order');
+    const elig = COUPONS.indexOf('eligibleSubtotal(');
+    expect(min).toBeGreaterThan(-1);
+    expect(elig).toBeGreaterThan(min);
+    expect(COUPONS).not.toMatch(/eligible < Number\(data\.min_order\)/);
+  });
+
+  it('the admin has a field for it at last', () => {
+    expect(promos).toMatch(/label="Minimum order \(blank = none\)"/);
+  });
+
+  it('🔴 sends NULL when cleared, never undefined', () => {
+    // JSON.stringify drops undefined keys, so clearing the minimum would appear
+    // to save and change nothing — the clearableFields.test.ts rule, and the
+    // same slip that once made `badge`, `compare_at`, `stock` and `cost`
+    // impossible to empty.
+    expect(promos).toMatch(/min_order: minRaw \? Number\(minRaw\) : null/);
+  });
+
+  it('⚠️ validates strictly, and NOT with parseFloat', () => {
+    // parseFloat('100%') is 100 and Number('1e3') is 1000 — both finite, both
+    // through a lazy check, neither typed by a person. A wrong minimum locks a
+    // live code out of every order, silently.
+    expect(promos).toContain(String.raw`/^\d*\.?\d+$/.test(minRaw)`);
+    expect(promos).not.toMatch(/parseFloat\(form\.min_order/);
+  });
+
+  it('refuses zero rather than storing a minimum that means nothing', () => {
+    // ⚠️ Asserts the CONDITION, not just the message. The first version matched
+    // only the sentence, which survives happily inside `if (false)` — a guard's
+    // text is not its behaviour, the same trap as the `sendShippedEmail` call
+    // that stayed in place while `false &&` stopped it running.
+    expect(promos).toContain('if (minRaw && Number(minRaw) <= 0) {');
+    expect(promos).toMatch(/leave the minimum blank rather than setting it to zero/i);
+  });
+
+  it('shows it in the codes list', () => {
+    expect(promos).toMatch(/min \$\$\{Number\(c\.min_order\)\.toFixed\(2\)\}/);
+  });
+});
