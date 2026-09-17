@@ -2307,6 +2307,90 @@ describe('one slow provider cannot suppress the other', () => {
     expect(maxDuration * 1000).toBeGreaterThan(backstop);
   });
 
+  /**
+   * `shipping.ts` with comments removed.
+   *
+   * ⚠️ Every slice-and-assert below needs this. The first version of the
+   * ClickShip check sliced 700 characters from the reportError call and failed
+   * against CORRECT code, because the 🔴 comment explaining the fix sat between
+   * the call and the field being looked for. That is this repo's standing rule
+   * arriving again: strip comments before any presence or absence check, or the
+   * prose describing a fix reads as the fix being absent.
+   */
+  function bare(): string {
+    return readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  }
+
+  it('🔴 the ORDER re-quote waits longer than the slowest provider', () => {
+    // The bug Kyle reported as "quite a few orders coming through with the
+    // default $25 shipping charge". validateShipping's backstop was 7000 while
+    // ClickShip's own budget is 14000 — so at the moment the order was priced,
+    // ClickShip was cut off BELOW the ~12s it needs when polling normally. The
+    // cart (17s) showed a real Purolator rate, the customer picked it, the
+    // re-quote returned nothing, and the order silently recorded the flat rate.
+    //
+    // 🔑 This is the SAME fault the per-provider cap above exists for, one
+    // layer out: it was fixed for the cart route on 2026-09-01 and this
+    // backstop was never moved with it. Fixing one instance of a shared clock
+    // and leaving the other is how the symptom migrates instead of going away.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    expect(lib).toMatch(/const ORDER_QUOTE_BACKSTOP_MS\s*=\s*\n?\s*Math\.max\(\.\.\.Object\.values\(PROVIDER_QUOTE_TIMEOUT_MS\)\)/);
+    // Derived, never a literal — a hardcoded number goes stale the moment a
+    // provider's cap moves, exactly as 7000 did.
+    expect(lib).not.toMatch(/getRates\(shipment\), \d+,/);
+    expect(lib).toMatch(/getRates\(shipment\), ORDER_QUOTE_BACKSTOP_MS,/);
+  });
+
+  it('🔴 the orders route can actually afford that backstop', () => {
+    // It had NO maxDuration at all, so it ran on the platform's 10s default —
+    // which is what forced the backstop down to 7s in the first place. A
+    // backstop above the function's own budget is never reached: the function
+    // is killed first, and the order still lands on the flat rate.
+    const route = readFileSync(new URL('../app/api/orders/route.ts', import.meta.url), 'utf8');
+    const maxDuration = Number(/maxDuration = (\d+)/.exec(route)?.[1]);
+    expect(Number.isFinite(maxDuration)).toBe(true);
+    // Real headroom, not just clearance: stock reservation, the insert and two
+    // emails all run after the re-quote.
+    expect(maxDuration * 1000).toBeGreaterThan(Math.max(...caps()) + 3000 + 5000);
+  });
+
+  it('🔴 falling back to the flat rate is REPORTED', () => {
+    // Until now this happened in silence: the cart quoted, the customer chose,
+    // the re-quote returned nothing and the order was charged the fallback —
+    // every step correct on its own, nothing in error_log, and "quite a few
+    // orders" impossible to find. The destination and what was actually quoted
+    // are what make the next one diagnosable rather than anecdotal.
+    const lib = bare();
+    expect(lib).toContain("reportError('shipping.fallback'");
+    const at = lib.indexOf("reportError('shipping.fallback'");
+    const block = lib.slice(at, at + 900);
+    expect(block).toMatch(/to:/);
+    expect(block).toMatch(/claimed/);
+    expect(block).toMatch(/quoted:/);
+  });
+
+  it('⚠️ it separates "no rates" from "none matched"', () => {
+    // Opposite fixes: one is the carriers not answering, the other is a stale
+    // cart or a quote that has moved. One message for both is barely better
+    // than no row — the same reasoning as `.slow` vs `.timeout` below.
+    const lib = bare();
+    const at = lib.indexOf("reportError('shipping.fallback'");
+    const block = lib.slice(at, at + 700);
+    expect(block).toMatch(/none matched/i);
+    expect(block).toMatch(/no rates/i);
+  });
+
+  it('ClickShip’s no-rates row records WHERE it could not quote', () => {
+    // It fired 52 times in four days with every row identical, so "no carrier
+    // serves this pair" could not be checked against a single real address.
+    // The Shippo equivalent has recorded `to` all along.
+    const lib = bare();
+    const at = lib.indexOf("reportError('shipping.clickship.norates'");
+    expect(at).toBeGreaterThan(-1);
+    expect(lib.slice(at, at + 700)).toMatch(/to: `\$\{s\.to\.city\}/);
+  });
+
   it('reports a provider that overruns, under its own scope', () => {
     // Otherwise the carrier is simply missing from checkout and nothing says
     // why — which is exactly how this went unnoticed. `.slow` and not

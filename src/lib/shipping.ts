@@ -1583,7 +1583,16 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
         if (!out.length && !wrongCurrency.size && !unbuyable) {
           void reportError('shipping.clickship.norates',
             'ClickShip completed the rate request and returned no rates at all. The usual cause is that no carrier on the account serves this origin/destination pair, or the parcel is outside their limits.',
-            { detail: { status: pd.status, messages: pd.messages, reqId: String(reqId) }, alert: false });
+            // 🔴 The DESTINATION, which this row did not carry. It fired 52
+            // times in four days and every row looked identical, so "no
+            // carrier serves this pair" could not be checked against a single
+            // real address — is it PO boxes, remote postal codes, or
+            // everything? The Shippo equivalent has recorded `to` all along.
+            { detail: {
+                status: pd.status, messages: pd.messages, reqId: String(reqId),
+                to: `${s.to.city} ${s.to.province} ${s.to.postal}`,
+                weightKg: s.parcel.weight,
+              }, alert: false });
         }
         return out;
       }
@@ -2314,6 +2323,35 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([p, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
 }
 
+/**
+ * How long the ORDER may wait for its re-quote.
+ *
+ * 🔴 **This was 7000 while ClickShip's own budget is 14000, and that is why
+ * orders were landing on the $25 flat rate.** Reported by Kyle 2026-09-17:
+ * *"Still seeing quite a few orders coming through with the default $25
+ * shipping charge, calculator is still not working properly all the time"*.
+ *
+ * The cart and the order ask the same question with different clocks. The cart
+ * (`/api/shipping-rates`) allows 17s, so the customer is shown a real Purolator
+ * or UPS rate and picks it. `validateShipping` then re-quotes to check that
+ * claim — and cut ClickShip off at 7s, which is **below the ~12s ClickShip
+ * needs when it polls three or four times, i.e. normally**. No rate matched the
+ * customer's choice, so the order silently recorded `FLAT_RATE_FALLBACK`.
+ *
+ * 🔑 That is the same fault this file already records for the cart route, one
+ * layer down: *"A single 6s cap for both cut ClickShip off while it was working
+ * normally, every time."* It was fixed there on 2026-09-01 and this backstop
+ * was never moved with it — so the symptom migrated from "no rates at
+ * checkout" to "the wrong price on the order", which is harder to see because
+ * the customer's screen looked right the whole time.
+ *
+ * ⚠️ **Derived, never a literal.** It must sit above the slowest provider cap
+ * or it pre-empts the thing it is backing up. If that cap changes, this follows
+ * — pinned by a test that reads both out of the source.
+ */
+const ORDER_QUOTE_BACKSTOP_MS =
+  Math.max(...Object.values(PROVIDER_QUOTE_TIMEOUT_MS)) + 3000;
+
 // Shipping cost is chosen by the customer from real carrier quotes (or the
 // flat fallback), but the browser is the one telling the server what it
 // picked — never trust that number as-is. Re-quote server-side and only
@@ -2372,7 +2410,7 @@ export async function validateShipping(
   };
 
   try {
-    const rates = await withTimeout(getRates(shipment), 7000, [] as ShipRate[]);
+    const rates = await withTimeout(getRates(shipment), ORDER_QUOTE_BACKSTOP_MS, [] as ShipRate[]);
     const priced = rates.filter(r => Math.abs(r.amount - claimedAmount) < 0.01);
     // Amount alone can't identify a service: Canada Post quoted Expedited and
     // Regular at exactly the same price, so taking the first match would record
@@ -2382,7 +2420,37 @@ export async function validateShipping(
     // charged.
     const match = priced.find(r => `${r.carrier} · ${r.service}` === claimedLabel) || priced[0];
     if (match) return { amount: match.amount, label: `${match.carrier} · ${match.service}` };
-  } catch {}
+    // 🔴 The order is about to be charged the flat rate, and until now that
+    // happened in SILENCE. Kyle could see "quite a few orders coming through
+    // with the default $25" and there was nothing in `error_log` to find,
+    // because every step had behaved correctly on its own — the cart quoted,
+    // the customer chose, the re-quote returned nothing, the fallback applied.
+    //
+    // Two outcomes share this line and they need opposite fixes, so the report
+    // separates them: NO rates back at all (the carriers could not be asked —
+    // a timeout, an outage, an address nobody serves) versus rates that came
+    // back and none matched what the customer was shown (a stale cart, or a
+    // quote that has moved since). Recording the claim and what was actually
+    // quoted is what makes the next one diagnosable instead of anecdotal.
+    void reportError('shipping.fallback',
+      rates.length
+        ? `re-quote returned ${rates.length} rate(s) but none matched the customer's choice, so the order was charged the flat $${FLAT_RATE_FALLBACK}`
+        : `re-quote returned no rates, so the order was charged the flat $${FLAT_RATE_FALLBACK}`,
+      {
+        detail: {
+          to: `${shipment.to.city} ${shipment.to.province} ${shipment.to.postal}`,
+          claimed: claimedAmount, claimedLabel: claimedLabel || null,
+          quoted: rates.map(r => `${r.carrier} · ${r.service} $${r.amount}`).slice(0, 12),
+          weightKg: shipment.parcel.weight,
+        },
+        alert: false,
+      });
+  } catch (e) {
+    void reportError('shipping.fallback', 'the re-quote threw, so the order was charged the flat rate', {
+      detail: { to: `${shipment.to.province} ${shipment.to.postal}`, error: e instanceof Error ? e.message : String(e) },
+      alert: false,
+    });
+  }
   return fallback;
 }
 

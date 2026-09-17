@@ -23,6 +23,23 @@ import { absoluteUrl } from '@/lib/seo';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 
+// 🔴 This route had NO maxDuration, so it ran on the platform default of 10s —
+// and that is what forced `validateShipping`'s re-quote backstop down to 7s,
+// below the ~12s ClickShip needs when it polls normally. The result was an
+// order charged the flat fallback while the cart had shown a real carrier rate
+// seconds earlier (Kyle, 2026-09-17: "quite a few orders coming through with
+// the default $25 shipping charge").
+//
+// The re-quote is only part of what this handler does — stock reservation, the
+// insert, and two emails follow it — so the budget is the backstop plus real
+// headroom rather than a number that just clears it. Same shape as
+// /api/shipping-rates (17s backstop inside 25s) and /api/admin/shipping (60s,
+// because both ClickShip calls poll).
+//
+// ⚠️ Raising a maxDuration does nothing until the next DEPLOY: it is build
+// output, not an env var.
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest) {
   const limited = await enforce(req, LIMITS.order);
   if (limited) return limited;
