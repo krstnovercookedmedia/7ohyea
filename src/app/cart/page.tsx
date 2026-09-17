@@ -1221,11 +1221,11 @@ export default function CartPage() {
                       label="Apartment or unit number / additional delivery instructions"
                       name="address-line2"
                       autoComplete="address-line2"
-                      maxLength={80}
+                      maxLength={30}
                       value={form.unit}
                       onChange={v => setF('unit', v)}
                       placeholder="Apt 4 · buzz 204 (optional)"
-                      hint="This one is printed on the shipping label, so keep it short."
+                      hint="Printed on the shipping label. 30 characters max — the carrier refuses more and the label won’t print."
                     />
                     <div className="grid-3col-cart">
                       <FormField label="City" name="city" autoComplete="address-level2" required value={form.city} onChange={v => setF('city', v)} placeholder="Vancouver" error={errors.city} />

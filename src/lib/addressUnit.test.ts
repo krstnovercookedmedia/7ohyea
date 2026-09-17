@@ -145,6 +145,26 @@ describe('it is carried at every hop', () => {
     const schemaCap = Number(/unit: shortText\((\d+)\)/.exec(read('src/lib/schemas.ts'))?.[1]);
     expect(schemaCap).toBeGreaterThanOrEqual(cap);
   });
+
+  it('🔴 the cap is at most 30, because that is ClickShip’s limit', () => {
+    // Owner via Kyle, 2026-09-17: "clickship doesn't allow any more and the
+    // label won't print if someone puts more in there". This is the CARRIER's
+    // ceiling, not a layout preference, so the test names the number rather
+    // than only tying the two call sites together — they agreed at 80 too, and
+    // agreeing is not the same as being right. The failure it prevents lands
+    // after the money is taken, at the point the address can no longer be
+    // edited: a bought label that will not print.
+    const cap = Number(/maxLength=\{(\d+)\}/.exec(unitField())?.[1]);
+    expect(cap).toBeLessThanOrEqual(30);
+  });
+
+  it('the hint says what the limit is, not just that it exists', () => {
+    // A silent maxLength stops the typing dead with nothing on screen saying
+    // why, which reads as the field being broken. Naming the number is what
+    // makes a truncated instruction the customer's choice rather than a
+    // surprise on the parcel.
+    expect(unitField()).toMatch(/30 characters/i);
+  });
 });
 
 /**

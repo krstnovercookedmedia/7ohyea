@@ -2352,7 +2352,14 @@ export async function validateShipping(
       // well as the booking: this integration has produced five rate-vs-book
       // asymmetries, and the fix for all of them was sending the same shipment
       // shape to both endpoints.
-      street2: String(address.unit || '').slice(0, 80),
+      // 🔴 30, not 80. Owner via Kyle, 2026-09-17: *"must be limited to 30
+      // characters max, clickship doesn't allow any more and the label won't
+      // print if someone puts more in there"*. So the ceiling is the CARRIER's,
+      // not a layout choice — and the failure it prevents happens after the
+      // money is taken, at the one moment the address can no longer be edited.
+      // `addressUnit.test.ts` asserts this equals the form's `maxLength`, so
+      // moving one without the other fails the build.
+      street2: String(address.unit || '').slice(0, 30),
       city: String(address.city || '').slice(0, 60),
       province: province.slice(0, 10),
       postal: postal.slice(0, 12),

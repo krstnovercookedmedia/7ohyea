@@ -1,6 +1,7 @@
 'use client';
 
 import { trackingUrl } from '@/lib/tracking';
+import { FULFILLED_LABEL, UNFULFILLED_LABEL } from '@/lib/fulfilmentCopy';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -171,7 +172,7 @@ function OrdersSection({ user }: { user: User }) {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <StatusPill type={order.payment_status === 'paid' ? 'paid' : 'pending'} label={order.payment_status === 'paid' ? 'Paid' : 'Pending payment'} />
-                <StatusPill type={order.fulfillment_status === 'fulfilled' ? 'shipped' : 'processing'} label={order.fulfillment_status === 'fulfilled' ? 'Shipped' : 'Processing'} />
+                <StatusPill type={order.fulfillment_status === 'fulfilled' ? 'shipped' : 'processing'} label={order.fulfillment_status === 'fulfilled' ? FULFILLED_LABEL : UNFULFILLED_LABEL} />
                 <span style={{ fontWeight: 700, fontSize: 16, fontFamily: 'var(--display)' }}>${order.total.toFixed(2)}</span>
               </div>
             </div>

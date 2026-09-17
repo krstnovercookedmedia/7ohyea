@@ -12,6 +12,7 @@ import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import OrderItemThumb from '@/components/OrderItemThumb';
+import { FULFILLED_LABEL, UNFULFILLED_LABEL, FULFILLED_NOTE, FULFILLED_NOTE_NO_TRACKING, fulfilledVia } from '@/lib/fulfilmentCopy';
 
 interface Order {
   id: string;
@@ -166,7 +167,7 @@ export default function OrderDetailPage() {
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <StatusPill type={order.payment_status === 'paid' ? 'paid' : 'pending'} label={order.payment_status === 'paid' ? 'Paid' : 'Pending payment'} />
-            <StatusPill type={order.fulfillment_status === 'fulfilled' ? 'shipped' : 'processing'} label={order.fulfillment_status === 'fulfilled' ? 'Shipped' : 'Processing'} />
+            <StatusPill type={order.fulfillment_status === 'fulfilled' ? 'shipped' : 'processing'} label={order.fulfillment_status === 'fulfilled' ? FULFILLED_LABEL : UNFULFILLED_LABEL} />
           </div>
         </div>
       </div>
@@ -222,7 +223,7 @@ export default function OrderDetailPage() {
           </svg>
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--forest)', marginBottom: 2 }}>
-              {order.carrier ? `Shipped via ${order.carrier}` : 'Shipped'}
+              {fulfilledVia(order.carrier)}
             </p>
             <p style={{ fontSize: 12.5, fontFamily: 'var(--mono)', color: 'var(--ink-3)' }}>{order.tracking_number}</p>
           </div>
@@ -232,9 +233,18 @@ export default function OrderDetailPage() {
           </a>
         </div>
       )}
+      {/* 🔴 The sentence Kyle asked for, and it belongs HERE rather than only
+          on the no-tracking case: a customer with a tracking number is exactly
+          the one who checks it on day one, sees nothing, and writes in. Saying
+          the parcel has not been handed over yet is what stops that. */}
+      {order.fulfillment_status === 'fulfilled' && !!order.tracking_number && (
+        <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: -8, marginBottom: 20, lineHeight: 1.55 }}>
+          {FULFILLED_NOTE}
+        </p>
+      )}
       {order.fulfillment_status === 'fulfilled' && !order.tracking_number && (
         <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r)', padding: '12px 20px', marginBottom: 20, fontSize: 13.5, color: 'var(--forest)' }}>
-          Your order has shipped. Tracking info will appear here once available.
+          {FULFILLED_NOTE_NO_TRACKING}
         </div>
       )}
 
