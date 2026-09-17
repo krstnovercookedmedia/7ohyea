@@ -575,6 +575,7 @@ function ClickshipCheck() {
         missingFrom: raw.missingFrom ?? [],
         parcel: { size: '—', volumetricLb: 0, weightKg: 0, weightLb: 0, billedLb: 0,
           weightEnv: { base: '', perItem: '', max: '' }, warning: null, ...raw.parcel },
+        surcharges: { residential: false, signature: 'not-required', ...raw.surcharges },
         carriers: raw.carriers ?? [],
         offered: raw.offered ?? [],
         blocked: raw.blocked ?? [],
@@ -668,6 +669,15 @@ function ClickshipCheck() {
                 sent. Same shape as the origin above: a check that reports only
                 which fields are EMPTY cannot find a wrong value. */}
             <ShipRow label="Parcel" value={d.parcel.size} />
+            {/* 🔴 What this provider is asked for that Shippo is not. A
+                residential surcharge on Purolator and UPS but not on Canada
+                Post makes the three incomparable, and `bestRateChoices()`
+                still ranks them on price. */}
+            <ShipRow
+              label="Surcharges"
+              value={`residential ${d.surcharges.residential ? 'DECLARED — Shippo is not asked this, so these quotes are not comparable with Canada Post' : 'not declared (matches Shippo)'} · signature ${d.surcharges.signature}`}
+              bad={d.surcharges.residential}
+            />
             <ShipRow
               label="Billed weight"
               value={`${d.parcel.billedLb} lb  —  box measures ${d.parcel.volumetricLb} lb, contents weigh ${d.parcel.weightLb} lb (1 pack)`}

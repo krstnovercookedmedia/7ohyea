@@ -1400,11 +1400,30 @@ describe('ClickShip rate request shape', () => {
     expect(dest.signature_requirement).toBe('not-required');
   });
 
-  it('declares the destination residential', async () => {
-    // The surcharge is billed either way. Declared, it is inside the price the
-    // customer pays; undeclared, the carrier adds it to the invoice afterwards.
+  it('🔴 does NOT declare the destination residential by default', async () => {
+    // ⚠️ Rewritten 2026-09-17 in the same change that made it false. It used to
+    // assert `true`, on the reasoning that the surcharge is billed either way so
+    // it may as well sit inside the customer's price. That reasoning is sound in
+    // isolation and wrong in context: Shippo is NEVER asked this question, so
+    // Purolator and UPS carried a surcharge Canada Post did not, and
+    // `bestRateChoices()` ranked all three on price anyway. The owner's own
+    // ClickShip quote came to $33.92 against $37.67 charged — a $3.75 gap, the
+    // size of a Purolator residential surcharge.
     const { fetchMock } = await csQuote();
-    expect(detailsSentTo(fetchMock, '/rate').destination.residential).toBe(true);
+    expect(detailsSentTo(fetchMock, '/rate').destination.residential).toBe(false);
+  });
+
+  it('declares it when SHIP_RESIDENTIAL says so', async () => {
+    // The owner can put the charge back inside the customer's price with one
+    // variable. 🔑 If that happens, Shippo needs the same field in the same
+    // edit — the defect was one provider bearing it alone, not the surcharge.
+    process.env.SHIP_RESIDENTIAL = 'true';
+    try {
+      const { fetchMock } = await csQuote();
+      expect(detailsSentTo(fetchMock, '/rate').destination.residential).toBe(true);
+    } finally {
+      delete process.env.SHIP_RESIDENTIAL;
+    }
   });
 
   it('takes a signature requirement from SHIP_SIGNATURE, and only a valid one', async () => {
@@ -2880,5 +2899,64 @@ describe('describeParcel', () => {
     };
     expect(body('diagnoseShipping'), 'Shippo check').toContain('describeParcel(');
     expect(body('diagnoseClickship'), 'ClickShip check').toContain('describeParcel(');
+  });
+});
+
+// ── Residential: one provider was asked, the other never was ───────────────
+//
+// 🔴 `residential: true` was hardcoded in the ClickShip destination and has no
+// counterpart in the Shippo body at all. So Purolator and UPS quoted a
+// residential surcharge that Canada Post was never asked about, `bestRateChoices()`
+// then ranked all three on price, and "cheapest" quietly meant "the one we asked
+// to do less" — the exact reasoning already written down for SHIP_SIGNATURE one
+// field along, and missed here.
+//
+// The owner reported the symptom from 2026-09-15 onward: his own ClickShip quote
+// was $33.92 while the customer was charged $37.67. The $3.75 gap is the size of
+// a Purolator residential surcharge, and an exact match.
+describe('residential surcharge', () => {
+  it('🔴 is NOT declared by default, matching Shippo', async () => {
+    vi.resetModules();
+    const { default: _ } = { default: null } as { default: null };
+    void _;
+    const src = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    // Never hardcoded again — that is the whole defect.
+    expect(src).not.toMatch(/residential: true/);
+    expect(src).toMatch(/residential: clickshipResidential\(\)/);
+    // Default false: the env var has to say `true` to opt in.
+    expect(src).toMatch(/SHIP_RESIDENTIAL[\s\S]{0,120}=== 'true'/);
+  });
+
+  it('⚠️ Shippo is still never asked, so the two stay comparable', async () => {
+    // If this ever changes, the flag must go on BOTH providers in the same
+    // edit — the defect was never the surcharge, it was one carrier bearing it
+    // alone while a price comparison ranked all three.
+    const src = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const body = src.slice(src.indexOf('function shippoShipmentBody'));
+    const fn = body.slice(0, body.indexOf('\nasync function') > 0 ? body.indexOf('\nasync function') : 2000);
+    expect(fn).not.toMatch(/residential/);
+  });
+
+  it('opts in through the environment when the owner wants it back', async () => {
+    vi.resetModules();
+    process.env.SHIP_RESIDENTIAL = 'true';
+    try {
+      const { diagnoseClickship } = await import('./shipping');
+      // The check reports it, so a surcharge can never again be applied with
+      // nothing on screen saying so.
+      const d = await diagnoseClickship();
+      expect(d.surcharges.residential).toBe(true);
+    } finally {
+      delete process.env.SHIP_RESIDENTIAL;
+      vi.resetModules();
+    }
+  });
+
+  it('🔴 the ClickShip check reports it either way', async () => {
+    vi.resetModules();
+    const { diagnoseClickship } = await import('./shipping');
+    const d = await diagnoseClickship();
+    expect(d.surcharges.residential).toBe(false);
+    expect(d.surcharges.signature).toBe('not-required');
   });
 });

@@ -905,6 +905,16 @@ export interface ClickshipDiagnosis {
    *  both screens can be read. */
   parcel: ParcelReport;
   /**
+   * Surcharges this provider is asked for that Shippo is not.
+   *
+   * 🔴 `residential` was hardcoded true here and does not exist in the Shippo
+   * body at all, so Purolator and UPS quoted a surcharge Canada Post was never
+   * asked about — and nothing on any screen said so while `bestRateChoices()`
+   * compared them on price. A quote difference nobody can see the cause of is
+   * how that ran for weeks.
+   */
+  surcharges: { residential: boolean; signature: string };
+  /**
    * Whether the configured payment method id actually exists on the account.
    *
    * The direct analogue of Shippo's `/carrier_accounts/` lookup: it turns
@@ -989,6 +999,7 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
       postal: a.postal, country: a.country, phone: a.phone || '', email: a.email || '',
     },
     parcel: describeParcel(1),
+    surcharges: { residential: clickshipResidential(), signature: clickshipSignature() },
     paymentMethod: { checked: false, id: pmId, found: false, count: 0, error: null },
     attempted: false,
     httpStatus: null,
@@ -1290,19 +1301,53 @@ function clickshipSignature(): 'not-required' | 'required' | 'adult-required' {
  * request — i.e. ClickShip would have looked switched off no matter what else
  * was right.
  *
- * `residential: true` is not a guess either. Every order this store ships goes
- * to a person's home, and couriers bill a residential surcharge whichever box we
- * tick. Declaring it means the surcharge is inside the quote the customer pays;
- * omitting it means the carrier adds it to the invoice afterwards and the store
- * absorbs the difference on every parcel.
+ * `residential` comes from `clickshipResidential()` — see the note there. It was
+ * hardcoded `true`, which quoted Purolator and UPS with a surcharge Canada Post
+ * was never asked about.
  *
  * The ready window is ordinary business hours. Couriers ignore it; it exists for
  * freight, where it means when the receiver can accept a delivery.
  */
+/**
+ * Whether to declare the delivery address as residential, from
+ * `SHIP_RESIDENTIAL`. **Defaults to FALSE**, and the reason is consistency
+ * rather than thrift.
+ *
+ * 🔴 **It was hardcoded `true`, and Shippo is never asked the question at all.**
+ * So every ClickShip quote — Purolator and UPS — carried a residential
+ * surcharge that Canada Post's quote did not, and the two providers were not
+ * comparable. `bestRateChoices()` then picks by price across them, so
+ * "cheapest" quietly meant "the one we asked to do less". That is precisely the
+ * reasoning already written down for `SHIP_SIGNATURE` defaulting to
+ * `not-required`, one field along, and it was missed here.
+ *
+ * It is also what the owner has been reporting since 2026-09-15: his own
+ * ClickShip quote for an order came to **$33.92** while the customer was charged
+ * **$37.67**, a gap of **$3.75** — the size of a Purolator residential
+ * surcharge, and an exact match. The parcel size was wrong too and is fixed
+ * separately; this is the remainder.
+ *
+ * ⚠️ **The trade-off is real and is NOT that the money disappears.** The courier
+ * bills the residential surcharge whether or not we declare it. Declaring it put
+ * the charge inside what the customer pays; not declaring it means the customer
+ * pays less and it lands on the store's own carrier invoice instead. That is a
+ * business decision, it was put to the owner, and the instruction was to make
+ * the quote match the account. Set `SHIP_RESIDENTIAL=true` to put it back —
+ * one variable, no deploy needed beyond a redeploy to pick it up.
+ *
+ * 🔑 **If it is ever switched back on, switch it on for BOTH providers.** The
+ * defect here was never the surcharge; it was one provider carrying it alone.
+ * Shippo's shipment body has no residential field today, so turning this on
+ * without adding one there recreates exactly the imbalance it just fixed.
+ */
+function clickshipResidential(): boolean {
+  return String(process.env.SHIP_RESIDENTIAL || '').trim().toLowerCase() === 'true';
+}
+
 function clickshipDestination(a: ShipAddress) {
   return {
     ...clickshipEstablishment(a),
-    residential: true,
+    residential: clickshipResidential(),
     ready_at: { hour: 9, minute: 0 },
     ready_until: { hour: 17, minute: 0 },
     signature_requirement: clickshipSignature(),
