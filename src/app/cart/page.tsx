@@ -523,7 +523,20 @@ export default function CartPage() {
     // this was reachable on a first visit.
     const street = form.address.trim();
     const city = form.city.trim();
-    if (!isCanadianPostal(postal) || !form.province || !street || !city) {
+    // ⚠️ A province that contradicts its own postal code is not quotable, and
+    // asking anyway is worse than not asking. UPS refuses it outright ("Hard:
+    // The postal code T5G2L7 is invalid for BC Canada" — Edmonton, quoted as
+    // BC), so Shippo returns nothing and the panel blames the address the
+    // customer got right; Canada Post does not refuse, so the customer is shown
+    // a rate priced for the wrong province. The form pre-selects BC and
+    // `calcTax` charges from it, which is why this pairing is common enough to
+    // have filled `error_log` on its own.
+    //
+    // The order route refuses the same pairing outright (see postal.ts). This
+    // is the cheaper half of the same rule: don't spend a carrier request on an
+    // address that cannot be shipped to as described.
+    if (!isCanadianPostal(postal) || !form.province || !street || !city
+        || provinceMismatch(form.province, postal)) {
       rateReq.current++;
       setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false);
       return;

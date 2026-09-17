@@ -1066,8 +1066,23 @@ what the programme owed. Both halves now live in one tab.
   thrown purchase with the postage already paid.
   ✅ **The instrumentation STAYS**, with `chosen` widened from `'pdf'` to
   `{format, size, padded}` — `chosen: 'pdf'` is exactly what could not tell
-  letter from a6. `alert: false` and its own scope: nothing is broken, and a
-  mail per label purchase is noise.
+  letter from a6.
+  🔴 **But it fires ONLY when the chosen label is not the a6 PDF** (changed
+  2026-09-17). It used to fire on every purchase and had reached **125
+  occurrences at the top of `/admin/dev` → Errors**, a screen headed "Failures
+  the store recovered from silently", describing a success. A log whose loudest
+  row is not a failure is one nobody reads — the same rule as the
+  permanently-red pipeline and Shippo's UPS advisories.
+  🔑 **Reporting the exception loses nothing and gains an alert.**
+  `pickClickshipLabel` falls back a6 PDF → any PDF → anything *by design*, so
+  the fallback is silent by construction; the one moment worth a row is the
+  moment it is taken, because the label then prints at the wrong scale and
+  nothing else anywhere would say so. `offered` still rides along, so the row
+  that appears is the row that answers it. ⚠️ It **alerts** now — the old
+  `alert: false` was a property of the noise, not of the signal.
+  ⚠️ Gated on **both** halves (`format === 'pdf' && size === 'a6'`). `size`
+  alone passes the a6 **ZPL**, which the browser print path cannot open;
+  `format` alone is the letter sheet that started all of this.
   ⚠️ **Still no fabricated size field on the way out**, and the test still fails
   on one. The size comes from the response; inventing `label_size` /
   `label_format` remains the wrong move.
@@ -1499,8 +1514,29 @@ the detail line under each row carries whatever identifies the card.
   no rate list at all (a renamed field would otherwise present as "ClickShip
   quotes nothing", indefinitely). Exactly the same bug, and fix, as the Shippo
   200-with-no-rates case above.
+  🔴 **Its detail carries the whole REQUEST, not just the destination, and the
+  reason is that the destination ruled itself out.** The first row the `to`
+  field produced (2026-09-17) read `Vancouver BC V5X0B6`, `weightKg: 0.23`,
+  `status: {done:true, total:0, complete:0}` and **no messages** — a 0.23 kg
+  parcel Nanaimo → Vancouver, a lane every carrier on the account serves. So
+  the row's own wording ("no carrier serves this pair") was disproved by its
+  own detail and there was nothing left to look at.
+  🔑 **`total: 0` is the number of carriers Freightcom QUERIED.** Zero means it
+  rejected the request before asking anyone, so the cause is the origin, the
+  ship date or the parcel — **never coverage**. All of those are on the row
+  now (`street`, `from`, `shipDate`, `residential`, `parcel`), because the row
+  is deduped by fingerprint and keeps only the **newest** detail: one
+  occurrence has to answer it on its own.
+  ⚠️ `street` in particular, because the cart's gate only requires it to be
+  non-empty — `1` passes — so an unparseable address and a good one produced
+  identical rows. Same lesson this integration has paid for twice already:
+  **read what is actually being sent before theorising about what the provider
+  dislikes** (the `customs_invoice` day, and the label size that was in the
+  response all along).
+  ⚠️ Still `alert: false`. ClickShip going quiet costs a customer nothing while
+  Shippo still quotes; **`shipping.fallback` is the row that means money.**
 - 🔴 **The per-provider quote cap MUST stay above ClickShip's poll budget.**
-  `PROVIDER_QUOTE_TIMEOUT_MS` is per provider — `shippo: 6000`,
+  `PROVIDER_QUOTE_TIMEOUT_MS` is per provider — `shippo: 10000`,
   `clickship: 14000` — and the difference is not tuning. Shippo answers one POST
   in well under a second; ClickShip *accepts* the request and is then polled 8
   times at 1.5s, so its own ceiling is ~12s and three or four rounds is normal.
@@ -1510,6 +1546,16 @@ the detail line under each row carries whatever identifies the card.
   If that poll loop's length or interval changes, this changes with it; pinned
   by a test that reads both out of the source. The route backstop (17s) and
   `maxDuration` (25) sit above the slowest cap for the same reason.
+  ⚠️ **Shippo's half went 6000 → 10000 on 2026-09-17, and it was FREE.** The
+  two providers are raced **in parallel**, so the wall clock is the *slowest*
+  cap — 14000 either way — not the sum. Anything under ClickShip's number
+  therefore costs nothing, and 6000 was set for tidiness rather than against a
+  budget: it dropped Canada Post out of five quotes in a day
+  (`shipping.shippo.slow`). Canada Post is the only carrier here that delivers
+  to a **PO box**, so losing it is not an even trade against four seconds of a
+  timeout nobody waits for. **Raise it, never past the route backstop** — above
+  17s the outer race pre-empts the cap and restores the all-or-nothing
+  behaviour this table exists to prevent.
   ⚠️ The overrun scope is `shipping.<provider>.slow`, deliberately **not**
   `.timeout` — `clickshipRates()` already owns `shipping.clickship.timeout` for
   its own poll loop running out. "The carrier never answered" and "we stopped
@@ -1619,6 +1665,21 @@ obvious places to look were all clean. All three are in the debounced effect in
   The street and city are required now, and the effect sends the same trimmed
   values it gated on (gating on one and posting another makes the guard look
   enforced while it isn't).
+- 🔴 **It also refuses a province that CONTRADICTS its own postal code**
+  (`provinceMismatch`, added 2026-09-17). The form pre-selects **BC** and ~99%
+  of traffic is a phone, so "Alberta postal code, province still BC" is the
+  ordinary half-finished state rather than a rare one — it filled `error_log`
+  on its own with `UPS: Hard: The postal code T5G2L7 is invalid for BC Canada`
+  (Edmonton), plus Toronto, Quebec and Nova Scotia codes.
+  🔑 **Both outcomes of quoting anyway are wrong, in opposite directions.** UPS
+  refuses outright, so the rate list comes back empty and the panel accuses the
+  address the customer got *right* — the same failure as the missing street
+  above. Canada Post does **not** refuse, so the alternative is a rate priced
+  for the wrong province, shown as though it were real.
+  This is the cheap half of one rule: the **orders route** refuses the same
+  pairing before writing anything (see Request validation), which is what stops
+  an Alberta customer being charged BC's 12%. Don't fix one and leave the
+  other — that is how a symptom migrates.
 - ⚠️ **None of this may block checkout.** `FLAT_RATE_FALLBACK` stays the
   designed floor for an address no carrier will price; the effect only decides
   whether to *ask*.

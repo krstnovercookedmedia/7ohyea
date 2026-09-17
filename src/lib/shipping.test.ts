@@ -1159,12 +1159,26 @@ describe('test-token guards', () => {
     ])?.url).toBe('big');
   });
 
-  it('still records what was offered, now including the chosen size', () => {
-    // The instrumentation is what answered this question, and it stays: a
-    // future "the label is the wrong size again" has to be readable off one
-    // error_log row instead of costing another real booking.
+  it('🔴 records the label shape ONLY when it is not the a6 PDF', () => {
+    // The instrumentation is what answered this question and it stays — but it
+    // fires on the EXCEPTION now, not on every purchase.
+    //
+    // 🔴 Rewritten in the same change that made the old assertions false, per
+    // the standing rule: a test asserting removed behaviour goes red and then
+    // goes unread. What it asserted was `alert: false` and an unconditional
+    // call, which by 2026-09-17 was 125 rows at the top of a screen headed
+    // "Failures the store recovered from silently" — describing a success.
+    //
+    // 🔑 The property being pinned has not moved: a label that is not the 4x6
+    // a6 PDF prints at the wrong scale and nothing else says so. What changed
+    // is that the row now appears when that is TRUE.
     const src = readFileSync(join(process.cwd(), 'src/lib/shipping.ts'), 'utf8');
-    const buy = src.slice(src.indexOf('async function clickshipBuy'));
+    // ⚠️ Comments stripped before every assertion below, presence and absence
+    // alike. This repo has tripped its own guards on its own prose five times;
+    // the note above this very call explains why `alert: false` was dropped,
+    // and an unstripped absence check would read that sentence as the bug.
+    const buy = src.slice(src.indexOf('async function clickshipBuy'))
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     // Still no fabricated size field on the way OUT — the response is where the
     // size comes from, so inventing a request field remains the wrong move.
     expect(buy).not.toMatch(/label_(size|format|file_type|type)\s*:/);
@@ -1173,8 +1187,16 @@ describe('test-token guards', () => {
     // The chosen entry must record size and padding, not just the format —
     // `chosen: 'pdf'` is what could not tell letter from a6.
     expect(buy).toMatch(/chosen: label \? \{ format: label\.format, size: label\.size, padded: label\.padded \}/);
-    // Not an alert: nothing is broken, and a mail per label purchase is noise.
-    expect(buy).toMatch(/labelshape'[\s\S]{0,200}?alert: false/);
+    // 🔴 Gated on the shape, and gated on BOTH halves of it. `size === 'a6'`
+    // alone would pass the a6 ZPL, which is a text file the print path cannot
+    // open; `format === 'pdf'` alone is the letter-size sheet that started all
+    // of this.
+    expect(buy).toMatch(/const wantedShape = label\?\.format === 'pdf' && label\?\.size === 'a6'/);
+    expect(buy).toMatch(/if \(!wantedShape\) \{[\s\S]{0,400}?shipping\.clickship\.labelshape/);
+    // 🔴 And it must NOT be silenced. The old row could not alert because it
+    // fired on every success; this one only fires when every label from now on
+    // prints wrong, which is worth a mail.
+    expect(buy).not.toMatch(/labelshape'[\s\S]{0,600}?alert: false/);
     // And the pick goes through the shared function, not a re-inlined find().
     expect(buy).toMatch(/const label = pickClickshipLabel\(labels\)/);
     expect(buy).not.toMatch(/labels\.find\(l => l\.format === 'pdf'\)/);
@@ -2393,7 +2415,32 @@ describe('one slow provider cannot suppress the other', () => {
     const lib = bare();
     const at = lib.indexOf("reportError('shipping.clickship.norates'");
     expect(at).toBeGreaterThan(-1);
-    expect(lib.slice(at, at + 700)).toMatch(/to: `\$\{s\.to\.city\}/);
+    expect(lib.slice(at, at + 900)).toMatch(/to: `\$\{s\.to\.city\}/);
+  });
+
+  it('🔴 …and WHAT it could not quote, because the address alone ruled itself out', () => {
+    // The first row `to` produced was `Vancouver BC V5X0B6` at 0.23 kg from
+    // Nanaimo, with `status: {done:true, total:0, complete:0}` and no
+    // messages — a lane every carrier on the account serves. So the row's own
+    // wording ("no carrier serves this pair") was disproved by its own detail
+    // and left nothing to look at next.
+    //
+    // 🔑 `total: 0` is the number of carriers Freightcom QUERIED, so zero means
+    // it rejected the request before asking anyone: origin, ship date or
+    // parcel, never coverage. Each is recorded here because the row is deduped
+    // by fingerprint and keeps only the newest detail — one occurrence has to
+    // be enough to answer it.
+    const lib = bare();
+    const block = lib.slice(lib.indexOf("reportError('shipping.clickship.norates'"), lib.indexOf("reportError('shipping.clickship.norates'") + 900);
+    // The street: the cart's gate only requires it to be non-empty, so "1"
+    // passes and an unparseable address is indistinguishable from a good one.
+    expect(block).toMatch(/street: s\.to\.street1/);
+    expect(block).toMatch(/from: `/);
+    expect(block).toMatch(/shipDate: clickshipShipDate\(\)/);
+    expect(block).toMatch(/parcel: `/);
+    // Still not an alert: ClickShip going quiet costs a customer nothing while
+    // Shippo still quotes. `shipping.fallback` is the row that means money.
+    expect(block).toMatch(/alert: false/);
   });
 
   it('reports a provider that overruns, under its own scope', () => {

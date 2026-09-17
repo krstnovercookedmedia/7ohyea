@@ -97,6 +97,28 @@ describe('the quote waits for an address a carrier can actually price', () => {
     expect(effect).toMatch(/!isCanadianPostal\(postal\) \|\| !form\.province \|\| !street \|\| !city/);
   });
 
+  it('🔴 refuses to quote a province that contradicts its own postal code', () => {
+    // The form pre-selects BC and most traffic is a phone, so "Alberta postal
+    // code, province still BC" is the common half-finished state rather than a
+    // rare one. It is not quotable and asking anyway is worse than waiting:
+    // UPS refuses outright ("Hard: The postal code T5G2L7 is invalid for BC
+    // Canada"), which empties the rate list and makes the panel accuse the
+    // address the customer got right — while Canada Post does NOT refuse, so
+    // the alternative outcome is a rate priced for the wrong province.
+    //
+    // 🔑 The order route already refuses the same pairing before writing
+    // anything. This is the cheap half of one rule, and the rule is what stops
+    // an Alberta customer being charged BC's 12% tax.
+    expect(effect).toMatch(/provinceMismatch\(form\.province, postal\)/);
+    // In the GATE, not merely imported — an import that nothing branches on is
+    // exactly what this reads like when it is broken.
+    const gate = effect.slice(effect.indexOf('if (!isCanadianPostal(postal)'));
+    expect(gate.slice(0, gate.indexOf(') {') + 3)).toMatch(/provinceMismatch/);
+    // Gated on the same trimmed `postal` it posts, for the reason the test
+    // below gives about street and city.
+    expect(effect).not.toMatch(/provinceMismatch\(form\.province, form\.postal\)\)\s*\{/);
+  });
+
   it('sends the same trimmed values it gated on', () => {
     // Gating on `street`/`city` and then posting `form.address`/`form.city`
     // would let a whitespace-only field through the guard and into the carrier

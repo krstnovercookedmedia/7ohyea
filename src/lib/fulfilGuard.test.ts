@@ -98,7 +98,14 @@ describe('buying a label records it, or says it did not', () => {
     // when it has a tracking number or a label URL.
     const shippoBuy = SHIPPING.slice(SHIPPING.indexOf('async function shippoBuy'), SHIPPING.indexOf('export type RefundState'));
     expect(shippoBuy).toMatch(/if \(!res\.ok \|\| d\.status !== 'SUCCESS'\) \{\s*throw new Error/);
-    const clickshipBuy = SHIPPING.slice(SHIPPING.indexOf('async function clickshipBuy'), SHIPPING.indexOf('async function clickshipBuy') + 9000);
+    // ⚠️ To the function's own closing brace, NOT a fixed character budget.
+    // This was `+ 9000` and it broke against correct code the moment a comment
+    // was added inside the function — the target throw was pushed past the
+    // slice and the test reported a still-present guard as missing. A magic
+    // length measures prose as well as code, so it goes stale on an edit that
+    // changes neither the behaviour it pins nor the code around it.
+    const from = SHIPPING.indexOf('async function clickshipBuy');
+    const clickshipBuy = SHIPPING.slice(from, SHIPPING.indexOf('\n}\n', from) + 2);
     expect(clickshipBuy).toMatch(/if \(tracking \|\| label\?\.url\) \{/);
     // The poll running out throws too — a booking that was accepted and never
     // produced a label must not come back as a quiet success.

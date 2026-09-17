@@ -1640,9 +1640,38 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
             // carrier serves this pair" could not be checked against a single
             // real address — is it PO boxes, remote postal codes, or
             // everything? The Shippo equivalent has recorded `to` all along.
+            //
+            // 🔴 **And then the address alone was not enough either.** The
+            // first row it produced read `to: "Vancouver BC V5X0B6",
+            // weightKg: 0.23` with `status: {done:true, total:0, complete:0}`
+            // and no `messages` — a 0.23 kg parcel from Nanaimo to Vancouver,
+            // which every carrier on the account serves. So the message this
+            // row prints ("no carrier serves this pair") was **ruled out by
+            // its own detail, and nothing was left to look at.**
+            //
+            // 🔑 `total: 0` is the tell: it is the number of carriers
+            // Freightcom queried, so zero means it rejected the request before
+            // asking anyone — an origin, ship-date or parcel problem, never a
+            // coverage one. All four candidates are recorded here now, because
+            // this row is deduped by fingerprint and so only ever keeps the
+            // LATEST detail: one occurrence has to answer it on its own.
+            //
+            // Same lesson this integration has already paid for twice — read
+            // what is actually being sent before theorising about what the
+            // provider dislikes (the `customs_invoice` day, and the label
+            // size that turned out to be in the response all along).
             { detail: {
                 status: pd.status, messages: pd.messages, reqId: String(reqId),
                 to: `${s.to.city} ${s.to.province} ${s.to.postal}`,
+                // The street is here because a carrier rejects an address
+                // without one, and the cart's gate only requires it to be
+                // non-empty — "1" passes. Without it, an unparseable street
+                // and a healthy one produce identical rows.
+                street: s.to.street1,
+                from: `${s.from.city} ${s.from.province} ${s.from.postal} ${s.from.country}`,
+                shipDate: clickshipShipDate(),
+                residential: clickshipResidential(),
+                parcel: `${s.parcel.length}x${s.parcel.width}x${s.parcel.height}${s.parcel.distanceUnit}`,
                 weightKg: s.parcel.weight,
               }, alert: false });
         }
@@ -1910,24 +1939,44 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
     const labels = Array.isArray(sh.labels) ? sh.labels as ClickshipLabel[] : [];
     const label = pickClickshipLabel(labels);
 
-    // Kept recording what the account OFFERS even now that the choice is
-    // deliberate. It is what answered the question in the first place, and it
-    // is the only way a future wrong scale is diagnosable: `chosen` now carries
-    // the size and the padding, so "the label is the wrong size again" can be
-    // read off one row instead of costing another booking.
+    // Still records what the account OFFERS, and still the only way a future
+    // wrong scale is diagnosable — but now **only when the scale is actually
+    // wrong**, which is the whole change.
     //
-    // `alert: false` and a scope of its own: nothing is broken, and a row per
-    // label purchase that emailed the owner would be noise. It is deduped by
-    // fingerprint like everything else, so a stable response is one row.
-    void reportError('shipping.clickship.labelshape', 'label formats offered', {
-      alert: false,
-      detail: {
-        order: uniqueId,
-        offered: labels.map(l => ({ format: l.format, size: l.size, padded: l.padded })),
-        firstKeys: Object.keys(labels[0] || {}),
-        chosen: label ? { format: label.format, size: label.size, padded: label.padded } : null,
-      },
-    });
+    // 🔴 It used to fire on EVERY label purchase, and by 2026-09-17 it was 125
+    // occurrences sitting at the top of a screen headed "Failures the store
+    // recovered from silently", describing a success. A log whose loudest row
+    // is not a failure is one nobody reads — the same rule this repo applies to
+    // a permanently-red pipeline and to Shippo's UPS advisories.
+    //
+    // 🔑 Reporting the EXCEPTION instead loses nothing and gains an alert.
+    // `pickClickshipLabel` falls back a6 pdf → any pdf → anything, deliberately,
+    // because a label that prints badly beats a thrown purchase with the
+    // postage already paid. That fallback is silent by construction, so the one
+    // moment worth a row is the moment it is taken: the label WILL print at the
+    // wrong scale on the 4x6 thermal printer, exactly as reported on the first
+    // real order, and nothing else anywhere would say so. `offered` rides along
+    // so the next reader can see what the account had instead of guessing.
+    //
+    // ⚠️ It alerts, where the always-on version could not. One mail an hour per
+    // fingerprint against every label from now on printing wrong is the right
+    // trade; the previous `alert: false` was a property of the noise, not of
+    // the signal.
+    const wantedShape = label?.format === 'pdf' && label?.size === 'a6';
+    if (!wantedShape) {
+      void reportError('shipping.clickship.labelshape',
+        label
+          ? `label is ${label.format}/${label.size}, not the 4x6 (a6) PDF — it will print at the wrong scale`
+          : 'the booking returned no label file at all',
+        {
+          detail: {
+            order: uniqueId,
+            offered: labels.map(l => ({ format: l.format, size: l.size, padded: l.padded })),
+            firstKeys: Object.keys(labels[0] || {}),
+            chosen: label ? { format: label.format, size: label.size, padded: label.padded } : null,
+          },
+        });
+    }
     const numbers = Array.isArray(sh.tracking_numbers) ? sh.tracking_numbers as string[] : [];
     const tracking = String(sh.primary_tracking_number || numbers[0] || '');
 
@@ -2118,8 +2167,22 @@ export async function trackShipment(opts: {
  * So this must stay above `clickshipRates()`'s own poll budget. If that loop's
  * length or interval changes, this changes with it.
  */
+/*
+ * ⚠️ Shippo's cap was 6000 and is 10000. It cost nothing to raise and it bought
+ * back five dropped quotes in a day (`shipping.shippo.slow`, 2026-09-17).
+ *
+ * 🔑 The reasoning is that the two providers are raced in PARALLEL, so the wall
+ * clock is the SLOWEST cap — 14000 either way — not the sum. Anything under
+ * ClickShip's number is therefore free, and a cap set for tidiness rather than
+ * for a budget was dropping Canada Post out of a quote whenever Shippo had a
+ * slow second. Canada Post is the only carrier here that delivers to a PO box,
+ * so losing it is not an even trade against 4s of a timeout nobody waits for.
+ *
+ * It must stay BELOW the route backstop (17000) or the outer race pre-empts it
+ * and restores the all-or-nothing behaviour this table exists to prevent.
+ */
 const PROVIDER_QUOTE_TIMEOUT_MS: Record<ShipProvider, number> = {
-  shippo: 6000,
+  shippo: 10000,
   clickship: 14000,
 };
 
