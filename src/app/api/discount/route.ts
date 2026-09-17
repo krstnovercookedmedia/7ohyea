@@ -23,13 +23,17 @@ export async function POST(req: NextRequest) {
   // discount; if it could send amounts too, a crafted request would decide its
   // own saving — the same rule the subtotal itself follows in `priceOrder`.
   // This answer is only a preview anyway: checkout re-prices everything.
-  let lines: { id: string; amount: number }[] | undefined;
+  let lines: { id: string; amount: number; onSale: boolean }[] | undefined;
   if (items?.length) {
     const catalog = await getProducts();
     lines = items.flatMap(it => {
       const p = catalog.find(x => x.id === it.id);
       if (!p) return [];
-      return [{ id: p.id, amount: Math.round(packPrice(p, it.pack ?? 1) * it.qty * 100) / 100 }];
+      return [{
+        id: p.id,
+        amount: Math.round(packPrice(p, it.pack ?? 1) * it.qty * 100) / 100,
+        onSale: Number(p.salePercent) > 0,
+      }];
     });
   }
 

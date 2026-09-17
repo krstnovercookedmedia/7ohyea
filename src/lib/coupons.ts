@@ -98,7 +98,14 @@ export async function validateDiscount(
   // discount, which for an unscoped code is the whole subtotal — unchanged —
   // and for a scoped one is only its own products' lines.
   const productIds = cleanProductIds(data.product_ids);
-  const eligible = eligibleSubtotal(lines, productIds, subtotal);
+  const eligible = eligibleSubtotal(lines, productIds, subtotal, data.exclude_sale === true);
+  if (data.exclude_sale === true && eligible <= 0) {
+    // Distinct from the scope refusal below: the customer's cart DOES hold the
+    // right products, they are simply already reduced. "None of them are in
+    // your cart" would be plainly false and send them looking for the wrong
+    // thing.
+    return { valid: false, error: 'That code cannot be combined with items already on sale.', savings: 0 };
+  }
   if (productIds.length && eligible <= 0) {
     // Named as a scope problem, not as a bad code: the customer typed it
     // correctly and it is real, it just does not cover what is in their cart.
@@ -106,7 +113,7 @@ export async function validateDiscount(
     return { valid: false, error: 'That code only applies to certain products, and none of them are in your cart.', savings: 0 };
   }
 
-  const savings = couponSavings(data.type, data.value, eligible);
+  const savings = couponSavings(data.type, data.value, eligible, data.max_discount);
 
   return {
     valid: true, id: data.id, code: data.code, type: data.type, value: data.value,

@@ -88,7 +88,7 @@ export async function priceOrder(
   // Subtotal from the catalogue's own prices — the client's numbers are never
   // read. packPrice applies the bulk tier for the chosen pack size.
   let subtotal = 0;
-  const pricedLines: { id: string; amount: number }[] = [];
+  const pricedLines: { id: string; amount: number; onSale: boolean }[] = [];
   for (const { id, qty, pack = 1 } of items) {
     const p = catalog.find(x => x.id === id);
     if (!p) return { ok: false, error: `Product not found: ${id}` };
@@ -113,7 +113,11 @@ export async function priceOrder(
     // Kept so a product-scoped discount can be priced against its own lines
     // rather than against the order. Built from the CATALOGUE price, like the
     // subtotal itself — never from anything the client sent.
-    pricedLines.push({ id: p.id, amount: lineAmount });
+    // `onSale` so a code can refuse to stack on a product sale. Read from the
+    // catalogue's own `salePercent`, which is what `packPrice` has already
+    // applied to `lineAmount` above — so the flag and the figure describe the
+    // same reduction.
+    pricedLines.push({ id: p.id, amount: lineAmount, onSale: Number(p.salePercent) > 0 });
   }
 
   const itemCount = items.reduce((s, i) => s + (Number(i.qty) || 1), 0);

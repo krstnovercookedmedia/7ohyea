@@ -31,6 +31,8 @@ export interface ScopedLine {
   id: string;
   /** What this line costs after pack pricing and any product sale. */
   amount: number;
+  /** Whether a product sale is already running on it (`products.sale_percent`). */
+  onSale?: boolean;
 }
 
 /**
@@ -66,9 +68,28 @@ export function eligibleSubtotal(
   lines: ScopedLine[] | undefined,
   productIds: unknown,
   subtotal: number,
+  /**
+   * Leave already-discounted products out.
+   *
+   * 🔴 A percentage code STACKS on a product sale by default, because
+   * `packPrice` applies `sale_percent` first and the code then takes its cut of
+   * the reduced figure. A 15% code on a 20% sale is 32% off, and nothing on any
+   * screen adds those together. Off by default — stacking is the behaviour every
+   * existing code has and some promotions genuinely want it — but it is one tick
+   * to stop, and it is the cheapest protection against two sales colliding.
+   */
+  excludeSale = false,
 ): number {
   const ids = cleanProductIds(productIds);
-  if (!ids.length) return subtotal;
+  // ⚠️ The sale filter applies to an UNSCOPED code too. A blanket "15% off
+  // everything" over a half-price product is exactly the collision this is for,
+  // and returning the bare subtotal here would skip the filter entirely.
+  if (!ids.length && !excludeSale) return subtotal;
+  if (!ids.length) {
+    if (!lines?.length) return subtotal;
+    const full = lines.filter(l => !l.onSale).reduce((s, l) => s + (Number(l.amount) || 0), 0);
+    return Math.round(full * 100) / 100;
+  }
   // 🔴 No lines with a SCOPED code means nothing can be shown to qualify, so
   // the answer is zero — never the subtotal. Falling back to the order total
   // here would reinstate the exact bug: a caller that forgot to pass its lines
@@ -78,6 +99,7 @@ export function eligibleSubtotal(
   const set = new Set(ids);
   const sum = lines
     .filter(l => set.has(String(l.id ?? '').trim().toLowerCase()))
+    .filter(l => !(excludeSale && l.onSale))
     .reduce((s, l) => s + (Number(l.amount) || 0), 0);
   return Math.round(sum * 100) / 100;
 }
@@ -89,9 +111,25 @@ export function eligibleSubtotal(
  * otherwise "$20 off mojito" would take $20 off an order containing $6 of
  * mojito and $200 of something else.
  */
-export function couponSavings(type: string | undefined, value: number, eligible: number): number {
+export function couponSavings(
+  type: string | undefined,
+  value: number,
+  eligible: number,
+  /**
+   * A hard ceiling in dollars on what this code may ever take off.
+   *
+   * 🔴 The blast radius of a percentage. A 15% code is $4.50 on a three-pack and
+   * **$420 on a $2,800 order of Spearmint** — the same code, the same tick, two
+   * orders of magnitude apart, and nothing warns anybody. A cap is what turns
+   * "15% off" into a promotion with a known worst case. Ignored when blank, so
+   * every existing code is unchanged.
+   */
+  maxDiscount?: number | null,
+): number {
   if (!(eligible > 0)) return 0;
-  return type === 'percent'
+  const raw = type === 'percent'
     ? Math.round(eligible * (Number(value) / 100) * 100) / 100
     : Math.min(Number(value) || 0, eligible);
+  const cap = Number(maxDiscount);
+  return cap > 0 ? Math.min(raw, cap) : raw;
 }

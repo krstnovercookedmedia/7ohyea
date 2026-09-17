@@ -4587,9 +4587,13 @@ interface DiscountCode {
   product_ids?: string[] | null;
   /** Smallest order subtotal the code works on. NULL = no minimum. */
   min_order?: number | null;
+  /** Hard ceiling in dollars on the saving. NULL = no ceiling. */
+  max_discount?: number | null;
+  /** Refuse to stack on a product that is already on sale. */
+  exclude_sale?: boolean;
 }
 
-const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1, product_ids: [], min_order: null };
+const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1, product_ids: [], min_order: null, max_discount: null, exclude_sale: false };
 
 function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
@@ -4678,6 +4682,17 @@ function PromotionsSection() {
       setNotice('Error: leave the minimum blank rather than setting it to zero.');
       return;
     }
+    // Same strictness, same reason: a ceiling that silently reads as something
+    // else is money either given away or withheld on every order.
+    const capRaw = String(form.max_discount ?? '').trim();
+    if (capRaw && !/^\d*\.?\d+$/.test(capRaw)) {
+      setNotice('Error: maximum discount must be a plain number, like 20 or 19.99.');
+      return;
+    }
+    if (capRaw && Number(capRaw) <= 0) {
+      setNotice('Error: leave the maximum blank rather than setting it to zero — zero would discount nothing.');
+      return;
+    }
     setSaving(true);
     const payload = {
       code: form.code.toUpperCase().trim(),
@@ -4697,6 +4712,8 @@ function PromotionsSection() {
       // clearing the minimum would appear to save and change nothing
       // (clearableFields.test.ts). Null is what "no minimum" means in the DB.
       min_order: minRaw ? Number(minRaw) : null,
+      max_discount: capRaw ? Number(capRaw) : null,
+      exclude_sale: form.exclude_sale === true,
     };
     // 🔴 On an edit the CODE ITSELF is never sent. `coupon_redemptions` records a
     // redemption against the code's TEXT, not its id, so renaming a live code
@@ -4806,6 +4823,15 @@ function PromotionsSection() {
               onChange={v => setF('min_order', v === '' ? null : v)}
               placeholder="e.g. 100"
             />
+            {/* 🔴 The worst case of a percentage, made explicit. 15% is $4.50 on
+                a three-pack and $420 on a $2,800 order of Spearmint — the same
+                tick, two orders of magnitude apart. */}
+            <Field
+              label="Max discount $ (blank = no cap)"
+              value={form.max_discount === null || form.max_discount === undefined ? '' : String(form.max_discount)}
+              onChange={v => setF('max_discount', v === '' ? null : v)}
+              placeholder="e.g. 20"
+            />
             {/* Both ends of the window, as datetime-local rather than date.
                 The old field was a bare `type="date"`, whose YYYY-MM-DD value
                 went into a timestamptz as midnight UTC — so a code set to expire
@@ -4879,6 +4905,15 @@ function PromotionsSection() {
               {scoped.length > 0 ? ', even though the discount itself only comes off the products ticked above' : ''}.
             </p>
           ) : null}
+          {/* 🔴 Codes STACK on a product sale by default: packPrice applies
+              sale_percent first and the code then takes its cut of the reduced
+              figure, so a 15% code on a 20% sale is 32% off and nothing adds
+              those together on any screen. Off by default because stacking is
+              what every existing code does and some promotions want it. */}
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, cursor: 'pointer', fontSize: 13.5 }}>
+            <input type="checkbox" checked={form.exclude_sale === true} onChange={e => setF('exclude_sale', e.target.checked)} style={{ marginTop: 3 }} />
+            <span><strong>Don&rsquo;t combine with sale items</strong> — products already reduced by a sale are skipped, so the two discounts can&rsquo;t compound.</span>
+          </label>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, cursor: 'pointer', fontSize: 13.5 }}>
             <input type="checkbox" checked={form.login_required !== false} onChange={e => setF('login_required', e.target.checked)} style={{ marginTop: 3 }} />
             <span><strong>One-time use per account</strong> — customer must be signed in; blocks reuse even if they change their name or tweak their email.</span>
@@ -4936,6 +4971,8 @@ function PromotionsSection() {
                       ? `${c.product_ids.length} product${c.product_ids.length === 1 ? '' : 's'} only`
                       : 'whole order'}
                     {c.min_order ? ` · min $${Number(c.min_order).toFixed(2)}` : ''}
+                    {c.max_discount ? ` · max $${Number(c.max_discount).toFixed(2)}` : ''}
+                    {c.exclude_sale ? ' · not with sales' : ''}
                   </span>
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>

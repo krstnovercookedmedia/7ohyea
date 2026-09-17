@@ -98,8 +98,13 @@ describe('the pipeline applies it', () => {
   const PANEL = strip(read('app', 'admin', 'page.tsx'));
 
   it('🔴 validateDiscount computes the saving on the ELIGIBLE part', () => {
-    expect(COUPONS).toContain('eligibleSubtotal(lines, productIds, subtotal)');
-    expect(COUPONS).toContain('couponSavings(data.type, data.value, eligible)');
+    // ⚠️ Anchored on the CALL, not its full argument list — both grew a fourth
+    // argument on 2026-09-17 (the sale rule, the cap) and the exact-match
+    // version failed against correct code. The property here is that the saving
+    // comes from the eligible part, which the two calls below still pin; the
+    // arguments themselves are asserted in "the pipeline carries both".
+    expect(COUPONS).toMatch(/eligibleSubtotal\(lines, productIds, subtotal/);
+    expect(COUPONS).toMatch(/couponSavings\(data\.type, data\.value, eligible/);
     // The expression it replaces. Either half coming back reinstates the bug.
     expect(COUPONS).not.toMatch(/subtotal \* \(data\.value \/ 100\)/);
     expect(COUPONS).not.toMatch(/Math\.min\(Number\(data\.value\), subtotal\)/);
@@ -115,7 +120,8 @@ describe('the pipeline applies it', () => {
     // Without them a scoped code refuses every order; with client-sent amounts
     // a crafted request would decide its own saving.
     expect(CHECKOUT).toMatch(/validateDiscount\(sb, input\.discount_code, subtotal, input\.token, pricedLines\)/);
-    expect(CHECKOUT).toMatch(/pricedLines\.push\(\{ id: p\.id, amount: lineAmount \}\)/);
+    // Likewise: the pushed object gained `onSale`, so the closing brace moved.
+    expect(CHECKOUT).toMatch(/pricedLines\.push\(\{ id: p\.id, amount: lineAmount/);
     expect(CHECKOUT).toMatch(/packPrice\(p, pack\) \* qty/);
   });
 
@@ -311,5 +317,110 @@ describe('a code that needs a minimum spend', () => {
 
   it('shows it in the codes list', () => {
     expect(promos).toMatch(/min \$\$\{Number\(c\.min_order\)\.toFixed\(2\)\}/);
+  });
+});
+
+// ── Bounding what a code can cost ──────────────────────────────────────────
+//
+// Both added 2026-09-17, after MOJITO15 discounted a whole order for weeks. They
+// are the same idea from two directions: a percentage has no natural worst case,
+// and two discounts on one product compound without anything adding them up.
+describe('a maximum discount', () => {
+  it('🔴 caps the saving in dollars', () => {
+    // 15% of $2,800 of Spearmint is $420 — the same tick that is worth $4.50 on
+    // a three-pack. A cap is what gives "15% off" a known worst case.
+    expect(couponSavings('percent', 15, 2800, 20)).toBe(20);
+    expect(couponSavings('percent', 15, 100, 20)).toBe(15);
+  });
+
+  it('caps a fixed-amount code too', () => {
+    expect(couponSavings('fixed', 50, 200, 20)).toBe(20);
+  });
+
+  it('⚠️ a blank or zero cap means NO cap', () => {
+    // Every code that predates this column. A zero read as "discount nothing"
+    // would silently switch off every one of them.
+    for (const cap of [null, undefined, 0, NaN]) {
+      expect(couponSavings('percent', 15, 100, cap as number), String(cap)).toBe(15);
+    }
+  });
+
+  it('never turns a cap into an increase', () => {
+    expect(couponSavings('percent', 10, 50, 999)).toBe(5);
+  });
+});
+
+describe('not combining with sale items', () => {
+  const MIXED = [
+    { id: 'mojito-15', amount: 30, onSale: true },
+    { id: 'berry-cherry-15', amount: 20, onSale: false },
+  ];
+
+  it('🔴 skips a line whose product is already reduced', () => {
+    // packPrice applies sale_percent FIRST and the code then takes its cut of
+    // the reduced figure, so a 15% code on a 20% sale is 32% off — and nothing
+    // on any screen adds those together.
+    expect(eligibleSubtotal(MIXED, [], 50, true)).toBe(20);
+    expect(eligibleSubtotal(MIXED, ['mojito-15', 'berry-cherry-15'], 50, true)).toBe(20);
+  });
+
+  it('⚠️ applies to an UNSCOPED code as well', () => {
+    // A blanket "15% off everything" over a half-price product is exactly the
+    // collision this exists for. Returning the bare subtotal for an unscoped
+    // code would skip the filter entirely — the branch is easy to miss.
+    expect(eligibleSubtotal(MIXED, null, 50, true)).toBe(20);
+  });
+
+  it('stacks by default, which is what every existing code does', () => {
+    expect(eligibleSubtotal(MIXED, [], 50)).toBe(50);
+    expect(eligibleSubtotal(MIXED, [], 50, false)).toBe(50);
+  });
+
+  it('an unscoped code with no lines still gets the subtotal', () => {
+    // Unlike the scoped case, which fails closed: an unscoped code has always
+    // applied to the whole order and must keep doing so when nothing told us
+    // what the lines were.
+    expect(eligibleSubtotal(undefined, [], 50, true)).toBe(50);
+  });
+});
+
+describe('the pipeline carries both', () => {
+  const COUPONS = strip(read('lib', 'coupons.ts'));
+  const CHECKOUT = strip(read('lib', 'checkout.ts'));
+  const ROUTE = strip(read('app', 'api', 'discount', 'route.ts'));
+  const PANEL = strip(read('app', 'admin', 'page.tsx'));
+
+  it('validateDiscount applies the cap and the sale rule', () => {
+    expect(COUPONS).toContain('eligibleSubtotal(lines, productIds, subtotal, data.exclude_sale === true)');
+    expect(COUPONS).toContain('couponSavings(data.type, data.value, eligible, data.max_discount)');
+  });
+
+  it('🔴 says WHY when a sale blocks the code', () => {
+    // Distinct from the scope refusal: the right products ARE in the cart, they
+    // are simply reduced. "None of them are in your cart" would be plainly
+    // false and send the customer looking for the wrong thing.
+    expect(COUPONS).toMatch(/cannot be combined with items already on sale/i);
+  });
+
+  it('🔴 both pricing paths mark a line as on sale', () => {
+    // Without the flag the rule silently does nothing — the same shape as a
+    // scoped code with no lines.
+    expect(CHECKOUT).toMatch(/onSale: Number\(p\.salePercent\) > 0/);
+    expect(ROUTE).toMatch(/onSale: Number\(p\.salePercent\) > 0/);
+  });
+
+  it('the admin sends NULL for a blank cap, never undefined', () => {
+    expect(PANEL).toMatch(/max_discount: capRaw \? Number\(capRaw\) : null/);
+    expect(PANEL).toMatch(/exclude_sale: form\.exclude_sale === true/);
+  });
+
+  it('⚠️ validates the cap strictly, like every other money field here', () => {
+    expect(PANEL).toContain(String.raw`/^\d*\.?\d+$/.test(capRaw)`);
+    expect(PANEL).toContain('if (capRaw && Number(capRaw) <= 0) {');
+  });
+
+  it('shows both in the codes list', () => {
+    expect(PANEL).toMatch(/max \$\$\{Number\(c\.max_discount\)\.toFixed\(2\)\}/);
+    expect(PANEL).toMatch(/not with sales/);
   });
 });
