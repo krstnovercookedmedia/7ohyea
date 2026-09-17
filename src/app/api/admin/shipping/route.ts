@@ -4,6 +4,9 @@ import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
 import { sendShippedEmail } from '@/lib/shippedEmail';
 import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, diagnoseClickship, trackShipment, type ShipAddress, type Shipment } from '@/lib/shipping';
+import type { WeighedItem } from '@/lib/parcelWeight';
+import { getProducts } from '@/lib/productsServer';
+import type { Product } from '@/lib/products';
 
 // Both providers poll: Shippo's rate call is synchronous but ClickShip's is not
 // (submit, then poll for up to ~18s), and buying a ClickShip label polls again.
@@ -199,7 +202,19 @@ export async function POST(req: NextRequest) {
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
 
   const itemCount = Array.isArray(order.items) ? order.items.reduce((s: number, i: { qty?: number }) => s + (Number(i.qty) || 1), 0) : 1;
-  const shipment: Shipment = { from: shipFrom(), to: toAddress(order as OrderRow), parcel: defaultParcel(itemCount) };
+  // 🔴 The catalogue again, for the same reason as the cart — and here it is the
+  // weight the LABEL is bought at, so under-declaring means the carrier reweighs
+  // the parcel and bills the difference back to the store after the fact.
+  // `unit` is the only thing that tells a powder's `pack: 500` from 500 tablets.
+  const shipCatalog = await getProducts().catch(() => [] as Product[]);
+  const weighed: WeighedItem[] = (Array.isArray(order.items) ? order.items : []).map(
+    (i: { id?: string; qty?: number; pack?: number }) => ({
+      qty: i.qty,
+      pack: i.pack,
+      unit: shipCatalog.find(p => p.id === i.id)?.unit,
+    }),
+  );
+  const shipment: Shipment = { from: shipFrom(), to: toAddress(order as OrderRow), parcel: defaultParcel(itemCount, weighed) };
 
   if (action === 'rates') {
     const rates = await getRates(shipment);

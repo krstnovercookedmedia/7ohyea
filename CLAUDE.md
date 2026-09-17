@@ -873,10 +873,44 @@ what the programme owed. Both halves now live in one tab.
   1 item (0.25) and 4 (0.4) land on exact binaries and worked, so it presented as
   intermittent and got blamed on being signed in. 2 and 3 items were the broken
   ones. Guarded by a test walking counts 1–60 asserting ≤3 decimals.
-- **Parcel weight is an estimate**, `SHIP_PARCEL_BASE_KG + items × SHIP_PARCEL_PER_ITEM_KG`,
-  capped at `SHIP_PARCEL_MAX_KG` (30). It used to cap at 2 kg, which silently
-  under-declared every large order (100 tablets → 5.2 kg quoted as 2 kg) — and
-  under-declaring means the carrier bills more than the customer was charged.
+- 🔴 **The parcel is WEIGHED, not guessed at — `src/lib/parcelWeight.ts`**
+  (2026-09-17). It was `SHIP_PARCEL_BASE_KG + itemCount × SHIP_PARCEL_PER_ITEM_KG`,
+  and **`itemCount` counts PACKS** — the same `qty`-is-packs confusion that put
+  "× 1 · $2.65" on a customer's receipt. So a single tablet and a **100-pack
+  declared the same 0.25 kg**, while five small packs in one basket declared
+  0.45 kg. Wrong in both directions, tracking nothing that was in the box, and
+  it is half of why Purolator's quotes looked too high (the other half was the
+  20×15×8 cm box, fixed the same week).
+  🔴 **A "unit" means different things for a tablet and a powder**, and reading
+  them alike is a **tenfold** error on every powder order: quantities are stored
+  in tenths of a gram, so `pack: 500` is 50 g, and counting it as 500 would
+  declare half a kilo for a pouch. `products.unit` already carries the divisor,
+  so one expression covers both — `kg = units / (per × 1000)`, `per` defaulting
+  to 1. A tablet weighs **1 g** (`TABLET_KG`, owner-measured 2026-09-17, and the
+  only place that figure lives).
+  🔴 **`unit` comes from the CATALOGUE at all three call sites, never from the
+  request.** The client sends ids; a body-supplied `unit` would let a hostile
+  order declare a featherweight parcel and buy postage the goods cannot ship on.
+  It is the same rule as the subtotal, and it is why `/api/shipping-rates` and
+  `/api/admin/shipping` both read `getProducts()` — the cart's quote and the
+  order's re-quote must weigh the **same** parcel, or `validateShipping` matches
+  nothing and the customer silently drops to the flat rate having been shown a
+  carrier rate.
+  ⚠️ **The old per-pack guess survives as the fallback and must.** The two
+  diagnostics have no order behind them, so `defaultParcel(n)` with no lines
+  still answers. That makes a **call site which forgets its lines silent**: the
+  quote succeeds and the rate looks plausible. `parcelWeight.test.ts` therefore
+  parses all three call sites for the argument, and separately that each builds
+  `unit` from a catalogue lookup (22 tests, **eleven mutations verified**).
+  ⚠️ Rounded to the gram, so the 0.5 g powder tier declares 1 g and 0.4 g
+  declares nothing. Immaterial against a 200 g mailer, and the rounding is
+  really there to keep a 17-digit float out of `String(weight)` — the fault two
+  bullets up.
+  ⚠️ **Import-free**, same rule as `shippingRates.ts` / `fx.ts` / `packStock.ts`.
+  `SHIP_PARCEL_MAX_KG` (30) still caps it. It used to cap at 2 kg, which
+  silently under-declared every large order (100 tablets → 5.2 kg quoted as
+  2 kg) — and under-declaring means the carrier bills the store the difference
+  after the fact.
 - `buyLabel(provider, rateId, carrier, opts?)` takes the carrier **name** from the
   chosen rate. It must be the name ("Canada Post"), because `trackingUrl()`
   switches on it to build the customer's tracking link. Shippo's transaction

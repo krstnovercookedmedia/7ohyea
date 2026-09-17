@@ -1,5 +1,6 @@
 import { reportError } from './report';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
+import { contentWeightKg, type WeighedItem } from './parcelWeight';
 import { applyServiceRules, SERVICE_RULES } from './shipServices';
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
@@ -166,10 +167,16 @@ const IN_TO_CM = 2.54;
 // rather than a number small enough to be wrong on a real order.
 // Set SHIP_PARCEL_MAX_KG if you use a courier with a lower cap. The DIMENSIONS
 // are deliberately not env-overridable — see PARCEL_IN above.
-export function defaultParcel(itemCount = 1): Parcel {
+export function defaultParcel(itemCount = 1, items?: WeighedItem[]): Parcel {
   const perItem = Number(process.env.SHIP_PARCEL_PER_ITEM_KG || 0.05);
   const base    = Number(process.env.SHIP_PARCEL_BASE_KG || 0.2);
   const maxKg   = Number(process.env.SHIP_PARCEL_MAX_KG || 30);
+  // 🔴 The real contents when the caller can supply the lines, the old
+  // per-PACK guess when it cannot. That guess was wrong by fifty times per
+  // pack — `itemCount` counts packs, so one tablet and a 100-pack declared the
+  // same 0.25 kg — and it survives only as the fallback for the two
+  // diagnostics, which have no order behind them.
+  const contents = items?.length ? contentWeightKg(items) : itemCount * perItem;
   // ⚠️ Rounded to 2dp as INSURANCE, not because 9/6/2 need it — all three are
   // exact in binary (22.86 / 15.24 / 5.08), so removing this changes nothing
   // today and no test can catch its removal. It is here for the next mailer:
@@ -191,7 +198,7 @@ export function defaultParcel(itemCount = 1): Parcel {
     // customer silently got the flat $12. One item (0.25) and four (0.4) happen
     // to land on exact binaries, which is why it looked like an intermittent
     // fault rather than an arithmetic one.
-    weight: Math.round(Math.min(maxKg, base + itemCount * perItem) * 1000) / 1000,
+    weight: Math.round(Math.min(maxKg, base + contents) * 1000) / 1000,
     massUnit: 'kg',
   };
 }
@@ -277,7 +284,11 @@ export function parcelWarnings(
   }
   const set = Object.entries(weightEnv).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`);
   if (set.length) {
-    warnings.push(`Weight is overridden in the environment (${set.join(', ')}) — the code defaults are 0.2 kg base + 0.05 kg per pack.`);
+    // ⚠️ `SHIP_PARCEL_PER_ITEM_KG` now applies ONLY where no order lines were
+    // passed — the two diagnostics. A real quote weighs its actual contents, so
+    // naming that variable as the thing that sets an order's weight would send
+    // somebody to change a value that no longer decides it.
+    warnings.push(`Weight is overridden in the environment (${set.join(', ')}) — the code default is a 0.2 kg mailer plus the real weight of the goods (1 g a tablet). SHIP_PARCEL_PER_ITEM_KG is only used where an order's lines are unavailable.`);
   }
   return warnings.length ? warnings.join(' ') : null;
 }
@@ -2282,6 +2293,8 @@ export async function validateShipping(
   claimedLabel: string | undefined,
   address: { street?: string; unit?: string; city?: string; province?: string; postal?: string; phone?: string },
   itemCount: number,
+  /** The order's lines, so the parcel is weighed rather than guessed at. */
+  items?: WeighedItem[],
 ): Promise<{ amount: number; label?: string }> {
   const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
   if (!(claimedAmount > 0)) return fallback;
@@ -2316,7 +2329,7 @@ export async function validateShipping(
       // field and it was always empty, because nothing collected one.
       phone: String(address.phone || '').slice(0, 32),
     },
-    parcel: defaultParcel(itemCount),
+    parcel: defaultParcel(itemCount, items),
   };
 
   try {

@@ -6,6 +6,7 @@ import { validateDiscount } from './coupons';
 import { resolveUserId, quoteRedemption } from './loyalty';
 import { calcTax } from './tax';
 import { validateShipping } from './shipping';
+import type { WeighedItem } from './parcelWeight';
 import type { OrderLine } from './stock';
 
 // The checkout pricing pipeline, lifted out of the /api/orders route.
@@ -89,6 +90,11 @@ export async function priceOrder(
   // read. packPrice applies the bulk tier for the chosen pack size.
   let subtotal = 0;
   const pricedLines: { id: string; amount: number; onSale: boolean }[] = [];
+  // 🔴 What is physically in the box, built from the CATALOGUE's `unit` and
+  // never from the client — the same rule as the subtotal. A client-supplied
+  // `unit` would let a hostile order declare a featherweight parcel and buy
+  // postage the goods cannot ship on.
+  const weighed: WeighedItem[] = [];
   for (const { id, qty, pack = 1 } of items) {
     const p = catalog.find(x => x.id === id);
     if (!p) return { ok: false, error: `Product not found: ${id}` };
@@ -118,6 +124,7 @@ export async function priceOrder(
     // applied to `lineAmount` above — so the flag and the figure describe the
     // same reduction.
     pricedLines.push({ id: p.id, amount: lineAmount, onSale: Number(p.salePercent) > 0 });
+    weighed.push({ qty, pack, unit: p.unit });
   }
 
   const itemCount = items.reduce((s, i) => s + (Number(i.qty) || 1), 0);
@@ -131,6 +138,7 @@ export async function priceOrder(
     typeof input.shipping_method === 'string' ? input.shipping_method : undefined,
     input.address ?? {},
     itemCount,
+    weighed,
   );
 
   // No free-shipping threshold. Removed 2026-08-29 at the owner's instruction:

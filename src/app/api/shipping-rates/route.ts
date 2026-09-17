@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRates, shipFrom, defaultParcel, providersEnabled, bestRateChoices, type Shipment, type ShipRate } from '@/lib/shipping';
+import type { WeighedItem } from '@/lib/parcelWeight';
+import { getProducts } from '@/lib/productsServer';
+import type { Product } from '@/lib/products';
 import { isCanadianPostal } from '@/lib/postal';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { shippingRatesSchema } from '@/lib/schemas';
@@ -60,6 +63,24 @@ export async function POST(req: NextRequest) {
     ? body.items.reduce((s: number, i: { qty?: number }) => s + (Number(i.qty) || 1), 0)
     : 1;
 
+  // 🔴 The catalogue is read HERE so the parcel weighs the same as it will at
+  // checkout. `unit` is what turns a powder's `pack: 500` into 50 g rather than
+  // 500 g, and only the catalogue carries it — the client sends ids. Quote the
+  // cart against a different parcel from the one `priceOrder` re-quotes and the
+  // two prices disagree, `validateShipping` matches nothing, and the customer
+  // silently drops to the flat rate having been shown a carrier rate.
+  //
+  // It is a read per quote, on an endpoint that already spends a live carrier
+  // call per request, and it falls back to the bundled catalogue on an outage.
+  const catalog = await getProducts().catch(() => [] as Product[]);
+  const weighed: WeighedItem[] = (body.items ?? []).map(i => ({
+    qty: i.qty,
+    pack: i.pack,
+    // Never from the request. An unknown id weighs as an item, which is the
+    // conservative reading — a powder misread as tablets over-declares.
+    unit: catalog.find(p => p.id === i.id)?.unit,
+  }));
+
   const shipment: Shipment = {
     from: shipFrom(),
     to: {
@@ -70,7 +91,7 @@ export async function POST(req: NextRequest) {
       postal: postal.slice(0, 12),
       country: 'CA',
     },
-    parcel: defaultParcel(itemCount),
+    parcel: defaultParcel(itemCount, weighed),
   };
 
   try {
