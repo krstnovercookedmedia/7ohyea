@@ -5146,6 +5146,117 @@ confirmations carried the logo, and nothing in `src/` could have fixed it.
   a Google search while the account page links to the carrier. `tracking.test.ts`
   asserts there is exactly one definition and that all three call sites import it.
 
+## Which emails actually went out (`email_log` + `src/lib/emailLog.ts`)
+Kyle, 2026-09-18: *"still getting too many people not getting their
+confirmation/tracking emails, can we look at using a different company for
+sending out these emails"*. Nothing recorded which email reached which
+customer, so "too many people" could not be turned into a list of who.
+
+🔴 **Without that list the two possible causes are indistinguishable, and they
+need OPPOSITE decisions.** Either the provider **refused** the mail (quota,
+rate limit, unverified domain), which a higher tier or a different provider
+fixes — or it **accepted** it and the message was filtered into a spam folder,
+which changing provider makes **worse**: a fresh sending domain starts with no
+reputation and is filtered harder for weeks. `error_log` already carried the
+refusals, but only as a deduplicated count with no recipient on it, so it could
+never answer *"did THIS customer's receipt go out?"*.
+- 🔑 **`provider_id` is the field that earns the table.** Resend returns a
+  message id on every accepted send and the code threw it away. It is the handle
+  that looks a message up in **Resend's own dashboard**, where delivered /
+  bounced / complained is decided — the one thing neither this database nor a
+  session here can see. Without it a row reading `sent` means only "Resend took
+  it" and the trail stops at our own door.
+- **Logged inside `sendEmail`**, the single choke point, so nothing has to
+  remember. `EmailMeta` is optional in the type and **required in practice** —
+  `emailLog.test.ts` sweeps every call site and fails on one with no `kind`.
+  It has to be optional or 21 call sites could not compile in one step, and it
+  has to be swept or a row lands under a default kind and answers nothing. Same
+  shape as the `defaultParcel` call sites.
+  🔑 **That sweep balances parentheses rather than reading a fixed window.**
+  Half these calls carry several hundred characters of inline HTML, so a
+  600-character version reported **nine correctly-tagged sites as untagged**
+  while `tsc` was clean — a check that fails against correct code gets loosened
+  until it catches nothing.
+- 🔴 **A missing `RESEND_API_KEY` is logged as a FAILURE, not skipped.** "Email
+  is switched off entirely" is precisely the state that produces "nobody is
+  getting their confirmations", and it is invisible everywhere else because
+  `sendEmail` returns false rather than throwing.
+- ⚠️ **One row per RECIPIENT.** An admin alert goes to a list, and "did this
+  address get it?" is the question — one row naming three people answers it for
+  none of them.
+- ⚠️ **Awaited, never floating.** A promise still running when a serverless
+  function returns can be killed (the shipped-email trap), and a log that drops
+  rows under load reads as *"no email was sent"* — the wrong conclusion
+  entirely. It never throws, on the `reportError` contract.
+- 🔴 **It refuses to run without real Supabase credentials.**
+  `createServiceClient()` falls back to a **placeholder** url, so without that
+  guard every send in CI would make a real request to a domain nobody owns and
+  any test stubbing `fetch` would see it.
+
+### Resending one (`/api/admin/order-email`)
+`/admin` → Orders → expand shows the trail and a button per email.
+- 🔴 **The content comes from the ORDER ROW, never the request.** The body
+  carries an order number and which email to send. Nothing about what the
+  customer receives is client-supplied, so the `orders` permission cannot become
+  a way to send arbitrary HTML from the store's own DKIM-signed domain — the
+  same property the campaign test-send has.
+- 🔴 **Rebuilt, not replayed.** Storing rendered HTML would be byte-faithful and
+  would also cost ~20 KB a row, hundreds of MB a year. Rebuilding is *better*
+  where it matters: a shipped email re-sent after a tracking number arrives now
+  carries it, where a replay would send the same empty box again.
+- 🔴 **It refuses to assert a state the order is not in** — `shipped` needs
+  `fulfilled`, `payment_received` needs `paid`. "Your order has been processed"
+  for a parcel nobody has packed is worse than no email, and told the money
+  arrived a customer stops paying. `order_confirmation` has no precondition: the
+  order exists, so the receipt is true.
+  ⚠️ **This is the defect consolidation found.** The old shipped-only action had
+  the fulfilment guard; the replacement did not, and would have shipped without
+  it. The old route's tests are what caught it.
+- ⚠️ **`isOrderEmailKind` is an allow-list, not a cast.** `TemplateKey` also
+  covers `password_reset`, which mints a credential-bearing link — an order
+  permission must not buy the ability to fire one at a customer.
+- 🔑 **`orderPlacedEmail` in `src/lib/orderEmails.ts` is ONE implementation**,
+  shared by checkout and the resend. It was inline in `/api/orders` built from
+  the request body, so resending needed a second copy — the `trackingUrl()`
+  failure this codebase has already paid for twice.
+- ⚠️ **The old `resend-shipped-email` action on `/api/admin/shipping` is GONE.**
+  Two routes for one user-visible action is the plumbing half of the same
+  duplication. Its tests moved rather than being deleted.
+- 🔑 The `inquiries.test.ts` sweep caught this route's auth **inverted**:
+  `requirePerm` returns a **boolean**, so `const denied = requirePerm(...); if
+  (denied) return denied;` bails for authorised admins and lets everyone else
+  through. Exactly the shape that sweep exists for.
+- Needs **`2026_09_email_log.sql`**. The panel says so rather than reporting an
+  unapplied migration as "no emails were sent" — which is the conclusion it
+  exists to test.
+
+## The admin's day is a CANADIAN day (`src/lib/storeTime.ts`)
+🔴 **"Orders today" and "Revenue today" were a UTC day, so they rolled over at
+5pm Pacific.** `/api/admin/overview` did `new Date(); setUTCHours(0,0,0,0)`, so
+from late afternoon the dashboard reported the *next* day: an evening with
+thirty orders behind it read **"Orders today: 2"**, and the revenue figure reset
+while the shop was still taking orders. Reports shared the boundary, so a 6pm
+order was charted on the following day.
+- 🔑 **`America/Vancouver`, not the viewer's clock.** A revenue day belongs to
+  the business, and two people in different time zones reading one dashboard
+  must see the same number for "today". Same zone as the dispatch cutoff, for
+  the same reason — the parcels are handed over in Nanaimo.
+- ⚠️ **It MEASURES the UTC offset, never assumes one.** A hardcoded −8 is wrong
+  for eight months of the year and −7 for the other four, and the two days the
+  clocks move are exactly when a dashboard an hour out goes unnoticed.
+- ⚠️ **Customer-facing dates are deliberately untouched.** Someone reading their
+  own order history should see their own local date, which a bare
+  `toLocaleDateString('en-CA')` in a client component already gives them.
+- **Every date render names `en-CA`**, swept by `storeTime.test.ts` — without a
+  locale the browser decides between `09/18/2026` and `2026-09-18`. Scoped to
+  the *date and time* formatters: `Number.toLocaleString()` groups integers
+  identically in both locales, and sweeping it up would fail on the loyalty
+  point balances for no gain.
+- ⚠️ One assertion here banned the spelling `getUTC*` and **failed against
+  correct code** — the Monday anchor is built from the store-local key at UTC
+  noon and reads it back deliberately. Narrowed to `d.getUTC`, the incoming
+  instant, which is the actual bug. Four mutations verified.
+
 ## Admin panel: live data, selection, scheduling
 - **The open tab is in the URL hash** (`/admin#orders`), read lazily into
   `useState` so the first paint is already right. It was state alone, so every
