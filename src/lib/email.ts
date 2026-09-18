@@ -1,4 +1,5 @@
 import { reportError } from './report';
+import { splitAddresses } from './adminAddresses';
 import type { EmailKind } from './emailLog';
 
 /**
@@ -161,25 +162,12 @@ export async function sendEmail(
   }
 }
 
-/**
- * Split a configured address value into real addresses.
- *
- * `ADMIN_EMAIL` accepts a comma- (or semicolon-) separated list, because the
- * owner and the agency both want the store's admin mail — order alerts, form
- * inquiries, carrier problems, error alerts. One variable holding several
- * addresses is the shape somebody will actually maintain; a second variable per
- * notification class is a routing table nobody updates.
- *
- * Blank entries are dropped rather than passed through: a trailing comma is the
- * obvious typo here, and an empty string in the array would make Resend reject
- * the entire send — so one stray character would silently stop ALL admin mail.
- */
-export function splitAddresses(v: string | null | undefined): string[] {
-  return String(v ?? '')
-    .split(/[,;]/)
-    .map(s => s.trim())
-    .filter(Boolean);
-}
+// `splitAddresses` lives in `adminAddresses.ts` — import-free, so `report.ts`
+// can read the alert routing without importing this file and closing the cycle
+// (email.ts reports its own failures through report.ts). Re-exported here
+// because two dozen call sites already import it from `@/lib/email`, and moving
+// a pure helper is not a reason to touch any of them.
+export { splitAddresses };
 
 /**
  * Every admin-facing recipient. Empty when unset — callers must handle that.

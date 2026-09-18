@@ -1,5 +1,6 @@
 import { createServiceClient } from './supabase';
 import { isAuditScope } from './auditScope';
+import { alertRecipients } from './adminAddresses';
 
 // NOTE: './email' is imported lazily, inside the alert branch only. A static
 // import would create a cycle — email.ts reports its own send failures through
@@ -78,18 +79,22 @@ export async function reportError(scope: string, err: unknown, opts: ReportOptio
     if (isAuditScope(scope)) return;
     if (!row?.should_notify || opts.alert === false) return;
 
-    const { sendEmail, emailWrapper, escapeHtml, splitAddresses } = await import('./email');
-    // Every configured admin, not the first one. Error alerts and the carrier
-    // "returned / delivery problem" alert both arrive here, and those are
-    // exactly the two the owner and the agency both asked to see — a returned
-    // parcel needs a refund or a re-ship from the store, while a failing scope
-    // usually needs the developer. Sending to one of them means the other
-    // silently never hears about it.
-    // Read from the env directly rather than through adminEmails(): that helper
-    // reports its own absence, and reporting from inside the reporter is the
-    // loop this file's lazy import exists to avoid.
-    const to = splitAddresses(process.env.ADMIN_EMAIL);
+    // 🔴 Routed by SCOPE, not to one fixed list — see `alertRecipients()`. Two
+    // different kinds of mail arrive here: a failing scope, which is usually the
+    // developer's, and a returned or failed parcel, which is the shop's and
+    // needs a refund or a re-ship. `ERROR_ALERT_EMAIL` moves the first kind off
+    // the store's customer-facing inbox without taking the parcel alert with it.
+    // Whichever list it resolves to, it is EVERY address on it and not the
+    // first: a notification reaching one of two configured admins is one the
+    // other silently never sees.
+    //
+    // ⚠️ Reads the env rather than `adminEmails()`, and must keep doing so —
+    // that helper reports its own absence, and reporting from inside the
+    // reporter is the loop this file's lazy import exists to avoid.
+    const to = alertRecipients(scope);
     if (!to.length) return;
+
+    const { sendEmail, emailWrapper, escapeHtml } = await import('./email');
 
     const occurrences = Number(row.occurrences) || 1;
     // Note the deliberate asymmetry: this send is NOT itself reported. Reporting

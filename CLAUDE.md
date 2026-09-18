@@ -4590,7 +4590,45 @@ record plus an alert.
 - Client render errors: `error.tsx` / `global-error.tsx` POST to `/api/report`,
   which is public so it's IP-rate-limited, length-capped, and forces the scope
   into the `client.*` namespace.
-- Alerts go to `ADMIN_EMAIL`. No alerting happens if that's unset.
+- 🔴 **Alerts are routed BY SCOPE, in `src/lib/adminAddresses.ts`
+  (`alertRecipients`).** They were going to `ADMIN_EMAIL`, which is
+  `SITE.contactEmail` — the shop's customer-facing inbox, and also
+  `SITE.etransferEmail` — so a failing scope arrived where customer mail and
+  payment notices are read. Asked to stop 2026-09-18. `ERROR_ALERT_EMAIL`
+  **unset** → `ADMIN_EMAIL`, exactly as before; **set** → there instead;
+  **blank or `off`/`none`/`no`/`false`/`-`** → nobody. Every occurrence is still
+  written to `error_log` and still listed on `/admin/dev` → Errors, so switching
+  the mail off loses the push and nothing else. No alerting at all if both are
+  unset.
+  🔴 **`shipping.delivery.problem` ALWAYS goes to `ADMIN_EMAIL`, whatever the
+  override says, and that is the trap this change had to avoid.** Two different
+  kinds of mail come out of `reportError`'s alert branch: nearly all of it is
+  the developer's, but a **returned or failed parcel** needs a refund, a re-ship
+  or a conversation, it is the one outcome nobody finds on their own, and
+  nothing else anywhere reports it. Routing "the errors" away would have taken
+  it along silently, and the symptom is a customer who never hears back.
+  `SHOP_ALERT_SCOPES` is deliberately a short explicit list — a `shipping.*`
+  prefix rule would catch a dozen developer-facing scopes, and a flag on the
+  call site makes the next shop-facing alert route itself wrong by omission.
+  ⚠️ **Editing `ADMIN_EMAIL` is NOT the same fix**, which is the whole reason a
+  second variable exists here against the rule in `adminAddresses.ts`: that one
+  also carries the new-order alert, the form inquiries, the weekly subscriber
+  digest, the campaign test-send fallback and the Reply-To, and it is the
+  **allow-list for the admin password reset** — so quieting one class of mail by
+  removing an address takes four others and a way back into `/admin` with it.
+  ⚠️ **`splitAddresses` moved to `adminAddresses.ts`** and is re-exported from
+  `email.ts` so no call site changed. It had to: `report.ts` reads the routing,
+  and it cannot import `email.ts` (which reports its own send failures back
+  through `report.ts`) — that is the cycle the lazy import in the alert branch
+  exists to avoid, and the routing decision happens *before* that branch. So
+  the module is **import-free**, same rule as `shippingRates.ts` / `fx.ts`.
+  Pinned by `adminRecipients.test.ts` (27 tests, **seven mutations verified**),
+  including that each scope on the shop list is a real `reportError` call that
+  can actually alert — a typo there fails silently in the worst direction, and
+  so does `alert: false` on all of its call sites.
+  ⚠️ Its doc comments must not name the address: `contactEmail.test.ts` sweeps
+  every `.ts` for email literals and does **not** strip comments. That is what
+  the first run of this change failed on.
 - `prune_error_log()` drops rows unseen for 90 days; not on a cron yet.
 
 ## RPC grants (IMPORTANT when adding any function)

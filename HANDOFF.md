@@ -79,7 +79,8 @@ every one of these** — never inherit the seller's keys.
 | `PAYMENT_LINK` | **Square** hosted card link the `/pay` route redirects to | your Square account |
 | `RESEND_API_KEY` | Sends emails | resend.com → API keys |
 | `RESEND_FROM_EMAIL` | "From" address (verified domain) | Resend → Domains |
-| `ADMIN_EMAIL` | Where order/contact notifications go | your inbox |
+| `ADMIN_EMAIL` | Where order/contact notifications go (comma-separated list accepted) | your inbox |
+| `ERROR_ALERT_EMAIL` | **Optional** — sends the *error* alerts here instead of `ADMIN_EMAIL`, so they stay out of the shop's customer inbox. `off` sends none (they stay in `/admin/dev` → Errors either way). A returned-parcel alert always goes to `ADMIN_EMAIL` regardless | a developer's inbox |
 | `ADMIN_PASSWORD` | Admin panel login + token signing | choose a strong secret |
 | `CRON_SECRET` | Authorizes the scheduled jobs (loyalty expiry/win-back, abandoned-cart, digest) | choose a strong secret |
 | `NEXT_PUBLIC_SITE_URL` | Absolute site URL (email links, redirects) | your domain |

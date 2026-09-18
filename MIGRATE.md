@@ -402,7 +402,8 @@ empty catalogue.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same |
 | `SUPABASE_SERVICE_ROLE_KEY` | same (secret) |
 | `ADMIN_PASSWORD` | choose a new strong secret — see note below |
-| `ADMIN_EMAIL` | where order/contact notifications and error alerts go |
+| `ADMIN_EMAIL` | where order/contact notifications go, plus a returned-parcel alert |
+| `ERROR_ALERT_EMAIL` | optional — routes the *error* alerts off `ADMIN_EMAIL`; `off` sends none |
 | `CRON_SECRET` | choose a new strong secret — see note below |
 | `NEXT_PUBLIC_SITE_URL` | `https://7ohyea.ca` |
 | `PAYMENT_LINK` | Kyle's own Square hosted payment link |
