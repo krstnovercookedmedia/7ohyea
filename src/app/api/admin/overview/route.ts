@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
+import { startOfStoreDay } from '@/lib/storeTime';
 
 // Dashboard summary: KPIs, recent orders (with source), recent chats (with preview).
 export async function GET(req: NextRequest) {
@@ -8,7 +9,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const sb = createServiceClient();
-  const startToday = new Date(); startToday.setUTCHours(0, 0, 0, 0);
+  // 🔴 The STORE's day, not a UTC one. `setUTCHours(0,0,0,0)` rolled this over
+  // at 5pm Pacific, so from late afternoon the owner's dashboard reported the
+  // next day — an evening with thirty orders behind it read "Orders today: 2"
+  // and the revenue figure reset while the shop was still taking orders.
+  const startToday = startOfStoreDay();
   const iso = startToday.toISOString();
 
   const [recentOrdersRes, todayOrdersRes, pendingRes, recentChatsRes, activeChatsRes] = await Promise.all([

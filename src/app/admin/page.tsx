@@ -4584,7 +4584,7 @@ function DeliveryStatus({ order }: { order: { id: string; delivery_status?: stri
       )}
       {checkedAt && (
         <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>
-          Checked {new Date(checkedAt).toLocaleString()}
+          Checked {new Date(checkedAt).toLocaleString('en-CA')}
         </div>
       )}
       {err && <div style={{ fontSize: 11.5, color: 'var(--warn)', marginTop: 3 }}>{err}</div>}

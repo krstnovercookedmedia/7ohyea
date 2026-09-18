@@ -1,21 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
+import { storeDayKey } from '@/lib/storeTime';
 
 type Item = { id: string; qty: number; pack?: number };
 type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; address?: { province?: string; city?: string } };
 
+// 🔴 Buckets by the STORE's day, not a UTC one. Every getUTC* here meant an
+// order placed at 6pm Pacific was charted on the FOLLOWING day — and the same
+// boundary made the Overview's "orders today" reset at 5pm. A revenue day
+// belongs to the business, and this one is in British Columbia.
 function bucket(d: Date, period: string): { key: string; label: string } {
-  const y = d.getUTCFullYear(); const m = d.getUTCMonth();
+  const key = storeDayKey(d);
+  const [y, m, day] = key.split('-').map(Number);
+  const label = (iso: string, opts: Intl.DateTimeFormatOptions) =>
+    // ⚠️ Rendered from the KEY at UTC noon, not from `d` in the store zone.
+    // Formatting `d` directly would be right too, but only if every caller
+    // remembered the timeZone option — and the one that forgot is exactly how
+    // this drifted. Noon has no boundary near it in any zone.
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-CA', { ...opts, timeZone: 'UTC' });
+
   if (period === 'month') {
-    return { key: `${y}-${String(m + 1).padStart(2, '0')}`, label: d.toLocaleDateString('en-CA', { month: 'short', year: '2-digit', timeZone: 'UTC' }) };
+    return { key: `${y}-${String(m).padStart(2, '0')}`, label: label(key, { month: 'short', year: '2-digit' }) };
   }
   if (period === 'week') {
-    const day = (d.getUTCDay() + 6) % 7;
-    const monday = new Date(Date.UTC(y, m, d.getUTCDate() - day));
-    return { key: monday.toISOString().slice(0, 10), label: monday.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+    // Monday of the store-local week containing this day. Anchored at UTC
+    // noon so adding whole days cannot land on a daylight-saving shift.
+    const back = (new Date(Date.UTC(y, m - 1, day, 12)).getUTCDay() + 6) % 7;
+    const monday = new Date(Date.UTC(y, m - 1, day - back, 12)).toISOString().slice(0, 10);
+    return { key: monday, label: label(monday, { month: 'short', day: 'numeric' }) };
   }
-  return { key: d.toISOString().slice(0, 10), label: d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+  return { key, label: label(key, { month: 'short', day: 'numeric' }) };
 }
 
 export async function GET(req: NextRequest) {
