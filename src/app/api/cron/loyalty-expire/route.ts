@@ -57,7 +57,8 @@ export async function GET(req: NextRequest) {
           <h2 style="margin:0 0 12px;font-size:20px;color:#111">Your points have expired</h2>
           <p style="margin:0 0 16px;color:#374151;line-height:1.6">Your account was inactive for 12 months, so your ${balance} loyalty point${balance === 1 ? '' : 's'} have now expired. No worries, you'll start earning again the moment you place your next order.</p>
           <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca'}/shop" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Start earning again →</a></p>
-        `));
+        `),
+      undefined, { kind: 'loyalty_expired' });
         if (!ok) console.error(`[loyalty-expire] expiry notice not delivered to user ${userId} (${balance} points cleared)`);
       } else {
         console.error(`[loyalty-expire] no email on file for user ${userId} (${balance} points cleared)`);
@@ -81,7 +82,8 @@ export async function GET(req: NextRequest) {
         <h2 style="margin:0 0 12px;font-size:20px;color:#111">Don't lose your points</h2>
         <p style="margin:0 0 16px;color:#374151;line-height:1.6">You have <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong>, worth <strong>$${value}</strong> off, and they'll expire on <strong>${fmtDate(expiresAt)}</strong> unless you place an order before then. Any order keeps them (and the clock resets).</p>
         <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca'}/shop" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Use my points →</a></p>
-      `));
+      `),
+      undefined, { kind: 'loyalty_expiring' });
 
       // Record the warning only once it's actually sent. The marker is what
       // suppresses re-warning for this expiry cycle, so writing it on a failed

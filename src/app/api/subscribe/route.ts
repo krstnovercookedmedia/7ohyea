@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   // silently never happens — the trap the shipped email was fixed for.
   try {
     const unsub = `${absoluteUrl('/api/unsubscribe')}?e=${encodeURIComponent(email)}&t=${signUnsubscribeToken(email)}`;
-    const ok = await sendEmail(email, SUBSCRIBE_SUBJECT, emailWrapper(subscribeWelcomeHtml(unsub)));
+    const ok = await sendEmail(email, SUBSCRIBE_SUBJECT, emailWrapper(subscribeWelcomeHtml(unsub)), undefined, { kind: 'subscribe_welcome' });
     // sendEmail returns false, it does not throw. `alert: false` because
     // sendEmail already records its own `email.rejected` row and alerting twice
     // on one outage is noise — what this row adds is WHICH flow is affected,

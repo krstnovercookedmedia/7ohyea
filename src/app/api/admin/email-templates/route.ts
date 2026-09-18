@@ -129,6 +129,6 @@ export async function POST(req: NextRequest) {
   } else {
     return NextResponse.json({ error: 'Nothing to send' }, { status: 400 });
   }
-  await sendEmail(to, `[TEST] ${outSubject}`, outHtml);
+  await sendEmail(to, `[TEST] ${outSubject}`, outHtml, undefined, { kind: 'template_test' });
   return NextResponse.json({ ok: true });
 }

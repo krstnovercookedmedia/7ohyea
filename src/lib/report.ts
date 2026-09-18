@@ -108,7 +108,7 @@ export async function reportError(scope: string, err: unknown, opts: ReportOptio
         </p>
         ${detail ? `<pre style="margin:0;padding:12px;background:#f4f2f3;border-radius:6px;font-size:11.5px;white-space:pre-wrap;word-break:break-word;color:#374151">${escapeHtml(detail.slice(0, 1500))}</pre>` : ''}
       `),
-    );
+      undefined, { kind: 'admin_error' });
   } catch (e) {
     // Swallowed on purpose — see the contract above.
     console.error(`[report] could not record error for ${scope}:`, e);

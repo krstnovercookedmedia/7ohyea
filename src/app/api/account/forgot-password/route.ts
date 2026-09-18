@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
   // `/admin` → Emails → Password reset. `renderEmail` falls back to the default
   // in `emailTemplates.ts` if nothing is saved or the table cannot be read.
   const mail = await renderEmail('password_reset', { link, expiry: RESET_EXPIRY_TEXT });
-  const sent = await sendEmail(email, mail.subject, mail.html);
+  const sent = await sendEmail(email, mail.subject, mail.html, undefined, { kind: 'password_reset' });
   if (!sent) {
     // Deliberately without the address. It records that RESET MAIL is failing,
     // which is a fact about the store's configuration, and putting a customer's

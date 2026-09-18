@@ -56,8 +56,7 @@ export async function sendSubscriberDigest(period: 'week' | 'month'): Promise<{ 
         ${list}
         <p style="margin:18px 0 0;color:#9ca3af;font-size:13px">${rows.length ? 'CSV attached. Import straight into your mailing list.' : ''}</p>
       `),
-      rows.length ? [{ filename: `subscribers-${label}-${now.toISOString().slice(0, 10)}.csv`, content: Buffer.from(csv).toString('base64') }] : undefined,
-    );
+      rows.length ? [{ filename: `subscribers-${label}-${now.toISOString().slice(0, 10)}.csv`, content: Buffer.from(csv).toString('base64') }] : undefined, { kind: 'admin_digest' });
   }
   return { count: rows.length, sent: !!to };
 }

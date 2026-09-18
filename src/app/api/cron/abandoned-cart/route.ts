@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       min: String(RECOVERY_MIN),
       cartUrl: `${siteUrl}/cart`,
     });
-    await sendEmail(cart.email, subject, html);
+    await sendEmail(cart.email, subject, html, undefined, { kind: 'abandoned_cart' });
     await sb.from('abandoned_carts').update({ reminded_at: new Date().toISOString() }).eq('id', cart.id);
     sent++;
   }

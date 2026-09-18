@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
     // Admin-editable, like every other customer email: /admin → Emails →
     // "Old site member — account moved".
     const mail = await renderEmail('member_invite', { link, expiry: RESET_EXPIRY_TEXT });
-    const sent = await sendEmail(email, mail.subject, mail.html);
+    const sent = await sendEmail(email, mail.subject, mail.html, undefined, { kind: 'member_invite' });
     if (!sent) {
       results.push({ email, outcome: 'failed', why: 'email refused' });
       void reportError('members.migrate.send', 'Resend refused a member invite');

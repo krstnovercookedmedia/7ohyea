@@ -1,4 +1,72 @@
 import { reportError } from './report';
+import type { EmailKind } from './emailLog';
+
+/**
+ * What this send was FOR, and which order it belongs to.
+ *
+ * 🔴 Optional in the type and required in practice — `emailLog.test.ts` sweeps
+ * every `sendEmail(` call site and fails on one that passes no `kind`. It has
+ * to be optional here or the 21 existing call sites would not compile in one
+ * step, and it has to be swept or the feature quietly rots: a row logged as
+ * `other` cannot answer "did this customer get their receipt?", which is the
+ * only question the table exists for. Same shape as the `defaultParcel` call
+ * sites, where a caller that forgets its lines still returns a plausible answer.
+ */
+export interface EmailMeta {
+  kind: EmailKind;
+  /** The order this is about, when there is one. Drives the admin's Resend row. */
+  orderNumber?: string | null;
+}
+
+/**
+ * Record one send in `email_log`, whatever the outcome.
+ *
+ * ⚠️ **Never throws and never blocks the send.** It is the same contract as
+ * `reportError`: the last line of defence cannot be the thing that breaks the
+ * feature it is watching. A lost row costs a gap in the audit trail; a thrown
+ * error here would cost the customer their email.
+ *
+ * ⚠️ It is AWAITED by the caller rather than left floating. A promise still
+ * running when a serverless function returns its response can be killed — the
+ * trap the shipped email was fixed for — and a log that silently drops rows
+ * under load is worse than no log, because it reads as "no email was sent".
+ *
+ * 🔴 It refuses to run without real Supabase credentials, which is not just a
+ * sandbox convenience: `createServiceClient()` falls back to a PLACEHOLDER url,
+ * so without this guard every send in CI would make a real network call to a
+ * domain nobody owns, and tests that stub `fetch` would see it.
+ */
+async function logEmail(row: {
+  kind: EmailKind;
+  orderNumber?: string | null;
+  to: string[];
+  subject: string;
+  status: 'sent' | 'failed';
+  providerId?: string | null;
+  error?: string | null;
+}): Promise<void> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  try {
+    const { createServiceClient } = await import('./supabase');
+    await createServiceClient().from('email_log').insert(
+      // One row per RECIPIENT, not per send. An admin alert goes to a list, and
+      // "did this address get it?" is the question — a single row naming three
+      // people cannot answer it for any one of them.
+      row.to.map(addr => ({
+        kind: row.kind,
+        to_email: addr,
+        subject: row.subject.slice(0, 300),
+        status: row.status,
+        provider_id: row.providerId || null,
+        error: row.error ? row.error.slice(0, 500) : null,
+        order_number: row.orderNumber || null,
+      })),
+    );
+  } catch {
+    /* The audit trail is best-effort. Never let it break a send. */
+  }
+}
+
 // Never throws, so a Resend outage can't turn a successful order into a 500.
 // Returns whether the send actually succeeded: callers that record "we notified
 // this customer" (the loyalty crons) must not persist that marker on a failure,
@@ -9,6 +77,7 @@ export async function sendEmail(
   subject: string,
   html: string,
   attachments?: { filename: string; content: string }[],
+  meta?: EmailMeta,
 ): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   // ⚠️ `RESEND_REPLY_TO || ADMIN_EMAIL` — and ADMIN_EMAIL may now be a LIST, so
@@ -18,12 +87,23 @@ export async function sendEmail(
   // whole admin team. First entry wins.
   const replyTo = (process.env.RESEND_REPLY_TO || '').trim() || splitAddresses(process.env.ADMIN_EMAIL)[0] || '';
   const recipients = Array.isArray(to) ? to.filter(Boolean) : splitAddresses(to);
+  const kind: EmailKind = meta?.kind ?? 'admin_error';
+  const log = (status: 'sent' | 'failed', extra: { providerId?: string | null; error?: string | null } = {}) =>
+    logEmail({ kind, orderNumber: meta?.orderNumber, to: recipients, subject, status, ...extra });
+
   if (!apiKey) {
     console.error(`[email] RESEND_API_KEY is not set — skipped sending "${subject}" to ${recipients.join(', ')}`);
+    // 🔴 Logged as a failure, not skipped silently. "Email is switched off
+    // entirely" is exactly the state that produces "nobody is getting their
+    // confirmations", and it is invisible everywhere else: sendEmail returns
+    // false rather than throwing and every caller treats mail as best-effort.
+    await log('failed', { error: 'RESEND_API_KEY is not set' });
     return false;
   }
   if (!recipients.length) {
     console.error(`[email] no recipient for "${subject}"`);
+    // Nothing to key a row on — a row with an empty `to_email` answers no
+    // question and would break the "one row per recipient" shape above.
     return false;
   }
   try {
@@ -59,11 +139,24 @@ export async function sendEmail(
       void reportError('email.rejected', `${res.status} ${body}`.slice(0, 300), {
         detail: { subject }, alert: false,
       });
+      await log('failed', { error: `${res.status} ${body}`.slice(0, 500) });
       return false;
     }
+    // 🔑 Resend answers an accepted send with `{"id":"..."}`, and this code used
+    // to discard it. That id is the ONLY handle that looks the message up in
+    // Resend's dashboard, which is where delivered / bounced / complained is
+    // decided — so without it a row reading `sent` means no more than "Resend
+    // took it" and the trail ends at our own door. Parsed defensively: a body
+    // that does not come back as expected must not turn a successful send into
+    // a failure.
+    const providerId = await res.json()
+      .then((d: unknown) => String((d as { id?: unknown } | null)?.id ?? '') || null)
+      .catch(() => null);
+    await log('sent', { providerId });
     return true;
   } catch (err) {
     void reportError('email.failed', err, { detail: { subject }, alert: false });
+    await log('failed', { error: err instanceof Error ? err.message : String(err) });
     return false;
   }
 }

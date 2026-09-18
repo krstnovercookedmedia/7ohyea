@@ -280,7 +280,7 @@ export async function POST(req: NextRequest) {
         addressLine,
         etransferEmail: SITE.etransferEmail,
       });
-      await sendEmail(body.email, confirm.subject, confirm.html);
+      await sendEmail(body.email, confirm.subject, confirm.html, undefined, { kind: 'order_confirmation', orderNumber });
     } else {
       // Card / crypto: an order-received email with the matching next step.
       // 🔴 `absoluteUrl()`, never a hand-rolled env read with its own fallback.
@@ -315,7 +315,8 @@ export async function POST(req: NextRequest) {
         </table>
         ${payBlock}
         <p style="margin:0;font-size:13px;color:#9ca3af">Order will be fulfilled within 1–2 business days of payment. Questions? Reply to this email.</p>
-      `));
+      `),
+      undefined, { kind: 'order_confirmation', orderNumber });
     }
 
     const adminTo = adminEmails();
@@ -341,7 +342,7 @@ export async function POST(req: NextRequest) {
         </div>` : ''}
         <table style="width:100%;border-collapse:collapse">${itemsTable}</table>
       `),
-    );
+      undefined, { kind: 'admin_order', orderNumber });
 
     return NextResponse.json({ order: data });
   } catch (error) {
@@ -528,7 +529,7 @@ export async function PATCH(req: NextRequest) {
         const html = pointsEmailBlock && paid.html.includes('</body>')
           ? paid.html.replace('</body>', `${pointsEmailBlock}</body>`)
           : paid.html + pointsEmailBlock;
-        await sendEmail(o.email, paid.subject, html);
+        await sendEmail(o.email, paid.subject, html, undefined, { kind: 'payment_received', orderNumber: o.order_number });
       }
 
       // 🔴 Gated on the TRANSITION, not on the requested value. Buying a label

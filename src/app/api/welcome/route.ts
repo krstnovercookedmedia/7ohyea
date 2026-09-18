@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     const finalHtml = bonusBlock && html.includes('</body>')
       ? html.replace('</body>', `${bonusBlock}</body>`)
       : html + bonusBlock;
-    await sendEmail(user.email, subject, finalHtml);
+    await sendEmail(user.email, subject, finalHtml, undefined, { kind: 'welcome' });
   } catch {
     // never block registration on a welcome email
   }

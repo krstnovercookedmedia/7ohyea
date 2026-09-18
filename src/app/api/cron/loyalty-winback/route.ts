@@ -47,7 +47,8 @@ export async function GET(req: NextRequest) {
       <h2 style="margin:0 0 12px;font-size:20px;color:#111">Your points are waiting</h2>
       <p style="margin:0 0 16px;color:#374151;line-height:1.6">You've got <strong>${balance} loyalty point${balance === 1 ? '' : 's'}</strong> in your account, that's <strong>$${value.toFixed(2)}</strong> off your next order. Redeem them at checkout whenever you're ready.</p>
       <p style="margin:0"><a href="${process.env.NEXT_PUBLIC_SITE_URL || 'https://7ohyea.ca'}/shop" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Shop &amp; redeem →</a></p>
-    `));
+    `),
+      undefined, { kind: 'loyalty_winback' });
 
     // Only start the cooldown once the mail is actually away. Writing it
     // regardless would burn the 45-day window on a send that never happened, so

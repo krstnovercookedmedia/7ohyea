@@ -124,7 +124,8 @@ export async function POST(req: NextRequest) {
           <p style="margin:0 0 10px;color:#374151">${escapeHtml(who)}${escapeHtml(em)} wrote:</p>
           <blockquote style="margin:0 0 16px;padding:12px 16px;background:#f5f5f5;border-radius:8px;color:#111;line-height:1.5">${escapeHtml(text)}</blockquote>
           <p style="margin:0;color:#6b7280;font-size:13px">Reply from the admin panel → <strong>Messages</strong>.</p>
-        `));
+        `),
+      undefined, { kind: 'admin_chat' });
         await sb.from('chat_conversations').update({ last_notified_at: now }).eq('id', convId);
       }
     }

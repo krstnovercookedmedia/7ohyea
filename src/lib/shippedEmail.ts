@@ -60,7 +60,7 @@ export async function sendShippedEmail(o: ShippedOrder | null | undefined): Prom
       carrierText: carrier ? ` via ${carrier}` : '',
       trackingBlock,
     });
-    return await sendEmail(to, shipped.subject, shipped.html);
+    return await sendEmail(to, shipped.subject, shipped.html, undefined, { kind: 'shipped', orderNumber: o?.order_number });
   } catch {
     return false;
   }

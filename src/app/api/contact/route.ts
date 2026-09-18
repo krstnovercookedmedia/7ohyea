@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
       adminTo,
       `New ${type} inquiry from ${name}`,
       `<h2>New ${type} inquiry</h2><p><strong>From:</strong> ${name} (${email})</p><p><strong>Subject:</strong> ${subject}</p><p><strong>Message:</strong></p><p>${message}</p>`,
-    ) : false;
+      undefined, { kind: 'admin_inquiry' }) : false;
 
     // Both records failed, so the message does not exist anywhere. Say so: the
     // three forms all show their error state on a non-2xx, which tells the
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
           <p style="margin:0 0 4px;color:#6b7280;font-size:13px"><strong>What you sent:</strong></p>
           <p style="margin:0;padding:12px;background:#f4f2f3;border-radius:6px;color:#374151;line-height:1.6;white-space:pre-wrap">${message}</p>
         `),
-      );
+      undefined, { kind: 'contact_ack' });
     }
 
     return NextResponse.json({ ok: true });

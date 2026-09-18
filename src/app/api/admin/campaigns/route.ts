@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
     // exactly the breakage this send exists to surface.
     const unsub = `${absoluteUrl('/api/unsubscribe')}?e=${encodeURIComponent(to[0])}&t=${signUnsubscribeToken(to[0])}`;
     const html = emailWrapper(campaignHtml(String(body), discountCode, unsub));
-    const ok = await sendEmail(to, testSubject(String(subject)), html);
+    const ok = await sendEmail(to, testSubject(String(subject)), html, undefined, { kind: 'campaign_test' });
 
     // sendEmail returns false, it does not throw. Reporting success on a refusal
     // is the exact bug this route's own history is built around — and it would
@@ -306,7 +306,7 @@ async function drain(sb: Supa, campaign: CampaignRow): Promise<NextResponse> {
       // sendEmail RETURNS false on failure — it does not throw. The old code
       // wrapped it in try/catch and incremented a success counter in the body,
       // so every rejected address was counted as delivered.
-      const ok = await sendEmail(row.email, campaign.subject, html);
+      const ok = await sendEmail(row.email, campaign.subject, html, undefined, { kind: 'campaign' });
 
       if (ok) {
         await sb.from('campaign_recipients')
