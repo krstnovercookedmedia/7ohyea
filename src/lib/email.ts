@@ -1,5 +1,6 @@
 import { reportError } from './report';
 import { splitAddresses } from './adminAddresses';
+import { htmlToText } from './emailText';
 import type { EmailKind } from './emailLog';
 
 /**
@@ -107,6 +108,10 @@ export async function sendEmail(
     // question and would break the "one row per recipient" shape above.
     return false;
   }
+  // Outside the try so a conversion fault cannot be mistaken for a send
+  // failure; `htmlToText` already returns '' rather than throwing.
+  const plainText = htmlToText(html);
+
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -125,6 +130,12 @@ export async function sendEmail(
         to: recipients,
         subject,
         html,
+        // 🔴 A plain-text alternative on EVERY send. HTML-only is a spam signal
+        // in its own right — see `emailText.ts` — and it is the one thing in
+        // this codebase that affects where an *accepted* message lands.
+        // Derived from the HTML rather than written per call site, so it can
+        // never drift from what the customer is actually sent.
+        ...(plainText ? { text: plainText } : {}),
         // Replies go to a real inbox someone reads, not to the sending domain.
         // The "from" address has to sit on a domain we can DKIM-sign (you can't
         // send as @gmail.com — Google's DMARC policy makes receivers reject it),

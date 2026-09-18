@@ -5263,6 +5263,53 @@ never answer *"did THIS customer's receipt go out?"*.
   guard every send in CI would make a real request to a domain nobody owns and
   any test stubbing `fetch` would see it.
 
+### 🔴 Every email carries a text/plain part (`src/lib/emailText.ts`)
+Owner, 2026-09-18: *"some customers don't receive emails but when I check
+Resend's log it went successful"* — and then, asked which word the log used:
+**"delivered"**.
+🔑 **That single word decides the whole question.** `Delivered` means the
+RECEIVING server accepted it, so the mail is in the mailbox and filed somewhere
+unread — spam, or Gmail's Promotions tab. Nothing about handing it over is
+broken, which is why **changing provider cannot help and would actively hurt**:
+new sending IPs restart a reputation that is only days old. Say that plainly
+when it is proposed again; it has been asked twice.
+- 🔴 **Every email the store sent was HTML-ONLY**, and that is a real spam
+  signal rather than a cosmetic gap — `MIME_HTML_ONLY` in SpamAssassin, and
+  weighted harder by several corporate gateways. **It is the only thing in this
+  codebase that affects where an ACCEPTED message lands**, which is what makes
+  it worth doing; it is a contributing factor, not the whole answer. Domain age
+  and the receiver's own classifier matter more and neither is ours to change.
+- **Derived from the HTML inside `sendEmail`, never passed per call site.** A
+  hand-written text body would drift from what the customer is actually sent —
+  the `trackingUrl()` failure again, and invisible, because most clients render
+  the HTML and nobody would read the other one.
+- ⚠️ **The conversion runs OUTSIDE the try that reports a send failure.** Inside
+  it, a fault building the alternative would be caught and reported as
+  `email.failed` — a working send recorded as broken. `htmlToText` also returns
+  `''` rather than throwing, so the HTML still goes out either way.
+- 🔴 **A table CELL boundary is a SPACE — not nothing, and not a newline.**
+  Every order line is a `<tr>` of `<td>`s, so the first version read
+  `…Pineapple (100-pack)$238.13`: the name welded to the price, on the one line
+  a receipt exists for. A newline instead splits each row in two and loses which
+  price belongs to which item. **Found by rendering a real order email**, not by
+  reading the code — do that before trusting a change here.
+- 🔴 **Link targets are kept** (`Pay by card (https://…)`). The order-received
+  email's only route to paying is that button, and a text part reducing it to
+  two words leaves a customer reading that version unable to pay at all.
+  ⚠️ Not when the label already *is* the URL — the auth templates render every
+  link a second time as copyable plain text, which would otherwise print twice.
+- ⚠️ **Import-free, and deliberately no HTML parser**: the input is our own
+  `emailWrapper()` output, not arbitrary web pages. Same rule as
+  `shippingRates.ts` / `fx.ts`.
+- Pinned by `emailText.test.ts` (13 tests, **eight mutations verified**).
+  🔑 **Two of those eight survived the first pass and both are instructive.**
+  One mutation never actually applied — a shell-quoting slip meant the file was
+  unchanged, so "the test passed" said nothing; **check the mutant landed before
+  believing a survivor.** The other was a real weakness: the "outside the try"
+  assertion compared against the `fetch` call *inside* the block, so moving the
+  conversion to the try's first line sailed through. **A position test has to
+  anchor on the boundary it cares about**, which is the `try {`.
+
 ### Resending one (`/api/admin/order-email`)
 `/admin` → Orders → expand shows the trail and a button per email.
 - 🔴 **The content comes from the ORDER ROW, never the request.** The body
