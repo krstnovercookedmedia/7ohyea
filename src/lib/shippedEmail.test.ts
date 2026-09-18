@@ -306,65 +306,88 @@ describe('the shipped email promises only what has happened', () => {
 // to fulfilled and that has already happened. So the customer never got it,
 // permanently, with only an `error_log` row to say so. Reported 2026-09-16:
 // about four customers in one day.
-describe('resending the shipped email', () => {
-  const ROUTE = strip(read('app', 'api', 'admin', 'shipping', 'route.ts'));
+describe('resending an order email', () => {
+  // 🔴 **Moved 2026-09-18 from `/api/admin/shipping` to `/api/admin/order-email`,
+  // and this block moved with it** — the standing rule, since a test asserting
+  // removed behaviour goes red and then goes unread.
+  //
+  // The reason for the move: the admin gained a panel that re-sends any of an
+  // order's three emails and shows what was actually sent, and two routes for
+  // one user-visible action is the plumbing half of the duplication this
+  // codebase keeps paying for. **The properties being pinned did not change.**
+  const ROUTE = strip(read('app', 'api', 'admin', 'order-email', 'route.ts'));
   const PANEL = strip(read('app', 'admin', 'page.tsx'));
-  const block = ROUTE.slice(ROUTE.indexOf("action === 'resend-shipped-email'"), ROUTE.indexOf("action === 'track'"));
 
   it('exists, and goes through the one shared sender', () => {
     // A second copy of the email would drift on what it says about the same
     // parcel — the failure `trackingUrl()` already taught this codebase.
-    expect(block).toContain('sendShippedEmail(o)');
-    expect(block).not.toMatch(/renderEmail\(/);
+    expect(ROUTE).toContain('sendShippedEmail(');
+    expect(ROUTE).not.toMatch(/renderEmail\('shipped'/);
   });
 
   it('🔴 changes nothing about the order', () => {
     // It is a recovery, not a state change: no status, no stock, no points. A
     // re-send that re-ran the fulfilment side effects would hand back stock or
     // re-award points on an order that never moved.
-    expect(block).not.toMatch(/\.update\(/);
-    expect(block).not.toMatch(/releaseStock|awardOrderPoints|statusEffects/);
+    expect(ROUTE).not.toMatch(/\.update\(/);
+    expect(ROUTE).not.toMatch(/releaseStock|awardOrderPoints|statusEffects/);
   });
 
-  it('🔴 refuses on an order that is not fulfilled', () => {
+  it('🔴 refuses to assert a state the order is not in', () => {
     // "Your order has been processed" for a parcel nobody has packed is worse
-    // than no email, and it is the mistake a button beside a row invites.
-    expect(block).toMatch(/fulfillment_status !== 'fulfilled'/);
-    expect(block).toMatch(/status: 400/);
+    // than no email, and it is the mistake a button beside a row invites. The
+    // payment half is the same error in the other direction: told the money
+    // arrived, a customer stops paying.
+    expect(ROUTE).toMatch(/fulfillment_status !== 'fulfilled'/);
+    expect(ROUTE).toMatch(/payment_status !== 'paid'/);
+    const at = ROUTE.indexOf('const refuse = refuseReason');
+    expect(at).toBeGreaterThan(-1);
+    // Before anything is sent, or the guard is decoration.
+    expect(at).toBeLessThan(ROUTE.indexOf('sendOne('));
+  });
+
+  it('🔴 only an ORDER email may be re-sent this way', () => {
+    // TemplateKey also covers password_reset, which mints a credential-bearing
+    // link. An order permission must not buy the ability to fire one at a
+    // customer.
+    expect(ROUTE).toMatch(/isOrderEmailKind\(kind\)/);
+  });
+
+  it('🔴 the content comes from the order row, never the request', () => {
+    // Otherwise an admin session becomes a way to send arbitrary HTML from the
+    // store's own DKIM-signed domain. Same property as the campaign test-send.
+    const body = ROUTE.slice(ROUTE.indexOf('let body:'), ROUTE.indexOf('const sb = createServiceClient'));
+    expect(body).not.toMatch(/body\.(html|subject|to|email|recipient)/);
+    expect(ROUTE).toMatch(/from\('orders'\)\.select\(COLUMNS\)/);
   });
 
   it('reports a refusal instead of claiming it sent', () => {
     // sendEmail returns false; treating that as success is the exact bug this
     // button exists to undo.
-    expect(block).toMatch(/if \(!emailed\)/);
-    expect(block).toMatch(/email\.rejected/);
+    expect(ROUTE).toMatch(/if \(!sent\)/);
+    expect(ROUTE).toMatch(/status: 502/);
   });
 
-  it('is gated on the orders permission, not the developer one', () => {
-    // Whoever fulfils orders has to be able to press it. DEV_ACTIONS is the
-    // list that would push it behind the developer password.
-    expect(ROUTE).not.toMatch(/DEV_ACTIONS = new Set\(\[[^\]]*resend-shipped-email/);
+  it('is gated on the orders permission', () => {
+    // Whoever fulfils orders has to be able to press it.
+    expect(ROUTE).toMatch(/requirePerm\(req, 'orders'\)/);
   });
 
   it('🔴 the panel checks the response rather than assuming it worked', () => {
-    const fn = PANEL.slice(PANEL.indexOf('const resendShipped ='), PANEL.indexOf('const a = o.address'));
-    expect(fn).toContain('res.ok');
-    expect(fn).toContain("action: 'resend-shipped-email'");
+    const fn = PANEL.slice(PANEL.indexOf('const resend = async (kind: OrderEmailKind)'));
+    expect(fn.slice(0, 900)).toContain('res.ok');
+    expect(fn.slice(0, 900)).toContain("'/api/admin/order-email'");
   });
 
-  it('⚠️ offers the button on a hand-fulfilled order too', () => {
-    // Those have no label PDF, and their customer is just as likely to be
-    // missing the email — so it must NOT live inside the `label_url` branch.
-    //
-    // ⚠️ Asserted on the slice immediately before the button, not on the whole
-    // panel: `o.fulfillment_status === 'fulfilled' && (` also opens the
-    // SHIPMENT block ninety lines above, so a whole-file check is satisfied by
-    // the wrong occurrence and a mutation moving this button inside the label
-    // branch survived it. The same wrong-occurrence trap as `sendArgs` above.
-    const at = PANEL.indexOf('✉ Resend email');
-    expect(at, 'Resend button not found').toBeGreaterThan(-1);
-    const gate = PANEL.slice(PANEL.indexOf('No label saved'), at);
-    expect(gate).toMatch(/o\.fulfillment_status === 'fulfilled' && \(/);
-    expect(gate, 'the button is inside the label_url branch').not.toMatch(/o\.label_url/);
+  it('⚠️ offers all three emails, not just the shipped one', () => {
+    // The panel it replaced could re-send SHIPPED only. The other two had no
+    // recovery at all: a customer who never got their receipt was told to
+    // place the order again.
+    expect(PANEL).toMatch(/ORDER_EMAIL_KINDS\.map\(kind =>/);
+  });
+
+  it('⚠️ the old route no longer carries a second copy', () => {
+    expect(strip(read('app', 'api', 'admin', 'shipping', 'route.ts')))
+      .not.toMatch(/action === 'resend-shipped-email'/);
   });
 });

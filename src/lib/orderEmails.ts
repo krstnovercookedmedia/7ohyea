@@ -1,0 +1,122 @@
+import { orderItemsHtml, emailWrapper, escapeHtml } from './email';
+import { renderEmail } from './emailTemplates';
+import { orderLines, type OrderLineItem } from './orderLine';
+import { absoluteUrl } from './seo';
+import { SITE } from '@/config/site';
+import type { Product } from './products';
+
+// The email a customer gets when an order is PLACED — one implementation, for
+// the checkout route and for the admin's Resend button.
+//
+// 🔴 **Why it was extracted.** It lived inline in `/api/orders`, built from the
+// request body. The Resend button has no request body — it rebuilds from the
+// stored row — so leaving it there meant a second copy, and a second copy of an
+// order email is the `trackingUrl()` failure this codebase has already paid for
+// twice: one of them gets a carrier added, or a total corrected, and the two
+// quietly disagree about the same parcel. Here, a resent receipt is the same
+// receipt.
+//
+// 🔑 **It is built from the stored ORDER, never from a request.** That is what
+// makes the admin route safe: the only thing an admin sends is an order number
+// and which email to re-send, so nothing about the content is attacker- or
+// typo-supplied. Same rule as the subtotal and the parcel weight.
+
+/** The order fields this email needs — a subset of the stored row. */
+export interface PlacedOrder {
+  order_number?: string | null;
+  name?: string | null;
+  items?: OrderLineItem[] | null;
+  subtotal?: number | string | null;
+  shipping?: number | string | null;
+  tax?: number | string | null;
+  total?: number | string | null;
+  address?: {
+    street?: string | null; unit?: string | null; city?: string | null;
+    province?: string | null; postal?: string | null;
+  } | null;
+  payment_method?: string | null;
+  notes?: string | null;
+}
+
+const money = (v: unknown) => Number(v ?? 0).toFixed(2);
+
+/**
+ * Subject + html for "your order is placed".
+ *
+ * ⚠️ The branch is on `payment_method`, and it is the whole difference between
+ * the two emails: e-Transfer gets the editable `order_confirmation` template,
+ * while card and crypto get an order-RECEIVED email carrying the next step they
+ * each need. Sending the wrong one tells a customer their order is confirmed
+ * when no money has moved, or asks an e-Transfer customer to visit a card page.
+ */
+export async function orderPlacedEmail(
+  o: PlacedOrder,
+  catalog: Product[],
+): Promise<{ subject: string; html: string }> {
+  const orderNumber = String(o.order_number || '');
+  const total = money(o.total);
+  const notes = String(o.notes || '').trim();
+
+  // 🔴 Through `orderLines`, never by hand. This used to read
+  // `price: product?.price` — the PER-UNIT figure — and `orderItemsHtml` then
+  // multiplied it by `qty`, which counts PACKS. So a customer who bought one
+  // 100-pack was sent a receipt reading "× 1 · $2.65" under a $238.13 total,
+  // and three of them in a row looked like the store had charged for
+  // something it had not sent. Reported by a real customer 2026-09-14.
+  const itemsTable = orderItemsHtml(orderLines((o.items || []) as OrderLineItem[], catalog));
+  const addressLine = [o.address?.street, o.address?.unit, o.address?.city, o.address?.province, o.address?.postal]
+    .filter(Boolean).join(', ');
+
+  if (o.payment_method === 'etransfer') {
+    return renderEmail('order_confirmation', {
+      name: o.name ?? '',
+      orderNumber,
+      itemsTable,
+      subtotal: money(o.subtotal),
+      shippingAmt: money(o.shipping),
+      taxAmt: money(o.tax),
+      total,
+      addressLine,
+      etransferEmail: SITE.etransferEmail,
+    });
+  }
+
+  // Card / crypto: an order-received email with the matching next step.
+  // 🔴 `absoluteUrl()`, never a hand-rolled env read with its own fallback.
+  // This line used to be `process.env.NEXT_PUBLIC_SITE_URL ||
+  // 'https://7ohyea.vercel.app'`, so with the variable unset the "Pay by
+  // card" button in the order email pointed at the preview origin — which
+  // carries Vercel Authentication, so the customer clicking Pay reached a
+  // Vercel LOGIN PAGE and could not pay at all. Found on launch day, live.
+  // Every other fallback in the codebase names the real domain; this one
+  // was the outlier, and the whole point of SITE_URL being a constant in
+  // seo.ts is that no call site gets to invent its own answer.
+  const payUrl = absoluteUrl('/pay');
+  const payBlock = o.payment_method === 'card'
+    ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
+             <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
+             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
+             <a href="${payUrl}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total} by card →</a>
+           </div>`
+    : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
+             <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>
+             <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">Convert <strong>$${total} CAD</strong> to USD and send it to the wallet shown on your order screen, then email <strong>${SITE.etransferEmail}</strong> with your order number <strong>${orderNumber}</strong> so we can confirm it.</p>
+           </div>`;
+
+  return {
+    subject: `Order received: ${orderNumber}`,
+    html: emailWrapper(`
+        <h2 style="margin:0 0 6px;font-size:22px;color:#111">We received your order</h2>
+        <p style="margin:0 0 24px;color:#6b7280">Hi ${escapeHtml(String(o.name || ''))}, your order is placed. Complete your payment to confirm it.</p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${itemsTable}</table>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total} CAD</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
+          ${notes ? `<tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Your note</td><td style="padding:4px 0;text-align:right;color:#374151">${escapeHtml(notes)}</td></tr>` : ''}
+        </table>
+        ${payBlock}
+        <p style="margin:0;font-size:13px;color:#9ca3af">Order will be fulfilled within 1–2 business days of payment. Questions? Reply to this email.</p>
+      `),
+  };
+}

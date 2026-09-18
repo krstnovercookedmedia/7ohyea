@@ -20,6 +20,7 @@ import { isValidPhone, normalizePhone } from '@/lib/phone';
 import { isCanadianPostal, formatPostal, provinceMismatch } from '@/lib/postal';
 import { sendShippedEmail } from '@/lib/shippedEmail';
 import { absoluteUrl } from '@/lib/seo';
+import { orderPlacedEmail } from '@/lib/orderEmails';
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 
@@ -259,65 +260,30 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 🔴 Through `orderLines`, never by hand. This used to read
-    // `price: product?.price` — the PER-UNIT figure — and `orderItemsHtml` then
-    // multiplied it by `qty`, which counts PACKS. So a customer who bought one
-    // 100-pack was sent a receipt reading "× 1 · $2.65" under a $238.13 total,
-    // and three of them in a row looked like the store had charged for
-    // something it had not sent. Reported by a real customer 2026-09-14.
-    const itemsTable = orderItemsHtml(orderLines(body.items as OrderLineItem[], catalog));
-    const addressLine = [body.address?.street, body.address?.unit, body.address?.city, body.address?.province, body.address?.postal].filter(Boolean).join(', ');
+    // 🔴 Built from ONE implementation, shared with the admin's Resend button
+    // (`orderEmails.ts`). It used to be inline here and built from `body`, so
+    // resending needed a second copy — and a second copy of an order email is
+    // the `trackingUrl()` failure this codebase has already paid for twice.
+    //
+    // ⚠️ Built from the values that were actually WRITTEN, not from `body`: the
+    // phone and postal code are normalised on the way into the row, and the
+    // resent copy reads that row. A receipt and its re-send must not differ.
+    const placed = await orderPlacedEmail({
+      order_number: orderNumber,
+      name: body.name,
+      items: body.items as OrderLineItem[],
+      subtotal, shipping, tax: taxAmount, total,
+      address: { ...body.address, postal },
+      payment_method: paymentMethod,
+      notes,
+    }, catalog);
+    await sendEmail(body.email, placed.subject, placed.html, undefined, { kind: 'order_confirmation', orderNumber });
 
-    if (paymentMethod === 'etransfer') {
-      const confirm = await renderEmail('order_confirmation', {
-        name: body.name ?? '',
-        orderNumber,
-        itemsTable,
-        subtotal: subtotal.toFixed(2),
-        shippingAmt: shipping.toFixed(2),
-        taxAmt: taxAmount.toFixed(2),
-        total: total.toFixed(2),
-        addressLine,
-        etransferEmail: SITE.etransferEmail,
-      });
-      await sendEmail(body.email, confirm.subject, confirm.html, undefined, { kind: 'order_confirmation', orderNumber });
-    } else {
-      // Card / crypto: an order-received email with the matching next step.
-      // 🔴 `absoluteUrl()`, never a hand-rolled env read with its own fallback.
-      // This line used to be `process.env.NEXT_PUBLIC_SITE_URL ||
-      // 'https://7ohyea.vercel.app'`, so with the variable unset the "Pay by
-      // card" button in the order email pointed at the preview origin — which
-      // carries Vercel Authentication, so the customer clicking Pay reached a
-      // Vercel LOGIN PAGE and could not pay at all. Found on launch day, live.
-      // Every other fallback in the codebase names the real domain; this one
-      // was the outlier, and the whole point of SITE_URL being a constant in
-      // seo.ts is that no call site gets to invent its own answer.
-      const payUrl = absoluteUrl('/pay');
-      const payBlock = paymentMethod === 'card'
-        ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
-             <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
-             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total.toFixed(2)} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
-             <a href="${payUrl}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total.toFixed(2)} by card →</a>
-           </div>`
-        : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
-             <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>
-             <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">Convert <strong>$${total.toFixed(2)} CAD</strong> to USD and send it to the wallet shown on your order screen, then email <strong>${SITE.etransferEmail}</strong> with your order number <strong>${orderNumber}</strong> so we can confirm it.</p>
-           </div>`;
-      await sendEmail(body.email, `Order received: ${orderNumber}`, emailWrapper(`
-        <h2 style="margin:0 0 6px;font-size:22px;color:#111">We received your order</h2>
-        <p style="margin:0 0 24px;color:#6b7280">Hi ${body.name}, your order is placed. Complete your payment to confirm it.</p>
-        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${itemsTable}</table>
-        <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
-          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
-          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total.toFixed(2)} CAD</td></tr>
-          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
-          ${notes ? `<tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Your note</td><td style="padding:4px 0;text-align:right;color:#374151">${escapeHtml(notes)}</td></tr>` : ''}
-        </table>
-        ${payBlock}
-        <p style="margin:0;font-size:13px;color:#9ca3af">Order will be fulfilled within 1–2 business days of payment. Questions? Reply to this email.</p>
-      `),
-      undefined, { kind: 'order_confirmation', orderNumber });
-    }
+    // The ADMIN copy below is a different email with a different job, so it
+    // keeps its own body — but it lists the same lines, and through the same
+    // `orderLines` for the same reason.
+    const itemsTable = orderItemsHtml(orderLines(body.items as OrderLineItem[], catalog));
+    const addressLine = [body.address?.street, body.address?.unit, body.address?.city, body.address?.province, postal].filter(Boolean).join(', ');
 
     const adminTo = adminEmails();
     if (adminTo.length) await sendEmail(

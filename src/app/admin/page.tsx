@@ -7,6 +7,7 @@ import Lightbox from '@/components/Lightbox';
 import { formatPhone } from '@/lib/phone';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
+import { ORDER_EMAIL_KINDS, EMAIL_KIND_LABELS, emailKindLabel, type OrderEmailKind, type EmailLogRow } from '@/lib/emailLog';
 import { validateUpload } from '@/lib/upload';
 import { parseEmailList, chunk, IMPORT_CHUNK } from '@/lib/subscriberImport';
 import { MIGRATE_CHUNK } from '@/lib/memberInvite';
@@ -1764,21 +1765,6 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
    * `error_log` row nobody was looking at. Reported 2026-09-16: about four
    * customers in one day.
    */
-  const [resending, setResending] = useState(false);
-  const [resent, setResent] = useState('');
-  const resendShipped = async () => {
-    if (resending) return;
-    setResending(true); setResent('');
-    const res = await aFetch('/api/admin/shipping', {
-      method: 'POST',
-      body: JSON.stringify({ action: 'resend-shipped-email', orderId: o.id }),
-    });
-    // aFetch does not throw on a 4xx, and reporting a send that the provider
-    // refused as done is the whole failure this button exists to undo.
-    const out = await res.json().catch(() => ({}));
-    setResending(false);
-    setResent(res.ok ? `Sent to ${out.to || o.email}` : (out.error || 'Could not send it.'));
-  };
   const a = o.address || {};
   const addressLines = [
     o.name,
@@ -1987,31 +1973,15 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
                   your Shippo account under this tracking number.
                 </div>
               )}
-              {/* Outside the label branch on purpose: an order marked shipped by
-                  hand has no label PDF and its customer is just as likely to be
-                  missing the email. */}
-              {o.fulfillment_status === 'fulfilled' && (
-                <div style={{ marginTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button
-                    className="btn btn-ghost btn-sm"
-                    style={{ fontSize: 11.5, padding: '4px 12px' }}
-                    onClick={resendShipped}
-                    disabled={resending}
-                    title="Send the shipping confirmation to the customer again"
-                  >
-                    {resending ? 'Sending…' : '✉ Resend email'}
-                  </button>
-                  {resent && (
-                    <span style={{ fontSize: 11.5, color: resent.startsWith('Sent') ? 'var(--forest-deep)' : 'var(--warn)' }}>
-                      {resent}
-                    </span>
-                  )}
-                </div>
-              )}
               {/* Where the parcel actually is. Until this existed the panel knew
                   only that the order had been dispatched, so a returned or
                   failed delivery sat here unnoticed indefinitely. */}
               <DeliveryStatus order={o} />
+              {/* Beside the shipment rather than in Actions: "did the customer
+                  hear about this?" is information about the order, not
+                  something you do to it — the same reasoning that moved the
+                  tracking number out of the actions cell. */}
+              <OrderEmails order={o} />
             </div>
           </div>
         )}
@@ -4444,6 +4414,123 @@ function SectionDenied({ tab }: { tab: string }) {
  * tomorrow. It writes the result to the order, so a click and the cron leave the
  * row in the same state.
  */
+/**
+ * What the store emailed this customer about this order, and a way to send it
+ * again.
+ *
+ * 🔴 Built 2026-09-18 after Kyle: *"still getting too many people not getting
+ * their confirmation/tracking emails, can we look at using a different company
+ * for sending out these emails"*. Nothing recorded which email reached which
+ * customer, so "too many people" could not be turned into a list of who — and
+ * without that list the two possible causes are indistinguishable: a provider
+ * REFUSING the mail (which changing provider fixes) or a provider ACCEPTING it
+ * and the message being filtered (which changing provider makes worse, because
+ * a fresh sending domain starts with no reputation).
+ *
+ * 🔑 The `provider_id` is printed because it is the handle that looks the
+ * message up in Resend, where delivered / bounced / complained is decided. A
+ * row reading "sent" only means Resend took it; the id is where the trail
+ * continues.
+ *
+ * ⚠️ It replaced a button that could re-send the SHIPPED email only. The other
+ * two had no recovery at all: a customer who never got their receipt was told
+ * to place the order again.
+ */
+function OrderEmails({ order }: { order: { order_number?: string | null; email?: string | null; fulfillment_status?: string | null; payment_status?: string | null } }) {
+  const [rows, setRows] = useState<EmailLogRow[] | null>(null);
+  const [needsMigration, setNeedsMigration] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState('');
+  const orderNumber = order.order_number || '';
+
+  const load = useCallback(async () => {
+    if (!orderNumber) return;
+    const res = await aFetch(`/api/admin/order-email?orderNumber=${encodeURIComponent(orderNumber)}`);
+    const d = await res.json().catch(() => ({}));
+    // ⚠️ A missing table and an empty trail must not read the same. Shown as
+    // "no emails were sent" — the exact conclusion this panel exists to test —
+    // an unapplied migration would have somebody re-sending mail the customer
+    // already has.
+    setNeedsMigration(!!d.needsMigration);
+    setRows(Array.isArray(d.emails) ? d.emails : []);
+  }, [orderNumber]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const resend = async (kind: OrderEmailKind) => {
+    if (busy) return;
+    setBusy(kind); setNotice('');
+    const res = await aFetch('/api/admin/order-email', {
+      method: 'POST',
+      body: JSON.stringify({ orderNumber, kind }),
+    });
+    // aFetch does not throw on a 4xx, and reporting a send the provider refused
+    // as done is the whole failure this panel exists to undo.
+    const d = await res.json().catch(() => ({}));
+    setBusy('');
+    setNotice(res.ok ? `Sent ${EMAIL_KIND_LABELS[kind].toLowerCase()} to ${d.to || order.email}` : (d.error || 'Could not send it.'));
+    if (res.ok) void load();
+  };
+
+  const when = (t: string) => new Date(t).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+  return (
+    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+      <div style={{ fontSize: 11, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 8 }}>Emails</div>
+
+      {needsMigration && (
+        <div style={{ fontSize: 11.5, color: 'var(--warn)', marginBottom: 8 }}>
+          The email log table isn&rsquo;t there yet — run <code>2026_09_email_log.sql</code>. Re-sending still works.
+        </div>
+      )}
+
+      {rows === null ? (
+        <div style={{ fontSize: 12, color: 'var(--ink-4)' }}>Loading…</div>
+      ) : rows.length === 0 ? (
+        <div style={{ fontSize: 12, color: 'var(--ink-4)' }}>
+          {needsMigration ? 'Not recorded yet.' : 'Nothing recorded for this order.'}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 10 }}>
+          {rows.map(r => (
+            <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12 }}>
+              <span style={{ color: r.status === 'sent' ? 'var(--ok)' : 'var(--forest)', fontWeight: 700 }}>
+                {r.status === 'sent' ? '✓' : '✕'}
+              </span>
+              <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{emailKindLabel(r.kind)}</span>
+              <span style={{ color: 'var(--ink-3)' }}>{r.to_email}</span>
+              <span style={{ color: 'var(--ink-4)' }}>{when(r.created_at)}</span>
+              {/* The Resend handle. Printed rather than linked: Resend's
+                  dashboard URL is not part of any contract we control, and a
+                  link that 404s reads worse than an id somebody can paste. */}
+              {r.provider_id && <span style={{ fontFamily: 'monospace', fontSize: 10.5, color: 'var(--ink-4)' }}>{r.provider_id}</span>}
+              {r.error && <span style={{ color: 'var(--forest)', fontSize: 11.5 }}>{r.error}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        {ORDER_EMAIL_KINDS.map(kind => (
+          <button
+            key={kind}
+            className="btn btn-ghost btn-sm"
+            style={{ fontSize: 11.5, padding: '4px 10px' }}
+            disabled={!!busy}
+            onClick={() => resend(kind)}
+            title={`Send the ${EMAIL_KIND_LABELS[kind].toLowerCase()} email to ${order.email || 'the customer'} again`}
+          >
+            {busy === kind ? 'Sending…' : `✉ ${EMAIL_KIND_LABELS[kind]}`}
+          </button>
+        ))}
+      </div>
+      {notice && (
+        <div style={{ marginTop: 6, fontSize: 11.5, color: notice.startsWith('Sent') ? 'var(--ok)' : 'var(--warn)' }}>{notice}</div>
+      )}
+    </div>
+  );
+}
+
 function DeliveryStatus({ order }: { order: { id: string; delivery_status?: string | null; delivery_detail?: string | null; delivery_checked_at?: string | null } }) {
   const [status, setStatus] = useState(order.delivery_status || '');
   const [detail, setDetail] = useState(order.delivery_detail || '');

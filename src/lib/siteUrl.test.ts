@@ -63,9 +63,18 @@ describe('the site origin is decided in one place', () => {
   it('the order email builds its pay link from absoluteUrl()', () => {
     // Named specifically because this is the one that shipped broken, and the
     // link is the customer's only route to paying for an order already placed.
-    const code = strip(readFileSync(join(SRC, 'app', 'api', 'orders', 'route.ts'), 'utf8'));
+    //
+    // ⚠️ It reads `orderEmails.ts`, not the orders route. The builder was
+    // extracted there on 2026-09-18 so the admin's Resend button sends the same
+    // email rather than a second copy of it — the property this test exists for
+    // is unchanged and moved with the code, which is why the assertion moved in
+    // the same change rather than being deleted.
+    const code = strip(readFileSync(join(SRC, 'lib', 'orderEmails.ts'), 'utf8'));
     expect(code).toContain("absoluteUrl('/pay')");
     expect(code).not.toMatch(/NEXT_PUBLIC_SITE_URL\s*\|\|/);
+    // And the route it came out of must not grow its own copy back.
+    const route = strip(readFileSync(join(SRC, 'app', 'api', 'orders', 'route.ts'), 'utf8'));
+    expect(route).not.toMatch(/NEXT_PUBLIC_SITE_URL\s*\|\|/);
   });
 });
 
