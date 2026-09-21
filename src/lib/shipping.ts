@@ -1524,6 +1524,19 @@ function clickshipMessages(body: unknown): string[] {
   return [...new Set(out)].slice(0, 8);
 }
 
+/**
+ * Poll rounds spent waiting for Freightcom to finish rating, at 1.5s each.
+ *
+ * 🔴 **This number is bounded from above by `PROVIDER_QUOTE_TIMEOUT_MS.clickship`
+ * and must stay there.** 8 × 1.5s is 12s against a 14s cap. Raise it past that
+ * and `capProvider` kills the request mid-poll, which turns "we waited and took
+ * a partial" into "ClickShip contributed nothing" — the failure that table
+ * exists to prevent, and the one this file already shipped once. If more time
+ * is genuinely needed, the cap moves first and the route backstop (derived) and
+ * `maxDuration` follow it.
+ */
+const CLICKSHIP_POLLS = 8;
+
 async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<ShipRate[]> {
   // Same guard as the Shippo path. Freightcom's Address has five required
   // fields, so an incomplete origin is a 400 on every request — and the useful
@@ -1566,7 +1579,11 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
       });
       return [];
     }
-    for (let i = 0; i < 8; i++) {
+    // The best partial list seen so far, so a poll budget that runs out returns
+    // what the carriers did manage to say rather than nothing. See the note on
+    // `useRates` below for why the loop cannot simply take the first list.
+    let lastRates: Record<string, unknown>[] | null = null;
+    for (let i = 0; i < CLICKSHIP_POLLS; i++) {
       await new Promise((r) => setTimeout(r, 1500));
       const poll = await fetch(`${clickshipBase()}/rate/${reqId}`, { headers: clickshipHeaders() });
       const pd = await poll.json().catch(() => ({}));
@@ -1576,12 +1593,53 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
         if (m.length) trace.messages = [...new Set([...trace.messages, ...m])].slice(0, 8);
       }
       const rates = pd.rates || pd.data?.rates;
-      const done = pd.status?.done === true || pd.complete === true || Array.isArray(rates);
-      if (done && Array.isArray(rates)) {
+      // 🔴 A PARTIAL rate list is not a finished one, and reading it as one is
+      // why a customer was shown UPS at checkout and then charged the flat
+      // $25 on the order (Kyle, 2026-09-20: *"still seem to be getting at
+      // least one of these default $25 shipping orders daily"*).
+      //
+      // Freightcom rates ASYNCHRONOUSLY AND INCREMENTALLY: it returns rates as
+      // each carrier reports, with `status: {done, total, complete}` saying how
+      // many of the carriers it queried have answered so far. The old condition
+      // ended `|| Array.isArray(rates)`, so the first poll carrying a single
+      // carrier's rate ended the loop and the rest were never collected.
+      //
+      // 🔑 That makes it a RACE, which is the whole shape of the report. It is
+      // intermittent rather than constant; it left NOTHING in `error_log`
+      // because every step behaved correctly on its own; and the cart and the
+      // order disagreed because they are two separate quotes seconds apart —
+      // the cart caught a list with UPS in it, the order's re-quote caught an
+      // earlier partial that had not. `validateShipping` then matched nothing
+      // and fell to `FLAT_RATE_FALLBACK`.
+      //
+      // Completion is now only what Freightcom itself says. ⚠️ `complete >=
+      // total` is a THIRD signal and not the only one, because `total: 0` is a
+      // real response — the request was rejected before any carrier was asked,
+      // which `shipping.clickship.norates` already records — and `0 >= 0` would
+      // read that as "everyone has answered".
+      if (Array.isArray(rates) && rates.length >= (lastRates?.length ?? 0)) {
+        lastRates = rates as Record<string, unknown>[];
+      }
+      const askedOf = Number(pd.status?.total);
+      const heardFrom = Number(pd.status?.complete);
+      const finished = pd.status?.done === true || pd.complete === true
+        || (Number.isFinite(askedOf) && askedOf > 0
+            && Number.isFinite(heardFrom) && heardFrom >= askedOf);
+      // ⚠️ **The partial is still used on the LAST poll, deliberately.**
+      // Deleting that clause outright would mean a renamed completion field
+      // turns every quote into "timed out, no rates" — strictly worse than the
+      // bug being fixed, and silent in the same way. So the budget is spent
+      // first and the best partial is taken at the end: exactly today's
+      // behaviour, only after waiting for the carriers instead of before.
+      const useRates: Record<string, unknown>[] | null =
+        finished && Array.isArray(rates)
+          ? (rates as Record<string, unknown>[])
+          : (i === CLICKSHIP_POLLS - 1 ? lastRates : null);
+      if (useRates) {
         const out: ShipRate[] = [];
         const wrongCurrency = new Set<string>();
         let unbuyable = 0;
-        for (const r of rates as Record<string, unknown>[]) {
+        for (const r of useRates) {
           const { amount, currency } = clickshipMoney(r.total);
           // Recorded BEFORE the currency filter, so the diagnostic can say "it
           // quoted in USD" rather than the useless "it returned no rates".
@@ -1624,7 +1682,7 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
         if (unbuyable) {
           void reportError('shipping.clickship.shape',
             `${unbuyable} rate(s) had no service_id and were dropped as unbuyable`,
-            { detail: { unbuyable, total: rates.length }, alert: false });
+            { detail: { unbuyable, total: useRates.length }, alert: false });
         }
         // 🔴 Completing with an EMPTY list was the one silent outcome left.
         // Every other path here reports, so "0 rates" sent whoever was looking
@@ -1675,9 +1733,23 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
                 weightKg: s.parcel.weight,
               }, alert: false });
         }
+        // 🔴 Pricing an order off a list Freightcom never said was finished
+        // means a carrier is silently missing from checkout — which is the
+        // whole fault above, now merely rarer. It ALERTS, unlike this file's
+        // other ClickShip rows: `.norates` costs a customer nothing while
+        // Shippo still quotes, and this one can charge the wrong price.
+        if (!finished) {
+          void reportError('shipping.clickship.partial',
+            `spent the whole ${CLICKSHIP_POLLS}-poll budget and Freightcom never reported the rate request complete; priced from ${useRates.length} partial rate(s)`,
+            { detail: {
+                status: pd.status, reqId: String(reqId), rates: out.length,
+                carriers: [...new Set(out.map(r => r.carrier))],
+                to: `${s.to.city} ${s.to.province} ${s.to.postal}`,
+              } });
+        }
         return out;
       }
-      if (done) {
+      if (finished) {
         // Done, but `rates` was not an array — the same dead end as above, one
         // shape further out. Reported rather than returned bare, or a renamed
         // response field would present as "ClickShip quotes nothing", forever.
@@ -1687,12 +1759,13 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
         return [];
       }
     }
-    // Eight polls at 1.5s is 12s. Timing out is worth a row of its own: it means
-    // the submit was accepted, so auth and the payload are probably right, and
-    // the problem is either a slow carrier or a completion signal we are not
-    // reading correctly.
+    // Reached only when no poll ever carried a rate list at all — a partial one
+    // is taken on the last poll above. The submit was accepted, so auth and the
+    // payload are probably right, and the problem is either a slow carrier or a
+    // completion signal we are not reading correctly.
     void reportError('shipping.clickship.timeout',
-      'rate request never completed within 12s', { detail: { reqId: String(reqId) } });
+      `rate request never returned any rates within ${(CLICKSHIP_POLLS * 1.5).toFixed(0)}s`,
+      { detail: { reqId: String(reqId) } });
     return [];
   } catch (e) {
     void reportError('shipping.clickship.rates', e, { detail: { base: clickshipBase() } });

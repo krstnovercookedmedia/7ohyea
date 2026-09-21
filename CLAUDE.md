@@ -873,6 +873,48 @@ what the programme owed. Both halves now live in one tab.
   the shape of that mention rather than exempting the file. The checkout and
   shipping tests read the constant too; hardcoded `12`s in them read as verified
   arithmetic while encoding a rate that had moved.
+- 🔴 **A PARTIAL FREIGHTCOM RATE LIST IS NOT A FINISHED ONE** — the SECOND
+  cause of the flat-$25 order, found 2026-09-20 after the timeout fix below had
+  shipped and Kyle reported it continuing: *"One customer chose UPS and then it
+  charged the $25 default fee on order confirmation"*, *"still seem to be
+  getting at least one of these default $25 shipping orders daily"*.
+  🔑 **Freightcom rates ASYNCHRONOUSLY AND INCREMENTALLY**: rates arrive as each
+  carrier reports, and `status: {done, total, complete}` counts them in. The
+  poll loop's completion test ended `|| Array.isArray(rates)`, so the **first**
+  poll carrying one carrier's rate ended it and the rest were never collected.
+  🔑 **That makes it a RACE, which is the whole shape of the report.** It is
+  intermittent rather than constant; it left **nothing** in `error_log` because
+  every step behaved correctly on its own; and the cart and the order disagreed
+  because they are two separate quotes seconds apart — the cart caught a list
+  with UPS in it, the order's re-quote caught an earlier partial that had not.
+  `validateShipping` then matched nothing and fell to `FLAT_RATE_FALLBACK`.
+  ⚠️ **`complete >= total` is a THIRD completion signal, never the only one.**
+  `status: {done:true, total:0, complete:0}` is a real response — the request
+  was rejected before any carrier was asked, which
+  `shipping.clickship.norates` already records — and `0 >= 0` would read that
+  as "everyone has answered", reintroducing the bug for exactly the requests
+  that are already broken.
+  ⚠️ **The partial is still taken on the LAST poll, deliberately.** Deleting
+  that path outright would mean a renamed completion field turns every quote
+  into "timed out, no rates" — strictly worse than the bug being fixed, and
+  silent in the same way. The budget is spent first, then the best partial is
+  used: today's behaviour, only after waiting for the carriers instead of
+  before. It reports **`shipping.clickship.partial`**, and that row **alerts**
+  where this integration's other ClickShip rows do not — `.norates` costs a
+  customer nothing while Shippo still quotes, and this one can charge the wrong
+  price for a carrier that was silently missing.
+  🔴 **`CLICKSHIP_POLLS` (8 × 1.5s = 12s) is bounded above by
+  `PROVIDER_QUOTE_TIMEOUT_MS.clickship` (14s).** Raise it past that and
+  `capProvider` kills the request mid-poll, which turns "we waited and took a
+  partial" into "ClickShip contributed nothing" — the failure that table exists
+  to prevent. If more time is genuinely needed the cap moves first, and the
+  route backstop (derived) and `maxDuration` follow it.
+  Pinned by `shipping.test.ts` (5 tests, **five mutations verified**, including
+  pasting the original `|| Array.isArray(rates)` back). ⚠️ One existing test had
+  to be rewritten in the same change: it read the round count off the first
+  `for (let i = 0; i < N; i++)` in the file, which was the poll loop only by
+  coincidence, so naming the constant made it match an unrelated loop and fail
+  against correct code. It reads `CLICKSHIP_POLLS` by name now.
 - 🔴 **THE ORDER'S RE-QUOTE MUST OUTLAST THE SLOWEST PROVIDER** — the reason
   orders were landing on the flat rate while the cart had shown a real carrier
   price. Kyle, 2026-09-17: *"Still seeing quite a few orders coming through with

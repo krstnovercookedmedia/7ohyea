@@ -1370,6 +1370,13 @@ const CS_TO = {
 function stubClickship(handlers: {
   rateSubmit?: { status: number; body: unknown };
   ratePoll?: { status: number; body: unknown };
+  /**
+   * Rate polls answered IN ORDER, so an incremental rating run can be tested —
+   * Freightcom returns rates as each carrier reports. The last entry repeats
+   * once the sequence is spent, which is what a request that never completes
+   * looks like. Takes precedence over `ratePoll`.
+   */
+  ratePollSeq?: { status: number; body: unknown }[];
   shipSubmit?: { status: number; body: unknown };
   /** Answered in order, so a 202-then-200 sequence can be tested. */
   shipPoll?: { status: number; body: unknown }[];
@@ -1378,6 +1385,7 @@ function stubClickship(handlers: {
   methods?: { status: number; body: unknown };
 }) {
   let pollIndex = 0;
+  let ratePollIndex = 0;
   const fetchMock = vi.fn().mockImplementation((url: string, init?: { method?: string }) => {
     const u = String(url);
     const method = (init?.method || 'GET').toUpperCase();
@@ -1392,7 +1400,11 @@ function stubClickship(handlers: {
 
     if (u.includes('/finance/payment-methods')) return pick(handlers.methods ?? { status: 200, body: { 'payment-methods': [] } });
     if (u.endsWith('/rate') && method === 'POST') return pick(handlers.rateSubmit);
-    if (u.includes('/rate/')) return pick(handlers.ratePoll);
+    if (u.includes('/rate/')) {
+      const seq = handlers.ratePollSeq;
+      if (!seq?.length) return pick(handlers.ratePoll);
+      return pick(seq[Math.min(ratePollIndex++, seq.length - 1)]);
+    }
     if (u.endsWith('/shipment') && method === 'POST') return pick(handlers.shipSubmit);
     if (u.includes('/shipment/') && method === 'DELETE') return pick(handlers.cancel);
     if (u.includes('/shipment/')) {
@@ -2095,6 +2107,123 @@ describe('the recipient phone reaches the carrier', () => {
   });
 });
 
+describe('🔴 a PARTIAL Freightcom rate list is not a finished one', () => {
+  // Kyle, 2026-09-20: *"One customer chose UPS and then it charged the $25
+  // default fee on order confirmation"*, and *"still seem to be getting at
+  // least one of these default $25 shipping orders daily"* — after the
+  // 2026-09-17 timeout fix, so a second cause wearing the same symptom.
+  //
+  // 🔑 Freightcom rates INCREMENTALLY: rates arrive as each carrier reports,
+  // with `status: {done, total, complete}` counting them in. The poll loop's
+  // completion test ended `|| Array.isArray(rates)`, so the FIRST poll carrying
+  // one carrier's rate ended it and the rest were never collected. A race —
+  // hence intermittent, hence nothing in `error_log`, and hence the cart and
+  // the order disagreeing: two quotes seconds apart, one of which caught UPS.
+  const CP = { ...CS_RATE };
+  const UPS = {
+    carrier_name: 'UPS', service_name: 'Standard', service_id: 'svc_ups_std',
+    total: { currency: 'CAD', value: '1535' }, transit_time_days: 3,
+  };
+  const PURO = {
+    carrier_name: 'Purolator', service_name: 'Express', service_id: 'svc_puro_exp',
+    total: { currency: 'CAD', value: '1633' }, transit_time_days: 2,
+  };
+  const ratePolls = (m: ReturnType<typeof vi.fn>) =>
+    csCalls(m).filter(c => String(c[0]).includes('/rate/')).length;
+
+  it('keeps polling until Freightcom says done, and collects every carrier', async () => {
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      // ⚠️ The FIRST response carries a rates array. That is what makes this a
+      // regression test rather than a restatement — under the old condition the
+      // loop stopped here and UPS never existed as far as the order knew.
+      ratePollSeq: [
+        { status: 200, body: { status: { done: false, total: 3, complete: 1 }, rates: [CP] } },
+        { status: 200, body: { status: { done: false, total: 3, complete: 2 }, rates: [CP, UPS] } },
+        { status: 200, body: { status: { done: true, total: 3, complete: 3 }, rates: [CP, UPS, PURO] } },
+      ],
+    });
+    const out = await withFakeClock(() => getRates(CS_SHIPMENT()));
+    expect(out.map(r => r.carrier).sort()).toEqual(['Canada Post', 'Purolator', 'UPS']);
+    expect(out.find(r => r.carrier === 'UPS')?.amount).toBe(15.35);
+    expect(ratePolls(fetchMock)).toBe(3);
+  });
+
+  it('treats complete >= total as done, and stops there', async () => {
+    // Freightcom's own arithmetic is a completion signal in its own right —
+    // otherwise a response that counts the carriers in but omits `done` would
+    // spend the whole budget for nothing.
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { total: 2, complete: 2 }, rates: [CP, UPS] } },
+    });
+    const out = await withFakeClock(() => getRates(CS_SHIPMENT()));
+    expect(out).toHaveLength(2);
+    expect(ratePolls(fetchMock)).toBe(1);
+  });
+
+  it('⚠️ does NOT read total: 0 as "everyone has answered"', async () => {
+    // `status: {done:true, total:0, complete:0}` is a real response — the
+    // request was rejected before any carrier was asked, which
+    // shipping.clickship.norates already records. `0 >= 0` is true, so a naive
+    // complete >= total would call that finished on the first poll and
+    // reintroduce the bug for exactly the requests that are already broken.
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { total: 0, complete: 0 }, rates: [CP] } },
+    });
+    await withFakeClock(() => getRates(CS_SHIPMENT()));
+    const polls = Number(/const CLICKSHIP_POLLS = (\d+);/
+      .exec(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8'))?.[1]);
+    expect(ratePolls(fetchMock)).toBe(polls);
+  });
+
+  it('still prices from the best partial when it never completes, and says so', async () => {
+    // ⚠️ Deleting the partial path outright would mean a renamed completion
+    // field turns every quote into "no rates" — strictly worse than the bug,
+    // and silent in the same way. So the budget is spent and then the partial
+    // is taken: today's behaviour, only after waiting for the carriers.
+    const reports: { scope: string; detail?: unknown; alert?: boolean }[] = [];
+    vi.doMock('./report', () => ({
+      reportError: (scope: string, _m: unknown, opts?: { detail?: unknown; alert?: boolean }) =>
+        { reports.push({ scope, detail: opts?.detail, alert: opts?.alert }); },
+    }));
+    vi.resetModules();
+    const { getRates: fresh } = await import('./shipping');
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: false, total: 3, complete: 2 }, rates: [CP, UPS] } },
+    });
+    const out = await withFakeClock(() => fresh(CS_SHIPMENT()));
+    vi.doUnmock('./report');
+
+    expect(out.map(r => r.carrier).sort()).toEqual(['Canada Post', 'UPS']);
+    const hit = reports.find(r => r.scope === 'shipping.clickship.partial');
+    expect(hit).toBeTruthy();
+    // 🔴 It ALERTS, unlike this file's other ClickShip rows: `.norates` costs a
+    // customer nothing while Shippo still quotes, and this one can charge the
+    // wrong price for a carrier that was silently missing.
+    expect(hit?.alert).not.toBe(false);
+    expect((hit?.detail as { carriers?: string[] })?.carriers).toContain('UPS');
+    expect(ratePolls(fetchMock)).toBeGreaterThan(1);
+  });
+
+  it('🔴 the completion test does not accept a bare rates array', () => {
+    // The mutation that caused all of this, pinned by shape: any reading of
+    // `Array.isArray(rates)` as completion on its own puts it straight back.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const at = lib.indexOf('const finished =');
+    expect(at).toBeGreaterThan(-1);
+    const expr = lib.slice(at, lib.indexOf(';', at));
+    expect(expr).not.toMatch(/Array\.isArray/);
+    expect(expr).toMatch(/status\?\.done/);
+  });
+});
+
 describe('the admin ship route builds a complete address', () => {
   // A grep rather than a call: the route pulls in Supabase and admin auth, and
   // what matters is one field that was silently absent.
@@ -2310,10 +2439,16 @@ describe('one slow provider cannot suppress the other', () => {
     // 🔴 The bug this pins: the cap was a single 6s for both providers, while
     // ClickShip is POLLED — 8 rounds at 1.5s — so checkout cut it off while it
     // was working normally and Purolator/UPS silently never appeared.
+    //
+    // ⚠️ It reads the round count off `CLICKSHIP_POLLS` by name. It used to
+    // take the first `for (let i = 0; i < N; i++)` in the file, which was the
+    // poll loop only by coincidence — naming the constant made that regex pick
+    // up an unrelated loop and the test failed against correct code.
     const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
-    const rounds = Number(/for \(let i = 0; i < (\d+); i\+\+\)/.exec(lib)?.[1]);
+    const rounds = Number(/const CLICKSHIP_POLLS = (\d+);/.exec(lib)?.[1]);
     const interval = Number(/setTimeout\(r, (\d+)\)/.exec(lib)?.[1]);
     const clickship = Number(/clickship: (\d+),/.exec(lib)?.[1]);
+    expect(rounds).toBeGreaterThan(0);
     expect(rounds * interval).toBeGreaterThan(0);
     expect(clickship).toBeGreaterThan(rounds * interval);
   });
