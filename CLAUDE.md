@@ -147,9 +147,26 @@ Connect these to the Claude account before working:
   **Kyle's org** now. The connector is scoped to organisations the account
   belongs to, and the ref surviving the move says nothing about who can read it.
   **Consequence: a session can no longer verify anything against the live
-  database.** Until the connector is re-authorised against Kyle's org (needs the
-  owner added as a member), every "verified live" claim has to come from the
-  owner running SQL and reporting back — assume nothing from the migration folder.
+  database.** Until the connector is re-authorised against Kyle's org, every
+  "verified live" claim has to come from the owner running SQL and reporting
+  back — assume nothing from the migration folder.
+  🔴 **ORG MEMBERSHIP IS NECESSARY AND NOT SUFFICIENT — re-tested 2026-09-22.**
+  This note used to say the fix "needs the owner added as a member". She **is**
+  a member, and the connector is unchanged: `list_projects` still returns only
+  `meqflvvzbsgkvtimeyqr` (org `pfxpfktdbmbbkdplhxdp`, her own), Kyle's org is
+  absent from the list entirely, and `execute_sql` against
+  `gqyvpfdxczvzevughqkx` still answers *"You do not have permission to perform
+  this action"*.
+  🔑 **The grant is captured when the connector is AUTHORISED, and joining an
+  org later does not widen it.** So the remedy is to disconnect and reconnect
+  the Supabase connector and tick Kyle's organisation on the authorisation
+  screen — membership only makes that option appear. **Don't re-file this as
+  "ask Kyle for access"**: that half is done.
+  ⚠️ **The symptom is indistinguishable from having no access at all**, which
+  is why it was misdiagnosed: the connector authenticates perfectly and simply
+  reports one project, so it reads as an account problem rather than a scope
+  problem. `list_projects` is the check — if Kyle's org is missing from it, the
+  grant is the fault, whatever the membership says.
 - **Vercel MCP** — project **7ohyea**, on **Kyle's team** since 2026-08-14
   (`list_deployments`, `web_fetch_vercel_url` for verifying prod).
   - project id `prj_9hxmq3nsSPKTphmEKZqDTOz0PQ5A`
