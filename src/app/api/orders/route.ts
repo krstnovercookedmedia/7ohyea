@@ -19,6 +19,7 @@ import { orderLines, type OrderLineItem } from '@/lib/orderLine';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import { isCanadianPostal, formatPostal, provinceMismatch } from '@/lib/postal';
 import { sendShippedEmail } from '@/lib/shippedEmail';
+import { shouldSendShipped, type ShippedState } from '@/lib/shippedNotify';
 import { absoluteUrl } from '@/lib/seo';
 import { orderPlacedEmail } from '@/lib/orderEmails';
 
@@ -362,7 +363,11 @@ export async function PATCH(req: NextRequest) {
     // twice and invent inventory. Only the previous row can tell us that.
     const { data: prev } = await supabase
       .from('orders')
-      .select('payment_status,fulfillment_status,items')
+      // 🔴 `tracking_number` is here for the shipped email, not for the status
+      // effects: `shouldSendShipped` compares it against the updated row to see
+      // whether the customer has actually been told this number. Without it the
+      // number arriving after fulfilment is invisible and nothing is sent.
+      .select('payment_status,fulfillment_status,items,tracking_number')
       .eq('id', id)
       .single();
 
@@ -483,9 +488,10 @@ export async function PATCH(req: NextRequest) {
       if (Array.isArray(o.items)) await releaseStock(supabase, o.items);
     }
 
-    // Customer status emails (best-effort — never block the update)
+    // Customer status emails (best-effort — never block the update).
+    // Hoisted out of the try below so both sends read the same updated row.
+    const o = data as { email?: string; order_number?: string; total?: number; carrier?: string; tracking_number?: string | null };
     try {
-      const o = data as { email?: string; order_number?: string; total?: number; carrier?: string; tracking_number?: string };
       if (payment_status === 'paid' && o?.email) {
         const paid = await renderEmail('payment_received', {
           orderNumber: o.order_number || '',
@@ -498,17 +504,44 @@ export async function PATCH(req: NextRequest) {
         await sendEmail(o.email, paid.subject, html, undefined, { kind: 'payment_received', orderNumber: o.order_number });
       }
 
-      // 🔴 Gated on the TRANSITION, not on the requested value. Buying a label
-      // fulfils the order in `/api/admin/shipping` and sends this email from
-      // there, so a later PATCH that merely restates `fulfilled` must not send
-      // a second copy — and marking an order shipped twice by hand should not
-      // either. Same rule, and the same `prev` row, that stops a re-cancel
-      // handing back stock twice.
-      if (fulfillment_status === 'fulfilled'
-          && (prev as { fulfillment_status?: string } | null)?.fulfillment_status !== 'fulfilled') {
-        await sendShippedEmail(o);
-      }
     } catch {}
+
+    // 🔴 Its OWN try/catch, outside the one above, and that is a fix rather
+    // than tidying. Both emails used to sit in one bare `catch {}`, so a throw
+    // while sending the payment-received notice skipped the shipped email
+    // entirely — silently, on a path whose whole job is to tell the customer
+    // their parcel is moving.
+    try {
+      // 🔴 Decided by `shouldSendShipped`, NOT by the fulfilment transition
+      // alone. The transition test lost the tracking number whenever it was
+      // added after the order was marked shipped — the email had already gone
+      // out saying "your tracking number will follow shortly", and then
+      // nothing ever followed. See shippedNotify.ts for the full sequence.
+      if (shouldSendShipped(prev as ShippedState | null, {
+        fulfillment_status,
+        tracking_number: o?.tracking_number,
+      })) {
+        // 🔴 The RESULT is checked. `sendEmail` returns false rather than
+        // throwing, and this call site ignored it — so a refused shipped email
+        // from the hand-fulfil path left no row anywhere, while the buy-label
+        // path reported the same failure as `shipping.label.email_unsent`. One
+        // of the two paths being observable is how "people are not getting
+        // tracking emails" stayed unevidenced for a week.
+        const emailed = await sendShippedEmail(o);
+        if (!emailed) {
+          await reportError('shipping.shipped.email_unsent',
+            'the order was marked shipped but the customer was not emailed', {
+            detail: {
+              order: o?.order_number ?? null,
+              hasEmail: Boolean(o?.email),
+              tracking: o?.tracking_number ? 'present' : 'MISSING',
+            },
+          });
+        }
+      }
+    } catch (e) {
+      await reportError('shipping.shipped.email_unsent', e, { detail: { order: o?.order_number ?? null } });
+    }
 
     // labelRefund rides along so the admin can be told the postage is being
     // reclaimed — or that it isn't, which needs a human in the Shippo dashboard.

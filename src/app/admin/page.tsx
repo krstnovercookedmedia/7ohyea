@@ -1748,9 +1748,74 @@ function MoneyRow({ label, value, strong, tone }: {
   );
 }
 
-function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
+/**
+ * Add or correct a tracking number on an order that is ALREADY fulfilled.
+ *
+ * 🔴 There was no way to do this anywhere in the panel. The Ship button is
+ * rendered only while `fulfillment_status === 'unfulfilled'`, so the moment an
+ * order was marked shipped the number could never be filled in — and marking
+ * shipped with an empty box is a supported workflow that emails the customer
+ * *"your tracking number will follow shortly"*. The store made that promise and
+ * then had no screen that could keep it. Reported as "people still not getting
+ * tracking emails" (Kyle, 2026-09-22).
+ *
+ * Saving PATCHes `fulfillment_status: 'fulfilled'` alongside the number, which
+ * is what `shouldSendShipped` needs to see to send the follow-up — the same
+ * shape `submitFulfill` already sends, so there is one request body for both.
+ */
+function TrackingEditor({ o, onSave }: {
+  o: { tracking_number?: string; carrier?: string };
+  onSave: (tn: string, carrier: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [tn, setTn] = useState(o.tracking_number || '');
+  const [carrier, setCarrier] = useState(o.carrier || 'Canada Post');
+  const [saving, setSaving] = useState(false);
+  const had = Boolean(o.tracking_number);
+
+  if (!open) {
+    return (
+      <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '4px 10px', marginTop: 2 }}
+        onClick={() => { setTn(o.tracking_number || ''); setCarrier(o.carrier || 'Canada Post'); setOpen(true); }}>
+        {had ? 'Edit tracking' : '+ Add tracking number'}
+      </button>
+    );
+  }
+  return (
+    <div style={{ marginTop: 6, display: 'grid', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <select value={carrier} onChange={e => setCarrier(e.target.value)}
+          style={{ padding: '6px 8px', fontSize: 12.5, border: '1px solid var(--line)', borderRadius: 6, background: 'var(--paper)', color: 'var(--ink)' }}>
+          {['Canada Post', 'Purolator', 'UPS', 'FedEx', 'DHL'].map(c => <option key={c}>{c}</option>)}
+        </select>
+        <input value={tn} onChange={e => setTn(e.target.value)} placeholder="Tracking number"
+          style={{ flex: 1, minWidth: 0, padding: '6px 10px', fontSize: 12.5, fontFamily: 'var(--mono)', border: '1px solid var(--line)', borderRadius: 6, background: 'var(--paper)', color: 'var(--ink)' }} />
+      </div>
+      {/* ⚠️ Says plainly that saving EMAILS the customer. This is the one
+          control in the panel whose whole purpose is to send a message, and a
+          button that quietly mails a customer is worse than one that does
+          nothing. */}
+      <p style={{ fontSize: 11.5, color: 'var(--ink-3)', margin: 0 }}>
+        Saving emails the customer their tracking number
+        {had ? ' again, with the corrected value.' : ' — the one they were told would follow.'}
+      </p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn btn-primary btn-sm" style={{ fontSize: 11.5 }} disabled={saving || !tn.trim()}
+          onClick={async () => { setSaving(true); await onSave(tn.trim(), carrier); setSaving(false); setOpen(false); }}>
+          {saving ? 'Saving…' : 'Save and email'}
+        </button>
+        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5 }} disabled={saving} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice, onSaveTracking }: {
   o: Order; names: Record<string, string>; catalogUnits: Record<string, Product['unit']>;
   onPrint: (orderId: string) => void; printing: string; notice: string;
+  onSaveTracking: (orderId: string, tn: string, carrier: string) => Promise<void>;
 }) {
   const [copied, setCopied] = useState(false);
   /**
@@ -1886,7 +1951,12 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
             and unlinked.
             `carrier` is what shipped; `shipping_method` is what was sold. The
             gap between them is the whole point of showing both. */}
-        {o.fulfillment_status === 'fulfilled' && (o.tracking_number || o.carrier) && (
+        {/* 🔴 The `(tracking_number || carrier)` half of this condition was
+            removed. A fulfilled order with NEITHER is exactly the state that
+            needs a screen — marked shipped by hand with the box empty — and it
+            was the one state that rendered no shipment block at all, so there
+            was nothing to attach "add tracking" to. */}
+        {o.fulfillment_status === 'fulfilled' && (
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line-2)' }}>
             <div style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 8 }}>
               Shipment
@@ -1928,6 +1998,23 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice }: {
                   </button>
                 </div>
               )}
+              {/* 🔴 The tracking editor, and the amber line when there is no
+                  number. The customer has already been emailed "your tracking
+                  number will follow shortly" — that sentence is in
+                  `shippedEmail.ts` — so an order sitting here with nothing is a
+                  promise outstanding, not merely an empty field. */}
+              {!o.tracking_number && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                  <span style={{ color: 'var(--ink-3)', minWidth: 74 }}>Tracking</span>
+                  <span style={{ color: 'var(--warn)', fontWeight: 600 }}>
+                    None — the customer was told one would follow
+                  </span>
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <span style={{ minWidth: 74 }} />
+                <TrackingEditor o={o} onSave={(tn, c) => onSaveTracking(o.id, tn, c)} />
+              </div>
               {o.shipping != null && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ color: 'var(--ink-3)', minWidth: 74 }}>Customer paid</span>
@@ -3272,7 +3359,15 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                 </div>
                 {open && (
                   <div id={`order-detail-${o.id}`}>
-                    <OrderDetail o={o} names={names} catalogUnits={catalogUnits} onPrint={printLabel} printing={printing} notice={notice} />
+                    <OrderDetail o={o} names={names} catalogUnits={catalogUnits} onPrint={printLabel} printing={printing} notice={notice}
+                      onSaveTracking={async (orderId, tn, c) => {
+                        // The SAME body `submitFulfill` sends. `fulfillment_status`
+                        // has to ride along: `shouldSendShipped` reads it off the
+                        // request to decide whether the customer is owed this
+                        // number, and a PATCH carrying only `tracking_number`
+                        // would save it and email nobody.
+                        await patch(orderId, { fulfillment_status: 'fulfilled', tracking_number: tn, carrier: c });
+                      }} />
                   </div>
                 )}
                 </div>

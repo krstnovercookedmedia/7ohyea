@@ -5033,6 +5033,61 @@ was lost. There IS a real delivery status (`orders.delivery_status`, filled by
   The interface fields carry `| null` so the fix typechecks, and
   `clearableFields.test.ts` fails on `set('<field>', … undefined)` for any of
   them.
+### 🔴 A tracking number added AFTER fulfilment emailed nobody (fixed 2026-09-22)
+Kyle, 2026-09-22: *"people still not getting tracking emails"*. Three defects
+that compose into one silent hole, and every step of it was documented,
+supported behaviour:
+1. **Mark shipped with the tracking box empty** — a real workflow
+   (`fulfilGuard.test.ts` exists for it: a local drop-off has no number, and
+   often one simply is not to hand yet). The customer is emailed, and the
+   no-tracking branch of `shippedEmail.ts` says *"Your tracking number will
+   follow shortly."*
+2. **The Ship button then disappears** — `openFulfill` is offered only while
+   `fulfillment_status === 'unfulfilled'`, so there was **no screen anywhere in
+   the panel** that could fill the number in afterwards.
+3. **And if it were filled in, nothing would send** — the orders PATCH gated on
+   the *transition* to `fulfilled`, which had already happened.
+🔑 **So the store made a promise in writing and had no code path that could
+keep it**, with nothing failing and nothing logged. From the customer's side it
+is indistinguishable from the mail going to spam, which is why it survived a
+week of looking at deliverability instead.
+- 🔴 **The rule is about the CUSTOMER'S KNOWLEDGE, not a status change.**
+  `shouldSendShipped(prev, next)` in **`src/lib/shippedNotify.ts`** (import-free):
+  send when the order is fulfilled and carries a number they have not been told
+  — first fulfilment (unchanged), a number arriving later, or a **corrected**
+  one. Not on a restated number, not on a cosmetic whitespace/case edit, not
+  when the number is cleared, not when un-fulfilling. The no-re-send property
+  the old transition gate existed for is preserved; only the mechanism moved.
+  ⚠️ `prev` must select **`tracking_number`** or "the number arrived" is
+  undetectable and the fix is inert — pinned, because nothing else would notice.
+- 🔴 **The PATCH now CHECKS the send result.** `sendEmail` returns `false`
+  rather than throwing and this call site ignored it, while the buy-label path
+  reported the identical failure as `shipping.label.email_unsent`. **One of the
+  two paths being observable is why "people are not getting tracking emails"
+  went a week without a single row of evidence.** New scope:
+  `shipping.shipped.email_unsent`.
+- ⚠️ **The two customer emails no longer share one bare `catch {}`.** A throw
+  while sending the payment-received notice skipped the shipped email entirely.
+  Each has its own try/catch and the shipped one reports.
+- **`TrackingEditor`** in `/admin` → Orders → expand → SHIPMENT adds or corrects
+  the number, and says on screen that saving **emails the customer** — the one
+  control in the panel whose whole purpose is to send a message. It PATCHes
+  `fulfillment_status: 'fulfilled'` alongside the number, the same body
+  `submitFulfill` sends: a PATCH carrying only `tracking_number` stores it and
+  mails nobody, because `shouldSendShipped` reads the status off the request.
+  ⚠️ The SHIPMENT block's `&& (o.tracking_number || o.carrier)` condition was
+  **removed** — a fulfilled order with neither is exactly the state that needs
+  the control, and it was the one state that rendered no block at all. A missing
+  number now shows in amber as a promise outstanding, not an empty field.
+- Pinned by `shippedNotify.test.ts` (12 tests, **five mutations verified**,
+  including reverting to the transition gate). ⚠️ **Two tests had to be
+  rewritten in this change**, both instructive: `shippedEmail.test.ts` required
+  the literal `prev…fulfillment_status !== 'fulfilled'`, i.e. it **pinned the
+  mechanism that caused the bug**, and was rewritten to pin the property (one
+  shipment, one email) instead; and my own new assertion sliced from
+  `sendShippedEmail(o)` to look for `const emailed`, which sits *before* it —
+  it failed against correct code until anchored on the assignment.
+
 ### 🔴 Buying a label sent the customer NOTHING (fixed 2026-09-12)
 Found by the owner's first real end-to-end test order. The parcel was fulfilled,
 the tracking number was on the order, the Label PDF was there — and no shipped

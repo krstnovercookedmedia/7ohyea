@@ -94,12 +94,24 @@ describe('the orders PATCH', () => {
     expect(PATCH).not.toContain("renderEmail('shipped'");
   });
 
-  it('🔴 sends only on a TRANSITION to fulfilled', () => {
+  it('🔴 never sends the same shipment twice', () => {
     // Buying a label fulfils the order and emails from there, so a later PATCH
-    // restating `fulfilled` must not send a second copy. Same rule, and the
-    // same `prev` row, that stops a re-cancel handing back stock twice.
-    const block = PATCH.slice(PATCH.indexOf("fulfillment_status === 'fulfilled'"));
-    expect(block).toMatch(/prev[\s\S]{0,160}fulfillment_status !== 'fulfilled'/);
+    // restating `fulfilled` must not send a second copy.
+    //
+    // ⚠️ **Rewritten 2026-09-22, in the change that made the old wording
+    // false** — the standing rule, since a test asserting removed behaviour
+    // goes red and then goes unread. It used to require the literal
+    // `prev...fulfillment_status !== 'fulfilled'`, i.e. it pinned the
+    // TRANSITION as the mechanism — and that mechanism is exactly what dropped
+    // the tracking number when it arrived after fulfilment.
+    //
+    // 🔑 The property never moved: one shipment, one email. It is now decided
+    // by `shouldSendShipped`, whose own suite pins the no-re-send case
+    // directly, so this asserts the route delegates rather than re-deriving it.
+    expect(PATCH).toMatch(/shouldSendShipped\(\s*prev/);
+    // The `prev` row is still what it reads, which is what makes a repeat
+    // detectable at all.
+    expect(PATCH).toMatch(/shouldSendShipped\([\s\S]{0,200}fulfillment_status/);
   });
 });
 
