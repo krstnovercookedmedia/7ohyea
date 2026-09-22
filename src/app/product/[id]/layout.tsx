@@ -32,7 +32,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!p) return { title: 'Product not found' };
 
   const image = absoluteImageUrl(p.img);
-  const description = p.blurb || `${p.name}. Lab-tested and shipped from British Columbia.`;
+  // ⚠️ The fallback said "Lab-tested and shipped from British Columbia" until
+  // 2026-09-22, i.e. it asserted the TABLET was tested — the claim the
+  // 2026-09-06 sweep removed from ~50 places, surviving here because it sits in
+  // a template literal with the product name between the two words the guard
+  // looks for. Only the powders are tested. It also fires for eleven products
+  // whose `blurb` is empty, so it was the description Google had for them.
+  const description = p.blurb || `${p.name} — made in British Columbia from third-party tested powders, shipped Canada-wide.`;
   const url = absoluteUrl(`/product/${p.id}`);
 
   return {

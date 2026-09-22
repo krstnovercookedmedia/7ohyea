@@ -2604,6 +2604,37 @@ all**. It is **421px** now, at every phone width from 320 to 560 (measured
 - `title` — the root layout sets `template: '%s — 7OHYEA'`, so a page must return
   the **bare** title. Returning `'X — 7OHYEA'` renders `X — 7OHYEA — 7OHYEA`,
   which is what all 17 product pages did.
+- 🔴 **"Buy 7OH Canada" is carried by exactly TWO titles — the home page and
+  `/shop` — and must not spread** (client's ask via Andrew, done 2026-09-22).
+  It is the **head term the old Wix site ranked #1 for**, and the Wix product
+  slugs said so literally (`/product-page/buy-7oh-canada-15mg-tablet-grape`;
+  see `redirects.ts`). Putting it on a third page splits the signal between
+  pages that then compete with each other — the same failure as serving the
+  store on `www` and the apex at once, which `HOST_REDIRECTS` exists to close.
+  - The root `title.default` **is the home page's headline in Google**, and it
+    read a bare `7OHYEA` until this change. One string serves the browser tab
+    and the search snippet with no way to differ them, so a brand-only title
+    spends the most valuable line on the site on a word nobody is searching
+    yet. `default` is **not** templated, so it carries `| 7OHYEA` itself.
+  - **Product titles were deliberately left as the bare product name.** They
+    already rank on their own names, they are the distinguishing string, and
+    the longest is 59 characters — appending the head term would push it past
+    where Google truncates on exactly the pages it would be for.
+- 🔴 **Two banned testing claims were found in metadata during that pass**, both
+  of which had survived the 2026-09-06 sweep because of *how the guard matches*
+  rather than because anyone judged them safe:
+  - the root `description` read *"Lab-tested … tablets. Independently verified
+    purity."* — `testingCopy.test.ts` requires `lab-tested` within **30**
+    characters of `tablets` and these sat 60 apart, so the pattern read past it;
+  - `product/[id]/layout.tsx`'s fallback description was
+    `` `${p.name}. Lab-tested and shipped from British Columbia.` `` — the two
+    words the guard looks for with a product name between them. It fires for
+    the **eleven products with an empty `blurb`**, so it was the description
+    Google held for them.
+  🔑 **A guard with a character budget is a tripwire, not a proof.** Both of
+  these were inside `metadata` objects rather than page copy, which is the same
+  reason the city pages' JSON-LD and eyebrow survived that sweep. **Read the
+  metadata too when a claim is retired.**
 - `/shop` and `/product/[id]` are client components and cannot export metadata;
   it lives in a `layout.tsx` beside each.
 - **Image URLs must go through `absoluteImageUrl()`** (`src/lib/seo.ts`).

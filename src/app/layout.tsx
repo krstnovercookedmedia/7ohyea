@@ -12,19 +12,31 @@ const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], varia
 const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600'], style: ['italic'], variable: '--font-cormorant', display: 'swap' });
 
 export const metadata: Metadata = {
-  // The tab reads just the brand. `default` is the home page's own <title>;
-  // `template` still appends the brand to every other page, so a tab stays
-  // "Shop — 7OHYEA" and says which page it is.
+  // 🔴 `default` IS the home page's headline in Google's results — one string
+  // serves both the browser tab and the search snippet, and there is no way to
+  // differ them. It read a bare `7OHYEA` until 2026-09-22, which tells a
+  // searcher nothing about what the site sells; nobody is searching this store
+  // by name yet, so the brand-only title was spending the most valuable line on
+  // the site on a word with no demand behind it.
   //
-  // ⚠️ This IS the home page's headline in Google's results — one string serves
-  // both the tab and the search snippet, and there is no way to differ them. A
-  // bare brand name tells a searcher nothing about what the site sells, which
-  // costs clicks on a site nobody is searching by name yet. The descriptive
-  // wording is kept on openGraph.title below, where it still does work in link
-  // previews without touching the tab.
-  title: { default: '7OHYEA', template: '%s — 7OHYEA' },
-  description: 'Lab-tested, research-grade 7-hydroxymitragynine in calibrated 15 mg, 30 mg, and 50 mg tablets. Independently verified purity. Ships domestically from British Columbia, Canada.',
-  keywords: ['7-hydroxymitragynine', '7OH', 'research grade', 'lab tested', 'kratom alkaloid', 'British Columbia', 'Canada'],
+  // 🔑 "Buy 7OH Canada" is the HEAD TERM the old Wix site ranked #1 for, and
+  // the Wix product slugs said so literally
+  // (`/product-page/buy-7oh-canada-15mg-tablet-grape` — see redirects.ts). It
+  // belongs on the home page and /shop and NOWHERE ELSE: two pages competing
+  // for one query split the signal, which is the same failure as serving the
+  // store on `www` and the apex at once.
+  //
+  // `template` still appends the brand to every other page, so a tab stays
+  // "Shop … — 7OHYEA" and says which page it is. `default` is not templated, so
+  // it carries the brand itself.
+  title: { default: 'Buy 7OH Canada — 7OH Tablets & Powder | 7OHYEA', template: '%s — 7OHYEA' },
+  // ⚠️ This said "Lab-tested … tablets. Independently verified purity." until
+  // 2026-09-22 — the claim the 2026-09-06 sweep removed from ~50 places. It
+  // survived because the guard requires "lab-tested" within 30 characters of
+  // "tablets" and here they sat 60 apart, so the pattern read past it. Only the
+  // POWDERS are tested; see "WHERE THE TESTING ACTUALLY HAPPENS" in CLAUDE.md.
+  description: 'Buy 7OH in Canada — 7-hydroxymitragynine tablets in 15 mg, 30 mg and 50 mg, pressed in British Columbia from third-party tested powders. Ships Canada-wide.',
+  keywords: ['buy 7OH Canada', '7-hydroxymitragynine', '7OH', 'research grade', 'third-party tested powder', 'kratom alkaloid', 'British Columbia', 'Canada'],
   authors: [{ name: '7OHYEA' }],
   creator: '7OHYEA',
   metadataBase: new URL('https://7ohyea.ca'),
@@ -33,13 +45,13 @@ export const metadata: Metadata = {
     locale: 'en_CA',
     url: 'https://7ohyea.ca',
     siteName: '7OHYEA',
-    title: '7OHYEA — Research-Grade 7OH Tablets',
+    title: 'Buy 7OH Canada — Research-Grade 7OH Tablets | 7OHYEA',
     description: 'Research-grade 7-hydroxymitragynine in calibrated strengths, pressed in BC from third-party tested powders. Ships from British Columbia.',
     images: [{ url: '/og-image.png', width: 1200, height: 630, alt: '7OHYEA — Research-Grade 7OH' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: '7OHYEA — Research-Grade 7OH Tablets',
+    title: 'Buy 7OH Canada — Research-Grade 7OH Tablets | 7OHYEA',
     description: 'Research-grade 7-hydroxymitragynine tablets, pressed in BC from tested powders. Ships from BC.',
     images: ['/og-image.png'],
   },
