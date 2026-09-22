@@ -1054,6 +1054,76 @@ what the programme owed. Both halves now live in one tab.
   claimed a price nearest the **cheapest** copy, which the ascending sort makes
   identical to taking the first. **Build a case from the real quote and check
   the mutant actually fails.**
+### 🔴 A PO BOX is Canada Post only, and it is enforced in `getRates()` (2026-09-22)
+`src/lib/poBox.ts`. Canada Post is the only carrier this store sells that
+delivers to a PO box — `shipServices.ts` already recorded that, which is why its
+option carries "Must use for PO Boxes" and why `applyServiceRules()` never drops
+the carrier. **What was missing is anything stopping the other two being
+OFFERED**: a PO-box customer could pick Purolator, pay for it, and find out days
+later.
+🔑 **Freightcom refuses the address outright, which is what made it visible.**
+`shipping.clickship.norates` reached **68 occurrences** on one Sechelt box:
+`street: "PO BOX 99900 YS 124 995"`, `status: {done:true, total:0, complete:0}`.
+`total` is the number of carriers Freightcom **queried** — zero means it
+rejected the request before asking anyone, so every PO box order spent ~12s of
+its quote budget to be told nothing and wrote the loudest row in the log.
+- 🔴 **The rates are filtered POSITIVELY against `PO_BOX_CARRIERS`, never by
+  intersecting the allow-lists.** An empty allow-list means *allow everything*,
+  so intersecting an unset `SHIPPO_CARRIERS` with it yields empty — which reads
+  as allow-everything again and lets UPS straight back through. Mutation-checked
+  on exactly that configuration, which is also what a fresh deployment has.
+- 🔴 **Skipping a provider is the LATENCY win; the filter is the guarantee.**
+  `providerServesPoBox()` is **derived from the provider's own allow-list**, so
+  `CLICKSHIP_CARRIERS=Purolator,UPS` is not asked and a future Canada Post
+  contract there would be, with nothing to update. A provider with **no**
+  allow-list cannot be ruled out and is still asked — the filter is what makes
+  that safe.
+- 🔴 **`carrierAllowed()` now lowercases BOTH sides.** It normalised only the
+  carrier and took allow-list entries as given, which worked solely because
+  `parseCarrierList` happens to lowercase what it reads from the environment —
+  an invariant nothing stated. `PO_BOX_CARRIERS` is display-cased (the admin
+  badge and the error rows print it), so against the old version it matched
+  **nothing** and silently dropped every carrier for a PO box. Caught by the
+  tests, not by reading it.
+- 🔴 **`shipping.pobox` fires on EITHER route to an empty list** — rates came
+  back and none could serve the box, *or* every provider was skipped because
+  none of their allowed carriers can. The second is the quieter fault: nothing
+  is asked, so no provider writes a row of its own. The first version gated on
+  `allowKept.length > 0`, i.e. on rates having come back, which is exactly what
+  that case does not produce; a test caught it. `notAsked` names the skipped
+  providers, because "no rates, nobody asked" is a **configuration** answer and
+  looking for a failed request would find none.
+- ⚠️ **`shipping.carriers` now tests `allowKept`, the allow-list's own output.**
+  It read `rates.length === 0` while those were the same list; with the PO box
+  filter between them that spelling reports a postal constraint as a
+  `SHIP_CARRIERS` misconfiguration. **The obvious patch — adding
+  `&& carrierKept.length > 0` — is a guard that can NEVER fire**, since
+  `applyServiceRules()` never empties a non-empty list.
+- ⚠️ **Which way to be wrong.** A false positive costs a customer two carrier
+  choices and Canada Post still delivers; a false negative sells a parcel that
+  will not arrive. So `isPoBox()` leans permissive, but a bare `BOX 45` matches
+  **only at the start of the line** (`123 Main St, Box 5` is a unit) and only
+  with a digit after it (`Box Hill Road`, `Boxwood Ave`). `CP`/`BP` — the Quebec
+  abbreviations — likewise need a digit, or `CP Rail Road` is a PO box.
+  **General Delivery / poste restante are in deliberately**: not boxes, but held
+  at an outlet for collection, so a courier has nowhere to leave the parcel.
+- ⚠️ **It reads the UNIT line too.** `address.unit` goes to both carriers as
+  address line 2, so a box named only there is still a box the parcel is
+  labelled for.
+- **The admin badges it from the ADDRESS, never a stored column** — `getRates()`
+  refuses to offer the other carriers, but the Ship modal re-quotes at fulfilment
+  and "enter tracking by hand" bypasses the quote entirely, so the person packing
+  has to see it. A flag written at order time would be a second copy of one fact.
+- **Import-free**, same rule as `shippingRates.ts` / `fx.ts` / `shipServices.ts`.
+- ⚠️ **The order is NOT refused.** If Canada Post also quotes nothing the
+  customer still checks out at `FLAT_RATE_FALLBACK` — blocking a sale to prevent
+  a problem fixable by hand is the wrong trade, and the row is what makes it
+  visible.
+- Pinned by `poBox.test.ts` + `shipping.test.ts` (23 tests, **twelve mutations
+  verified**). ⚠️ One survived the first pass: the false-positive list contained
+  no bare `CP` or `BP`, so dropping the digit requirement changed nothing. **A
+  list of things that must not match only pins the patterns it actually
+  contains.**
 - 🔴 **Falling back to the flat rate is REPORTED (`shipping.fallback`).** It used
   to happen in silence, which is why "quite a few orders" could not be turned
   into a list. The row carries the destination, the customer's claim and every

@@ -1126,6 +1126,134 @@ describe('SHIP_CARRIERS allowlist', () => {
   });
 });
 
+// ── PO box destinations ─────────────────────────────────────────────────────
+// 🔴 Canada Post is the only carrier this store sells that delivers to a PO
+// box. Offering Purolator or UPS sells a parcel that will not arrive, and the
+// customer finds out days later. Found in the live `error_log` as
+// `shipping.clickship.norates`, 68 occurrences, one Sechelt PO box.
+
+describe('PO box destinations', () => {
+  async function quote(street: string, rates: unknown[], opts: { allow?: string; unit?: string } = {}) {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
+    process.env.SHIP_FROM_CITY = 'Victoria';
+    process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
+    if (opts.allow !== undefined) process.env.SHIP_CARRIERS = opts.allow;
+    const reports: { scope: string; msg: string }[] = [];
+    vi.doMock('./report', () => ({
+      reportError: (scope: string, msg: unknown) => { reports.push({ scope, msg: String(msg) }); },
+    }));
+    vi.resetModules();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, status: 201, json: async () => ({ rates, messages: [] }),
+    }));
+    const { getRates, shipFrom, defaultParcel } = await import('./shipping');
+    const out = await getRates({
+      from: shipFrom(),
+      to: {
+        name: 'C', street1: street, street2: opts.unit,
+        city: 'Sechelt', province: 'BC', postal: 'V0N 0B7', country: 'CA',
+      },
+      parcel: defaultParcel(2),
+    });
+    vi.doUnmock('./report');
+    delete process.env.SHIP_CARRIERS;
+    return { out, reports };
+  }
+
+  const BOTH = [
+    { object_id: 'r1', provider: 'UPS', currency: 'CAD', amount: '15.35', servicelevel: { name: 'Standard' } },
+    { object_id: 'r2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' } },
+  ];
+
+  it('leaves an ordinary street address alone', async () => {
+    // The control. Without this, a rule that dropped every carrier everywhere
+    // would pass every other case here.
+    const { out } = await quote('1 A St', BOTH);
+    expect(out.map(r => r.carrier).sort()).toEqual(['Canada Post', 'UPS']);
+  });
+
+  it('🔴 offers ONLY Canada Post to the PO box from the error log', async () => {
+    const { out } = await quote('PO BOX 99900 YS 124 995', BOTH);
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post']);
+  });
+
+  it('🔴 holds with NO allow-list set, which is the case an intersection breaks', async () => {
+    // An empty allow-list means "allow everything", so intersecting it with
+    // PO_BOX_CARRIERS yields empty — which reads as allow-everything again.
+    // This is the exact configuration where that mistake lets UPS through, and
+    // `SHIP_CARRIERS` is genuinely unset on a fresh deployment.
+    const { out } = await quote('PO Box 45', BOTH, { allow: '' });
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post']);
+  });
+
+  it('⚠️ catches a PO box typed into the UNIT field', async () => {
+    // `unit` reaches both carriers as address line 2, so a box named only
+    // there is still a box the parcel gets labelled for.
+    const { out } = await quote('123 Main St', BOTH, { unit: 'PO Box 45' });
+    expect(out.map(r => r.carrier)).toEqual(['Canada Post']);
+  });
+
+  it('🔴 reports when nothing that serves a PO box quoted', async () => {
+    // Canada Post is the only carrier left, so there is no second chance
+    // behind it — the customer drops to the flat rate and no screen says why.
+    const { out, reports } = await quote('PO Box 45', [BOTH[0]]);
+    expect(out).toEqual([]);
+    const hit = reports.find(r => r.scope === 'shipping.pobox');
+    expect(hit?.msg).toMatch(/PO box/i);
+    expect(hit?.msg).toMatch(/Canada Post/);
+    // ⚠️ And NOT as an allow-list misconfiguration — that row would send
+    // someone to edit SHIP_CARRIERS over an address the postal system
+    // constrains, and nothing there is wrong.
+    expect(reports.find(r => r.scope === 'shipping.carriers')).toBeUndefined();
+  });
+
+  it('🔴 reports when there was NOBODY to ask', async () => {
+    // An allow-list naming only carriers that cannot serve a PO box skips
+    // every provider — so no request is made, no provider writes a row of its
+    // own, and the customer silently gets the flat rate. This was genuinely
+    // silent until the test caught it: the first version gated the report on
+    // `allowKept.length > 0`, i.e. on rates having come back, which is exactly
+    // what this case does not produce.
+    const { out, reports } = await quote('PO Box 45', BOTH, { allow: 'Purolator' });
+    expect(out).toEqual([]);
+    const hit = reports.find(r => r.scope === 'shipping.pobox');
+    expect(hit).toBeDefined();
+    // ⚠️ And NOT as an allow-list exclusion: nothing was excluded, because
+    // nothing was quoted. `shipping.carriers` would send someone looking for a
+    // rejected rate that does not exist.
+    expect(reports.find(r => r.scope === 'shipping.carriers')).toBeUndefined();
+  });
+
+  it('⚠️ does not ask a provider whose carriers cannot serve a PO box', async () => {
+    // The latency half: Freightcom rejects a PO box before querying anyone, so
+    // asking spends ~12s for nothing and writes the log row this was found in.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    process.env.CLICKSHIP_API_KEY = 'cs_live_x';
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_1';
+    process.env.SHIPPO_CARRIERS = 'Canada Post';
+    process.env.CLICKSHIP_CARRIERS = 'Purolator,UPS';
+    process.env.SHIP_FROM_STREET = '3206 Arrowsmith Rd';
+    process.env.SHIP_FROM_CITY = 'Victoria';
+    process.env.SHIP_FROM_POSTAL = 'V9T 5V3';
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 201, text: async () => '{}',
+      json: async () => ({ rates: [BOTH[1]], messages: [] }),
+    });
+    vi.resetModules();
+    vi.stubGlobal('fetch', fetchMock);
+    const { getRates, shipFrom, defaultParcel } = await import('./shipping');
+    await getRates({
+      from: shipFrom(),
+      to: { name: 'C', street1: 'PO Box 45', city: 'Sechelt', province: 'BC', postal: 'V0N 0B7', country: 'CA' },
+      parcel: defaultParcel(2),
+    });
+    const urls = fetchMock.mock.calls.map(c => String(c[0]));
+    expect(urls.some(u => u.includes('goshippo'))).toBe(true);
+    expect(urls.some(u => u.includes('freightcom'))).toBe(false);
+  });
+});
+
 describe('test-token guards', () => {
   // Shippo's test mode is not a sandbox that fails loudly. It returns carriers
   // and rates that look real, and buys transactions carrying a real-shaped

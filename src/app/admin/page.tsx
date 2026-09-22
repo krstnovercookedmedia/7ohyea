@@ -5,6 +5,7 @@ import { DEFAULT_FAQS, DEFAULT_CANNED, DEFAULT_AUTOREPLY, parseFaqs, parseCanned
 import { ordersToCsv, toCsv, csvMoney, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
 import { formatPhone } from '@/lib/phone';
+import { isPoBox, PO_BOX_CARRIERS } from '@/lib/poBox';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { ORDER_EMAIL_KINDS, EMAIL_KIND_LABELS, emailKindLabel, type OrderEmailKind, type EmailLogRow } from '@/lib/emailLog';
@@ -2080,6 +2081,21 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice, onSave
           <span style={{ fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
             Ship to
           </span>
+          {/* 🔴 PO BOX — Canada Post is the only carrier this store sells that
+              delivers to one, so this is a constraint on the label, not a note
+              about the address. `getRates()` already refuses to offer the other
+              two for it, but the Ship modal RE-QUOTES at fulfilment time and a
+              hand-entered tracking number bypasses the quote entirely, so the
+              person packing the parcel has to be able to see it.
+              ⚠️ DERIVED from the address, never a stored column: a flag written
+              at order time would be a second copy of one fact, and the two
+              would disagree the moment the rule is refined. */}
+          {isPoBox(a.street, a.unit) && (
+            <span className="mono" style={{ fontSize: 10, letterSpacing: '.06em', fontWeight: 700, color: 'var(--warn)', background: 'var(--warn-bg)', border: '1px solid rgba(180,83,9,.25)', borderRadius: 'var(--r-sm)', padding: '2px 6px' }}
+              title={`A PO box — only ${PO_BOX_CARRIERS.join(', ')} delivers to one. Purolator and UPS cannot.`}>
+              PO BOX · {PO_BOX_CARRIERS.join('/')} ONLY
+            </span>
+          )}
           {/* Gated on the street, not on addressLines having entries: name and
               country are always present, so the looser check offered Copy on an
               order with no address at all and would have put "<name>\nCanada" on

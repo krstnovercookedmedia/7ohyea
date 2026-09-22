@@ -4,6 +4,7 @@ import { contentWeightKg, type WeighedItem } from './parcelWeight';
 import { applyServiceRules, SERVICE_RULES, serviceAllowed } from './shipServices';
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
+import { isPoBox, PO_BOX_CARRIERS } from './poBox';
 import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
 // One place that talks to the shipping services. Both are OFF until their API
@@ -420,11 +421,44 @@ export function allowedCarriersFor(provider: ShipProvider): string[] {
   return carrierAllowlistFor(provider).entries;
 }
 
-/** Case- and spacing-insensitive, so "canada post" matches "Canada Post". */
+/**
+ * Is it worth asking this provider at all for a PO box destination?
+ *
+ * 🔑 **DERIVED from the provider's own allow-list, never a hardcoded "skip
+ * ClickShip".** With the live `CLICKSHIP_CARRIERS=Purolator,UPS` this answers
+ * false and saves ~12s of polling plus a `shipping.clickship.norates` row on
+ * every PO box order — but if a Canada Post contract were ever added to that
+ * provider, the same expression starts asking it again with nothing to update.
+ *
+ * ⚠️ **An EMPTY allow-list means allow-everything, so it cannot rule anything
+ * out and must answer true.** Skipping a provider we have not constrained
+ * would drop carriers that might serve the address; the positive filter in
+ * `getRates()` is what makes that safe, and this is only the optimisation.
+ */
+function providerServesPoBox(provider: ShipProvider, poBox: boolean): boolean {
+  if (!poBox) return true;
+  const allow = allowedCarriersFor(provider);
+  if (!allow.length) return true;
+  return allow.some(a => carrierAllowed(a, PO_BOX_CARRIERS));
+}
+
+/**
+ * Case- and spacing-insensitive, so "canada post" matches "Canada Post".
+ *
+ * ⚠️ **Both sides are lowercased.** It used to normalise the carrier and take
+ * the allow-list entries as given, which worked only because `parseCarrierList`
+ * happens to lowercase what it reads out of the environment — an invariant
+ * nothing stated and nothing checked. `PO_BOX_CARRIERS` is display-cased
+ * (`'Canada Post'`, which is also what the admin badge and the error rows
+ * print), so against the old version it matched **nothing** and silently
+ * dropped every carrier for a PO box. A comparison that normalises one side is
+ * a trap for the next caller, not a shortcut.
+ */
 function carrierAllowed(carrier: string, allow: string[]): boolean {
   if (!allow.length) return true;
-  const norm = carrier.trim().toLowerCase().replace(/[\s_-]+/g, '');
-  return allow.some(a => a.replace(/[\s_-]+/g, '') === norm);
+  const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  const want = norm(carrier);
+  return allow.some(a => norm(a) === want);
 }
 
 // ── Shippo ───────────────────────────────────────────────────────────────────
@@ -2309,9 +2343,29 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   // instead of the real $19.33 Canada Post had already quoted.
   //
   // Capped individually, a slow provider costs only its own carriers.
+  //
+  // 🔴 A PO BOX destination narrows this to the carriers that can deliver to
+  // one, and a provider that cannot field any of them is not asked at all.
+  // See `poBox.ts` — Freightcom rejects a PO box before querying a single
+  // carrier (`total: 0`), so asking it spends ~12s of the quote's budget for
+  // nothing and writes the loudest row in `error_log` while it does.
+  const poBox = isPoBox(s.to.street1, s.to.street2);
   const jobs: { provider: ShipProvider; rates: Promise<ShipRate[]> }[] = [];
-  if (on.shippo) jobs.push({ provider: 'shippo', rates: capProvider('shippo', shippoRates(s).catch(() => [])) });
-  if (on.clickship) jobs.push({ provider: 'clickship', rates: capProvider('clickship', clickshipRates(s).catch(() => [])) });
+  // Providers not asked BECAUSE of the PO box, kept so the report below can
+  // tell "we asked and filtered everything out" from "there was nobody to
+  // ask" — the second is silent by construction and is the one that needs a
+  // row most.
+  const poBoxSkipped: ShipProvider[] = [];
+  if (on.shippo) {
+    if (providerServesPoBox('shippo', poBox)) {
+      jobs.push({ provider: 'shippo', rates: capProvider('shippo', shippoRates(s).catch(() => [])) });
+    } else poBoxSkipped.push('shippo');
+  }
+  if (on.clickship) {
+    if (providerServesPoBox('clickship', poBox)) {
+      jobs.push({ provider: 'clickship', rates: capProvider('clickship', clickshipRates(s).catch(() => [])) });
+    } else poBoxSkipped.push('clickship');
+  }
 
   // Half-configured is the one state with no symptom: ClickShip is simply never
   // asked, there is no failed request to log, and checkout looks normal because
@@ -2338,10 +2392,58 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   // from Shippo are the same string — so filtering there can only ever say
   // "Purolator anywhere" or "Purolator nowhere". Which provider quoted it is
   // exactly what decides whether the label is buyable.
-  const carrierKept = results.flatMap(({ provider, rates }) => {
+  const allowKept = results.flatMap(({ provider, rates }) => {
     const allow = allowedCarriersFor(provider);
     return rates.filter(r => carrierAllowed(r.carrier, allow));
   });
+
+  // 🔴 Then the PO BOX rule, and it is a POSITIVE filter on the rates rather
+  // than an intersection with the allow-lists above. It has to be: an empty
+  // allow-list means "allow everything", so intersecting an unset
+  // `SHIPPO_CARRIERS` with `PO_BOX_CARRIERS` yields empty — which reads as
+  // allow-everything again and would let Purolator straight back through.
+  //
+  // Skipping the provider above is the optimisation; THIS is the guarantee.
+  // A provider whose allow-list is unset is still asked (we cannot know in
+  // advance what it will quote), so without this filter its UPS rate would
+  // reach a customer with nowhere to receive it.
+  const carrierKept = poBox
+    ? allowKept.filter(r => carrierAllowed(r.carrier, PO_BOX_CARRIERS))
+    : allowKept;
+
+  // 🔴 Every carrier that quoted was dropped for being unable to serve a PO
+  // box, so the customer falls to the flat rate with nothing saying why — the
+  // one outcome here that is invisible from every screen. Canada Post quoting
+  // nothing for a PO box is the real failure this catches: it is the only
+  // carrier left, so there is no second chance behind it.
+  //
+  // ⚠️ Fires on EITHER route to an empty list: rates came back and none could
+  // serve the box, or every provider was skipped because none of their allowed
+  // carriers can. The second is the quieter fault — nothing is asked, so no
+  // provider writes a row of its own — and it is what an allow-list naming
+  // only Purolator and UPS produces for every PO box that reaches it.
+  //
+  // It stays quiet when the carriers were asked and simply quoted nothing:
+  // that has its own `.norates` row, and a second one here would add noise
+  // rather than the reason.
+  if (poBox && carrierKept.length === 0 && (allowKept.length > 0 || poBoxSkipped.length > 0)) {
+    void reportError(
+      'shipping.pobox',
+      `The destination is a PO box and no carrier that delivers to one quoted, so the order falls to the flat rate. Only ${PO_BOX_CARRIERS.join(', ')} can serve a PO box.`,
+      {
+        detail: {
+          to: `${s.to.city} ${s.to.province} ${s.to.postal}`,
+          street: s.to.street1,
+          quoted: [...new Set(allowKept.map(r => r.carrier))],
+          // Named, because "no rates" with nobody asked is a CONFIGURATION
+          // answer — these providers' allow-lists contain no carrier that can
+          // serve a PO box — and looking for a failed request would find none.
+          notAsked: poBoxSkipped,
+          canServe: PO_BOX_CARRIERS,
+        },
+      },
+    );
+  }
 
   // Then the SERVICE rules — Canada Post Xpresspost only, Purolator Express
   // only. Applied here rather than in the cart's display code so the same set
@@ -2376,7 +2478,19 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
 
   // Filtering everything away leaves the flat rate, which looks identical to
   // Shippo being switched off. Same reasoning as the currency filter above.
-  if (all.length > 0 && rates.length === 0) {
+  //
+  // 🔴 Tested on `allowKept`, which is the allow-list's own output — the thing
+  // this row actually names. It read `rates.length === 0` while those were the
+  // same list; once the PO box filter sat between them that spelling reported
+  // an address the postal system constrains as a `SHIP_CARRIERS` misconfigu-
+  // ration, sending someone to edit a variable that is not the cause.
+  //
+  // ⚠️ `rates` is the WRONG list to test either way, and adding a
+  // `carrierKept.length > 0` clause to keep it was worse — a guard that can
+  // never fire. `applyServiceRules()` never drops a carrier entirely, so a
+  // non-empty `carrierKept` always yields a non-empty `rates`, and the two
+  // conditions together are unsatisfiable.
+  if (all.length > 0 && allowKept.length === 0) {
     const byProvider = results
       // Echoes the raw env value, not the normalised one. Someone reading this
       // is looking for their own typo, and showing them a lowercased version of
