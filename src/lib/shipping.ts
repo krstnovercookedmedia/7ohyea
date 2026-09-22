@@ -2557,6 +2557,42 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 const ORDER_QUOTE_BACKSTOP_MS =
   Math.max(...Object.values(PROVIDER_QUOTE_TIMEOUT_MS)) + 3000;
 
+/**
+ * How far the order's re-quote may have MOVED from the price the customer was
+ * shown and still be accepted — the THIRD cause of the flat-$25 order, and the
+ * one left after the 09-17 timeout and the 09-20 partial-rate-list fixes.
+ *
+ * 🔴 **The match was `< 0.01`, i.e. exact to the cent, and the cart and the
+ * order are two SEPARATE calls to the carriers seconds apart.** Carriers
+ * re-price continuously, so any movement at all meant nothing matched and the
+ * order recorded `FLAT_RATE_FALLBACK`. From the live `error_log`
+ * (`shipping.fallback`, 8 occurrences, 2026-09-20): the customer was shown
+ * **UPS · Standard $11.53** and the re-quote answered **UPS · Standard
+ * $13.07** — same carrier, same service, **$1.54** apart — so they were charged
+ * **$25**, which is more than either real figure.
+ *
+ * 🔑 **$3.00 absolute, NOT a percentage, and the observed case is what decides
+ * that.** 10% of $11.53 is $1.15 and would *not* have caught a $1.54 drift;
+ * the rates this store quotes run $11–25, so a percentage band is at its
+ * narrowest exactly where the drift is proportionally largest. The figure is
+ * roughly twice the one drift anyone has measured — wide enough to absorb it,
+ * and a bounded, knowable maximum the store can give away per order.
+ *
+ * 🔴 **It is only half the rule. The CARRIER AND SERVICE must match exactly**,
+ * and a claim carrying no label is refused outright. Price alone within $3
+ * would let a claim match a cheaper carrier the customer never picked, and the
+ * label is what stops a $3 band becoming a $3 discount on anything quoted.
+ * The anti-tamper property is unchanged where it matters: a browser claiming $1
+ * for a $13.07 service is still nowhere near the band and still falls back.
+ *
+ * ⚠️ **The CUSTOMER'S price is what is charged, never the re-quote.** They were
+ * shown a number and agreed to it; billing the carrier's newer figure is a
+ * bait-and-switch for the sake of a dollar. So the store absorbs the movement,
+ * which is the accepted trade — and `shipping.drift` records every time it
+ * does, because it is right in the moment and wrong if it stops being rare.
+ */
+const SHIPPING_DRIFT_TOLERANCE = 3.0;
+
 // Shipping cost is chosen by the customer from real carrier quotes (or the
 // flat fallback), but the browser is the one telling the server what it
 // picked — never trust that number as-is. Re-quote server-side and only
@@ -2625,6 +2661,60 @@ export async function validateShipping(
     // charged.
     const match = priced.find(r => `${r.carrier} · ${r.service}` === claimedLabel) || priced[0];
     if (match) return { amount: match.amount, label: `${match.carrier} · ${match.service}` };
+
+    // 🔴 The carrier re-priced between the cart and the till. See
+    // SHIPPING_DRIFT_TOLERANCE — an exact-cent match turned a $1.54 movement on
+    // a real UPS quote into a $25 charge, which is more than either figure.
+    //
+    // Gated on the claimed LABEL, never on price alone: only the carrier and
+    // service the customer actually picked is considered, so the band cannot
+    // pull in a different carrier that happens to sit within $3. A claim with
+    // no label gets no second chance at all — half the guard is missing, and
+    // the flat rate is the honest answer.
+    //
+    // ⚠️ Two providers can quote the SAME carrier and service — Shippo and
+    // ClickShip both sell Canada Post — so this takes the closest rather than
+    // the first. With a bare `find`, a duplicate listed ahead of the real match
+    // could refuse a claim that another rate in the very same list supports.
+    const sameServiceRate = (claimedLabel
+      ? rates.filter(r => `${r.carrier} · ${r.service}` === claimedLabel)
+      : []
+    ).reduce<ShipRate | undefined>(
+      (best, r) =>
+        !best || Math.abs(r.amount - claimedAmount) < Math.abs(best.amount - claimedAmount) ? r : best,
+      undefined);
+    const drifted =
+      sameServiceRate && Math.abs(sameServiceRate.amount - claimedAmount) <= SHIPPING_DRIFT_TOLERANCE
+        ? sameServiceRate
+        : undefined;
+    if (drifted) {
+      // Not an error — the order is correct and the customer pays what they
+      // were quoted. What it records is the store absorbing the difference, so
+      // this stops being invisible if it grows. `alert: false` for the same
+      // reason as `shipping.services`: nothing is broken, and a log whose
+      // loudest row is not a failure is one nobody reads.
+      void reportError('shipping.drift',
+        `the carrier re-priced between the cart and checkout; charged the customer the $${claimedAmount} they were shown`,
+        {
+          detail: {
+            to: `${shipment.to.city} ${shipment.to.province} ${shipment.to.postal}`,
+            service: claimedLabel,
+            shown: claimedAmount,
+            requoted: drifted.amount,
+            // Signed on purpose: negative means the store absorbed it, positive
+            // means the carrier came back cheaper. One of those costs money and
+            // the other does not, and a bare magnitude cannot tell them apart.
+            absorbed: Math.round((claimedAmount - drifted.amount) * 100) / 100,
+            tolerance: SHIPPING_DRIFT_TOLERANCE,
+          },
+          alert: false,
+        });
+      // ⚠️ The CLAIMED amount, not `drifted.amount`. The label still comes from
+      // the matched rate so the admin panel names a service the carrier really
+      // quoted, and the two agree by construction — they matched on it.
+      return { amount: claimedAmount, label: `${drifted.carrier} · ${drifted.service}` };
+    }
+
     // 🔴 The order is about to be charged the flat rate, and until now that
     // happened in SILENCE. Kyle could see "quite a few orders coming through
     // with the default $25" and there was nothing in `error_log` to find,
@@ -2647,6 +2737,23 @@ export async function validateShipping(
           claimed: claimedAmount, claimedLabel: claimedLabel || null,
           quoted: rates.map(r => `${r.carrier} · ${r.service} $${r.amount}`).slice(0, 12),
           weightKg: shipment.parcel.weight,
+          // 🔑 The field that says WHICH fault this row is, and the reason the
+          // drift band above could be tuned from evidence rather than guessed
+          // at a second time. A number here means the customer's own service
+          // was quoted and only its price moved — so `drift` says by how much,
+          // and whether the band is simply too narrow. `null` means the service
+          // was not quoted at all, which is a different problem entirely (the
+          // carrier dropped out, or the two quotes weighed different baskets)
+          // and widening the band would do nothing for it.
+          sameService: sameServiceRate ? sameServiceRate.amount : null,
+          drift: sameServiceRate
+            ? Math.round((claimedAmount - sameServiceRate.amount) * 100) / 100
+            : null,
+          tolerance: SHIPPING_DRIFT_TOLERANCE,
+          // The cart and the order are two quotes for what should be one
+          // basket. If these ever disagree with what the cart weighed, that is
+          // the cause underneath rather than carrier pricing.
+          itemCount,
         },
         alert: false,
       });

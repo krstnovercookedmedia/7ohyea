@@ -665,6 +665,128 @@ describe('validateShipping label', () => {
     expect(out.label).toBeUndefined();
   });
 
+  // ── the carrier re-priced between the cart and the till ───────────────────
+  // 🔴 The THIRD cause of the flat-$25 order, after the 09-17 timeout and the
+  // 09-20 partial rate list. The match was exact to the cent and the two quotes
+  // are separate calls seconds apart, so any carrier movement charged $25 —
+  // MORE than either real figure. Live evidence: shown UPS · Standard $11.53,
+  // re-quoted UPS · Standard $13.07, charged $25.
+  //
+  // Every case below is built from that real pair rather than round numbers, so
+  // a band that would not have fixed the reported fault fails the build.
+  const upsDrift = {
+    rates: [
+      { object_id: 'd1', provider: 'UPS', currency: 'CAD', amount: '13.07', servicelevel: { name: 'Standard' }, estimated_days: 3 },
+      { object_id: 'd2', provider: 'Canada Post', currency: 'CAD', amount: '18.85', servicelevel: { name: 'Xpresspost' }, estimated_days: 2 },
+    ],
+  };
+
+  async function quote(claimed: number, label: string | undefined, body: unknown = upsDrift) {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, body);
+    const { validateShipping } = await import('./shipping');
+    return validateShipping(claimed, label, addr, 1);
+  }
+
+  it('🔴 accepts a re-priced rate and charges what the customer was SHOWN', async () => {
+    // The reported order. $1.54 of movement on a service the customer really
+    // picked must not become a $25 charge.
+    const out = await quote(11.53, 'UPS · Standard');
+    // 🔴 11.53, never 13.07. They were shown a number and agreed to it; billing
+    // the carrier's newer figure is a bait-and-switch. The store absorbs it.
+    expect(out.amount).toBe(11.53);
+    expect(out.label).toBe('UPS · Standard');
+  });
+
+  it('🔴 still refuses a claim that is nowhere near the quoted price', async () => {
+    // The property the whole re-quote exists for, and the one a tolerance could
+    // have thrown away: $1 against a $13.07 service is tampering, not drift.
+    const out = await quote(1, 'UPS · Standard');
+    expect(out.amount).toBe(FLAT_RATE_FALLBACK);
+    expect(out.label).toBeUndefined();
+  });
+
+  it('🔴 refuses a drift claim that names a DIFFERENT carrier', async () => {
+    // $13.50 sits inside the band of UPS's $13.07 and $5.35 outside Canada
+    // Post's $18.85. On price alone it would match, buying Canada Post at UPS's
+    // price; the label is what refuses it, and is what stops the band becoming
+    // a discount on anything else in the list.
+    //
+    // ⚠️ The first version of this test claimed $16.00, which is within $3 of
+    // Canada Post's OWN rate — so it was correctly accepted and the test was
+    // asserting the wrong thing. A cross-carrier case has to be far from the
+    // named carrier and near a different one, or it proves nothing.
+    const out = await quote(13.5, 'Canada Post · Xpresspost');
+    expect(out.amount).toBe(FLAT_RATE_FALLBACK);
+  });
+
+  it('🔴 gives no second chance to a claim carrying no label at all', async () => {
+    // Half the guard is missing, so there is nothing to match the band against.
+    // 13.50 is inside $3 of the UPS rate and must still fall back.
+    const out = await quote(13.5, undefined);
+    expect(out.amount).toBe(FLAT_RATE_FALLBACK);
+  });
+
+  it('holds the band at $3 — inside is accepted, outside falls back', async () => {
+    // Boundary either side of the real $13.07, so widening or narrowing the
+    // tolerance fails here rather than in production.
+    expect((await quote(10.08, 'UPS · Standard')).amount).toBe(10.08);
+    expect((await quote(10.06, 'UPS · Standard')).amount).toBe(FLAT_RATE_FALLBACK);
+  });
+
+  it('takes the CLOSEST rate when two providers quote the same service', async () => {
+    // Shippo and ClickShip both sell Canada Post, so one label can appear
+    // twice. The customer was shown $22.00; one provider has since re-priced
+    // down to $18.90 while the other still quotes $22.50.
+    //
+    // 🔑 **`getRates` returns rates sorted ASCENDING** (one `sort` at the end of
+    // it), so duplicates of a label always arrive cheapest-first — and that is
+    // what makes "first" and "closest" differ only when the claim sits nearer
+    // the DEARER copy, as here. Taking the first gives $18.90, which is $3.10
+    // from the claim and outside the band, so a perfectly good order would drop
+    // to the flat rate with a rate that supports it sitting in the same list.
+    //
+    // ⚠️ Two earlier fixtures here could not tell the two rules apart and
+    // survived mutation: $20.00/$18.90 against a $18.85 claim (both inside the
+    // band) and then $22.50/$18.90 against the same claim (the sort reorders
+    // them, so "first" *is* the closest). A duplicate-handling case has to put
+    // the claim nearest the rate that is NOT cheapest.
+    const out = await quote(22.0, 'Canada Post · Xpresspost', {
+      rates: [
+        { object_id: 'x1', provider: 'Canada Post', currency: 'CAD', amount: '22.50', servicelevel: { name: 'Xpresspost' }, estimated_days: 2 },
+        { object_id: 'x2', provider: 'Canada Post', currency: 'CAD', amount: '18.90', servicelevel: { name: 'Xpresspost' }, estimated_days: 2 },
+      ],
+    });
+    expect(out.amount).toBe(22.0);
+  });
+
+  it('records the drift rather than absorbing it silently', async () => {
+    // The store is giving away the difference. Right in the moment, wrong if it
+    // stops being rare — which is only knowable if every one leaves a row.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const at = lib.indexOf("reportError('shipping.drift'");
+    expect(at).toBeGreaterThan(-1);
+    const call = lib.slice(at, at + 900);
+    // What it cost, and which way round: the carrier coming back cheaper costs
+    // nothing, and a bare magnitude cannot tell the two apart.
+    expect(call).toMatch(/absorbed:/);
+    expect(call).toMatch(/shown:/);
+    expect(call).toMatch(/requoted:/);
+  });
+
+  it('🔑 the fallback row says whether the service was quoted at all', async () => {
+    // The field that names WHICH fault a $25 row is, and what lets the band be
+    // tuned from evidence instead of guessed at a second time. A number means
+    // only the price moved and the band may simply be too narrow; null means
+    // the service was not quoted — a different problem the band cannot fix.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const at = lib.indexOf("reportError('shipping.fallback'");
+    const call = lib.slice(at, at + 1400);
+    expect(call).toMatch(/sameService:/);
+    expect(call).toMatch(/drift:/);
+  });
+
   it('does not call the carrier at all for a malformed postal code', async () => {
     // The half-typed-postal path. Calling out would get both carriers to reject
     // it and record a norates row that reads as a misconfiguration.

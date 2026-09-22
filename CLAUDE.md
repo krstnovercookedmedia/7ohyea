@@ -1003,6 +1003,57 @@ what the programme owed. Both halves now live in one tab.
   from `Math.max(...PROVIDER_QUOTE_TIMEOUT_MS) + 3000`, never a literal. A
   literal goes stale the moment a provider's cap moves, exactly as 7000 did.
   ⚠️ `maxDuration` is build output, not an env var — it needs a deploy.
+
+  #### 🔴 An EXACT-CENT match turned a $1.54 carrier re-price into a $25 charge (2026-09-22)
+  **The THIRD cause of the flat-$25 order**, and what was left after the
+  timeout fix above and the partial-rate-list fix below it. The cart and the
+  order are two *separate* calls to the carriers seconds apart, and
+  `validateShipping` accepted the customer's claim only on
+  `Math.abs(r.amount - claimedAmount) < 0.01`. Carriers re-price continuously,
+  so **any movement at all** matched nothing and recorded `FLAT_RATE_FALLBACK`.
+  From the live `error_log` (`shipping.fallback`, 8 occurrences): shown
+  **UPS · Standard $11.53**, re-quoted **UPS · Standard $13.07** — same
+  carrier, same service, **$1.54** apart — charged **$25**, *more than either
+  real figure*.
+  🔑 **`SHIPPING_DRIFT_TOLERANCE` is $3.00 ABSOLUTE, and the observed case is
+  what rules out a percentage.** 10% of $11.53 is $1.15 and would **not** have
+  caught the reported $1.54; rates here run $11–25, so a percentage band is
+  narrowest exactly where the drift is proportionally largest. $3 is about
+  twice the one drift anyone has measured, and it is a bounded maximum the
+  store can give away per order.
+  🔴 **The CARRIER AND SERVICE must match exactly — the band is only half the
+  rule**, and a claim carrying no label is refused outright. Price alone within
+  $3 would let a claim buy a *cheaper carrier the customer never picked*, which
+  turns the tolerance into a discount on anything quoted. The anti-tamper
+  property is unchanged where it matters: $1 against a $13.07 service is
+  nowhere near the band and still falls back.
+  ⚠️ **The CUSTOMER'S price is charged, never the re-quote.** They were shown a
+  number and agreed to it; billing the carrier's newer figure is a
+  bait-and-switch for a dollar. So the store absorbs the movement — the
+  accepted trade, and **`shipping.drift`** records every instance (`shown`,
+  `requoted`, and a **signed** `absorbed`, because a carrier coming back
+  cheaper costs nothing and a bare magnitude cannot tell the two apart).
+  `alert: false`, same reasoning as `shipping.services`: nothing is broken.
+  🔑 **`shipping.fallback` now carries `sameService` / `drift`, and that is the
+  field that says WHICH fault a $25 row is.** A number means the customer's own
+  service *was* quoted and only its price moved, so the band may simply be too
+  narrow; `null` means the service was not quoted at all — a different problem
+  (the carrier dropped out, or the two quotes weighed different baskets) that
+  widening the band cannot fix. It is what lets this be tuned from evidence
+  rather than guessed at a second time.
+  ⚠️ **`getRates` returns rates sorted ASCENDING**, so two providers quoting
+  one service (Shippo and ClickShip both sell Canada Post) always arrive
+  cheapest-first. The match therefore takes the **closest**, not the first:
+  cheapest-first refuses a claim nearer the dearer copy while a rate supporting
+  it sits in the same list.
+  Pinned by `shipping.test.ts` (8 tests, **eight mutations verified**).
+  ⚠️ **Two fixtures here survived mutation before they were corrected**, both
+  the same mistake — a case that cannot distinguish the two rules. The
+  cross-carrier test first claimed $16.00, which is within $3 of Canada Post's
+  *own* $18.85 and so was rightly accepted; and the duplicate-service test
+  claimed a price nearest the **cheapest** copy, which the ascending sort makes
+  identical to taking the first. **Build a case from the real quote and check
+  the mutant actually fails.**
 - 🔴 **Falling back to the flat rate is REPORTED (`shipping.fallback`).** It used
   to happen in silence, which is why "quite a few orders" could not be turned
   into a list. The row carries the destination, the customer's claim and every
