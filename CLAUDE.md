@@ -2757,7 +2757,21 @@ all**. It is **421px** now, at every phone width from 320 to 560 (measured
     read a bare `7OHYEA` until this change. One string serves the browser tab
     and the search snippet with no way to differ them, so a brand-only title
     spends the most valuable line on the site on a word nobody is searching
-    yet. `default` is **not** templated, so it carries `| 7OHYEA` itself.
+    yet. `default` is **not** templated, so whatever it carries is the whole
+    string.
+  - 🔴 **The home title is now `Buy 7oh Canada | Buy MGM 15 Canada` — set
+    VERBATIM by the owner 2026-09-22, two head terms and no brand.**
+    "Buy MGM 15 Canada" is the second term and is a true claim: `cherry-30` is
+    a live MGM-15 product with its own `/shop` category. 34 characters, well
+    inside where Google truncates. **Don't "restore" `| 7OHYEA` to match the
+    other pages** — that is the state it was deliberately changed away from,
+    and the template still appends the brand everywhere else (verified off the
+    build: `/shop` and `/about` are unchanged).
+    ⚠️ The casing is the owner's as well (`7oh`, `MGM 15`, where the site
+    writes `7OH` and `MGM-15` everywhere else). Google matches case- and
+    hyphen-insensitively, so that is how the result **looks**, not what it
+    ranks for — a tidy-up would change appearance only, and it is not ours to
+    make.
   - **Product titles were deliberately left as the bare product name.** They
     already rank on their own names, they are the distinguishing string, and
     the longest is 59 characters — appending the head term would push it past
