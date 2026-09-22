@@ -6,6 +6,7 @@ import { ordersToCsv, toCsv, csvMoney, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
 import { formatPhone } from '@/lib/phone';
 import { isPoBox, PO_BOX_CARRIERS } from '@/lib/poBox';
+import { ADMIN_ROLES, CUSTOM_ROLE, permsForRole, roleFor, roleHelp, roleLabel } from '@/lib/adminRoles';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { storeTimeOfDay } from '@/lib/storeTime';
@@ -6609,6 +6610,9 @@ function UsersSection() {
   const [form, setForm] = useState<{ email: string; name: string; password: string; perms: string[] }>({ email: '', name: '', password: '', perms: [] });
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Derived, never held in state. The role IS the tick list — keeping a second
+  // copy is how the label and the boxes under it drift apart.
+  const formRole = roleFor(form.perms);
 
   const load = async () => {
     setLoading(true);
@@ -6626,10 +6630,19 @@ function UsersSection() {
     if (d.error) { setNotice(d.error); return; }
     setForm({ email: '', name: '', password: '', perms: [] }); setShowForm(false); setNotice(''); load();
   };
-  const updatePerms = async (u: AdminUser, x: string) => {
-    const next = u.perms.includes(x) ? u.perms.filter(y => y !== x) : [...u.perms, x];
+  const savePerms = async (u: AdminUser, next: string[]) => {
     setUsers(list => list.map(z => z.id === u.id ? { ...z, perms: next } : z));
     await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, perms: next }) });
+  };
+  const updatePerms = (u: AdminUser, x: string) =>
+    savePerms(u, u.perms.includes(x) ? u.perms.filter(y => y !== x) : [...u.perms, x]);
+  // Picking a role REPLACES the tick list rather than adding to it — a role is
+  // an answer to "what does this person do", so leaving an old section ticked
+  // would mean the label no longer describes the account. It is one PATCH, so
+  // the label the owner picked and what is stored cannot end up half-applied.
+  const applyRole = (u: AdminUser, role: string) => {
+    if (role === CUSTOM_ROLE) return;
+    savePerms(u, permsForRole(role));
   };
   const toggleActive = async (u: AdminUser) => {
     setUsers(list => list.map(z => z.id === u.id ? { ...z, active: !z.active } : z));
@@ -6656,7 +6669,7 @@ function UsersSection() {
         </div>
       </div>
       <div className="card" style={{ padding: '12px 16px', marginBottom: 16, fontSize: 13, color: 'var(--ink-2)' }}>
-        Add team members and tick exactly which sections they can access. You (owner) always have full access; staff sign in with their email + password.
+        Add team members and pick a role — it ticks the sections that go with the job. Change any tick afterwards and the role reads as <strong>Custom</strong>, which is fine: the ticks are what actually decide access. You (owner) always have full access; staff sign in with their email + password.
       </div>
       {showForm && (
         <div className="card" style={{ padding: 24, marginBottom: 16 }}>
@@ -6665,6 +6678,22 @@ function UsersSection() {
             <Field label="Email" value={form.email} onChange={v => setForm(f => ({ ...f, email: v }))} placeholder="andrew@example.com" />
             <Field label="Name" value={form.name} onChange={v => setForm(f => ({ ...f, name: v }))} placeholder="Andrew" />
             <Field label="Temp password (6+ chars)" value={form.password} onChange={v => setForm(f => ({ ...f, password: v }))} placeholder="At least 6 characters" />
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <label style={{ display: 'block', fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 6 }}>Role</label>
+            <select
+              value={formRole}
+              onChange={e => { const r = e.target.value; if (r !== CUSTOM_ROLE) setForm(f => ({ ...f, perms: permsForRole(r) })); }}
+              style={{ padding: '9px 11px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--paper)', fontSize: 13.5, minWidth: 220 }}
+            >
+              {ADMIN_ROLES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+              {/* Only offered while it is the truth — "Custom" is what the ticks
+                  add up to, never something to choose. */}
+              {formRole === CUSTOM_ROLE && <option value={CUSTOM_ROLE}>Custom</option>}
+            </select>
+            <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 6 }}>
+              {roleHelp(formRole) || 'Sections ticked by hand.'}
+            </div>
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 8 }}>Allowed sections</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
@@ -6686,10 +6715,25 @@ function UsersSection() {
         <div key={u.id} className="card" style={{ padding: '16px 20px', marginBottom: 12, opacity: u.active ? 1 : 0.6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14.5 }}>{u.name || u.email}{!u.active && <span style={{ fontSize: 11, color: 'var(--warn)', fontWeight: 600 }}> · disabled</span>}</div>
+              <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                {u.name || u.email}
+                {/* The role reads off the ticks below, so the two can never
+                    disagree — there is nothing stored that could. */}
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', border: '1px solid var(--line)', borderRadius: 999, padding: '2px 8px', marginLeft: 8, verticalAlign: 'middle' }}>{roleLabel(roleFor(u.perms))}</span>
+                {!u.active && <span style={{ fontSize: 11, color: 'var(--warn)', fontWeight: 600 }}> · disabled</span>}
+              </div>
               <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{u.email}</div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select
+                value={roleFor(u.perms)}
+                onChange={e => applyRole(u, e.target.value)}
+                aria-label={`Role for ${u.email}`}
+                style={{ padding: '5px 9px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--paper)', fontSize: 12 }}
+              >
+                {ADMIN_ROLES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+                {roleFor(u.perms) === CUSTOM_ROLE && <option value={CUSTOM_ROLE}>Custom</option>}
+              </select>
               <button className="btn btn-ghost btn-sm" style={{ fontSize: 12 }} onClick={() => resetPw(u)}>Reset password</button>
               <button className="btn btn-ghost btn-sm" style={{ fontSize: 12 }} onClick={() => toggleActive(u)}>{u.active ? 'Disable' : 'Enable'}</button>
               <button className="btn btn-ghost btn-sm" style={{ fontSize: 12, color: 'var(--warn)' }} onClick={() => del(u)}>Delete</button>

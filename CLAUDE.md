@@ -5909,6 +5909,64 @@ hash matches no tab and hits the ordinary unknown-hash fallback.
   a whole group with them. Verified in a browser: the owner sees 14 items across
   Today/Shop/Marketing/Settings; the developer page has three views.
 
+## Admin → Users: roles (`src/lib/adminRoles.ts`)
+Owner's request, 2026-09-22: *"In admin Users add a role field"*. The screen had
+thirteen tick boxes and nothing above them, so adding a staff member meant
+reading every label and deciding one at a time, and there was no way to see at a
+glance what somebody had been given. A **Role** picker sits on the new-user form
+and on every row: Manager · Fulfilment · Customer support · Marketing.
+- 🔴 **DERIVED FROM `perms`, NOT STORED — there is no column and no migration.**
+  `perms` stays the one source of truth: it is what `sectionAllowed()` reads and
+  what is baked into the session token at login. `roleFor(perms)` reads the
+  label back off it. A stored role could disagree with the array beside it, and
+  then the screen would say "Fulfilment" while the panel enforced something
+  else, with **nothing on screen able to say which was right** — and in this
+  project a migration is applied by hand, so the column would also be absent in
+  prod until somebody remembered. Same reasoning as `categoriesAreUseful()`:
+  derive the label, don't add a second fact to keep in step. Pinned by a test
+  that neither the route nor the table mentions `role`.
+- 🔴 **A role is a shortcut for ticking boxes and NEVER a permission of its
+  own.** Every preset is filtered through `GRANTABLE_SECTIONS`, so it cannot
+  hand out `users` (an account that can edit permissions can grant itself
+  everything, which makes every other restriction decorative) or any
+  `DEV_SECTIONS` entry (not grantable to anybody). Without that filter this
+  file becomes a second, quieter place where the grantable set is decided.
+  ⚠️ **Manager is deliberately not the owner** — it is every *grantable*
+  section, so `users` is excluded by construction rather than by the list being
+  written carefully.
+- 🔑 **The filter needed a test that supplies its own bad preset.** Every
+  shipped role is already clean, so deleting the filter changed nothing any
+  assertion could see — the mutation survived the first pass. The guard now
+  pushes a synthetic role naming `users` and a dev section, and separately
+  asserts the *declared* `sections` are clean, because the filter makes a bad
+  declaration harmless at runtime and therefore invisible. **Today's data
+  cannot exercise a guard that exists for tomorrow's edit.**
+- 🔴 **Picking a role REPLACES the tick list, in one PATCH.** Merging would
+  leave sections ticked that the label no longer describes, so the badge on the
+  row would be a lie about the row directly under it.
+- ⚠️ **"Custom" is an honest readout, not an error.** Every staff account
+  predating this screen has hand-ticked permissions and most match no preset;
+  snapping them to the nearest role would change what somebody can see,
+  silently, on a screen nobody opened. It is offered in the `<select>` only
+  while it is already the truth — selecting it could only mean "leave the ticks
+  alone", i.e. a menu entry that does nothing. `roleFor` is **set equality**,
+  not a subset test: a subset test reports a manager as "Fulfilment", which
+  understates access, and the label is what the owner audits by.
+- ⚠️ **`USER_SECTIONS` in `admin/page.tsx` is a hand-maintained duplicate of
+  `GRANTABLE_SECTIONS`** and is now pinned to match it. A section in one and not
+  the other is silent: in `ALL_SECTIONS` only, it is grantable by a crafted
+  request and invisible on the screen; in `USER_SECTIONS` only, ticking it saves
+  nothing and the box springs back on reload, which reads as a broken button.
+- **Import-free** apart from `adminSections` (itself import-free) — the admin
+  panel is a client component. Same rule as `loyaltyAdmin.ts` / `upload.ts`.
+- Pinned by `adminRoles.test.ts` (21 tests, **nine mutations verified**).
+  Browser check: `scratchpad/verify-roles.js`. ⚠️ Two traps in it, both of which
+  present as "the section is broken": the panel reads its session from
+  **`sessionStorage`** (`adminClient.ts`), not localStorage, so seeding the
+  wrong store leaves you on the login screen; and Playwright tries the
+  **last-registered** route first, so an `**/api/admin/**` catch-all added after
+  the `/users` stub swallows it and the list renders empty.
+
 ## Admin: bulk mark paid / not paid on Orders
 Select rows, then **Mark paid** / **Mark not paid** from a bar above the table.
 Same scoping rule as Subscribers and Customers, and for the same reason:
