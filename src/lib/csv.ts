@@ -1,3 +1,5 @@
+import { storeDayKey } from './storeTime';
+
 // CSV generation for admin exports.
 //
 // Pulled out of the admin component so the escaping rules are testable. Two of
@@ -104,9 +106,24 @@ function itemsLabel(items: ExportOrder['items']): string {
     .join('; ');
 }
 
-/** Date only — a full timestamp is noise in a spreadsheet column. */
+/**
+ * Date only — a full timestamp is noise in a spreadsheet column.
+ *
+ * 🔴 **The STORE's day, not the UTC one.** This was `iso.slice(0, 10)`, which
+ * reads the date straight off the timestamp — i.e. in UTC — so every order
+ * placed after 5pm Pacific exported on the FOLLOWING day. It disagreed with
+ * the Overview's "Orders today", with the Reports chart and with the date in
+ * the Orders table, all three of which count a Vancouver day, and a
+ * spreadsheet is exactly where that gets reconciled against a bank statement.
+ *
+ * 🔑 Found while adding the time of day to the Orders table (2026-09-22): the
+ * export would have contradicted a timestamp now visible one screen away,
+ * which is what made a long-standing silent bug worth fixing in the same pass.
+ */
 function dateOnly(iso: string): string {
-  return typeof iso === 'string' ? iso.slice(0, 10) : '';
+  if (typeof iso !== 'string' || !iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : storeDayKey(d);
 }
 
 export function orderCsvRow(o: ExportOrder): unknown[] {

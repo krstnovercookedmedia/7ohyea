@@ -1939,6 +1939,27 @@ obvious places to look were all clean. All three are in the debounced effect in
   designed floor for an address no carrier will price; the effect only decides
   whether to *ask*.
 
+### The express-purchase banner renders ONLY against a non-empty cart
+Reported 2026-09-22: *"why is there 'Buying this item on its own. Checking out
+this item only.' in checkout???"*
+🔑 **The panel has one job and the branch she photographed was not doing it.**
+After Buy it now the customer sees a single item at checkout while the header
+badge still counts their basket, which reads as the cart having lost something —
+so the banner says the cart is safe and offers to check out everything instead.
+With an **empty** cart there is no discrepancy: the badge says one, checkout
+shows one. The message answered a question nobody could have had, and "checking
+out this item only" beside a single visible item carries nothing.
+- `cartItems.length > 0` is now the **gate** rather than a branch inside it, so
+  no wording is left that can render without the contrast that justifies it.
+  Pinned on the gate, not on the absence of the old sentence — a reword would
+  satisfy a string check while the panel went on rendering.
+- 🔑 **The absence check must run on the COMMENT-STRIPPED source.** The comment
+  beside the gate quotes the removed sentence, so the raw-source version failed
+  against correct code and reported the explanation as the bug. That is the
+  `noComments()` rule for the **sixth** time in this file; `buyNow.test.ts`
+  already had a stripped copy (`code`) and the first draft simply used the wrong
+  variable.
+
 ## CSS: no framework, and the reset is layered (IMPORTANT)
 - **Tailwind was removed.** It was in `package.json` but the site never used a
   single utility class — every style is a hand-written class in
@@ -5684,6 +5705,29 @@ order was charted on the following day.
   correct code** — the Monday anchor is built from the store-local key at UTC
   noon and reads it back deliberately. Narrowed to `d.getUTC`, the incoming
   instant, which is the actual bug. Four mutations verified.
+- 🔴 **`storeTimeOfDay()` renders the ORDER TIME in `/admin` → Orders**
+  (Kristine, 2026-09-22: *"can we add in admin a time stamp when the order is
+  made"*). It sits on a second line inside the existing **Date** column, not a
+  thirteenth column: that grid is already 1314px and horizontally scrolled, so
+  a new column pushes Actions further off screen while a second line costs
+  height the row has spare.
+  🔑 **It is the STORE's clock, which is the whole reason it is a helper here
+  rather than a `toLocaleTimeString()` at the call site.** A bare browser format
+  renders an 11pm Pacific order as the next day for a reader further east — so
+  the row and the Overview's "Orders today" above it would disagree about which
+  day an order belongs to, i.e. the bug `storeDayKey` exists to prevent,
+  reintroduced one column over.
+  ⚠️ It prints `PDT`/`PST` via `timeZoneName: 'short'`, and that is not
+  decoration: a bare "6:00 p.m." is unambiguous only to someone who already
+  knows which clock it is on, and the point is that it is not theirs. A literal
+  `PT` would be wrong for part of the year, on the days nobody is checking.
+- 🔴 **The CSV export was on the UTC day and is now on the store's.** `dateOnly`
+  was `iso.slice(0, 10)`, reading the date straight off the timestamp — so every
+  order placed after 5pm Pacific exported on the **following** day, disagreeing
+  with the Orders table, the Overview count and the Reports chart, in the one
+  place those get reconciled against a bank statement. Long-standing and silent;
+  found only because the new on-screen timestamp would have contradicted it one
+  screen away. Six mutations verified across both.
 
 ## Admin panel: live data, selection, scheduling
 - **The open tab is in the URL hash** (`/admin#orders`), read lazily into

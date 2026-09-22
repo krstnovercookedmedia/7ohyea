@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { STORE_TZ, storeDayKey, startOfStoreDay, storeDaysAgo } from './storeTime';
+import { STORE_TZ, storeDayKey, startOfStoreDay, storeDaysAgo, storeTimeOfDay } from './storeTime';
 
 const SRC = join(process.cwd(), 'src');
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -103,5 +103,50 @@ describe('dates render in Canadian format', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+// ── the order timestamp in /admin ───────────────────────────────────────────
+// Kristine, 2026-09-22: "can we add in admin a time stamp when the order is
+// made". The Orders table showed `Sep 22` and nothing finer.
+
+describe('storeTimeOfDay', () => {
+  it('🔴 renders the STORE\u2019s clock, not the reader\u2019s', () => {
+    // 01:00 UTC on the 18th is 18:00 Pacific on the 17th. A bare browser
+    // format would print this as the 18th for a reader further east, so the
+    // row and the Overview\u2019s "Orders today" above it would disagree about
+    // which day an order belongs to — the exact bug storeDayKey exists to
+    // prevent, reintroduced one column over.
+    const out = storeTimeOfDay('2026-09-18T01:00:00Z');
+    expect(out).toMatch(/6:00/);
+    expect(out).toMatch(/p\.?m\.?/i);
+  });
+
+  it('⚠️ names the zone, because it is not the reader\u2019s own', () => {
+    // "6:00 p.m." is only unambiguous to somebody who already knows which
+    // clock it is on, and the whole point is that it is not theirs.
+    expect(storeTimeOfDay('2026-09-18T01:00:00Z')).toMatch(/PDT|PST/);
+  });
+
+  it('tracks daylight saving rather than freezing a label', () => {
+    // A hardcoded offset or a literal "PT" is wrong for part of the year, and
+    // the days it is wrong are exactly the days nobody is checking.
+    expect(storeTimeOfDay('2026-07-15T19:00:00Z')).toMatch(/PDT/);
+    expect(storeTimeOfDay('2026-01-15T20:00:00Z')).toMatch(/PST/);
+  });
+
+  it('the admin renders it through this, not a bare browser format', () => {
+    const admin = readFileSync(join(SRC, 'app/admin/page.tsx'), 'utf8');
+    expect(admin).toMatch(/storeTimeOfDay\(o\.created_at\)/);
+  });
+
+  it('🔴 the CSV export agrees with the screen', () => {
+    // It was `iso.slice(0, 10)` — the UTC date — so every order placed after
+    // 5pm Pacific exported on the FOLLOWING day, disagreeing with the Orders
+    // table, the Overview count and the Reports chart. A spreadsheet is where
+    // that gets reconciled against a bank statement.
+    const csv = strip(readFileSync(join(SRC, 'lib/csv.ts'), 'utf8'));
+    expect(csv).not.toMatch(/iso\.slice\(0, ?10\)/);
+    expect(csv).toMatch(/storeDayKey\(/);
   });
 });

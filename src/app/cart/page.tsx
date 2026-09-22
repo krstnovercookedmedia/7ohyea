@@ -1133,29 +1133,33 @@ export default function CartPage() {
             ) : (
               /* Checkout form */
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* Express purchase: say so, and say the cart is safe.
-                    Without this the customer sees one item at checkout while
-                    the header badge shows several, which reads as the cart
-                    having lost something rather than as a deliberate
-                    single-item buy. */}
-                {expressMode && (
+                {/* Express purchase: say the cart is safe — but ONLY when there
+                    is a cart to be worried about.
+                    🔴 **The empty-cart branch was noise and is gone** (reported
+                    2026-09-22: *"why is there 'Buying this item on its own.
+                    Checking out this item only.' in checkout???"*). This panel
+                    exists for one reason: after Buy it now the customer sees a
+                    single item at checkout while the header badge still counts
+                    their basket, which reads as the cart having lost something.
+                    With an empty cart there is no discrepancy — the badge says
+                    one, checkout shows one — so the message answered a question
+                    nobody could have, and "checking out this item only" beside
+                    a single visible item is a sentence that carries nothing.
+                    ⚠️ The `cartItems.length > 0` half is now the GATE rather
+                    than a branch inside it, so there is no wording left that can
+                    render without the contrast that justifies it. */}
+                {expressMode && cartItems.length > 0 && (
                   <div className="card" style={{ padding: '14px 18px', display: 'flex', gap: 10, alignItems: 'flex-start', borderLeft: '3px solid var(--forest)' }}>
                     <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
                       <strong>Buying this item on its own.</strong>{' '}
-                      {cartItems.length > 0 ? (
-                        <>
-                          Your cart is saved and untouched —{' '}
-                          <button
-                            type="button"
-                            onClick={() => { clearBuyNow(); setStep('cart'); }}
-                            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--forest)', textDecoration: 'underline', cursor: 'pointer' }}
-                          >
-                            check out everything instead
-                          </button>.
-                        </>
-                      ) : (
-                        <>Checking out this item only.</>
-                      )}
+                      Your cart is saved and untouched —{' '}
+                      <button
+                        type="button"
+                        onClick={() => { clearBuyNow(); setStep('cart'); }}
+                        style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--forest)', textDecoration: 'underline', cursor: 'pointer' }}
+                      >
+                        check out everything instead
+                      </button>.
                     </div>
                   </div>
                 )}

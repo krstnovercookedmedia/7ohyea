@@ -116,4 +116,27 @@ describe('the checkout honours the express line', () => {
     expect(code).toContain('expressMode &&');
     expect(src).toContain('Your cart is saved and untouched');
   });
+
+  it('🔴 says NOTHING when there is no cart to be worried about', () => {
+    // Reported 2026-09-22: "why is there 'Buying this item on its own.
+    // Checking out this item only.' in checkout???"
+    //
+    // The panel exists for one reason — after Buy it now the customer sees a
+    // single item at checkout while the header badge still counts their
+    // basket, which reads as the cart having lost something. With an EMPTY
+    // cart there is no discrepancy: the badge says one and checkout shows one,
+    // so the message answered a question nobody could have had.
+    //
+    // ⚠️ Asserted as the GATE, not as the absence of the old sentence. A
+    // wording change would satisfy a string check while leaving the panel
+    // rendering for exactly the customers it says nothing to.
+    expect(code).toContain('expressMode && cartItems.length > 0 &&');
+    // And no branch left inside it that can render without that contrast.
+    //
+    // 🔑 `code`, not `src` — the comment beside the gate QUOTES the removed
+    // sentence, so the raw-source version of this assertion failed against
+    // correct code and reported the explanation as the bug. That is the
+    // `noComments()` rule this repo has now paid for six times.
+    expect(code).not.toContain('Checking out this item only');
+  });
 });

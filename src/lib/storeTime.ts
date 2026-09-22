@@ -81,3 +81,35 @@ function offsetMs(at: Date): number {
 export function storeDaysAgo(n: number, now: Date = new Date()): Date {
   return new Date(startOfStoreDay(now).getTime() - n * 86_400_000);
 }
+
+/**
+ * The store-local time of day, for the admin's order list.
+ *
+ * Kristine, 2026-09-22: *"can we add in admin a time stamp when the order is
+ * made"*. The Orders table showed `Sep 22` and nothing finer, so two orders
+ * twenty minutes apart were indistinguishable and "did this come in before or
+ * after I marked the last one paid?" had no answer on the screen.
+ *
+ * 🔴 **STORE-local, never the viewer's clock, and that is the whole reason this
+ * lives here rather than being a `toLocaleTimeString()` at the call site.** The
+ * Overview's "Orders today" counts a **Vancouver** day (see the top of this
+ * file). A bare browser format would render an order placed at 11pm Pacific as
+ * the next day for anyone reading it further east — so the row and the counter
+ * above it would disagree about which day an order belongs to, which is the
+ * exact bug `storeDayKey` exists to prevent, reintroduced one column over.
+ *
+ * ⚠️ **It carries the zone, and that is not decoration.** A bare "11:47 p.m."
+ * is only unambiguous to someone who already knows which clock it is on, and
+ * the whole point is that it is *not* theirs. `timeZoneName: 'short'` renders
+ * `PDT` / `PST`, which also moves correctly across the two days a year the
+ * clocks change rather than freezing a label that is wrong for eight months.
+ *
+ * ⚠️ `en-CA` explicitly, per the sweep in `storeTime.test.ts` — without a
+ * locale the browser picks between `11:47 p.m.` and `23:47` by its own
+ * settings, so two people reading one dashboard see different formats.
+ */
+export function storeTimeOfDay(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-CA', {
+    timeZone: STORE_TZ, hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  });
+}

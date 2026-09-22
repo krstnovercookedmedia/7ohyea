@@ -8,6 +8,7 @@ import { formatPhone } from '@/lib/phone';
 import { isPoBox, PO_BOX_CARRIERS } from '@/lib/poBox';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
+import { storeTimeOfDay } from '@/lib/storeTime';
 import { ORDER_EMAIL_KINDS, EMAIL_KIND_LABELS, emailKindLabel, type OrderEmailKind, type EmailLogRow } from '@/lib/emailLog';
 import { validateUpload } from '@/lib/upload';
 import { parseEmailList, chunk, IMPORT_CHUNK } from '@/lib/subscriberImport';
@@ -3234,7 +3235,20 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     <span aria-hidden="true" style={{ color: 'var(--ink-4)', fontSize: 9 }}>{open ? '▼' : '▶'}</span>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.order_number}</span>
                   </button>
-                  <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{date}</span>
+                  {/* 🔴 The time sits UNDER the date, in the column that
+                      already answers "when" — not as a thirteenth column. That
+                      grid is already 1314px wide and horizontally scrolled, so
+                      a new column pushes Actions further off screen; a second
+                      line costs height the row has spare.
+                      ⚠️ `storeTimeOfDay` and not a bare `toLocaleTimeString`:
+                      it is the STORE's clock, so it cannot disagree with the
+                      Overview's "Orders today" for a reader in another zone —
+                      and it prints PDT/PST, because a time whose zone is not
+                      the viewer's own is ambiguous without one. */}
+                  <span style={{ color: 'var(--ink-3)', fontSize: 12, display: 'block', lineHeight: 1.35 }}>
+                    {date}
+                    <span style={{ display: 'block', color: 'var(--ink-4)', fontSize: 11 }}>{storeTimeOfDay(o.created_at)}</span>
+                  </span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.email}</div>
