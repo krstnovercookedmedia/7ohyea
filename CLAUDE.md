@@ -79,7 +79,25 @@ sale-transfer/ownership steps see `HANDOFF.md`; first-time service setup is in
   Clearing those warnings is optional cleanup, not a blocker.
   CI also runs **`npm audit --omit=dev --audit-level=high`**. Production deps
   only: a dev-only advisory is not something a customer can reach, and failing
-  the pipeline on one trains people to ignore it. Currently 0 vulnerabilities.
+  the pipeline on one trains people to ignore it. 0 vulnerabilities as of
+  2026-09-22.
+  🔴 **This step runs BEFORE `tsc`, `eslint`, the tests and the build, so when
+  it trips NOTHING ELSE RUNS** — the whole job fails in ~25 seconds and the
+  email says "All jobs have failed", which reads as the commit having broken
+  everything. **Read the log before believing that.** It happened three
+  commits running on 2026-09-20/22 and none of them was the cause.
+  🔑 **This is the one gate that can go red with nobody touching the repo**,
+  because the advisories are published upstream. That time it was `next`
+  (**critical**, two RCEs — one of them the Image Optimization API on AVIF,
+  which this store reaches through `next/image` + `remotePatterns`) and
+  `sharp` (**high**, libheif). Both fixes were patch bumps *already inside the
+  `^` ranges in `package.json`*, so the fix was `npm update next sharp` and a
+  **lockfile-only** diff — no version ranges moved, and `git diff --stat`
+  showing only `package-lock.json` is what confirms it.
+  ⚠️ **Do not reach for `npm audit fix` blind, and do not raise
+  `--audit-level`.** Name the packages, then re-run `tsc` / `eslint` / `npm
+  test` / `npm run build`: a Next patch bump is still a framework upgrade, and
+  the audit step passing is not evidence the site does.
 - Running the e2e suite in the sandbox: `npm run build` first (Playwright starts
   `next start`, not `next dev` — dev mode hides bundling/SSR problems and the
   admin panel doesn't even hydrate under it here), then
