@@ -1525,17 +1525,34 @@ function clickshipMessages(body: unknown): string[] {
 }
 
 /**
- * Poll rounds spent waiting for Freightcom to finish rating, at 1.5s each.
+ * How long to wait before each poll of a Freightcom rate request, in order.
  *
- * 🔴 **This number is bounded from above by `PROVIDER_QUOTE_TIMEOUT_MS.clickship`
- * and must stay there.** 8 × 1.5s is 12s against a 14s cap. Raise it past that
- * and `capProvider` kills the request mid-poll, which turns "we waited and took
- * a partial" into "ClickShip contributed nothing" — the failure that table
- * exists to prevent, and the one this file already shipped once. If more time
- * is genuinely needed, the cap moves first and the route backstop (derived) and
+ * 🔴 **Short first, long later — the WAIT IS NOT THE SAME AS THE BUDGET.**
+ * Freightcom finishes rating whenever the slowest carrier answers, which is
+ * often ~1.5–3s and occasionally much longer. A flat 1.5s × 8 meant a request
+ * that completed at 1.6s was not noticed until 3.0s, and one that completed at
+ * 3.1s not until 4.5s — so the customer waited, on average, three quarters of a
+ * second longer than necessary on every single quote, for nothing. That is the
+ * cart "acting slow" (Andrew relaying Kyle, 2026-09-22), and it was introduced
+ * by the partial-rate fix on 2026-09-20: before it the loop returned on the
+ * first poll carrying any rates, which was fast and WRONG.
+ *
+ * 🔑 The fix is the shape of the schedule, not its total. Checking early costs
+ * one extra GET on a slow request and saves up to a second on a fast one, which
+ * is the common case; backing off keeps a genuinely slow request from spending
+ * the budget on requests instead of on waiting.
+ *
+ * 🔴 **The SUM is bounded from above by `PROVIDER_QUOTE_TIMEOUT_MS.clickship`
+ * and must stay there.** 12s against a 14s cap. Raise it past that and
+ * `capProvider` kills the request mid-poll, which turns "we waited and took a
+ * partial" into "ClickShip contributed nothing" — the failure that table exists
+ * to prevent, and the one this file already shipped once. If more time is
+ * genuinely needed, the cap moves first and the route backstop (derived) and
  * `maxDuration` follow it.
  */
-const CLICKSHIP_POLLS = 8;
+const CLICKSHIP_POLL_MS = [400, 400, 500, 700, 900, 1200, 1500, 1800, 2200, 2400];
+/** Poll rounds. Derived, so the schedule is the only thing to keep in step. */
+const CLICKSHIP_POLLS = CLICKSHIP_POLL_MS.length;
 
 async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<ShipRate[]> {
   // Same guard as the Shippo path. Freightcom's Address has five required
@@ -1584,7 +1601,7 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
     // `useRates` below for why the loop cannot simply take the first list.
     let lastRates: Record<string, unknown>[] | null = null;
     for (let i = 0; i < CLICKSHIP_POLLS; i++) {
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, CLICKSHIP_POLL_MS[i]));
       const poll = await fetch(`${clickshipBase()}/rate/${reqId}`, { headers: clickshipHeaders() });
       const pd = await poll.json().catch(() => ({}));
       if (trace) {

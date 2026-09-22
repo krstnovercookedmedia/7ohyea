@@ -903,7 +903,7 @@ what the programme owed. Both halves now live in one tab.
   where this integration's other ClickShip rows do not — `.norates` costs a
   customer nothing while Shippo still quotes, and this one can charge the wrong
   price for a carrier that was silently missing.
-  🔴 **`CLICKSHIP_POLLS` (8 × 1.5s = 12s) is bounded above by
+  🔴 **The poll schedule SUMS to 12s and is bounded above by
   `PROVIDER_QUOTE_TIMEOUT_MS.clickship` (14s).** Raise it past that and
   `capProvider` kills the request mid-poll, which turns "we waited and took a
   partial" into "ClickShip contributed nothing" — the failure that table exists
@@ -914,7 +914,34 @@ what the programme owed. Both halves now live in one tab.
   to be rewritten in the same change: it read the round count off the first
   `for (let i = 0; i < N; i++)` in the file, which was the poll loop only by
   coincidence, so naming the constant made it match an unrelated loop and fail
-  against correct code. It reads `CLICKSHIP_POLLS` by name now.
+  against correct code.
+
+  #### 🔴 `CLICKSHIP_POLL_MS` backs off — short first, long later (2026-09-22)
+  **This is the fix for "the cart is slow"** (Andrew relaying a Kyle meeting,
+  2026-09-22: *"The cart is acting buggy and slow most of the time it's messing
+  w peoples orders"*), and **the partial-rate fix above is what caused it.**
+  Before that change the loop returned on the first poll carrying any rates —
+  fast and wrong. The flat 1.5s × 8 that replaced it meant a request Freightcom
+  finished at 1.6s was not noticed until 3.0s, and one finished at 3.1s not
+  until 4.5s: up to a second of dead waiting on **every** quote, for nothing.
+  🔑 **The SHAPE of the schedule is the fix, not its total.**
+  `[400, 400, 500, 700, 900, 1200, 1500, 1800, 2200, 2400]` still sums to 12s
+  and still spends all of it on a genuinely slow carrier. Checking early costs
+  one extra GET on a slow request and saves up to a second on the common fast
+  one; backing off keeps a slow request from spending its budget on requests
+  instead of on waiting. **Correctness is untouched** — completion is still
+  only what Freightcom's own `status` says.
+  ⚠️ **`CLICKSHIP_POLLS` is DERIVED from the array's length.** Pinning it back
+  to a literal leaves the tail sleeping `undefined` (i.e. 0ms) or leaves the
+  tail unpolled, and both are silent.
+  ⚠️ **A schedule that is declared and then ignored is the one mutation every
+  other assertion passes** — same poll count, same sum, and only the latency it
+  exists to fix comes back — so the test reads the `setTimeout` *inside the rate
+  loop* by name. It also no longer measures `rounds × interval`: the first bare
+  `setTimeout(r, 1500)` in the file is now the **booking** loop, a different
+  budget entirely, so that assertion would have gone on passing for the wrong
+  reason. Five mutations verified (flat schedule, descending schedule, sum over
+  the cap, literal back in the loop body, stale `CLICKSHIP_POLLS`).
 - 🔴 **THE ORDER'S RE-QUOTE MUST OUTLAST THE SLOWEST PROVIDER** — the reason
   orders were landing on the flat rate while the cart had shown a real carrier
   price. Kyle, 2026-09-17: *"Still seeing quite a few orders coming through with

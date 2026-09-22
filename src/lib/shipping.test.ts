@@ -1459,6 +1459,22 @@ async function withFakeClock<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * The rate loop's poll schedule, read out of the source by name.
+ *
+ * Read rather than imported because it is module-private — and read by NAME
+ * rather than by shape, which is the lesson this file has already paid for
+ * twice: a regex that finds the right loop by position finds a different one
+ * the moment anything above it moves.
+ */
+function pollSchedule(): number[] {
+  const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+  const body = /const CLICKSHIP_POLL_MS = \[([^\]]+)\]/.exec(lib)?.[1] || '';
+  const ms = [...body.matchAll(/\d+/g)].map(m => Number(m[0]));
+  expect(ms.length).toBeGreaterThan(0);
+  return ms;
+}
+
 const CS_SHIPMENT = () => ({ from: shipFrom(), to: { ...CS_TO }, parcel: defaultParcel(2) });
 
 /** One complete rate, in the spec's shapes: Money in cents, as a string. */
@@ -2176,9 +2192,7 @@ describe('🔴 a PARTIAL Freightcom rate list is not a finished one', () => {
       ratePoll: { status: 200, body: { status: { total: 0, complete: 0 }, rates: [CP] } },
     });
     await withFakeClock(() => getRates(CS_SHIPMENT()));
-    const polls = Number(/const CLICKSHIP_POLLS = (\d+);/
-      .exec(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8'))?.[1]);
-    expect(ratePolls(fetchMock)).toBe(polls);
+    expect(ratePolls(fetchMock)).toBe(pollSchedule().length);
   });
 
   it('still prices from the best partial when it never completes, and says so', async () => {
@@ -2437,20 +2451,40 @@ describe('one slow provider cannot suppress the other', () => {
 
   it('gives ClickShip longer than its own poll loop takes', () => {
     // 🔴 The bug this pins: the cap was a single 6s for both providers, while
-    // ClickShip is POLLED — 8 rounds at 1.5s — so checkout cut it off while it
+    // ClickShip is POLLED for ~12s in total, so checkout cut it off while it
     // was working normally and Purolator/UPS silently never appeared.
     //
-    // ⚠️ It reads the round count off `CLICKSHIP_POLLS` by name. It used to
-    // take the first `for (let i = 0; i < N; i++)` in the file, which was the
-    // poll loop only by coincidence — naming the constant made that regex pick
-    // up an unrelated loop and the test failed against correct code.
+    // ⚠️ It reads the SCHEDULE by name and sums it. Two earlier versions each
+    // measured the wrong thing: `for (let i = 0; i < N; i++)` found the poll
+    // loop only by coincidence and broke the moment the count was named, and
+    // `rounds × interval` assumed a flat wait that no longer exists — the first
+    // bare `setTimeout(r, 1500)` in the file is now the BOOKING loop, which is
+    // a different budget entirely and would have made this assertion pass for
+    // the wrong reason.
     const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
-    const rounds = Number(/const CLICKSHIP_POLLS = (\d+);/.exec(lib)?.[1]);
-    const interval = Number(/setTimeout\(r, (\d+)\)/.exec(lib)?.[1]);
     const clickship = Number(/clickship: (\d+),/.exec(lib)?.[1]);
-    expect(rounds).toBeGreaterThan(0);
-    expect(rounds * interval).toBeGreaterThan(0);
-    expect(clickship).toBeGreaterThan(rounds * interval);
+    const budget = pollSchedule().reduce((a, b) => a + b, 0);
+    expect(budget).toBeGreaterThan(0);
+    expect(clickship).toBeGreaterThan(budget);
+  });
+
+  it('🔴 checks EARLY before it backs off', () => {
+    // The whole point of the schedule. A flat 1.5s meant a request that
+    // finished at 1.6s was not noticed until 3.0s — up to a second of dead
+    // waiting on every quote, which is the cart "acting slow". Ascending, so
+    // the cost of checking often is paid only by requests that are fast.
+    const ms = pollSchedule();
+    expect(ms.length).toBeGreaterThan(2);
+    expect(ms[0]).toBeLessThanOrEqual(600);
+    for (let i = 1; i < ms.length; i++) expect(ms[i]).toBeGreaterThanOrEqual(ms[i - 1]);
+    // ⚠️ And the loop must actually WAIT on it. A schedule that is declared,
+    // asserted here and then ignored in favour of a literal is the one mutation
+    // every assertion above passes — the count is unchanged, the sum is
+    // unchanged, and only the latency it exists to fix comes back.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const at = lib.indexOf('for (let i = 0; i < CLICKSHIP_POLLS; i++)');
+    expect(at).toBeGreaterThan(-1);
+    expect(lib.slice(at, at + 200)).toMatch(/setTimeout\(r, CLICKSHIP_POLL_MS\[i\]\)/);
   });
 
   /** Every per-provider cap, in ms. */
