@@ -2045,6 +2045,125 @@ body::after {
   .admin-prod-move button { height: 30px; width: 30px; font-size: 11px; }
 }
 
+/* ── Wide admin tables become stacked cards on a phone ──────────────────
+   Orders is 1314px of grid, Customers 800, Campaigns 700, Subscribers 420.
+   Inside a sideways scroller all four are *reachable* on a 390px phone and
+   none of them is readable: one order row is 3.4 screens wide, so you scroll
+   right to find a column and lose which row you were on.
+
+   🔴 The columns and the min-width are passed in as CUSTOM PROPERTIES
+   (`--at-cols`, `--at-min`), never as `grid-template-columns` / `min-width`
+   inline. An inline style outranks a media query — the trap this file already
+   records on `.buy-row`, `.nl-copy`, `.ship-countdown`, the pack tiles, the
+   shop-order arrows and `.product-rail` — so while the grid lived in the JSX
+   no breakpoint could reach it, which is exactly why these tables were still
+   1314px wide on a phone. What goes inline is DATA the stylesheet cannot
+   obtain (this table's column list); every dimension stays here. Same split,
+   and the same reason, as `railVars()` in `productRail.ts`.
+
+   ⚠️ A cell may therefore NOT set `display` inline, or it wins over the
+   phone rule and its label never appears. Use `.admin-td-block` for the
+   two-line cells that need it. */
+.admin-table-wrap { overflow: auto; }
+.admin-table { min-width: var(--at-min, 0); }
+.admin-table-head,
+.admin-table-row { display: grid; grid-template-columns: var(--at-cols); gap: 12px; }
+.admin-td-block { display: block; }
+/* The fulfilment cell stacks its badge over the tracking number and delivery
+   state. Its `display: flex` used to be inline, which the phone rule could not
+   override — the same reason the grid itself had to move out of the JSX. */
+.admin-td-fulfil { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+/* flexWrap, and no flex-shrink: 0 — on desktop the cell is a fixed 168px and a
+   paid+shipped order carries two buttons that must stack rather than push out
+   of it. Moved off the JSX so the phone rule can give them more room. */
+.admin-td-actions { display: flex; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  /* Nothing left to scroll sideways, so the scroller must stop clipping —
+     otherwise a dropdown or a focus ring inside a row is cut off at the card
+     edge with no way to reveal it. */
+  .admin-table-wrap { overflow: visible; }
+  .admin-table { min-width: 0; }
+  /* The header row carries the column names, which now sit on each cell. */
+  .admin-table-head { display: none; }
+
+  .admin-table-row {
+    display: block;
+    padding: 12px 16px 14px;
+    /* Every row is its own card, so the zebra striping the desktop table uses
+       to track across a wide row buys nothing and just makes alternate cards
+       look disabled. The separator does that job here. */
+    background: transparent !important;
+  }
+  /* LABEL ......... value, one per line. */
+  .admin-table-row > * {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    min-width: 0;
+    padding: 2px 0;
+    text-align: left !important;
+  }
+  .admin-table-row > [data-l]::before {
+    content: attr(data-l);
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    /* The value is what is being read; the label is only there to say which
+       field it is, so it must not win the eye on a narrow screen. */
+    font-weight: 400;
+  }
+  /* An unlabelled cell is a control (the select checkbox, the actions row),
+     not a field — it gets the full width rather than a phantom label column. */
+  .admin-table-row > :not([data-l]) { justify-content: flex-start; }
+  /* 🔴 The money BREAKDOWN is hidden, not shrunk. Subtotal, shipping, tax,
+     method and source are five more labelled lines on a card that already has
+     seven, and the row's own ▶ expander shows every one of them in full — so
+     nothing is unreachable, it is one tap instead of a card nobody can scan.
+     Total, payment and fulfilment stay: those are what the table is read FOR. */
+  .admin-table-row > .admin-td-detail { display: none; }
+  /* A cell whose value is itself two lines (customer name over email, badge
+     over tracking number) keeps them stacked and takes the label as a caption
+     above, rather than folding its own layout into one row. */
+  .admin-table-row > .admin-td-stack { display: block; }
+  .admin-table-row > .admin-td-stack::before { display: block; margin-bottom: 2px; }
+  /* Fulfilment is a badge most of the time and a badge plus a tracking number
+     plus a delivery state when shipped. Kept as a WRAPPING ROW rather than the
+     column it is on desktop, so the common case lines up with Total and
+     Payment above it — a label alone on its own line, with the badge below,
+     reads as a gap where something failed to render. The extra lines wrap
+     underneath on the orders that have them. */
+  .admin-table-row > .admin-td-fulfil {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+  /* Tracking and delivery state get the full width under the badge rather than
+     being squeezed onto its line. */
+  .admin-table-row > .admin-td-fulfil > :nth-child(n + 2) { flex: 1 0 100%; }
+  /* A cell that is empty on this row would otherwise render a label with
+     nothing after it, which reads as data having gone missing. */
+  .admin-table-row > [data-l]:empty { display: none; }
+  /* Truncation is a DESKTOP device — it exists because the column is narrow.
+     Here the card is as wide as the screen and the value is the whole point,
+     so a customer name or a tracking number wraps instead of being cut. */
+  .admin-table-row > * > *,
+  .admin-table-row > * {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+  /* …except anything that is genuinely a row of controls. */
+  .admin-table-row .admin-td-actions { flex-wrap: wrap; justify-content: flex-start; gap: 8px; padding-top: 8px; }
+}
+
 /* Focus must stay visible on the dark sidebar — the default ring is nearly
    invisible against --forest-darker. */
 .admin-menu-btn:focus-visible,

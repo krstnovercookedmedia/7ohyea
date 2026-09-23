@@ -138,6 +138,26 @@ function permDeniedMessage(section: string, noun: string): string {
     + 'Otherwise, ask an owner to grant it under Users.';
 }
 
+/**
+ * A wide admin table's column list and its desktop floor, handed to CSS as
+ * custom properties for `.admin-table` / `.admin-table-row`.
+ *
+ * 🔴 NOT `gridTemplateColumns` / `minWidth` inline, which is how all four of
+ * these tables were written. **An inline style outranks a media query**, so
+ * written that way the phone breakpoint cannot unpick the grid and the table
+ * stays as wide as it is on a desktop — Orders at 1314px is 3.4 screens on a
+ * phone. That is the trap this codebase has now paid for on `.buy-row`,
+ * `.nl-copy`, `.ship-countdown`, the pack tiles, the shop-order arrows and
+ * `.product-rail`.
+ *
+ * Only the column list travels inline, because it is DATA the stylesheet has
+ * no way to obtain; every dimension stays in CSS. Same split, and the same
+ * reason, as `railVars()` in `productRail.ts`.
+ */
+function tableVars(cols: string, minPx: number): React.CSSProperties {
+  return { '--at-cols': cols, '--at-min': `${minPx}px` } as React.CSSProperties;
+}
+
 function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
   const MAP: Record<string, { bg: string; color: string }> = {
     pending:     { bg: 'var(--warn-bg)',    color: 'var(--warn)' },
@@ -3164,9 +3184,9 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       )}
 
       {visible.length > 0 && (
-        <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 1314 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+        <div className="card admin-table-wrap">
+          <div className="admin-table" style={ORDER_TABLE_VARS}>
+            <div className="admin-table-head" style={{ padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
               {/* Sits in the Order column because that is where the row toggles
                   are — the eye is already there. Replaces the heading rather than
                   joining it: the column measures ~104px at the table's 1280px
@@ -3207,7 +3227,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
               const open = openOrders.has(o.id);
               return (
                 <div key={o.id}>
-                <div style={{ display: 'grid', gridTemplateColumns: ORDER_COLS, padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+                <div className="admin-table-row" style={{ padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                   <span style={{ display: 'flex', alignItems: 'center' }}>
                     <input
                       type="checkbox"
@@ -3246,11 +3266,14 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       Overview's "Orders today" for a reader in another zone —
                       and it prints PDT/PST, because a time whose zone is not
                       the viewer's own is ambiguous without one. */}
-                  <span style={{ color: 'var(--ink-3)', fontSize: 12, display: 'block', lineHeight: 1.35 }}>
+                  {/* ⚠️ `admin-td-block` rather than `display: 'block'` inline:
+                      an inline display beats the phone rule and the cell would
+                      keep its desktop layout inside the card. */}
+                  <span data-l="Date" className="admin-td-block admin-td-stack" style={{ color: 'var(--ink-3)', fontSize: 12, lineHeight: 1.35 }}>
                     {date}
                     <span style={{ display: 'block', color: 'var(--ink-4)', fontSize: 11 }}>{storeTimeOfDay(o.created_at)}</span>
                   </span>
-                  <div style={{ minWidth: 0 }}>
+                  <div data-l="Customer" className="admin-td-stack" style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || '—'}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.email}</div>
                   </div>
@@ -3264,32 +3287,37 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                       asked for, because without it the three columns visibly fail to
                       add up ($3.50 + $15.35 next to $21.30 looks like a bug), which
                       is the confusion this layout exists to remove. */}
-                  <MoneyCell v={o.subtotal} />
-                  <MoneyCell v={o.shipping} />
-                  <MoneyCell v={o.tax} />
-                  <span className="display" style={{ fontWeight: 700, textAlign: 'right', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  <MoneyCell v={o.subtotal} detail />
+                  <MoneyCell v={o.shipping} detail />
+                  <MoneyCell v={o.tax} detail />
+                  <span className="display" data-l="Total" style={{ fontWeight: 700, textAlign: 'right', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                     title={orderSumLabel(o)}>
                     ${o.total.toFixed(2)}
                     {/* A discount breaks the visible sum, so it is flagged rather than
                         left looking like an arithmetic error. */}
                     {reduced(o) > 0 && <span style={{ color: 'var(--forest)', fontWeight: 700 }}>*</span>}
                   </span>
-                  <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.payment_method}</span>
+                  <span className="admin-td-detail" style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.payment_method}</span>
                   <span
+                    className="admin-td-detail"
                     title={[o.source, o.medium, o.campaign && `campaign: ${o.campaign}`, o.referrer && `ref: ${o.referrer}`, o.landing && `landed: ${o.landing}`].filter(Boolean).join(' · ') || 'direct'}
                     style={{ fontSize: 11.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                   >
                     <span style={{ fontWeight: 600, color: 'var(--ink-2)', textTransform: 'capitalize' }}>{o.source || 'direct'}</span>
                     {o.medium && o.medium !== '(none)' ? ` · ${o.medium}` : ''}
                   </span>
-                  <Badge s={o.payment_status} type="payment" />
+                  {/* Wrapped rather than labelling the Badge itself: the badge
+                      is `display: inline-block`, which beats the phone rule, so
+                      a `::before` on it would render the label INSIDE the
+                      coloured pill. The wrapper is the grid item either way. */}
+                  <span data-l="Payment"><Badge s={o.payment_status} type="payment" /></span>
                   {/* Tracking sits with the fulfilment STATE, not in Actions.
                       It was a fourth item in a 148px actions column alongside
                       two or three buttons, so on a shipped order the row ran
                       past the edge of the table and the buttons were clipped.
                       It is also simply the wrong column: a tracking number is
                       not something you can do, it is what happened. */}
-                  <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3 }}>
+                  <div data-l="Fulfilment" className="admin-td-fulfil" style={{ minWidth: 0 }}>
                     <Badge s={o.fulfillment_status} type="fulfillment" />
                     {o.fulfillment_status === 'fulfilled' && o.tracking_number && (
                       <a
@@ -3331,7 +3359,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                   {/* flexWrap, and no flexShrink:0 — the cell is a fixed width and
                       a paid+shipped order carries two buttons that would otherwise
                       push out of it rather than stacking. */}
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
+                  <div className="admin-td-actions" style={{ gap: 6, minWidth: 0 }}>
                     {o.payment_status === 'pending' && (
                       <button className="btn btn-sm" style={{ background: 'var(--forest)', color: 'var(--paper)', fontSize: 11, padding: '6px 10px' }} onClick={() => patch(o.id, { payment_status: 'paid' })} disabled={updating === o.id}>
                         {updating === o.id ? '…' : 'Mark paid'}
@@ -4732,6 +4760,11 @@ const ORDER_COLS =
   + ' minmax(88px, 0.7fr) minmax(88px, 0.7fr) minmax(64px, 0.5fr) minmax(92px, 0.7fr)'
   + ' minmax(84px, 0.7fr) minmax(0, 0.95fr) minmax(92px, 0.9fr) minmax(124px, 1.05fr) 168px';
 
+const ORDER_TABLE_VARS = tableVars(ORDER_COLS, 1314);
+const PROMO_TABLE_VARS = tableVars('1.2fr 0.8fr 0.8fr 0.8fr 1fr 1fr 0.9fr auto', 700);
+const CUSTOMER_TABLE_VARS = tableVars('auto 2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', 800);
+const SUBSCRIBER_TABLE_VARS = tableVars('auto 1fr auto', 420);
+
 // Headings were the one part of the row with no overflow handling, so a long one
 // ("ORDER AMOUNT") spilled out of its column and read as misalignment.
 const ORDER_TH: React.CSSProperties = {
@@ -4739,12 +4772,18 @@ const ORDER_TH: React.CSSProperties = {
 };
 const ORDER_TH_NUM: React.CSSProperties = { ...ORDER_TH, textAlign: 'right' };
 
-/** One right-aligned money cell, contained so it can't bleed into its neighbour. */
-function MoneyCell({ v }: { v?: number | null }) {
+/**
+ * One right-aligned money cell, contained so it can't bleed into its neighbour.
+ *
+ * `detail` marks it as part of the breakdown, which the phone card drops — the
+ * expander shows all of it, and five extra labelled lines is what stops a card
+ * being scannable. See `.admin-td-detail`.
+ */
+function MoneyCell({ v, detail }: { v?: number | null; detail?: boolean }) {
   const n = Number(v);
   const has = Number.isFinite(n) && n !== 0;
   return (
-    <span style={{
+    <span className={detail ? 'admin-td-detail' : undefined} style={{
       textAlign: 'right', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
       whiteSpace: 'nowrap', fontSize: 12.5, color: has ? 'var(--ink-2)' : 'var(--ink-4)',
     }}>
@@ -5161,13 +5200,13 @@ function PromotionsSection() {
         </div>
       )}
       {vCodes.length > 0 && (
-        <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 700 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 1fr 0.9fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12 }}>
+        <div className="card admin-table-wrap">
+          <div className="admin-table" style={PROMO_TABLE_VARS}>
+            <div className="admin-table-head" style={{ padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
               <span>Code</span><span>Type</span><span>Value</span><span>Uses</span><span>Starts</span><span>Ends</span><span>Status</span><span>Actions</span>
             </div>
             {[...vCodes].sort((a, b) => csort === 'used' ? b.uses_count - a.uses_count : +new Date(b.created_at) - +new Date(a.created_at)).map((c, i) => (
-              <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.8fr 0.8fr 1fr 1fr 0.9fr auto', padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
+              <div key={c.id} className="admin-table-row" style={{ padding: '13px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent' }}>
                 <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest-deep)', minWidth: 0 }}>
                   {c.code}
                   {/* Visible in the LIST, not only in the editor. A code whose
@@ -5187,21 +5226,21 @@ function PromotionsSection() {
                     {c.exclude_sale ? ' · not with sales' : ''}
                   </span>
                 </span>
-                <span style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
-                <span style={{ fontWeight: 600 }}>{c.type === 'percent' ? `${c.value}%` : `$${Number(c.value).toFixed(2)}`}</span>
-                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''}</span>
+                <span data-l="Type" style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{c.type}</span>
+                <span data-l="Value" style={{ fontWeight: 600 }}>{c.type === 'percent' ? `${c.value}%` : `$${Number(c.value).toFixed(2)}`}</span>
+                <span data-l="Uses" style={{ color: 'var(--ink-3)', fontSize: 12 }}>{c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''}</span>
                 {/* Date AND time, because the window is enforced to the
                     minute — showing a bare date is what hid the old midnight-UTC
                     bug, where "expires Aug 31" died at 5pm on the 30th. */}
-                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{whenPromo(c.starts_at, 'Right away')}</span>
-                <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>{whenPromo(c.expires_at, 'Never')}</span>
+                <span data-l="Starts" style={{ color: 'var(--ink-3)', fontSize: 12 }}>{whenPromo(c.starts_at, 'Right away')}</span>
+                <span data-l="Ends" style={{ color: 'var(--ink-3)', fontSize: 12 }}>{whenPromo(c.expires_at, 'Never')}</span>
                 <span style={{
                   fontSize: 11, fontWeight: 700, fontFamily: 'var(--mono)',
                   letterSpacing: '.03em', textTransform: 'uppercase',
                   padding: '3px 8px', borderRadius: 4, justifySelf: 'start',
                   ...PROMO_STATE_STYLE[promoState(c)],
                 }}>{PROMO_STATE_LABEL[promoState(c)]}</span>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div className="admin-td-actions" style={{ gap: 6 }}>
                   <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '5px 9px' }} onClick={() => startEditCode(c)}>Edit</button>
                   <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '5px 9px' }} onClick={() => toggle(c)}>
                     {c.active ? 'Disable' : 'Enable'}
@@ -5612,10 +5651,10 @@ function CustomersSection() {
       )}
 
       {filtered.length > 0 && (
-        <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 800 }}>
+        <div className="card admin-table-wrap">
+          <div className="admin-table" style={CUSTOMER_TABLE_VARS}>
             {/* Header */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12, alignItems: 'center' }}>
+            <div className="admin-table-head" style={{ padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', alignItems: 'center' }}>
               <input
                 type="checkbox"
                 checked={allShownSelected}
@@ -5631,7 +5670,8 @@ function CustomersSection() {
               <div key={c.email}>
                 <div
                   onClick={() => setExpanded(expanded === c.email ? null : c.email)}
-                  style={{ display: 'grid', gridTemplateColumns: 'auto 2fr 1fr 1fr 1fr 0.8fr 0.8fr 1fr', padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, gap: 12, background: selected.has(c.email) ? 'var(--sage-tint)' : (i % 2 ? 'rgba(0,0,0,.012)' : 'transparent'), cursor: 'pointer' }}
+                  className="admin-table-row"
+                  style={{ padding: '14px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, background: selected.has(c.email) ? 'var(--sage-tint)' : (i % 2 ? 'rgba(0,0,0,.012)' : 'transparent'), cursor: 'pointer' }}
                 >
                   {/* stopPropagation, because the whole row is the expand/collapse
                       control — without it every tick would also open the order
@@ -5644,7 +5684,7 @@ function CustomersSection() {
                     aria-label={`Select ${c.name || c.email}`}
                     style={{ accentColor: 'var(--forest)', cursor: 'pointer' }}
                   />
-                  <div style={{ minWidth: 0 }}>
+                  <div className="admin-td-stack" data-l="Customer" style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
                       <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || '—'}</span>
                       {!c.hasAccount && (
@@ -5653,15 +5693,15 @@ function CustomersSection() {
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.email}</div>
                   </div>
-                  <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+                  <span data-l="Joined" style={{ color: 'var(--ink-3)', fontSize: 12 }}>
                     {new Date(c.joinedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}
                   </span>
-                  <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+                  <span data-l="Last seen" style={{ color: 'var(--ink-3)', fontSize: 12 }}>
                     {c.lastSignIn ? new Date(c.lastSignIn).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                   </span>
-                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 600 }}>{c.orderCount || '—'}</span>
-                  <span className="display" style={{ fontWeight: 700 }}>{c.totalSpent > 0 ? `$${c.totalSpent.toFixed(2)}` : '—'}</span>
-                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: c.loyaltyPoints > 0 ? 'var(--forest)' : 'var(--ink-4)' }}>{c.hasAccount ? (c.loyaltyPoints || 0) : '—'}</span>
+                  <span data-l="Orders" style={{ fontFamily: 'var(--mono)', fontWeight: 600 }}>{c.orderCount || '—'}</span>
+                  <span className="display" data-l="Spent" style={{ fontWeight: 700 }}>{c.totalSpent > 0 ? `$${c.totalSpent.toFixed(2)}` : '—'}</span>
+                  <span data-l="Points" style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: c.loyaltyPoints > 0 ? 'var(--forest)' : 'var(--ink-4)' }}>{c.hasAccount ? (c.loyaltyPoints || 0) : '—'}</span>
                   <span style={{ color: 'var(--ink-3)', fontSize: 12, textAlign: 'right' }}>
                     {expanded === c.email ? '▲ Hide' : c.orderCount ? '▼ Orders' : '—'}
                   </span>
@@ -7059,9 +7099,9 @@ function SubscribersSection() {
         </div>
       )}
       {shown.length > 0 && (
-        <div className="card" style={{ overflow: 'auto' }}>
-          <div style={{ minWidth: 420 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', gap: 12, alignItems: 'center' }}>
+        <div className="card admin-table-wrap">
+          <div className="admin-table" style={SUBSCRIBER_TABLE_VARS}>
+            <div className="admin-table-head" style={{ padding: '12px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-3)', alignItems: 'center' }}>
               {/* Selects the rows currently listed, not the whole table. The
                   label says which, and it's the accessible name too — a bare
                   checkbox in a header announces as nothing. */}
@@ -7077,7 +7117,7 @@ function SubscribersSection() {
               <span>Email</span><span>Signed up</span>
             </div>
             {shown.map((s, i) => (
-              <div key={s.email + i} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', padding: '11px 20px', borderTop: '1px solid var(--line-2)', fontSize: 13.5, alignItems: 'center', gap: 12, background: selected.has(s.email) ? 'var(--sage-tint)' : undefined }}>
+              <div key={s.email + i} className="admin-table-row" style={{ padding: '11px 20px', borderTop: '1px solid var(--line-2)', fontSize: 13.5, alignItems: 'center', background: selected.has(s.email) ? 'var(--sage-tint)' : undefined }}>
                 <input
                   type="checkbox"
                   checked={selected.has(s.email)}
@@ -7086,7 +7126,7 @@ function SubscribersSection() {
                   style={{ accentColor: 'var(--forest)', cursor: 'pointer' }}
                 />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.email}</span>
-                <span style={{ color: 'var(--ink-3)', fontSize: 12.5 }}>{new Date(s.subscribed_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                <span data-l="Signed up" style={{ color: 'var(--ink-3)', fontSize: 12.5 }}>{new Date(s.subscribed_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
               </div>
             ))}
           </div>

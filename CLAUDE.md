@@ -5981,6 +5981,78 @@ and on every row: Manager · Fulfilment · Customer support · Marketing.
   **last-registered** route first, so an `**/api/admin/**` catch-all added after
   the `/users` stub swallows it and the list renders empty.
 
+## The wide admin tables become CARDS on a phone (`.admin-table*`)
+Owner, 2026-09-23: *"I just want the admin to respond properly in mobile"* —
+and *"is it possible to get all of it?"*. The panel already had a phone layout
+(the ≤820px drawer, and `.admin-prod-*`); what had never been touched is the
+four tables, which were pinned wider than any phone:
+**Orders 1314px · Customers 800 · Promotions 700 · Subscribers 420.** Inside
+their sideways scrollers all four were *reachable* on a 390px screen and none
+was readable — one order row is 3.4 screens, so you scroll right to find a
+column and lose which row you were on.
+- 🔴 **THE FIX IS THAT THE GRID MOVED OUT OF THE JSX.** `gridTemplateColumns`
+  and `minWidth` were **inline**, and an inline style outranks a media query —
+  so no breakpoint could reach them and the table stayed desktop-width on a
+  phone however the CSS was written. `tableVars(cols, minPx)` passes them as
+  the custom properties `--at-cols` / `--at-min`, which `.admin-table` /
+  `.admin-table-row` consume; every dimension lives in `globals.css`. **What
+  goes inline is DATA the stylesheet cannot obtain** — this table's column
+  list. Same split and same reason as `railVars()`, and this is the SEVENTH
+  time this file has recorded that trap (`.buy-row`, `.nl-copy`,
+  `.ship-countdown`, the pack tiles, the shop-order arrows, `.product-rail`).
+- ⚠️ **A cell may not set `display` inline either** — one level down, same
+  failure: the cell keeps its desktop layout inside the card and its label
+  never renders. The two that did are now `.admin-td-fulfil` and
+  `.admin-td-actions`. Pinned, including the old inline form verbatim.
+  🔑 **The payment badge is WRAPPED rather than labelled**, because `Badge` is
+  `display: inline-block`: a `::before` on it renders the label *inside* the
+  coloured pill.
+- 🔴 **Below 760px the header row is dropped and each cell carries its own
+  label** (`data-l` → `::before`). Three properties that are each a real
+  defect if lost: a labelled cell that is **empty on this row** is hidden (a
+  label with nothing after it reads as data having gone missing); the wrapper
+  stops being `overflow: auto` (an `auto` with nothing to scroll still
+  **clips**, so a dropdown or focus ring is cut at the card edge); and values
+  **wrap instead of truncating** — an ellipsis is a desktop device that exists
+  because the column is narrow, and on a full-width card it loses the customer
+  name or tracking number the row is read for.
+- 🔴 **The money BREAKDOWN is hidden on a phone, and only that.** Subtotal,
+  shipping, tax, method and source are five more lines on a card that already
+  has seven, and **the row's own ▶ expander shows every one of them in full**
+  — that disclosure is what makes hiding them honest rather than lossy, so it
+  is pinned too. Total, payment and fulfilment stay: they are what the table
+  is read FOR.
+- ✅ **Desktop is byte-identical, measured rather than assumed.** Against a
+  build of the previous commit at 1440px: row height 91px, row width 1314px
+  and all **thirteen** column positions the same to the pixel.
+  ⚠️ That comparison was wrong on its first run and said so loudly — the
+  selector fell back to "first grid with these columns", which on the OLD
+  build is the **header** (44px), so it reported a regression against a table
+  that had not moved. **Anchor a before/after on the element you mean**, not
+  on a shape both rows share.
+- Pinned by `adminTable.test.ts` (13 tests, **nine mutations verified**).
+  ⚠️ Its `phoneBlock()` finds the breakpoint **by content**, because an
+  unrelated `@media (max-width: 760px)` for `.overview-grid` sits above it and
+  the first draft matched that one and failed against correct code. The
+  inline-grid ban is likewise scoped to the four wide tables: the Overview
+  cards and Reports rows are also inline grids and are *fine*, since they
+  carry no `minWidth` and shrink with the screen.
+- Measured by **`scratchpad/verify-admin-mobile.js`** at 320/390/768/1280.
+  🔴 **It FAILS when a row did not render, and that guard is the point.** With
+  no Supabase here an unstubbed run renders empty tabs and every overflow
+  check passes — a first attempt reported "no overflow anywhere" while Orders
+  was still 1314px wide. Each table is stubbed with a row and the script
+  refuses to report on one it could not find. ⚠️ Its stubs must name the real
+  endpoints: Orders is **`/api/orders`**, not `/api/admin/orders`, and
+  Promotions is `/api/admin/discount-codes`.
+  ⚠️ Sideways scroll **above** the breakpoint is the desktop scroller working,
+  not a fault; the script labels those rows `(desktop)`.
+- ⏭️ **Not done, and worth knowing.** Only these four tables were converted.
+  The other tabs use `auto-fit` grids and flex rows that shrink on their own,
+  and Products already had its phone pass — but none of that was *measured*
+  with real rows, for the same sandbox reason above. If a tab looks wrong on a
+  phone, the `.admin-prod-*` notes below are the first place to look.
+
 ## Admin: bulk mark paid / not paid on Orders
 Select rows, then **Mark paid** / **Mark not paid** from a bar above the table.
 Same scoping rule as Subscribers and Customers, and for the same reason:
