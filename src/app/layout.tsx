@@ -80,7 +80,18 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${hanken.variable} ${spaceMono.variable} ${cormorant.variable}`}>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/*
+          ⚠️ There is deliberately NO hand-written <meta name="viewport"> here.
+          The App Router emits `width=device-width, initial-scale=1` on its own,
+          so one written out by hand is a SECOND, duplicate tag in the served
+          HTML — which is what this file carried until 2026-09-23. Both said the
+          same thing, so nothing rendered wrong; it is removed because a page
+          shipping two viewport declarations is one more thing to rule out the
+          next time somebody reports the site laying out at desktop width on a
+          phone, and a stricter in-app webview is exactly where that would bite.
+          To change it, export `viewport` from this file (see Next's
+          generateViewport docs), never a <meta> tag.
+        */}
         {/* Tracking / analytics (LeadJourney, Meta Pixel, GA…) — set in config/site.ts */}
         {SITE.tracking.src ? <script src={SITE.tracking.src} async /> : null}
         {SITE.tracking.inline ? <script dangerouslySetInnerHTML={{ __html: SITE.tracking.inline }} /> : null}
