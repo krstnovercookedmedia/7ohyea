@@ -787,6 +787,40 @@ describe('validateShipping label', () => {
     expect(call).toMatch(/drift:/);
   });
 
+  it('🔴 an order placed AT the flat rate is recorded, not silent', () => {
+    // The fourth cause of a $25 order and the only one that left nothing to
+    // find. `validateShipping` returns at its first line when the claim already
+    // equals FLAT_RATE_FALLBACK — correctly, since re-quoting someone shown $25
+    // could only bait-and-switch them — so every instrumented path below is
+    // skipped and the order looks, from the database, exactly like an address
+    // no carrier serves.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const fn = lib.slice(lib.indexOf('export async function validateShipping'));
+    const head = fn.slice(0, fn.indexOf('const on = providersEnabled()'));
+    expect(head).toMatch(/reportError\('shipping\.flat'/);
+    // Its own scope. Sharing `shipping.fallback`'s fingerprint would merge "the
+    // flat rate was charged" into "nothing matched the customer's choice" —
+    // two different faults, and telling them apart is the entire point.
+    expect(head).not.toMatch(/reportError\('shipping\.fallback'/);
+    // ⚠️ Counted, never alerted: an address the carriers genuinely cannot price
+    // legitimately pays this, so a mail per order would be noise and the row
+    // would go unread — the rule this file records about `.norates`.
+    const call = head.slice(head.indexOf("reportError('shipping.flat'"));
+    expect(call).toMatch(/alert: false/);
+    // Whether a rate was ever picked is what separates the two shapes.
+    expect(call).toMatch(/claimedLabel/);
+  });
+
+  it('⚠️ still charges the flat rate without re-quoting it', () => {
+    // The report must not turn into a re-quote. They agreed to $25; asking the
+    // carrier again can only produce a different number to bill them.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const fn = lib.slice(lib.indexOf('export async function validateShipping'));
+    const head = fn.slice(0, fn.indexOf('const on = providersEnabled()'));
+    expect(head).toMatch(/return \{ amount: FLAT_RATE_FALLBACK, label: claimedLabel \}/);
+    expect(head).not.toMatch(/getRates\(/);
+  });
+
   it('does not call the carrier at all for a malformed postal code', async () => {
     // The half-typed-postal path. Calling out would get both carriers to reject
     // it and record a norates row that reads as a misconfiguration.

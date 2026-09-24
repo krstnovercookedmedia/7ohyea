@@ -45,6 +45,22 @@ const effect = (() => {
   return start < 0 || end < 0 ? '' : code.slice(start, end);
 })();
 
+/**
+ * The `quoteAddress` memo: the ONE expression deciding whether this address can
+ * be quoted, read by the effect and by the Place-order gate alike.
+ *
+ * 🔴 Sliced by name rather than by position. Two copies of this condition is
+ * precisely what the gate cannot survive — see the `quotePending` tests below.
+ */
+const quoteAddress = (() => {
+  const at = code.indexOf('const quoteAddress = useMemo(');
+  // ⚠️ Anchored on the memo's OWN dep array, not on the next `], ` — the
+  // first draft used that and sliced an empty string, so every assertion
+  // below passed against anything. Hence the "found it at all" test.
+  const end = code.indexOf('}, [form.postal', at);
+  return at < 0 || end < 0 ? '' : code.slice(at, end);
+})();
+
 describe('the live-rate quote cannot be clobbered by a stale response', () => {
   it('found the effect at all', () => {
     // If this file stops locating it, every assertion below passes vacuously —
@@ -92,9 +108,17 @@ describe('the quote waits for an address a carrier can actually price', () => {
     // under ordinary typing too. Quoting then is a guaranteed empty rate list,
     // and the empty list is indistinguishable from a carrier outage — so the
     // screen accused the postal code, which was the one part that was right.
-    expect(effect).toMatch(/const street = form\.address\.trim\(\)/);
-    expect(effect).toMatch(/const city = form\.city\.trim\(\)/);
-    expect(effect).toMatch(/!isCanadianPostal\(postal\) \|\| !form\.province \|\| !street \|\| !city/);
+    // ⚠️ REWRITTEN 2026-09-24, in the change that moved this condition into
+    // `quoteAddress` so the Place-order gate could read the SAME expression.
+    // These used to require the trimming and the test inline in the effect,
+    // i.e. they pinned the mechanism; the property — an address is not quoted
+    // until a carrier could actually price it — is unchanged and still checked,
+    // one level up.
+    expect(quoteAddress).toMatch(/const street = form\.address\.trim\(\)/);
+    expect(quoteAddress).toMatch(/const city = form\.city\.trim\(\)/);
+    expect(quoteAddress).toMatch(/isCanadianPostal\(postal\) && !!province && !!street && !!city/);
+    // …and the effect is what acts on it, or the condition is decoration.
+    expect(effect).toMatch(/if \(!quoteAddress\.ok\)/);
   });
 
   it('🔴 refuses to quote a province that contradicts its own postal code', () => {
@@ -109,14 +133,13 @@ describe('the quote waits for an address a carrier can actually price', () => {
     // 🔑 The order route already refuses the same pairing before writing
     // anything. This is the cheap half of one rule, and the rule is what stops
     // an Alberta customer being charged BC's 12% tax.
-    expect(effect).toMatch(/provinceMismatch\(form\.province, postal\)/);
-    // In the GATE, not merely imported — an import that nothing branches on is
-    // exactly what this reads like when it is broken.
-    const gate = effect.slice(effect.indexOf('if (!isCanadianPostal(postal)'));
-    expect(gate.slice(0, gate.indexOf(') {') + 3)).toMatch(/provinceMismatch/);
+    // In the `ok` EXPRESSION, not merely imported — an import that nothing
+    // branches on is exactly what this reads like when it is broken.
+    const ok = quoteAddress.slice(quoteAddress.indexOf('const ok ='));
+    expect(ok.slice(0, ok.indexOf(';'))).toMatch(/!provinceMismatch\(province, postal\)/);
     // Gated on the same trimmed `postal` it posts, for the reason the test
     // below gives about street and city.
-    expect(effect).not.toMatch(/provinceMismatch\(form\.province, form\.postal\)\)\s*\{/);
+    expect(quoteAddress).not.toMatch(/provinceMismatch\(province, form\.postal\)/);
   });
 
   it('sends the same trimmed values it gated on', () => {
@@ -129,13 +152,84 @@ describe('the quote waits for an address a carrier can actually price', () => {
     expect(body.slice(0, body.indexOf('});'))).not.toMatch(/street: form\.address|city: form\.city/);
   });
 
-  it('⚠️ still never blocks checkout on a quote', () => {
+  it('⚠️ the EFFECT still never blocks checkout', () => {
     // The flat rate is the designed floor: an address a carrier will not price,
     // a provider outage or a slow response all fall back to it rather than
     // stopping the order. Tightening the gate above must not change that — the
     // effect only decides whether to ASK.
+    // ⚠️ Narrowed to the effect in the same change that added `quotePending`,
+    // which DOES hold the button — briefly, and only while a real quote is on
+    // its way. The tests below are what bound that.
     expect(code).toMatch(/FLAT_RATE_FALLBACK/);
     expect(effect).not.toMatch(/setErrors|setFormError|disabled/);
+  });
+});
+
+// ── The customer cannot COMMIT to the flat rate while a quote is in flight ──
+//
+// The fourth cause of a $25 order, and the only one that leaves nothing in
+// `error_log`: `validateShipping` returns at its first line when the claim
+// already equals `FLAT_RATE_FALLBACK`, so every instrumented path added for the
+// other three is skipped. The window is the effect's 900ms debounce — during
+// which there is no spinner, no notice and no selected rate — plus up to ~12s
+// of ClickShip polling.
+describe('the Place order button waits for the quote', () => {
+  it('found the gate and the memo at all', () => {
+    // Both slices empty would make every assertion here pass vacuously.
+    expect(quoteAddress.length).toBeGreaterThan(80);
+    expect(code).toMatch(/const quotePending =/);
+  });
+
+  it('🔴 disables Place order while a quote is pending', () => {
+    const btn = code.slice(code.indexOf('onClick={handleCheckout}'));
+    expect(btn.slice(0, btn.indexOf('</button>'))).toMatch(/disabled=\{submitting \|\| quotePending\}/);
+  });
+
+  it('🔴 and says so, rather than looking broken', () => {
+    // A red button that does nothing when pressed reads as the checkout being
+    // broken — the complaint this whole area keeps producing.
+    const btn = code.slice(code.indexOf('onClick={handleCheckout}'));
+    expect(btn.slice(0, btn.indexOf('</button>'))).toMatch(/quotePending \?/);
+  });
+
+  it('🔴 refuses inside handleCheckout too, not only on the button', () => {
+    // A stray Enter key or a second click on the same tick must not slip an
+    // order through at the flat rate while its real quote is still running.
+    const fn = code.slice(code.indexOf('const handleCheckout = async'));
+    const head = fn.slice(0, fn.indexOf('if (!validate())'));
+    expect(head).toMatch(/if \(quotePending\)/);
+    expect(head).toMatch(/return;/);
+  });
+
+  it('🔴 is derived from the SAME condition the effect gates on', () => {
+    // The load-bearing property. A gate that believes an address is quotable
+    // when the effect does not would hold the button FOR EVER, on an address
+    // nobody is asking a carrier about — turning a $25 order into no order.
+    const gate = code.slice(code.indexOf('const quotePending ='));
+    expect(gate.slice(0, gate.indexOf(';'))).toMatch(/quoteAddress\.ok/);
+    expect(effect).toMatch(/if \(!quoteAddress\.ok\)/);
+  });
+
+  it('🔴 lifts on EITHER outcome, so it cannot stick', () => {
+    // A rate is selected (the effect auto-selects rates[0]) or the notice is
+    // raised. Every path of the effect, including the catch, reaches one of
+    // them — so dropping either half here is what strands the customer.
+    const gate = code.slice(code.indexOf('const quotePending ='));
+    const expr = gate.slice(0, gate.indexOf(';'));
+    expect(expr).toMatch(/!selectedRate/);
+    expect(expr).toMatch(/!ratesUnavailable/);
+    expect(effect).toMatch(/setRatesUnavailable\(rates\.length === 0\)/);
+    expect(effect).toMatch(/setRatesUnavailable\(true\)/);
+  });
+
+  it('⚠️ never holds an address no carrier can price', () => {
+    // `FLAT_RATE_FALLBACK` stays the designed floor. What changed is only that
+    // the customer stops paying it while the real answer is still in flight —
+    // not that an unquotable address is refused, which would turn a completed
+    // order into an abandoned one.
+    const gate = code.slice(code.indexOf('const quotePending ='));
+    const expr = gate.slice(0, gate.indexOf(';'));
+    expect(expr).not.toMatch(/ratesLoading/);
   });
 });
 
@@ -168,7 +262,7 @@ describe('the rates-unavailable notice', () => {
   // checkout is broken rather than the address.
   it('🔴 re-runs the quote — the nonce is in the effect deps', () => {
     expect(code).toMatch(/const \[retryNonce, setRetryNonce\] = useState\(0\)/);
-    const deps = code.slice(code.indexOf('}, [step, items, form.postal'));
+    const deps = code.slice(code.indexOf('}, [step, items, quoteAddress'));
     expect(deps.slice(0, deps.indexOf(']);'))).toMatch(/retryNonce/);
   });
 

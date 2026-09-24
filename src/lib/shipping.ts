@@ -2723,7 +2723,42 @@ export async function validateShipping(
 ): Promise<{ amount: number; label?: string }> {
   const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
   if (!(claimedAmount > 0)) return fallback;
-  if (Math.abs(claimedAmount - FLAT_RATE_FALLBACK) < 0.01) return { amount: FLAT_RATE_FALLBACK, label: claimedLabel };
+  // 🔴 The customer was already shown the flat rate, so it is charged without a
+  // re-quote — right, because re-quoting someone who agreed to $25 could only
+  // bait-and-switch them.
+  //
+  // 🔑 But it was SILENT, and that is why the fourth cause of a $25 order was
+  // invisible. Every instrumented path below is skipped here, so an order the
+  // cart committed to the fallback *while a real quote was still in flight*
+  // (see `quotePending` in `cart/page.tsx`) landed in the database looking
+  // exactly like an address no carrier serves. Kyle could report "$25 showed up
+  // on two orders" and `shipping.fallback` had nothing to show for either.
+  //
+  // ⚠️ `alert: false` and deliberately worded as a count, not a failure: an
+  // address the carriers genuinely cannot price legitimately pays this, and
+  // `record_error` dedupes by fingerprint, so this is one row with an
+  // occurrence count rather than a mail per order. What it buys is the ability
+  // to tell "the flat rate was charged" apart from "the flat rate was charged
+  // because nothing matched" — two different faults that until now shared one
+  // silence.
+  if (Math.abs(claimedAmount - FLAT_RATE_FALLBACK) < 0.01) {
+    void reportError('shipping.flat',
+      `the order was placed at the flat $${FLAT_RATE_FALLBACK}, so no re-quote was made`,
+      {
+        detail: {
+          to: `${String(address?.city || '')} ${String(address?.province || '')} ${String(address?.postal || '')}`.trim(),
+          // A label here means the cart HAD rates and the customer picked one
+          // that happened to cost the same as the fallback — unremarkable.
+          // `null` means no rate was ever selected, which is the shape worth
+          // counting: either the carriers could not price the address, or the
+          // order was committed before the quote came back.
+          claimedLabel: claimedLabel || null,
+          itemCount,
+        },
+        alert: false,
+      });
+    return { amount: FLAT_RATE_FALLBACK, label: claimedLabel };
+  }
 
   const on = providersEnabled();
   if (!on.shippo && !on.clickship) return fallback;

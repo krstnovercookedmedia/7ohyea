@@ -1054,6 +1054,67 @@ what the programme owed. Both halves now live in one tab.
   claimed a price nearest the **cheapest** copy, which the ascending sort makes
   identical to taking the first. **Build a case from the real quote and check
   the mutant actually fails.**
+
+  #### 🔴 The customer could COMMIT to the flat rate while the quote ran (2026-09-24)
+  **The FOURTH cause of a $25 order**, reported by Kristine after the three
+  above had shipped: *"We're still having issues with 25 dollar shipping
+  showing up it showed up on two orders"*.
+  🔑 **It is the only one of the four that leaves NOTHING in `error_log`, and
+  that is what identifies it.** `validateShipping` returns at its very first
+  line when the claim already equals `FLAT_RATE_FALLBACK` — correctly, since
+  re-quoting somebody who was shown $25 could only bait-and-switch them — so
+  every instrumented path added for the other three is skipped. From the
+  database the order is indistinguishable from an address no carrier serves.
+  **Check `shipping.fallback` FIRST: no row for a $25 order means this one.**
+  🔴 **The window is far wider than "a slow carrier".** The cart's quoting
+  effect debounces **900ms before it even asks**, and `setRatesLoading(true)`
+  runs *inside* that timeout — so for the first 900ms there is no spinner, no
+  notice, no selected rate, just `$25` in the summary and an enabled red
+  button. ClickShip then polls for up to ~12s. On a phone (~99% of traffic),
+  finishing the postal code and pressing Place order inside that window is the
+  ordinary thing to do, not an edge case.
+  - **`quotePending` in `cart/page.tsx` holds the button**, and the label says
+    *"Checking shipping…"* — a red button that does nothing when pressed reads
+    as the checkout being broken, which is the complaint this area keeps
+    producing. `handleCheckout` refuses too, for a stray Enter or a double
+    click landing on the same tick.
+  - 🔴 **It is derived from `quoteAddress.ok`, the SAME memo the effect gates
+    on.** That is the load-bearing part: a gate that thinks an address is
+    quotable when the effect does not would hold the button **for ever**, on an
+    address nobody is asking a carrier about — turning a $25 order into no
+    order at all. Two copies of that condition is exactly how that happens, so
+    there is one.
+  - 🔴 **It lifts on EITHER outcome** — a rate is selected (the effect
+    auto-selects `rates[0]`) or `ratesUnavailable` is set, which every path
+    including the `catch` reaches. ⚠️ **Not keyed on `ratesLoading`**, which is
+    false through the whole 900ms debounce and would leave the original hole
+    open.
+  - ⚠️ **`FLAT_RATE_FALLBACK` is still the designed floor.** An address no
+    carrier prices is never held; measured in a browser, it still checks out at
+    $25. What changed is only that nobody pays it while the real answer is in
+    flight.
+  - 🔴 **The silent early return now reports `shipping.flat`** (`alert: false`,
+    its own scope). An unquotable address legitimately pays this so it is a
+    *count*, not a failure — and `claimedLabel: null` is the shape worth
+    looking at, since it means no rate was ever picked. Sharing
+    `shipping.fallback`'s fingerprint would merge the two faults this whole
+    section exists to tell apart.
+  - Pinned by `shippingQuote.test.ts` + `shipping.test.ts` (**eleven mutations
+    verified**). ⚠️ **Three existing assertions had to be rewritten in the same
+    change**: they required the trimming and the quotable test inline in the
+    effect, i.e. they **pinned the mechanism** that had to move for the gate to
+    share it. The property is unchanged and still checked, one level up.
+    ⚠️ A fourth, *"still never blocks checkout on a quote"*, was **narrowed to
+    the effect** rather than deleted — the effect still only decides whether to
+    ask; it is the button that now waits.
+  - Browser check: **`scratchpad/verify-quote-gate.js`** at 390 and 1280, plus
+    a carriers-quote-nothing run. 🔴 **It DELAYS the stubbed
+    `/api/shipping-rates` on purpose** — answered instantly the window does not
+    exist and every assertion passes vacuously, which is the one thing that
+    cannot be allowed here, because the window *is* the bug.
+    ⚠️ The age-gate key is **`7oh_age`**, not `7oh_age_ok`; seeding the wrong
+    one leaves the overlay intercepting every click, which reads as the cart
+    being broken.
 ### 🔴 A PO BOX is Canada Post only, and it is enforced in `getRates()` (2026-09-22)
 `src/lib/poBox.ts`. Canada Post is the only carrier this store sells that
 delivers to a PO box — `shipServices.ts` already recorded that, which is why its

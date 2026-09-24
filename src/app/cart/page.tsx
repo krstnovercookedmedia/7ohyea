@@ -506,9 +506,35 @@ export default function CartPage() {
   // A second, separate fetch would be a second place for the race guard to be
   // got wrong, on the one screen where a wrong answer costs an order.
   const [retryNonce, setRetryNonce] = useState(0);
+  /**
+   * Is this address one a carrier can be asked about, and with what values?
+   *
+   * 🔴 ONE expression, used by the quoting effect AND by the Place-order gate
+   * below. They have to agree exactly: the gate holds the button until a quote
+   * lands, so a gate that thinks an address is quotable when the effect does
+   * not would hold it **for ever** on an address nobody is asking about. Two
+   * copies of this condition is the shape that produces that, which is why it
+   * is derived once rather than written twice.
+   *
+   * The trimmed values travel with it for the reason the effect already
+   * records: gating on one value and posting another makes the guard look
+   * enforced while it is not.
+   */
+  const quoteAddress = useMemo(() => {
+    const postal = form.postal.trim();
+    const street = form.address.trim();
+    const city = form.city.trim();
+    const province = form.province;
+    const ok = isCanadianPostal(postal) && !!province && !!street && !!city
+      && !provinceMismatch(province, postal);
+    return { postal, street, city, province, ok };
+  }, [form.postal, form.address, form.city, form.province]);
+
   useEffect(() => {
     if (step !== 'checkout' || items.length === 0) { rateReq.current++; setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false); return; }
-    const postal = form.postal.trim();
+    // Trimmed once, in `quoteAddress` above, because the gate on the Place
+    // order button reads the same values.
+    const { postal, street, city, province } = quoteAddress;
     // Was `postal.length < 6`, which "L2H 2M" passes while still being half
     // typed — so every keystroke past the sixth character fired a real Shippo
     // request that both carriers rejected, and each one logged a
@@ -521,8 +547,6 @@ export default function CartPage() {
     // while the real answer was that the customer had not finished typing.
     // Autofill lands postal and province before the street often enough that
     // this was reachable on a first visit.
-    const street = form.address.trim();
-    const city = form.city.trim();
     // ⚠️ A province that contradicts its own postal code is not quotable, and
     // asking anyway is worse than not asking. UPS refuses it outright ("Hard:
     // The postal code T5G2L7 is invalid for BC Canada" — Edmonton, quoted as
@@ -535,8 +559,7 @@ export default function CartPage() {
     // The order route refuses the same pairing outright (see postal.ts). This
     // is the cheaper half of the same rule: don't spend a carrier request on an
     // address that cannot be shipped to as described.
-    if (!isCanadianPostal(postal) || !form.province || !street || !city
-        || provinceMismatch(form.province, postal)) {
+    if (!quoteAddress.ok) {
       rateReq.current++;
       setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false);
       return;
@@ -550,7 +573,7 @@ export default function CartPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             items,
-            address: { street, unit: form.unit, city, province: form.province, postal, country: 'CA' },
+            address: { street, unit: form.unit, city, province, postal, country: 'CA' },
           }),
         });
         const d = await res.json();
@@ -566,7 +589,7 @@ export default function CartPage() {
       if (seq === rateReq.current) setRatesLoading(false);
     }, 900);
     return () => clearTimeout(t);
-  }, [step, items, form.postal, form.province, form.city, form.address, form.unit, retryNonce]);
+  }, [step, items, quoteAddress, form.unit, retryNonce]);
 
   const setF = (k: keyof OrderForm, v: string) => {
     setForm(p => ({ ...p, [k]: v }));
@@ -607,6 +630,34 @@ export default function CartPage() {
   // instruction. priceOrder decides the real figure server-side; this is the
   // preview and has to agree with it, or the total moves at the last step.
   const shipping = selectedRate ? selectedRate.amount : (subtotal > 0 ? FLAT_RATE_FALLBACK : 0);
+  /**
+   * 🔴 A quote is on its way and the summary is showing the flat rate in the
+   * meantime — so the customer must not be able to COMMIT to it yet.
+   *
+   * This is the FOURTH cause of a $25 order, and the only one of the four that
+   * leaves nothing in `error_log`. `validateShipping` returns at its very first
+   * line when the claim already equals `FLAT_RATE_FALLBACK` — correctly, since
+   * re-quoting a customer who was shown $25 could only bait-and-switch them —
+   * so every instrumented path added for the other three is skipped and the
+   * order looks, from the database, exactly like an address no carrier serves.
+   *
+   * The window is wider than it looks: the effect debounces **900ms** before it
+   * even starts, and `ratesLoading` is set inside that timeout, so for the first
+   * 900ms there is no spinner, no notice and no selected rate — just $25 in the
+   * summary and an enabled button. ClickShip then polls for up to ~12s. On a
+   * phone, which is ~99% of traffic, filling the last field and pressing the
+   * red button inside that window is the ordinary thing to do, not an edge case.
+   *
+   * ⚠️ It is derived from `quoteAddress.ok`, the SAME expression the effect
+   * gates on, and it lifts the moment either outcome lands — a rate is selected
+   * (the effect auto-selects `rates[0]`) or `ratesUnavailable` is set, which
+   * every path including the catch does. An address nobody can quote is never
+   * held, so checkout cannot be blocked by this: `FLAT_RATE_FALLBACK` stays the
+   * designed floor, and what changes is only that the customer stops paying it
+   * while the real answer is still in flight.
+   */
+  const quotePending = step === 'checkout' && subtotal > 0
+    && quoteAddress.ok && !selectedRate && !ratesUnavailable;
   const discount = promoApplied?.savings ?? 0;
   // Loyalty redemption: cap the points the shopper asked to use to their real
   // balance and to the redeemable share of the subtotal (maxRedeemPct) after the
@@ -726,6 +777,13 @@ export default function CartPage() {
 
   const handleCheckout = async () => {
     setFormError('');
+    // Defensive: the button is disabled while this is true, but a stray Enter
+    // key or a second click landing on the same tick must not slip an order
+    // through at the flat rate while its real quote is still in flight.
+    if (quotePending) {
+      setFormError('One moment — we are getting the shipping price for this address.');
+      return;
+    }
     if (!validate()) {
       // The invalid fields are above, and on a phone the button is often the
       // only thing on screen — without this, pressing it appears to do nothing.
@@ -1526,13 +1584,18 @@ export default function CartPage() {
 
                   <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
                     <button className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={() => setStep('cart')}>← Back</button>
+                    {/* 🔴 Held while a carrier quote is still coming — see
+                        `quotePending`. The label says which of the two states
+                        it is in, because a red button that does nothing when
+                        pressed reads as the checkout being broken, and that is
+                        the complaint this whole area keeps producing. */}
                     <button
                       className="btn btn-primary"
                       style={{ flex: 1 }}
                       onClick={handleCheckout}
-                      disabled={submitting}
+                      disabled={submitting || quotePending}
                     >
-                      {submitting ? 'Processing…' : 'Place order'}
+                      {submitting ? 'Processing…' : quotePending ? 'Checking shipping…' : 'Place order'}
                     </button>
                   </div>
                 </div>
