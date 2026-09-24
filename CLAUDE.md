@@ -6183,10 +6183,65 @@ column and lose which row you were on.
   ⚠️ Sideways scroll **above** the breakpoint is the desktop scroller working,
   not a fault; the script labels those rows `(desktop)`.
 - ⏭️ **Not done, and worth knowing.** Only these four tables were converted.
-  The other tabs use `auto-fit` grids and flex rows that shrink on their own,
-  and Products already had its phone pass — but none of that was *measured*
-  with real rows, for the same sandbox reason above. If a tab looks wrong on a
-  phone, the `.admin-prod-*` notes below are the first place to look.
+  Products already had its phone pass; the remaining tabs' flex rows shrink on
+  their own but were never *measured* with real rows, for the same sandbox
+  reason above. If a tab looks wrong on a phone, the `.admin-prod-*` notes
+  below are the first place to look.
+  ⚠️ This entry used to say the other tabs' **`auto-fit` grids** shrink on
+  their own too. They do not — see the stat cards below, where that assumption
+  was the bug. Rewritten in the change that fixed it.
+
+### 🔴 The stat cards above each table: TWO-UP on a phone (`.admin-stats`)
+Owner, 2026-09-24, from five photographs of the live admin: *"It should look
+like overview"*. Overview's four counters sat 2-up and compact; Orders,
+Customers, Subscribers and Reports each stacked **one full-width ~200px card
+per row**, so Orders took about four screens before the search field.
+🔑 **One symptom, two unrelated causes** — which is why fixing either alone
+would have left half the screenshots unexplained:
+- Orders / Customers / Subscribers rode the **storefront's**
+  `.grid-4col-gap16`, whose ≤480px rule is `1fr`. Right for /about's four
+  feature blocks, wrong for a counter. They no longer use that class at all;
+  `/about` still does.
+- Reports / Overview / Messages / Loyalty wrote
+  `repeat(auto-fit, minmax(Npx, 1fr))` **inline**. `auto-fit` collapses to one
+  column the moment `2N + gap` exceeds the container, and the admin content
+  area is **~358px at 390px** — so Reports' 200px floor (needing 414px) could
+  never have been two columns, and Overview's 160px floor collapsed at 320px.
+- 🔴 **The template travels as `--as-cols`, never inline.** An inline style
+  outranks a media query, so while the grid lived in the JSX no breakpoint
+  could reach it. That is the **eighth** time this file has recorded the trap
+  (`.buy-row`, `.nl-copy`, `.ship-countdown`, the pack tiles, the shop-order
+  arrows, `.product-rail`, `.admin-table`). `statVars(cols, gap, md?)` owns it,
+  exactly as `tableVars()` / `railVars()` do: what goes inline is **data the
+  stylesheet cannot obtain** — how many cards this row has, and the floor its
+  own numerals need — and every dimension stays in CSS.
+- ⚠️ **`--as-cols-md` is why the tablet did not regress.** Orders, Customers
+  and Subscribers stepped 4→2 at 1024px under `.grid-4col-gap16` and still do;
+  the auto-fit rows answer that width perfectly well on their own and forcing
+  them to 2 would be a change nobody asked for. Measured either side:
+  **768 / 1024 / 1280 are identical to the pixel**, all five tabs.
+- ⚠️ **A bare `var(--as-cols-md)` in the ≤1024 rule is the silent mutation.**
+  `grid-template-columns` does not inherit, so for a row that passes no tablet
+  shape it would compute to `none` — one column on every tablet. The fallback
+  chain `var(--as-cols-md, var(--as-cols))` is load-bearing.
+- **What it bought, at 390px** (`scratchpad/measure-admin-stats.js`, which
+  injects the old template in the same page load so nothing is rebuilt between
+  the two readings): Orders **−242px**, Customers −236, Subscribers −124,
+  Reports −120. At 320px Overview gains too (−254), because its 160px floor
+  collapsed there as well.
+- ⚠️ The card **padding and type sizes are still inline and were left alone**
+  on purpose: they are Overview's own, and Overview is the thing being matched.
+  Trimming them means moving six more inline styles for no complaint.
+- Pinned by `adminStats.test.ts` (9 tests, **eight mutations verified**,
+  including putting `auto-fit` back in the phone rule and dropping
+  `STATS_MD_2`). ⚠️ Its `mediaBlock()` finds a breakpoint **by content** —
+  `@media (max-width: 760px)` appears more than once — the same mistake
+  `adminTable.test.ts` already records.
+  ⚠️ **The measuring script's Overview stub must use the REAL key names.**
+  `money(data.revenueToday)` on a payload without it throws, the section's
+  ErrorBoundary catches it, and the tab renders "This section couldn't load" —
+  which reads exactly like the change under test having broken Overview. That
+  cost a false failure here.
 
 ## Admin: bulk mark paid / not paid on Orders
 Select rows, then **Mark paid** / **Mark not paid** from a bar above the table.

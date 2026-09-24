@@ -2164,6 +2164,53 @@ body::after {
   .admin-table-row .admin-td-actions { flex-wrap: wrap; justify-content: flex-start; gap: 8px; padding-top: 8px; }
 }
 
+/* ── The stat cards above every admin table: 2-up on a phone ───────────────
+   Owner, 2026-09-24, from five photographs of the live admin: "It should look
+   like overview". Overview's four cards sat 2-up and compact; Orders,
+   Customers, Subscribers and Reports each stacked ONE full-width ~200px card
+   per row, so Orders took about four screens of scrolling before the search
+   field. Two different causes, one symptom:
+     · Orders / Customers / Subscribers rode the storefront's
+       `.grid-4col-gap16`, whose ≤480px rule is `1fr` — right for /about's
+       four feature blocks, wrong for a counter.
+     · Reports / Overview / Messages / Loyalty wrote
+       `repeat(auto-fit, minmax(Npx, 1fr))` INLINE, and auto-fit collapses to
+       one column the moment `2N + gap` exceeds the container. The admin
+       content area is ~358px at 390px, so Reports' 200px floor (414px needed)
+       could only ever be one column, and Overview's 160px floor collapsed too
+       at 320px.
+
+   🔴 The template travels as a CUSTOM PROPERTY (`--as-cols`), never as
+   `grid-template-columns` inline. An inline style outranks a media query — the
+   trap recorded here on `.buy-row`, `.nl-copy`, `.ship-countdown`, the pack
+   tiles, the shop-order arrows, `.product-rail` and `.admin-table` — so while
+   the grid lived in the JSX no breakpoint could reach it. What goes inline is
+   DATA the stylesheet cannot obtain (how many cards this row has, and the
+   floor its own numerals need); every dimension stays here. Same split, and
+   the same reason, as `railVars()` / `tableVars()`.
+
+   ⚠️ `--as-cols-md` exists so the ≤1024px step can differ from the desktop
+   one WITHOUT changing the rows that do not need it. Orders, Customers and
+   Subscribers dropped 4→2 there under `.grid-4col-gap16` and still must; the
+   auto-fit rows answer that width perfectly well on their own, and forcing
+   them to 2 would be a tablet regression nobody asked for. So the column count
+   is unchanged at every width above 760px; the only difference left up there
+   is a 4px gap between 761 and 768, where `.grid-4col-gap16` used to tighten
+   to 12px. Measure the card grid, not the page, if that is ever in doubt. */
+.admin-stats { display: grid; grid-template-columns: var(--as-cols); gap: var(--as-gap, 16px); align-items: start; }
+
+@media (max-width: 1024px) {
+  .admin-stats { grid-template-columns: var(--as-cols-md, var(--as-cols)); }
+}
+
+@media (max-width: 760px) {
+  /* 🔴 TWO, at every phone width including 320px — not auto-fit, which is what
+     put one card per screen here in the first place. A counter is a label and
+     a number; it does not need half a phone to be legible, and four of them
+     stacked pushes the table itself off the bottom of the opening screen. */
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+
 /* Focus must stay visible on the dark sidebar — the default ring is nearly
    invisible against --forest-darker. */
 .admin-menu-btn:focus-visible,

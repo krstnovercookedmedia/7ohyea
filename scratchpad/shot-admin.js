@@ -12,9 +12,10 @@ const ORDER = { id: 1, order_number: 'ORD-TEST0001', created_at: '2026-09-22T23:
 
 const ROUTES = {
   '/api/orders': { orders: [ORDER] },
-  '/api/admin/overview': { ordersToday: 2, revenueToday: 120, pending: 1, pendingValue: 238.13, recentOrders: [ORDER], lowStock: [] },
+  '/api/admin/overview': { revenueToday: 191.4, paidToday: 1, ordersToday: 2, pending: 1, pendingValue: 238.13, activeChats: 0, recentOrders: [ORDER], recentChats: [] },
   '/api/admin/discount-codes': { codes: [{ id: 'd1', code: 'WELCOME10', type: 'percent', value: 10, uses_count: 3, max_uses: 100, active: true, created_at: '2026-09-01T00:00:00Z', starts_at: null, expires_at: null }] },
   '/api/admin/subscribers': { subscribers: [{ email: 'someone@example.com', subscribed_at: '2026-09-01T00:00:00Z' }], total: 1, week: 0, month: 0 },
+  '/api/admin/reports': { period: 'day', series: [], bySource: [], byPlace: [], today: { revenue: 191, profit: 91, orders: 2 }, week: { revenue: 800, profit: 300, orders: 9 }, month: { revenue: 3200, profit: 1100, orders: 38 }, costsSet: false },
   '/api/admin/customers': { customers: [{ email: 'jordan@example.com', name: 'Jordan Marchetti', joinedAt: '2026-08-01T00:00:00Z', lastSignIn: null, orderCount: 4, totalSpent: 512.4, loyaltyPoints: 12, hasAccount: true }] },
 };
 

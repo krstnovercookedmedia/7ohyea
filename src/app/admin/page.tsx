@@ -158,6 +158,29 @@ function tableVars(cols: string, minPx: number): React.CSSProperties {
   return { '--at-cols': cols, '--at-min': `${minPx}px` } as React.CSSProperties;
 }
 
+/**
+ * The stat row above a table — its column shape, handed to `.admin-stats` as
+ * custom properties.
+ *
+ * 🔴 Same rule as `tableVars` above, and it was broken the same way: these
+ * rows wrote `repeat(auto-fit, minmax(Npx, 1fr))` inline, so **no breakpoint
+ * could reach them** and auto-fit collapsed to a single full-width card on a
+ * phone — Reports could not have done anything else, since its 200px floor
+ * needs 414px and the admin content area is ~358px at 390px. `.admin-stats`
+ * forces two columns at ≤760px, which is what Overview already looked like and
+ * what the owner asked the rest to match.
+ *
+ * `md` is the ≤1024px shape, for the rows that used to ride
+ * `.grid-4col-gap16` and stepped 4→2 there. Omit it and the desktop shape
+ * simply carries on, which is right for the auto-fit rows.
+ */
+function statVars(cols: string, gapPx: number, md?: string): React.CSSProperties {
+  return { '--as-cols': cols, '--as-gap': `${gapPx}px`, ...(md ? { '--as-cols-md': md } : {}) } as React.CSSProperties;
+}
+
+/** The ≤1024px shape for a row that was four-up on desktop. */
+const STATS_MD_2 = 'repeat(2, minmax(0, 1fr))';
+
 function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
   const MAP: Record<string, { bg: string; color: string }> = {
     pending:     { bg: 'var(--warn-bg)',    color: 'var(--warn)' },
@@ -911,7 +934,7 @@ function ReportsSection() {
       </div>
 
       {/* Summary: today / week / month */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 20 }}>
+      <div className="admin-stats" style={{ ...statVars('repeat(auto-fit, minmax(200px, 1fr))', 14), marginBottom: 20 }}>
         {cards.map(({ label, v }) => (
           <div key={label} className="card" style={{ padding: '16px 20px' }}>
             <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{label}</div>
@@ -1064,7 +1087,7 @@ function OverviewSection({ onNavigate }: { onNavigate: (t: Tab) => void }) {
     <div>
       <h2 style={{ fontSize: 20, marginBottom: 16 }}>Overview</h2>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 20 }}>
+      <div className="admin-stats" style={{ ...statVars('repeat(auto-fit, minmax(160px, 1fr))', 14), marginBottom: 20 }}>
         {cards.map(c => (
           <div key={c.label} className="card" style={{ padding: '18px 20px' }}>
             <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{c.label}</div>
@@ -1446,7 +1469,7 @@ function MessagesSection({ onUnread }: { onUnread?: (n: number) => void }) {
       </div>
 
       {/* Analytics */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12, marginBottom: 16 }}>
+      <div className="admin-stats" style={{ ...statVars('repeat(auto-fit, minmax(130px, 1fr))', 12), marginBottom: 16 }}>
         {stat('Conversations', convos.length)}
         {stat('Open', openCount)}
         {stat('Unanswered', unanswered, unanswered > 0 ? '#c0392b' : '#1f9d55')}
@@ -3058,7 +3081,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           <button className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
         </div>
       </div>
-      <div className="grid-4col-gap16" style={{ marginBottom: 28 }}>
+      <div className="admin-stats" style={{ ...statVars('repeat(4, minmax(0, 1fr))', 16, STATS_MD_2), marginBottom: 28 }}>
         {[
           { label: 'Total orders',      value: orders.length },
           { label: 'Pending payment',   value: orders.filter(o => o.payment_status === 'pending').length },
@@ -5608,7 +5631,7 @@ function CustomersSection() {
         </div>
       </div>
 
-      <div className="grid-4col-gap16" style={{ marginBottom: 28 }}>
+      <div className="admin-stats" style={{ ...statVars('repeat(4, minmax(0, 1fr))', 16, STATS_MD_2), marginBottom: 28 }}>
         {[
           { label: 'Registered accounts', value: customers.filter(c => c.hasAccount).length },
           { label: 'Total revenue',        value: `$${totalRevenue.toFixed(2)}` },
@@ -5925,9 +5948,9 @@ function LoyaltySection() {
       )}
 
       {/* ── What it has cost ─────────────────────────────────────────────── */}
-      {/* Five cards, not four, so the shared .grid-4col-gap16 would strand the
-          last one alone on a second row. */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginBottom: 12 }}>
+      {/* Five cards, not four, so a fixed four-up would strand the last one
+          alone on a second row — hence auto-fit here rather than a count. */}
+      <div className="admin-stats" style={{ ...statVars('repeat(auto-fit, minmax(180px, 1fr))', 16), marginBottom: 12 }}>
         {[
           { label: 'Points outstanding', value: stats.outstanding.toLocaleString(), sub: 'held by customers, not yet spent' },
           { label: 'What that’s worth', value: `$${stats.liability.toFixed(2)}`, sub: `at ${money(data.settings.redeemRate)} a point` },
@@ -7121,7 +7144,7 @@ function SubscribersSection() {
         </div>
       )}
 
-      <div className="grid-4col-gap16" style={{ marginBottom: 24 }}>
+      <div className="admin-stats" style={{ ...statVars('repeat(4, minmax(0, 1fr))', 16, STATS_MD_2), marginBottom: 24 }}>
         {([['Total list', counts.total], ['New this week', counts.week], ['New this month', counts.month]] as [string, number][]).map(([l, v]) => (
           <div key={l} className="card" style={{ padding: '18px 22px' }}>
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>{l}</div>

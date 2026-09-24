@@ -55,10 +55,13 @@ describe('the grid is reachable by a media query', () => {
     // the same trap as `.buy-row`, `.nl-copy`, `.ship-countdown`, the pack
     // tiles, the shop-order arrows and `.product-rail`.
     // ⚠️ Scoped to the four WIDE tables, not to every inline grid in the
-    // panel. The Overview cards and the Reports rows are also inline grids and
-    // are fine: they carry no `minWidth`, so they shrink with the screen and
-    // have nothing for a breakpoint to unpick. What matters here is a grid
-    // that is pinned WIDER than a phone.
+    // panel. What matters here is a grid pinned WIDER than a phone.
+    // ⚠️ This note used to say the Overview and Reports card rows were "fine"
+    // because they carry no `minWidth` and so shrink with the screen. They did
+    // shrink — to ONE full-width card per row, because `auto-fit` collapses the
+    // moment `2 × min + gap` exceeds the container. They are `.admin-stats`
+    // now and `adminStats.test.ts` is their guard; rewritten here in the same
+    // change, since a note that says a real defect is fine is worse than none.
     const TABLE_COLS = [
       'ORDER_COLS',
       "'1.2fr 0.8fr 0.8fr 0.8fr 1fr 1fr 0.9fr auto'",
