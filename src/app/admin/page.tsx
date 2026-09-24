@@ -6,7 +6,7 @@ import { ordersToCsv, toCsv, csvMoney, CSV_BOM } from '@/lib/csv';
 import Lightbox from '@/components/Lightbox';
 import { formatPhone } from '@/lib/phone';
 import { isPoBox, PO_BOX_CARRIERS } from '@/lib/poBox';
-import { ADMIN_ROLES, CUSTOM_ROLE, permsForRole, roleFor, roleHelp, roleLabel } from '@/lib/adminRoles';
+import { ADMIN_ROLES, CUSTOM_ROLE, NO_ROLE, permsForRole, roleFor, roleHelp, roleLabel } from '@/lib/adminRoles';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { storeTimeOfDay } from '@/lib/storeTime';
@@ -767,14 +767,20 @@ function ImageField({
   );
 }
 
-function Field({ label, value, onChange, textarea, placeholder }: { label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string }) {
+function Field({ label, value, onChange, textarea, placeholder, autoComplete }: { label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string; autoComplete?: string }) {
   const shared = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
   return (
     <label style={{ display: 'block' }}>
       <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>{label}</span>
       {textarea
         ? <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} rows={6} style={{ ...shared, resize: 'vertical', lineHeight: 1.5 }} />
-        : <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={shared} />
+        // ⚠️ `autoComplete` exists for the Add-user temp password. It stays a
+        // VISIBLE input on purpose — the owner has to read that value back to
+        // the person it is for, and masking it just produces a typo nobody can
+        // check — but without `new-password` the browser offers to fill the
+        // admin's OWN saved credentials into it, and then offers to save the
+        // temp one over them.
+        : <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} style={shared} />
       }
     </label>
   );
@@ -4508,16 +4514,29 @@ function SectionError({ tab }: { tab: string }) {
  * panel, and so the *reason* is stated: Shipping and Errors are deliberately not
  * part of the owner's admin, which otherwise reads as something being broken.
  */
-function SectionDenied({ tab }: { tab: string }) {
+function SectionDenied({ tab, hasAny }: { tab: string; hasAny: boolean }) {
   // ⚠️ Deliberately says nothing about WHY, and nothing about a developer role.
   // The owner reaches this by typing /admin#shipping, and an explanation naming
   // a second login is exactly the thing that must not appear on a screen they
   // can open. A section they cannot use should read as one that isn't there.
+  //
+  // 🔴 `hasAny` exists because "Pick one from the sidebar" was an instruction
+  // the screen gave no way to follow. An account created with NO sections — the
+  // obvious path through Add user until 2026-09-24 — signs in, lands here, and
+  // the sidebar it is pointing at is empty. That is the Square note-field
+  // failure in the admin: copy telling somebody to do something the page does
+  // not let them do reads as the panel being broken.
+  //
+  // ⚠️ The branch is on whether THIS account has any section at all, which is a
+  // fact about their own access and reveals nothing. The owner holds fourteen,
+  // so they never see this wording and the concealment above is untouched.
   return (
     <div className="card" style={{ padding: 40, textAlign: 'center', border: '1px solid var(--line)' }}>
       <h2 style={{ fontSize: 18, marginBottom: 8 }}>Nothing here</h2>
       <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55, maxWidth: 460, margin: '0 auto' }}>
-        This account has no <strong>{tab}</strong> section. Pick one from the sidebar.
+        {hasAny
+          ? <>This account has no <strong>{tab}</strong> section. Pick one from the sidebar.</>
+          : <>This account has no sections yet, so there is nothing to open. Ask whoever set it up to give it access.</>}
       </p>
     </div>
   );
@@ -6652,7 +6671,14 @@ function UsersSection() {
   const [saving, setSaving] = useState(false);
   // Derived, never held in state. The role IS the tick list — keeping a second
   // copy is how the label and the boxes under it drift apart.
-  const formRole = roleFor(form.perms);
+  //
+  // 🔴 An EMPTY form is not "Custom", and the difference is the whole bug this
+  // screen had. `roleFor([])` matches no preset and so answers `custom`, which
+  // is correct for that function and wrong as a label here: "Custom" means
+  // "sections ticked by hand", and on a blank form none have been. It read as a
+  // settled choice, so the obvious path — type the three fields, press Add —
+  // created an account with `perms: []` that could sign in and see nothing.
+  const formRole = form.perms.length ? roleFor(form.perms) : NO_ROLE;
 
   const load = async () => {
     setLoading(true);
@@ -6662,17 +6688,41 @@ function UsersSection() {
   useEffect(() => { load(); }, []);
 
   const toggleFormPerm = (x: string) => setForm(f => ({ ...f, perms: f.perms.includes(x) ? f.perms.filter(y => y !== x) : [...f.perms, x] }));
+
+  // Report a write the server refused. `aFetch` does NOT throw on a 4xx — the
+  // rule this panel keeps relearning — so every call below reads `res.ok`.
+  const refused = async (res: Response, fallback: string) => {
+    const d = await res.json().catch(() => ({}));
+    setNotice((d as { error?: string })?.error || fallback);
+    setTimeout(() => setNotice(''), 5000);
+  };
+
   const create = async () => {
     if (!form.email.trim() || form.password.length < 6) { setNotice('Email and a 6+ character password are required.'); return; }
+    // 🔴 Refused here AND in the route. An account with no sections is not a
+    // restricted account, it is a broken one: they sign in successfully, the
+    // sidebar is empty and the panel shows "Nothing here". Nothing about that
+    // screen says the account was created without access, so it reads as the
+    // admin being down rather than as a step that was missed.
+    if (form.perms.length === 0) { setNotice('Pick a role, or tick at least one section — an account with none can sign in and see nothing.'); return; }
     setSaving(true);
     const d = await aFetch('/api/admin/users', { method: 'POST', body: JSON.stringify(form) }).then(r => r.json());
     setSaving(false);
     if (d.error) { setNotice(d.error); return; }
     setForm({ email: '', name: '', password: '', perms: [] }); setShowForm(false); setNotice(''); load();
   };
+  // 🔴 Optimistic, and ROLLED BACK when the write is refused. It used to update
+  // the row and ignore the response, so a 403 from an expired session left the
+  // tick sitting there looking saved — and it sprang back on the next reload,
+  // hours later, with nothing to connect the two.
   const savePerms = async (u: AdminUser, next: string[]) => {
+    const before = u.perms;
     setUsers(list => list.map(z => z.id === u.id ? { ...z, perms: next } : z));
-    await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, perms: next }) });
+    const res = await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, perms: next }) });
+    if (!res.ok) {
+      setUsers(list => list.map(z => z.id === u.id ? { ...z, perms: before } : z));
+      await refused(res, 'Could not save that permission change.');
+    }
   };
   const updatePerms = (u: AdminUser, x: string) =>
     savePerms(u, u.perms.includes(x) ? u.perms.filter(y => y !== x) : [...u.perms, x]);
@@ -6686,7 +6736,14 @@ function UsersSection() {
   };
   const toggleActive = async (u: AdminUser) => {
     setUsers(list => list.map(z => z.id === u.id ? { ...z, active: !z.active } : z));
-    await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, active: !u.active }) });
+    const res = await aFetch('/api/admin/users', { method: 'PATCH', body: JSON.stringify({ id: u.id, active: !u.active }) });
+    if (!res.ok) {
+      // Same rollback, and it matters more here: a Disable that silently did
+      // not take leaves somebody still able to sign in while the screen says
+      // they cannot.
+      setUsers(list => list.map(z => z.id === u.id ? { ...z, active: u.active } : z));
+      await refused(res, 'Could not change that account.');
+    }
   };
   const resetPw = async (u: AdminUser) => {
     const np = prompt(`New password for ${u.email} (min 6 characters):`);
@@ -6696,7 +6753,9 @@ function UsersSection() {
   };
   const del = async (u: AdminUser) => {
     if (!confirm(`Delete ${u.email}? They will lose access.`)) return;
-    await aFetch('/api/admin/users', { method: 'DELETE', body: JSON.stringify({ id: u.id }) }); load();
+    const res = await aFetch('/api/admin/users', { method: 'DELETE', body: JSON.stringify({ id: u.id }) });
+    if (!res.ok) { await refused(res, 'Could not delete that account.'); return; }
+    load();
   };
 
   return (
@@ -6717,22 +6776,27 @@ function UsersSection() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, marginBottom: 16 }}>
             <Field label="Email" value={form.email} onChange={v => setForm(f => ({ ...f, email: v }))} placeholder="andrew@example.com" />
             <Field label="Name" value={form.name} onChange={v => setForm(f => ({ ...f, name: v }))} placeholder="Andrew" />
-            <Field label="Temp password (6+ chars)" value={form.password} onChange={v => setForm(f => ({ ...f, password: v }))} placeholder="At least 6 characters" />
+            <Field label="Temp password (6+ chars)" value={form.password} onChange={v => setForm(f => ({ ...f, password: v }))} placeholder="At least 6 characters" autoComplete="new-password" />
           </div>
           <div style={{ marginBottom: 14 }}>
             <label style={{ display: 'block', fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 6 }}>Role</label>
             <select
               value={formRole}
-              onChange={e => { const r = e.target.value; if (r !== CUSTOM_ROLE) setForm(f => ({ ...f, perms: permsForRole(r) })); }}
+              onChange={e => { const r = e.target.value; if (r !== CUSTOM_ROLE && r !== NO_ROLE) setForm(f => ({ ...f, perms: permsForRole(r) })); }}
               style={{ padding: '9px 11px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--paper)', fontSize: 13.5, minWidth: 220 }}
             >
+              {/* The blank form's state, and it is NOT "Custom" — see formRole.
+                  Disabled so it can only ever be read, never re-chosen. */}
+              {formRole === NO_ROLE && <option value={NO_ROLE} disabled>Choose a role…</option>}
               {ADMIN_ROLES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
               {/* Only offered while it is the truth — "Custom" is what the ticks
                   add up to, never something to choose. */}
               {formRole === CUSTOM_ROLE && <option value={CUSTOM_ROLE}>Custom</option>}
             </select>
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 6 }}>
-              {roleHelp(formRole) || 'Sections ticked by hand.'}
+              {formRole === NO_ROLE
+                ? 'Pick a role to tick the sections that go with the job, or tick them yourself below.'
+                : roleHelp(formRole) || 'Sections ticked by hand.'}
             </div>
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 8 }}>Allowed sections</div>
@@ -7536,7 +7600,7 @@ export default function AdminPage() {
                 only way in: /admin#shipping sets `tab` directly. The effect
                 above corrects it a tick later, and rendering the section in the
                 meantime would flash a screen the account cannot use. */}
-            {!can(tab) && <SectionDenied tab={tab} />}
+            {!can(tab) && <SectionDenied tab={tab} hasAny={owner || perms.length > 0} />}
             {can(tab) && <>
             {tab === 'overview'   && <OverviewSection onNavigate={setTab} />}
             {tab === 'orders'     && <OrdersSection onPendingCount={setPendingCount} />}

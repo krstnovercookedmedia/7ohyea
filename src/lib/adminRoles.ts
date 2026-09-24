@@ -51,6 +51,24 @@ export interface AdminRole {
  */
 export const CUSTOM_ROLE = 'custom';
 
+/**
+ * The NEW-USER form's opening state: nothing chosen yet.
+ *
+ * 🔴 It exists because `CUSTOM_ROLE` was standing in for it and the two mean
+ * opposite things. `roleFor([])` matches no preset and answers `custom` —
+ * right for that function, since it reports what a tick list adds up to — but
+ * as a label on a blank form "Custom" claims the sections were chosen by hand
+ * when none have been. It read as a settled choice, so the obvious path
+ * through Add user (type the three fields, press the button) created an
+ * account with no sections at all: it signs in, the sidebar is empty, and the
+ * panel says "Nothing here".
+ *
+ * ⚠️ Never returned by `roleFor`, and never a saveable value — it is only what
+ * the picker shows before a choice is made, so a `<select>` on it is refused
+ * by the form rather than stored.
+ */
+export const NO_ROLE = '';
+
 export const ADMIN_ROLES: AdminRole[] = [
   {
     id: 'manager',

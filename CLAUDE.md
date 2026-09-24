@@ -6056,6 +6056,66 @@ and on every row: Manager · Fulfilment · Customer support · Marketing.
   **last-registered** route first, so an `**/api/admin/**` catch-all added after
   the `/users` stub swallows it and the list renders empty.
 
+### 🔴 Add user created an account that could see NOTHING (2026-09-24)
+Kristine: *"can you check adding a user works in admin? I think it has some
+issues or bugs"*. Four defects, found by driving the form rather than reading
+it — `scratchpad/verify-add-user.js`.
+- 🔴 **The obvious path produced a broken account.** `form.perms` starts `[]`,
+  so typing the three fields and pressing **Add user** POSTed `perms: []`. That
+  account signs in *perfectly*: the password is right, the session is issued,
+  and then the sidebar renders **empty** and the panel says **"Nothing here —
+  pick one from the sidebar."** Nothing on any screen says access was never
+  granted, so it reads as the admin being down.
+  🔑 **The cause is one word.** `roleFor([])` matches no preset and answers
+  `custom` — correct for that function, which reports what a tick list adds up
+  to — but as a *label on a blank form* "Custom" claims the sections were
+  chosen by hand when none have been. It read as a settled choice, so there was
+  nothing to tell the owner a step was outstanding. **`NO_ROLE` is now the
+  blank-form state** and the picker opens on **"Choose a role…"**.
+  ⚠️ `roleFor` itself is unchanged — the fix is in the form, not the function.
+- 🔴 **Refused on create in BOTH the panel and the route.** The panel's message
+  has to arrive while the form is still on screen; the route is what makes it a
+  rule rather than a hint one caller happens to give (the `isCanadianPostal`
+  lesson). **POST only** — taking every section *off* an existing account is
+  how you park somebody without deleting them, so PATCH still allows it.
+- 🔴 **"Pick one from the sidebar" was an instruction the screen gave no way to
+  follow.** `SectionDenied` now takes `hasAny` and says *"This account has no
+  sections yet… ask whoever set it up"* when the sidebar is empty. ⚠️ The
+  branch is on whether **this** account holds anything, which is a fact about
+  their own access — the owner holds fourteen and never sees it, so the
+  developer-role concealment the component exists for is untouched, and a test
+  asserts the word never appears.
+- 🔴 **`savePerms` / `toggleActive` / `del` ignored the response.** `aFetch`
+  does not throw on a 4xx — the rule this panel keeps relearning — so a 403
+  from an expired session left the tick sitting there looking saved and
+  springing back hours later on a reload, with nothing connecting the two. They
+  roll the optimistic update back and report now. A silent **Disable** is the
+  worst of the three: somebody keeps signing in while the screen says they
+  cannot.
+- ⚠️ **The temp password stays VISIBLE and gained `autoComplete="new-password"`.**
+  Masking it buys a typo nobody can check — the owner has to read that value
+  back to the person it is for — but as a bare input the browser fills the
+  admin's *own* saved password in and then offers to save the temp one over it.
+- Pinned by `adminRoles.test.ts` (25 tests, **eight mutations verified**).
+  ⚠️ **Two existing assertions had to be rewritten in the same change**, both
+  because they pinned a mechanism: one required the literal
+  `const formRole = roleFor(form.perms)`, the other banned the *word* `role`
+  anywhere in the route — which the new refusal message ("Pick a role, or tick
+  at least one section") broke, a sentence shown to the owner rather than a
+  column. The properties are unchanged and still checked.
+  🔑 **Two of my own new assertions failed on their own anchors**, the same
+  lesson twice more. `indexOf('const del = async')` found a *different* `del`
+  further up the 7,600-line panel, so the check ran against another section
+  entirely — every assertion here is now sliced to `UsersSection`'s own body.
+  And the `role`-column ban read only standalone occurrences, so a mutation
+  adding `role` to a `.select('id, email, …')` list **survived**: a column
+  creeping into a list is precisely the drift being guarded, so the guard reads
+  the lists themselves.
+  ⚠️ `verify-add-user.js` navigates via **`about:blank` first**. Going to the
+  same url-with-hash is a *fragment* navigation — the document is not reloaded
+  and React never remounts — so a notice set by an earlier step stayed on
+  screen and the next step read it as its own result.
+
 ## The wide admin tables become CARDS on a phone (`.admin-table*`)
 Owner, 2026-09-23: *"I just want the admin to respond properly in mobile"* —
 and *"is it possible to get all of it?"*. The panel already had a phone layout
