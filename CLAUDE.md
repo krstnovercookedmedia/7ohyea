@@ -5656,6 +5656,81 @@ when it is proposed again; it has been asked twice.
   conversion to the try's first line sailed through. **A position test has to
   anchor on the boundary it cares about**, which is the `try {`.
 
+### 🔴 ONE refusal used to lose a receipt for ever (retries, 2026-09-24)
+Kyle via Kristine: *"there was one more email order confirmation last night that
+was not delivered to recipient and not in junk"*, *"we are getting like 2
+complaints a day"*. Resend was offered each message **exactly once**.
+- 🔑 **A refused message never reaches Resend's own log**, so the dashboard
+  shows nothing for that recipient and the search moves on to spam folders and
+  filters — which is precisely the shape of the report. It is a *different*
+  fault from the `p=none`/HTML-only deliverability work above, and the two look
+  identical from the customer's side. **`email_log` is what separates them**:
+  `status='failed'` means the store never handed it over, `sent` with a
+  `provider_id` means Resend took it and the question moves to their dashboard.
+- 🔴 **Resend's default is 2 requests per SECOND and one checkout fires two
+  sends back to back** — the customer's receipt, then the admin alert, with no
+  gap. `campaign.ts` has paced itself at `CAMPAIGN_SEND_GAP_MS` for exactly
+  this reason since it was written; the transactional path had no pacing and no
+  retry at all. Two checkouts in the same second is four requests.
+- `sendEmail` now offers a message `SEND_ATTEMPTS` (3) times, backing off
+  `[600, 1400]`ms. ⚠️ **`SEND_BACKOFF_MS` must carry `SEND_ATTEMPTS - 1`
+  entries** — the loop indexes it by attempt, and a missing one sleeps
+  `undefined`, i.e. **zero**, hammering the limit the retry exists to ride out.
+  Same trap as `CLICKSHIP_POLLS` derived from its own schedule.
+- 🔴 **Only 429 and 5xx are retried.** A 422 for a malformed body, a 403 for an
+  unverified domain, a bad recipient — all fail identically for ever, so a
+  retry only burns the request budget and adds to the rate-limit pressure that
+  is the usual cause.
+- 🔴 **`Idempotency-Key` is what makes the ambiguous retries safe.** A 429 is
+  refused before the message is processed, so re-sending cannot duplicate it —
+  but a 5xx or a dropped connection may mean Resend accepted it and we never
+  saw the answer. ⚠️ **The key must NOT be derived from the order number and
+  the template.** That spelling looks tidier and breaks the admin's **Resend**
+  button: same order + same kind = same key = deduplicated, so the button
+  appears to work and sends nothing. It is a fresh UUID per *deliberate* call,
+  reused across that call's retries.
+- 🔴 **The waits are bounded because this runs inside a request.** The orders
+  route has `maxDuration = 30` and its shipping re-quote can spend ~17s of it,
+  so the backoff adds at most ~2s. A `Retry-After` longer than
+  `MAX_RETRY_WAIT_MS` is honoured by **giving up**, not by sleeping through it —
+  sitting out a 60s limit would kill the checkout response, and the logged row
+  is more use than a hung request. ⚠️ `Retry-After` has two legal forms, a
+  seconds count and an HTTP-date; reading only the first returns NaN for the
+  second.
+- 🔴 **The failure is reported ONCE, on the final outcome.** `record_error`
+  counts by fingerprint and that count is read as "how many customers this
+  hit"; reporting per attempt trebles it. A send that only succeeded on a
+  *later* attempt reports **`email.throttled`** (`alert: false`) — its own
+  scope, because a retried success is not a failure and must not share a
+  fingerprint with one. **That row is the evidence the store is at Resend's
+  limit rather than past it**, which nothing else could show.
+- 🔴 **`/api/orders` now CHECKS the result** and reports
+  **`order.confirmation_unsent`**. `sendEmail` returns `false` rather than
+  throwing and this call site ignored it — so the one email customers actually
+  chase was also the one whose failure left no row naming the flow, while the
+  buy-label path had reported the identical failure since 2026-09-12. It
+  **alerts**, and is in `SHOP_ALERT_SCOPES`: a customer with no receipt is the
+  same shape as a returned parcel — nobody finds it alone, and the fix is one
+  click of Resend on the Orders screen. ⚠️ It never *fails* the order; the
+  money and the stock are committed by then, and a 500 would tell the customer
+  their order did not go through.
+- Pinned by `emailLog.test.ts` (21 tests, **nine mutations verified**).
+  ⚠️ **One existing test had to be rewritten in the same change** per the
+  standing rule: it required the two `log('failed', …)` calls to sit literally
+  inside the `!res.ok` branch and the `catch (err)`, i.e. it **pinned the
+  mechanism**, and went red against correct code once both routes funnelled
+  into one terminal exit. The property — each failure route reaches a `failed`
+  row carrying its reason — is unchanged and still checked.
+  🔑 **Two of my own new assertions failed on their own anchors**, both the same
+  mistake and both worth not repeating. The "reports once" slice ended at
+  `indexOf("await log('failed'")` — which is the **missing-API-key branch near
+  the top of the file**, so it sliced backwards to an empty string and passed
+  against anything; a mutation moving the report into the loop survived until
+  it was anchored on `reportError(lastScope` instead. And the idempotency-key
+  check read a fixed 400-character window, which runs past the function's
+  closing brace into `sendEmail`'s signature, where the word `subject` appears.
+  **Slice to the boundary you mean, never to a character count.**
+
 ### Resending one (`/api/admin/order-email`)
 `/admin` → Orders → expand shows the trail and a button per email.
 - 🔴 **The content comes from the ORDER ROW, never the request.** The body

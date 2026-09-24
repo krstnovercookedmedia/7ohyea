@@ -102,6 +102,31 @@ describe('every email the store sends is labelled', () => {
   });
 });
 
+describe('the order confirmation is the one send whose result is CHECKED', () => {
+  const ROUTE = strip(readFileSync(join(SRC, 'app/api/orders/route.ts'), 'utf8'));
+
+  it('🔴 a receipt that could not be sent leaves a row naming the ORDER', () => {
+    // `sendEmail` returns false rather than throwing and this call site ignored
+    // it, so the one email customers actually chase was also the one whose
+    // failure left nothing to find. `email.rejected` fingerprints every email
+    // the store sends together — it answers "is Resend broken", never "did
+    // THIS order's receipt go out".
+    expect(ROUTE).toMatch(/const confirmationSent = await sendEmail\(/);
+    expect(ROUTE).toMatch(/if \(!confirmationSent\)[\s\S]{0,200}?reportError\('order\.confirmation_unsent'/);
+    // It carries the order number, or nobody can act on it from /admin.
+    const at = ROUTE.indexOf("reportError('order.confirmation_unsent'");
+    expect(ROUTE.slice(at, at + 300)).toMatch(/orderNumber/);
+  });
+
+  it('⚠️ but it never fails the order', () => {
+    // The money and the stock are committed by this point; a 500 here tells the
+    // customer their order did not go through, which is worse than a missing
+    // receipt.
+    const at = ROUTE.indexOf("reportError('order.confirmation_unsent'");
+    expect(ROUTE.slice(at, at + 300)).not.toMatch(/throw|status: 5/);
+  });
+});
+
 describe('sendEmail records the outcome', () => {
   const EMAIL = strip(readFileSync(join(SRC, 'lib/email.ts'), 'utf8'));
 
@@ -120,8 +145,82 @@ describe('sendEmail records the outcome', () => {
   });
 
   it('logs BOTH failure paths, not just the rejection', () => {
-    expect(EMAIL).toMatch(/log\('failed', \{ error: `\$\{res\.status\}/);
-    expect(EMAIL).toMatch(/catch \(err\)[\s\S]{0,300}?log\('failed'/);
+    // ⚠️ Rewritten when the retry loop landed, in the same change, per the
+    // standing rule. It used to require the two `log('failed', …)` calls to sit
+    // literally inside the `!res.ok` branch and the `catch (err)` — i.e. it
+    // pinned the MECHANISM, and went red against correct code the moment both
+    // routes were funnelled into one terminal failure path. The property it
+    // exists for is unchanged: an HTTP rejection and a thrown error must each
+    // reach a `failed` row carrying its reason, rather than one of them ending
+    // the send in silence.
+    //
+    // Both branches record what went wrong…
+    expect(EMAIL).toMatch(/lastScope = 'email\.rejected'[\s\S]{0,120}?lastMessage = `\$\{res\.status\}/);
+    expect(EMAIL).toMatch(/catch \(err\)[\s\S]{0,200}?lastScope = 'email\.failed'/);
+    // …and the single exit that both fall through to writes the row.
+    expect(EMAIL).toMatch(/await log\('failed', \{ error: lastMessage/);
+    // A `return false` that skips the row is the regression this guards.
+    const tail = EMAIL.slice(EMAIL.indexOf('for (let attempt'));
+    expect(tail.match(/return false/g) || []).toHaveLength(1);
+  });
+
+  it('🔴 a retry reuses ONE idempotency key, so it cannot duplicate a receipt', () => {
+    // A 5xx or a dropped connection may mean Resend accepted the message and we
+    // never saw the answer. The key is what makes offering it again safe.
+    expect(EMAIL).toMatch(/const idempotencyKey = newIdempotencyKey\(\)/);
+    expect(EMAIL).toMatch(/'Idempotency-Key': idempotencyKey/);
+    // Minted OUTSIDE the attempt loop — inside it, every retry would carry a
+    // fresh key and the guard would be decorative.
+    expect(EMAIL.indexOf('const idempotencyKey')).toBeLessThan(EMAIL.indexOf('for (let attempt'));
+    // 🔴 And never derived from the message, which would make the admin's
+    // Resend button a no-op: same order + same template = same key = deduped.
+    // ⚠️ Sliced to the function's OWN body, not a fixed window. A 400-character
+    // one runs past the closing brace into `sendEmail`'s signature, which names
+    // `subject` — so the assertion failed against correct code.
+    const at = EMAIL.indexOf('function newIdempotencyKey');
+    expect(at).toBeGreaterThan(-1);
+    const fn = EMAIL.slice(at, at + EMAIL.slice(at).indexOf('\n}') + 2);
+    expect(fn).not.toMatch(/orderNumber|subject|recipients|kind/);
+  });
+
+  it('🔴 only transient refusals are retried', () => {
+    // Retrying a 422 or a 403 cannot work and adds to the rate-limit pressure
+    // that is the usual cause in the first place.
+    expect(EMAIL).toMatch(/if \(!isTransientStatus\(res\.status\)\) break/);
+    expect(EMAIL).toMatch(/status === 429 \|\| status >= 500/);
+  });
+
+  it('🔴 the backoff has an entry per retry, and stays inside the route budget', () => {
+    // A missing entry sleeps `undefined` — zero — and hammers the limit the
+    // retry exists to ride out. The `CLICKSHIP_POLLS` trap.
+    const attempts = Number(/const SEND_ATTEMPTS = (\d+)/.exec(EMAIL)?.[1]);
+    const backoff = JSON.parse(/const SEND_BACKOFF_MS = (\[[^\]]*\])/.exec(EMAIL)![1]) as number[];
+    expect(attempts).toBeGreaterThan(1);
+    expect(backoff).toHaveLength(attempts - 1);
+    expect(backoff.every(n => Number.isFinite(n) && n > 0)).toBe(true);
+    // Ascending: a flat or shrinking backoff spends its budget on requests
+    // rather than on waiting out the window.
+    expect([...backoff].sort((a, b) => a - b)).toEqual(backoff);
+    // The orders route allows 30s and its shipping re-quote can take ~17s.
+    expect(backoff.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(3000);
+  });
+
+  it('🔴 reports the failure ONCE, not once per attempt', () => {
+    // `record_error` counts by fingerprint, and that count is read as "how many
+    // customers this hit". Reporting per try trebles it.
+    // ⚠️ The end anchor is the terminal report, NOT the first
+    // `await log('failed'` — that one is the missing-API-key branch near the
+    // top of the file, so slicing to it yields an EMPTY string and the
+    // assertion passes against anything. A mutation that moved the report into
+    // the loop survived until this was corrected.
+    const from = EMAIL.indexOf('for (let attempt');
+    const to = EMAIL.indexOf('reportError(lastScope');
+    expect(from).toBeGreaterThan(-1);
+    expect(to).toBeGreaterThan(from);
+    const loop = EMAIL.slice(from, to);
+    expect(loop).not.toMatch(/reportError\('email\.rejected'/);
+    expect(loop).not.toMatch(/reportError\('email\.failed'/);
+    expect(EMAIL).toMatch(/reportError\(lastScope,/);
   });
 
   it('🔴 logs a missing API key as a failure rather than staying silent', () => {

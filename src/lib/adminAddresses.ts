@@ -56,7 +56,22 @@ export function splitAddresses(v: string | null | undefined): string[] {
  * flag makes the next shop-facing alert route itself to the developer by
  * omission.
  */
-export const SHOP_ALERT_SCOPES: readonly string[] = ['shipping.delivery.problem'];
+export const SHOP_ALERT_SCOPES: readonly string[] = [
+  'shipping.delivery.problem',
+  // 🔴 A customer who has no order confirmation is the same shape as a returned
+  // parcel: nobody finds it on their own, the person who can fix it is whoever
+  // works the Orders screen (one click of Resend), and the symptom otherwise is
+  // a customer who assumes the order did not go through and writes in — which
+  // is exactly the two-a-day this was added for. It is NOT a developer's row.
+  //
+  // ⚠️ It alerts although it is about email failing, which is the one place the
+  // "you cannot email someone to say email is broken" rule bends: `sendEmail`
+  // has already exhausted its retries against ONE recipient by the time this
+  // fires, and the usual cause is a per-message refusal rather than the account
+  // being down. `record_error` allows one alert per fingerprint per hour, so
+  // even a total outage cannot turn this into a storm.
+  'order.confirmation_unsent',
+];
 
 /** Values that mean "send these to nobody", beyond a blank string. */
 const OFF = new Set(['off', 'none', 'no', 'false', '-']);

@@ -278,7 +278,24 @@ export async function POST(req: NextRequest) {
       payment_method: paymentMethod,
       notes,
     }, catalog);
-    await sendEmail(body.email, placed.subject, placed.html, undefined, { kind: 'order_confirmation', orderNumber });
+    // 🔴 The RESULT is checked. `sendEmail` returns false rather than throwing,
+    // and this call site ignored it — so the one email customers actually chase
+    // was also the one whose failure left no row naming the flow. `email.*`
+    // fingerprints every email the store sends together, which answers "is
+    // Resend broken" and not "did THIS order's receipt go out". Reported after
+    // the retries inside sendEmail are exhausted, so a row here means the
+    // customer has no receipt and someone has to resend it from /admin.
+    // It never fails the order: the money and the stock are already committed,
+    // and a 500 here would tell the customer their order did not go through.
+    const confirmationSent = await sendEmail(
+      body.email, placed.subject, placed.html, undefined,
+      { kind: 'order_confirmation', orderNumber },
+    );
+    if (!confirmationSent) {
+      await reportError('order.confirmation_unsent', 'order confirmation was not accepted for sending', {
+        detail: { orderNumber, to: body.email }, alert: true,
+      });
+    }
 
     // The ADMIN copy below is a different email with a different job, so it
     // keeps its own body — but it lists the same lines, and through the same

@@ -69,11 +69,108 @@ async function logEmail(row: {
   }
 }
 
-// Never throws, so a Resend outage can't turn a successful order into a 500.
-// Returns whether the send actually succeeded: callers that record "we notified
-// this customer" (the loyalty crons) must not persist that marker on a failure,
-// or the customer silently never gets the mail. Callers that treat email as
-// best-effort can keep ignoring the result.
+/**
+ * How many times one message is offered to Resend, and how long it waits
+ * between tries. Read the note on `sendEmail` before changing either.
+ *
+ * ⚠️ `SEND_BACKOFF_MS` must carry `SEND_ATTEMPTS - 1` entries: the loop reads
+ * `SEND_BACKOFF_MS[attempt]` and a missing one sleeps `undefined`, i.e. zero,
+ * which hammers the rate limit the retry exists to ride out. Same trap as
+ * `CLICKSHIP_POLLS` being derived from its own schedule.
+ *
+ * 🔴 The total added wait (2.0s) must stay well inside the orders route's
+ * `maxDuration = 30`, whose shipping re-quote already spends up to ~17s.
+ */
+const SEND_ATTEMPTS = 3;
+const SEND_BACKOFF_MS = [600, 1400];
+const MAX_RETRY_WAIT_MS = 2000;
+
+/**
+ * Is this worth offering again?
+ *
+ * 429 is the one that matters — Resend's default allowance is 2 requests a
+ * second and one checkout fires two sends — but a 5xx is Resend's own fault
+ * and equally temporary. Everything else (422 malformed, 403 unverified
+ * domain, a bad recipient) fails identically for ever, so a retry only wastes
+ * the request budget and adds to the rate-limit pressure.
+ */
+function isTransientStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/**
+ * `Retry-After`, in milliseconds. Returns null when absent or unparseable so
+ * the caller falls back to its own backoff.
+ *
+ * ⚠️ The header has TWO legal forms — a count of seconds, and an HTTP-date —
+ * and reading only the first silently returns NaN for the second.
+ */
+function parseRetryAfter(value: string | null): number | null {
+  const v = (value || '').trim();
+  if (!v) return null;
+  const secs = Number(v);
+  if (Number.isFinite(secs) && secs >= 0) return Math.round(secs * 1000);
+  const at = Date.parse(v);
+  if (!Number.isNaN(at)) return Math.max(0, at - Date.now());
+  return null;
+}
+
+/**
+ * A fresh key per DELIBERATE send, stable across that send's retries.
+ *
+ * 🔴 It must NOT be derived from the order number and kind. That spelling
+ * looks tidier and would break the admin's Resend button: the same order and
+ * the same template produce the same key, so Resend would dedupe the second
+ * request and the button would appear to work while sending nothing.
+ */
+function newIdempotencyKey(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (typeof c?.randomUUID === 'function') return c.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
+}
+
+/**
+ * 🔴 **One refusal used to lose a customer's receipt for ever.** Resend was
+ * offered each message exactly once: a `429 Too Many Requests` — or any
+ * transient 5xx, or a dropped connection — meant the order confirmation was
+ * simply never sent, the customer saw the success screen anyway, and nothing
+ * ever tried again. That is the shape of "the email never arrived and it is
+ * not in junk": a message Resend refused never reaches Resend's own log, so
+ * looking there finds nothing and the search moves on to spam folders.
+ *
+ * 🔑 **429 is not a hypothetical here.** Resend's default is **2 requests per
+ * second**, and placing one order fires two sends back to back with no gap
+ * (the customer's receipt, then the admin alert) — `campaign.ts` already paces
+ * itself at `CAMPAIGN_SEND_GAP_MS` for exactly this reason while the
+ * transactional path had no pacing and no retry at all. Two checkouts landing
+ * in the same second is four requests.
+ *
+ * ⚠️ **Only transient statuses are retried.** A 422 for a malformed body, a
+ * 403 for an unverified domain, a bad address — those fail identically for
+ * ever, so retrying wastes the request budget and triples the pressure on the
+ * very rate limit that is the usual cause.
+ *
+ * 🔴 **`Idempotency-Key` is what makes the ambiguous retries safe.** A 429 is
+ * refused before the message is processed, so re-sending cannot duplicate it —
+ * but a 5xx or a dropped connection may mean Resend accepted it and we never
+ * saw the answer. The key is minted ONCE per call and reused by every attempt,
+ * so a retry of the same message is deduplicated while a deliberate second
+ * send (the admin's Resend button) mints a new one and goes through. Were the
+ * header ever ignored, the worst case is a duplicate receipt, which is
+ * strictly better than a missing one.
+ *
+ * ⚠️ **The waits are bounded because this runs inside a request.** The orders
+ * route has `maxDuration = 30` and its shipping re-quote can spend ~17s of it,
+ * so the backoff adds at most ~2s. A `Retry-After` longer than that is honoured
+ * by giving up rather than by waiting: sitting out a 60s limit would kill the
+ * checkout response, and the logged row is more use than a hung request.
+ *
+ * Never throws, so a Resend outage can't turn a successful order into a 500.
+ * Returns whether the send actually succeeded: callers that record "we notified
+ * this customer" (the loyalty crons) must not persist that marker on a failure,
+ * or the customer silently never gets the mail. Callers that treat email as
+ * best-effort can keep ignoring the result.
+ */
 export async function sendEmail(
   to: string | string[],
   subject: string,
@@ -112,14 +209,10 @@ export async function sendEmail(
   // failure; `htmlToText` already returns '' rather than throwing.
   const plainText = htmlToText(html);
 
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
+  // Minted once, reused by every retry of THIS message — see the note above.
+  const idempotencyKey = newIdempotencyKey();
+
+  const payload = JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
         // 🔴 An ARRAY, always — never a comma-separated string. Resend's API
         // takes `to` as a string or an array, and it does NOT split a string on
@@ -143,34 +236,78 @@ export async function sendEmail(
         // keeps working for customers who just hit reply.
         ...(replyTo ? { reply_to: replyTo } : {}),
         ...(attachments?.length ? { attachments } : {}),
-      }),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      // alert:false — notifying by email that email is broken can't work.
-      void reportError('email.rejected', `${res.status} ${body}`.slice(0, 300), {
-        detail: { subject }, alert: false,
+  });
+
+  // What went wrong on the most recent attempt. `lastErr` keeps the thrown
+  // object where there was one, so `reportError` still records its stack.
+  let lastErr: unknown = null;
+  let lastMessage = '';
+  let lastScope: 'email.rejected' | 'email.failed' = 'email.failed';
+
+  for (let attempt = 0; attempt < SEND_ATTEMPTS; attempt++) {
+    let retryAfterMs: number | null = null;
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: payload,
       });
-      await log('failed', { error: `${res.status} ${body}`.slice(0, 500) });
-      return false;
+      if (res.ok) {
+        // 🔑 Resend answers an accepted send with `{"id":"..."}`, and this code
+        // used to discard it. That id is the ONLY handle that looks the message
+        // up in Resend's dashboard, which is where delivered / bounced /
+        // complained is decided — so without it a row reading `sent` means no
+        // more than "Resend took it" and the trail ends at our own door. Parsed
+        // defensively: a body that does not come back as expected must not turn
+        // a successful send into a failure.
+        const providerId = await res.json()
+          .then((d: unknown) => String((d as { id?: unknown } | null)?.id ?? '') || null)
+          .catch(() => null);
+        if (attempt > 0) {
+          // 🔑 A send that only succeeded on the second offer is the evidence
+          // that the store is AT Resend's limit rather than past it — the row
+          // that turns "are we being throttled?" from a guess into a number.
+          // Its own scope, because a retried success is not a failure and must
+          // not share a fingerprint with one.
+          void reportError('email.throttled', `succeeded on attempt ${attempt + 1}: ${lastMessage}`.slice(0, 300), {
+            detail: { subject, kind, attempts: attempt + 1 }, alert: false,
+          });
+        }
+        await log('sent', { providerId });
+        return true;
+      }
+      const body = await res.text().catch(() => '');
+      lastErr = null;
+      lastScope = 'email.rejected';
+      lastMessage = `${res.status} ${body}`;
+      if (!isTransientStatus(res.status)) break;
+      retryAfterMs = parseRetryAfter(res.headers.get('retry-after'));
+    } catch (err) {
+      lastErr = err;
+      lastScope = 'email.failed';
+      lastMessage = err instanceof Error ? err.message : String(err);
     }
-    // 🔑 Resend answers an accepted send with `{"id":"..."}`, and this code used
-    // to discard it. That id is the ONLY handle that looks the message up in
-    // Resend's dashboard, which is where delivered / bounced / complained is
-    // decided — so without it a row reading `sent` means no more than "Resend
-    // took it" and the trail ends at our own door. Parsed defensively: a body
-    // that does not come back as expected must not turn a successful send into
-    // a failure.
-    const providerId = await res.json()
-      .then((d: unknown) => String((d as { id?: unknown } | null)?.id ?? '') || null)
-      .catch(() => null);
-    await log('sent', { providerId });
-    return true;
-  } catch (err) {
-    void reportError('email.failed', err, { detail: { subject }, alert: false });
-    await log('failed', { error: err instanceof Error ? err.message : String(err) });
-    return false;
+    if (attempt === SEND_ATTEMPTS - 1) break;
+    // A wait longer than the budget is honoured by giving up, not by sleeping
+    // through it — see the note on this function.
+    const wait = retryAfterMs ?? SEND_BACKOFF_MS[attempt];
+    if (wait > MAX_RETRY_WAIT_MS) break;
+    await new Promise(r => setTimeout(r, wait));
   }
+
+  // 🔴 Reported ONCE, on the final outcome, never per attempt. `record_error`
+  // counts occurrences by fingerprint, so reporting each try would treble the
+  // number against a scope people read as "how many customers this hit".
+  // alert:false — notifying by email that email is broken can't work.
+  void reportError(lastScope, lastErr ?? lastMessage.slice(0, 300), {
+    detail: { subject, kind, attempts: SEND_ATTEMPTS }, alert: false,
+  });
+  await log('failed', { error: lastMessage.slice(0, 500) });
+  return false;
 }
 
 // `splitAddresses` lives in `adminAddresses.ts` — import-free, so `report.ts`
