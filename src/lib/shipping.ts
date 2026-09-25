@@ -2803,13 +2803,49 @@ export async function validateShipping(
   }
 
   const on = providersEnabled();
-  if (!on.shippo && !on.clickship) return fallback;
+  // 🔴 NO CARRIER IS CONFIGURED AT ALL, so EVERY order is charged the flat rate
+  // — and until 2026-09-25 that happened in total silence.
+  //
+  // This is the worst of the flat-rate exits and the least likely to be
+  // noticed: it is not one address failing, it is the whole store quoting
+  // nothing, and the storefront looks completely healthy while it does. Both
+  // keys vanish together on exactly the events this project has already had —
+  // a fresh environment, an ownership move, an env var edited in Vercel.
+  // `getRates()`'s own config rows cannot cover it, because with both providers
+  // off this returns before `getRates` is ever called.
+  //
+  // ⚠️ It ALERTS, alone among the flat-rate rows, and the reasoning is the same
+  // as `shipping.delivery.problem`: the others are a count of something
+  // legitimate, and this one is the store having silently stopped asking.
+  if (!on.shippo && !on.clickship) {
+    void reportError('shipping.noproviders',
+      `neither carrier is configured, so every order is charged the flat $${FLAT_RATE_FALLBACK}`,
+      { detail: { order: orderNumber || null, shippo: on.shippo, clickship: on.clickship } });
+    return fallback;
+  }
   const postal = String(address?.postal || '').trim();
   const province = String(address?.province || '').trim();
   // Format-checked, not just present: a malformed code is rejected by both
   // carriers, and quoting it here would record a `shipping.shippo.norates` row
   // that reads as a misconfiguration rather than a bad address.
-  if (!province || !isCanadianPostal(postal)) return fallback;
+  //
+  // ⚠️ Counted, not alerted. The orders route already refuses an incomplete
+  // postal code and a province that contradicts it, so reaching here is a
+  // genuinely unquotable address rather than a fault — but it still pays $25,
+  // and every exit that charges the flat rate now says so.
+  if (!province || !isCanadianPostal(postal)) {
+    void reportError('shipping.unquotable',
+      `the address cannot be quoted, so the order was charged the flat $${FLAT_RATE_FALLBACK}`,
+      {
+        detail: {
+          order: orderNumber || null,
+          province: province || null,
+          postalOk: isCanadianPostal(postal),
+        },
+        alert: false,
+      });
+    return fallback;
+  }
 
   const shipment: Shipment = {
     from: shipFrom(),

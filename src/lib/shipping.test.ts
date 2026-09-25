@@ -10,6 +10,18 @@ import {
 } from './shipping';
 import { SITE } from '../config/site';
 
+/**
+ * 🔑 Strip comments before reading this file's own source.
+ *
+ * `validateShipping` carries more prose than code, and that prose names every
+ * scope and every spelling these checks look for — so a raw-source version
+ * passes against a mutant that deleted the call and left the paragraph
+ * explaining it. That is the `noComments()` rule this codebase has now paid
+ * for seven times.
+ */
+const noComments = (s: string) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+
 // The point of the diagnostic is to distinguish failure modes that all look
 // identical to a customer (flat $12 shipping). These cover each one, because in
 // practice they're reached only by misconfiguring a live Shippo account.
@@ -787,7 +799,66 @@ describe('validateShipping label', () => {
     expect(call).toMatch(/drift:/);
   });
 
-  it('🔴 an order placed AT the flat rate is recorded, not silent', () => {
+  // ── the invariant, rather than one more per-bug guard ────────────────────
+  // 🔴 EVERY EXIT THAT CHARGES THE FLAT RATE MUST REPORT. Four causes of a $25
+  // order were each found by a customer days later, and what made all four
+  // expensive was not the fault — it was that the order landed in the database
+  // indistinguishable from an address no carrier serves. Instrumenting them one
+  // at a time only ever covers the ones somebody already knows about.
+  //
+  // 🔑 This found TWO more the moment it was written: no carrier configured at
+  // all (every order silently $25, the whole store quoting nothing), and an
+  // unquotable address. Neither was on anyone's list.
+
+  it('🔴 no exit charges the flat rate in silence', () => {
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const fn = noComments(
+      lib.slice(
+        lib.indexOf('export async function validateShipping'),
+        lib.indexOf('// ── Diagnostics'),
+      ),
+    );
+
+    // Every place the function hands back the fallback. `return fallback` is
+    // the common spelling; the claim-equals-flat path returns a literal so the
+    // customer's own label survives, so that shape counts too.
+    const exits: number[] = [];
+    for (const m of fn.matchAll(/return (?:fallback|\{ amount: FLAT_RATE_FALLBACK)/g)) {
+      exits.push(m.index);
+    }
+    // The final `return fallback` is the one the reported paths above fall
+    // through to, so a healthy function has several.
+    expect(exits.length).toBeGreaterThanOrEqual(4);
+
+    // ⚠️ Anchored on the PRECEDING report, not on one appearing anywhere in the
+    // function — a single reportError at the top would otherwise satisfy every
+    // exit. The window back to the previous exit is that branch's own body.
+    let prev = 0;
+    for (const at of exits) {
+      const branch = fn.slice(prev, at);
+      expect(
+        branch.includes('reportError('),
+        `a flat-rate exit at offset ${at} has no reportError in its own branch`,
+      ).toBe(true);
+      prev = at;
+    }
+  });
+
+  it('🔴 the no-carrier exit ALERTS — it is the whole store, not one address', () => {
+    // Both keys go missing together on exactly the events this project has had:
+    // a fresh environment, an ownership move, an env var edited in Vercel. The
+    // storefront looks perfectly healthy while every order pays $25.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const fn = noComments(lib.slice(lib.indexOf('export async function validateShipping')));
+    const call = fn.slice(fn.indexOf("reportError('shipping.noproviders'"));
+    expect(call.slice(0, call.indexOf('return fallback'))).not.toMatch(/alert:\s*false/);
+    // Its own scope: sharing shipping.flat's fingerprint would bury a
+    // store-wide outage inside a count of legitimate flat-rate orders.
+    expect(fn).toMatch(/reportError\('shipping\.noproviders'/);
+    expect(fn).toMatch(/reportError\('shipping\.unquotable'/);
+  });
+
+  it('an order placed AT the flat rate is recorded, not silent', () => {
     // The fourth cause of a $25 order and the only one that left nothing to
     // find. `validateShipping` returns at its first line when the claim already
     // equals FLAT_RATE_FALLBACK — correctly, since re-quoting someone shown $25
