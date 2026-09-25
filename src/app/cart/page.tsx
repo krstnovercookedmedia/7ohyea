@@ -309,6 +309,18 @@ export default function CartPage() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState('');
   const [liveRates, setLiveRates] = useState<LiveRate[]>([]);
+  /**
+   * The signed quote that came back with `liveRates` — opaque here, and posted
+   * with the order so the server can honour the price it already quoted instead
+   * of asking the carriers a second time. See `src/lib/quoteToken.ts`.
+   *
+   * ⚠️ It is set and cleared in EVERY place `liveRates` is, and must stay that
+   * way: a token left behind after the rates were cleared describes an address
+   * the customer has since changed, and the server would refuse it and re-quote
+   * — silently undoing the fix rather than failing. A test pins the two being
+   * written the same number of times.
+   */
+  const [quoteToken, setQuoteToken] = useState('');
   const [selectedRateKey, setSelectedRateKey] = useState('');
   const [ratesLoading, setRatesLoading] = useState(false);
   // Distinguishes "not asked yet" from "asked and got nothing". Without it an
@@ -531,7 +543,7 @@ export default function CartPage() {
   }, [form.postal, form.address, form.city, form.province]);
 
   useEffect(() => {
-    if (step !== 'checkout' || items.length === 0) { rateReq.current++; setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false); return; }
+    if (step !== 'checkout' || items.length === 0) { rateReq.current++; setLiveRates([]); setQuoteToken(''); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false); return; }
     // Trimmed once, in `quoteAddress` above, because the gate on the Place
     // order button reads the same values.
     const { postal, street, city, province } = quoteAddress;
@@ -561,7 +573,7 @@ export default function CartPage() {
     // address that cannot be shipped to as described.
     if (!quoteAddress.ok) {
       rateReq.current++;
-      setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false);
+      setLiveRates([]); setQuoteToken(''); setSelectedRateKey(''); setRatesUnavailable(false); setRatesLoading(false);
       return;
     }
     const t = setTimeout(async () => {
@@ -580,11 +592,12 @@ export default function CartPage() {
         if (seq !== rateReq.current) return;
         const rates: LiveRate[] = d.rates || [];
         setLiveRates(rates);
+        setQuoteToken(typeof d.quoteToken === 'string' ? d.quoteToken : '');
         setSelectedRateKey(rates[0] ? `${rates[0].provider}:${rates[0].id}` : '');
         setRatesUnavailable(rates.length === 0);
       } catch {
         if (seq !== rateReq.current) return;
-        setLiveRates([]); setSelectedRateKey(''); setRatesUnavailable(true);
+        setLiveRates([]); setQuoteToken(''); setSelectedRateKey(''); setRatesUnavailable(true);
       }
       if (seq === rateReq.current) setRatesLoading(false);
     }, 900);
@@ -810,9 +823,17 @@ export default function CartPage() {
           subtotal,
           shipping,
           // Which service they picked, so the admin panel knows what was sold
-          // instead of guessing at ship time. The server re-quotes the price
-          // regardless — this only tells two equally-priced services apart.
+          // instead of guessing at ship time. It cannot buy a price: with a
+          // signed quote it has to name a service that token actually offered,
+          // and without one the server re-quotes and this only tells two
+          // equally-priced services apart.
           shipping_method: selectedRate ? `${selectedRate.carrier} · ${selectedRate.service}` : undefined,
+          // 🔴 The signed quote these rates came with. It is what lets the
+          // server honour the price on this screen without asking the carriers
+          // again — the second question is where three of the four silent
+          // flat-$25 bugs lived. Sent only when a rate was actually picked: a
+          // token beside the flat rate would describe a choice nobody made.
+          quote_token: selectedRate ? quoteToken || undefined : undefined,
           tax,
           total,
           attribution,

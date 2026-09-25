@@ -60,6 +60,12 @@ export const createOrderSchema = z.object({
   // apart, so it can't influence the price — hence a plain length cap rather than
   // an enum of carrier names, which would reject any carrier we haven't hardcoded.
   shipping_method: shortText(120).optional(),
+  // The signed quote `/api/shipping-rates` issued. Opaque here on purpose: it
+  // is verified cryptographically in `quoteToken.ts`, so the only thing a
+  // schema can usefully do is cap its length. A zod shape for it would be a
+  // second, weaker copy of that check — and rejecting a malformed token with a
+  // 400 would turn a graceful fall-back-to-re-quote into a failed checkout.
+  quote_token: z.string().max(2000).optional(),
   discount_code: shortText(40).optional(),
   referral_code: shortText(40).optional(),
   points_redeem: z.coerce.number().int().min(0).max(1_000_000).optional(),

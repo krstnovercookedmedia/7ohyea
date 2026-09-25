@@ -4,6 +4,7 @@ import type { WeighedItem } from '@/lib/parcelWeight';
 import { getProducts } from '@/lib/productsServer';
 import type { Product } from '@/lib/products';
 import { isCanadianPostal } from '@/lib/postal';
+import { signQuote } from '@/lib/quoteToken';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { shippingRatesSchema } from '@/lib/schemas';
 
@@ -109,7 +110,33 @@ export async function POST(req: NextRequest) {
     // Four, not three: three carriers are allowed (Canada Post, Purolator, UPS)
     // and at three slots the runner-up service could only appear by displacing
     // a whole carrier. Four fits all three plus the best second option.
-    return NextResponse.json({ rates: bestRateChoices(rates, 4) });
+    const choices = bestRateChoices(rates, 4);
+    // 🔴 The quote is SIGNED, so the order does not have to ask the carriers a
+    // second time. Three of the four causes of a silent flat-$25 order were the
+    // cart's quote and the order's re-quote disagreeing — a clock, a partial
+    // rate list, a re-price — and none of them can exist when there is only one
+    // quote. See `quoteToken.ts`.
+    //
+    // ⚠️ Signed AFTER the filtering, never before: the token attests to what
+    // the customer can actually pick, and signing the raw list would honour a
+    // service the store does not sell (`shipServices.ts`) or a carrier the
+    // allow-list excluded because its labels cannot be bought.
+    //
+    // `undefined` rather than null when there is no key — the field simply does
+    // not appear, and the cart posts nothing, and the order re-quotes exactly
+    // as it did before this existed.
+    //
+    // 🔴 Signed over the ADDRESS AS POSTED, not over `shipment.to`. The
+    // shipment renames `street` to `street1` and slices it — so fingerprinting
+    // it would hash an empty street here and the real one at checkout, and
+    // every token would be refused for a reason nothing on screen could show.
+    // Both ends must fingerprint the same field from the same source.
+    const quoteToken = signQuote(
+      choices,
+      { street: addr.street, city: addr.city, province, postal },
+      shipment.parcel.weight,
+    ) ?? undefined;
+    return NextResponse.json({ rates: choices, quoteToken });
   } catch {
     return NextResponse.json({ rates: [] });
   }

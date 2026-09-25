@@ -1259,18 +1259,108 @@ what the programme owed. Both halves now live in one tab.
   **Four mutations verified**, the one that matters being a **brand-new silent
   exit** added where none existed — which is the case the invariant exists for,
   and the only kind of test that can catch a cause nobody has thought of.
-  ⏭️ **What this does NOT close, and the decision it leaves open.** Three of the
-  four causes are one class: **the cart and the order are two separate carrier
-  quotes, and they disagreed** (different clocks · a partial list · a re-price).
-  The re-quote exists to prove the browser's number came from us — an
-  *authentication* job solved with a second *pricing* call, which is where all
-  three lived. **Signing the cart's quote** (HMAC over rates + address + parcel,
-  short expiry, verified instead of re-quoted) would delete that class by
-  construction and is *stricter* than today's $3 band, which accepts any claim
-  near any real rate. Costs: a new secret, the token must bind the basket or
-  somebody quotes a cheap lane and ships an expensive one, and expiry must fall
-  back to today's re-quote rather than to $25. **Not built — put to the owner
-  2026-09-25.**
+  ✅ **The class it left open is now closed too — see the signed quote below.**
+
+  #### 🔴 THE SIGNED QUOTE: the order stops asking the carriers twice (2026-09-25)
+  `src/lib/quoteToken.ts`. Three of the four causes above are **one class**: the
+  cart and the order are two separate carrier quotes seconds apart, and they
+  disagreed — a clock that cut ClickShip off, a partial Freightcom rate list, a
+  $1.54 re-price. All three are fixed. All three existed **only because the
+  question was asked twice.**
+  🔑 **The re-quote was doing an AUTHENTICATION job with a PRICING call.** All it
+  ever needed to establish is *did this number come from us* — and every one of
+  those bugs lived in the machinery of asking again. `/api/shipping-rates` now
+  signs what it offered (HMAC-SHA256 over the rate list + an address fingerprint
+  + the parcel weight + issued-at); the cart posts the opaque string back as
+  `quote_token`; `validateShipping` verifies it and **makes no carrier call at
+  all**. One quote, so nothing can disagree with it.
+  🔴 **It is STRICTER than what it replaces, not a relaxation.** The re-quote
+  path accepts any claim within **$3** of a rate the carriers happen to return
+  now (`SHIPPING_DRIFT_TOLERANCE`, itself the fix for cause 3). A signature
+  accepts **only a rate this server actually issued**. Forged, edited, replayed
+  onto another address, or expired buys nothing.
+  🔴 **NOTHING here may fail open to the flat rate, and that is the whole safety
+  argument.** Every rejection falls **through** to today's re-quote, so a bug in
+  this file costs a carrier call and never a customer's $25 — pinned by a test
+  that there is no exit at all between the verify and the provider gate.
+  🔴 **It verifies BEFORE the provider and address gates**, deliberately: behind
+  them, a store with its keys unset would refuse a perfectly good signed quote
+  and charge $25, which is the exact failure `shipping.noproviders` exists to
+  catch.
+  🔴 **It works with NO configuration.** `QUOTE_SIGNING_SECRET` if set, otherwise
+  a key **derived from `SUPABASE_SERVICE_ROLE_KEY`** by an HKDF extract (one HMAC
+  with a purpose-naming salt — a token leaks nothing about the credential
+  underneath it). This project sets its env vars by hand and its own standing
+  lesson is that **a feature which stays inert until somebody remembers a setup
+  step gets reported as broken** (`subscribers.source`; `CRON_SECRET` unset in
+  Production for weeks). A shipping fix that silently does nothing would be that
+  trap on the one path that has already cost four rounds of diagnosis.
+  ⚠️ **Deliberately NOT `ADMIN_PASSWORD`**, which doubles as the signing key for
+  every admin session: rotating it already logs every admin out, and coupling
+  checkout to that blast radius makes a routine credential change a shipping
+  change. Rotating the service key costs a re-quote and nothing else.
+  🔴 **What is bound, and why each one.** The **rate list** (all four, not the
+  one the cart pre-selects — the customer may switch, and a token that only works
+  if you accept the default is one that mostly does not work); the **address**
+  (or a Niagara Falls quote prices a parcel to Iqaluit, *looking exactly like the
+  feature working*); the **parcel weight** (or one tablet's quote ships a 5 kg
+  box). Weight alone identifies the parcel — `defaultParcel`'s dimensions are
+  constant.
+  ⚠️ **The fingerprint EXCLUDES the unit line and the phone**, because only one
+  end quotes them: `/api/shipping-rates` does not put the unit in its shipment
+  while `validateShipping` does. Binding on it would refuse a token for every
+  customer living in an apartment — silently, and only for them. Neither changes
+  a rate. It also normalises case and whitespace, because the cart posts trimmed
+  values and the order posts the raw form fields.
+  🔴 **Signed over the address AS POSTED, never over `shipment.to`.** That object
+  renames `street` to `street1`, so fingerprinting it hashes an empty street at
+  one end and the real one at the other — every token refused, for a reason
+  nothing on any screen could show. Both ends must fingerprint the same field
+  from the same source. Mutation-verified.
+  ⚠️ **Signed AFTER `bestRateChoices()`**, or the token would authorise a service
+  the store chose not to sell (`shipServices.ts`) or a carrier the allow-list
+  excluded because its labels cannot be bought — the original UPS incident,
+  reintroduced with a signature making it authoritative.
+  ⚠️ **`QUOTE_TTL_MS` is 60 minutes, and it bounds REPLAY, not freshness.** The
+  store already commits to the price the customer was shown (`shipping.drift`
+  charges the shown figure, not the carrier's newer one) and the cart displays
+  its quote until the address changes — so a token outliving the carrier's
+  pricing is the policy already in force. A replay can only buy a price this
+  server offered for that exact address and parcel. A test caps it at 4 hours as
+  a **tripwire**: raising it is a decision, not a tidy-up.
+  ⚠️ **Server-only — the cart must never import it.** It reads the key and
+  imports `node:crypto`; the cart holds the token as an opaque string. Same rule
+  as `upload.ts` vs `uploadKey.ts`, with a far worse failure. Pinned.
+  ⚠️ **The token is cleared everywhere the rates are** (four sites), pinned by a
+  count. A token left behind after the rates were cleared describes an address
+  the customer has since changed — the server refuses it and re-quotes, so **the
+  fix switches itself off with nothing failing**, which is the exact silence this
+  area exists to end.
+  🔴 **`shipping.quote.token` (`alert: false`) records a token that WAS issued
+  and did not hold**, with the reason **in the message** so `record_error` gives
+  each reason its own row and its own count. **`absent` and `no-key` are not
+  reported**: they are the ordinary state of an older cart or a deployment with
+  no key, and a permanent row at the top of a screen headed *"failures the store
+  recovered from silently"* is how a log stops being read — the trap the
+  ClickShip label row already taught.
+  ⚠️ **`validateShipping`'s extras are an OBJECT, not two more positional
+  arguments** (`{ orderNumber, quoteToken }`). Both are optional strings, so
+  passing them the wrong way round would typecheck perfectly and fail in silence
+  — the token never verifying, and every row naming a token where the order
+  belongs.
+  Pinned by `quoteToken.test.ts` (31 tests) plus five in `shipping.test.ts`,
+  **twenty-two mutations verified**. ⚠️ Two survived the first pass, both
+  instructive: an `if (!claimedLabel) return …` guard **could never fire** (the
+  `find` already requires an exact label match) and was deleted rather than
+  tested around — the shape this file already records as worse than nothing; and
+  the payload-version check survived until a test **re-derived the key to mint a
+  validly-signed payload that is still wrong**, because nothing exported can make
+  one and a signature proves the payload is *ours*, not that it is *readable*.
+  ⚠️ The invariant above had to be **strengthened in the same change**: this
+  function now reports things that are not about the flat rate, and one of them
+  sits between two flat-rate exits — so "a reportError somewhere in the window"
+  would let an unrelated row stand in for a deleted one. The **last** report
+  before each exit must name the flat rate.
 ### 🔴 A PO BOX is Canada Post only, and it is enforced in `getRates()` (2026-09-22)
 `src/lib/poBox.ts`. Canada Post is the only carrier this store sells that
 delivers to a PO box — `shipServices.ts` already recorded that, which is why its

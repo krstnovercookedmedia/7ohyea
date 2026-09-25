@@ -36,6 +36,11 @@ const ENV_KEYS = [
   // allow-list means "allow everything", the leak would silently narrow later
   // tests instead of failing them.
   'SHIP_CARRIERS', 'SHIPPO_CARRIERS', 'CLICKSHIP_CARRIERS',
+  // Both halves of the signed quote's key. Cleared here so every test in this
+  // file that does NOT set one exercises the re-quote path exactly as before —
+  // an ambient service key in the environment would otherwise switch a
+  // behaviour on for some machines and not others.
+  'QUOTE_SIGNING_SECRET', 'SUPABASE_SERVICE_ROLE_KEY',
 ] as const;
 const saved: Record<string, string | undefined> = {};
 
@@ -833,13 +838,24 @@ describe('validateShipping label', () => {
     // ⚠️ Anchored on the PRECEDING report, not on one appearing anywhere in the
     // function — a single reportError at the top would otherwise satisfy every
     // exit. The window back to the previous exit is that branch's own body.
+    // ⚠️ And on the report being ABOUT the flat rate. The function reports
+    // other things now — `shipping.quote.token` records a signed quote that did
+    // not verify, and it sits between two of these exits — so "a reportError
+    // somewhere in the window" would let an unrelated row stand in for a
+    // deleted one. The last report before the exit has to name the flat rate,
+    // which every one of them does and none of the others do.
     let prev = 0;
     for (const at of exits) {
       const branch = fn.slice(prev, at);
+      const reported = branch.lastIndexOf('reportError(');
       expect(
-        branch.includes('reportError('),
+        reported >= 0,
         `a flat-rate exit at offset ${at} has no reportError in its own branch`,
       ).toBe(true);
+      expect(
+        branch.slice(reported),
+        `the report before the flat-rate exit at offset ${at} does not say the flat rate was charged`,
+      ).toMatch(/flat/);
       prev = at;
     }
   });
@@ -916,7 +932,7 @@ describe('validateShipping label', () => {
     // a malformed body, silently.
     let out: { amount: number } | undefined;
     const rows = await reportsFrom(async v => {
-      out = await v(0, undefined, addr, 1, undefined, 'ORD-ZERO1');
+      out = await v(0, undefined, addr, 1, undefined, { orderNumber: 'ORD-ZERO1' });
     });
     expect(out?.amount).toBe(FLAT_RATE_FALLBACK);
     const hit = rows.find(r => r.scope === 'shipping.flat');
@@ -946,6 +962,88 @@ describe('validateShipping label', () => {
     expect(rateCalls(fetchMock)).toHaveLength(0);
   });
 
+  // ── the signed quote ──────────────────────────────────────────────────────
+  // 🔴 Three of the four causes of a silent flat-$25 order were the cart's
+  // quote and the order's re-quote disagreeing — a clock, a partial rate list,
+  // a $1.54 re-price. All three are fixed, and all three existed only because
+  // the carriers were asked twice. These pin that a verified token means they
+  // are asked ONCE, and that nothing about it can reach the flat rate.
+
+  it('🔴 honours a signed quote without calling a carrier at all', async () => {
+    process.env.QUOTE_SIGNING_SECRET = 'test-secret-for-shipping-spec';
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    // Deliberately quoting something ELSE. If a carrier is asked, this is what
+    // comes back and the assertion below cannot pass by coincidence.
+    const fetchMock = stubShippo(201, { rates: [] });
+    const { signQuote } = await import('./quoteToken');
+    const { validateShipping, defaultParcel } = await import('./shipping');
+    const token = signQuote(
+      [{ carrier: 'UPS', service: 'Standard', amount: 15.35 }],
+      addr, defaultParcel(1).weight,
+    )!;
+    const out = await validateShipping(15.35, 'UPS · Standard', addr, 1, undefined, { quoteToken: token });
+    expect(out).toEqual({ amount: 15.35, label: 'UPS · Standard' });
+    // The point of the whole change: no second question, so no second clock,
+    // no partial rate list and no re-price.
+    expect(rateCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it('🔴 a token that does not verify falls through to the re-quote', async () => {
+    // The one way this could make things worse. A rejected token must cost a
+    // carrier call, never a customer's $25.
+    process.env.QUOTE_SIGNING_SECRET = 'test-secret-for-shipping-spec';
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    const fetchMock = stubShippo(201, cpRates);
+    const { validateShipping } = await import('./shipping');
+    const out = await validateShipping(
+      18.85, 'Canada Post · Xpresspost', addr, 1, undefined, { quoteToken: 'q1.forged.forged' });
+    expect(out.amount).toBe(18.85);
+    expect(rateCalls(fetchMock).length).toBeGreaterThan(0);
+  });
+
+  it('🔴 a signed quote cannot bless a price it never offered', async () => {
+    // The token is a record of what this server issued. A claim outside it gets
+    // the ordinary re-quote, and the ordinary answer when nothing matches.
+    process.env.QUOTE_SIGNING_SECRET = 'test-secret-for-shipping-spec';
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, { rates: [] });
+    const { signQuote } = await import('./quoteToken');
+    const { validateShipping, defaultParcel } = await import('./shipping');
+    const token = signQuote(
+      [{ carrier: 'UPS', service: 'Standard', amount: 15.35 }],
+      addr, defaultParcel(1).weight,
+    )!;
+    const out = await validateShipping(1.99, 'UPS · Standard', addr, 1, undefined, { quoteToken: token });
+    expect(out.amount).toBe(FLAT_RATE_FALLBACK);
+  });
+
+  it('reports a token that was issued and did not hold, without alerting', async () => {
+    process.env.QUOTE_SIGNING_SECRET = 'test-secret-for-shipping-spec';
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, cpRates);
+    const rows = await reportsFrom(v =>
+      v(18.85, 'Canada Post · Xpresspost', addr, 1, undefined,
+        { quoteToken: 'q1.forged.forged', orderNumber: 'ORD-TOKEN1' }));
+    const hit = rows.find(r => r.scope === 'shipping.quote.token');
+    expect(hit?.detail?.order).toBe('ORD-TOKEN1');
+    expect(hit?.msg).toMatch(/bad-signature/);
+  });
+
+  it('⚠️ says nothing at all when no token was sent', async () => {
+    // The ordinary state of an older cart, and of a deployment with no key. A
+    // row for it would sit permanently at the top of a screen headed "failures
+    // the store recovered from silently" — which is how a log stops being read.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, cpRates);
+    const rows = await reportsFrom(v => v(18.85, 'Canada Post · Xpresspost', addr, 1));
+    expect(rows.find(r => r.scope === 'shipping.quote.token')).toBeUndefined();
+  });
+
   // ── which ORDER a shipping row belongs to ─────────────────────────────────
   // 🔴 Every row this function writes described a fault and named no order, so
   // Kyle reporting "$25 showed up on ORD-MUFTDZJ2 and ORD-MUFVN43Z" could only
@@ -969,7 +1067,7 @@ describe('validateShipping label', () => {
 
   it('🔴 names the order on the flat-rate row', async () => {
     const rows = await reportsFrom(v =>
-      v(FLAT_RATE_FALLBACK, undefined, addr, 1, undefined, 'ORD-MUFTDZJ2'));
+      v(FLAT_RATE_FALLBACK, undefined, addr, 1, undefined, { orderNumber: 'ORD-MUFTDZJ2' }));
     const hit = rows.find(r => r.scope === 'shipping.flat');
     expect(hit?.detail?.order).toBe('ORD-MUFTDZJ2');
   });
@@ -979,7 +1077,7 @@ describe('validateShipping label', () => {
     goodOrigin();
     stubShippo(201, { rates: [] });
     const rows = await reportsFrom(v =>
-      v(18.85, 'Canada Post · Xpresspost', addr, 1, undefined, 'ORD-MUFVN43Z'));
+      v(18.85, 'Canada Post · Xpresspost', addr, 1, undefined, { orderNumber: 'ORD-MUFVN43Z' }));
     const hit = rows.find(r => r.scope === 'shipping.fallback');
     expect(hit?.detail?.order).toBe('ORD-MUFVN43Z');
   });
@@ -988,7 +1086,7 @@ describe('validateShipping label', () => {
     process.env.SHIPPO_API_KEY = 'shippo_live_x';
     goodOrigin();
     stubShippo(201, upsDrift);
-    const rows = await reportsFrom(v => v(11.53, 'UPS · Standard', addr, 1, undefined, 'ORD-DRIFT1'));
+    const rows = await reportsFrom(v => v(11.53, 'UPS · Standard', addr, 1, undefined, { orderNumber: 'ORD-DRIFT1' }));
     const hit = rows.find(r => r.scope === 'shipping.drift');
     expect(hit?.detail?.order).toBe('ORD-DRIFT1');
   });
@@ -1003,8 +1101,8 @@ describe('validateShipping label', () => {
     goodOrigin();
     stubShippo(201, { rates: [] });
     const rows = await reportsFrom(async v => {
-      await v(FLAT_RATE_FALLBACK, undefined, addr, 1, undefined, 'ORD-MUFTDZJ2');
-      await v(18.85, 'Canada Post · Xpresspost', addr, 1, undefined, 'ORD-MUFTDZJ2');
+      await v(FLAT_RATE_FALLBACK, undefined, addr, 1, undefined, { orderNumber: 'ORD-MUFTDZJ2' });
+      await v(18.85, 'Canada Post · Xpresspost', addr, 1, undefined, { orderNumber: 'ORD-MUFTDZJ2' });
     });
     expect(rows.length).toBeGreaterThan(1);
     for (const r of rows) expect(r.msg).not.toMatch(/ORD-/);
@@ -1029,7 +1127,10 @@ describe('validateShipping label', () => {
     // Minted BEFORE it is used, or it cannot be passed at all.
     expect(route.indexOf('const orderNumber =')).toBeLessThan(route.indexOf('priceOrder('));
     const call = checkout.slice(checkout.indexOf('await validateShipping('));
-    expect(call.slice(0, call.indexOf(');'))).toMatch(/orderNumber,/);
+    // ⚠️ Named, not positional. Both extras are optional strings, so passing
+    // them the wrong way round would typecheck and fail in silence — every row
+    // naming a token where the order belongs, and the token never verifying.
+    expect(call.slice(0, call.indexOf('\n  );'))).toMatch(/orderNumber,/);
   });
 });
 

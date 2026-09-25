@@ -6,6 +6,7 @@ import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
 import { isPoBox, PO_BOX_CARRIERS } from './poBox';
 import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
+import { verifyQuote } from './quoteToken';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
 // One place that talks to the shipping services. Both are OFF until their API
 // keys are set as environment variables, so this never affects a live store
@@ -2721,6 +2722,17 @@ export async function validateShipping(
   /** The order's lines, so the parcel is weighed rather than guessed at. */
   items?: WeighedItem[],
   /**
+   * The two strings threaded down from the route.
+   *
+   * ⚠️ An OBJECT, not two more positional arguments, and that is a safety
+   * property rather than tidiness: both are optional strings, so
+   * `validateShipping(…, quoteToken, orderNumber)` would typecheck perfectly
+   * and fail in silence — the token would never verify (reported as a forged
+   * signature) and every row would name a token where the order should be.
+   * Named fields cannot be swapped.
+   */
+  opts?: {
+  /**
    * 🔴 The order number, so a `shipping.*` row NAMES the order it belongs to.
    *
    * Kyle reports these by order number — "$25 showed up on two orders,
@@ -2740,8 +2752,17 @@ export async function validateShipping(
    * already recorded for `shipping.clickship.norates`. What it buys is that the
    * newest complaint is answerable at all, which is the one that gets reported.
    */
-  orderNumber?: string,
+    orderNumber?: string;
+    /**
+     * The signed quote `/api/shipping-rates` issued for this address and this
+     * parcel. When it verifies, the customer's price is accepted with NO
+     * carrier call — see `quoteToken.ts` for why that deletes a whole class of
+     * bug rather than fixing another instance of one.
+     */
+    quoteToken?: string;
+  },
 ): Promise<{ amount: number; label?: string }> {
+  const orderNumber = opts?.orderNumber;
   const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
   // 🔴 The LAST silent way to be charged $25, and it is here for the same
   // reason the four below were found one at a time: every silent return of the
@@ -2800,6 +2821,52 @@ export async function validateShipping(
         alert: false,
       });
     return { amount: FLAT_RATE_FALLBACK, label: claimedLabel };
+  }
+
+  // Built once, here, because the signed quote is bound to the parcel and the
+  // shipment below must be the SAME box — a token verified against one weight
+  // and a carrier asked about another would be two quotes again, which is the
+  // whole thing being removed.
+  const parcel = defaultParcel(itemCount, items);
+
+  // 🔴 THE SIGNED QUOTE. `/api/shipping-rates` already asked the carriers for
+  // this address and this parcel and signed what it offered, so the answer is
+  // checked rather than fetched a second time.
+  //
+  // 🔑 Three of the four causes of a silent $25 order were the cart's quote and
+  // the order's re-quote disagreeing — a clock that cut ClickShip off, a
+  // partial rate list, a $1.54 carrier re-price. All three are fixed, and all
+  // three existed only because the question was asked twice. This is what stops
+  // a fifth of the same shape.
+  //
+  // ⚠️ It can only ACCEPT. Every rejection falls through to the re-quote below,
+  // so a fault here costs a carrier call and never a customer's $25 — the exact
+  // outcome this whole area exists to stop charging by accident.
+  const verdict = verifyQuote(opts?.quoteToken, address, parcel.weight, claimedAmount, claimedLabel);
+  if (verdict.ok) return { amount: verdict.amount, label: verdict.label };
+  // 'absent' is the ordinary state of an older cart or a deployment with no
+  // key, and reporting it would put a permanent row at the top of a screen
+  // headed "failures the store recovered from" — the trap the ClickShip label
+  // row already taught. What is worth a row is a token that WAS issued and did
+  // not hold, because that is the fix quietly not working.
+  //
+  // ⚠️ The reason is in the MESSAGE, deliberately. `record_error` fingerprints
+  // on it, so each reason gets its own row and its own count — "the address was
+  // edited after quoting" and "the signature did not verify" are different
+  // problems and must not share a number.
+  if (verdict.reason !== 'absent' && verdict.reason !== 'no-key') {
+    void reportError('shipping.quote.token',
+      `the signed quote was not honoured (${verdict.reason}), so the order re-quoted the carriers`,
+      {
+        detail: {
+          order: orderNumber || null,
+          reason: verdict.reason,
+          claimed: claimedAmount,
+          claimedLabel: claimedLabel || null,
+          weightKg: parcel.weight,
+        },
+        alert: false,
+      });
   }
 
   const on = providersEnabled();
@@ -2874,7 +2941,7 @@ export async function validateShipping(
       // field and it was always empty, because nothing collected one.
       phone: String(address.phone || '').slice(0, 32),
     },
-    parcel: defaultParcel(itemCount, items),
+    parcel,
   };
 
   try {

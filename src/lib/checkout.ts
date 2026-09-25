@@ -34,6 +34,8 @@ export interface CheckoutRequest {
   /** Carrier + service the shopper picked, e.g. "Canada Post · Expedited Parcel". A
    *  hint for disambiguating equally-priced rates — never trusted for the price. */
   shipping_method?: unknown;
+  /** The signed quote from `/api/shipping-rates`; opaque until `verifyQuote`. */
+  quote_token?: unknown;
   discount_code?: string;
   /** Supabase access token, if the shopper is signed in. */
   token?: string;
@@ -146,7 +148,14 @@ export async function priceOrder(
     input.address ?? {},
     itemCount,
     weighed,
-    orderNumber,
+    {
+      orderNumber,
+      // 🔴 The signed quote. When it verifies, the carriers are not asked a
+      // second time at all — which is what makes the cart's price and the
+      // order's price the same number by construction rather than by two
+      // requests agreeing. See `quoteToken.ts`.
+      quoteToken: typeof input.quote_token === 'string' ? input.quote_token : undefined,
+    },
   );
 
   // No free-shipping threshold. Removed 2026-08-29 at the owner's instruction:
