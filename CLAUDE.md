@@ -1170,6 +1170,60 @@ what the programme owed. Both halves now live in one tab.
   the amount and whose body only checked that a row was written — free postage
   on a malformed body, which is worse than the fault being diagnosed. **Assert
   the amount, not the row.**
+
+  #### 🔴 `/api/cron/shipping-watch` — the detector for the FIFTH cause (2026-09-25)
+  Kristine, after the four fixes shipped: *"Make sure it wont hapoen again"*.
+  🔑 **The four fixes cannot promise that and this does not claim to.** What
+  every one of them had in common is not a shared bug — they were four
+  unrelated faults in four files — it is that **a customer told Kyle, Kyle told
+  Kristine, and days passed.** Three of them wrote nothing to `error_log` until
+  instrumentation was added *after* the report that found them; the fourth
+  wrote nothing by construction. So what is closed here is the **delay**, not
+  the possibility.
+  🔴 **It reads the ORDERS table, never `error_log`, and that is the whole
+  point.** `error_log` holds the causes somebody already thought to instrument,
+  which by definition excludes the next one. `orders.shipping` holds the
+  **outcome** — what the customer was actually charged — so it sees a cause
+  nobody has imagined yet. That is the only kind left.
+  🔴 **It judges a RATE, never a count.** `FLAT_RATE_FALLBACK` is a legitimate
+  outcome: an address no carrier will price still has to check out, which is
+  the standing rule all four fixes were careful not to break. One flat order in
+  a day is the system working; eight of twenty-two is a defect. Only the
+  proportion separates them.
+  ⚠️ **BOTH thresholds are required and each guards a different false alarm.**
+  `MIN_FLAT_TO_ALERT` (4) covers a small sample — two orders that are both PO
+  boxes is 100% and perfectly healthy — and `MAX_FLAT_SHARE` (0.25) covers
+  growth, since at 200 orders a day a bare count alerts on five genuine
+  unquotable addresses every morning. Either alone trains whoever reads it to
+  ignore the next one, which is this file's standing rule about a
+  permanently-red pipeline.
+  ⚠️ **The 25% is a JUDGEMENT CALL, not a measurement, and the code says so.**
+  No healthy baseline exists to set it from: every figure in `error_log` before
+  2026-09-24 mixes real unquotable addresses with the four bugs. **The first
+  firing is what calibrates it** — which is why the counts are in the *message*
+  rather than only the detail, so the mail itself says whether the threshold is
+  wrong or the store is. If it fires on a day whose flat orders are all genuine,
+  raise the number; do not delete the check.
+  🔴 **This is the one flat-rate row that ALERTS.** `shipping.flat`,
+  `shipping.fallback` and `shipping.drift` are all `alert: false` on purpose,
+  because a single occurrence of each is legitimate or already priced
+  correctly. A *rate* that climbs is the thing nobody finds on their own —
+  the same reasoning as `shipping.delivery.problem`. Its scope is
+  `shipping.flat.spike`, deliberately its own: sharing `shipping.flat`'s
+  fingerprint would bury the alert inside the silent count it is measuring.
+  ⚠️ **A failed read is a 500, never a healthy zero.** "0 of 0, all fine" from
+  a broken query is a clean bill of health nobody earned, and it would hide the
+  spike for as long as the query stayed broken — the exact shape of failure the
+  whole section above exists to end. Reported as `cron.shipping-watch.read`.
+  ⚠️ **It matches on the AMOUNT, never on `shipping_method` being null.** The
+  fourth cause returns the customer's own label beside the fallback amount, so
+  a flat-rate order *can* carry a method — keying on the label would miss
+  precisely the cause this was built after. Accepted cost: a carrier quoting
+  exactly $25.00 counts as flat, which errs toward alerting.
+  Pinned by `shippingWatch.test.ts` (18 tests, **ten mutations verified**),
+  including that the route is actually **in `vercel.json`** and on a *daily*
+  schedule — a route nothing calls is the same as no route, and nothing else in
+  the repo would notice.
 ### 🔴 A PO BOX is Canada Post only, and it is enforced in `getRates()` (2026-09-22)
 `src/lib/poBox.ts`. Canada Post is the only carrier this store sells that
 delivers to a PO box — `shipServices.ts` already recorded that, which is why its
