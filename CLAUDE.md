@@ -1224,6 +1224,53 @@ what the programme owed. Both halves now live in one tab.
   including that the route is actually **in `vercel.json`** and on a *daily*
   schedule — a route nothing calls is the same as no route, and nothing else in
   the repo would notice.
+
+  #### 🔴 THE INVARIANT: no exit may charge the flat rate in silence (2026-09-25)
+  Kristine: *"Can we prevent a fifth cause"*. The four are four unrelated
+  faults in four files, so nothing prevents another — but **what made all four
+  expensive is shared and IS preventable**: the order landed in the database
+  indistinguishable from an address no carrier serves, so it took a customer,
+  then Kyle, then days. Instrumenting causes one at a time only ever covers the
+  ones somebody already knows about.
+  🔑 **So the test is the rule, not another per-bug guard.** `shipping.test.ts`
+  walks **every** `return` in `validateShipping` that hands back the fallback
+  and fails unless a `reportError` sits in that branch.
+  ⚠️ **Anchored on the PRECEDING report, never on one appearing anywhere in
+  the function** — a single call at the top would otherwise satisfy every exit.
+  The window back to the previous exit is that branch's own body.
+  ⚠️ **It reads the COMMENT-STRIPPED source.** `validateShipping` carries more
+  prose than code and that prose names every scope these checks look for, so a
+  raw-source version passes against a mutant that deleted the call and left the
+  paragraph explaining it. That is `noComments()` for the **seventh** time.
+  🔑 **It found TWO more the moment it was written, neither on anyone's list:**
+  - 🔴 **`shipping.noproviders` — NO CARRIER CONFIGURED AT ALL.** Every order
+    silently charged the flat rate, the whole store quoting nothing while the
+    storefront looks completely healthy. Both keys go missing together on
+    exactly the events this project has already had — a fresh environment, an
+    ownership move, an env var edited in Vercel — and **`getRates()`'s own
+    config rows cannot cover it**, because with both providers off
+    `validateShipping` returns before `getRates` is ever called. **It ALERTS**,
+    alone among the flat-rate rows: the others count something legitimate, this
+    one is the store having stopped asking.
+  - **`shipping.unquotable`** — counted, not alerted. The orders route already
+    refuses an incomplete postal code and a province that contradicts it, so
+    reaching here is genuinely unquotable rather than a fault; it still pays the
+    flat rate, so it still says so.
+  **Four mutations verified**, the one that matters being a **brand-new silent
+  exit** added where none existed — which is the case the invariant exists for,
+  and the only kind of test that can catch a cause nobody has thought of.
+  ⏭️ **What this does NOT close, and the decision it leaves open.** Three of the
+  four causes are one class: **the cart and the order are two separate carrier
+  quotes, and they disagreed** (different clocks · a partial list · a re-price).
+  The re-quote exists to prove the browser's number came from us — an
+  *authentication* job solved with a second *pricing* call, which is where all
+  three lived. **Signing the cart's quote** (HMAC over rates + address + parcel,
+  short expiry, verified instead of re-quoted) would delete that class by
+  construction and is *stricter* than today's $3 band, which accepts any claim
+  near any real rate. Costs: a new secret, the token must bind the basket or
+  somebody quotes a cheap lane and ships an expensive one, and expiry must fall
+  back to today's re-quote rather than to $25. **Not built — put to the owner
+  2026-09-25.**
 ### 🔴 A PO BOX is Canada Post only, and it is enforced in `getRates()` (2026-09-22)
 `src/lib/poBox.ts`. Canada Post is the only carrier this store sells that
 delivers to a PO box — `shipServices.ts` already recorded that, which is why its
