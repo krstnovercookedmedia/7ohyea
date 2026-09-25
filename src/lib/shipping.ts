@@ -2743,7 +2743,27 @@ export async function validateShipping(
   orderNumber?: string,
 ): Promise<{ amount: number; label?: string }> {
   const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
-  if (!(claimedAmount > 0)) return fallback;
+  // 🔴 The LAST silent way to be charged $25, and it is here for the same
+  // reason the four below were found one at a time: every silent return of the
+  // flat rate has eventually cost days of diagnosis, because from the database
+  // it is indistinguishable from an address no carrier serves.
+  //
+  // The honest cart cannot reach it — it posts `selectedRate.amount` or
+  // FLAT_RATE_FALLBACK — so today this is a crafted or malformed body. It is
+  // recorded rather than guarded against: refusing the order would be the wrong
+  // trade (the flat rate is the designed floor), and a *future* cart that stops
+  // sending the field would otherwise reintroduce the whole class in silence.
+  //
+  // ⚠️ Its own MESSAGE, not just its own detail. `record_error` fingerprints on
+  // the message, so sharing the wording below would merge "no amount was
+  // claimed" into "the customer was shown $25 and agreed to it" — two different
+  // faults under one count, which is the merge this scope exists to avoid.
+  if (!(claimedAmount > 0)) {
+    void reportError('shipping.flat',
+      `no shipping amount was claimed, so the order was charged the flat $${FLAT_RATE_FALLBACK}`,
+      { detail: { order: orderNumber || null, claimed: claimedAmount, itemCount }, alert: false });
+    return fallback;
+  }
   // 🔴 The customer was already shown the flat rate, so it is charged without a
   // re-quote — right, because re-quoting someone who agreed to $25 could only
   // bait-and-switch them.

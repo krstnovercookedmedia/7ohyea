@@ -805,10 +805,52 @@ describe('validateShipping label', () => {
     // ⚠️ Counted, never alerted: an address the carriers genuinely cannot price
     // legitimately pays this, so a mail per order would be noise and the row
     // would go unread — the rule this file records about `.norates`.
-    const call = head.slice(head.indexOf("reportError('shipping.flat'"));
+    // ⚠️ Anchored on the CLAIM-EQUALS-FLAT call, not on the first
+    // `shipping.flat` in the function — there are two now, and the other one
+    // (no amount claimed at all) sits above it. `indexOf` would slice from
+    // there and run past this call, so every assertion below would pass on the
+    // strength of the wrong one. Slice to the boundary you mean.
+    const at = head.indexOf('the order was placed at the flat');
+    expect(at).toBeGreaterThan(-1);
+    const call = head.slice(head.lastIndexOf("reportError('shipping.flat'", at));
     expect(call).toMatch(/alert: false/);
     // Whether a rate was ever picked is what separates the two shapes.
     expect(call).toMatch(/claimedLabel/);
+  });
+
+  it('🔴 a claim of ZERO is recorded too — the last silent $25', () => {
+    // The honest cart cannot post this (it sends the selected rate or the
+    // fallback), so today it is a crafted body. It is instrumented because
+    // every silent return of the flat rate in this function has eventually
+    // cost days, and a future cart that stops sending the field would bring
+    // the whole class back with nothing to find.
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const fn = lib.slice(lib.indexOf('export async function validateShipping'));
+    const zero = fn.slice(0, fn.indexOf('const on = providersEnabled()'));
+    expect(zero).toMatch(/reportError\('shipping\.flat'/);
+    // 🔴 Its own MESSAGE. `record_error` fingerprints on the message, so
+    // reusing the other call's wording would merge "no amount was claimed"
+    // into "the customer agreed to $25" — one count over two faults, which is
+    // the merge this whole scope exists to prevent.
+    expect(zero).toMatch(/no shipping amount was claimed/);
+    expect(zero).toMatch(/the order was placed at the flat/);
+  });
+
+  it('the zero claim still returns the flat rate, and asks no carrier', async () => {
+    // Recorded, never refused: the flat rate is the designed floor, and
+    // blocking a sale over a missing field is the wrong trade.
+    // ⚠️ The amount is asserted, not just the row. A first version checked only
+    // that a report was written — so returning $0 shipping passed it, which is
+    // the one outcome worse than the $25 being diagnosed here: free postage on
+    // a malformed body, silently.
+    let out: { amount: number } | undefined;
+    const rows = await reportsFrom(async v => {
+      out = await v(0, undefined, addr, 1, undefined, 'ORD-ZERO1');
+    });
+    expect(out?.amount).toBe(FLAT_RATE_FALLBACK);
+    const hit = rows.find(r => r.scope === 'shipping.flat');
+    expect(hit?.msg).toMatch(/no shipping amount was claimed/);
+    expect(hit?.detail?.order).toBe('ORD-ZERO1');
   });
 
   it('⚠️ still charges the flat rate without re-quoting it', () => {

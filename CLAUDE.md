@@ -1145,6 +1145,31 @@ what the programme owed. Both halves now live in one tab.
   number leaking into the message and the route quietly dropping the argument —
   which nothing else would catch, since the field would simply read `null` for
   ever).
+  ✅ **The two reported orders were diagnosed BY ABSENCE, and the method is
+  reusable.** An order number is `Date.now().toString(36)`, so it **decodes to
+  its own timestamp** — `parseInt('MUFTDZJ2', 36)` is 2026-09-24 17:37 UTC — and
+  no database is needed to date one. `ORD-MUFTDZJ2` (17:37) and `ORD-MUFVN43Z`
+  (18:40) sit in a window where `error_log` holds **nothing at all** between
+  02:23 and 20:26 that day. Causes 1–3 all write `shipping.fallback`, a PO box
+  writes `shipping.pobox`, a carrier outage writes `shipping.shippo.carrier` —
+  so the empty window rules out every other cause and leaves the fourth. The
+  fix was committed at 19:30 UTC, i.e. **50 minutes after the second order**.
+  🔑 **Sanity-check the decode before trusting it**: `ORD-MU5TO99U` decodes to
+  17:47 and its `shipping.clickship.labelshape` row is stamped 18:02, fifteen
+  minutes later, which is exactly how long buying a label takes.
+  🔴 **The LAST silent $25 is now recorded too** — `!(claimedAmount > 0)` also
+  returned the flat rate and wrote nothing. The honest cart cannot reach it (it
+  posts `selectedRate.amount` or `FLAT_RATE_FALLBACK`), so today it is a
+  crafted body; it is instrumented anyway because a future cart that stops
+  sending the field would bring the whole class back in silence. It carries its
+  **own message**, not just its own detail — `record_error` fingerprints on the
+  message, so sharing wording would merge "no amount was claimed" into "the
+  customer agreed to $25" under one count.
+  ⚠️ **Recorded, never refused**: it still returns `FLAT_RATE_FALLBACK`. A
+  mutation returning **$0** survived the first test here, whose name promised
+  the amount and whose body only checked that a row was written — free postage
+  on a malformed body, which is worse than the fault being diagnosed. **Assert
+  the amount, not the row.**
 ### 🔴 A PO BOX is Canada Post only, and it is enforced in `getRates()` (2026-09-22)
 `src/lib/poBox.ts`. Canada Post is the only carrier this store sells that
 delivers to a PO box — `shipServices.ts` already recorded that, which is why its
