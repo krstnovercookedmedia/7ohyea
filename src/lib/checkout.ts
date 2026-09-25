@@ -83,6 +83,13 @@ export async function priceOrder(
   sb: SupabaseClient,
   input: CheckoutRequest,
   catalog: Product[],
+  /**
+   * The order number, for the `shipping.*` rows only — it identifies WHICH
+   * order a flat-rate charge or a carrier re-price belongs to. Nothing about
+   * the price depends on it, and it is deliberately not read from `input`:
+   * the number is minted server-side in `/api/orders` before this runs.
+   */
+  orderNumber?: string,
 ): Promise<PriceResult> {
   const items = input.items ?? [];
 
@@ -139,6 +146,7 @@ export async function priceOrder(
     input.address ?? {},
     itemCount,
     weighed,
+    orderNumber,
   );
 
   // No free-shipping threshold. Removed 2026-08-29 at the owner's instruction:

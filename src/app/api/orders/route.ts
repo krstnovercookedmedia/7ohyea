@@ -146,7 +146,11 @@ export async function POST(req: NextRequest) {
     // tax computed last. See src/lib/checkout.ts.
     const items = (body.items || []) as { id: string; qty: number; pack?: number }[];
     const catalog = await getProducts();
-    const priced = await priceOrder(supabase, body, catalog);
+    // `orderNumber` is passed for the `shipping.*` error rows only — it is what
+    // lets a "$25 showed up on this order" report be answered from `error_log`
+    // instead of matched by timestamp. It is minted above, before pricing,
+    // precisely so it is available here.
+    const priced = await priceOrder(supabase, body, catalog, orderNumber);
     if (!priced.ok) return NextResponse.json({ error: priced.error }, { status: 400 });
     const {
       subtotal, shipping, shippingMethod, discount, discountAmount,

@@ -1115,6 +1115,36 @@ what the programme owed. Both halves now live in one tab.
     ⚠️ The age-gate key is **`7oh_age`**, not `7oh_age_ok`; seeding the wrong
     one leaves the overlay intercepting every click, which reads as the cart
     being broken.
+
+  #### 🔴 Every `shipping.*` row NAMES its order (2026-09-25)
+  Kristine, giving the two orders behind the report above: *"Orders with error
+  ORD-MUFTDZJ2, ORD-MUFVN43Z"*. **Not one row carried an order number**, so the
+  only join available was an approximate one — `error_log.last_seen` against the
+  order's timestamp, read off two screens by eye. Four causes of a $25 charge
+  now have instrumentation and the first question asked of any of them is
+  *which order is this*.
+  🔑 **The value already existed at the right moment.** `orderNumber` is minted
+  in `/api/orders` **before** `priceOrder` runs, so it needed threading, not
+  inventing: route → `priceOrder(sb, input, catalog, orderNumber)` →
+  `validateShipping(…, items, orderNumber)`. Nothing about the price depends on
+  it, and it is deliberately **not** read from the request body.
+  🔴 **It goes in the DETAIL, never in the message.** `record_error`
+  fingerprints on the message with digits collapsed to `#`, and an order number
+  is base36 — the **letters survive**, so every order would mint its own
+  fingerprint, its own row and (on an alerting scope) its own email. The dedup
+  is what makes this log readable at all.
+  ⚠️ **Consequence, and it must be understood before relying on it:**
+  `error_log.detail` holds the **last occurrence only**. A row with 8
+  occurrences names the most recent order, not all eight — the same trade
+  already recorded for `shipping.clickship.norates`. What it buys is that the
+  **newest** complaint is answerable, which is the one that gets reported.
+  ⚠️ `order: orderNumber || null` — **`null`, never a placeholder.** The two
+  diagnostics call `validateShipping` with no order behind them; a made-up id
+  reads exactly like a real one and would be looked for in the orders table.
+  Pinned by `shipping.test.ts` (**seven mutations verified**, including the
+  number leaking into the message and the route quietly dropping the argument —
+  which nothing else would catch, since the field would simply read `null` for
+  ever).
 ### 🔴 A PO BOX is Canada Post only, and it is enforced in `getRates()` (2026-09-22)
 `src/lib/poBox.ts`. Canada Post is the only carrier this store sells that
 delivers to a PO box — `shipServices.ts` already recorded that, which is why its

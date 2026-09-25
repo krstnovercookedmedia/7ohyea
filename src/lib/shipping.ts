@@ -2720,6 +2720,27 @@ export async function validateShipping(
   itemCount: number,
   /** The order's lines, so the parcel is weighed rather than guessed at. */
   items?: WeighedItem[],
+  /**
+   * 🔴 The order number, so a `shipping.*` row NAMES the order it belongs to.
+   *
+   * Kyle reports these by order number — "$25 showed up on two orders,
+   * ORD-MUFTDZJ2 and ORD-MUFVN43Z" — and until now not one row carried one, so
+   * the only join available was an approximate one on `last_seen` against the
+   * order's timestamp. It is generated in `/api/orders` before `priceOrder`
+   * runs, purely so it can be threaded down here.
+   *
+   * ⚠️ It goes in the DETAIL, never in the message. `record_error` fingerprints
+   * on the message with digits collapsed, and an order number is base36 — the
+   * letters survive, so every order would mint its own fingerprint, its own row
+   * and (on an alerting scope) its own email. The dedup is the point.
+   *
+   * ⚠️ Consequence, and it has to be understood before this is relied on:
+   * `error_log.detail` holds the LAST occurrence only. So a row with 8
+   * occurrences names the most recent order, not all eight — the same trade
+   * already recorded for `shipping.clickship.norates`. What it buys is that the
+   * newest complaint is answerable at all, which is the one that gets reported.
+   */
+  orderNumber?: string,
 ): Promise<{ amount: number; label?: string }> {
   const fallback = { amount: FLAT_RATE_FALLBACK, label: undefined };
   if (!(claimedAmount > 0)) return fallback;
@@ -2746,6 +2767,7 @@ export async function validateShipping(
       `the order was placed at the flat $${FLAT_RATE_FALLBACK}, so no re-quote was made`,
       {
         detail: {
+          order: orderNumber || null,
           to: `${String(address?.city || '')} ${String(address?.province || '')} ${String(address?.postal || '')}`.trim(),
           // A label here means the cart HAD rates and the customer picked one
           // that happened to cost the same as the fallback — unremarkable.
@@ -2846,6 +2868,7 @@ export async function validateShipping(
         `the carrier re-priced between the cart and checkout; charged the customer the $${claimedAmount} they were shown`,
         {
           detail: {
+            order: orderNumber || null,
             to: `${shipment.to.city} ${shipment.to.province} ${shipment.to.postal}`,
             service: claimedLabel,
             shown: claimedAmount,
@@ -2882,6 +2905,7 @@ export async function validateShipping(
         : `re-quote returned no rates, so the order was charged the flat $${FLAT_RATE_FALLBACK}`,
       {
         detail: {
+          order: orderNumber || null,
           to: `${shipment.to.city} ${shipment.to.province} ${shipment.to.postal}`,
           claimed: claimedAmount, claimedLabel: claimedLabel || null,
           quoted: rates.map(r => `${r.carrier} · ${r.service} $${r.amount}`).slice(0, 12),
@@ -2908,7 +2932,7 @@ export async function validateShipping(
       });
   } catch (e) {
     void reportError('shipping.fallback', 'the re-quote threw, so the order was charged the flat rate', {
-      detail: { to: `${shipment.to.province} ${shipment.to.postal}`, error: e instanceof Error ? e.message : String(e) },
+      detail: { order: orderNumber || null, to: `${shipment.to.province} ${shipment.to.postal}`, error: e instanceof Error ? e.message : String(e) },
       alert: false,
     });
   }

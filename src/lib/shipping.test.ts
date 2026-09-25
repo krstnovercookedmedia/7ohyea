@@ -832,6 +832,92 @@ describe('validateShipping label', () => {
     expect(out.amount).toBe(FLAT_RATE_FALLBACK);
     expect(rateCalls(fetchMock)).toHaveLength(0);
   });
+
+  // ── which ORDER a shipping row belongs to ─────────────────────────────────
+  // 🔴 Every row this function writes described a fault and named no order, so
+  // Kyle reporting "$25 showed up on ORD-MUFTDZJ2 and ORD-MUFVN43Z" could only
+  // be answered by matching `last_seen` against the order's timestamp by eye.
+  // Four causes of a $25 charge now have instrumentation and the first question
+  // asked of any of them is *which order is this*.
+
+  /** Capture the rows a real call writes, with the module freshly imported. */
+  async function reportsFrom(fn: (v: typeof import('./shipping').validateShipping) => Promise<unknown>) {
+    const rows: { scope: string; msg: string; detail?: Record<string, unknown> }[] = [];
+    vi.doMock('./report', () => ({
+      reportError: (scope: string, err: unknown, opts?: { detail?: Record<string, unknown> }) =>
+        { rows.push({ scope, msg: String(err), detail: opts?.detail }); },
+    }));
+    vi.resetModules();
+    const { validateShipping } = await import('./shipping');
+    await fn(validateShipping);
+    vi.doUnmock('./report');
+    return rows;
+  }
+
+  it('🔴 names the order on the flat-rate row', async () => {
+    const rows = await reportsFrom(v =>
+      v(FLAT_RATE_FALLBACK, undefined, addr, 1, undefined, 'ORD-MUFTDZJ2'));
+    const hit = rows.find(r => r.scope === 'shipping.flat');
+    expect(hit?.detail?.order).toBe('ORD-MUFTDZJ2');
+  });
+
+  it('names the order when nothing matched the customer’s choice', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, { rates: [] });
+    const rows = await reportsFrom(v =>
+      v(18.85, 'Canada Post · Xpresspost', addr, 1, undefined, 'ORD-MUFVN43Z'));
+    const hit = rows.find(r => r.scope === 'shipping.fallback');
+    expect(hit?.detail?.order).toBe('ORD-MUFVN43Z');
+  });
+
+  it('names the order when the carrier re-priced', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, upsDrift);
+    const rows = await reportsFrom(v => v(11.53, 'UPS · Standard', addr, 1, undefined, 'ORD-DRIFT1'));
+    const hit = rows.find(r => r.scope === 'shipping.drift');
+    expect(hit?.detail?.order).toBe('ORD-DRIFT1');
+  });
+
+  it('🔴 puts it in the DETAIL and never in the message', async () => {
+    // `record_error` fingerprints on the message with digits collapsed to `#`.
+    // An order number is base36, so its LETTERS survive — every order would
+    // mint its own fingerprint, its own row and its own alert, and the dedup
+    // that makes this log readable would be gone. Checked on all three paths,
+    // since one of them leaking is enough to do it.
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    stubShippo(201, { rates: [] });
+    const rows = await reportsFrom(async v => {
+      await v(FLAT_RATE_FALLBACK, undefined, addr, 1, undefined, 'ORD-MUFTDZJ2');
+      await v(18.85, 'Canada Post · Xpresspost', addr, 1, undefined, 'ORD-MUFTDZJ2');
+    });
+    expect(rows.length).toBeGreaterThan(1);
+    for (const r of rows) expect(r.msg).not.toMatch(/ORD-/);
+  });
+
+  it('omits it rather than inventing one when it was not passed', async () => {
+    // The two diagnostics call this with no order behind them. `null` is a fact
+    // ("this row cannot be tied to an order"); a made-up id would be a lie that
+    // reads exactly like a real one.
+    const rows = await reportsFrom(v => v(FLAT_RATE_FALLBACK, undefined, addr, 1));
+    expect(rows.find(r => r.scope === 'shipping.flat')?.detail?.order).toBeNull();
+  });
+
+  it('is threaded from the route, not re-derived', async () => {
+    // Three files have to agree or the field is permanently null: the route
+    // mints the number before pricing, priceOrder forwards it, validateShipping
+    // takes it as its last argument. Nothing would fail if one of them dropped
+    // it — the row would simply say `null` for ever.
+    const route = readFileSync(new URL('../app/api/orders/route.ts', import.meta.url), 'utf8');
+    const checkout = readFileSync(new URL('./checkout.ts', import.meta.url), 'utf8');
+    expect(route).toMatch(/priceOrder\(supabase, body, catalog, orderNumber\)/);
+    // Minted BEFORE it is used, or it cannot be passed at all.
+    expect(route.indexOf('const orderNumber =')).toBeLessThan(route.indexOf('priceOrder('));
+    const call = checkout.slice(checkout.indexOf('await validateShipping('));
+    expect(call.slice(0, call.indexOf(');'))).toMatch(/orderNumber,/);
+  });
 });
 
 // ── defaultParcel weight ────────────────────────────────────────────────────
