@@ -6125,6 +6125,100 @@ order was charted on the following day.
   found only because the new on-screen timestamp would have contradicted it one
   screen away. Six mutations verified across both.
 
+## Sales by product (`src/lib/productSales.ts`) — Reports → "By product"
+Kyle via the meeting notes, 2026-09-25: he *"has to infer what is selling from
+day-to-day activity unless he manually reviews data"*, and wants top and bottom
+performers so he can **discontinue weak SKUs and rotate flavours**. Reports
+already broke revenue down by **source** and by **province**; by **product** —
+the one dimension a shop owner buys stock against — did not exist at all.
+
+🔴 **THE LIST IS SEEDED FROM THE CATALOGUE, NOT FROM THE ORDERS, and that is
+the whole design.** A product that sold nothing appears in no order, so a
+breakdown built by grouping orders can only ever show the winners — the SKUs
+worth dropping are precisely the rows that would be missing. Half the question
+asked is answered only by the zero rows, which is why `productSales()` starts
+from every product and fills sales in, rather than the reverse. The card states
+the count ("3 of 25 products sold · 4 live products sold nothing") because that
+sentence is the actual deliverable.
+- 🔴 **The route reads `select('*')` with NO `active` filter.** `getProducts()`
+  filters to active and would hide a SKU that sold inside the range and has
+  since been switched off — eight are `active = false` on purpose — as well as
+  seeding the zero rows from a shorter list than the owner sees in Products.
+  It maps through the **exported `dbToProduct`** rather than a second
+  hand-written copy: `unit`, `sale_percent` and `sold_out_packs` have each been
+  silently dropped by a hand mapping before, and `unit` is exactly what stops a
+  powder being counted tenfold here.
+- 🔴 **Revenue APPORTIONS each order's stored `subtotal` across its lines; it
+  does not price them from today's catalogue.** The order row carries `items`
+  and one `subtotal` — never what each line cost. Summing `packPrice` at
+  today's prices would restate every order placed before a price change or a
+  sale, so this column would disagree with the revenue card one card above it
+  and neither figure could be trusted. Apportioning makes the column **sum to
+  money that was really taken**, and a later price change only shifts the split
+  between lines. Exact whenever prices have not moved, which is the ordinary
+  case.
+  ⚠️ **An unpriceable order splits EVENLY, never to zero.** Zero would silently
+  drop real revenue out of the report; an even split is visibly approximate and
+  keeps the column honest about its own total. A single unpriceable *line*
+  still takes nothing, because guessing would steal from the lines that can be
+  priced.
+  ⚠️ **It is product value only — no shipping, no tax** — so it deliberately
+  does NOT match the totals above it. Stated on screen, or the gap reads as a
+  bug.
+- 🔴 **Units are in the PRODUCT'S OWN unit and are never totalled down the
+  column.** Powder quantities are tenths of a gram, so a 1 g pouch is
+  `pack: 10`; read raw it reports **ten** of something and makes one pouch
+  outrank ten tablets. That is the same tenfold misreading that printed
+  "10-pack · 10 units" on the packing screen. `unit.per` divides, `unit.label`
+  travels **per row** — "50 g" and "200 units" sit in one column and mean
+  different things, so a grand total over both is a number about nothing.
+- 🔴 **A repeat buyer is a second ORDER, never a second pack.** Three 100-packs
+  in one checkout is a big basket; someone who came back next month is a repeat
+  customer, and only the second says a flavour is worth keeping — which is the
+  decision the column exists to inform. Counted on **`norm_email`** so one
+  address in two casings is one person.
+  ⚠️ **A guest checkout is in `orders` and NOT in `buyers`.** Guests carry no
+  normalised address, so two of them cannot be told apart; giving them a shared
+  key would report strangers as one person and manufacture repeat purchases
+  that never happened. Said on the card, or the rate reads as mysteriously low.
+  ⚠️ Sorting by repeat rate breaks ties on **buyer count**: one buyer who
+  happened to come back is 100% and evidence of nothing.
+- ⚠️ **The same product on two lines of one order is ONE order.** Two pack
+  sizes of one flavour is a single order containing it; counting lines would
+  inflate every multi-size basket and make this disagree with the order count
+  on the card above. Both lines still count toward units and revenue.
+- **It rides `.admin-table` + `tableVars`**, so it becomes labelled cards below
+  760px for free rather than reintroducing the inline-grid trap this file has
+  recorded eight times. Verified in a browser rather than assumed.
+- **Import-free apart from `products.ts`** (for `packPrice`), same rule as
+  `orderLine.ts` — the admin panel is a client component and renders this.
+- Pinned by `productSales.test.ts` (23 tests, **eleven mutations verified**),
+  including the catalogue seeding, the tenfold powder read, revenue priced
+  instead of apportioned, orders counted per line, repeat counting packs, and
+  the route filtering to active or dropping `norm_email` — that last one being
+  silent in the worst way, since every row would simply report `0 of 0` for
+  ever. Browser check: **`scratchpad/verify-product-sales.js`** (18 assertions).
+  ⚠️ **Three traps in it, each of which read as the table being broken.** A
+  bare `button` lookup for the **Orders** sort control clicks the SIDEBAR's
+  Orders tab and navigates out of Reports, after which there are no rows and
+  the next assertion dies on `undefined` — scope it to the card ("Units"
+  happens not to collide, which is why it passed for one button and died on
+  the next). The other two failed against perfectly correct code:
+  `grid-template-columns` still computes to the declared track list on an
+  element the phone rule has switched to `display: block`, and the phone
+  labels are `::before` content, so they are **not in `innerText`**. Read
+  `display` and the pseudo-element instead.
+  ⚠️ **Two of my own wiring assertions failed on their own anchors**, the same
+  lesson again: slicing from `from('orders')` to the next `)` finds the close
+  of `from('orders')` **itself**, an empty window that matches nothing and
+  fails against correct code. They anchor on `.select(` now. **Slice to the
+  boundary you mean.**
+- ⏭️ **Not built, and worth knowing what this does NOT answer.** There is no
+  per-product *profit*, because `products.cost` is unset on most of the
+  catalogue (the Reports banner already says so) — adding a column that reads
+  as margin while being revenue would be worse than leaving it out. And the
+  range is whatever Reports is set to; there is no "compare to last month".
+
 ## Admin panel: live data, selection, scheduling
 - **The open tab is in the URL hash** (`/admin#orders`), read lazily into
   `useState` so the first paint is already right. It was state alone, so every

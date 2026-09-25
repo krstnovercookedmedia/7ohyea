@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { storeDayKey } from '@/lib/storeTime';
+import { dbToProduct } from '@/lib/productsServer';
+import { productSales, type SalesOrder } from '@/lib/productSales';
 
 type Item = { id: string; qty: number; pack?: number };
-type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; address?: { province?: string; city?: string } };
+type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; norm_email?: string | null; address?: { province?: string; city?: string } };
 
 // 🔴 Buckets by the STORE's day, not a UTC one. Every getUTC* here meant an
 // order placed at 6pm Pacific was charted on the FOLLOWING day — and the same
@@ -63,9 +65,17 @@ export async function GET(req: NextRequest) {
   const fetchSince = new Date(Math.min(since.getTime(), startMonth.getTime()));
 
   const [ordersRes, productsRes] = await Promise.all([
-    sb.from('orders').select('items, subtotal, shipping, total, created_at, source, address')
+    // `norm_email` is what repeat buyers are counted on — the normalised
+    // address, so one address in two casings is one customer rather than two.
+    // (Written out rather than illustrated: `contactEmail.test.ts` sweeps every
+    // .ts for address literals and does NOT strip comments.)
+    sb.from('orders').select('items, subtotal, shipping, total, created_at, source, norm_email, address')
       .eq('payment_status', 'paid').gte('created_at', fetchSince.toISOString()),
-    sb.from('products').select('id, cost'),
+    // 🔴 `select('*')` with NO `active` filter, deliberately. The product
+    // breakdown has to show a SKU that sold inside the range and has since been
+    // retired, and it prices lines through `packPrice`, which needs the pack
+    // ladder and the sale percentage rather than just the cost.
+    sb.from('products').select('*'),
   ]);
 
   const costMap: Record<string, number> = {};
@@ -102,6 +112,16 @@ export async function GET(req: NextRequest) {
   const bySource = breakdown(o => o.source || 'direct');
   const byPlace = breakdown(o => o.address?.province || 'Unknown');
 
+  // 🔴 Seeded from the CATALOGUE, so a product that sold nothing is a visible
+  // zero row rather than an absent one — which is the only way this answers
+  // "which SKUs should I drop?" as well as "what is selling?". See
+  // `productSales.ts`.
+  const catalog = (productsRes.data || []).map(r => {
+    const p = dbToProduct(r as Record<string, unknown>);
+    return { ...p, active: (r as { active?: unknown }).active !== false };
+  });
+  const byProduct = productSales(inRange as unknown as SalesOrder[], catalog);
+
   // Cards (always true today / week / month, from the full fetch).
   const startToday = new Date(); startToday.setUTCHours(0, 0, 0, 0);
   const startWeek = new Date(startToday); startWeek.setUTCDate(startWeek.getUTCDate() - ((startToday.getUTCDay() + 6) % 7));
@@ -113,7 +133,7 @@ export async function GET(req: NextRequest) {
   const rangeTotal = inRange.reduce((acc, o) => { acc.revenue += Number(o.total || 0); acc.profit += profitOf(o); acc.orders += 1; return acc; }, { revenue: 0, profit: 0, orders: 0 });
 
   return NextResponse.json({
-    period, costsSet, series, bySource, byPlace, rangeTotal,
+    period, costsSet, series, bySource, byPlace, byProduct, rangeTotal,
     custom: !!(fromParam && toParam),
     today: sum(startToday), week: sum(startWeek), month: sum(startMonth),
   });

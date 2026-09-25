@@ -13,7 +13,15 @@ import { PRODUCTS as STATIC_PRODUCTS } from './products';
 import { rowsOrFallback } from './dbFallback';
 import type { Product } from './products';
 
-function dbToProduct(r: Record<string, unknown>): Product {
+/**
+ * One mapping from a `products` row, exported so the reports route can read the
+ * catalogue **including retired SKUs** without writing a second, drifting copy.
+ * `getProducts()` filters to `active = true`, which would hide a product that
+ * sold during the range and has since been switched off — and three columns in
+ * here (`unit`, `sale_percent`, `sold_out_packs`) have each been silently
+ * dropped by a hand-written mapping before.
+ */
+export function dbToProduct(r: Record<string, unknown>): Product {
   return {
     id:        r.id as string,
     name:      r.name as string,

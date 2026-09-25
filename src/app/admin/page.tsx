@@ -9,6 +9,7 @@ import { isPoBox, PO_BOX_CARRIERS } from '@/lib/poBox';
 import { ADMIN_ROLES, CUSTOM_ROLE, NO_ROLE, permsForRole, roleFor, roleHelp, roleLabel } from '@/lib/adminRoles';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
+import { repeatRate, type ProductSalesRow } from '@/lib/productSales';
 import { storeTimeOfDay } from '@/lib/storeTime';
 import { ORDER_EMAIL_KINDS, EMAIL_KIND_LABELS, emailKindLabel, type OrderEmailKind, type EmailLogRow } from '@/lib/emailLog';
 import { validateUpload } from '@/lib/upload';
@@ -853,7 +854,7 @@ function Collapsible({ title, subtitle, badge, defaultOpen, children }: { title:
 interface ReportBucket { key: string; label: string; revenue: number; profit: number; orders: number; }
 interface ReportTotals { revenue: number; profit: number; orders: number; }
 interface ReportBreak { name: string; revenue: number; profit: number; orders: number; }
-interface ReportData { period: string; costsSet: boolean; custom: boolean; series: ReportBucket[]; bySource: ReportBreak[]; byPlace: ReportBreak[]; rangeTotal: ReportTotals; today: ReportTotals; week: ReportTotals; month: ReportTotals; }
+interface ReportData { period: string; costsSet: boolean; custom: boolean; series: ReportBucket[]; bySource: ReportBreak[]; byPlace: ReportBreak[]; byProduct: ProductSalesRow[]; rangeTotal: ReportTotals; today: ReportTotals; week: ReportTotals; month: ReportTotals; }
 
 function ReportsSection() {
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
@@ -861,6 +862,10 @@ function ReportsSection() {
   const [to, setTo] = useState('');
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  // Which column the product table is ordered by. Revenue first because that is
+  // the question asked most; the others exist because "what sells" and "what
+  // people come back for" are different questions with different answers.
+  const [prodSort, setProdSort] = useState<'revenue' | 'units' | 'orders' | 'repeat'>('revenue');
 
   useEffect(() => {
     setLoading(true);
@@ -873,7 +878,7 @@ function ReportsSection() {
       .then(r => r.json())
       .then(d => {
         if (d.error) return;
-        setData({ ...d, series: d.series ?? [], bySource: d.bySource ?? [], byPlace: d.byPlace ?? [] });
+        setData({ ...d, series: d.series ?? [], bySource: d.bySource ?? [], byPlace: d.byPlace ?? [], byProduct: d.byProduct ?? [] });
       })
       .catch(() => {}).finally(() => setLoading(false));
   }, [period, from, to]);
@@ -898,6 +903,14 @@ function ReportsSection() {
     lines.push('');
     lines.push(['By location', 'Revenue', 'Profit', 'Orders'].join(','));
     for (const r of data.byPlace) lines.push([esc(r.name), num(r.revenue), num(r.profit), r.orders].join(','));
+    lines.push('');
+    // ⚠️ Units carry their own label per row and are NOT totalled — a column
+    // adding tablets to grams is a number about nothing. Zero rows are exported
+    // too: in a spreadsheet the bottom of this block is the discontinue list.
+    lines.push(['By product', 'Revenue', 'Units', 'Unit', 'Orders', 'Buyers', 'Repeat buyers', 'Status'].join(','));
+    for (const r of data.byProduct) {
+      lines.push([esc(r.name), num(r.revenue), r.units, esc(r.unitLabel), r.orders, r.buyers, r.repeatBuyers, r.active ? 'Active' : 'Retired'].join(','));
+    }
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -997,6 +1010,9 @@ function ReportsSection() {
         </div>
       )}
 
+      {/* By product — the breakdown Kyle asked for. */}
+      {data && <ProductSalesCard rows={data.byProduct} sort={prodSort} setSort={setProdSort} money={money} />}
+
       {/* Breakdowns: by source + by location */}
       {data && (
         <div className="overview-grid" style={{ marginTop: 16 }}>
@@ -1005,6 +1021,118 @@ function ReportsSection() {
         </div>
       )}
 
+    </div>
+  );
+}
+
+const PRODUCT_TABLE_VARS = tableVars('2.2fr 1fr 1.1fr 0.8fr 1.2fr', 760);
+
+/**
+ * Sales by product — top sellers AND the ones nobody is buying.
+ *
+ * 🔴 **The zero rows are the feature, not a side effect.** Kyle's ask was to
+ * see top and bottom performers so he can discontinue weak SKUs and rotate
+ * stock; a table grouped from orders shows only what sold, so the products
+ * worth dropping would be the exact rows missing from it. The list is seeded
+ * from the catalogue instead — see `productSales.ts` — so the bottom of this
+ * table IS the answer to half the question.
+ *
+ * ⚠️ Units are labelled PER ROW and never totalled: powders sell by the gram
+ * and tablets by the tablet, so one column summing both is meaningless. Same
+ * reason `orderLine.ts` routes every quantity through `packTierLabel`.
+ */
+function ProductSalesCard({ rows, sort, setSort, money }: {
+  rows: ProductSalesRow[];
+  sort: 'revenue' | 'units' | 'orders' | 'repeat';
+  setSort: (s: 'revenue' | 'units' | 'orders' | 'repeat') => void;
+  money: (n: number) => string;
+}) {
+  const sorted = [...rows].sort((a, b) => {
+    if (sort === 'units') return b.units - a.units || a.name.localeCompare(b.name);
+    if (sort === 'orders') return b.orders - a.orders || a.name.localeCompare(b.name);
+    // ⚠️ Sorted by the RATE, but a product with one buyer who happened to come
+    // back is 100% and tells you nothing — so ties break on how many buyers
+    // there were, keeping the rows with real evidence at the top.
+    if (sort === 'repeat') return repeatRate(b) - repeatRate(a) || b.buyers - a.buyers;
+    return b.revenue - a.revenue || a.name.localeCompare(b.name);
+  });
+  const max = Math.max(1, ...rows.map(r => r.revenue));
+  const sold = rows.filter(r => r.orders > 0).length;
+  const quiet = rows.filter(r => r.orders === 0 && r.active);
+  const SORTS = [
+    { k: 'revenue' as const, label: 'Revenue' },
+    { k: 'units' as const, label: 'Units' },
+    { k: 'orders' as const, label: 'Orders' },
+    { k: 'repeat' as const, label: 'Repeat rate' },
+  ];
+
+  return (
+    <div className="card" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '15px 20px', borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div>
+          <h3 style={{ fontSize: 15, fontWeight: 700 }}>By product</h3>
+          <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 1 }}>
+            {sold} of {rows.length} products sold in this range
+            {quiet.length > 0 && <> · <strong style={{ color: 'var(--forest-text)' }}>{quiet.length} live product{quiet.length === 1 ? '' : 's'} sold nothing</strong></>}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 4, background: 'var(--paper-2)', padding: 4, borderRadius: 10, flexWrap: 'wrap' }}>
+          {SORTS.map(o => (
+            <button key={o.k} onClick={() => setSort(o.k)}
+              style={{ fontSize: 12, fontWeight: 600, padding: '5px 11px', borderRadius: 7, border: 'none', cursor: 'pointer', background: sort === o.k ? 'var(--card)' : 'transparent', color: sort === o.k ? 'var(--ink)' : 'var(--ink-3)' }}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {rows.length === 0 && <div style={{ padding: 20, color: 'var(--ink-3)', fontSize: 13 }}>No products to report on.</div>}
+
+      {rows.length > 0 && (
+        <div className="admin-table" style={PRODUCT_TABLE_VARS}>
+          <div className="admin-table-head" style={{ padding: '11px 20px', background: 'var(--paper-2)', fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
+            <span>Product</span><span>Revenue</span><span>Units</span><span>Orders</span><span>Repeat buyers</span>
+          </div>
+          {sorted.map((r, i) => {
+            // A live product with no sales at all in the range — the row the
+            // whole table exists for. Dimmed rather than hidden or flagged red:
+            // it is information, not a fault.
+            const idle = r.orders === 0;
+            return (
+              <div key={r.id} className="admin-table-row"
+                style={{ padding: '11px 20px', borderTop: '1px solid var(--line-2)', alignItems: 'center', fontSize: 13, background: i % 2 ? 'rgba(0,0,0,.012)' : 'transparent', opacity: idle ? 0.62 : 1 }}>
+                <div data-l="Product" style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
+                  <div style={{ height: 5, background: 'var(--paper-2)', borderRadius: 3, overflow: 'hidden', marginTop: 5, maxWidth: 220 }}>
+                    <div style={{ height: '100%', width: `${(r.revenue / max) * 100}%`, background: 'var(--forest)', borderRadius: 3 }} />
+                  </div>
+                </div>
+                <span data-l="Revenue" className="display" style={{ fontWeight: 700, minWidth: 0 }}>{money(r.revenue)}</span>
+                {/* The unit comes from the row, never a shared heading: "310 g"
+                    and "1,240 units" sit in one column and mean different things. */}
+                <span data-l="Units" style={{ color: 'var(--ink-2)', minWidth: 0 }}>
+                  {r.units > 0 ? `${r.units.toLocaleString('en-CA')} ${r.unitLabel}` : '—'}
+                </span>
+                <span data-l="Orders" style={{ color: 'var(--ink-3)', minWidth: 0 }}>{r.orders || '—'}</span>
+                <span data-l="Repeat buyers" style={{ color: 'var(--ink-3)', fontSize: 12.5, minWidth: 0 }}>
+                  {r.buyers > 0
+                    ? `${r.repeatBuyers} of ${r.buyers} (${Math.round(repeatRate(r) * 100)}%)`
+                    : '—'}
+                  {!r.active && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--ink-3)' }}>· retired</span>}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Stated on screen because the two figures sit one card apart and would
+          otherwise read as a discrepancy: the card above is what customers PAID
+          (shipping and tax included), this is what the GOODS earned. */}
+      <div style={{ padding: '11px 20px', borderTop: '1px solid var(--line-2)', fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.5 }}>
+        Revenue here is product value only — it excludes shipping and tax, so it will not match the totals above.
+        Repeat buyers counts people who bought the same product in more than one separate order; guest checkouts can’t be matched to a person, so they’re in Orders but not here.
+      </div>
     </div>
   );
 }
