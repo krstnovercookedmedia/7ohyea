@@ -5,6 +5,7 @@ import { reportError } from '@/lib/report';
 import { AUDIT_CAMPAIGN_TEST } from '@/lib/auditScope';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
+import { fetchAllRows } from '@/lib/pagedRows';
 import {
   campaignHtml, testRecipient, testSubject, pickTestRecipients, normalizeTestEmail, TEST_SEND_MAX_PER_HOUR,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
@@ -215,11 +216,35 @@ export async function POST(req: NextRequest) {
     }, { status: 409 });
   }
 
-  const { data: subs } = await sb.from('subscribers').select('email');
+  // 🔴 PAGED. This was `.select('email')` with no range, so Supabase's 1000-row
+  // cap applied and a campaign to a 1,200-address list reached 1,000 people,
+  // recorded 1,000 recipients and reported a 100% success rate. The ~200 who
+  // were never emailed appeared nowhere — not in the campaign row, not in
+  // `campaign_recipients`, not in `error_log` — so nothing distinguished it
+  // from a complete send. `MAX_RECIPIENTS` was doing nothing: slicing to 2000 a
+  // list the server had already truncated to 1000.
+  const all = await fetchAllRows<{ email: string }>(
+    (from, to) => sb.from('subscribers').select('email', { count: 'exact' }).range(from, to),
+    { max: MAX_RECIPIENTS },
+  );
+  // 🔴 REFUSES rather than sending to the part of the list it managed to read.
+  // A campaign is not resumable from the outside: everyone who received it has
+  // received it, so a partial send cannot be retried without emailing them
+  // twice. Better to send nothing and say why.
+  if (all.error) {
+    return NextResponse.json({ error: `Couldn't read the subscriber list: ${all.error}` }, { status: 500 });
+  }
   const emails = Array.from(new Set(
-    (subs || []).map((s) => (s.email as string || '').trim().toLowerCase()).filter(Boolean),
-  )).slice(0, MAX_RECIPIENTS);
+    all.rows.map((s) => (s.email as string || '').trim().toLowerCase()).filter(Boolean),
+  ));
   if (emails.length === 0) return NextResponse.json({ error: 'No subscribers to send to' }, { status: 400 });
+  // Hitting the ceiling is stated, not silent — the whole point of this change.
+  if (all.truncated) {
+    return NextResponse.json({
+      error: `The list has ${all.total} addresses, which is over the ${MAX_RECIPIENTS} a single campaign will send to. `
+        + 'Raise MAX_RECIPIENTS, or nobody past that point would be emailed and nothing would say so.',
+    }, { status: 400 });
+  }
 
   // The campaign row is written BEFORE anything is sent. The old code inserted it
   // after the loop, which is why a killed request left no trace of a send that

@@ -1,8 +1,24 @@
 // Campaign email body + the pacing constants, kept out of the route so both are
 // testable without a database or a mail provider.
 
-/** Hard ceiling on one campaign's audience. */
-export const MAX_RECIPIENTS = 2000;
+/**
+ * Hard ceiling on one campaign's audience.
+ *
+ * 🔴 **Raised from 2000 on 2026-09-26, and the reason is that crossing it used
+ * to be SILENT.** It was applied as `.slice(0, MAX_RECIPIENTS)` over a list
+ * Supabase had already truncated to 1000 rows, so it never bound anything and
+ * never could: the real ceiling was the row cap, one the code did not know
+ * about. Crossing this now refuses the send and says so, which is what makes a
+ * generous number safe — the failure is a visible refusal, not 200 customers
+ * quietly missing a campaign that reported 100% delivered.
+ *
+ * ⚠️ It bounds a RUNAWAY, not the list. At ~1,200 addresses and
+ * `CAMPAIGN_SEND_GAP_MS` of 550ms a full send is ~11 minutes of resumable
+ * slices, which is already how this works; the number is not a throughput
+ * decision. Set it well above any plausible list, because the cost of it being
+ * too low is a campaign that will not send at all.
+ */
+export const MAX_RECIPIENTS = 25_000;
 
 /**
  * How long one request may spend sending before it reports back and lets the

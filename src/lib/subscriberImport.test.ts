@@ -215,8 +215,25 @@ describe('the route decides what goes on the list, not the client', () => {
     // Naming `source` before the migration is applied makes PostgREST reject
     // the whole query — which would blank the Subscribers tab and silently stop
     // the weekly digest on any deployment where the SQL had not been run.
-    expect(noComments(ROUTE)).toMatch(/from\('subscribers'\)\.select\('\*'\)/);
-    expect(noComments(DIGEST)).toMatch(/from\('subscribers'\)\s*\n?\s*\.select\('\*'\)/);
+    //
+    // ⚠️ Rewritten 2026-09-26, in the change that made these reads PAGED. It
+    // required the literal `from('subscribers').select('*')` chained on one
+    // line, i.e. it pinned the SPELLING rather than the property, and went red
+    // against correct code the moment the call was split across lines for
+    // `.range()`. The property is unchanged and still checked: the read asks
+    // for every column, never a named list that could include `source`.
+    for (const [name, src] of [['route', ROUTE], ['digest', DIGEST]] as const) {
+      const f = noComments(src);
+      const reads = [...f.matchAll(/from\('subscribers'\)\s*\.select\(([^)]*)\)/g)]
+        // Writes select their own returned rows; only reads are at risk.
+        .filter(m => !f.slice(Math.max(0, m.index - 90), m.index).match(/upsert|delete/));
+      expect(reads.length, `no subscribers read found in the ${name}`).toBeGreaterThan(0);
+      for (const m of reads) {
+        // `'*'` or `'*', { count: 'exact' }` — never `'email, source'`.
+        expect(m[1].trim(), `${name} names columns instead of selecting *`)
+          .toMatch(/^'(\*|id)'/);
+      }
+    }
   });
 
   it('🔴 an imported address is not counted as a NEW SIGNUP', () => {

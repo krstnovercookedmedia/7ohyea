@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { sendSubscriberDigest } from '@/lib/subscriberDigest';
 import { EMAIL_SHAPE, MAX_EMAIL_LENGTH, IMPORT_CHUNK } from '@/lib/subscriberImport';
+import { fetchAllRows } from '@/lib/pagedRows';
 
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'subscribers')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -14,8 +15,21 @@ export async function GET(req: NextRequest) {
   // had not been run by hand — and it is run by hand, every time. With `*` the
   // column simply arrives or does not, and `r.source` is `undefined` until it
   // does. Same reasoning as the `label_url` write being its own statement.
-  const { data } = await sb.from('subscribers').select('*').order('subscribed_at', { ascending: false }).limit(5000);
-  const rows = (data || []) as { email: string; subscribed_at: string; source?: string }[];
+  //
+  // 🔴 PAGED, and `.limit(5000)` was NOT enough. Supabase caps a select at
+  // 1000 rows regardless of the limit asked for, so a 1,200-address list came
+  // back as 1,000 — and since the total below was `rows.length`, the tab
+  // reported the number of rows it had managed to fetch as the size of the
+  // list. The owner spotted it: "why does it say only 1000, we have 1200".
+  // `total` is the database's own count now, so the screen can never again
+  // mistake what it fetched for what exists.
+  const all = await fetchAllRows<{ email: string; subscribed_at: string; source?: string }>(
+    (from, to) => sb.from('subscribers')
+      .select('*', { count: 'exact' })
+      .order('subscribed_at', { ascending: false })
+      .range(from, to),
+  );
+  const rows = all.rows;
   const now = Date.now();
   // 🔴 An IMPORTED address is not a new signup. Counting it would have made a
   // 1,193-address import read as "1,193 new this week" on the owner's own
@@ -30,7 +44,14 @@ export async function GET(req: NextRequest) {
   const imported = rows.filter(r => r.source === 'import').length;
   return NextResponse.json({
     subscribers: rows.map(r => ({ email: r.email, subscribed_at: r.subscribed_at, source: r.source })),
-    total: rows.length, week, month, imported,
+    // 🔴 The DATABASE'S count, never `rows.length`. Those two agreeing is what
+    // a healthy read looks like; them disagreeing is the whole bug, and
+    // reporting the fetched length can only ever hide it.
+    total: all.total, week, month, imported,
+    // Stated so a future cap announces itself instead of under-reporting. The
+    // week/month/imported figures are computed over `rows`, so if this is ever
+    // true they are floors rather than counts — which the screen must say.
+    truncated: all.truncated,
   });
 }
 
