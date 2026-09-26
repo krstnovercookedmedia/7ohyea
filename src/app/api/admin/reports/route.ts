@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { storeDayKey } from '@/lib/storeTime';
+import { reportError } from '@/lib/report';
 import { dbToProduct } from '@/lib/productsServer';
 import { productSales, type SalesOrder } from '@/lib/productSales';
 
 type Item = { id: string; qty: number; pack?: number };
-type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; norm_email?: string | null; address?: { province?: string; city?: string } };
+type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; email?: string | null; address?: { province?: string; city?: string } };
 
 // 🔴 Buckets by the STORE's day, not a UTC one. Every getUTC* here meant an
 // order placed at 6pm Pacific was charted on the FOLLOWING day — and the same
@@ -65,11 +66,15 @@ export async function GET(req: NextRequest) {
   const fetchSince = new Date(Math.min(since.getTime(), startMonth.getTime()));
 
   const [ordersRes, productsRes] = await Promise.all([
-    // `norm_email` is what repeat buyers are counted on — the normalised
-    // address, so one address in two casings is one customer rather than two.
-    // (Written out rather than illustrated: `contactEmail.test.ts` sweeps every
-    // .ts for address literals and does NOT strip comments.)
-    sb.from('orders').select('items, subtotal, shipping, total, created_at, source, norm_email, address')
+    // 🔴 `email`, and NOT the normalised spelling the sibling tables use.
+    // `coupon_redemptions` and `abandoned_carts` both carry a `norm_email`;
+    // `orders` does not, and no migration adds one. Naming it here took the
+    // whole Reports tab down — PostgREST refuses a select naming a column that
+    // does not exist, so `data` came back null and every card read $0 with 0
+    // orders, which looks exactly like a shop that has sold nothing.
+    // `productSales` lowercases it instead. Pinned by `productSales.test.ts`,
+    // which checks this list against the columns the migrations actually add.
+    sb.from('orders').select('items, subtotal, shipping, total, created_at, source, email, address')
       .eq('payment_status', 'paid').gte('created_at', fetchSince.toISOString()),
     // 🔴 `select('*')` with NO `active` filter, deliberately. The product
     // breakdown has to show a SKU that sold inside the range and has since been
@@ -77,6 +82,33 @@ export async function GET(req: NextRequest) {
     // ladder and the sale percentage rather than just the cost.
     sb.from('products').select('*'),
   ]);
+
+  // 🔴 A FAILED READ IS AN ERROR, NEVER A HEALTHY ZERO — and this is the fix
+  // for the class, not just for the column above. supabase-js returns
+  // `{ data: null, error }` rather than throwing, so an unchecked failure fell
+  // straight through to `(ordersRes.data || [])` and every figure on the page
+  // computed off an empty array: $0 today, $0 this week, $0 this month, an
+  // empty chart and an empty breakdown. Nothing on screen said anything was
+  // wrong, so a store still taking orders daily reported having sold nothing
+  // and it took a screenshot from the owner to notice. That is the same rule
+  // `/api/cron/shipping-watch` already states ("0 of 0, all fine" from a broken
+  // query is a clean bill of health nobody earned) and the same "empty vs
+  // broken" distinction as `dbFallback.ts`.
+  //
+  // ⚠️ It 500s rather than degrading, deliberately. Reports is a screen you
+  // read numbers off to make decisions; a WRONG number that looks right is
+  // worse than a screen that admits it is broken, and the admin panel already
+  // renders a failed section as "This section couldn't load".
+  if (ordersRes.error || productsRes.error) {
+    const which = ordersRes.error ? 'orders' : 'products';
+    void reportError('admin.reports.read', (ordersRes.error || productsRes.error)?.message, {
+      detail: { table: which, period, custom: !!(fromParam && toParam) },
+    });
+    return NextResponse.json(
+      { error: `Couldn't read ${which}. The figures would have been wrong, so nothing is shown.` },
+      { status: 500 },
+    );
+  }
 
   const costMap: Record<string, number> = {};
   for (const p of productsRes.data || []) costMap[p.id] = Number(p.cost || 0);

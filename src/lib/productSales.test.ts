@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { productSales, apportion, unitsSold, repeatRate, type SalesProduct, type SalesOrder } from './productSales';
 
@@ -151,13 +152,13 @@ describe('productSales', () => {
     // month is a repeat customer, and only the second says the product is worth
     // keeping — which is the decision this column exists to inform.
     const big = productSales([order({
-      items: [{ id: 'cherry-30', qty: 3, pack: 100 }], subtotal: 1350, norm_email: 'a@example.com',
+      items: [{ id: 'cherry-30', qty: 3, pack: 100 }], subtotal: 1350, email: 'a@example.com',
     })], CATALOG);
     expect(row(big, 'cherry-30')).toMatchObject({ buyers: 1, repeatBuyers: 0 });
 
     const back = productSales([
-      order({ items: [{ id: 'cherry-30', qty: 1, pack: 10 }], subtotal: 50, norm_email: 'a@example.com' }),
-      order({ items: [{ id: 'cherry-30', qty: 1, pack: 10 }], subtotal: 50, norm_email: 'a@example.com' }),
+      order({ items: [{ id: 'cherry-30', qty: 1, pack: 10 }], subtotal: 50, email: 'a@example.com' }),
+      order({ items: [{ id: 'cherry-30', qty: 1, pack: 10 }], subtotal: 50, email: 'a@example.com' }),
     ], CATALOG);
     expect(row(back, 'cherry-30')).toMatchObject({ buyers: 1, repeatBuyers: 1, orders: 2 });
   });
@@ -168,15 +169,15 @@ describe('productSales', () => {
     // manufacture a repeat purchase that never happened.
     const rows = productSales([
       order({ items: [{ id: 'cherry-30', qty: 1, pack: 1 }], subtotal: 5.25 }),
-      order({ items: [{ id: 'cherry-30', qty: 1, pack: 1 }], subtotal: 5.25, norm_email: '' }),
+      order({ items: [{ id: 'cherry-30', qty: 1, pack: 1 }], subtotal: 5.25, email: '' }),
     ], CATALOG);
     expect(row(rows, 'cherry-30')).toMatchObject({ orders: 2, buyers: 0, repeatBuyers: 0 });
   });
 
   it('treats one address in two casings as one customer', () => {
     const rows = productSales([
-      order({ items: [{ id: 'cherry-30', qty: 1, pack: 1 }], subtotal: 5.25, norm_email: 'BOB@example.com' }),
-      order({ items: [{ id: 'cherry-30', qty: 1, pack: 1 }], subtotal: 5.25, norm_email: 'bob@example.com' }),
+      order({ items: [{ id: 'cherry-30', qty: 1, pack: 1 }], subtotal: 5.25, email: 'BOB@example.com' }),
+      order({ items: [{ id: 'cherry-30', qty: 1, pack: 1 }], subtotal: 5.25, email: 'bob@example.com' }),
     ], CATALOG);
     expect(row(rows, 'cherry-30')).toMatchObject({ buyers: 1, repeatBuyers: 1 });
   });
@@ -249,10 +250,75 @@ describe('the report is fed the right rows', () => {
     expect(prods).not.toMatch(/active/);
   });
 
-  it('🔴 the route selects norm_email, or repeat buyers is silently always zero', () => {
-    // Nothing would fail: every row would just report 0 of 0, for ever.
+  it('🔴 the orders select names ONLY columns that exist on orders', () => {
+    // 🔴 THIS TEST REPLACES ONE THAT ENCODED THE BUG. It required
+    // `norm_email` in this select — a column `orders` does not have and no
+    // migration adds. `coupon_redemptions` and `abandoned_carts` each carry
+    // one, which is where the spelling came from. PostgREST refuses a select
+    // naming an unknown column, so `data` came back null and the WHOLE Reports
+    // tab rendered $0 with 0 orders: today, this week, this month, the chart
+    // and both breakdowns. It looked exactly like a shop that had sold nothing.
+    //
+    // 🔑 So the guard is derived from the SCHEMA rather than from a list
+    // written by hand beside the code it checks — a hand-written list is what
+    // the previous version was, and it agreed with the mistake.
+    const known = new Set<string>();
+    // The base table.
+    const base = read('../../supabase/schema.sql');
+    const create = base.slice(base.indexOf('CREATE TABLE IF NOT EXISTS public.orders'));
+    for (const m of create.slice(0, create.indexOf(');')).matchAll(/^\s{2}([a-z_]+)\s/gm)) {
+      known.add(m[1]);
+    }
+    // Plus every column a migration adds, in either spelling of the statement.
+    const dir = join(process.cwd(), 'supabase', 'migrations');
+    const migrations = readdirSync(dir)
+      .filter(f => f.endsWith('.sql'))
+      .map(f => readFileSync(join(dir, f), 'utf8'))
+      .join('\n');
+    for (const m of migrations.matchAll(
+      /alter\s+table\s+(?:public\.)?orders\s+add\s+column\s+(?:if\s+not\s+exists\s+)?([a-z_]+)/gi,
+    )) known.add(m[1]);
+
+    // The guard is only worth anything if it found a real schema.
+    expect(known.has('order_number'), 'failed to parse the orders schema').toBe(true);
+    expect(known.has('total')).toBe(true);
+    // ...and it must NOT have picked up the sibling tables' column.
+    expect(known.has('norm_email'), 'orders does not have norm_email').toBe(false);
+
     const route = noComments(read('../app/api/admin/reports/route.ts'));
-    expect(selectArg(route, 'orders')).toMatch(/norm_email/);
+    const cols = selectArg(route, 'orders')
+      .replace(/^\.select\(['"]|['"]\)$/g, '')
+      .split(',').map(s => s.trim()).filter(Boolean);
+    expect(cols.length).toBeGreaterThan(3);
+    for (const c of cols) {
+      expect(known.has(c), `the reports route selects orders.${c}, which no migration creates`).toBe(true);
+    }
+    // And the one repeat buyers are actually counted on is still in the list —
+    // drop it and every row reports 0 of 0 for ever, with nothing failing.
+    expect(cols).toContain('email');
+  });
+
+  it('🔴 a failed read is an error, never a healthy zero', () => {
+    // supabase-js returns `{ data: null, error }` rather than throwing, so an
+    // unchecked failure falls through to `(res.data || [])` and every figure
+    // computes off an empty array — a store still taking orders daily reports
+    // having sold nothing, and nothing on screen says otherwise. That is what
+    // hid the column bug above for a full day. Same rule as
+    // `/api/cron/shipping-watch`: "0 of 0, all fine" from a broken query is a
+    // clean bill of health nobody earned.
+    const route = noComments(read('../app/api/admin/reports/route.ts'));
+    expect(route).toMatch(/ordersRes\.error/);
+    expect(route).toMatch(/productsRes\.error/);
+    // It must refuse BEFORE anything is computed off the empty array, or the
+    // check is decoration. `costMap` is the first thing built from the rows.
+    const guard = route.indexOf('ordersRes.error');
+    const firstUse = route.indexOf('costMap');
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(firstUse);
+    // And it must actually stop, not just log.
+    const branch = route.slice(guard, firstUse);
+    expect(branch).toMatch(/status:\s*500/);
+    expect(branch).toMatch(/reportError\(\s*'admin\.reports\.read'/);
   });
 
   it('maps products through dbToProduct, not a second hand-written copy', () => {

@@ -31,8 +31,18 @@ export interface SalesOrder {
   items?: { id: string; qty: number; pack?: number | null }[] | null;
   /** What the customer was actually charged for goods, before shipping and tax. */
   subtotal?: number | null;
-  /** Normalised customer address; the key repeat buyers are counted on. */
-  norm_email?: string | null;
+  /**
+   * The customer's address as typed, and the key repeat buyers are counted on.
+   *
+   * 🔴 **`orders` stores it RAW — there is no normalised column on this table**,
+   * whatever the sibling tables do. `coupon_redemptions` and `abandoned_carts`
+   * each carry a `norm_email`, and naming that column here cost the whole
+   * Reports tab: PostgREST rejects a select naming a column that does not
+   * exist, so the query returned `null`, and the route rendered that as a
+   * perfectly healthy $0 across every card. Normalising is therefore this
+   * function's job, and it is done below rather than in the query.
+   */
+  email?: string | null;
 }
 
 export interface ProductSalesRow {
@@ -168,11 +178,15 @@ export function productSales(orders: SalesOrder[], catalog: SalesProduct[]): Pro
       if (!seen.has(it.id)) {
         seen.add(it.id);
         row.orders += 1;
-        // ⚠️ A guest checkout carries no normalised address, so it cannot be
-        // told apart from any other guest. Counted in `orders`, absent from
-        // `buyers` — inventing an identity would report strangers as one
-        // person and manufacture a repeat purchase that never happened.
-        const who = String(o.norm_email || '').trim().toLowerCase();
+        // ⚠️ An order with no address on it cannot be told apart from any
+        // other. Counted in `orders`, absent from `buyers` — inventing an
+        // identity would report strangers as one person and manufacture a
+        // repeat purchase that never happened.
+        //
+        // 🔑 Lowercased and trimmed HERE, because the column is raw: one
+        // person typing their address in two casings is one customer, and
+        // counting them as two understates every repeat rate on the screen.
+        const who = String(o.email || '').trim().toLowerCase();
         if (who) {
           const per = customerOrders.get(it.id) || new Map<string, number>();
           per.set(who, (per.get(who) || 0) + 1);

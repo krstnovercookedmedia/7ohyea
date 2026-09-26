@@ -6192,10 +6192,50 @@ sentence is the actual deliverable.
   recorded eight times. Verified in a browser rather than assumed.
 - **Import-free apart from `products.ts`** (for `packPrice`), same rule as
   `orderLine.ts` — the admin panel is a client component and renders this.
-- Pinned by `productSales.test.ts` (23 tests, **eleven mutations verified**),
+#### 🔴 `orders` HAS NO `norm_email`, AND NAMING IT TOOK THE WHOLE TAB DOWN (2026-09-26)
+Kristine, with a photograph of the live Reports tab: every card reading **$0**
+and **0 orders** — today, this week, *and this month* — on a store taking
+orders daily. Shipped in `dbe8914` and live for a day.
+🔑 **"This month: $0" is the tell, and it is what identifies this fault.**
+Those three cards are computed from the **full** fetch, not from the date range
+on screen, so they cannot be explained by a badly chosen range. Zero paid
+orders in a month is not a plausible reading of this shop; a failed query is.
+🔴 **`coupon_redemptions` and `abandoned_carts` each carry a `norm_email`.
+`orders` does not, and no migration adds one** — it stores `email` raw, which
+is what `/api/admin/customers` has always grouped on. The product breakdown's
+select named the normalised spelling, PostgREST refuses a select naming an
+unknown column, `data` came back `null`, and `(ordersRes.data || [])` turned
+that into an empty array. So the chart, both breakdowns, all three cards and
+the new table were computed off nothing.
+- 🔴 **THE REAL FAULT IS THE SILENT ZERO, NOT THE COLUMN.** supabase-js returns
+  `{ data: null, error }` rather than throwing, and the route never read
+  `.error`. Any future dropped column does this again, identically and in
+  silence. The route now **500s** on a failed read of either table and reports
+  `admin.reports.read`. Reports is a screen decisions are read off; a wrong
+  number that looks right is worse than a section that admits it is broken,
+  and the panel already renders that as "This section couldn't load". Same
+  rule as `/api/cron/shipping-watch` ("0 of 0, all fine" from a broken query
+  is a clean bill of health nobody earned) and the same empty-vs-broken
+  distinction as `dbFallback.ts`.
+- 🔑 **The test ENCODED the bug.** It asserted `selectArg(route, 'orders')`
+  matched `/norm_email/` — a hand-written list standing next to the code it
+  checks, which is the shape this file already records for the UPS service
+  rule and `okService()`. It is replaced by a guard **derived from the
+  schema**: the columns parsed out of `supabase/schema.sql`'s `CREATE TABLE`
+  plus every `alter table … add column` in the migrations, with the route's
+  select checked against that set. It fails with the offending column named.
+  ⚠️ It self-checks that the parse found a real schema (`order_number`,
+  `total`) — mutation-verified by breaking the parser, since a guard that
+  silently matched nothing would pass against anything.
+- ⚠️ **The browser check could not have caught it either**: it stubs
+  `/api/admin/reports` wholesale, which is right for a layout test and blind
+  to the query. Two green checks, one live outage.
+- Pinned by `productSales.test.ts` (24 tests, **sixteen mutations verified**),
   including the catalogue seeding, the tenfold powder read, revenue priced
-  instead of apportioned, orders counted per line, repeat counting packs, and
-  the route filtering to active or dropping `norm_email` — that last one being
+  instead of apportioned, orders counted per line, repeat counting packs, the
+  original bad column pasted back, deleting the failed-read guard, downgrading
+  its 500 to a 200, and the route filtering to active or dropping `email` —
+  that last one being
   silent in the worst way, since every row would simply report `0 of 0` for
   ever. Browser check: **`scratchpad/verify-product-sales.js`** (18 assertions).
   ⚠️ **Three traps in it, each of which read as the table being broken.** A
