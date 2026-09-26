@@ -3610,6 +3610,121 @@ clearly"*. `public/photos/timer-bc-dark.webp` + the `.ship-countdown` rules in
   a narrower track overflows instead of wrapping. Verified at 390×844 — 9 tiles,
   3 rows, nothing clipped.
 
+## 🔴 Supabase caps a select at 1000 rows, silently (`src/lib/pagedRows.ts`)
+Owner, 2026-09-26: *"why does it say only 1000 is that our max?? We have 1200
+subscribers"*. It was not a display bug.
+🔑 **There is no error, no flag and no truncation notice.** A query matching
+1,200 rows returns 1,000 and looks *exactly* like one matching 1,000, so every
+failure this causes is silent by construction. `loyaltyAdmin`'s liability total
+already had to solve it once with an explicit `.range(0, 20000)` and a
+`truncated` flag; `fetchAllRows` is that lesson made reusable, because the next
+table to cross 1,000 rows will do the same thing.
+- 🔴 **The campaign sender was the expensive one.** `.select('email')` with no
+  range, so a send reached **1,000 people, recorded 1,000 recipients and
+  reported a 100% success rate**. The ~200 never emailed appear in no table at
+  all — not the campaign row, not `campaign_recipients`, not `error_log` —
+  so nothing distinguished it from a complete send. `MAX_RECIPIENTS` was doing
+  nothing: slicing to 2000 a list the server had already cut to 1000.
+- 🔴 **The Subscribers tab asked for `.limit(5000)` and still got 1000**, then
+  reported `rows.length` as the total — printing how many rows it managed to
+  fetch as the size of the list. `total` is the database's own count now, so
+  the screen can never again mistake one for the other.
+- ⚠️ **The digest's window is one week**, which is normally tiny — but a bulk
+  import lands ~1,200 rows inside it at once, and ordered newest-first the cap
+  drops the **oldest** 200, which are real signups rather than the imported
+  rows it then filters out.
+- 🔑 **It pages against the DATABASE'S OWN COUNT, never a short page.** The
+  obvious loop stops when a page comes back smaller than requested, and that
+  is wrong exactly where it matters: ask for 5,000, get capped at 1,000, and
+  `1000 < 5000` reads as "that was the last page" — the original bug wearing a
+  loop. Asking for `{ count: 'exact' }` alongside the first page costs nothing
+  and needs no assumption about the server's limit, or whether it changes.
+- 🔴 **A truncated or failed read REFUSES the campaign.** It is not resumable
+  from outside: everyone who received it has received it, so a partial send
+  cannot be retried without emailing them twice.
+- ⚠️ **`MAX_RECIPIENTS` raised 2000 → 25,000**, which is only safe because
+  crossing it is now a visible refusal instead of a silent truncation. It
+  bounds a runaway, not the list.
+- ⚠️ **`truncated` must never be presented as a whole read** — that is the
+  entire fault this module exists to end. Same empty-vs-broken rule as
+  `dbFallback.ts`.
+- Pinned by `pagedRows.test.ts` (18 tests, **nine mutations verified**,
+  including restoring the un-paged select and the `rows.length` total).
+  ⚠️ A tenth is recorded as **equivalent rather than tested around**:
+  `count ?? rows.length` and `count || rows.length` differ only when the count
+  is 0 while rows exist, which no database returns. The comment says so; an
+  earlier one claimed it was a guard.
+  ⚠️ One existing test was rewritten in the same change — it required the
+  literal one-line `from('subscribers').select('*')`, i.e. it **pinned the
+  spelling**, and went red against correct code once the call was split for
+  `.range()`. The property (never name `source`, so the optional migration
+  cannot 400 the tab) is unchanged and still checked.
+  🔑 **Two of my own anchors failed first**, the same lesson again: there are
+  two reads of `subscribers` in the campaign route and `indexOf` finds the
+  **readiness head-count** near the top, so one slice ran backwards and passed
+  an empty string to every assertion. Anchor on the `fetchAllRows` call.
+
+## Newsletter opt-in at checkout (`subscribe` on the order)
+Owner, 2026-09-26: *"I wonder if it's possible to have anyone that puts their
+email in the subscribe list to automatically get added to the email list.
+Without us doing it"*. The subscribe **box** already did that and always had —
+form → `subscribers` → every campaign, nobody in the loop. **What did not exist
+is the buyer's route onto the list.** Someone who ordered reached it only by
+separately finding the panel on the home page, so the proven customers were the
+ones *not* on it.
+- 🔴 **UNTICKED, and that is CASL rather than taste.** Canada's anti-spam law
+  requires **express** consent and a pre-ticked box is not consent under it.
+  `form.subscribe` starts `false` and the input is **controlled**
+  (`checked={form.subscribe}`), never `defaultChecked` — which makes "unticked"
+  true by construction rather than by anyone remembering. `source: 'checkout'`
+  and `subscribed_at` are the record of when and how consent was given.
+- 🔴 **A real boolean end to end.** The schema is `z.boolean()`, **not**
+  `z.coerce.boolean()` — coercion turns the string `"false"` into `true`, since
+  every string but the empty one is truthy — and the route honours only
+  `body.subscribe === true`. A bare `if (body.subscribe)` would be satisfied by
+  anything a future schema relaxation let through.
+- ⚠️ **`ignoreDuplicates`, so a returning customer's original signup date
+  survives.** A plain upsert rewrites `subscribed_at` on every order and
+  quietly restates a two-year subscriber as new this week — into the growth
+  counters and the digest. Same reasoning as the bulk import.
+- ⚠️ **Lowercased here**, because this path does not go through
+  `subscribeSchema`, which is what normalises the public form.
+  `subscribers.email` is unique and compared case-sensitively, so `Bob@…`
+  beside `bob@…` is a second row for one person: every campaign twice, and
+  unsubscribing removes only the copy they clicked.
+- ⚠️ **No welcome email.** They are already getting an order confirmation, and
+  checkout already fires two sends back to back against Resend's 2-per-second
+  limit — the throttling that made receipts go missing. A third send per
+  checkout would worsen a problem this store has actually had.
+- ⚠️ **Needs no migration.** `subscribers.source` is free text with a default
+  and no check constraint, and the write retries without the column anyway.
+  Deliberate: every migration here is applied by hand, and a feature inert
+  until somebody remembers gets reported as broken. The counters read
+  `!== 'import'`, so a checkout opt-in correctly counts as a real signup.
+- ⚠️ **Best-effort, and can never fail the order** — the money and the stock
+  are committed by then, and a 500 after a successful insert tells the customer
+  their order did not go through. Reports `orders.subscribe_unsaved`.
+- ⚠️ **`setF` is now generic per key** (`<K extends keyof OrderForm>`), not
+  `v: string | boolean`. Widening the union would let a boolean land in a text
+  field and a string in `subscribe`; the generic is strictly **tighter** than
+  the old `v: string`, which also accepted any string for `paymentMethod`.
+- Pinned by `checkoutOptIn.test.ts` (14 tests, **eight mutations verified**,
+  including pre-ticking the box, coercing the schema, and promising a discount
+  at checkout — the same ban the welcome email carries, and it bites harder
+  here because the sentence is read at the moment of purchase).
+  Browser check: **`scratchpad/verify-optin.js`** (21 assertions at 1280 and
+  390px), which reads the **request body that leaves the browser** — the only
+  thing that proves an untouched box sends `false`.
+  🔴 **Its field names are the AUTOCOMPLETE TOKENS** — `tel`, `street-address`,
+  `postal-code`, not the form-state keys. The first version guarded each fill
+  with `if (count())`, so the wrong names were silently skipped and the form
+  then failed validation, which reads exactly like **checkout** being broken.
+  Fills throw on a selector matching nothing.
+  ⚠️ The cart's zustand key is **`7oh-cart` with a hyphen**; seed it wrong and
+  the page renders an empty cart with no checkout button, which reads the same
+  way. And the Place order click must wait out `quotePending` plus the 900ms
+  debounce, or it is refused.
+
 ## Newsletter confirmation email (`src/lib/subscribeEmail.ts`)
 Built 2026-09-12, once the cutover made email work. `/api/subscribe` had two
 silent bugs in nine lines.

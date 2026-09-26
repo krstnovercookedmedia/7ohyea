@@ -251,6 +251,63 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // 🔴 The newsletter opt-in, and it is the BUYER'S list. Someone who orders
+    // is the most valuable audience the store has and was reaching the list
+    // only by separately finding the subscribe box on the home page — so the
+    // proven customers were the ones not on it.
+    //
+    // 🔴 **`body.subscribe` is only ever honoured as an explicit `true`.** The
+    // tickbox is unticked by default and must stay that way: CASL requires
+    // EXPRESS consent, and a pre-ticked box is not consent under it. `source`
+    // and `subscribed_at` are the record of when and how it was given.
+    //
+    // ⚠️ `ignoreDuplicates`, so a returning customer's original signup date
+    // survives. A plain upsert would rewrite it on every order and quietly
+    // restate a two-year subscriber as new this week — the same reasoning as
+    // the bulk import, and it feeds the same growth counters.
+    //
+    // ⚠️ `source: 'checkout'`, a third provenance beside signup and import.
+    // The column is free text with a default and no check constraint, so this
+    // needs no migration to work — deliberately, because every migration here
+    // is applied by hand and a feature that stays inert until somebody
+    // remembers gets reported as broken. The counters read `!== 'import'`, so
+    // a checkout opt-in correctly counts as a real signup, which it is.
+    //
+    // ⚠️ **No welcome email.** They are already receiving an order
+    // confirmation; a second message seconds later is noise, and checkout
+    // already fires two sends back to back against Resend's 2-per-second limit
+    // — the throttling that made receipts go missing. Consent is recorded in
+    // the row, and every campaign carries the one-click unsubscribe.
+    //
+    // Best-effort and never able to fail the order: the money and the stock
+    // are committed by this point, and a 500 here would tell the customer
+    // their order did not go through.
+    if (body.subscribe === true && body.email) {
+      try {
+        const subEmail = String(body.email).trim().toLowerCase();
+        const { error: subErr } = await supabase.from('subscribers').upsert(
+          { email: subEmail, subscribed_at: new Date().toISOString(), source: 'checkout' },
+          { onConflict: 'email', ignoreDuplicates: true },
+        );
+        if (subErr) {
+          // Retried without `source` for a database where the column has not
+          // been added — the row matters more than its provenance. Same shape
+          // as the loyalty manual-adjustments columns.
+          const { error: retryErr } = await supabase.from('subscribers').upsert(
+            { email: subEmail, subscribed_at: new Date().toISOString() },
+            { onConflict: 'email', ignoreDuplicates: true },
+          );
+          if (retryErr) {
+            void reportError('orders.subscribe_unsaved', retryErr.message, {
+              detail: { orderNumber }, alert: false,
+            });
+          }
+        }
+      } catch (e) {
+        void reportError('orders.subscribe_unsaved', e, { detail: { orderNumber }, alert: false });
+      }
+    }
+
     if (discount) {
       await supabase.rpc('increment_discount_uses', { code_val: discount.code });
       let uid: string | null = null;

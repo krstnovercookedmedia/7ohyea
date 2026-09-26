@@ -108,6 +108,14 @@ interface OrderForm {
   city: string;
   province: string;
   postal: string;
+  /**
+   * Newsletter opt-in.
+   *
+   * 🔴 **Starts FALSE and the box is rendered unticked.** Canada's anti-spam
+   * law requires express consent, and a pre-ticked box is not consent under
+   * it — so this default is a legal requirement, not a styling preference.
+   */
+  subscribe: boolean;
   paymentMethod: PaymentMethod;
 }
 
@@ -330,6 +338,8 @@ export default function CartPage() {
 
   const [form, setForm] = useState<OrderForm>({
     name: '', email: '', phone: '', address: '', unit: '', notes: '', city: '', province: 'BC', postal: '',
+    // Unticked. See OrderForm.subscribe — CASL, not taste.
+    subscribe: false,
     paymentMethod: 'card',
   });
 
@@ -604,7 +614,12 @@ export default function CartPage() {
     return () => clearTimeout(t);
   }, [step, items, quoteAddress, form.unit, retryNonce]);
 
-  const setF = (k: keyof OrderForm, v: string) => {
+  // ⚠️ Generic per key, NOT `v: string | boolean`. Widening the union would
+  // let a boolean be written into a text field and a string into `subscribe`,
+  // silently — the opposite of what adding a non-string field should cost.
+  // `OrderForm[K]` is strictly tighter than the old `v: string`, which also
+  // accepted any string for `paymentMethod`.
+  const setF = <K extends keyof OrderForm>(k: K, v: OrderForm[K]) => {
     setForm(p => ({ ...p, [k]: v }));
     if (errors[k]) setErrors(p => ({ ...p, [k]: undefined }));
   };
@@ -819,6 +834,11 @@ export default function CartPage() {
           email: form.email,
           address: { street: form.address, unit: form.unit, city: form.city, province: form.province, postal: form.postal, phone: normalizePhone(form.phone) },
           notes: form.notes.trim(),
+          // 🔴 A real boolean, never `form.subscribe ? 'yes' : 'no'` or a
+          // truthy string. The schema takes a boolean and the route honours
+          // only an explicit `true`, so an unticked box cannot subscribe
+          // anyone — which is the half of CASL that software can enforce.
+          subscribe: form.subscribe === true,
           items,
           subtotal,
           shipping,
@@ -1393,6 +1413,52 @@ export default function CartPage() {
                       placeholder="Anything we should know about this order (optional)"
                       hint="Delivery instructions go in the apartment or unit line above."
                     />
+
+                    {/* 🔴 Newsletter opt-in. A buyer is the most valuable
+                        audience the store has, and until now they reached the
+                        list only by separately finding the subscribe box on
+                        the home page — so the proven customers were the ones
+                        NOT on it.
+
+                        🔴 UNTICKED, and that is CASL rather than taste: the
+                        law requires express consent and a pre-ticked box is
+                        not consent under it. `defaultChecked` is deliberately
+                        absent; a controlled `checked={form.subscribe}` over
+                        state that starts `false` is what makes that true by
+                        construction rather than by remembering.
+
+                        ⚠️ A real <label> wrapping the input, so the whole line
+                        is a hit target. The box alone is ~16px, well under the
+                        44px guideline, on a page that is ~99% phones — and a
+                        tickbox that is hard to hit reads as one that does not
+                        work. It carries ONE control, so wrapping is correct
+                        here where it was wrong for ImageField's three. */}
+                    <label
+                      style={{
+                        display: 'flex', alignItems: 'flex-start', gap: 10,
+                        marginTop: 14, padding: '10px 2px', cursor: 'pointer',
+                        fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.45,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        name="subscribe"
+                        checked={form.subscribe}
+                        onChange={e => setF('subscribe', e.target.checked)}
+                        style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0, accentColor: 'var(--forest)' }}
+                      />
+                      <span>
+                        Email me discount codes, restock alerts and new drops.
+                        {/* ⚠️ Promises only what the home-page panel promises —
+                            codes in FUTURE sends, never a welcome discount.
+                            Inventing one here would be a cost the owner never
+                            agreed to, made at the moment of purchase. Pinned by
+                            `checkoutOptIn.test.ts`. */}
+                        <span style={{ display: 'block', color: 'var(--ink-3)', fontSize: 12.5, marginTop: 2 }}>
+                          Optional — you can unsubscribe from any email in one click.
+                        </span>
+                      </span>
+                    </label>
                   </div>
                 </div>
 

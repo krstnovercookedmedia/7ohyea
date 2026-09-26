@@ -51,6 +51,11 @@ export const createOrderSchema = z.object({
   // enough for real instructions and short enough that it cannot be used to
   // push a wall of text into an order email.
   notes: shortText(500).optional(),
+  // 🔴 The newsletter opt-in. A BOOLEAN, never a truthy string: the route
+  // honours it only as an explicit `true`, so a stray "false" or "0" cannot
+  // subscribe somebody who did not tick the box. Optional, so an older cart
+  // bundle that does not send it still checks out.
+  subscribe: z.boolean().optional(),
   name: shortText(120).optional(),
   items: z.array(orderLine).min(1).max(50),
   address: address.optional(),
