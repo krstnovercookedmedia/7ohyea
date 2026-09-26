@@ -410,6 +410,28 @@ describe('sending to the ones who missed it', () => {
     expect(route).toMatch(/const DUPLICATE = '23505'/);
   });
 
+  it('🔴 the progress TOTAL is counted from the rows, not the stored size', () => {
+    // It read `campaign.recipient_count` — the list size at creation — so the
+    // moment the retry queued 228 more the screen said "1061 of 1000 sent".
+    // Every other counter in progress() is read back from the rows for exactly
+    // this reason; the denominator has to obey the same rule.
+    const at = route.indexOf('async function progress');
+    const body = route.slice(at, route.indexOf('\n}', route.indexOf('return { ok: true', at)));
+    expect(at).toBeGreaterThan(-1);
+    expect(body).toMatch(/const counted = sent \+ failed \+ remaining/);
+    expect(body).toMatch(/total,/);
+    expect(body).not.toMatch(/total:\s*campaign\.recipient_count/);
+  });
+
+  it('⚠️ a failed read keeps the stored total instead of reporting 0 of 0', () => {
+    // `count()` swallows an error as 0, so all three can be zero while the
+    // campaign is fine — and writing that back would overwrite a real number.
+    const at = route.indexOf('async function progress');
+    const body = route.slice(at, route.indexOf('\n}', route.indexOf('return { ok: true', at)));
+    expect(body).toMatch(/counted \|\| campaign\.recipient_count/);
+    expect(body).toMatch(/counted > 0 \?\s*\{ recipient_count: counted \}/);
+  });
+
   it('⚠️ the queueing is one implementation, called from the retry', () => {
     expect([...route.matchAll(/async function queueMissed/g)]).toHaveLength(1);
     expect(branch).toMatch(/queueMissed\(sb, row\.id, found\.emails\)/);

@@ -654,15 +654,28 @@ async function progress(sb: Supa, campaign: CampaignRow): Promise<Progress> {
   const [sent, failed, remaining] = await Promise.all([count('sent'), count('failed'), count('pending')]);
   const done = remaining === 0;
 
-  // Counters live on the recipient rows and are copied here, rather than being
-  // incremented as we go: a killed request can't leave the summary disagreeing
-  // with what actually happened.
+  // 🔴 **The TOTAL is counted from the rows too, and it used to be the one
+  // figure that wasn't.** It read `campaign.recipient_count` — the list size
+  // stored when the campaign was created — so the moment "send to the N who
+  // didn't get it" queued 228 more, the progress line read **"1061 of 1000
+  // sent"** and the history row stayed "1000/1000". Every other counter here
+  // is deliberately read back from the rows so a killed request cannot leave
+  // the summary disagreeing with what happened; this makes the denominator
+  // obey the same rule, and the three parts are by definition every row.
+  // ⚠️ Falls back to the stored count when they sum to zero. `count()`
+  // swallows a failed read as 0, so without this a database blip would report
+  // "0 of 0" and overwrite a real number with nothing.
+  const counted = sent + failed + remaining;
+  const total = counted || campaign.recipient_count;
+
   await sb.from('campaigns').update({
     sent_count: sent,
     failed_count: failed,
+    // Only when the rows were actually readable — see above.
+    ...(counted > 0 ? { recipient_count: counted } : {}),
     status: done ? (failed > 0 ? 'partial' : 'sent') : 'sending',
     ...(done ? { sent_at: new Date().toISOString() } : {}),
   }).eq('id', campaign.id);
 
-  return { ok: true, campaignId: campaign.id, total: campaign.recipient_count, sent, failed, remaining, done };
+  return { ok: true, campaignId: campaign.id, total, sent, failed, remaining, done };
 }

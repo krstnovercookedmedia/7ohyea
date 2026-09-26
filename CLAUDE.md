@@ -3791,6 +3791,17 @@ nothing unless the addresses come out of the screen.
   ⚠️ **`attempts` resets to 0.** A failed row sits at
   `CAMPAIGN_MAX_ATTEMPTS`; left there the drain picks it up and gives up
   immediately, so the button would appear to work and send nothing.
+  🔴 **`progress()`'s TOTAL is counted from the rows, and it was the one figure
+  that wasn't.** It read `campaign.recipient_count` — the list size stored when
+  the campaign was created — so the first successful retry rendered
+  **"Sending… 1061 of 1000 sent"** while the history row stayed `1000/1000`.
+  Every other counter there is deliberately read back from the rows so a killed
+  request cannot leave the summary disagreeing with what happened; the
+  denominator now obeys the same rule, `sent + failed + remaining` being by
+  definition every row, and is mirrored onto `recipient_count`.
+  ⚠️ **Guarded on the sum being non-zero.** `count()` swallows a failed read as
+  0, so without it a database blip reports *"0 of 0"* **and overwrites a real
+  recipient count with nothing** — the wrong number made permanent.
   ⚠️ **It REFUSES rather than sending to the part of the list it could read** —
   a partial list leaves customers un-emailed while the screen reports success,
   which is the fault being repaired one level up.
@@ -3801,8 +3812,10 @@ nothing unless the addresses come out of the screen.
   retry.** Two copies would eventually disagree about who was missed, and the
   one that mattered would be the one deciding who gets emailed — the
   `trackingUrl()` failure for the fourth time.
-- Pinned by `campaignDelivery.test.ts` (54 tests, **thirty-two mutations
-  verified**, including the `onConflict` upsert pasted back, swallowing every
+- Pinned by `campaignDelivery.test.ts` (56 tests, **thirty-five mutations
+  verified**, including the stale denominator pasted back, mirroring a failed
+  read over a real recipient count, the `onConflict` upsert pasted back,
+  swallowing every
   error rather than only a duplicate, a wrong Postgres error code, deleting the
   row-by-row fallback, merging failed into resumable, counting pending rows
   as failures, listing the delivered addresses in the cheap report, a failed
