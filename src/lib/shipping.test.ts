@@ -1178,16 +1178,24 @@ describe('defaultParcel', () => {
 // is why the weight arithmetic never explained it, and why nothing in the rate
 // code, the carrier accounts or error_log had anything to say. Reported by the
 // owner 2026-09-15 with both figures off his own ClickShip account.
+//
+// 🔴 And it was STILL 2 lb after that fix, because 6 × 9 × 2 in is 22.86 ×
+// 15.24 × 5.08 cm and a carrier rounds every dimension UP before it measures
+// anything: 5.08 → 6 is an 18% rise on the shortest side, and 1770 cm³ becomes
+// 2208 for a box nobody changed. Kyle, 2026-09-26, quoting the same box on
+// Freightcom's own screen and getting 1 lb. So the dimensions are declared in
+// WHOLE centimetres now — there is nothing left to round up.
 describe('defaultParcel dimensions', () => {
   const IN = 2.54;
+  const LB = 0.45359237;
 
-  it('🔴 is the 6 × 9 × 2 inch mailer the store actually ships in', async () => {
+  it('🔴 is 22 × 15 × 5 cm, declared in WHOLE centimetres', async () => {
     const { defaultParcel } = await import('./shipping');
     const p = defaultParcel(1);
     expect(p.distanceUnit).toBe('cm');
-    expect(p.length).toBeCloseTo(9 * IN, 2);
-    expect(p.width).toBeCloseTo(6 * IN, 2);
-    expect(p.height).toBeCloseTo(2 * IN, 2);
+    expect(p.length).toBe(22);
+    expect(p.width).toBe(15);
+    expect(p.height).toBe(5);
   });
 
   it('🔴 measures under one pound volumetric, which is the billed tier', async () => {
@@ -1203,6 +1211,39 @@ describe('defaultParcel dimensions', () => {
     expect(cubicInches).toBeLessThan(139);
   });
 
+  it('🔴 stays in the 1 lb tier however the carrier ROUNDS IT UP', async () => {
+    // 🔑 This is the assertion the previous size would have failed while every
+    // other one here passed. 22.86 × 15.24 × 5.08 is under a pound on exact
+    // arithmetic — so the test above was green — and 23 × 16 × 6 is not. The
+    // rounding is the carrier's, it is invisible from our side, and the only
+    // defence is enough headroom to survive it.
+    const { defaultParcel } = await import('./shipping');
+    const p = defaultParcel(1);
+    const dims = [p.length, p.width, p.height];
+
+    // Whole centimetres, so the rounded figure IS the figure. Everything below
+    // follows from this one property; without it the sweep proves nothing.
+    for (const d of dims) expect(Number.isInteger(d)).toBe(true);
+
+    const tier = (lb: number) => Math.max(1, Math.ceil(lb));
+    const cubic = (xs: number[]) => xs[0] * xs[1] * xs[2];
+
+    // Every divisor a Canadian courier bills volumetric weight on, against the
+    // dimensions as sent AND against each one rounded up to the next whole
+    // inch — a carrier quoting in imperial converts before it rounds.
+    const ceilIn = dims.map(c => Math.ceil(c / IN));
+    for (const [what, in3] of [
+      ['as sent', cubic(dims.map(c => c / IN))],
+      ['rounded up to whole inches', cubic(ceilIn)],
+    ] as const) {
+      expect(tier(in3 / 139), `${what}: ${in3.toFixed(1)} in³ / 139`).toBe(1);
+    }
+    for (const divisor of [4000, 5000, 6000]) {
+      const lb = cubic(dims) / divisor / LB;
+      expect(tier(lb), `${cubic(dims)} cm³ / ${divisor} = ${lb.toFixed(2)} lb`).toBe(1);
+    }
+  });
+
   it('🔴 is NOT overridable by an env var', async () => {
     // `SHIP_FROM_COUNTRY` reading "Canada" instead of "CA" cost a day of
     // refused bookings precisely because it lived in Vercel where no screen
@@ -1216,9 +1257,7 @@ describe('defaultParcel dimensions', () => {
     try {
       const { defaultParcel } = await import('./shipping');
       const p = defaultParcel(1);
-      expect(p.length).toBeCloseTo(9 * IN, 2);
-      expect(p.width).toBeCloseTo(6 * IN, 2);
-      expect(p.height).toBeCloseTo(2 * IN, 2);
+      expect([p.length, p.width, p.height]).toEqual([22, 15, 5]);
     } finally {
       delete process.env.SHIP_PARCEL_L;
       delete process.env.SHIP_PARCEL_W;
@@ -1228,20 +1267,16 @@ describe('defaultParcel dimensions', () => {
   });
 
   it('emits no float artefact in a dimension either', async () => {
-    // ⚠️ Honest note: 9, 6 and 2 inches are all EXACT in binary (22.86 / 15.24
-    // / 5.08), so this passes with or without the rounding in `defaultParcel` —
-    // mutation-checked, and the mutant survives. It is kept because the
-    // rounding is insurance for the next mailer (16.5 in is
-    // 41.910000000000004), `shippoShipmentBody()` does String() on each
-    // dimension, and both carriers reject one like that — zero rates and a
-    // silent fall back to the flat rate, the trap the weight already paid for.
-    // This assertion is what fails if a future size is set without it.
+    // `shippoShipmentBody()` does String() on each dimension, and both carriers
+    // reject a 17-digit float — zero rates and a silent fall back to the flat
+    // rate, the trap the weight already paid for, one field along. Whole
+    // centimetres are exact in binary so there is nothing to emit; this is what
+    // fails if a future size is ever converted from inches again (6 × 9 × 2 in
+    // is 22.86 / 15.24 / 5.08, and 16.5 in is 41.910000000000004).
     const { defaultParcel } = await import('./shipping');
     const p = defaultParcel(1);
     for (const [name, v] of [['length', p.length], ['width', p.width], ['height', p.height]] as const) {
-      const s = String(v);
-      const decimals = s.includes('.') ? s.split('.')[1].length : 0;
-      expect(decimals, `${name}=${s}`).toBeLessThanOrEqual(2);
+      expect(String(v), name).toMatch(/^\d+$/);
     }
   });
 
@@ -3824,8 +3859,11 @@ describe('describeParcel', () => {
   it('prints the size in inches AND the units actually sent', async () => {
     const { describeParcel } = await import('./shipping');
     const p = describeParcel(1);
-    expect(p.size).toContain('9 × 6 × 2 in');
-    expect(p.size).toContain('cm');
+    // Both, because the mailer is spec'd in inches and SENT in centimetres —
+    // and it is the centimetre figure the carrier rounds up, so a report that
+    // printed only the familiar one could not have shown this fault.
+    expect(p.size).toContain('22 × 15 × 5 cm');
+    expect(p.size).toMatch(/^[\d.]+ × [\d.]+ × [\d.]+ in/);
   });
 
   it('🔴 reports the tier the carrier BILLS, not just the weight declared', async () => {
@@ -3856,7 +3894,10 @@ describe('describeParcel', () => {
     // And the real parcel today is the healthy case.
     const p = describeParcel(1);
     expect(p.warning ?? '').not.toMatch(/BOX alone/);
-    expect(p.volumetricLb * 139).toBeCloseTo(108, 0);
+    // With real margin under the line rather than at it — the box the carrier
+    // rounds up to must still be a 1 lb box. See "stays in the 1 lb tier
+    // however the carrier ROUNDS IT UP".
+    expect(p.volumetricLb).toBeLessThan(0.8);
   });
 
   it('🔴 bills on the GREATER of the box and the contents', async () => {

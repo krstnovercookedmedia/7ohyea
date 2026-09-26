@@ -116,7 +116,7 @@ export function shipFrom(): ShipAddress {
 }
 
 /**
- * The mailer this store actually ships in: **6 × 9 × 2 inches**.
+ * The size declared to the carriers: **22 × 15 × 5 cm**, in WHOLE centimetres.
  *
  * 🔴 **Declared size is a PRICE, not a description, and this one was costing
  * real money on every Purolator order.** Owner, 2026-09-15: *"Should be a
@@ -139,6 +139,34 @@ export function shipFrom(): ShipAddress {
  * explained it: a 0.55 lb parcel and a 1.05 lb box quote identically, because
  * the box is the bigger of the two.
  *
+ * 🔴 **THE DECIMALS WERE THE REST OF IT — still 2 lb after the mailer was
+ * corrected** (Kyle via Kristine, 2026-09-26: *"those dimensions are coming up
+ * with a dimensional weight of 2lbs when it really should be 1lb… if I make a
+ * quote directly on freightcom with those dimensions I get a dimensional weight
+ * of 1lb… Just try like 22x15x5 cm or something please"*).
+ * 🔑 **The same box quoted differently through the API and through their own
+ * screen, which is what identifies this: nothing about the mailer changed, only
+ * how the numbers were written down.** 6 × 9 × 2 in is `22.86 × 15.24 × 5.08`
+ * cm — three decimals — and a carrier rounds each dimension **UP** before it
+ * measures anything. 5.08 becomes 6, an 18% rise on the shortest side, and the
+ * volume goes 1770 → **2208 cm³**, a quarter larger, for a box nobody changed:
+ *
+ *   22.86 × 15.24 × 5.08   = 1770 cm³ → 0.98 lb at /4000  → 1 lb
+ *   rounded up to 23×16×6  = 2208 cm³ → 1.22 lb at /4000  → **2 lb**  ← the bill
+ *   22 × 15 × 5            = 1650 cm³ → 0.91 lb at /4000  → 1 lb, nothing to
+ *                            round, so the rounded figure IS the figure
+ *
+ * 🔴 **So the rule is WHOLE CENTIMETRES with headroom, not a smaller box.** The
+ * old size had 22% of margin under the 1 lb line and rounding ate all of it.
+ * 22 × 15 × 5 lands at 1 lb under every divisor a Canadian courier uses (4000,
+ * 5000, 6000 cm³/kg, and 139 in³/lb) and under every rounding rule — ceiling to
+ * whole centimetres, or to whole inches — which is what `shipping.test.ts` pins.
+ * **A future size must be whole centimetres and must survive that sweep.**
+ * ⚠️ It is ~4 mm shorter and 8 mm shallower than the real mailer, which the
+ * carrier may re-measure and re-bill; it is Kyle's own figure, checked against
+ * his Freightcom quote, and the margin is a few millimetres on a mailer that is
+ * not packed to its seams.
+ *
  * ⚠️ **Not overridable by an env var any more, on purpose.** These were
  * `SHIP_PARCEL_L/W/H`, and this is the second time in this file that a value
  * which decides a carrier's answer sat in Vercel where no screen shows it
@@ -149,16 +177,14 @@ export function shipFrom(): ShipAddress {
  * reasoning as `shipServices.ts`: a decision belongs in code. If the mailer ever
  * changes, change it here and buy one label to confirm the new rate.
  *
- * ⚠️ **Sent in CENTIMETRES even though the spec is in inches.** `distanceUnit`
- * allows `'in'` and nothing has ever sent it to Freightcom — and this
- * integration has produced five separate rejections over field values it had
- * never been given before, each costing a deploy. The carrier's volumetric
- * maths is unit-agnostic, so the exact metric equivalent quotes identically at
- * zero risk. Decimals are safe: `weight` in the same `measurements` object is
- * already a decimal and ClickShip quotes 23 rates live with it.
+ * ⚠️ **Sent in CENTIMETRES even though the mailer is spec'd in inches.**
+ * `distanceUnit` allows `'in'` and nothing has ever sent it to Freightcom — and
+ * this integration has produced five separate rejections over field values it
+ * had never been given before, each costing a deploy. Declaring the metric
+ * figure directly is also what keeps it a round number: converting 6 × 9 × 2 in
+ * is precisely what produced the decimals above.
  */
-const PARCEL_IN = { length: 9, width: 6, height: 2 } as const;
-const IN_TO_CM = 2.54;
+const PARCEL_CM = { length: 22, width: 15, height: 5 } as const;
 
 // A sensible default box for tablet/powder orders; scales weight by item count.
 //
@@ -168,7 +194,7 @@ const IN_TO_CM = 2.54;
 // 5.2 kg, quoted as 2 kg), so the ceiling is now the carrier's practical limit
 // rather than a number small enough to be wrong on a real order.
 // Set SHIP_PARCEL_MAX_KG if you use a courier with a lower cap. The DIMENSIONS
-// are deliberately not env-overridable — see PARCEL_IN above.
+// are deliberately not env-overridable — see PARCEL_CM above.
 export function defaultParcel(itemCount = 1, items?: WeighedItem[]): Parcel {
   const perItem = Number(process.env.SHIP_PARCEL_PER_ITEM_KG || 0.05);
   const base    = Number(process.env.SHIP_PARCEL_BASE_KG || 0.2);
@@ -179,18 +205,15 @@ export function defaultParcel(itemCount = 1, items?: WeighedItem[]): Parcel {
   // same 0.25 kg — and it survives only as the fallback for the two
   // diagnostics, which have no order behind them.
   const contents = items?.length ? contentWeightKg(items) : itemCount * perItem;
-  // ⚠️ Rounded to 2dp as INSURANCE, not because 9/6/2 need it — all three are
-  // exact in binary (22.86 / 15.24 / 5.08), so removing this changes nothing
-  // today and no test can catch its removal. It is here for the next mailer:
-  // 16.5 in is 41.910000000000004, `shippoShipmentBody()` does String() on each
-  // dimension, and both carriers reject one like that — producing zero rates
-  // and a silent fall back to the flat rate. Exactly the trap the weight below
-  // already paid for, one field along.
-  const cm = (inches: number) => Math.round(inches * IN_TO_CM * 100) / 100;
+  // 🔴 Passed through UNCONVERTED, and that is the fix rather than a tidy-up.
+  // These used to be inches multiplied by 2.54 here, which is where the decimals
+  // that cost a tier came from — see PARCEL_CM. Whole centimetres are exact in
+  // binary, so `shippoShipmentBody()`'s String() cannot emit a 17-digit float
+  // either (the trap the weight below already paid for, one field along).
   return {
-    length: cm(PARCEL_IN.length),
-    width: cm(PARCEL_IN.width),
-    height: cm(PARCEL_IN.height),
+    length: PARCEL_CM.length,
+    width: PARCEL_CM.width,
+    height: PARCEL_CM.height,
     distanceUnit: 'cm',
     // Rounded to whole grams. Unrounded this is binary floating point: with the
     // default 0.2 base and 0.05 per item, two items give 0.30000000000000004 and
@@ -226,7 +249,7 @@ export function defaultParcel(itemCount = 1, items?: WeighedItem[]): Parcel {
  * way this can be wrong without anything showing it.
  */
 export interface ParcelReport {
-  /** "9 × 6 × 2 in  (22.86 × 15.24 × 5.08 cm)" — what the carrier receives. */
+  /** "8.66 × 5.91 × 1.97 in  (22 × 15 × 5 cm)" — what the carrier receives. */
   size: string;
   /** Volumetric ("dimensional") weight in lb — what the box alone bills at. */
   volumetricLb: number;

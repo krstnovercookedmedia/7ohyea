@@ -1507,6 +1507,71 @@ its quote budget to be told nothing and wrote the loudest row in the log.
   silently under-declared every large order (100 tablets → 5.2 kg quoted as
   2 kg) — and under-declaring means the carrier bills the store the difference
   after the fact.
+
+  #### 🔴 The parcel is MEASURED at a tier, not weighed into one — `PARCEL_CM`
+  Owner, 2026-09-15: *"Should be a 6"x9"x2" package and everything should be
+  under 1lb… customer paid $37.67 and my click ship account comes up at $33.92.
+  $37.61 is the rate for a 2lb package"*.
+  🔑 **Declared size is a PRICE, not a description.** Couriers bill the
+  **greater** of actual and volumetric weight, so an oversized box is charged as
+  a heavy one however light the contents are — `20 × 15 × 8 cm` is 146.5 in³,
+  which is 1.05 lb volumetric and therefore the 2 lb tier on a half-pound
+  parcel. **The weight arithmetic could never explain it**, which is why the
+  `parcelWeight.ts` work above only fixed half the overcharge and nothing in
+  `error_log`, the carrier accounts or the rate code had anything to say.
+  🔴 **THE DECIMALS WERE THE REST OF IT, and this is the reusable part** (Kyle
+  via Kristine, 2026-09-26: *"those dimensions are coming up with a dimensional
+  weight of 2lbs when it really should be 1lb… if I make a quote directly on
+  freightcom with those dimensions I get a dimensional weight of 1lb"*).
+  🔑 **The same box quoted differently through the API and through Freightcom's
+  own screen — nothing about the mailer changed, only how the numbers were
+  written down.** 6 × 9 × 2 in is `22.86 × 15.24 × 5.08` cm, and **a carrier
+  rounds every dimension UP before it measures anything**. 5.08 → 6 is an 18%
+  rise on the shortest side, and the volume goes 1770 → **2208 cm³**, a quarter
+  larger, for a box nobody touched:
+
+      22.86 × 15.24 × 5.08  = 1770 cm³ → 0.98 lb at /4000 → 1 lb
+      rounded up to 23×16×6 = 2208 cm³ → 1.22 lb at /4000 → 2 lb  ← the bill
+      22 × 15 × 5           = 1650 cm³ → 0.91 lb at /4000 → 1 lb
+
+  🔴 **So the rule is WHOLE CENTIMETRES WITH HEADROOM, not "a smaller box".**
+  The old size had 22% of margin under the 1 lb line and the rounding ate all of
+  it. `22 × 15 × 5` is Kyle's own figure and lands at 1 lb under every divisor a
+  Canadian courier bills on (4000 / 5000 / 6000 cm³ per kg, and 139 in³ per lb)
+  **and** under every rounding rule — ceiling to whole centimetres, or to whole
+  inches. `shipping.test.ts` sweeps exactly that, and it is the one assertion
+  the previous size would have failed while every other one passed: the exact
+  arithmetic was always under a pound, so the test that checked it was green
+  throughout. **A future size must be whole centimetres and must survive that
+  sweep.**
+  ⚠️ **Declared in centimetres directly, never converted from inches** — the
+  conversion is precisely what produced the decimals, and `distanceUnit: 'in'`
+  has never been sent to Freightcom (five separate rejections in this
+  integration over a field value it had not been given before, each costing a
+  deploy). Whole centimetres are also exact in binary, so
+  `shippoShipmentBody()`'s `String()` cannot emit a 17-digit float — the trap
+  the weight already paid for, one field along.
+  ⚠️ **It is ~4 mm shorter and 8 mm shallower than the real mailer**, which a
+  carrier may re-measure and re-bill. Accepted on Kyle's measurement against his
+  own Freightcom quote, on a mailer that is not packed to its seams.
+  ⚠️ **NOT env-overridable** (`SHIP_PARCEL_L/W/H` are gone). Second time in this
+  file that a value deciding a carrier's answer sat in Vercel where no screen
+  shows it — `SHIP_FROM_COUNTRY` reading `Canada` cost a day of refused
+  bookings. The **weight** halves still are, which is why `describeParcel()`
+  prints their raw values.
+  🔑 **`describeParcel()` exists because no screen could answer "what size are
+  we sending?"** — the owner had to reverse it out by re-quoting sizes by hand
+  in his own ClickShip account. `/admin/dev` → Shipping now prints the size both
+  ways round, the volumetric weight, and **the tier the carrier bills**, which
+  is the number the whole fault turned on. Same shape as the
+  `SHIP_FROM_COUNTRY` incident: a diagnostic that reports only *absences* cannot
+  find a wrong value.
+  ⚠️ `billedTierLb()` and `parcelWarnings()` are exported and pinned on
+  **synthetic** values, because with the box correctly sized those branches are
+  unreachable through the real constants — deleting the oversized-box warning,
+  the very line that would have caught the overcharge, fails nothing otherwise.
+  ⚠️ **The sandbox cannot verify the live rate.** Buy or quote one label after
+  any change here; that is the only confirmation there is.
 - `buyLabel(provider, rateId, carrier, opts?)` takes the carrier **name** from the
   chosen rate. It must be the name ("Canada Post"), because `trackingUrl()`
   switches on it to build the customer's tracking link. Shippo's transaction
@@ -2151,7 +2216,9 @@ the detail line under each row carries whatever identifies the card.
     customer's pick against the full unfiltered quote.
 - **Live rates are more expensive than the flat $12 for small orders** — a $3.50
   single tablet quoted $18.85 (real Canada Post pricing; the parcel default is
-  already only 20×15×8 cm at 0.25 kg, so it isn't over-declaration). Per-parcel
+  only 22×15×5 cm at 0.25 kg, so it isn't over-declaration — ⚠️ that reading was
+  **wrong when it was written**, quoting 20×15×8 cm, which billed at the 2 lb
+  tier; see `PARCEL_CM`). Per-parcel
   cost is near-fixed regardless of how many tablets are inside. **A pricing
   decision the owner has deferred** — free-shipping threshold, flat subsidised
   rate, order minimum, or live rates as-is. Not a bug; don't "fix" it in code.
