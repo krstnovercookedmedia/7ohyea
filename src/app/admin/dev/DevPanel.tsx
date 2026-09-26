@@ -579,6 +579,11 @@ function ClickshipCheck() {
         carriers: raw.carriers ?? [],
         offered: raw.offered ?? [],
         blocked: raw.blocked ?? [],
+        // ⚠️ Load-bearing defaults, not tidiness: these two are rendered with
+        // `.length`, so a deployment whose response predates them would throw
+        // in render and blank EVERY view on this page, not just this one.
+        rateKeys: raw.rateKeys ?? [],
+        rateWeights: raw.rateWeights ?? [],
         allowlist: { raw: '', entries: [], ...raw.allowlist },
       } as ClickshipDiagnosis);
     } catch {
@@ -751,6 +756,22 @@ function ClickshipCheck() {
                   value={d.currencies.length ? d.currencies.join(', ') : 'none'}
                   bad={d.currencies.length > 0 && !d.currencies.includes(d.storeCurrency)}
                 />
+                {/* 🔴 What Freightcom sends back per rate. "Billed weight"
+                    above is OUR arithmetic on the 139 in3/lb divisor, so it
+                    cannot say what the carrier charged — and this is the only
+                    place their own figure could appear. We map five fields and
+                    discard the rest, so these two rows are how anyone learns
+                    whether a weight was there all along. Same lesson as the
+                    4x6 label size, which was in the response for weeks. */}
+                {d.rateWeights.length > 0 && (
+                  <ShipRow label="Freightcom's own weight" value={d.rateWeights.join(' · ')} />
+                )}
+                {d.rateKeys.length > 0 && (
+                  <ShipRow
+                    label="Fields on a rate"
+                    value={d.rateKeys.join(', ')}
+                  />
+                )}
                 {/* 🔴 Every rate with its PRICE and whether we sell it. The rows
                     above name carriers only, which is why "the rates are too
                     high on Purolator" could not be checked against anything:

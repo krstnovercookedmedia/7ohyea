@@ -1027,6 +1027,9 @@ export interface ClickshipDiagnosis {
   currencies: string[];
   /** Freightcom's own messages, including the field-error map. */
   messages: string[];
+  /** Every field on a returned rate, and any weight-shaped one — see ClickshipTrace. */
+  rateKeys: string[];
+  rateWeights: string[];
   /** Carriers that survive the allow-list and would reach checkout. */
   offered: string[];
   /** Carriers ClickShip quoted that the allow-list drops. */
@@ -1117,6 +1120,8 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     carriers: [],
     currencies: [],
     messages: [],
+    rateKeys: [],
+    rateWeights: [],
     offered: [],
     blocked: [],
     quotes: [],
@@ -1174,6 +1179,8 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     d.polls = trace.polls;
     d.currencies = trace.currencies;
     d.messages = trace.messages;
+    d.rateKeys = trace.rateKeys;
+    d.rateWeights = trace.rateWeights;
     d.rateCount = rates.length;
     d.carriers = [...new Set(rates.map(r => r.carrier).filter(Boolean))];
     d.offered = d.carriers.filter(c => carrierAllowed(c, allow));
@@ -1563,10 +1570,73 @@ export interface ClickshipTrace {
   /** Whatever Freightcom said about the request, if it said anything. */
   messages: string[];
   requestId: string | null;
+  /**
+   * 🔴 **Every field name on a rate Freightcom returned, and any that looks
+   * like a weight — because we read four of them and discard the rest.**
+   *
+   * Kristine, 2026-09-26, asked of the 2 lb dimensional weight: *"is it
+   * possible its because of the API?"* It is, and **nothing here could answer
+   * that**: `describeParcel()` reports OUR arithmetic on the 139 in³/lb
+   * divisor, not the carrier's, so the check can say "1 lb" while Freightcom
+   * bills 2 and the two never meet. The only place their figure could be is
+   * their own response, and `clickshipRates()` maps `total`, `service_id`,
+   * `carrier_name`, `service_name` and `transit_time_days` and throws the
+   * whole rest of the object away.
+   *
+   * 🔑 **This is the third time in this integration that the answer was
+   * already in the response.** The 4x6 label size was five labels deep in a
+   * field nobody had printed; `SHIP_FROM_PHONE` and the `Walmart`/`Amazon`
+   * card nicknames were both read as the vendor's and were ours. The standing
+   * lesson is **read what a provider actually returns before theorising about
+   * what to send it** — guessing a request field costs a deploy and a booking
+   * per attempt, which is what the `customs_invoice` day cost.
+   *
+   * ⚠️ **It rides the TRACE, not `error_log`.** A row written on every
+   * successful quote is exactly what put `shipping.clickship.labelshape` at
+   * **125 occurrences** on a screen headed "failures the store recovered from
+   * silently" — a log whose loudest row is a success is one nobody reads. This
+   * is rendered only when somebody presses Run check, which is the moment the
+   * question is being asked.
+   */
+  rateKeys: string[];
+  /** `key=value` for anything weight-shaped, flattened one level. */
+  rateWeights: string[];
 }
 
 export function newClickshipTrace(): ClickshipTrace {
-  return { httpStatus: null, polls: 0, currencies: [], messages: [], requestId: null };
+  return {
+    httpStatus: null, polls: 0, currencies: [], messages: [], requestId: null,
+    rateKeys: [], rateWeights: [],
+  };
+}
+
+/**
+ * Pull the weight-ish fields off one rate, flattened one level.
+ *
+ * ⚠️ **One level, because Freightcom nests its measurements** — the request
+ * sends `weight: { unit, value }`, so a response almost certainly answers in
+ * the same shape and a top-level-only read would print `[object Object]` for
+ * the one field worth having.
+ * ⚠️ **Matched on the NAME, not a known list.** Nothing here has ever seen this
+ * response, so guessing `billed_weight` and missing `chargeable_weight` would
+ * report "Freightcom sends no weight" — a false negative on the exact question
+ * being asked. `rateKeys` is the backstop: it prints every name regardless, so
+ * a field this pattern misses is still on the screen.
+ */
+const WEIGHTISH = /weight|dim|billable|chargeable|measure/i;
+
+export function clickshipRateWeights(rate: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(rate)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) {
+        if (WEIGHTISH.test(k) || WEIGHTISH.test(k2)) out.push(`${k}.${k2}=${String(v2).slice(0, 40)}`);
+      }
+    } else if (WEIGHTISH.test(k)) {
+      out.push(`${k}=${String(v).slice(0, 40)}`);
+    }
+  }
+  return out.slice(0, 12);
 }
 
 /** Freightcom puts messages in several places depending on the failure. */
@@ -1711,6 +1781,14 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
           ? (rates as Record<string, unknown>[])
           : (i === CLICKSHIP_POLLS - 1 ? lastRates : null);
       if (useRates) {
+        // What Freightcom actually sends per rate, recorded once for the
+        // diagnostic — see ClickshipTrace.rateKeys. Taken from the first rate
+        // rather than merged across all of them: they are the same shape, and
+        // a union would hide which fields a single rate really carries.
+        if (trace && useRates[0]) {
+          trace.rateKeys = Object.keys(useRates[0]).slice(0, 30);
+          trace.rateWeights = clickshipRateWeights(useRates[0]);
+        }
         const out: ShipRate[] = [];
         const wrongCurrency = new Set<string>();
         let unbuyable = 0;

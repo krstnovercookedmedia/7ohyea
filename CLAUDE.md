@@ -1584,6 +1584,57 @@ its quote budget to be told nothing and wrote the loudest row in the log.
   off a screen: `describeParcel()`'s 0.73 lb is **our own** arithmetic on the
   139 in³/lb divisor, not the carrier's. Buy or quote one label after any change
   here; that is the only confirmation there is.
+
+  ##### 🔴 "Is it the API?" — the check could not answer it, and now can
+  Kristine, 2026-09-26, of the 2 lb figure: *"is it possible its because of the
+  API?"* — the hypothesis Kyle raised first (*"This seems to be an issue with
+  freightcom API"*). **It is possible, and nothing in this repo could rule it
+  in or out.** The decimal-centimetre mechanism above is a real, measured
+  arithmetic explanation, but it is not proof: `Billed weight` on the check is
+  **our** calculation, so it reads 1 lb whatever Freightcom charges, and the
+  two figures never meet.
+  🔑 **The one place their number could be is their own response, and
+  `clickshipRates()` was throwing it away.** It maps `total`, `service_id`,
+  `carrier_name`, `service_name` and `transit_time_days` off each rate and
+  discards every other field — so if Freightcom states a billed or dimensional
+  weight, it has been arriving and being dropped since the integration was
+  built.
+  🔑 **Third time in this integration the answer was already in the
+  response** — the 4x6 label size sat five labels deep in a field nobody had
+  printed, and both `SHIP_FROM_PHONE` and the `Walmart`/`Amazon` card nicknames
+  were read as the vendor's when they were ours. **Read what a provider
+  returns before theorising about what to send it**; guessing a request field
+  costs a deploy and a booking per attempt, which is what the `customs_invoice`
+  day cost.
+  - **`ClickshipTrace.rateKeys` / `.rateWeights`** now carry every field on a
+    returned rate and any weight-shaped one, rendered on the ClickShip check as
+    **"Freightcom's own weight"** and **"Fields on a rate"**.
+  - ⚠️ **It rides the TRACE, never `error_log`.** A row written on every
+    successful quote is exactly what put `shipping.clickship.labelshape` at
+    **125 occurrences** at the top of a screen headed *"failures the store
+    recovered from silently"*. Pinned by a test that a healthy quote reports
+    nothing at all.
+  - ⚠️ **Matched on the NAME (`/weight|dim|billable|chargeable|measure/i`), not
+    a list of names we guessed.** Nothing here has ever seen this response, so
+    hardcoding `billed_weight` and missing `chargeable_weight` would report
+    *"Freightcom sends no weight"* — a false negative on the exact question
+    being asked. `rateKeys` is the backstop: it prints every field regardless.
+  - ⚠️ **Flattened ONE level**, because the request nests
+    `weight: { unit, value }` and a reply almost certainly answers in kind — a
+    top-level read would print `[object Object]` for the one field worth
+    having.
+  - ⚠️ **The defaults belong to the CLICKSHIP normaliser, not Shippo's.** Its
+    diagnosis is **flat** (`d.rateKeys`) where Shippo's nests under `d.test`;
+    the first version put them on the wrong one, and since both rows render
+    with `.length` an older response would have thrown in render and blanked
+    **every** view on the dev page. A test reading `d.test` is what caught it.
+  - Pinned by `shipping.test.ts` (5 tests, **three mutations verified** —
+    top-level-only, a guessed name list, and a trace never filled from the real
+    rate path).
+  🔴 **What this still does NOT prove.** If the row comes back empty,
+  Freightcom states no weight and the question can only be settled by Kyle
+  quoting the same shipment on their screen and through the API. **Our 1 lb is
+  a prediction until one of those two says otherwise.**
 - `buyLabel(provider, rateId, carrier, opts?)` takes the carrier **name** from the
   chosen rate. It must be the name ("Canada Post"), because `trackingUrl()`
   switches on it to build the customer's tracking link. Shippo's transaction

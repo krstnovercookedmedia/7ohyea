@@ -4076,3 +4076,97 @@ describe('the ClickShip check shows every quote and whether we sell it', () => {
     expect(panel).toMatch(/not sold/);
   });
 });
+
+// ── what Freightcom actually returns per rate ───────────────────────────────
+//
+// 🔴 Kristine, 2026-09-26, of the 2 lb dimensional weight: *"is it possible
+// its because of the API?"* It is — and NOTHING in this repo could answer it.
+// `describeParcel()` reports our own arithmetic on the 139 in³/lb divisor, so
+// the check reads "1 lb" whatever the carrier bills, and `clickshipRates()`
+// maps five fields off each rate and discards the rest. If Freightcom states a
+// billed weight, it has been arriving and being thrown away all along.
+//
+// 🔑 Third time in this integration that the answer was already in the
+// response — the 4x6 label size, `SHIP_FROM_PHONE`, the card nicknames. Read
+// what a provider returns before theorising about what to send it.
+describe('ClickShip rate fields reach the diagnostic', () => {
+  it('🔴 finds a NESTED weight, because the request nests its measurements', async () => {
+    const { clickshipRateWeights } = await import('./shipping');
+    // The shape we SEND is { unit, value }, so a reply almost certainly
+    // answers in kind — and a top-level-only read prints "[object Object]"
+    // for the one field worth having.
+    const out = clickshipRateWeights({
+      billed_weight: { unit: 'lb', value: 1 },
+      total: { currency: 'CAD', value: '1833' },
+    });
+    expect(out).toContain('billed_weight.unit=lb');
+    expect(out).toContain('billed_weight.value=1');
+    // The price is not a weight and must not be dredged up as one.
+    expect(out.join(' ')).not.toMatch(/currency|1833/);
+  });
+
+  it('🔴 matches on the NAME, not a list of names we guessed', async () => {
+    // Nothing here has ever seen this response. Hardcoding `billed_weight`
+    // and missing `chargeable_weight` would report "Freightcom sends no
+    // weight" — a false negative on the exact question being asked.
+    const { clickshipRateWeights } = await import('./shipping');
+    for (const key of ['chargeable_weight', 'dim_weight', 'billableWeight', 'measurements']) {
+      const out = clickshipRateWeights({ [key]: 2 });
+      expect(out, key).toEqual([`${key}=2`]);
+    }
+  });
+
+  it('is bounded, so a fat response cannot bloat the report', async () => {
+    const { clickshipRateWeights } = await import('./shipping');
+    const fat: Record<string, unknown> = {};
+    for (let i = 0; i < 40; i++) fat[`weight_${i}`] = 'x'.repeat(200);
+    const out = clickshipRateWeights(fat);
+    expect(out.length).toBeLessThanOrEqual(12);
+    for (const line of out) expect(line.length).toBeLessThan(80);
+  });
+
+  it('🔴 is filled by the REAL rate path, not a second request', async () => {
+    // The whole design of ClickshipTrace: a diagnostic that assembles its own
+    // near-identical body can pass while checkout fails. So the keys reported
+    // have to be the keys checkout itself saw.
+    const { clickshipRates } = await import('./shipping') as unknown as {
+      clickshipRates?: unknown;
+    };
+    // clickshipRates is module-private, so drive it through diagnoseClickship,
+    // which is the only exported caller that carries a trace.
+    expect(clickshipRates).toBeUndefined();
+    clickshipOn();
+    stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: {
+        status: 200,
+        body: { status: { done: true }, rates: [{ ...CS_RATE, billed_weight: { unit: 'lb', value: 2 } }] },
+      },
+    });
+    const { diagnoseClickship } = await import('./shipping');
+    const d = await withFakeClock(() => diagnoseClickship());
+    // ⚠️ FLAT on the ClickShip diagnosis — the Shippo one nests its rate
+    // request under `test`. The first version of this test read `d.test` and
+    // caught the defaults having been added to the wrong normaliser, where
+    // they would have blanked the whole dev page on an older response.
+    expect(d.rateKeys).toContain('carrier_name');
+    expect(d.rateKeys).toContain('billed_weight');
+    expect(d.rateWeights).toContain('billed_weight.value=2');
+  });
+
+  it('🔴 writes NOTHING to error_log, on a successful quote', async () => {
+    // `shipping.clickship.labelshape` reached 125 occurrences at the top of a
+    // screen headed "failures the store recovered from silently" by firing on
+    // every success. A log whose loudest row is not a failure is one nobody
+    // reads — so this rides the trace, which is only rendered when somebody
+    // presses Run check.
+    const reports: string[] = [];
+    vi.doMock('./report', () => ({
+      reportError: (scope: string) => { reports.push(scope); },
+    }));
+    const { out } = await csQuote([{ ...CS_RATE, billed_weight: { unit: 'lb', value: 2 } }]);
+    expect(out.length).toBe(1);
+    expect(reports).toEqual([]);
+    vi.doUnmock('./report');
+  });
+});
