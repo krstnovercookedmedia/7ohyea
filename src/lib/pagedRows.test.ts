@@ -175,16 +175,29 @@ describe('the callers actually page', () => {
   const noComments = (s: string) =>
     s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
+  /**
+   * The offset of the `fetchAllRows` call that reads `table`.
+   *
+   * ⚠️ Anchored on WHICH TABLE, not on position. A bare
+   * `indexOf('fetchAllRows<')` finds whichever paged read happens to come
+   * first in the file — and when the campaign route gained a second one for
+   * the recipients report, that assertion started checking the wrong call and
+   * failed against perfectly correct code. `indexOf("from('subscribers')")`
+   * has the mirror problem: the readiness head-count sits above the paged read.
+   * Name what you mean.
+   */
+  const pagedRead = (src: string, table: string) => {
+    for (const m of src.matchAll(/fetchAllRows</g)) {
+      if (src.slice(m.index, m.index + 320).includes(`from('${table}')`)) return m.index;
+    }
+    return -1;
+  };
+
   it('🔴 the campaign sender reads the WHOLE list', async () => {
     // Un-paged, a send reaches 1,000 people, records 1,000 recipients and
     // reports 100% success. The ~200 never emailed appear in no table at all.
     const route = noComments(read('../app/api/admin/campaigns/route.ts'));
-    // ⚠️ Anchored on the `fetchAllRows` CALL, not on `from('subscribers')`.
-    // There are two reads of that table and the first is the readiness
-    // head-count near the top of the file, so `indexOf` lands on the wrong one
-    // — which is how the first draft of this test sliced backwards and passed
-    // an empty string to every assertion.
-    const at = route.indexOf('fetchAllRows<');
+    const at = pagedRead(route, 'subscribers');
     expect(at, 'the campaign sender does not page the list').toBeGreaterThan(-1);
     // The read must go THROUGH the helper, not sit beside a call to it.
     const stmt = route.slice(at, at + 300);
@@ -200,7 +213,7 @@ describe('the callers actually page', () => {
     // ⚠️ Forward from the paged read to the campaign INSERT — `from('campaigns')`
     // alone matches the in-flight check ABOVE the read, so slicing to it gives
     // an empty window that matches nothing and passes against anything.
-    const at = route.indexOf('fetchAllRows<');
+    const at = pagedRead(route, 'subscribers');
     const insert = route.indexOf("from('campaigns').insert", at);
     expect(at).toBeGreaterThan(-1);
     expect(insert).toBeGreaterThan(at);

@@ -60,6 +60,37 @@ export function campaignPerSlice(): number {
 }
 
 /**
+ * Roughly how long sending to `n` addresses takes, in minutes.
+ *
+ * 🔴 **On screen because the number is surprising and the browser has to stay
+ * open for it.** Sends are paced at `CAMPAIGN_SEND_GAP_MS` to stay under the
+ * provider's per-second limit, so a list of 10,000 is about an hour and a half
+ * — and the admin tab drives the slices. Someone who presses Send expecting it
+ * to finish in a moment closes the tab, and the campaign stops half-sent.
+ *
+ * It IS resumable, and nobody is emailed twice; the point of stating the
+ * estimate is that nothing else on the screen hints the wait exists.
+ *
+ * ⚠️ Derived from the gap, never a typed-in figure — `CAMPAIGN_SEND_GAP_MS` is
+ * env-configurable, so a literal would go stale the moment it is tuned for a
+ * provider plan with a higher rate limit.
+ */
+export function estimateSendMinutes(n: number): number {
+  if (!(n > 0) || CAMPAIGN_SEND_GAP_MS <= 0) return 0;
+  return Math.ceil((n * CAMPAIGN_SEND_GAP_MS) / 60_000);
+}
+
+/** "about 2 minutes" / "about 1 hour 32 minutes". */
+export function describeSendTime(n: number): string {
+  const mins = estimateSendMinutes(n);
+  if (mins <= 1) return 'under a minute';
+  if (mins < 60) return `about ${mins} minutes`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `about ${h} hour${h === 1 ? '' : 's'}${m ? ` ${m} minutes` : ''}`;
+}
+
+/**
  * Where a TEST send goes — resolved from the session and the environment, never
  * from the request body.
  *

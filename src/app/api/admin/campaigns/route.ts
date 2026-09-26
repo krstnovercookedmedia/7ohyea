@@ -7,6 +7,9 @@ import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '
 import { absoluteUrl } from '@/lib/seo';
 import { fetchAllRows } from '@/lib/pagedRows';
 import {
+  RECIPIENT_STATUSES, failureReasons, type RecipientRow,
+} from '@/lib/campaignDelivery';
+import {
   campaignHtml, testRecipient, testSubject, pickTestRecipients, normalizeTestEmail, TEST_SEND_MAX_PER_HOUR,
   CAMPAIGN_BUDGET_MS, CAMPAIGN_MAX_ATTEMPTS, CAMPAIGN_SEND_GAP_MS, MAX_RECIPIENTS,
 } from '@/lib/campaign';
@@ -25,9 +28,64 @@ import {
 // instead of unknowable.
 export const maxDuration = 60;
 
+/**
+ * Who received one campaign and who did not — `?recipients=<campaignId>`.
+ *
+ * The rows have existed since `2026_08_campaign_recipients.sql`; nothing ever
+ * read them, so the owner could see "how many" and never "which ones".
+ */
+async function deliveryReport(sb: ReturnType<typeof createServiceClient>, campaignId: string) {
+  // 🔴 Counts come from the DATABASE per status, never from counting a fetched
+  // array. A campaign can have more rows than one select returns — which is
+  // the 1000-row cap this codebase has just been bitten by — and a count taken
+  // from a truncated list is a wrong number that looks right.
+  const counts = { sent: 0, failed: 0, pending: 0, total: 0 };
+  const heads = await Promise.all([
+    sb.from('campaign_recipients').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId),
+    ...RECIPIENT_STATUSES.map(s => sb.from('campaign_recipients')
+      .select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('status', s)),
+  ]);
+  if (heads.some(h => h.error)) {
+    const first = heads.find(h => h.error)!.error!;
+    void reportError('campaign.delivery', first.message, { detail: { campaignId } });
+    return NextResponse.json({
+      error: 'Could not read who received this campaign. '
+        + 'The 2026_08_campaign_recipients.sql migration may not be applied yet.',
+    }, { status: 500 });
+  }
+  counts.total = heads[0].count || 0;
+  RECIPIENT_STATUSES.forEach((s, i) => { counts[s] = heads[i + 1].count || 0; });
+
+  // 🔴 Only the rows that need ACTION are listed. "Who did not get it" is the
+  // answerable half; `sent` on a 10,000-address campaign is 10,000 rows nobody
+  // reads, and shipping it to the browser would make the screen the slow part.
+  // The counts above already state how many were delivered.
+  const notSent = await fetchAllRows<RecipientRow>(
+    (from, to) => sb.from('campaign_recipients')
+      .select('email, status, attempts, error, sent_at', { count: 'exact' })
+      .eq('campaign_id', campaignId).neq('status', 'sent')
+      .order('status', { ascending: true }).order('email', { ascending: true })
+      .range(from, to),
+    { max: MAX_RECIPIENTS },
+  );
+
+  return NextResponse.json({
+    campaignId,
+    counts,
+    rows: notSent.rows,
+    // ⚠️ Stated, so a capped list cannot be read as a complete one.
+    truncated: notSent.truncated,
+    reasons: failureReasons(notSent.rows),
+  });
+}
+
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const sb = createServiceClient();
+
+  const recipientsOf = req.nextUrl.searchParams.get('recipients');
+  if (recipientsOf) return deliveryReport(sb, recipientsOf);
+
   let campaigns: unknown[] = [];
   try {
     const { data } = await sb.from('campaigns').select('*').order('created_at', { ascending: false }).limit(50);

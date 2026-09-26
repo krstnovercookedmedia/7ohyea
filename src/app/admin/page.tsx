@@ -10,6 +10,10 @@ import { ADMIN_ROLES, CUSTOM_ROLE, NO_ROLE, permsForRole, roleFor, roleHelp, rol
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { repeatRate, type ProductSalesRow } from '@/lib/productSales';
+import {
+  notDelivered, recipientLines, type DeliveryCounts, type RecipientRow,
+} from '@/lib/campaignDelivery';
+import { describeSendTime } from '@/lib/campaign';
 import { storeTimeOfDay } from '@/lib/storeTime';
 import { ORDER_EMAIL_KINDS, EMAIL_KIND_LABELS, emailKindLabel, type OrderEmailKind, type EmailLogRow } from '@/lib/emailLog';
 import { validateUpload } from '@/lib/upload';
@@ -6561,6 +6565,105 @@ function EmailsSection() {
 // undefined read takes down the page, not just this list.
 interface Campaign { id: string; subject: string; discount_code: string | null; recipient_count: number; sent_count: number; created_at: string; status?: string; failed_count?: number; }
 
+interface DeliveryReport {
+  counts?: DeliveryCounts;
+  rows?: RecipientRow[];
+  reasons?: { reason: string; count: number }[];
+  truncated?: boolean;
+  error?: string;
+}
+
+/**
+ * Who received one campaign and who did not.
+ *
+ * 🔴 **`failed` and `pending` are shown SEPARATELY and never added together.**
+ * Both mean "did not receive it", and they need opposite actions: pending is
+ * finished by pressing Resume, failed is not retried by it. One combined
+ * number would make a resumable campaign look broken, and the obvious fix for
+ * a broken campaign — send it again — double-emails everyone who already got
+ * it, which is the failure the recipient table exists to prevent.
+ */
+function DeliveryPanel({ report, loading }: { report: DeliveryReport | null; loading: boolean }) {
+  const [copied, setCopied] = useState('');
+  if (loading) return <div style={{ fontSize: 13, color: 'var(--ink-3)', paddingTop: 10 }}>Loading…</div>;
+  if (!report) return null;
+  if (report.error) {
+    return (
+      <div style={{ fontSize: 13, color: 'var(--warn)', paddingTop: 10, flexBasis: '100%' }}>{report.error}</div>
+    );
+  }
+  const c = report.counts || { sent: 0, failed: 0, pending: 0, total: 0 };
+  const rows = report.rows || [];
+  const missed = notDelivered(c);
+
+  // ⚠️ Only ever claims success after the clipboard write RESOLVED. The call
+  // fails in an insecure context and in some locked-down webviews, and saying
+  // "Copied" anyway means the owner pastes whatever was there before and does
+  // not check — the rule `CopyField` already carries.
+  const copy = async (what: string, text: string) => {
+    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 1400); }
+    catch { setCopied('failed'); setTimeout(() => setCopied(''), 2400); }
+  };
+
+  const chip = (label: string, n: number, color: string) => (
+    <span style={{ fontSize: 12.5, fontWeight: 600, color, background: 'var(--paper-2)', border: '1px solid var(--line)', borderRadius: 999, padding: '3px 10px' }}>
+      {n} {label}
+    </span>
+  );
+
+  return (
+    <div style={{ flexBasis: '100%', marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {chip('received it', c.sent, 'var(--ok)')}
+        {c.failed > 0 && chip('failed', c.failed, 'var(--forest-text)')}
+        {c.pending > 0 && chip('never attempted', c.pending, 'var(--warn)')}
+        <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>of {c.total} on the list</span>
+      </div>
+
+      {c.pending > 0 && (
+        // Says what the button does, beside the number it acts on.
+        <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '10px 0 0' }}>
+          <strong>Resume</strong> sends to the {c.pending} never attempted and nobody else — no one is emailed twice.
+        </p>
+      )}
+
+      {(report.reasons || []).length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-2)', marginBottom: 4 }}>Why they failed</div>
+          {(report.reasons || []).map(r => (
+            <div key={r.reason} style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>
+              <strong>{r.count}</strong> — {r.reason}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {missed === 0 ? (
+        <p style={{ fontSize: 13, color: 'var(--ok)', margin: '10px 0 0' }}>Everyone on the list received this.</p>
+      ) : (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+            <button className="btn btn-sm" onClick={() => copy('all', recipientLines(rows).join('\n'))}>
+              {copied === 'all' ? 'Copied ✓' : copied === 'failed' ? 'Select it' : `Copy the ${missed} who didn’t get it`}
+            </button>
+          </div>
+          {report.truncated && (
+            <p style={{ fontSize: 12, color: 'var(--warn)', margin: '0 0 6px' }}>
+              Showing the first {rows.length}. There are more.
+            </p>
+          )}
+          <textarea
+            readOnly
+            rows={Math.min(8, Math.max(3, rows.length))}
+            value={recipientLines(rows).join('\n')}
+            style={{ width: '100%', fontFamily: 'var(--mono)', fontSize: 11.5, padding: 8, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper-2)', color: 'var(--ink-2)' }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CampaignsSection() {
   const eInput: React.CSSProperties = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
   const eLabel: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', margin: '0 0 6px' };
@@ -6573,6 +6676,10 @@ function CampaignsSection() {
   const [result, setResult] = useState('');
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
+  // Which campaign's delivery breakdown is open, and the report for it.
+  const [openId, setOpenId] = useState('');
+  const [report, setReport] = useState<DeliveryReport | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
   // Readiness, read from the same GET. Each field defaults to the OPTIMISTIC
   // value: an older deployment's response carries none of them, and a warning
   // banner shown because a key is missing from the payload — rather than from
@@ -6665,7 +6772,17 @@ function CampaignsSection() {
 
   const send = async () => {
     if (!subject.trim() || !body.trim()) { setResult('Add a subject and body first.'); return; }
-    if (!confirm(`Send this email to ${subs} subscriber${subs === 1 ? '' : 's'}? This can't be undone.`)) return;
+    // 🔴 States the DURATION and that the tab has to stay open. Sends are
+    // paced under the provider's per-second limit, so a big list takes a long
+    // time and nothing else on this screen hints that. Someone expecting it to
+    // finish in a moment closes the tab and the campaign stops half-sent —
+    // recoverable, but only if they know to come back and press Resume.
+    if (!confirm(
+      `Send this email to ${subs} subscriber${subs === 1 ? '' : 's'}?\n\n`
+      + `This takes ${describeSendTime(subs)}. Keep this tab open until it finishes.\n`
+      + 'If it is interrupted you can press Resume — nobody is emailed twice.\n\n'
+      + "This can't be undone.",
+    )) return;
     await runSlices(() => aFetch('/api/admin/campaigns', {
       method: 'POST',
       body: JSON.stringify({ subject, body, discountCode: code.trim() || undefined }),
@@ -6674,6 +6791,22 @@ function CampaignsSection() {
 
   const resume = async (id: string) => {
     await runSlices(() => aFetch('/api/admin/campaigns', { method: 'POST', body: JSON.stringify({ campaignId: id }) }));
+  };
+
+  // 🔴 Fetched on open, never with the campaign list. A 10,000-recipient
+  // campaign is 10,000 rows, and loading them for every row of the history —
+  // on a tab the owner opens to write an email — would make the screen the
+  // slow part of sending one.
+  const openDelivery = async (id: string) => {
+    if (openId === id) { setOpenId(''); setReport(null); return; }
+    setOpenId(id); setReport(null); setReportLoading(true);
+    const res = await aFetch(`/api/admin/campaigns?recipients=${encodeURIComponent(id)}`);
+    // ⚠️ `aFetch` does not throw on a 4xx — the rule this panel keeps
+    // relearning. Reporting a refused read as an empty list would say "nobody
+    // failed" about a campaign nobody could read.
+    const d = await res.json().catch(() => ({}));
+    setReportLoading(false);
+    setReport(res.ok && !d.error ? d : { error: d.error || `Couldn't load that (HTTP ${res.status}).` });
   };
 
   return (
@@ -6801,7 +6934,15 @@ function CampaignsSection() {
                     {sending ? 'Sending…' : 'Resume'}
                   </button>
                 )}
+                {/* 🔴 "Who got it?" — the rows have existed since the recipient
+                    migration and nothing ever read them, so the owner could see
+                    HOW MANY and never WHICH ONES. Asked for directly:
+                    "Not sure how to see who received and who didn't". */}
+                <button className="btn btn-sm" onClick={() => openDelivery(c.id)}>
+                  {openId === c.id ? 'Hide' : 'Who got it?'}
+                </button>
               </div>
+              {openId === c.id && <DeliveryPanel report={report} loading={reportLoading} />}
             </div>
           ))}
         </div>

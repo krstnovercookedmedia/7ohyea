@@ -3664,6 +3664,69 @@ table to cross 1,000 rows will do the same thing.
   **readiness head-count** near the top, so one slice ran backwards and passed
   an empty string to every assertion. Anchor on the `fetchAllRows` call.
 
+## Who received a campaign (`src/lib/campaignDelivery.ts`)
+Owner, 2026-09-26: *"Not sure how to see who received and who didn't"*.
+🔴 **The data had existed since `2026_08_campaign_recipients.sql` and NOTHING
+EVER READ IT.** One row per address, with `status`, `attempts`, `error` and
+`sent_at` — created precisely so a partial send is recoverable — and the only
+thing `/admin` showed was two counters on the campaign row. Those answer *how
+many*, never *which ones*, and a list of people who missed an email is worth
+nothing unless the addresses come out of the screen.
+`/api/admin/campaigns?recipients=<id>`, behind the existing `campaigns` guard.
+- 🔴 **`failed` and `pending` are shown SEPARATELY and must never be summed.**
+  Both mean "did not receive it", which is exactly why it is tempting, and
+  they need opposite actions: **pending** is finished by pressing Resume,
+  **failed** is not retried by it. One merged number makes a resumable
+  campaign look broken — and the obvious fix for a broken campaign is to send
+  it again, which double-emails everyone who already got it. That is the
+  failure the recipient table was created to end, so collapsing the two here
+  would undo it at the last step.
+- ⚠️ **`isResumable` reads `pending`, NOT the campaign's `status` column.** A
+  run killed mid-slice leaves the row saying `sending` for ever, and a row
+  saying `sent` can still have pending recipients if the final count write was
+  what failed. The rows are the truth; the column is a summary of them.
+- 🔴 **Counts come from the database PER STATUS** (`count: 'exact', head:
+  true`), never from counting the fetched array — a campaign can have more
+  rows than one select returns, and that is the 1000-row cap two sections up.
+- ⚠️ **Only the rows that need ACTION are listed** (`neq('status','sent')`).
+  `sent` on a 10,000-address campaign is 10,000 rows nobody reads, and sending
+  them to the browser makes the screen the slow part of the feature. The
+  counts already say how many were delivered. The list is **paged** and
+  reports `truncated`, so a capped list cannot read as a complete one.
+- 🔑 **The REASON travels with the address.** "37 failed" sends you to Resend's
+  dashboard; "37 failed — domain not verified" answers it on the spot, and
+  that particular reason means all 37 should simply be re-sent once it is
+  fixed rather than written off as bad addresses. `failureReasons()` groups
+  them commonest-first, because one shared cause is the usual case.
+- 🔴 **A failed read is a 500, never an empty list.** "Nobody failed" is the
+  worst possible answer about a campaign whose recipients could not be read —
+  the `dbFallback.ts` rule, and the same one the Reports route had to learn.
+- ⚠️ **Fetched on open, not with the campaign list**, or writing an email
+  would first load every recipient row of every past campaign.
+- **Send time is now stated in the confirm** (`describeSendTime`). Sends are
+  paced at `CAMPAIGN_SEND_GAP_MS` to stay under the provider's per-second
+  limit, so **1,500 is ~14 minutes and 10,000 is ~1.5 hours**, and the admin
+  tab drives the slices. Nothing on the screen hinted that wait existed, so
+  someone expecting it to finish in a moment closes the tab and the campaign
+  stops half-sent. It is derived from the gap, never a typed-in figure — that
+  constant is env-configurable and a literal would go stale the moment it is
+  tuned for a plan with a higher rate limit.
+  ⏭️ **Not built: a cron that drains a campaign on its own.** It would make a
+  10,000-address send fire-and-forget instead of tab-bound, and the drain is
+  already idempotent so it is safe by construction — but it changes who is
+  responsible for a send completing, which is a decision rather than a tidy-up.
+- Pinned by `campaignDelivery.test.ts` (23 tests, **eight mutations
+  verified**, including merging failed into resumable, counting pending rows
+  as failures, listing the delivered addresses, and a failed read reporting
+  zeros).
+  🔑 **A `pagedRows.test.ts` anchor broke here and it is the third time this
+  session.** It found the campaign route's paged read with
+  `indexOf('fetchAllRows<')`, so the moment this file added a SECOND paged
+  read the assertion started checking the wrong call and failed against
+  correct code. `indexOf("from('subscribers')")` has the mirror problem — the
+  readiness head-count sits above it. The helper now finds the call **by which
+  table it reads**. Name what you mean.
+
 ## Newsletter opt-in at checkout (`subscribe` on the order)
 Owner, 2026-09-26: *"I wonder if it's possible to have anyone that puts their
 email in the subscribe list to automatically get added to the email list.
