@@ -104,6 +104,39 @@ export function failureReasons(rows: RecipientRow[]): { reason: string; count: n
     .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }
 
+/**
+ * Subscribers who were **never even queued** for a campaign.
+ *
+ * 🔴 **The recipient rows cannot show this, and that is the point.** A send
+ * truncated by Supabase's 1000-row cap queued 1,000 of 1,200 addresses, so the
+ * other ~200 have no row of any status — and every count on the screen is then
+ * taken over those 1,000, reporting "1000 of 1000, all delivered". The
+ * campaign looks flawless precisely because the missing people are missing.
+ * Anything that diffs only within `campaign_recipients` is blind to it.
+ *
+ * 🔑 **Filtered to people who had already subscribed when the campaign was
+ * sent.** Somebody who joined the list afterwards is legitimately absent and
+ * must not be reported as missed — otherwise every old campaign accumulates
+ * fake victims as the list grows, and the number stops meaning anything.
+ *
+ * ⚠️ Compared LOWERCASED on both sides. `subscribers.email` is unique and
+ * case-sensitive, and older rows predate normalisation, so a case difference
+ * would report a delivered address as missed.
+ */
+export function neverQueued(
+  subscribedBefore: { email: string }[],
+  queued: { email: string }[],
+): string[] {
+  const norm = (e: unknown) => String(e ?? '').trim().toLowerCase();
+  const had = new Set(queued.map(r => norm(r.email)).filter(Boolean));
+  const out = new Set<string>();
+  for (const s of subscribedBefore) {
+    const e = norm(s.email);
+    if (e && !had.has(e)) out.add(e);
+  }
+  return [...out].sort();
+}
+
 /** `sent` / `failed` / `pending`, or null for anything else. */
 export function asRecipientStatus(v: unknown): RecipientStatus | null {
   return RECIPIENT_STATUSES.includes(v as RecipientStatus) ? (v as RecipientStatus) : null;

@@ -6570,6 +6570,9 @@ interface DeliveryReport {
   rows?: RecipientRow[];
   reasons?: { reason: string; count: number }[];
   truncated?: boolean;
+  /** Already subscribed when this went out, and never queued at all. */
+  missed?: string[];
+  missedTruncated?: boolean;
   error?: string;
 }
 
@@ -6595,6 +6598,7 @@ function DeliveryPanel({ report, loading }: { report: DeliveryReport | null; loa
   const c = report.counts || { sent: 0, failed: 0, pending: 0, total: 0 };
   const rows = report.rows || [];
   const missed = notDelivered(c);
+  const neverSent = report.missed || [];
 
   // ⚠️ Only ever claims success after the clipboard write RESOLVED. The call
   // fails in an insecure context and in some locked-down webviews, and saying
@@ -6638,9 +6642,42 @@ function DeliveryPanel({ report, loading }: { report: DeliveryReport | null; loa
         </div>
       )}
 
-      {missed === 0 ? (
+      {/* 🔴 Never QUEUED — invisible to every count above, because these
+          people have no recipient row at all. A send truncated by the
+          1000-row cap reports "1000 of 1000, all delivered" and looks
+          flawless precisely because the missing ones are missing. Only the
+          subscriber list can answer it, so it is answered separately and
+          said loudly. */}
+      {neverSent.length > 0 && (
+        <div style={{ marginTop: 12, padding: '10px 12px', border: '1px solid var(--line)', borderLeft: '3px solid var(--forest-text)', borderRadius: 'var(--r-sm)', background: 'var(--paper-2)' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--forest-text)' }}>
+            {neverSent.length} subscriber{neverSent.length === 1 ? '' : 's'} were never even queued
+          </div>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '4px 0 8px' }}>
+            They were already on the list when this went out and have no record against this
+            campaign at all — so none of the numbers above count them. This is what the
+            1,000-row send limit did before it was fixed. They can be sent a fresh copy.
+          </p>
+          {report.missedTruncated && (
+            <p style={{ fontSize: 12, color: 'var(--warn)', margin: '0 0 6px' }}>
+              Showing the first {neverSent.length}. There may be more.
+            </p>
+          )}
+          <button className="btn btn-sm" onClick={() => copy('missed', neverSent.join('\n'))}>
+            {copied === 'missed' ? 'Copied ✓' : `Copy the ${neverSent.length} addresses`}
+          </button>
+          <textarea
+            readOnly
+            rows={Math.min(6, Math.max(2, neverSent.length))}
+            value={neverSent.join('\n')}
+            style={{ width: '100%', marginTop: 6, fontFamily: 'var(--mono)', fontSize: 11.5, padding: 8, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink-2)' }}
+          />
+        </div>
+      )}
+
+      {missed === 0 && neverSent.length === 0 ? (
         <p style={{ fontSize: 13, color: 'var(--ok)', margin: '10px 0 0' }}>Everyone on the list received this.</p>
-      ) : (
+      ) : missed === 0 ? null : (
         <div style={{ marginTop: 10 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
             <button className="btn btn-sm" onClick={() => copy('all', recipientLines(rows).join('\n'))}>

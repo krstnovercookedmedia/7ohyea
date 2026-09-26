@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
-  notDelivered, isResumable, recipientLines, failureReasons, asRecipientStatus,
+  notDelivered, isResumable, recipientLines, failureReasons, asRecipientStatus, neverQueued,
   RECIPIENT_STATUSES, type RecipientRow,
 } from './campaignDelivery';
 import { describeSendTime, estimateSendMinutes } from './campaign';
@@ -85,6 +85,74 @@ describe('why they failed', () => {
   it('names a failure with no reason rather than dropping it', () => {
     const got = failureReasons(rows({ status: 'failed', error: null }));
     expect(got).toEqual([{ reason: 'No reason recorded', count: 1 }]);
+  });
+});
+
+describe('never queued at all', () => {
+  const subs = (...e: string[]) => e.map(email => ({ email }));
+
+  it('🔴 finds the people a truncated send never even queued', () => {
+    // The whole point: these have NO recipient row, so every count in the
+    // panel is taken over the ones that do and reports "all delivered".
+    expect(neverQueued(subs('a@example.com', 'b@example.com', 'c@example.com'),
+      subs('a@example.com', 'b@example.com'))).toEqual(['c@example.com']);
+  });
+
+  it('is empty when everyone was queued', () => {
+    expect(neverQueued(subs('a@example.com'), subs('a@example.com'))).toEqual([]);
+  });
+
+  it('🔴 compares LOWERCASED, or a delivered address reads as missed', () => {
+    // Older subscriber rows predate normalisation, and the column is unique
+    // and case-sensitive, so both sides have to be folded.
+    expect(neverQueued(subs('Bob@Example.com'), subs('bob@example.com'))).toEqual([]);
+    expect(neverQueued(subs('bob@example.com'), subs('BOB@EXAMPLE.COM'))).toEqual([]);
+  });
+
+  it('ignores blanks rather than reporting an empty address as missed', () => {
+    expect(neverQueued(subs('', '   ', 'a@example.com'), subs())).toEqual(['a@example.com']);
+  });
+
+  it('de-duplicates, so one person is one line', () => {
+    expect(neverQueued(subs('a@example.com', 'A@example.com'), subs())).toEqual(['a@example.com']);
+  });
+});
+
+describe('the never-queued query', () => {
+  const route = noComments(read('../app/api/admin/campaigns/route.ts'));
+  const body = route.slice(route.indexOf('function deliveryReport'), route.indexOf('export async function GET'));
+
+  it('🔴 only counts people who had ALREADY subscribed when it went out', () => {
+    // Someone who joined afterwards is legitimately absent. Counting them
+    // would make every old campaign accumulate fake victims as the list grows,
+    // and the number would stop meaning anything.
+    expect(body).toMatch(/lte\('subscribed_at',\s*sentAt\)/);
+  });
+
+  it('🔴 both sides of the diff are PAGED', () => {
+    // Reading either one un-paged reintroduces the exact cap that caused the
+    // problem being detected — and it would under-report the misses.
+    // ⚠️ Sliced to the `Promise.all` that fetches the two sides, NOT back by a
+    // character count. A 1200-char window reached into the `notSent` paged
+    // read above it and counted three `range()` calls — the same
+    // slice-to-the-boundary-you-mean lesson this repo keeps paying for.
+    const start = body.indexOf('const [queued, subs] = await Promise.all(');
+    expect(start, 'the two sides are no longer fetched together').toBeGreaterThan(-1);
+    const window = body.slice(start, body.indexOf('neverQueued'));
+    expect([...window.matchAll(/fetchAllRows/g)]).toHaveLength(2);
+    expect([...window.matchAll(/range\(from,\s*to\)/g)]).toHaveLength(2);
+  });
+
+  it('⚠️ reports nothing rather than something wrong when a side fails', () => {
+    // A partial read would under-report the misses, and "only 3 were missed"
+    // is more dangerous than "could not tell".
+    expect(body).toMatch(/!queued\.error\s*&&\s*!subs\.error/);
+  });
+
+  it('skips the whole diff when the campaign date is unknown', () => {
+    // With no date there is no way to exclude later signups, so the answer
+    // would be every subscriber who joined since.
+    expect(body).toMatch(/if \(sentAt\)/);
   });
 });
 

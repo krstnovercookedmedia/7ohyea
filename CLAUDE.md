@@ -3715,10 +3715,28 @@ nothing unless the addresses come out of the screen.
   10,000-address send fire-and-forget instead of tab-bound, and the drain is
   already idempotent so it is safe by construction — but it changes who is
   responsible for a send completing, which is a decision rather than a tidy-up.
-- Pinned by `campaignDelivery.test.ts` (23 tests, **eight mutations
+- 🔴 **`neverQueued()` answers the one question the recipient rows CANNOT.**
+  A send truncated by the 1000-row cap queued 1,000 of 1,200 addresses, so the
+  other ~200 have **no row of any status** — and every count on the screen is
+  taken over the 1,000 that do, reporting *"1000 of 1000, all delivered"*. The
+  campaign looks flawless precisely because the missing people are missing,
+  and anything diffing only inside `campaign_recipients` is blind to it. Only
+  the subscriber list can answer it, so it is diffed against that and shown in
+  its own panel rather than folded into the counts.
+  🔑 **Filtered to `subscribed_at <= campaigns.created_at`.** Somebody who
+  joined afterwards is legitimately absent; counting them would make every old
+  campaign accumulate fake victims as the list grows, until the number meant
+  nothing. ⚠️ **Both sides are paged** — reading either un-paged reintroduces
+  the very cap being detected, and would *under*-report the misses. ⚠️ It
+  reports **nothing** rather than something wrong when either side fails:
+  "only 3 were missed" is more dangerous than "could not tell".
+- Pinned by `campaignDelivery.test.ts` (32 tests, **twelve mutations
   verified**, including merging failed into resumable, counting pending rows
-  as failures, listing the delivered addresses, and a failed read reporting
-  zeros).
+  as failures, listing the delivered addresses, a failed read reporting zeros,
+  a case-sensitive diff, and dropping the subscribed-before filter).
+  ⚠️ One of my own assertions used a **1200-character window** and reached
+  back into the paged read above it, counting three `range()` calls where it
+  meant two. Slice to the boundary you mean — the fourth time in one session.
   🔑 **A `pagedRows.test.ts` anchor broke here and it is the third time this
   session.** It found the campaign route's paged read with
   `indexOf('fetchAllRows<')`, so the moment this file added a SECOND paged

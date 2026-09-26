@@ -7,7 +7,7 @@ import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '
 import { absoluteUrl } from '@/lib/seo';
 import { fetchAllRows } from '@/lib/pagedRows';
 import {
-  RECIPIENT_STATUSES, failureReasons, type RecipientRow,
+  RECIPIENT_STATUSES, failureReasons, neverQueued, type RecipientRow,
 } from '@/lib/campaignDelivery';
 import {
   campaignHtml, testRecipient, testSubject, pickTestRecipients, normalizeTestEmail, TEST_SEND_MAX_PER_HOUR,
@@ -69,6 +69,39 @@ async function deliveryReport(sb: ReturnType<typeof createServiceClient>, campai
     { max: MAX_RECIPIENTS },
   );
 
+  // 🔴 Who was never QUEUED — invisible to everything above, and the reason
+  // this block exists. A send truncated by the 1000-row cap queued 1,000 of
+  // 1,200 addresses, so the other ~200 have no recipient row of any status and
+  // every count here is taken over the 1,000 that do: "1000 of 1000, all
+  // delivered". The campaign looks flawless *because* the missing people are
+  // missing. Only the subscriber list can answer it.
+  let missed: string[] = [];
+  let missedTruncated = false;
+  const { data: campaignRow } = await sb.from('campaigns')
+    .select('created_at').eq('id', campaignId).maybeSingle();
+  const sentAt = (campaignRow as { created_at?: string } | null)?.created_at;
+  if (sentAt) {
+    const [queued, subs] = await Promise.all([
+      fetchAllRows<{ email: string }>(
+        (from, to) => sb.from('campaign_recipients').select('email', { count: 'exact' })
+          .eq('campaign_id', campaignId).range(from, to),
+        { max: MAX_RECIPIENTS },
+      ),
+      // ⚠️ Only people who had ALREADY subscribed when this went out. Somebody
+      // who joined afterwards is legitimately absent, and counting them would
+      // make every old campaign accumulate fake victims as the list grows.
+      fetchAllRows<{ email: string }>(
+        (from, to) => sb.from('subscribers').select('email', { count: 'exact' })
+          .lte('subscribed_at', sentAt).range(from, to),
+        { max: MAX_RECIPIENTS },
+      ),
+    ]);
+    if (!queued.error && !subs.error) {
+      missed = neverQueued(subs.rows, queued.rows);
+      missedTruncated = queued.truncated || subs.truncated;
+    }
+  }
+
   return NextResponse.json({
     campaignId,
     counts,
@@ -76,6 +109,8 @@ async function deliveryReport(sb: ReturnType<typeof createServiceClient>, campai
     // ⚠️ Stated, so a capped list cannot be read as a complete one.
     truncated: notSent.truncated,
     reasons: failureReasons(notSent.rows),
+    missed,
+    missedTruncated,
   });
 }
 
