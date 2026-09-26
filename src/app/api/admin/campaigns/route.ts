@@ -139,12 +139,61 @@ async function deliveryReport(sb: ReturnType<typeof createServiceClient>, campai
   });
 }
 
+/**
+ * The addresses that DID receive one campaign — `?recipients=<id>&delivered=1`.
+ *
+ * 🔴 **Its own request, deliberately, and it must stay that way.** `sent` is
+ * the big half: on a 10,000-address campaign it is 10,000 rows, and the report
+ * above is fetched every time a campaign row is opened — folding this into it
+ * would make the screen the slow part of the feature for the common case,
+ * which is the reason `sent` was excluded in the first place. Opening the
+ * panel still costs only the counts and the people who missed it; this is paid
+ * for only when somebody actually asks to see the list.
+ *
+ * ⚠️ **`eq('status', 'sent')`, never "not failed".** A pending row means the
+ * send was interrupted before that address was attempted, so listing it under
+ * "who got it" tells the owner somebody was emailed when they were not — and
+ * they would then leave that person out of a retry. The one thing this list
+ * must never do is over-claim.
+ *
+ * ⚠️ **A failed read is a 500, never an empty list.** "Nobody received it" is
+ * the worst possible answer about a campaign whose rows could not be read —
+ * the `dbFallback.ts` rule, and the same one `deliveryReport` already carries.
+ */
+async function deliveredReport(sb: ReturnType<typeof createServiceClient>, campaignId: string) {
+  const sent = await fetchAllRows<{ email: string; sent_at?: string | null }>(
+    (from, to) => sb.from('campaign_recipients')
+      .select('email, sent_at', { count: 'exact' })
+      .eq('campaign_id', campaignId).eq('status', 'sent')
+      .order('email', { ascending: true })
+      .range(from, to),
+    { max: MAX_RECIPIENTS },
+  );
+  if (sent.error) {
+    void reportError('campaign.delivered', sent.error, { detail: { campaignId } });
+    return NextResponse.json({
+      error: 'Could not read who received this campaign.',
+    }, { status: 500 });
+  }
+  return NextResponse.json({
+    campaignId,
+    delivered: sent.rows.map(r => r.email),
+    total: sent.total,
+    // ⚠️ Stated, so a capped list cannot be read as the whole list.
+    truncated: sent.truncated,
+  });
+}
+
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const sb = createServiceClient();
 
   const recipientsOf = req.nextUrl.searchParams.get('recipients');
-  if (recipientsOf) return deliveryReport(sb, recipientsOf);
+  if (recipientsOf) {
+    return req.nextUrl.searchParams.get('delivered')
+      ? deliveredReport(sb, recipientsOf)
+      : deliveryReport(sb, recipientsOf);
+  }
 
   let campaigns: unknown[] = [];
   try {

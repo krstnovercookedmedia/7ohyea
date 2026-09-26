@@ -216,19 +216,44 @@ describe('how long a send takes', () => {
 describe('the route', () => {
   const route = noComments(read('../app/api/admin/campaigns/route.ts'));
 
+  /**
+   * One function's body, ending at the NEXT top-level function.
+   *
+   * ⚠️ These assertions used to slice to `export async function GET`, which
+   * worked only while `deliveryReport` was the last thing before it. Adding
+   * `deliveredReport` between the two silently widened every window to cover
+   * both, so a check written about one function would have passed against the
+   * other — and the two differ on exactly the property being checked
+   * (`neq('status','sent')` against `eq('status','sent')`). Slice to the
+   * boundary you mean: the fourth time this session.
+   */
+  const fnBody = (name: string) => {
+    const at = route.indexOf(`function ${name}`);
+    if (at < 0) return '';
+    const from = at + `function ${name}`.length;
+    const next = route.slice(from).search(/\n(?:export )?(?:async )?function /);
+    return next < 0 ? route.slice(at) : route.slice(at, from + next);
+  };
+
+  it('⚠️ the slicing helper really stops at the next function', () => {
+    // A helper that silently matched the whole file would make every
+    // assertion below pass against anything.
+    expect(fnBody('deliveryReport')).toMatch(/neq\('status'/);
+    expect(fnBody('deliveryReport')).not.toMatch(/deliveredReport/);
+    expect(fnBody('deliveredReport')).not.toMatch(/RECIPIENT_STATUSES/);
+  });
+
   it('🔴 counts come from the DATABASE, per status', () => {
     // Counting a fetched array is the 1000-row bug again: a campaign can have
     // more rows than one select returns, and a count off a truncated list is
     // a wrong number that looks right.
-    const at = route.indexOf('function deliveryReport');
-    const body = route.slice(at, route.indexOf('export async function GET'));
+    const body = fnBody('deliveryReport');
     expect(body).toMatch(/count:\s*'exact',\s*head:\s*true/);
     expect(body).toMatch(/RECIPIENT_STATUSES\.map/);
   });
 
   it('🔴 the recipient list is PAGED', () => {
-    const at = route.indexOf('function deliveryReport');
-    const body = route.slice(at, route.indexOf('export async function GET'));
+    const body = fnBody('deliveryReport');
     expect(body).toMatch(/fetchAllRows/);
     expect(body).toMatch(/range\(from,\s*to\)/);
   });
@@ -236,18 +261,65 @@ describe('the route', () => {
   it('⚠️ lists only what needs action, not every delivered address', () => {
     // `sent` on a 10,000-address campaign is 10,000 rows nobody reads, and
     // shipping them to the browser makes the screen the slow part.
-    const at = route.indexOf('function deliveryReport');
-    const body = route.slice(at, route.indexOf('export async function GET'));
+    const body = fnBody('deliveryReport');
     expect(body).toMatch(/neq\('status',\s*'sent'\)/);
   });
 
   it('🔴 a failed read is an error, never an empty list', () => {
     // "Nobody failed" is the worst possible answer about a campaign whose
     // recipients could not be read. Same empty-vs-broken rule as dbFallback.
-    const at = route.indexOf('function deliveryReport');
-    const body = route.slice(at, route.indexOf('export async function GET'));
+    const body = fnBody('deliveryReport');
     expect(body).toMatch(/heads\.some\(h => h\.error\)/);
     expect(body).toMatch(/status:\s*500/);
+  });
+
+  it('🔴 the delivered list is its OWN request, not folded into the report', () => {
+    // `sent` is the big half. The report is fetched every time a campaign row
+    // is opened, so loading the delivered addresses with it would make the
+    // screen the slow part of the feature for the common case — which is the
+    // whole reason `sent` was excluded from it. Opening still costs only the
+    // counts and the people who missed it.
+    expect(route).toMatch(/async function deliveredReport/);
+    // ⚠️ `(?<!n)` — `neq('status','sent')` CONTAINS `eq('status','sent')`, so
+    // the obvious spelling of this assertion fails against correct code.
+    expect(fnBody('deliveryReport')).not.toMatch(/(?<!n)eq\('status',\s*'sent'\)/);
+    const head = route.slice(route.indexOf('export async function GET'), route.indexOf('export async function GET') + 700);
+    expect(head).toMatch(/searchParams\.get\('delivered'\)/);
+    expect(head).toMatch(/deliveredReport\(/);
+    expect(head).toMatch(/deliveryReport\(/);
+  });
+
+  it('🔴 the delivered list is exactly the SENT rows', () => {
+    // ⚠️ `eq('status','sent')`, never "not failed". A pending row means the
+    // send was interrupted before that address was attempted — listing it
+    // under "who got it" tells the owner somebody was emailed when they were
+    // not, and they would then leave that person out of a retry. The one
+    // thing this list must never do is over-claim.
+    const body = fnBody('deliveredReport');
+    // ⚠️ `(?<!n)` again: a bare `eq\(` here is satisfied by `neq(`, i.e. by
+    // the exact mutation this test exists to catch.
+    expect(body).toMatch(/(?<!n)eq\('status',\s*'sent'\)/);
+    expect(body).not.toMatch(/neq\('status'/);
+  });
+
+  it('🔴 the delivered list is PAGED and says when it was capped', () => {
+    // Un-paged it stops at 1,000 and reads as the whole list — the exact
+    // failure that put ~200 subscribers in no table at all.
+    const body = fnBody('deliveredReport');
+    expect(body).toMatch(/fetchAllRows/);
+    expect(body).toMatch(/range\(from,\s*to\)/);
+    expect(body).toMatch(/count:\s*'exact'/);
+    expect(body).toMatch(/truncated:\s*sent\.truncated/);
+  });
+
+  it('🔴 a failed delivered read is a 500, never "nobody received it"', () => {
+    const body = fnBody('deliveredReport');
+    // ⚠️ The BRANCH, not just the words. A bare `/sent\.error/` is satisfied
+    // by the `reportError` argument inside the branch, so `if (false)` —
+    // which returns the empty list this test exists to forbid — survived it.
+    expect(body).toMatch(/if \(sent\.error\)/);
+    expect(body).toMatch(/status:\s*500/);
+    expect(body).toMatch(/reportError\('campaign\.delivered'/);
   });
 
   it('is gated on the campaigns permission like the rest of the route', () => {
@@ -386,7 +458,43 @@ describe('the panel', () => {
   it('🔴 reports a refused read instead of rendering zeros', () => {
     // `aFetch` does not throw on a 4xx — the rule this panel keeps relearning.
     const at = panel.indexOf('const openDelivery');
-    const body = panel.slice(at, at + 900);
+    const body = panel.slice(at, panel.indexOf('const showDelivered', at));
+    expect(at).toBeGreaterThan(-1);
     expect(body).toMatch(/res\.ok/);
+  });
+
+  it('🔴 a refused delivered read does not render as an empty list', () => {
+    // "Nobody received it" is the worst wrong answer this panel can give, and
+    // it is exactly what a 4xx looks like without this.
+    const at = panel.indexOf('const showDelivered');
+    const body = panel.slice(at, panel.indexOf('\n  return (', at));
+    expect(at).toBeGreaterThan(-1);
+    expect(body).toMatch(/res\.ok/);
+    expect(body).toMatch(/delivered=1/);
+  });
+
+  it('🔴 the delivered list is cleared when another campaign is opened', () => {
+    // It is held in the section, not per row, so without this the second
+    // campaign shows the first one's addresses under its own counts — which
+    // is a wrong answer that looks completely ordinary.
+    const at = panel.indexOf('const openDelivery');
+    const body = panel.slice(at, panel.indexOf('const showDelivered', at));
+    expect([...body.matchAll(/setDelivered\(null\)/g)].length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('🔴 the delivered list is cleared after sending to the ones who missed it', () => {
+    // It was fetched before the send and no longer names everyone who has the
+    // email — the same staleness the report itself is reloaded for.
+    const at = panel.indexOf('const retryMissed');
+    const body = panel.slice(at, panel.indexOf('const openDelivery', at));
+    expect(body).toMatch(/setDelivered\(null\)/);
+  });
+
+  it('⚠️ the delivered list is fetched on request, not with the report', () => {
+    // Opening a campaign row must not pull every delivered address; that is
+    // the cost this whole split exists to avoid.
+    const at = panel.indexOf('const openDelivery');
+    const body = panel.slice(at, panel.indexOf('const showDelivered', at));
+    expect(body).not.toMatch(/delivered=1/);
   });
 });

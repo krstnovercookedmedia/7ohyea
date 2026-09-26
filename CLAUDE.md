@@ -3693,6 +3693,25 @@ nothing unless the addresses come out of the screen.
   them to the browser makes the screen the slow part of the feature. The
   counts already say how many were delivered. The list is **paged** and
   reports `truncated`, so a capped list cannot read as a complete one.
+- 🔴 **The DELIVERED addresses are a SEPARATE request —
+  `?recipients=<id>&delivered=1`, behind a "Show the N who got it" button**
+  (owner, 2026-09-26: *"Can you also include the emails who got the email"*).
+  Keeping them out of the report above is the whole reason that report is
+  cheap: it is fetched every time a campaign row is opened, and `sent` is
+  nearly every row, so folding the two together would make the screen the slow
+  part of the feature for the common case. Paid for only when asked for.
+  ⚠️ **`eq('status','sent')`, never "not failed".** A `pending` row means the
+  send was interrupted *before* that address was attempted, so listing it
+  under "who got it" tells the owner somebody was emailed when they were not —
+  and they would then leave that person out of a retry. This list may
+  under-claim; it may never over-claim. ⚠️ A bare `eq\(` in a test is
+  satisfied by `neq\(`, so the guard is written `(?<!n)eq\(` — the obvious
+  spelling passes against the exact mutation it exists to catch, and also
+  fails against correct code in the mirror assertion.
+  ⚠️ Paged and `truncated`-aware like everything else here, and a failed read
+  is a **500**: *"nobody received it"* is the worst wrong answer this panel
+  can give. ⚠️ Cleared when another campaign is opened (it is held per
+  section, not per row) and after a retry (it was fetched before the send).
 - 🔑 **The REASON travels with the address.** "37 failed" sends you to Resend's
   dashboard; "37 failed — domain not verified" answers it on the spot, and
   that particular reason means all 37 should simply be re-sent once it is
@@ -3761,13 +3780,25 @@ nothing unless the addresses come out of the screen.
   retry.** Two copies would eventually disagree about who was missed, and the
   one that mattered would be the one deciding who gets emailed — the
   `trackingUrl()` failure for the fourth time.
-- Pinned by `campaignDelivery.test.ts` (42 tests, **nineteen mutations
+- Pinned by `campaignDelivery.test.ts` (51 tests, **twenty-eight mutations
   verified**, including merging failed into resumable, counting pending rows
-  as failures, listing the delivered addresses, a failed read reporting zeros,
-  a case-sensitive diff, dropping the subscribed-before filter, **resetting
-  `sent` rows so everyone is emailed again**, keeping `attempts` at the cap,
-  accepting a recipient list from the body, and duplicating the who-missed-it
-  query).
+  as failures, listing the delivered addresses in the cheap report, a failed
+  read reporting zeros, a case-sensitive diff, dropping the subscribed-before
+  filter, **resetting `sent` rows so everyone is emailed again**, keeping
+  `attempts` at the cap, accepting a recipient list from the body,
+  duplicating the who-missed-it query, and the delivered list taking
+  **"not failed"** instead of `sent`).
+  🔑 **The route assertions had to be RE-ANCHORED in the same change, and it
+  is the boundary lesson again.** They sliced `deliveryReport` all the way to
+  `export async function GET`, which was correct only while it was the last
+  function before the handler — adding `deliveredReport` between the two
+  silently widened *every* window to cover both, so a check written about one
+  function would have passed against the other, and the two differ on exactly
+  the property being checked (`neq('status','sent')` against
+  `eq('status','sent')`). There is a `fnBody()` helper now that stops at the
+  next top-level function, and **it self-checks that it really stopped** — a
+  helper that quietly matched the whole file would make every assertion below
+  it pass against anything.
   ⚠️ **Five existing assertions were rewritten in the same change**, all for
   one reason: they sliced `deliveryReport` for logic that moved into
   `neverQueuedFor`, i.e. they **pinned where the code lived**. The properties

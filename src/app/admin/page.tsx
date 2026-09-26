@@ -6577,6 +6577,20 @@ interface DeliveryReport {
 }
 
 /**
+ * The addresses that DID receive a campaign.
+ *
+ * Fetched on demand rather than with the report above — `sent` is the big half
+ * of a campaign, so loading it every time a row is opened would make the
+ * screen the slow part of the feature.
+ */
+interface DeliveredList {
+  delivered?: string[];
+  total?: number;
+  truncated?: boolean;
+  error?: string;
+}
+
+/**
  * Who received one campaign and who did not.
  *
  * 🔴 **`failed` and `pending` are shown SEPARATELY and never added together.**
@@ -6586,9 +6600,10 @@ interface DeliveryReport {
  * a broken campaign — send it again — double-emails everyone who already got
  * it, which is the failure the recipient table exists to prevent.
  */
-function DeliveryPanel({ report, loading, onRetry, sending }: {
+function DeliveryPanel({ report, loading, onRetry, sending, delivered, deliveredLoading, onShowDelivered }: {
   report: DeliveryReport | null; loading: boolean;
   onRetry: () => void; sending: boolean;
+  delivered: DeliveredList | null; deliveredLoading: boolean; onShowDelivered: () => void;
 }) {
   const [copied, setCopied] = useState('');
   if (loading) return <div style={{ fontSize: 13, color: 'var(--ink-3)', paddingTop: 10 }}>Loading…</div>;
@@ -6626,6 +6641,42 @@ function DeliveryPanel({ report, loading, onRetry, sending }: {
         {c.pending > 0 && chip('never attempted', c.pending, 'var(--warn)')}
         <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>of {c.total} on the list</span>
       </div>
+
+      {/* The delivered addresses, on request. ⚠️ Its own fetch: on a large
+          campaign this is nearly every row, and it is wanted far less often
+          than the list of people who missed it. */}
+      {c.sent > 0 && (
+        <div style={{ marginTop: 10 }}>
+          {!delivered && (
+            <button className="btn btn-sm" onClick={onShowDelivered} disabled={deliveredLoading}>
+              {deliveredLoading ? 'Loading…' : `Show the ${c.sent} who got it`}
+            </button>
+          )}
+          {delivered?.error && (
+            <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: '4px 0 0' }}>{delivered.error}</p>
+          )}
+          {delivered && !delivered.error && (
+            <>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                <button className="btn btn-sm" onClick={() => copy('sent', (delivered.delivered || []).join('\n'))}>
+                  {copied === 'sent' ? 'Copied ✓' : copied === 'failed' ? 'Select it' : `Copy the ${(delivered.delivered || []).length} who got it`}
+                </button>
+              </div>
+              {delivered.truncated && (
+                <p style={{ fontSize: 12, color: 'var(--warn)', margin: '0 0 6px' }}>
+                  Showing the first {(delivered.delivered || []).length} of {delivered.total}.
+                </p>
+              )}
+              <textarea
+                readOnly
+                rows={Math.min(8, Math.max(3, (delivered.delivered || []).length))}
+                value={(delivered.delivered || []).join('\n')}
+                style={{ width: '100%', fontFamily: 'var(--mono)', fontSize: 11.5, padding: 8, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper-2)', color: 'var(--ink-2)' }}
+              />
+            </>
+          )}
+        </div>
+      )}
 
       {/* 🔴 The one control that acts on everyone who missed it — the failed,
           the never attempted AND the never queued. Resume covers only the
@@ -6732,6 +6783,8 @@ function CampaignsSection() {
   const [openId, setOpenId] = useState('');
   const [report, setReport] = useState<DeliveryReport | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
+  const [delivered, setDelivered] = useState<DeliveredList | null>(null);
+  const [deliveredLoading, setDeliveredLoading] = useState(false);
   // Readiness, read from the same GET. Each field defaults to the OPTIMISTIC
   // value: an older deployment's response carries none of them, and a warning
   // banner shown because a key is missing from the payload — rather than from
@@ -6868,6 +6921,11 @@ function CampaignsSection() {
     const d = await res.json().catch(() => ({}));
     setReportLoading(false);
     setReport(res.ok && !d.error ? d : { error: d.error || `Couldn't reload that (HTTP ${res.status}).` });
+    // ⚠️ The delivered list was fetched BEFORE this send and no longer names
+    // everyone who has the email — the same staleness the report above is
+    // reloaded for. Cleared rather than refetched: it is the expensive half
+    // and it is only on screen because somebody asked for it.
+    setDelivered(null);
   };
 
   // 🔴 Fetched on open, never with the campaign list. A 10,000-recipient
@@ -6875,8 +6933,10 @@ function CampaignsSection() {
   // on a tab the owner opens to write an email — would make the screen the
   // slow part of sending one.
   const openDelivery = async (id: string) => {
-    if (openId === id) { setOpenId(''); setReport(null); return; }
-    setOpenId(id); setReport(null); setReportLoading(true);
+    // ⚠️ `delivered` is cleared with the report, or opening a second campaign
+    // shows the first one's addresses under its counts.
+    if (openId === id) { setOpenId(''); setReport(null); setDelivered(null); return; }
+    setOpenId(id); setReport(null); setDelivered(null); setReportLoading(true);
     const res = await aFetch(`/api/admin/campaigns?recipients=${encodeURIComponent(id)}`);
     // ⚠️ `aFetch` does not throw on a 4xx — the rule this panel keeps
     // relearning. Reporting a refused read as an empty list would say "nobody
@@ -6884,6 +6944,18 @@ function CampaignsSection() {
     const d = await res.json().catch(() => ({}));
     setReportLoading(false);
     setReport(res.ok && !d.error ? d : { error: d.error || `Couldn't load that (HTTP ${res.status}).` });
+  };
+
+  // The addresses that DID receive it — its own request, on request.
+  const showDelivered = async (id: string) => {
+    setDeliveredLoading(true);
+    const res = await aFetch(`/api/admin/campaigns?recipients=${encodeURIComponent(id)}&delivered=1`);
+    const d = await res.json().catch(() => ({}));
+    setDeliveredLoading(false);
+    // ⚠️ A refused read must not render as an empty list. "Nobody received it"
+    // is the worst wrong answer this panel can give, and it is exactly what a
+    // 4xx would look like without this — `aFetch` does not throw.
+    setDelivered(res.ok && !d.error ? d : { error: d.error || `Couldn't load that (HTTP ${res.status}).` });
   };
 
   return (
@@ -7025,6 +7097,9 @@ function CampaignsSection() {
                   loading={reportLoading}
                   sending={sending}
                   onRetry={() => retryMissed(c.id)}
+                  delivered={delivered}
+                  deliveredLoading={deliveredLoading}
+                  onShowDelivered={() => showDelivered(c.id)}
                 />
               )}
             </div>
