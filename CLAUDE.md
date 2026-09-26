@@ -3767,6 +3767,27 @@ nothing unless the addresses come out of the screen.
   who got nothing — which is what makes it safe to press more than once, and
   the screen says so beside the button because that is the fear that stops
   somebody pressing it.
+  🔴 **IT QUEUES WITH A PLAIN INSERT, AND THE FIRST VERSION COULD NEVER QUEUE
+  ANYBODY** (found live 2026-09-26, from a screenshot of the button refusing on
+  the 228 it had just named). The uniqueness guarantee is
+  `(campaign_id, **lower(email)**)` — an **expression** index — and PostgREST's
+  `on_conflict` takes **column names only**, so
+  `upsert(…, { onConflict: 'campaign_id,email' })` named a constraint that does
+  not exist and Postgres answered **42P10** on every chunk. The screen said
+  *"some may already be queued — press Resume"*, which is exactly wrong: none
+  were, on any press.
+  ⚠️ **Do not "fix" it by adding a bare `(campaign_id, email)` unique index.**
+  That one is *weaker* than the `lower()` index it would sit beside, and it
+  needs a hand-applied migration — so the button would stay inert until
+  somebody remembered it, which is the `subscribers.source` trap on the one
+  control whose whole job is to reach customers who were missed.
+  🔑 **A duplicate is handled by RETRYING THE CHUNK ROW BY ROW** instead of
+  asking the database to ignore it. `neverQueuedFor` has just read the queued
+  set, so ordinarily there are none and it costs one statement per 500; a
+  duplicate can only come from another tab draining the same campaign, and an
+  INSERT being all-or-nothing means one loser of that race would otherwise
+  strand the other 499. ⚠️ **Only `23505` is swallowed** — any other error is
+  returned, because *"queued nobody"* must never read as *"queued everybody"*.
   ⚠️ **`attempts` resets to 0.** A failed row sits at
   `CAMPAIGN_MAX_ATTEMPTS`; left there the drain picks it up and gives up
   immediately, so the button would appear to work and send nothing.
@@ -3780,8 +3801,10 @@ nothing unless the addresses come out of the screen.
   retry.** Two copies would eventually disagree about who was missed, and the
   one that mattered would be the one deciding who gets emailed — the
   `trackingUrl()` failure for the fourth time.
-- Pinned by `campaignDelivery.test.ts` (51 tests, **twenty-eight mutations
-  verified**, including merging failed into resumable, counting pending rows
+- Pinned by `campaignDelivery.test.ts` (54 tests, **thirty-two mutations
+  verified**, including the `onConflict` upsert pasted back, swallowing every
+  error rather than only a duplicate, a wrong Postgres error code, deleting the
+  row-by-row fallback, merging failed into resumable, counting pending rows
   as failures, listing the delivered addresses in the cheap report, a failed
   read reporting zeros, a case-sensitive diff, dropping the subscribed-before
   filter, **resetting `sent` rows so everyone is emailed again**, keeping

@@ -374,9 +374,45 @@ describe('sending to the ones who missed it', () => {
     expect(branch).toMatch(/status:\s*500/);
   });
 
-  it('⚠️ a second press cannot duplicate a queued row', () => {
-    // The unique index would reject the whole chunk and strand the rest.
-    expect(branch).toMatch(/ignoreDuplicates:\s*true/);
+  it('🔴 queues with a PLAIN insert — `onConflict` cannot match this index', () => {
+    // ⚠️ Rewritten in the change that fixed it, per the standing rule. The
+    // first version asserted `ignoreDuplicates: true`, i.e. it **pinned the
+    // mechanism that was the bug**: the uniqueness guarantee is
+    // `(campaign_id, lower(email))`, an EXPRESSION index, and PostgREST's
+    // `on_conflict` takes column names only — so Postgres answered 42P10 for
+    // every chunk and the button could never queue anybody. The property is
+    // unchanged and still checked below: a second press must not create a
+    // second row for somebody already queued.
+    const q = route.slice(route.indexOf('async function queueMissed'));
+    const body = q.slice(0, q.indexOf('\nasync function ', 1));
+    expect(body).toMatch(/\.insert\(/);
+    expect(body).not.toMatch(/upsert/);
+    expect(body).not.toMatch(/onConflict/);
+    expect(branch).not.toMatch(/onConflict/);
+  });
+
+  it('🔴 a duplicate is retried ROW BY ROW, not ignored by the database', () => {
+    // An INSERT is all-or-nothing, so one address queued by a concurrent drain
+    // would strand the other 499. Only a unique violation may be swallowed —
+    // anything else has to surface, or "queued nobody" reads as "queued
+    // everybody".
+    const q = route.slice(route.indexOf('async function queueMissed'));
+    const body = q.slice(0, q.indexOf('\nasync function ', 1));
+    expect(body).toMatch(/const DUPLICATE|DUPLICATE/);
+    expect(body).toMatch(/for \(const email of slice\)/);
+    expect(body).toMatch(/!==\s*DUPLICATE/);
+    expect(body).toMatch(/return \{[^}]*error: error\.message/);
+  });
+
+  it("🔴 `23505` is the code that is skipped, spelled out once", () => {
+    // A typo here is silent in the worst direction: every duplicate becomes a
+    // hard failure and the retry refuses a list it could have queued.
+    expect(route).toMatch(/const DUPLICATE = '23505'/);
+  });
+
+  it('⚠️ the queueing is one implementation, called from the retry', () => {
+    expect([...route.matchAll(/async function queueMissed/g)]).toHaveLength(1);
+    expect(branch).toMatch(/queueMissed\(sb, row\.id, found\.emails\)/);
   });
 
   it('puts the campaign back to sending', () => {

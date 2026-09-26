@@ -70,6 +70,64 @@ async function neverQueuedFor(
   };
 }
 
+/** How many recipient rows one insert may carry. */
+const QUEUE_CHUNK = 500;
+/** Postgres unique-violation. */
+const DUPLICATE = '23505';
+
+/**
+ * Queue the subscribers who have no recipient row for this campaign.
+ *
+ * 🔴 **A PLAIN INSERT, never an upsert, and that is forced by the index.** The
+ * uniqueness guarantee is `(campaign_id, lower(email))` — an *expression*
+ * index (`2026_08_campaign_recipients.sql`) — and PostgREST's `on_conflict`
+ * takes column names only. So `upsert(…, { onConflict: 'campaign_id,email' })`
+ * names a constraint that does not exist and Postgres answers **42P10** for
+ * every chunk: the first version of this shipped that way and **could never
+ * queue anybody**, on any press, while the screen said only "some may already
+ * be queued — press Resume".
+ * ⚠️ Do not "fix" it by adding a second unique index on the bare columns. That
+ * one is *weaker* than the `lower()` one it would sit beside, it needs a
+ * hand-applied migration, and this feature would stay inert until somebody
+ * remembered it — the `subscribers.source` trap on a button whose whole job is
+ * to reach customers who were missed.
+ *
+ * 🔑 **A duplicate is therefore handled by RETRYING THE CHUNK ROW BY ROW**, not
+ * by asking the database to ignore it. `neverQueuedFor` has just read the
+ * queued set, so in the ordinary case there are none and this costs one
+ * statement per 500; a duplicate can only come from another tab draining the
+ * same campaign at the same moment, and then the loser of the race is skipped
+ * rather than stranding the other 499 — which is what a failed chunk does,
+ * because an INSERT is all-or-nothing.
+ *
+ * ⚠️ **Only 23505 is swallowed.** Any other error is returned, because
+ * "queued nobody" must never read as "queued everybody".
+ */
+async function queueMissed(
+  sb: ReturnType<typeof createServiceClient>,
+  campaignId: string,
+  emails: string[],
+): Promise<{ queued: number; skipped: number; error: string | null }> {
+  let queued = 0;
+  let skipped = 0;
+  for (let i = 0; i < emails.length; i += QUEUE_CHUNK) {
+    const slice = emails.slice(i, i + QUEUE_CHUNK);
+    const { error } = await sb.from('campaign_recipients')
+      .insert(slice.map(email => ({ campaign_id: campaignId, email })));
+    if (!error) { queued += slice.length; continue; }
+    if (error.code !== DUPLICATE) return { queued, skipped, error: error.message };
+    // Somebody else queued at least one of these between the diff and now.
+    for (const email of slice) {
+      const { error: one } = await sb.from('campaign_recipients')
+        .insert({ campaign_id: campaignId, email });
+      if (!one) { queued++; continue; }
+      if (one.code === DUPLICATE) { skipped++; continue; }
+      return { queued, skipped, error: one.message };
+    }
+  }
+  return { queued, skipped, error: null };
+}
+
 /**
  * Who received one campaign and who did not — `?recipients=<campaignId>`.
  *
@@ -400,19 +458,12 @@ export async function POST(req: NextRequest) {
             error: 'Could not work out who was missed, so nothing was sent. Try again in a moment.',
           }, { status: 500 });
         }
-        for (let i = 0; i < found.emails.length; i += 500) {
-          const rows = found.emails.slice(i, i + 500).map(email => ({ campaign_id: row.id, email }));
-          // ⚠️ `ignoreDuplicates`, so a second press cannot create a second
-          // row for somebody already queued — the unique index would reject
-          // the whole chunk and strand the rest.
-          const { error: insErr } = await sb.from('campaign_recipients')
-            .upsert(rows, { onConflict: 'campaign_id,email', ignoreDuplicates: true });
-          if (insErr) {
-            void reportError('campaign.retry', insErr.message, { detail: { campaignId: row.id, at: i } });
-            return NextResponse.json({
-              error: 'Could not queue the addresses that were never sent to. Some may already be queued — press Resume.',
-            }, { status: 500 });
-          }
+        const queued = await queueMissed(sb, row.id, found.emails);
+        if (queued.error) {
+          void reportError('campaign.retry', queued.error, { detail: { campaignId: row.id } });
+          return NextResponse.json({
+            error: 'Could not queue the addresses that were never sent to. Some may already be queued — press Resume.',
+          }, { status: 500 });
         }
       }
 
