@@ -1570,8 +1570,20 @@ its quote budget to be told nothing and wrote the loudest row in the log.
   **synthetic** values, because with the box correctly sized those branches are
   unreachable through the real constants — deleting the oversized-box warning,
   the very line that would have caught the overcharge, fails nothing otherwise.
-  ⚠️ **The sandbox cannot verify the live rate.** Buy or quote one label after
-  any change here; that is the only confirmation there is.
+  ✅ **CONFIRMED LIVE 2026-09-26, on BOTH providers**, off `/admin/dev` →
+  Shipping after the deploy. Each check reports
+  `Parcel: 8.66 × 5.91 × 1.97 in (22 × 15 × 5 cm)` and
+  **`Billed weight: 1 lb — box measures 0.73 lb, contents weigh 0.55 lb`**,
+  with no warning on either. ClickShip quoted 23 rates across 7 carriers;
+  **Purolator · Express $18.33** and **UPS · Standard $11.79** are what now
+  reach checkout.
+  ⚠️ **Those are NOT comparable to the $37.67 that was paid** — that was a real
+  order to a real address, and these are the diagnostic's own test destination.
+  The conclusive figure is the **1 lb** tier, not the prices beside it.
+  ⚠️ **The sandbox cannot verify the live rate**, which is why this had to come
+  off a screen: `describeParcel()`'s 0.73 lb is **our own** arithmetic on the
+  139 in³/lb divisor, not the carrier's. Buy or quote one label after any change
+  here; that is the only confirmation there is.
 - `buyLabel(provider, rateId, carrier, opts?)` takes the carrier **name** from the
   chosen rate. It must be the name ("Canada Post"), because `trackingUrl()`
   switches on it to build the customer's tracking link. Shippo's transaction
@@ -8062,12 +8074,15 @@ Supabase project settings, not the owner's.
     the UI flagged **HTTP 201** red (Shippo answers a shipment POST with 201, not
     200 — `shippoRates()` gates on `res.ok` so checkout was never affected), and
     every test stubbed `200`, a status Shippo never returns there.
-  - ✅ **`SHIP_FROM_PHONE` is set** — `2507561234`, confirmed on the live admin's
-    Run check 2026-08-30. It was unset for a long time, which is worth knowing
-    because the symptom is delayed: rates don't need it, but UPS and Purolator
-    can refuse to sell a *label* without one, so it fails at fulfilment rather
-    than checkout. It prints on the label, so it's visible to every customer.
-    The full origin now reads `3206 Arrowsmith Rd, Nanaimo BC V9T 5V3, CA`.
+  - ✅ **`SHIP_FROM_PHONE` is set** — **`1-250-713-3371`**, read off the live
+    admin's Run check 2026-09-26. ⚠️ It was `2507561234` on 2026-08-30 and this
+    note said so until it was re-read; **the variable has been edited since**,
+    so take the check's own line over anything written here. It was unset for a
+    long time before that, which is worth knowing because the symptom is
+    delayed: rates don't need it, but UPS and Purolator can refuse to sell a
+    *label* without one, so it fails at fulfilment rather than checkout. It
+    prints on the label, so it's visible to every customer.
+    The full origin reads `3206 Arrowsmith Rd, Nanaimo BC V9T 5V3, CA`.
   - UPS attaches `RatedShipmentAlert: your invoice may vary from the displayed
     reference rates` — these are UPS **list** rates, not negotiated ones, so UPS
     may bill more than the customer was charged. Watch the first real UPS
