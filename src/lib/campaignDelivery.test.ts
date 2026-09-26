@@ -120,7 +120,12 @@ describe('never queued at all', () => {
 
 describe('the never-queued query', () => {
   const route = noComments(read('../app/api/admin/campaigns/route.ts'));
-  const body = route.slice(route.indexOf('function deliveryReport'), route.indexOf('export async function GET'));
+  // ⚠️ Anchored on `neverQueuedFor`, the shared helper. These three assertions
+  // used to slice `deliveryReport`, i.e. they pinned WHERE the logic lived —
+  // and went red against correct code the moment it was extracted so the retry
+  // could use the same answer. The properties are unchanged.
+  const body = route.slice(route.indexOf('async function neverQueuedFor'),
+    route.indexOf('function deliveryReport'));
 
   it('🔴 only counts people who had ALREADY subscribed when it went out', () => {
     // Someone who joined afterwards is legitimately absent. Counting them
@@ -136,9 +141,12 @@ describe('the never-queued query', () => {
     // character count. A 1200-char window reached into the `notSent` paged
     // read above it and counted three `range()` calls — the same
     // slice-to-the-boundary-you-mean lesson this repo keeps paying for.
+    // ⚠️ Ends on the RETURN, not on `neverQueued` — inside the helper that
+    // string matches the function's own name at offset 0, giving an empty
+    // window that matches anything.
     const start = body.indexOf('const [queued, subs] = await Promise.all(');
     expect(start, 'the two sides are no longer fetched together').toBeGreaterThan(-1);
-    const window = body.slice(start, body.indexOf('neverQueued'));
+    const window = body.slice(start, body.indexOf('return {', start));
     expect([...window.matchAll(/fetchAllRows/g)]).toHaveLength(2);
     expect([...window.matchAll(/range\(from,\s*to\)/g)]).toHaveLength(2);
   });
@@ -146,13 +154,20 @@ describe('the never-queued query', () => {
   it('⚠️ reports nothing rather than something wrong when a side fails', () => {
     // A partial read would under-report the misses, and "only 3 were missed"
     // is more dangerous than "could not tell".
-    expect(body).toMatch(/!queued\.error\s*&&\s*!subs\.error/);
+    // Spelled as an early return in the helper rather than a positive test;
+    // the property — neither side may be partial — is unchanged.
+    expect(body).toMatch(/queued\.error \|\| subs\.error/);
+    expect(body).toMatch(/ok:\s*false/);
   });
 
   it('skips the whole diff when the campaign date is unknown', () => {
     // With no date there is no way to exclude later signups, so the answer
     // would be every subscriber who joined since.
-    expect(body).toMatch(/if \(sentAt\)/);
+    // ⚠️ The guard sits on the CALL, which stayed in `deliveryReport` when the
+    // query itself was extracted.
+    const report = route.slice(route.indexOf('function deliveryReport'),
+      route.indexOf('export async function GET'));
+    expect(report).toMatch(/if \(sentAt\)/);
   });
 });
 
@@ -244,6 +259,67 @@ describe('the route', () => {
   });
 });
 
+describe('sending to the ones who missed it', () => {
+  const route = noComments(read('../app/api/admin/campaigns/route.ts'));
+  const branch = route.slice(route.indexOf('if (retryMissed)'), route.indexOf('return drain(sb, existing'));
+
+  it('🔴 takes NO address from the request', () => {
+    // The security property, and the same one the test send has: a campaign
+    // body is arbitrary HTML sent from the store's DKIM-signed domain, so a
+    // client-supplied recipient list turns the campaigns permission into a
+    // spam relay. The server recomputes who missed it.
+    expect(branch.length).toBeGreaterThan(200);
+    expect(branch).toMatch(/neverQueuedFor\(sb,/);
+    // The body destructure must not gain a recipient field.
+    // ⚠️ Anchored on the POST body destructure itself. A bare `const {` finds
+    // the first object destructure in the file, which is a Supabase result.
+    const dEnd = route.indexOf('} = await req.json()');
+    const destructure = route.slice(route.lastIndexOf('const {', dEnd), dEnd);
+    for (const bad of ['emails', 'recipients', 'to:', 'addresses']) {
+      expect(destructure, `the body must not carry ${bad}`).not.toContain(bad);
+    }
+  });
+
+  it('🔴 never re-queues an address that already received it', () => {
+    // What makes it safe to press twice. Only `failed` rows are reset; a
+    // `sent` row is never touched.
+    expect(branch).toMatch(/\.eq\('status',\s*'failed'\)/);
+    expect(branch).not.toMatch(/\.eq\('status',\s*'sent'\)/);
+    expect(branch).toMatch(/status:\s*'pending'/);
+  });
+
+  it('🔴 resets attempts, or a retried row gets no tries at all', () => {
+    // A failed row sits at CAMPAIGN_MAX_ATTEMPTS. Left there, the drain would
+    // pick it up and immediately give up — the button would appear to work
+    // and send nothing.
+    expect(branch).toMatch(/attempts:\s*0/);
+  });
+
+  it('🔴 refuses rather than sending to the part of the list it could read', () => {
+    // A partial list leaves customers un-emailed while the screen reports
+    // success — the exact fault being repaired.
+    expect(branch).toMatch(/!found\.ok/);
+    expect(branch).toMatch(/status:\s*500/);
+  });
+
+  it('⚠️ a second press cannot duplicate a queued row', () => {
+    // The unique index would reject the whole chunk and strand the rest.
+    expect(branch).toMatch(/ignoreDuplicates:\s*true/);
+  });
+
+  it('puts the campaign back to sending', () => {
+    // Otherwise the history row says `sent` while a fresh queue drains.
+    expect(branch).toMatch(/status:\s*'sending'/);
+  });
+
+  it('🔑 the report and the retry share ONE "who missed it"', () => {
+    // Two copies would eventually disagree about who was missed, and the one
+    // that mattered would be the one deciding who gets emailed.
+    expect([...route.matchAll(/async function neverQueuedFor/g)]).toHaveLength(1);
+    expect([...route.matchAll(/neverQueuedFor\(/g)].length).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('the panel', () => {
   const panel = noComments(read('../app/admin/page.tsx'));
 
@@ -255,10 +331,19 @@ describe('the panel', () => {
     expect(body).toMatch(/c\.pending/);
   });
 
-  it('🔴 says what Resume will do, beside the number it acts on', () => {
+  it('🔴 says nobody is emailed twice, beside the button that sends', () => {
+    // ⚠️ Rewritten with the panel: this asserted the Resume sentence, which
+    // the retry button replaced. The PROPERTY is the one that matters and is
+    // unchanged — the fear that stops somebody pressing it is double-emailing
+    // the people who already received it, and the screen has to answer that
+    // where the button is.
     const at = panel.indexOf('function DeliveryPanel');
-    const body = panel.slice(at, at + 4000);
-    expect(body).toMatch(/nobody is emailed twice|no one is emailed twice/i);
+    const body = panel.slice(at, at + 5000);
+    // ⚠️ Whitespace-tolerant: this is JSX prose and wraps across lines, so a
+    // literal phrase match fails on correct copy.
+    const flat = body.replace(/\s+/g, ' ');
+    expect(flat).toMatch(/already\s*received it is skipped/i);
+    expect(flat).toMatch(/safe to press more than once/i);
   });
 
   it('⚠️ only claims "Copied" after the write resolved', () => {
@@ -269,6 +354,33 @@ describe('the panel', () => {
     const body = panel.slice(at, at + 4000);
     expect(body).toMatch(/await navigator\.clipboard\.writeText/);
     expect(body).toMatch(/catch/);
+  });
+
+  it('🔴 offers the retry for FAILED and NEVER-QUEUED, not just pending', () => {
+    // Resume drains `pending` only. Without this the panel named two groups
+    // it gave no way to reach.
+    const at = panel.indexOf('function DeliveryPanel');
+    const body = panel.slice(at, at + 5000);
+    expect(body).toMatch(/missed > 0 \|\| neverSent\.length > 0/);
+    expect(body).toMatch(/didn.t get it/);
+  });
+
+  it('🔴 reloads the report after sending, so the counts are not stale', () => {
+    // The report was fetched before the send. Left on screen it shows the
+    // same "N didn't get it" the owner has just acted on, which reads as the
+    // button having done nothing.
+    const at = panel.indexOf('const retryMissed');
+    const body = panel.slice(at, panel.indexOf('const openDelivery', at));
+    expect(at).toBeGreaterThan(-1);
+    expect(body).toMatch(/recipients=/);
+    expect(body).toMatch(/setReport\(/);
+  });
+
+  it('⚠️ the retry sends only the campaign id', () => {
+    const at = panel.indexOf('const retryMissed');
+    const body = panel.slice(at, panel.indexOf('const openDelivery', at));
+    expect(body).toMatch(/retryMissed:\s*true/);
+    expect(body).not.toMatch(/emails:|recipients:/);
   });
 
   it('🔴 reports a refused read instead of rendering zeros', () => {

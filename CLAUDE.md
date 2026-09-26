@@ -3730,10 +3730,55 @@ nothing unless the addresses come out of the screen.
   the very cap being detected, and would *under*-report the misses. ⚠️ It
   reports **nothing** rather than something wrong when either side fails:
   "only 3 were missed" is more dangerous than "could not tell".
-- Pinned by `campaignDelivery.test.ts` (32 tests, **twelve mutations
+- 🔴 **"Send to the N who didn't get it" — because RESUME COULD NOT.** Owner,
+  2026-09-26: *"How can i resend it to emails who did not receive it"*. Resume
+  drains `pending`, i.e. the never *attempted* — and leaves out both the ones
+  the provider refused and the ones a truncated send never queued at all. So
+  the panel named two groups and gave no way to reach either, and the only
+  other route was a new campaign, which re-emails the 1,000 who already had it.
+  🔴 **THE SERVER RECOMPUTES WHO MISSED IT. No address comes from the
+  request** — the same property the test send has, and for the same reason: a
+  campaign body is arbitrary HTML sent from the store's own DKIM-signed
+  domain, so a client-supplied recipient list turns the `campaigns` permission
+  into a spam relay whose reputational cost lands on every other customer
+  email. Pasting addresses back would also invite a typo into the one
+  operation that cannot be recalled.
+  🔴 **Nobody can be emailed twice by it.** A `sent` row is never touched and
+  never re-queued, so the worst it can do is retry a refusal or reach somebody
+  who got nothing — which is what makes it safe to press more than once, and
+  the screen says so beside the button because that is the fear that stops
+  somebody pressing it.
+  ⚠️ **`attempts` resets to 0.** A failed row sits at
+  `CAMPAIGN_MAX_ATTEMPTS`; left there the drain picks it up and gives up
+  immediately, so the button would appear to work and send nothing.
+  ⚠️ **It REFUSES rather than sending to the part of the list it could read** —
+  a partial list leaves customers un-emailed while the screen reports success,
+  which is the fault being repaired one level up.
+  ⚠️ **The panel reloads its report afterwards.** It was fetched before the
+  send, so leaving it shows the same "N didn't get it" the owner has just
+  acted on — which reads as the button having done nothing.
+  🔑 **`neverQueuedFor()` is ONE implementation, used by the report and the
+  retry.** Two copies would eventually disagree about who was missed, and the
+  one that mattered would be the one deciding who gets emailed — the
+  `trackingUrl()` failure for the fourth time.
+- Pinned by `campaignDelivery.test.ts` (42 tests, **nineteen mutations
   verified**, including merging failed into resumable, counting pending rows
   as failures, listing the delivered addresses, a failed read reporting zeros,
-  a case-sensitive diff, and dropping the subscribed-before filter).
+  a case-sensitive diff, dropping the subscribed-before filter, **resetting
+  `sent` rows so everyone is emailed again**, keeping `attempts` at the cap,
+  accepting a recipient list from the body, and duplicating the who-missed-it
+  query).
+  ⚠️ **Five existing assertions were rewritten in the same change**, all for
+  one reason: they sliced `deliveryReport` for logic that moved into
+  `neverQueuedFor`, i.e. they **pinned where the code lived**. The properties
+  are unchanged and still checked. A sixth asserted the Resume sentence the
+  retry button replaced; it now pins the property that sentence existed for.
+  🔑 **`pagedRows.test.ts`'s anchor had to be re-cut a THIRD time.** It looked
+  320 characters ahead of each `fetchAllRows` for the table name, and
+  `neverQueuedFor` puts two paged reads close enough together that the first
+  one's window contains the second one's table — so it locked onto the wrong
+  call and failed against correct code. The window now ends at that call's own
+  `.range(`. **Name what you mean, and stop where it ends.**
   ⚠️ One of my own assertions used a **1200-character window** and reached
   back into the paged read above it, counting three `range()` calls where it
   meant two. Slice to the boundary you mean — the fourth time in one session.

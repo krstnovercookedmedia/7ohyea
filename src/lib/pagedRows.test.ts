@@ -188,7 +188,14 @@ describe('the callers actually page', () => {
    */
   const pagedRead = (src: string, table: string) => {
     for (const m of src.matchAll(/fetchAllRows</g)) {
-      if (src.slice(m.index, m.index + 320).includes(`from('${table}')`)) return m.index;
+      // ⚠️ The window stops at this call's OWN `.range(` rather than running a
+      // fixed number of characters. Two paged reads sitting close together —
+      // which `neverQueuedFor` has — put the second one's table inside the
+      // first one's window, so a character budget locks onto the wrong call
+      // and then fails against perfectly correct code. Third time this file
+      // has had to re-anchor: name what you mean, and stop where it ends.
+      const end = src.indexOf('.range(', m.index);
+      if (end > -1 && src.slice(m.index, end).includes(`from('${table}')`)) return m.index;
     }
     return -1;
   };

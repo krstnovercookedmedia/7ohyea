@@ -29,6 +29,48 @@ import {
 export const maxDuration = 60;
 
 /**
+ * Subscribers who were on the list when a campaign went out and have no
+ * recipient row for it at all.
+ *
+ * 🔴 **ONE implementation, used by the report AND by the retry.** The report
+ * names them and the retry sends to them, so two copies would eventually
+ * disagree about who was missed — and the one that mattered would be the one
+ * that decides who gets emailed. That is the `trackingUrl()` failure this
+ * codebase has already paid for three times.
+ *
+ * Returns `ok: false` rather than a short list when either side fails: an
+ * under-reported set silently leaves customers un-emailed, which is the exact
+ * fault being repaired.
+ */
+async function neverQueuedFor(
+  sb: ReturnType<typeof createServiceClient>,
+  campaignId: string,
+  sentAt: string,
+): Promise<{ ok: boolean; emails: string[]; truncated: boolean }> {
+  const [queued, subs] = await Promise.all([
+    fetchAllRows<{ email: string }>(
+      (from, to) => sb.from('campaign_recipients').select('email', { count: 'exact' })
+        .eq('campaign_id', campaignId).range(from, to),
+      { max: MAX_RECIPIENTS },
+    ),
+    // ⚠️ Only people who had ALREADY subscribed when this went out. Somebody
+    // who joined afterwards is legitimately absent, and counting them would
+    // make every old campaign accumulate fake victims as the list grows.
+    fetchAllRows<{ email: string }>(
+      (from, to) => sb.from('subscribers').select('email', { count: 'exact' })
+        .lte('subscribed_at', sentAt).range(from, to),
+      { max: MAX_RECIPIENTS },
+    ),
+  ]);
+  if (queued.error || subs.error) return { ok: false, emails: [], truncated: true };
+  return {
+    ok: true,
+    emails: neverQueued(subs.rows, queued.rows),
+    truncated: queued.truncated || subs.truncated,
+  };
+}
+
+/**
  * Who received one campaign and who did not — `?recipients=<campaignId>`.
  *
  * The rows have existed since `2026_08_campaign_recipients.sql`; nothing ever
@@ -81,25 +123,8 @@ async function deliveryReport(sb: ReturnType<typeof createServiceClient>, campai
     .select('created_at').eq('id', campaignId).maybeSingle();
   const sentAt = (campaignRow as { created_at?: string } | null)?.created_at;
   if (sentAt) {
-    const [queued, subs] = await Promise.all([
-      fetchAllRows<{ email: string }>(
-        (from, to) => sb.from('campaign_recipients').select('email', { count: 'exact' })
-          .eq('campaign_id', campaignId).range(from, to),
-        { max: MAX_RECIPIENTS },
-      ),
-      // ⚠️ Only people who had ALREADY subscribed when this went out. Somebody
-      // who joined afterwards is legitimately absent, and counting them would
-      // make every old campaign accumulate fake victims as the list grows.
-      fetchAllRows<{ email: string }>(
-        (from, to) => sb.from('subscribers').select('email', { count: 'exact' })
-          .lte('subscribed_at', sentAt).range(from, to),
-        { max: MAX_RECIPIENTS },
-      ),
-    ]);
-    if (!queued.error && !subs.error) {
-      missed = neverQueued(subs.rows, queued.rows);
-      missedTruncated = queued.truncated || subs.truncated;
-    }
+    const found = await neverQueuedFor(sb, campaignId, sentAt);
+    if (found.ok) { missed = found.emails; missedTruncated = found.truncated; }
   }
 
   return NextResponse.json({
@@ -162,7 +187,9 @@ interface Progress {
 
 export async function POST(req: NextRequest) {
   if (!requirePerm(req, 'campaigns')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { subject, body, discountCode, campaignId, test, testIndex, testEmail } = await req.json().catch(() => ({}));
+  const {
+    subject, body, discountCode, campaignId, test, testIndex, testEmail, retryMissed,
+  } = await req.json().catch(() => ({}));
 
   const sb = createServiceClient();
 
@@ -275,8 +302,76 @@ export async function POST(req: NextRequest) {
   // first half got.
   if (campaignId) {
     const { data: existing, error } = await sb.from('campaigns')
-      .select('id,subject,body,discount_code,recipient_count,status').eq('id', String(campaignId)).single();
+      .select('id,subject,body,discount_code,recipient_count,status,created_at').eq('id', String(campaignId)).single();
     if (error || !existing) return NextResponse.json({ error: 'That campaign no longer exists.' }, { status: 404 });
+
+    // ── Send to the people who did NOT receive it ──────────────────────────
+    //
+    // Resume alone cannot do this. It drains `pending`, which is the people
+    // never attempted — and leaves out both the ones the provider refused and
+    // the ones a truncated send never queued at all. The panel named them and
+    // gave no way to act on it.
+    //
+    // 🔴 **THE SERVER RECOMPUTES WHO MISSED IT. No address comes from the
+    // request.** That is the security property, and it is the same one the
+    // test send has: a campaign body is arbitrary HTML sent from the store's
+    // own DKIM-signed domain, so a client-supplied recipient list would turn
+    // the `campaigns` permission into a spam relay whose reputational cost
+    // lands on every other customer email. Pasting the addresses back would
+    // also invite a typo into the one operation that cannot be recalled.
+    //
+    // 🔴 **Nobody can be emailed twice by it.** A `sent` row is never touched
+    // and never re-queued, so the worst this can do is retry a refusal or
+    // reach somebody who got nothing. That is what makes it safe to press
+    // more than once.
+    if (retryMissed) {
+      const row = existing as CampaignRow & { created_at?: string };
+
+      // A failed row was refused after CAMPAIGN_MAX_ATTEMPTS. Retrying is the
+      // whole point — the usual cause is a shared one (an unverified domain,
+      // an exhausted rate limit) that has since been fixed. `attempts` resets
+      // so the drain gives it a full set of tries rather than none.
+      const { error: resetErr } = await sb.from('campaign_recipients')
+        .update({ status: 'pending', attempts: 0, error: null })
+        .eq('campaign_id', row.id).eq('status', 'failed');
+      if (resetErr) {
+        void reportError('campaign.retry', resetErr.message, { detail: { campaignId: row.id } });
+        return NextResponse.json({ error: 'Could not queue the failed addresses, so nothing was sent.' }, { status: 500 });
+      }
+
+      // And the ones with no row at all — invisible to every count, because
+      // the counts are taken over the rows that exist.
+      if (row.created_at) {
+        const found = await neverQueuedFor(sb, row.id, row.created_at);
+        // 🔴 Refuses rather than sending to the part it could read. A partial
+        // list leaves customers un-emailed with the screen reporting success,
+        // which is the fault being repaired, one level up.
+        if (!found.ok) {
+          return NextResponse.json({
+            error: 'Could not work out who was missed, so nothing was sent. Try again in a moment.',
+          }, { status: 500 });
+        }
+        for (let i = 0; i < found.emails.length; i += 500) {
+          const rows = found.emails.slice(i, i + 500).map(email => ({ campaign_id: row.id, email }));
+          // ⚠️ `ignoreDuplicates`, so a second press cannot create a second
+          // row for somebody already queued — the unique index would reject
+          // the whole chunk and strand the rest.
+          const { error: insErr } = await sb.from('campaign_recipients')
+            .upsert(rows, { onConflict: 'campaign_id,email', ignoreDuplicates: true });
+          if (insErr) {
+            void reportError('campaign.retry', insErr.message, { detail: { campaignId: row.id, at: i } });
+            return NextResponse.json({
+              error: 'Could not queue the addresses that were never sent to. Some may already be queued — press Resume.',
+            }, { status: 500 });
+          }
+        }
+      }
+
+      // Back to `sending`, or the history row would say `sent` while the drain
+      // is working through a fresh queue.
+      await sb.from('campaigns').update({ status: 'sending' }).eq('id', row.id);
+    }
+
     return drain(sb, existing as CampaignRow);
   }
 

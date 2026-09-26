@@ -6586,7 +6586,10 @@ interface DeliveryReport {
  * a broken campaign — send it again — double-emails everyone who already got
  * it, which is the failure the recipient table exists to prevent.
  */
-function DeliveryPanel({ report, loading }: { report: DeliveryReport | null; loading: boolean }) {
+function DeliveryPanel({ report, loading, onRetry, sending }: {
+  report: DeliveryReport | null; loading: boolean;
+  onRetry: () => void; sending: boolean;
+}) {
   const [copied, setCopied] = useState('');
   if (loading) return <div style={{ fontSize: 13, color: 'var(--ink-3)', paddingTop: 10 }}>Loading…</div>;
   if (!report) return null;
@@ -6624,11 +6627,23 @@ function DeliveryPanel({ report, loading }: { report: DeliveryReport | null; loa
         <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>of {c.total} on the list</span>
       </div>
 
-      {c.pending > 0 && (
-        // Says what the button does, beside the number it acts on.
-        <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '10px 0 0' }}>
-          <strong>Resume</strong> sends to the {c.pending} never attempted and nobody else — no one is emailed twice.
-        </p>
+      {/* 🔴 The one control that acts on everyone who missed it — the failed,
+          the never attempted AND the never queued. Resume covers only the
+          middle one, so without this the panel named two groups it gave no way
+          to reach. The server recomputes the list; nothing is sent from here.
+          Says "nobody is emailed twice" because that is the fear that stops
+          somebody pressing it, and it is true by construction: a delivered
+          address is never re-queued. */}
+      {(missed > 0 || neverSent.length > 0) && (
+        <div style={{ marginTop: 12 }}>
+          <button className="btn btn-primary btn-sm" onClick={onRetry} disabled={sending}>
+            {sending ? 'Sending…' : `Send to the ${missed + neverSent.length} who didn’t get it`}
+          </button>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '6px 0 0' }}>
+            Sends the same email to everyone above and nobody else. Anyone who already
+            received it is skipped, so this is safe to press more than once.
+          </p>
+        </div>
       )}
 
       {(report.reasons || []).length > 0 && (
@@ -6830,6 +6845,31 @@ function CampaignsSection() {
     await runSlices(() => aFetch('/api/admin/campaigns', { method: 'POST', body: JSON.stringify({ campaignId: id }) }));
   };
 
+  // Send the same campaign to everyone who did not receive it — the failed,
+  // the never attempted and the never queued.
+  //
+  // ⚠️ The server recomputes who that is; this sends only the campaign id.
+  // ⚠️ The report is RELOADED afterwards, not left on screen: it was fetched
+  // before the send and every count in it is now stale, so leaving it would
+  // show the same "N didn't get it" the owner has just acted on.
+  const retryMissed = async (id: string) => {
+    const n = (report?.counts ? notDelivered(report.counts) : 0) + (report?.missed?.length || 0);
+    if (!confirm(
+      `Send this email to the ${n} who didn't receive it?\n\n`
+      + `This takes ${describeSendTime(n)}. Keep this tab open until it finishes.\n`
+      + 'Anyone who already received it is skipped.',
+    )) return;
+    await runSlices(() => aFetch('/api/admin/campaigns', {
+      method: 'POST',
+      body: JSON.stringify({ campaignId: id, retryMissed: true }),
+    }));
+    setReportLoading(true);
+    const res = await aFetch(`/api/admin/campaigns?recipients=${encodeURIComponent(id)}`);
+    const d = await res.json().catch(() => ({}));
+    setReportLoading(false);
+    setReport(res.ok && !d.error ? d : { error: d.error || `Couldn't reload that (HTTP ${res.status}).` });
+  };
+
   // 🔴 Fetched on open, never with the campaign list. A 10,000-recipient
   // campaign is 10,000 rows, and loading them for every row of the history —
   // on a tab the owner opens to write an email — would make the screen the
@@ -6979,7 +7019,14 @@ function CampaignsSection() {
                   {openId === c.id ? 'Hide' : 'Who got it?'}
                 </button>
               </div>
-              {openId === c.id && <DeliveryPanel report={report} loading={reportLoading} />}
+              {openId === c.id && (
+                <DeliveryPanel
+                  report={report}
+                  loading={reportLoading}
+                  sending={sending}
+                  onRetry={() => retryMissed(c.id)}
+                />
+              )}
             </div>
           ))}
         </div>
