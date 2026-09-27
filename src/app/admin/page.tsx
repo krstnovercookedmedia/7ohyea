@@ -72,6 +72,7 @@ interface Order {
   /** The customer's own note from checkout. Absent on orders placed before
    *  2026_09_order_notes.sql, and on any database where it is unapplied. */
   notes?: string | null;
+  /** ⚠️ The CUSTOMER's note, above, is not the staff note — see `StaffNote`. */
   source?: string; medium?: string; campaign?: string; referrer?: string; landing?: string;
   items: Array<{ id: string; qty: number; pack?: number }>;
   // /api/orders selects '*', so these arrive too — they were simply undeclared
@@ -80,6 +81,24 @@ interface Order {
   subtotal?: number; shipping?: number; tax?: number;
   discount_code?: string | null; discount_amount?: number;
   points_redeemed?: number | null; points_discount?: number | null;
+}
+
+/**
+ * A private staff note on an order — the `order_notes` table, never a column on
+ * `orders`.
+ *
+ * 🔴 The distinction from `Order.notes` is the whole point and they must never
+ * be rendered in the same block. `Order.notes` is what the CUSTOMER typed at
+ * checkout; it is shown back to them and printed in their confirmation email.
+ * This is what staff wrote about the order, and `orders_select_own` is why it
+ * cannot live beside it: RLS is row-level, so a column on `orders` is readable
+ * by the customer the note is about.
+ */
+interface StaffNote {
+  order_id: string;
+  note: string;
+  updated_by: string | null;
+  updated_at: string;
 }
 
 interface DbProduct {
@@ -1996,10 +2015,125 @@ function TrackingEditor({ o, onSave }: {
   );
 }
 
-function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice, onSaveTracking }: {
+/** How long a staff note may be. Mirrors MAX_NOTE in /api/admin/order-notes. */
+const MAX_STAFF_NOTE = 2000;
+
+/**
+ * The private note on an order — "a place for me to add notes to orders that
+ * only I can see" (owner via the client, 2026-09-27).
+ *
+ * 🔴 **It says on screen that the customer cannot see it**, and that line is
+ * the feature rather than decoration. The box sits inches below the CUSTOMER's
+ * own checkout note, in the same panel, and the whole value of a private note
+ * is being sure of it before you write "refund chaser — do not ship again".
+ * Somebody who is not sure writes nothing, or writes it somewhere worse.
+ *
+ * ⚠️ Read-only until Edit, like the account details form. A textarea sitting
+ * open on every expanded row reads as work waiting to be done, and this panel
+ * is opened to pack parcels far more often than to write.
+ */
+function StaffNoteEditor({ note, migrationPending, onSave }: {
+  note: StaffNote | undefined;
+  migrationPending: boolean;
+  onSave: (note: string) => Promise<string>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(note?.note || '');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  const start = () => { setDraft(note?.note || ''); setErr(''); setOpen(true); };
+
+  const save = async () => {
+    setSaving(true);
+    const problem = await onSave(draft.trim().slice(0, MAX_STAFF_NOTE));
+    setSaving(false);
+    setErr(problem);
+    // Stays open on a failure, with the typed text intact. Closing would
+    // discard the note AND look like it saved.
+    if (!problem) setOpen(false);
+  };
+
+  const label = (
+    <div className="mono" style={{ fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-3)', fontWeight: 700, marginBottom: 4 }}>
+      Staff note · not shown to the customer
+    </div>
+  );
+
+  if (!open) {
+    return (
+      <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--sage-tint)', border: '1px dashed var(--line)', borderRadius: 'var(--r-sm)' }}>
+        {label}
+        {note?.note
+          ? <div style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{note.note}</div>
+          : <div style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>No note on this order.</div>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+          <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '4px 10px' }} onClick={start}>
+            {note?.note ? 'Edit note' : '+ Add a note'}
+          </button>
+          {note?.updated_at && (
+            <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>
+              {note.updated_by ? `${note.updated_by} · ` : ''}{new Date(note.updated_at).toLocaleString('en-CA')}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--sage-tint)', border: '1px dashed var(--line)', borderRadius: 'var(--r-sm)' }}>
+      {label}
+      <textarea
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        maxLength={MAX_STAFF_NOTE}
+        rows={3}
+        placeholder="Anything you want to remember about this order…"
+        style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontFamily: 'var(--sans)', fontSize: 13, lineHeight: 1.5, border: '1px solid var(--line)', borderRadius: 6, background: 'var(--paper)', color: 'var(--ink)', outline: 'none', resize: 'vertical' }}
+      />
+      {migrationPending && (
+        <p style={{ fontSize: 11.5, color: 'var(--warn)', margin: '6px 0 0' }}>
+          Notes are not stored yet — run <span className="mono">2026_09_order_staff_notes.sql</span> in Supabase.
+        </p>
+      )}
+      {err && <p style={{ fontSize: 11.5, color: 'var(--warn)', margin: '6px 0 0' }}>{err}</p>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button className="btn btn-primary btn-sm" style={{ fontSize: 11.5 }} disabled={saving} onClick={save}>
+          {saving ? 'Saving…' : 'Save note'}
+        </button>
+        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5 }} disabled={saving} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+        {/* Clearing is the same PUT with an empty body, so it can never leave a
+            row holding '' that the table would then mark as an order with a
+            note on it. The red is the allow-listed destructive one (see
+            brand.test.ts), deliberately NOT the brand red — deleting must not
+            look like a brand button. */}
+        {note?.note && (
+          <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5, color: '#c0392b' }} disabled={saving}
+            onClick={async () => {
+              if (!confirm('Delete this note? It is not kept anywhere else.')) return;
+              setSaving(true);
+              const problem = await onSave('');
+              setSaving(false);
+              setErr(problem);
+              if (!problem) setOpen(false);
+            }}>
+            Delete
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice, onSaveTracking, staffNote, notesMigration, onSaveNote }: {
   o: Order; names: Record<string, string>; catalogUnits: Record<string, Product['unit']>;
   onPrint: (orderId: string) => void; printing: string; notice: string;
   onSaveTracking: (orderId: string, tn: string, carrier: string) => Promise<void>;
+  staffNote: StaffNote | undefined; notesMigration: boolean;
+  onSaveNote: (note: string) => Promise<string>;
 }) {
   const [copied, setCopied] = useState(false);
   /**
@@ -2319,6 +2453,15 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice, onSave
             <div style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{o.notes}</div>
           </div>
         )}
+        {/* 🔴 The STAFF note, directly below the customer's own and styled to be
+            unmistakably a different thing: dashed border, sage rather than the
+            customer note's amber, and a label that says who cannot see it. The
+            two sitting inches apart is exactly why the distinction has to be
+            visible rather than remembered — one of them is printed in the
+            customer's confirmation email and one of them must never be.
+            Always rendered, unlike `o.notes`: an empty box is the affordance,
+            and there is nowhere else in the panel to discover this exists. */}
+        <StaffNoteEditor note={staffNote} migrationPending={notesMigration} onSave={onSaveNote} />
       </div>
     </div>
   );
@@ -2727,6 +2870,23 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const [catalogUnits, setCatalogUnits] = useState<Record<string, Product['unit']>>({});
   const [filter, setFilter] = useState<'all' | 'pending' | 'paid' | 'unfulfilled' | 'fulfilled' | 'delivered' | 'problem'>('all');
   const [osort, setOsort] = useState<'new' | 'old' | 'high' | 'low'>('new');
+  /**
+   * Private staff notes, keyed by order id (`order_notes`, see
+   * `2026_09_order_staff_notes.sql`).
+   *
+   * 🔴 A SEPARATE table and a separate request, not a column on the order.
+   * `orders_select_own` gives a signed-in customer their whole row, and
+   * `/account` reads it with `select('*')` from the browser — so a note stored
+   * there would reach the person it is about.
+   *
+   * Loaded for every order rather than per expanded row, because the point of
+   * writing a note is finding it again: the table marks WHICH orders carry one.
+   */
+  const [staffNotes, setStaffNotes] = useState<Record<string, StaffNote>>({});
+  // True when `order_notes` does not exist yet. Every migration here is applied
+  // by hand, and a note box that silently refuses to save is reported as the
+  // admin being broken — so the editor says which SQL to run instead.
+  const [notesMigration, setNotesMigration] = useState(false);
 
   // Names are cosmetic, so this never blocks or fails the orders list — an
   // unresolved id still renders, just as the id.
@@ -2759,6 +2919,16 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
         onPendingCount?.(d.orders.filter((o: Order) => o.payment_status === 'pending').length);
       } else setError('Could not load orders.');
     } catch { setError('Network error.'); }
+    // Its own request, and deliberately NOT allowed to fail the orders list: a
+    // note is an aid, and losing the whole Orders tab because a private memo
+    // could not be read is the wrong trade. A failed read leaves the notes
+    // empty, which the route makes safe by answering 500 rather than {} — so
+    // "no note here" can only come from there genuinely being none.
+    try {
+      const nres = await aFetch('/api/admin/order-notes');
+      const nd = await nres.json().catch(() => ({}));
+      if (nres.ok) { setStaffNotes(nd.notes || {}); setNotesMigration(!!nd.needsMigration); }
+    } catch { /* leave whatever was already on screen */ }
     setLoading(false);
   }, [onPendingCount]);
 
@@ -2771,6 +2941,38 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     await load();
     setUpdating(null);
     return out as { labelRefund?: { state: string; message?: string } | null };
+  };
+
+  /**
+   * Save (or clear) one order's private note.
+   *
+   * ⚠️ **`res.ok` is checked.** `aFetch` does not throw on a 4xx — the rule this
+   * panel keeps relearning — so an expired session would otherwise leave the
+   * typed note sitting on screen looking saved, and the owner would close the
+   * row believing it was written down.
+   *
+   * ⚠️ It updates state from the SAVED ROW rather than from what was typed, so
+   * "edited by · just now" can only describe something the database actually
+   * holds. On a clear it deletes the key, because two spellings of "no note" is
+   * how the marker on the table starts pointing at empty ones.
+   */
+  const saveNote = async (orderId: string, note: string): Promise<string> => {
+    const res = await aFetch('/api/admin/order-notes', {
+      method: 'PUT', body: JSON.stringify({ orderId, note }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return d.error || 'Could not save that note.';
+    if (d.needsMigration) {
+      setNotesMigration(true);
+      return 'Not saved — run supabase/migrations/2026_09_order_staff_notes.sql first.';
+    }
+    setNotesMigration(false);
+    setStaffNotes(prev => {
+      const next = { ...prev };
+      if (d.note) next[orderId] = d.note as StaffNote; else delete next[orderId];
+      return next;
+    });
+    return '';
   };
 
   // Cancelling is irreversible in the ways that matter — points are clawed back
@@ -3416,6 +3618,18 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                   >
                     <span aria-hidden="true" style={{ color: 'var(--ink-4)', fontSize: 9 }}>{open ? '▼' : '▶'}</span>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.order_number}</span>
+                    {/* 🔴 Inside the existing disclosure, NOT a new column. That
+                        grid is 1314px and already scrolls sideways, so a
+                        thirteenth column pushes Actions further off screen —
+                        the trap `adminTable.test.ts` exists for. A glyph in a
+                        cell that already truncates costs nothing.
+                        `role="img"` with a label rather than `aria-hidden`: it
+                        is the only thing saying this order carries a note, and
+                        a marker a screen reader cannot see is not a marker. */}
+                    {staffNotes[o.id] && (
+                      <span role="img" aria-label="has a staff note" title="Has a private staff note"
+                        style={{ flexShrink: 0, color: 'var(--ink-4)', fontSize: 10 }}>✎</span>
+                    )}
                   </button>
                   {/* 🔴 The time sits UNDER the date, in the column that
                       already answers "when" — not as a thirteenth column. That
@@ -3587,7 +3801,9 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                         // number, and a PATCH carrying only `tracking_number`
                         // would save it and email nobody.
                         await patch(orderId, { fulfillment_status: 'fulfilled', tracking_number: tn, carrier: c });
-                      }} />
+                      }}
+                      staffNote={staffNotes[o.id]} notesMigration={notesMigration}
+                      onSaveNote={note => saveNote(o.id, note)} />
                   </div>
                 )}
                 </div>
