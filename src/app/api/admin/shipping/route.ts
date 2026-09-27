@@ -4,6 +4,7 @@ import { requirePerm } from '@/lib/admin-auth';
 import { reportError } from '@/lib/report';
 import { sendShippedEmail } from '@/lib/shippedEmail';
 import { getRates, buyLabel, shipFrom, defaultParcel, providersEnabled, diagnoseShipping, clickshipPaymentMethods, diagnoseClickship, trackShipment, type ShipAddress, type Shipment } from '@/lib/shipping';
+import { validateAddressEdit, type EditableAddress, type StoredAddress } from '@/lib/shipAddressEdit';
 import type { WeighedItem } from '@/lib/parcelWeight';
 import { getProducts } from '@/lib/productsServer';
 import type { Product } from '@/lib/products';
@@ -143,6 +144,51 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ...r, saved: false, error: `Read the status (${r.status}) but could not save it: ${upErr.message}` });
     }
     return NextResponse.json({ ...r, saved: true });
+  }
+
+  // 🔴 Correcting the delivery address, and it sits ABOVE the provider check on
+  // purpose. An order shipped by hand — a local drop-off, a label bought in the
+  // carrier's own portal — still needs its address right on the packing screen,
+  // and a store with no carrier keys would otherwise be told to "add a
+  // SHIPPO_API_KEY" when all it wanted was to add a unit number.
+  //
+  // 🔴 **Whatever this writes, the rate list the admin is looking at is now
+  // stale — and for Shippo that is not cosmetic.** A Shippo rate id is a token
+  // bound to the shipment Shippo already rated, so buying it after an address
+  // change produces a label for the OLD address. The response says
+  // `requote: true` and the modal clears its rates on it; the panel must not
+  // treat this as advisory.
+  if (action === 'address') {
+    if (!orderId) return NextResponse.json({ error: 'Missing order' }, { status: 400 });
+    const sbA = createServiceClient();
+    const { data: row, error: readErr } = await sbA
+      .from('orders').select('id,address').eq('id', orderId).maybeSingle();
+    // `.maybeSingle()`, so "no such order" and "the database is unreachable"
+    // are different answers — the rule /api/blog/[slug] and the chat lookup
+    // both had to learn.
+    if (readErr) {
+      void reportError('shipping.address.read', readErr.message, { detail: { orderId } });
+      return NextResponse.json({ error: 'Could not read that order.' }, { status: 500 });
+    }
+    if (!row) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+
+    const stored = (row.address || {}) as StoredAddress;
+    const checked = validateAddressEdit((body.address || {}) as EditableAddress, stored);
+    if (!checked.ok) {
+      return NextResponse.json({ error: checked.error, field: checked.field }, { status: 400 });
+    }
+
+    const { error: upErr } = await sbA.from('orders')
+      .update({ address: checked.address }).eq('id', orderId);
+    if (upErr) {
+      // Checked, because supabase-js RETURNS `{ error }` rather than throwing —
+      // the shape this codebase keeps paying for. Unchecked, the admin is told
+      // the address was corrected, buys a label against the old one, and the
+      // parcel goes where it was always going.
+      void reportError('shipping.address.unsaved', upErr.message, { detail: { orderId } });
+      return NextResponse.json({ error: `Could not save that address: ${upErr.message}` }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, address: checked.address, requote: true });
   }
 
   const on = providersEnabled();

@@ -2015,6 +2015,129 @@ function TrackingEditor({ o, onSave }: {
   );
 }
 
+/**
+ * Correct the delivery address before the label is bought.
+ *
+ * Client, 2026-09-27: *"is there a way you can allow me to edit the address to
+ * add a note on the shipping label in the backend before it gets printed? In
+ * case someone forgets the unit number etc."*
+ *
+ * 🔴 **The PROVINCE is shown and cannot be changed**, and the panel says why
+ * rather than just greying it out. It is the tax basis — `calcTax` charged from
+ * it and that money is already taken — so a silent read-only field reads as a
+ * bug, and somebody works around it by editing the postal code instead. That is
+ * refused too, by the same rule, and this line is what stops the attempt.
+ *
+ * ⚠️ The unit carries ClickShip's 30-character cap, the same one the checkout
+ * field does, and says the number. A `maxLength` that stops the typing with
+ * nothing on screen saying why reads as a broken field — and the alternative,
+ * accepting more, is an instruction shown in full everywhere except on the
+ * parcel.
+ */
+function AddressEditor({ address, onSave }: {
+  address: NonNullable<Order['address']>;
+  onSave: (a: { street: string; unit: string; city: string; postal: string; phone: string }) => Promise<string>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({
+    street: address.street || '', unit: address.unit || '',
+    city: address.city || '', postal: address.postal || '', phone: address.phone || '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  const start = () => {
+    setF({
+      street: address.street || '', unit: address.unit || '',
+      city: address.city || '', postal: address.postal || '', phone: address.phone || '',
+    });
+    setErr(''); setOpen(true);
+  };
+
+  const line = [address.street, address.unit, address.city, address.province, address.postal]
+    .filter(Boolean).join(', ');
+
+  if (!open) {
+    return (
+      <div style={{ marginBottom: 18, fontSize: 12.5, color: 'var(--ink-3)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <div style={{ minWidth: 0, flex: '1 1 auto', lineHeight: 1.45 }}>
+          <div style={{ color: 'var(--ink-4)', fontSize: 11.5 }}>Shipping to</div>
+          <div style={{ color: 'var(--ink-2)' }}>{line || 'No address on this order'}</div>
+          {!address.unit && (
+            // The case Kyle described, and the one nothing else would surface:
+            // a missing unit is not an error anywhere — the label prints, the
+            // courier reaches the building, and the parcel stops in the lobby.
+            <div style={{ color: 'var(--ink-4)', fontSize: 11.5, marginTop: 2 }}>No unit or buzzer number.</div>
+          )}
+        </div>
+        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '4px 10px', flexShrink: 0 }} onClick={start}>
+          Edit
+        </button>
+      </div>
+    );
+  }
+
+  const field = (
+    key: 'street' | 'unit' | 'city' | 'postal' | 'phone',
+    label: string, hint?: string, max?: number,
+  ) => (
+    <label style={{ display: 'block', fontSize: 11.5, color: 'var(--ink-3)' }}>
+      {label}
+      <input
+        value={f[key]}
+        maxLength={max}
+        onChange={e => setF(v => ({ ...v, [key]: e.target.value }))}
+        style={{ width: '100%', boxSizing: 'border-box', marginTop: 3, padding: '7px 9px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 6, background: 'var(--paper)', color: 'var(--ink)', outline: 'none' }}
+      />
+      {hint && <span style={{ display: 'block', color: 'var(--ink-4)', fontSize: 11, marginTop: 2 }}>{hint}</span>}
+    </label>
+  );
+
+  return (
+    <div style={{ marginBottom: 18, padding: '12px 14px', background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', display: 'grid', gap: 9 }}>
+      <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-2)' }}>Delivery address</div>
+      {field('street', 'Street')}
+      {field('unit', 'Unit / buzzer — prints on the label', `Up to 30 characters (ClickShip's limit).`, 30)}
+      {field('city', 'City')}
+      <div style={{ display: 'flex', gap: 9 }}>
+        <div style={{ flex: '1 1 0', minWidth: 0 }}>{field('postal', 'Postal code')}</div>
+        <div style={{ flex: '1 1 0', minWidth: 0 }}>
+          <label style={{ display: 'block', fontSize: 11.5, color: 'var(--ink-3)' }}>
+            Province
+            <input value={address.province || ''} readOnly disabled
+              style={{ width: '100%', boxSizing: 'border-box', marginTop: 3, padding: '7px 9px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 6, background: 'var(--line)', color: 'var(--ink-3)' }} />
+            <span style={{ display: 'block', color: 'var(--ink-4)', fontSize: 11, marginTop: 2 }}>
+              Fixed — it set the tax already charged.
+            </span>
+          </label>
+        </div>
+      </div>
+      {field('phone', 'Phone', 'Carriers refuse to book a shipment without one.')}
+      {err && <p style={{ fontSize: 11.5, color: 'var(--warn)', margin: 0 }}>{err}</p>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn btn-primary btn-sm" style={{ fontSize: 11.5 }} disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            const problem = await onSave({
+              street: f.street.trim(), unit: f.unit.trim(), city: f.city.trim(),
+              postal: f.postal.trim(), phone: f.phone.trim(),
+            });
+            setSaving(false);
+            setErr(problem);
+            // Stays open on a refusal, with the typing intact — closing would
+            // discard the correction AND look like it saved.
+            if (!problem) setOpen(false);
+          }}>
+          {saving ? 'Saving…' : 'Save address'}
+        </button>
+        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5 }} disabled={saving} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** How long a staff note may be. Mirrors MAX_NOTE in /api/admin/order-notes. */
 const MAX_STAFF_NOTE = 2000;
 
@@ -3077,6 +3200,34 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null); setBuyingChosen(false); setShowAllRates(false); setManualOpen(false);
   };
 
+  /**
+   * Save a corrected delivery address, then THROW THE QUOTE AWAY.
+   *
+   * 🔴 Clearing the rates is not tidiness. A Shippo rate id is a token bound to
+   * the shipment Shippo already rated, so buying one quoted before the edit
+   * produces a label for the OLD address — postage paid, parcel routed exactly
+   * where the correction was meant to stop it going, and nothing failing
+   * anywhere. The price on screen would be stale for ClickShip too, which
+   * re-sends the whole shipment at booking.
+   *
+   * ⚠️ `res.ok` is checked: `aFetch` does not throw on a 4xx, so the refusals
+   * the route exists for (an incomplete postal code, a province that
+   * contradicts it) would otherwise close the form looking saved.
+   */
+  const saveAddress = async (
+    orderId: string,
+    address: { street: string; unit: string; city: string; postal: string; phone: string },
+  ): Promise<string> => {
+    const res = await aFetch('/api/admin/shipping', {
+      method: 'POST', body: JSON.stringify({ action: 'address', orderId, address }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return d.error || 'Could not save that address.';
+    setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError('');
+    await load();
+    return '';
+  };
+
   const fetchRates = async () => {
     if (!fulfillModal) return;
     setRatesLoading(true); setRatesError(''); setBuyError('');
@@ -3883,13 +4034,47 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       )}
 
       {/* Fulfill / Ship modal */}
+      {/* 🔴 The overlay SCROLLS, and the card centres itself with `margin:
+          auto` rather than `align-items: center`.
+          With the address editor open this card is 1042px tall — measured —
+          so on a 800px laptop a centred, non-scrolling overlay puts the
+          header ~120px above the top of the screen and "Mark as shipped"
+          ~90px below the bottom, with nothing anywhere able to reach either.
+          ⚠️ `align-items: center` plus `overflow: auto` does NOT fix it: a
+          centred flex item that overflows has its START clipped and cannot be
+          scrolled back to. Auto margins take precedence over `align-items`
+          and centre a short card without ever clipping a tall one. */}
       {fulfillModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 500, padding: 24 }}>
-          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 32, maxWidth: 420, width: '100%', boxShadow: 'var(--sh-3)' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', zIndex: 500, padding: 24 }}>
+          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 32, maxWidth: 420, width: '100%', margin: 'auto', boxShadow: 'var(--sh-3)' }}>
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>Ship order</h3>
             <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 18 }}>
               Buy a shipping label, or enter tracking info by hand.
             </p>
+
+            {/* 🔴 The address, FIRST — above the rates, because it is what they
+                are quoted against and this is the last moment it can be fixed
+                for free. Once the label is bought the parcel is routed and a
+                correction costs a refund and a re-purchase.
+                Saving clears the rate list (see `saveAddress`): a Shippo rate
+                id is bound to the shipment Shippo already rated, so buying one
+                quoted before the edit would print the OLD address. */}
+            {(() => {
+              const o = orders.find(x => x.id === fulfillModal);
+              if (!o) return null;
+              return (
+                <AddressEditor
+                  // ⚠️ Keyed, so it REMOUNTS per order. The editor seeds its
+                  // draft from the address once; without a key React reuses the
+                  // instance when the modal is opened on a different order and
+                  // an open form would still hold the previous customer's
+                  // address — ready to be saved onto this one.
+                  key={o.id}
+                  address={o.address || {}}
+                  onSave={a => saveAddress(o.id, a)}
+                />
+              );
+            })()}
 
             {/* What the customer actually chose and paid for. Without this the
                 modal asked from scratch and nothing stopped a cheaper carrier
