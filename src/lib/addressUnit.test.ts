@@ -152,8 +152,14 @@ describe('it is carried at every hop', () => {
     // ceiling, not a layout preference, so the test names the number rather
     // than only tying the two call sites together — they agreed at 80 too, and
     // agreeing is not the same as being right. The failure it prevents lands
-    // after the money is taken, at the point the address can no longer be
-    // edited: a bought label that will not print.
+    // after the money is taken: a bought label that will not print.
+    //
+    // ⚠️ This used to end "at the point the address can no longer be edited".
+    // Since 2026-09-27 it CAN be — `shipAddressEdit.ts` corrects it in the Ship
+    // modal before the label is bought, and carries this same cap, tied to the
+    // same slice. That is a recovery, not a reason to relax this: the admin
+    // only fixes what somebody noticed, and a silently truncated instruction is
+    // exactly what nobody notices.
     const cap = Number(/maxLength=\{(\d+)\}/.exec(unitField())?.[1]);
     expect(cap).toBeLessThanOrEqual(30);
   });

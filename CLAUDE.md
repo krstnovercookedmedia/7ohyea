@@ -4590,6 +4590,35 @@ Postgres (`initdb` in /var/tmp as a non-root user — `initdb` refuses to run as
 root) and check row counts, averages, idempotency on a second run, and that the
 stored text compares byte-identical to the source.
 
+## A submitted review is HELD, and the customer is told so (2026-09-27)
+Client: *"make sure when customers submit a review they know that it's pending
+approval and won't get posted right away"*.
+🔑 **The mechanism was never in doubt** — `/api/reviews` has always inserted
+`approved: false`. What was missing is that the page did not say so where it
+counts.
+- 🔴 **The SUCCESS PANEL is the half that mattered and it had nothing.** It read
+  *"Thanks for your feedback!"* and stopped. A customer who is only thanked goes
+  back to the product page looking for their words, does not find them, and
+  reads that as the submission having been lost — or as the shop quietly binning
+  a review it did not like. Both are worse than the wait they were never told
+  about. It now confirms receipt and says the review is waiting to be approved,
+  naming the photos too when there were any.
+- 🔴 **The form's line already existed and was in the wrong place, in the wrong
+  voice.** *"Reviews are moderated before appearing publicly"*, 12px `--ink-4`
+  (the faintest type on the page), **below** the Submit button — so it was read
+  after the decision or not at all, and it described what the shop does rather
+  than what the customer is about to experience. Above the button now, at
+  `--ink-3`, stating the consequence.
+- ⚠️ **No date, no turnaround, no promise of publication.** Nothing decides when
+  the owner opens `/admin`, and a review can be rejected. Both are promises the
+  shop cannot keep, in the one message a reviewer is guaranteed to read.
+- Pinned by **`reviewPending.test.ts`** (7 tests, **six mutations verified**),
+  asserting the *promise* rather than the wording so a reword is free — plus
+  that the public route still inserts `approved: false`, because if that ever
+  flipped every sentence above would become a lie while the copy tests went on
+  passing.
+- ⚠️ `/reviews` has no submit form; the product page is the only surface.
+
 ## Reviews on the site
 - Both views page **five at a time** with `‹ Previous / Next ›` (`ReviewPager`,
   `src/lib/reviewPaging.ts`). Two traps, both handled: the list scrolls back to
@@ -5993,6 +6022,62 @@ was lost. There IS a real delivery status (`orders.delivery_status`, filled by
 - ⚠️ **Import-free** — both readers are client components.
 - Pinned by `fulfilmentCopy.test.ts` (9 tests, **eight mutations verified**).
 
+## 🔴 Private staff notes: `order_notes`, NEVER a column on `orders` (2026-09-27)
+Owner via the client: *"a place for me to add notes to orders that only I can
+see"*. `/admin` → Orders → expand, below the customer's own checkout note, with
+a `✎` marker on the row so a note can be found again.
+🔴 **A COLUMN ON `orders` COULD NOT HAVE BEEN PRIVATE, and that decided the
+whole design.** `orders_select_own` grants a signed-in customer SELECT on their
+own order rows, and **RLS is ROW-level, not column-level** — it hands over the
+whole row. `src/app/account/page.tsx` does a plain `.from('orders').select('*')`
+through the browser's own client, so `orders.staff_notes` would arrive in the
+customer's network tab whether or not anything rendered it.
+⚠️ **Narrowing that select fixes nothing**: the customer holds a real token and
+can ask PostgREST for `?select=staff_notes` directly. A column-level
+`revoke select (staff_notes) … from authenticated` is *worse* than useless —
+Postgres then errors their `select('*')` outright, so the account page breaks
+for everyone rather than leaking for one. **Check this before adding any
+"internal" field to `orders`.**
+- **`2026_09_order_staff_notes.sql`** — its own table, RLS on and no policy, the
+  standing pattern for the thirteen server-only tables here. anon and
+  authenticated read nothing at all; `service_role` bypasses RLS, and
+  `/api/admin/order-notes` behind the `orders` permission is the only way in or
+  out. `on delete cascade`, because orders have been emptied twice here.
+  🔴 **The migration REFUSES TO COMMIT if a policy exists on the table.** The one
+  edit that would undo all of this is a well-meaning "the customer should see
+  their own row" pass, and it would be silent. Verified by adding one.
+- ⚠️ **`orders.notes` is a DIFFERENT and older field** (`2026_09_order_notes.sql`):
+  the CUSTOMER's checkout note, shown back to them and printed in their
+  confirmation email. Opposite audience. The two are rendered in visibly
+  different blocks — amber vs dashed sage — and the staff one is labelled
+  **"not shown to the customer"**. That sentence is the feature, not decoration:
+  somebody who is not certain which box is which writes nothing, or writes it
+  somewhere worse.
+- 🔴 **The read is PAGED.** A plain select is silently capped at 1000 rows and
+  the notes that vanish would be the ones on the OLDEST orders — where an empty
+  box reads as "I never wrote one here" rather than "this did not load".
+  A failed read answers **500, never `{}`**: "you have written no notes" is the
+  wrong answer to "I could not read your notes", and it is the one that gets
+  acted on. Same empty-vs-broken rule as `dbFallback.ts`.
+- ⚠️ **A blank note DELETES the row rather than storing `''`.** Two spellings of
+  "no note" is how the row marker starts pointing at orders with nothing in them.
+- ⚠️ The unapplied migration is reported on screen with the filename, not
+  thrown — every migration here is applied by hand, and a note box that silently
+  refuses to save is reported as the admin being broken.
+- ⚠️ **The marker adds no COLUMN** — it sits inside the existing order-number
+  disclosure, which already truncates. That grid is 1314px and already scrolls
+  sideways; a thirteenth column pushes Actions further off screen
+  (`adminTable.test.ts`). It carries `role="img"` + a label rather than
+  `aria-hidden`: it is the only thing saying the order has a note.
+- Pinned by **`orderStaffNotes.test.ts`** (22 tests, **ten mutations verified**),
+  including a second reader added to the customer's order GET and a policy added
+  to the migration. Replayed twice against a scratch Postgres.
+  ⚠️ **One assertion failed against correct code on its first run**: a bare
+  `/order_notes/` also matches the older `2026_09_order_notes.sql`, and that
+  filename appears as a real string in `/api/orders`' error hint. `\border_notes\b`
+  separates them — there is no word boundary inside `2026_09_order_notes`,
+  because `_` is a word character.
+
 ## Orders table + shipment details
 - **Tracking lives in the FULFILMENT column, not Actions.** It was a fourth item
   in a fixed 168px actions cell beside two or three buttons, so a shipped order's
@@ -7278,6 +7363,77 @@ Same scoping rule as Subscribers and Customers, and for the same reason:
   rest* (`.cart-safe-bottom` pads for this) and that any field it crosses keeps
   most of its tap target (worst case measured: 11%).
 
+## 🔴 Fixing the delivery address BEFORE the label prints (2026-09-27)
+Client: *"is there a way you can allow me to edit the address to add a note on
+the shipping label in the backend before it gets printed? In case someone
+forgets the unit number etc."* `src/lib/shipAddressEdit.ts` +
+`action: 'address'` on `/api/admin/shipping`, rendered at the TOP of the Ship
+modal, above the rates.
+🔑 **The unit line is the case he described and the one that fails most
+quietly.** `address.unit` reaches both carriers as address line 2 — Shippo's
+`street2`, ClickShip's `address_line_2` — so without it the label prints, the
+courier reaches the building, and the parcel stops in the lobby. Nothing errors
+and nothing logs. `addressUnit.test.ts` already said as much and ended on *"the
+point the address can no longer be edited"*; this is that point becoming
+editable. The panel says **"No unit or buzzer number"** when there is none,
+which is the only place that absence is visible.
+- 🔴 **THE PROVINCE CANNOT MOVE, and that is TWO rules, not one.** It is the tax
+  basis — `calcTax` charged from it and the money is already taken — so an edit
+  that changed it would leave the order's own arithmetic wrong with nothing
+  reconciling the two. **Fixing the field alone is not enough**: correcting
+  `V9T 5V3` to `T5G 2L7` does the same thing by the back door. A postal code
+  from another province is refused through the same `provinceMismatch()` the
+  checkout route uses, and **the screen says why** — a silent read-only field
+  reads as a bug and gets worked around, by editing the postal code.
+- 🔴 **SAVING THROWS THE RATE LIST AWAY, and that is not tidiness.** A Shippo
+  rate id is a token bound to the shipment Shippo **already rated**, so buying
+  one quoted before the edit prints a label for the **OLD address** — postage
+  paid, parcel routed exactly where the correction was meant to stop it going,
+  and nothing failing anywhere. The route answers `requote: true`; the panel
+  clears `shipRates` / `ratesLoaded`.
+- ⚠️ **The unit carries ClickShip's 30-character cap**, tied to `shipping.ts`'s
+  `slice(0, 30)` by a test rather than agreeing with it by coincidence — the
+  checkout cap and that slice agreed at **80**, and 80 was wrong. The hint names
+  the number: a `maxLength` that stops the typing silently reads as a broken
+  field.
+- Street, city, a **complete** postal code and a phone are all required, for the
+  reasons checkout requires them rather than for symmetry — the phone in
+  particular, because `toAddress()` once dropped it and every ClickShip booking
+  failed with `bad or missing data` while the quote succeeded.
+- ⚠️ **The validator spreads the STORED address first**, so a field the form
+  does not show survives the edit. A form that rebuilds the object from its own
+  inputs drops whatever it never knew about — which is exactly how `toAddress()`
+  lost the phone.
+- ⚠️ The route validates server-side and writes **`checked.address`, never
+  `body.address`**, and the action sits **above** the provider gate: an order
+  shipped by hand still needs its address right, and a store with no carrier
+  keys would otherwise be told to add a `SHIPPO_API_KEY` when all it wanted was
+  a unit number.
+- ⚠️ `<AddressEditor>` is **keyed on the order id**, so it remounts. It seeds its
+  draft once; without the key React reuses the instance when the modal opens on
+  a different order and an open form still holds the previous customer's
+  address, ready to be saved onto this one.
+- 🔴 **The modal overlay now SCROLLS.** With the editor open the card is
+  **1042px** tall (measured), and the overlay was a centred, non-scrolling flex
+  box — on an 800px laptop that put the header ~120px above the top of the
+  screen and "Mark as shipped" ~90px below the bottom, with nothing able to
+  reach either, Cancel included.
+  ⚠️ **`align-items: center` plus `overflow: auto` is NOT the fix** — a centred
+  flex item that overflows has its **start** clipped and cannot be scrolled back
+  to. `align-items: flex-start` on the overlay plus `margin: auto` on the card:
+  auto margins take precedence over `align-items` and centre a short card
+  without ever clipping a tall one. Measured at 800/900/1050 both ways.
+- Pinned by **`shipAddressEdit.test.ts`** (30 tests, **sixteen mutations
+  verified**). Browser check: **`scratchpad/verify-ship-address.js`** (21
+  assertions), which reads the **request body that actually leaves the browser**
+  — the only thing proving no province is sent — and drives both ends of the
+  modal at 800px.
+  ⚠️ **Its locators are scoped by LABEL, never by index.** The Orders tab behind
+  the modal has its own date inputs, so `page.locator('input').nth(n)` picks
+  those up — which presents as the modal's fields being missing.
+  ⚠️ `text=Buy a shipping label` matches **two** elements (the modal's intro
+  sentence and the section heading); use `getByText(..., { exact: true })`.
+
 ## Ship-order modal (admin → Orders → Ship)
 Reworked 2026-08-15 after the owner reported it read as confusing. Three
 overlapping problems, all of them "two things that look like the same decision":
@@ -7958,6 +8114,12 @@ Supabase project settings, not the owner's.
   entry count and shape are unchanged, and confirm it still parses before
   writing — a malformed value breaks the chat widget rather than just looking
   stale.
+- ⏭️ **NOT YET APPLIED: `2026_09_order_staff_notes.sql`** (private staff notes
+  on an order, 2026-09-27). Until it is run, the note box in `/admin` → Orders
+  says so on screen and names the file — the feature is inert, not broken, and
+  nothing else is affected. Paste it into the Supabase SQL editor. It is safe to
+  re-run, and it **refuses to commit if a policy exists on `order_notes`**,
+  which is the one thing that would make these notes readable by customers.
 - ✅ **Four migrations applied 2026-09-17** (owner ran them; recorded on her
   word — the sandbox cannot read this database):
   `2026_09_discount_product_scope.sql` (`discount_codes.product_ids`),
