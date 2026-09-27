@@ -1041,9 +1041,18 @@ export default function ProductPage() {
                       )}
                     </p>
                   )}
+                  {/* 🔴 The success panel MUST say the review is held, and this is
+                      the half that matters. Reviews insert `approved: false`, so
+                      a customer who is only thanked goes looking for their words
+                      on this page, does not find them, and reads that as the site
+                      having lost the submission — or worse, as the shop hiding a
+                      review it did not like. "Thanks for your feedback!" was the
+                      whole panel. */}
                   {reviewDone ? (
-                    <div style={{ padding: '16px 18px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)', fontSize: 14, color: 'var(--forest-deep)' }}>
-                      Thanks for your feedback!
+                    <div style={{ padding: '16px 18px', background: 'var(--sage-tint)', borderRadius: 'var(--r)', border: '1px solid var(--line)', fontSize: 14, color: 'var(--forest-deep)', lineHeight: 1.6 }}>
+                      <strong>Thanks — we&apos;ve got your review.</strong>
+                      <br />
+                      It&apos;s waiting to be approved{reviewImages.length > 0 ? ', along with your photos,' : ''} so it won&apos;t appear on this page straight away. There&apos;s nothing else you need to do.
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1108,10 +1117,19 @@ export default function ProductPage() {
                         </div>
                       }
                       {reviewError && <p style={{ fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{reviewError}</p>}
+                      {/* 🔴 ABOVE the button, and it names the CONSEQUENCE rather
+                          than the process. This sat below the button at 12px
+                          `--ink-4`, the faintest type on the page — so it was read
+                          after pressing, if at all, and "moderated before appearing
+                          publicly" describes what the shop does, not what the
+                          customer is about to experience. Kept short deliberately:
+                          this is the last thing between them and the button. */}
+                      <p style={{ fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.5, margin: 0 }}>
+                        Reviews are checked before they go up, so yours won&apos;t appear straight away.
+                      </p>
                       <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={submitReview} disabled={reviewSubmitting}>
                         {reviewSubmitting ? 'Submitting…' : 'Submit review'}
                       </button>
-                      <p style={{ fontSize: 12, color: 'var(--ink-4)' }}>Reviews are moderated before appearing publicly.</p>
                     </div>
                   )}
                 </div>
