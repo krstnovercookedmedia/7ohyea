@@ -5606,6 +5606,68 @@ on purpose, so this is reachable by anyone whose cart predates a retirement.
   eight**, so a real retired id is not a reproduction; the stub decides what is
   live.
 
+## 🔴 THE CART HAD TWO CATALOGUES, so the row and the subtotal disagreed (2026-09-28)
+Kyle, with a screenshot: *"totals are wrong in the cart… come up several times
+now"*. A 100-pack line reading **$178.50** above a subtotal of **$300.00**, with
+the tax (**$39.00**) and the total (**$364.00**) both computed off the $300.
+🔑 **Neither figure was a rounding slip — they are the SAME product priced from
+two different lists.** `/cart` kept its own `useState<Product[]>(PRODUCTS)` and
+filled it from `/api/products`; `totalFor()` prices from the **zustand store's**
+catalogue, which `<CatalogSync/>` fills from a **separate** request to the same
+endpoint. Two lists, two fetches, and nothing anywhere compared them.
+🔴 **The bundled fallback is why the gap is $121.50 rather than a cent.**
+Tablets carry no pack ladder in `products.ts` (deliberate — it is an outage
+stand-in), so `packListPrice` falls through to `price × qty`: a 100-pack of a
+$3.00 tablet prices at **exactly $300.00**. That arithmetic is what identifies
+this fault from a screenshot alone.
+- 🔑 **It is not a tight race — it is "nothing ever retries".**
+  `<CatalogSync/>`'s `useEffect` runs **once** for the life of the session, and
+  `fetchWithTimeout` gives up after **4s**. So one slow cold start on whatever
+  page the customer landed on left the store holding the bundled list *for the
+  rest of the visit*, while the cart page's own later fetch succeeded. That is
+  the whole explanation for "several times now": intermittent, invisible, and
+  permanent once it happens.
+- 🔴 **The fix is ONE catalogue, not a comparison.** `/cart` reads
+  `catalog` off `useCart()` and its fetch writes into the **store**. The rows
+  and the subtotal now price from the same object by construction, so they
+  cannot drift — the `trackingUrl()` rule for the fifth time. The page's fetch
+  becomes the **retry** `CatalogSync` never had, on the one page where a stale
+  price costs money.
+  ⚠️ `setCatalog` already refuses an empty list, so a second caller cannot wipe
+  the catalogue or prune a cart during an outage.
+- ⚠️ **`PRODUCTS` is no longer imported by `cart/page.tsx` at all**, and the
+  guard fails if it comes back. The store already starts from it and already
+  falls back to it; an import here is the first step back to a second list.
+- ⚠️ **Which way the money went:** the server re-prices every order from
+  `getProducts()`, so the customer was **charged correctly** — the cart simply
+  **overstated** the total by 68% at the moment of decision. A conversion bug,
+  not an overcharge, but it reads to the customer as the store being broken.
+- Pinned by `cartCatalog.test.ts` (9 tests, **four mutations verified**,
+  including pasting the two-catalogue declaration back and pricing the subtotal
+  off `p.price` instead of the ladder).
+  ⚠️ A fifth is recorded as **equivalent rather than tested around**: changing
+  the effect's deps to `[]` runs it exactly once either way, since `setCatalog`
+  is referentially stable in zustand.
+  ⚠️ One of my own assertions **was vacuous and a mutation survived on it**: it
+  sliced the effect by `indexOf('}, [setCatalog]);')`, which answers **-1** when
+  the deps change, so `slice(idx, -1)` ran to the end of a 2,000-line file and
+  every pattern matched something further down. It slices to the next `}, [`
+  now and asserts the window is under 500 characters. **Slice to the boundary
+  you mean, and check you found it.**
+- 🔴 Browser check: **`scratchpad/verify-cart-catalog.js`**, and it reproduces
+  the screenshot exactly. **The stub REFUSES request #1 and serves request #2** —
+  both hit the same URL, so they cannot be told apart by path, and the failure
+  needs precisely that asymmetry. Run against the previous commit it prints
+  `row 178.5 · subtotal 300`; against the fix, both read 178.50.
+  ⚠️ At the CART step the footer reads **"Total before shipping & tax"**, not
+  "Total" — Kyle's screenshot is the *checkout* step one screen further on. A
+  `/^Total$/` locator finds nothing and reports `null` against correct code.
+- ⏭️ **Six other components still keep their own catalogue** (`BuyItAgain`,
+  `ChatWidget`, `/reviews`, `/account`, the order detail page, the home page).
+  They are **display-only** — none computes a figure that is shown beside one
+  from the store — so they are left alone. **If any of them ever renders a
+  total, move it onto the store's catalogue first.**
+
 ## Review photo uploads (PUBLIC endpoint — read this before changing it)
 - Customers can attach up to **3 photos** to a review. `/api/reviews/upload`,
   bucket `review-images`, added 2026-08-15. Migration

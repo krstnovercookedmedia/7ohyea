@@ -6,7 +6,11 @@ import { useCart } from '@/lib/cart';
 import { removedNotice } from '@/lib/cartPrune';
 import { funnel } from '@/lib/track';
 import { getAttribution } from '@/lib/attribution';
-import { PRODUCTS, packPrice, packTierLabel } from '@/lib/products';
+// ⚠️ No `PRODUCTS` here on purpose. The bundled catalogue is the store's
+// starting value and its outage fallback; a second reference to it on this page
+// is how the cart ended up pricing its rows and its subtotal from two different
+// lists. Read `catalog` off `useCart` instead.
+import { packPrice, packTierLabel } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { calcTax } from '@/lib/tax';
 import { FLAT_RATE_FALLBACK } from '@/lib/shippingRates';
@@ -256,6 +260,13 @@ export default function CartPage() {
   const {
     items: cartItems, buyNow, removeItem, setQty, clearCart, clearBuyNow, totalFor,
     removedUnavailable,
+    // 🔴 THE CATALOGUE COMES FROM THE STORE, and this page must never keep its
+    // own copy. `totalFor` prices from `useCart`'s catalogue, so a second list
+    // held here means the ROWS and the SUBTOTAL are priced off different data —
+    // which is exactly what a customer photographed on 2026-09-28: one line
+    // reading $178.50 above a subtotal of $300.00, with the tax and the total
+    // both computed from the $300. See the note on `catalog` in cart.ts.
+    catalog, setCatalog,
   } = useCart();
 
   // Everything below prices, quotes, displays and submits `items`. In express
@@ -281,13 +292,24 @@ export default function CartPage() {
   // which looks exactly like the cart having been emptied. A refresh does not
   // run this, and should not: the mode is meant to survive one.
   useEffect(() => () => { useCart.getState().clearBuyNow(); }, []);
-  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  // Re-fetch into the STORE, never into local state.
+  //
+  // 🔑 This is a RETRY, and that is the second half of the fix. `<CatalogSync/>`
+  // fires once when the app mounts and its `useEffect` never runs again for the
+  // life of the session — so one timed-out request on whatever page the customer
+  // landed on left the store holding the bundled fallback **for ever**, with
+  // nothing retrying and nothing reporting it. `fetchWithTimeout` gives up after
+  // 4s, which on a cold start it really does. The cart is the one page where
+  // that stale list costs money, so it asks again.
+  //
+  // ⚠️ `setCatalog` refuses an empty list (see cart.ts), so a failed read here
+  // cannot empty the catalogue or prune the cart — it just leaves what is there.
   useEffect(() => {
     fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { if (d.products?.length) setCatalog(d.products); })
       .catch(() => {});
-  }, []);
+  }, [setCatalog]);
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
   const [submitting, setSubmitting] = useState(false);
   // Separate from `errors`, which is per-field. Server and network failures used
