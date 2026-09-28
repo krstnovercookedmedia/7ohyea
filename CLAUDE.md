@@ -5204,6 +5204,58 @@ inferred.
   changed what is *drawn*. So an ingested article's real cover is recoverable by
   opening it in /admin → Blog → Edit and pressing the button; uploading a file
   wins over both, as it always did.
+
+### The backlog in one press — /admin → Blog → "Copy cover photos onto our storage"
+Kristine, asked whether the pictures could show without being copied: **"B"**,
+i.e. keep the copy and make the backlog automatic. `src/lib/blogCoverFix.ts` +
+`/api/admin/blog/covers`.
+🔴 **Widening `remotePatterns` was the alternative and was DECLINED, with the
+reasoning put to her**: it is four lines and it makes the blog's pictures
+permanently dependent on an account nobody here controls — the bill this
+project already paid once on `static.wixstatic.com`. **Do not re-propose it**;
+the cost is the whole difference between the two options.
+- 🔑 **It is the BACKLOG only, and saying so is half the answer.** The ingest
+  has copied every hero since 2026-09-28, so nothing new ever needs this. What
+  it reaches is the articles stored before that.
+- 🔴 **An EMPTY `img` is not broken and is never touched.** `''` is what the
+  field's own Remove button writes and what the six shipped articles rely on —
+  `blogImage()` answers with the id-keyed map or the default photo. Repairing
+  it would invent a cover for a post meant not to have one. A **local** path is
+  likewise fine (`2026_08_blog_cover_images.sql` gave four imports one).
+- 🔴 **A FAILED copy leaves the row exactly as it found it.** Blanking `img`
+  would destroy the original address — the only thing making the picture
+  recoverable — and turn a fixable article into a permanent brand photo. Each
+  reason already has its own `blog.hero.*` row, and the panel **names the
+  article**: "2 could not be copied" sends the owner through the whole list one
+  at a time.
+- 🔴 **A failed read is a 500, never "every cover is already fine."** That is a
+  clean bill of health nobody earned and it is the one that gets believed —
+  `dbFallback.ts`. The read is also **paged**, or a 1000-row cap would report
+  on articles it never looked at.
+- ⚠️ **Its OWN route, not an action on `/api/admin/blog`** — POST there inserts
+  the request body straight into `blog_posts`, so a flag telling "make a post"
+  from "repair the covers" is one mis-shaped request from being the wrong
+  operation. Same reason `/api/admin/subscribers` imports on PUT.
+- ⚠️ **Budgeted at 45s with `maxDuration = 60`, and the panel LOOPS** until the
+  route says `done`. Each copy is a fetch, a sharp re-encode and an upload.
+  It is re-entrant by construction — a repaired post stops matching
+  `postsNeedingCover`, so there is no cursor to get wrong and the button is
+  safe to press twice.
+- Pinned by `blogCoverFix.test.ts` (25 tests, **eleven mutations verified**,
+  including blanking the row on failure, a healthy zero from a failed read, an
+  unpaged select, the panel stopping after one pass, and a cover action
+  appearing on the blog route). Browser check:
+  **`scratchpad/verify-cover-fix.js`** (14 assertions) — the route is stubbed,
+  because a real run here can only ever report a failed read.
+  ⚠️ **Two of my own assertions failed against correct code**, both the same
+  lesson: a slice from the loop's first line ran to the end of the file and
+  read the route's ordinary final `return NextResponse.json(...)` as an early
+  exit, and `[^)]*` could not span `(post.img || '').trim()`. **Slice to the
+  boundary you mean.**
+  ⚠️ A twelfth mutation **did not land** — it added a dead `load()` beside the
+  real one rather than removing it — and the run's "survivor" meant nothing
+  until a guard asserted the file had actually changed. **Check the mutant
+  landed.**
 - Pinned by `blogHero.test.ts` (19 tests) and `imageImport.test.ts` (15 tests,
   **ten mutations verified**). Browser check:
   **`scratchpad/verify-image-import.js`**, which reads the **request body that
