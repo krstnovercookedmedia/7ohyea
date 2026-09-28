@@ -11,7 +11,7 @@ export default function PrivacyPage() {
       title: '1. Information we collect',
       body: `When you place an order, we collect your name, email address, and shipping address. Payment itself happens outside our site. Card payments are processed by Square, e-Transfers by your bank through Interac, so we never receive or store your card numbers. If you contact us, we retain the contents of that inquiry.
 
-We collect standard web analytics (page views, referrers, browser type) through our hosting provider. We do not use third-party advertising trackers.`,
+We collect standard web analytics (page views, referrers, browser type, approximate location from your IP address) through our hosting provider and through Google Analytics. This tells us which pages are read and where visitors arrive from. We do not use advertising or remarketing trackers, we do not run ads, and we do not sell this information.`,
     },
     {
       title: '2. How we use it',
@@ -25,7 +25,7 @@ If you subscribe to our newsletter, your email is used only to send research-rel
     },
     {
       title: '4. Cookies',
-      body: `We use session cookies to maintain your cart and authentication state. We do not use persistent tracking cookies for advertising. You can disable cookies in your browser, but this may affect cart functionality.`,
+      body: `We use session cookies to maintain your cart and authentication state. Google Analytics sets its own cookies so a returning visit is not counted as a new one; these measure how the site is used and are not used for advertising, remarketing or profiling. You can disable cookies in your browser, or install Google's own opt-out add-on, but disabling them may affect cart functionality.`,
     },
     {
       title: '5. Data storage and security',
@@ -33,7 +33,7 @@ If you subscribe to our newsletter, your email is used only to send research-rel
     },
     {
       title: '6. Third-party services',
-      body: `We use Square for card payment processing (their privacy policy governs your card data), Interac e-Transfer via your own bank, Supabase for database storage, Resend for transactional email, and Vercel for hosting. Each operates under their own privacy policies.`,
+      body: `We use Square for card payment processing (their privacy policy governs your card data), Interac e-Transfer via your own bank, Supabase for database storage, Resend for transactional email, Vercel for hosting, and Google Analytics and Google Search Console for website measurement. Each operates under their own privacy policies.`,
     },
     {
       title: '7. Your rights',
@@ -57,7 +57,11 @@ If you subscribe to our newsletter, your email is used only to send research-rel
           <h1 className="display" style={{ fontSize: 'clamp(30px,4vw,46px)', lineHeight: 1.08, maxWidth: 640 }}>
             Privacy Policy
           </h1>
-          <p style={{ fontSize: 15, color: 'var(--ink-3)', marginTop: 14 }}>Last updated: June 2026</p>
+          {/* 🔴 Move this WHENEVER a section's substance changes. Section 8
+              promises "material changes will be noted on this page with a
+              revised date", so a stale date is the one factually false
+              sentence a privacy policy can carry about itself. */}
+          <p style={{ fontSize: 15, color: 'var(--ink-3)', marginTop: 14 }}>Last updated: September 2026</p>
         </div>
       </section>
 

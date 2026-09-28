@@ -5172,6 +5172,15 @@ inferred.
   `ref` is the **storage-key hint the caller builds** (`blog-<slug>`), not an id
   the function reads — one bucket holds covers and product photos, and the
   prefix is what keeps them apart.
+  🔴 **A FAILED copy KEEPS THE ORIGINAL ADDRESS on the row** (fixed 2026-09-28,
+  the same day it shipped). The route wrote `parsed.post.img = await
+  rehostHeroImage(...)`, so a failure stored **null** — destroying the only
+  thing that makes the real picture recoverable, and turning a fixable article
+  into a permanent brand photo with nothing on any screen able to say what it
+  should have been. Kept, the page renders **identically** (`canRenderImage()`
+  still refuses the foreign host, so it shows the brand photo either way) and
+  /admin → Blog → Edit can finish the copy. **That is what made the bulk repair
+  button removable**; pinned in `blogHero.test.ts`, mutation-verified.
 - 🔴 **`canRenderImage()` in `upload.ts` is the ONE predicate**, read by
   `blogImage()` and `ProductCard`. That is what fixed the posts **already in the
   database** on deploy, with no re-ingest: a value that cannot render falls
@@ -5205,58 +5214,35 @@ inferred.
   opening it in /admin → Blog → Edit and pressing the button; uploading a file
   wins over both, as it always did.
 
-### The backlog in one press — /admin → Blog → "Copy cover photos onto our storage"
-Kristine, asked whether the pictures could show without being copied: **"B"**,
-i.e. keep the copy and make the backlog automatic. `src/lib/blogCoverFix.ts` +
-`/api/admin/blog/covers`.
-🔴 **Widening `remotePatterns` was the alternative and was DECLINED, with the
-reasoning put to her**: it is four lines and it makes the blog's pictures
-permanently dependent on an account nobody here controls — the bill this
-project already paid once on `static.wixstatic.com`. **Do not re-propose it**;
-the cost is the whole difference between the two options.
-- 🔑 **It is the BACKLOG only, and saying so is half the answer.** The ingest
-  has copied every hero since 2026-09-28, so nothing new ever needs this. What
-  it reaches is the articles stored before that.
-- 🔴 **An EMPTY `img` is not broken and is never touched.** `''` is what the
-  field's own Remove button writes and what the six shipped articles rely on —
-  `blogImage()` answers with the id-keyed map or the default photo. Repairing
-  it would invent a cover for a post meant not to have one. A **local** path is
-  likewise fine (`2026_08_blog_cover_images.sql` gave four imports one).
-- 🔴 **A FAILED copy leaves the row exactly as it found it.** Blanking `img`
-  would destroy the original address — the only thing making the picture
-  recoverable — and turn a fixable article into a permanent brand photo. Each
-  reason already has its own `blog.hero.*` row, and the panel **names the
-  article**: "2 could not be copied" sends the owner through the whole list one
-  at a time.
-- 🔴 **A failed read is a 500, never "every cover is already fine."** That is a
-  clean bill of health nobody earned and it is the one that gets believed —
-  `dbFallback.ts`. The read is also **paged**, or a 1000-row cap would report
-  on articles it never looked at.
-- ⚠️ **Its OWN route, not an action on `/api/admin/blog`** — POST there inserts
-  the request body straight into `blog_posts`, so a flag telling "make a post"
-  from "repair the covers" is one mis-shaped request from being the wrong
-  operation. Same reason `/api/admin/subscribers` imports on PUT.
-- ⚠️ **Budgeted at 45s with `maxDuration = 60`, and the panel LOOPS** until the
-  route says `done`. Each copy is a fetch, a sharp re-encode and an upload.
-  It is re-entrant by construction — a repaired post stops matching
-  `postsNeedingCover`, so there is no cursor to get wrong and the button is
-  safe to press twice.
-- Pinned by `blogCoverFix.test.ts` (25 tests, **eleven mutations verified**,
-  including blanking the row on failure, a healthy zero from a failed read, an
-  unpaged select, the panel stopping after one pass, and a cover action
-  appearing on the blog route). Browser check:
-  **`scratchpad/verify-cover-fix.js`** (14 assertions) — the route is stubbed,
-  because a real run here can only ever report a failed read.
-  ⚠️ **Two of my own assertions failed against correct code**, both the same
-  lesson: a slice from the loop's first line ran to the end of the file and
-  read the route's ordinary final `return NextResponse.json(...)` as an early
-  exit, and `[^)]*` could not span `(post.img || '').trim()`. **Slice to the
-  boundary you mean.**
-  ⚠️ A twelfth mutation **did not land** — it added a dead `load()` beside the
-  real one rather than removing it — and the run's "survivor" meant nothing
-  until a guard asserted the file had actually changed. **Check the mutant
-  landed.**
-- Pinned by `blogHero.test.ts` (19 tests) and `imageImport.test.ts` (15 tests,
+### ⏹ The backlog button is GONE — removed 2026-09-28, the day after it shipped
+`/admin` → Blog carried **"Copy cover photos onto our storage"**, with
+`src/lib/blogCoverFix.ts` and `/api/admin/blog/covers` behind it: one press
+walked every article whose cover sat on the writing tool's own CDN and copied
+it onto ours. The owner ran it and reported the backlog cleared — *"I already
+copied the images can we now remove the button?"* — and it is deleted rather
+than left in place.
+🔑 **A control that does nothing on every press is a control whose next failure
+nobody believes.** It could only ever have work to do for articles stored
+before the ingest started copying hero images, and there are none left. What
+replaced it is two paths that never need remembering: the **ingest copies every
+new cover itself**, and `ImageField` **warns on a picture we cannot serve and
+offers to copy that one**.
+🔴 **Widening `remotePatterns` remains DECLINED and is not the reason it went.**
+It is four lines and it makes the blog's pictures permanently dependent on an
+account nobody here controls — the bill this project already paid once on
+`static.wixstatic.com`. **Do not re-propose it.**
+⚠️ **Recover it from `8b94557` if a bulk run is ever needed again** (a second
+publisher, or a batch stored while the rehost was failing). Four things in it
+were right and should come back with it: an **empty `img` is not broken** and
+must never be touched (`''` is what the field's own Remove button writes, and
+`blogImage()` answers with the id-keyed map); a **failed copy leaves the row
+alone** — now a property of the ingest itself, see above; a **failed read is a
+500**, never "every cover is already fine"; and it lived on its **own route**,
+because POST to `/api/admin/blog` inserts the body straight into `blog_posts`
+and a flag separating "make a post" from "repair the covers" is one mis-shaped
+request from being the wrong operation.
+
+- Pinned by `blogHero.test.ts` (20 tests) and `imageImport.test.ts` (15 tests,
   **ten mutations verified**). Browser check:
   **`scratchpad/verify-image-import.js`**, which reads the **request body that
   leaves the browser**.
@@ -5265,6 +5251,105 @@ the cost is the whole difference between the two options.
   the wrong one lets the catch-all answer `{}` and the list renders empty; and
   Playwright tries the **last-registered** route first, so the
   `**/api/admin/**` catch-all must go in before the specific stubs.
+  ⚠️ One assertion in `blogHero.test.ts` was **rewritten in the change that
+  made it false**, per the standing rule: it required the literal
+  `parsed.post.img = await rehostHeroImage(…)`, i.e. it **pinned the
+  mechanism** — and that exact spelling is the null-on-failure bug above. The
+  property (whatever the copy returns is what lands on the row) is unchanged
+  and still checked.
+
+## 🔴 A CLEAN ingested article PUBLISHES ITSELF (2026-09-28)
+Owner, of the writing tool: *"it used to auto publish them but now I have to
+click publish on the admin panel"*, then — given the choice — **"1. Published
+itself"**. `/api/blog/ingest` wrote a draft unconditionally until this.
+🔑 **The safer rule was withdrawn for a reason worth recording, because it will
+look like a regression to the next reader.** Holding every article was strictly
+safer and cost a human read per article; nobody knew a click was outstanding,
+so the articles piled up **invisible to Google** — and an article nobody reads
+is not protected by a rule, it is just unpublished. The risk the rule existed
+for is real and narrow, so what remains is the narrow half.
+- 🔴 **`bannedClaims()` IS the gate now.** Clean → live; trips one → held as a
+  draft. An SEO tool writing about 7OH tablets reaches for "lab-tested" as a
+  matter of course and that claim is **FALSE here** (only the powders are —
+  see WHERE THE TESTING ACTUALLY HAPPENS). `testingCopy.test.ts` keeps it out
+  of the repo and can say nothing at all about a row arriving over HTTP.
+  ⚠️ **It is a filter, not a proof**: it catches phrasings that have actually
+  occurred, and a paraphrase walks past it. **Adding a pattern is cheap — do it
+  the moment a bad sentence gets through.**
+- 🔴 **`claims` is kept SEPARATE from `warnings`.** `warnings` also carries
+  sanitiser notes ("an unknown tag was unwrapped"), which are housekeeping;
+  gating on the combined list would make every stray `<div>` a reason to hold
+  an article, i.e. the pile-up this change exists to end, wearing a new hat.
+  Mutation-verified both ways.
+- ⚠️ **The payload's own `status` can WITHHOLD publication and never grant
+  it.** A tool saying `draft`/`pending`/`scheduled` is not asking to be
+  second-guessed; a tool saying `published` does not clear a banned claim.
+- 🔴 **A HOLD ALERTS — `blog.ingest.held`, on `SHOP_ALERT_SCOPES`.** A draft
+  appearing silently is indistinguishable from the tool having stopped sending,
+  which is the state being got out of: the tool says it once into a response
+  nobody reads, the row looks like any other draft, and nothing on any screen
+  says a job is outstanding. Same shape as `shipping.delivery.problem`, and it
+  is a job for whoever works /admin rather than a developer — the fix is a
+  sentence. The sanitiser-only row beside it stays `alert: false`.
+  ⚠️ The **title is in the message** deliberately: `record_error` fingerprints
+  on the message, so each held article gets its own row and its own mail, while
+  a re-sent copy of the same one still dedups to one.
+- ⚠️ **The response reads `published` back from the WRITE**, not from what the
+  route meant to write. Reporting our own intent is the same failure as the old
+  unconditional `'draft'`, in the other direction.
+- Pinned by `blogIngest.test.ts` (39 tests, **seven mutations verified**).
+  ⚠️ A whole `describe` block titled *"an ingested article is never published
+  automatically"* was **rewritten rather than deleted** — the property it
+  existed for is intact and is now its first case: a banned claim still cannot
+  reach a public page unread.
+
+## Google Analytics 4 + Search Console (`src/lib/analytics.ts`)
+Owner, 2026-09-28: *"Can we add search console and GA4?"* — the immediate
+reason being the writing tool, which reads traffic from **both** and so
+reported nothing at all for this store. Two env vars, **inert until set**:
+`NEXT_PUBLIC_GA_ID` and `GOOGLE_SITE_VERIFICATION`.
+- 🔴 **The id's SHAPE is checked, and that is the whole safety property.**
+  Three values reach that field in practice and only one works: `G-…` (GA4),
+  `UA-…` (Universal Analytics — stopped processing data in 2023, so it loads a
+  script, sets cookies and collects **nothing**, with no error anywhere) and
+  `GTM-…` (Tag Manager, a different snippet, silently inert). A wrong value is
+  **worse than none**, because nobody would look again for weeks. Refused, the
+  site stays in the state the owner can see.
+- 🔴 **`GoogleAnalytics` renders `null` unless the id validates**, so an unset
+  or mis-pasted variable leaves the page byte-for-byte as it was. Measured in a
+  browser against **two real builds** — `NEXT_PUBLIC_*` is inlined at BUILD
+  time, so setting it in the shell that starts `next start` does nothing and a
+  check that skipped the rebuild would report the component broken.
+- ⚠️ **`afterInteractive`, never `beforeInteractive`.** ~99% of traffic is a
+  phone and this store already overlays an age gate on a first visit; a
+  third-party script in front of hydration is a real cost paid by every visitor
+  for a number nobody reads in real time.
+- ⚠️ **Not `SITE.tracking`**, which exists and could hold the snippet. That is
+  a *code* change, so switching analytics on would need a developer for a value
+  the owner reads off a Google screen. Both need a redeploy either way; who can
+  do it is the difference. The generic hook stays for anything else.
+- ⚠️ **Search Console's `<meta>` is the SECOND-BEST route.** A **Domain
+  property** verified by DNS covers apex *and* `www` — which matters here:
+  every ranking URL in the exports is on `www.7ohyea.ca` while the sitemap and
+  every canonical commit to the apex, so a URL-prefix property treats the
+  other host's traffic as outside itself. The tag exists because it needs no
+  registrar access. It comes from `metadata.verification`, **never** a
+  hand-written `<meta>` — that is a second, duplicate tag, the trap `layout.tsx`
+  already paid for with the viewport.
+- 🔴 **The PRIVACY POLICY moved in the same change**, and must move again if GA
+  is ever switched off. It said analytics came "through our hosting provider"
+  and that there were no persistent tracking cookies; GA4 makes both false.
+  Sections 1, 4 and 6 now name it, and the "Last updated" date moved — section
+  8 promises material changes are dated, so a stale date is the one factually
+  false sentence a privacy policy can carry about itself.
+- Pinned by `analytics.test.ts` (20 tests, **fourteen mutations verified**).
+  Browser check: **`scratchpad/verify-analytics.js`**, run against both builds
+  (`EXPECT=on` / `EXPECT=off`).
+  ⚠️ One assertion here **survived its first mutation**: `/Google Analytics/`
+  over the whole privacy file is satisfied by the mentions in sections 4 and 6,
+  so deleting it from section 1 — the sentence that actually describes what is
+  collected — passed. It slices to that section now. **Slice to the boundary
+  you mean.**
 
 ## Blog index: Tiles / List (`src/lib/blogView.ts`)
 - The toggle beside the sort control. Thirty-nine articles is past the point

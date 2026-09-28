@@ -17,15 +17,21 @@ import { rehostHeroImage } from '@/lib/blogHero';
  *
  * ## The two things that decide whether this is safe
  *
- * 🔴 **It writes a DRAFT, always, whatever `status` the payload asks for.** An
- * outside tool generating copy about a controlled substance, straight onto a
- * live storefront with nobody reading it first, is not a trade this shop can
- * make: the most natural sentence such a tool can write is "our lab-tested
- * tablets", and that claim is false here (only the powders are tested) and is
- * the one the 2026-09-06 sweep spent a day removing from fifty places.
- * `testingCopy.test.ts` keeps it out of the repo and can say nothing at all
- * about a row that arrives over HTTP. So the article lands in /admin → Blog and
- * goes live on one click, after a human has read it.
+ * 🔴 **A CLEAN article publishes itself; one making a banned claim is HELD as a
+ * draft and says so.** Owner, 2026-09-28: *"1. Published itself"*. This route
+ * used to write a draft unconditionally, which was strictly safer and was
+ * withdrawn for a reason worth recording: the tool auto-published into Wix, it
+ * stopped doing so here, nobody knew a click was outstanding, and a month of
+ * articles sat in /admin invisible to Google — so the articles the safety rule
+ * protected were the ones nobody ever read either. What remains is the half
+ * that matters: the most natural sentence such a tool can write is "our
+ * lab-tested tablets", that claim is FALSE here (only the powders are tested),
+ * and `bannedClaims()` holds exactly that. It is a filter, not a proof.
+ *
+ * 🔑 **A hold ALERTS.** A draft appearing silently is indistinguishable from
+ * the tool having stopped sending — which is the state being got out of — so
+ * `blog.ingest.held` is on `SHOP_ALERT_SCOPES` and reaches the shop's own
+ * inbox rather than a developer's.
  *
  * 🔴 **The secret is a bearer token and nothing else authorises this.** There is
  * no admin session behind a webhook, so `BLOG_INGEST_SECRET` is the entire
@@ -123,15 +129,23 @@ export async function POST(req: NextRequest) {
   // rehosted off `static.wixstatic.com`.
   //
   // ⚠️ Best-effort by construction: `rehostHeroImage` returns null on every
-  // failure path, and null is exactly what `blogImage()` treats as "no picture
-  // chosen", so the post falls through to a brand photo. Losing a cover must
-  // never reject an article that is otherwise fine.
+  // failure path. Losing a cover must never reject an article that is otherwise
+  // fine.
   if (parsed.post.img) {
     // `blog-<slug>` is the STORAGE KEY HINT, not an id the function reads — the
     // caller names its own object, as it does for the multipart uploader. The
     // prefix is what keeps an article's cover from colliding with a product
     // photo of the same name in the one bucket they share.
-    parsed.post.img = await rehostHeroImage(parsed.post.img, `blog-${parsed.post.id}`);
+    const stored = await rehostHeroImage(parsed.post.img, `blog-${parsed.post.id}`);
+    // 🔴 A FAILED COPY KEEPS THE ORIGINAL ADDRESS. Writing null here — which is
+    // what this did until 2026-09-28 — destroys the only thing that makes the
+    // real picture recoverable, and turns a fixable article into a permanent
+    // brand photo with nothing on any screen able to say what it should have
+    // been. Kept, `canRenderImage()` still refuses the foreign host so the page
+    // shows the brand photo exactly as before, `/admin` → Blog → Edit warns on
+    // it, and its "Copy it onto our storage" button can finish the job. The
+    // difference is entirely in whether the address survives.
+    if (stored) parsed.post.img = stored;
   }
 
   const sb = createServiceClient();
@@ -153,23 +167,48 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  if (parsed.warnings.length) {
-    // Visible in /admin → Errors rather than only in an HTTP response the tool
-    // discards. A claim about lab-tested tablets is the reason this route does
-    // not auto-publish, and somebody has to be told it was written.
-    void reportError('blog.ingest.review', `article "${parsed.post.title}" needs a read before publishing`, {
+  if (parsed.claims.length) {
+    // 🔴 This one ALERTS, and it is the only `blog.ingest.*` row that does.
+    // Everything else here is a developer's note; a held article is a job for
+    // whoever works /admin, it is the *absence* of a published article so there
+    // is nothing on any screen to notice, and the tool will not say it again.
+    // That is the same shape as `shipping.delivery.problem` — hence its place
+    // on `SHOP_ALERT_SCOPES`.
+    //
+    // ⚠️ The TITLE is in the message on purpose. `record_error` fingerprints on
+    // the message, so each held article gets its own row and its own mail
+    // instead of the second one joining a count nobody re-reads — and a
+    // re-sent copy of the same article still dedups to one.
+    void reportError('blog.ingest.held', `article "${parsed.post.title}" was held as a draft — read it before publishing`, {
+      detail: { id: parsed.post.id, claims: parsed.claims },
+    });
+  } else if (parsed.warnings.length) {
+    // Sanitiser notes only. These do not hold an article and nobody has to act
+    // on them, so they are a count in /admin → Errors and never an email.
+    void reportError('blog.ingest.review', `article "${parsed.post.title}" was cleaned up on the way in`, {
       detail: { id: parsed.post.id, warnings: parsed.warnings },
       alert: false,
     });
   }
 
+  // 🔑 Read back from the WRITE, never from `parsed.post`. The two agree today;
+  // if a trigger or a policy ever changed the stored value, reporting our own
+  // intent would tell the tool an article is live when it is not — which is the
+  // failure this whole area exists to end, in the other direction.
+  const live = data?.published ?? parsed.post.published;
+
   return NextResponse.json({
     ok: true,
     id: data?.id,
-    status: 'draft',
-    // Said plainly, because a publishing tool reporting "published" when the
-    // post is a draft is how a month of articles sits unnoticed in /admin.
-    message: 'Saved as a DRAFT in /admin → Blog. Review it and press Publish to put it live.',
+    status: live ? 'published' : 'draft',
+    // Said plainly either way, because a publishing tool reporting "published"
+    // when the post is a draft is how a month of articles sat unnoticed.
+    message: live
+      ? 'Published and live on the blog.'
+      : parsed.claims.length
+        ? 'Held as a DRAFT in /admin → Blog: it makes a claim this shop cannot make. Reword it and press Publish.'
+        : 'Saved as a DRAFT in /admin → Blog, because the payload asked for one. Press Publish to put it live.',
     warnings: parsed.warnings,
+    heldFor: parsed.claims,
   });
 }

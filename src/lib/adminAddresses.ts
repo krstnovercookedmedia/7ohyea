@@ -71,6 +71,14 @@ export const SHOP_ALERT_SCOPES: readonly string[] = [
   // being down. `record_error` allows one alert per fingerprint per hour, so
   // even a total outage cannot turn this into a storm.
   'order.confirmation_unsent',
+  // 🔴 An article the writing tool sent and this store REFUSED to publish. It
+  // is the absence of a page, so there is nothing anywhere to notice: the tool
+  // reports it once into a response nobody reads, the article sits in /admin as
+  // a draft that looks like any other, and the writing service goes on billing
+  // for work that never reaches a reader. Whoever works /admin fixes it in a
+  // sentence; a developer cannot — the hold is a claim about the SHOP, not a
+  // fault in the code.
+  'blog.ingest.held',
 ];
 
 /** Values that mean "send these to nobody", beyond a blank string. */

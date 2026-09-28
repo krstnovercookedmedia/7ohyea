@@ -122,24 +122,64 @@ describe('the row it builds', () => {
   });
 });
 
-describe('🔴 an ingested article is never published automatically', () => {
-  // An outside tool writing about a controlled substance, onto a live
-  // storefront, with nobody reading it first. The most natural sentence such a
-  // tool can produce is "our lab-tested tablets", which is FALSE here and is
-  // the claim the 2026-09-06 sweep spent a day removing from ~50 places.
-  // `testingCopy.test.ts` guards the repo and can say nothing about a row that
-  // arrives over HTTP.
-  it('lands as a draft', () => {
-    const r = normalizeIngest(article);
+// ⚠️ This block used to read "an ingested article is never published
+// automatically" and asserted `published === false` unconditionally. It was
+// rewritten in the change that made it false (owner, 2026-09-28: "1. Published
+// itself") rather than deleted, per the standing rule — a test asserting
+// removed behaviour goes red and then goes unread. The property it existed for
+// is intact and is the first case below: a banned claim still cannot reach a
+// public page without a human reading it.
+describe('🔴 a clean article publishes itself; a flagged one is held', () => {
+  it('🔴 HOLDS an article that makes a claim this store may not make', () => {
+    // The most natural sentence such a tool can produce is "our lab-tested
+    // tablets", which is FALSE here — only the powders are tested — and is the
+    // claim the 2026-09-06 sweep spent a day removing from ~50 places.
+    // `testingCopy.test.ts` guards the repo and can say nothing at all about a
+    // row that arrives over HTTP, so this is the only thing standing in front
+    // of it.
+    const r = normalizeIngest({ title: 'T', content_html: '<p>Our lab-tested tablets arrive fast.</p>' });
     if (!r.ok) throw new Error(r.error);
     expect(r.post.published).toBe(false);
+    expect(r.claims.length).toBeGreaterThan(0);
   });
 
-  it('stays a draft even when the payload asks to be published', () => {
+  it('🔴 holds it even when the payload asks to be published', () => {
     for (const extra of [{ status: 'published' }, { published: true }, { status: 'live' }]) {
-      const r = normalizeIngest({ ...article, ...extra });
+      const r = normalizeIngest({ ...extra, title: 'T', content_html: '<p>Made in a GMP facility.</p>' });
       if (!r.ok) throw new Error(r.error);
       expect(r.post.published, JSON.stringify(extra)).toBe(false);
+    }
+  });
+
+  it('publishes a clean article', () => {
+    const r = normalizeIngest(article);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.post.published).toBe(true);
+    expect(r.claims).toEqual([]);
+  });
+
+  it('⚠️ a SANITISER warning does not hold an article', () => {
+    // The two lists are separate for exactly this case. An unknown tag being
+    // unwrapped is housekeeping; making it a reason to hold would put every
+    // article carrying a stray <div> back in the pile nobody reads, which is
+    // the complaint the gate was built to answer.
+    const r = normalizeIngest({ title: 'T', content_html: '<p>Fine copy.</p><pre>a code sample</pre>' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.warnings.length).toBeGreaterThan(0);
+    expect(r.claims).toEqual([]);
+    expect(r.post.published).toBe(true);
+  });
+
+  it('honours the payload asking for a draft', () => {
+    // It can only ever withhold publication, never grant it.
+    for (const status of ['draft', 'Draft', 'pending', 'scheduled', 'unpublished', 'in review']) {
+      const r = normalizeIngest({ ...article, status });
+      if (!r.ok) throw new Error(r.error);
+      expect(r.post.published, status).toBe(false);
+      expect(r.askedDraft, status).toBe(true);
+      // ⚠️ Reported separately from a claim, because the two need opposite
+      // answers: one is a sentence to reword, the other is one click.
+      expect(r.claims, status).toEqual([]);
     }
   });
 
@@ -243,11 +283,15 @@ describe('the route', () => {
   });
 
   it('🔴 writes whatever normalizeIngest returns, never the raw body', () => {
-    // The row is built by the normaliser — which forces `published: false` —
-    // so the route cannot be talked into publishing by a field in the payload.
+    // The row is built by the normaliser — which is where the publish gate
+    // lives — so the route cannot be talked into publishing by a field in the
+    // payload. ⚠️ It must also not set `published` for itself afterwards:
+    // that would be a second copy of the rule, and the one the database ends
+    // up with.
     expect(CODE).toMatch(/upsert\(parsed\.post/);
     expect(CODE).not.toMatch(/upsert\(raw/);
     expect(CODE).not.toMatch(/insert\(body\)/);
+    expect(CODE).not.toMatch(/post\.published\s*=/);
   });
 
   it('upserts on the slug so a re-send updates rather than duplicating', () => {
@@ -262,10 +306,47 @@ describe('the route', () => {
     expect(CODE).toMatch(/status: 500/);
   });
 
-  it('tells the caller plainly that the post is a draft', () => {
-    // A publishing tool reporting "published" over a draft is how a month of
-    // articles sits unnoticed in /admin.
-    expect(CODE).toMatch(/status: 'draft'/);
+  it('tells the caller plainly WHICH of the two happened', () => {
+    // ⚠️ Rewritten in the change that made auto-publish possible; it used to
+    // assert a literal `status: 'draft'`. A publishing tool reporting
+    // "published" over a draft is how a month of articles sat unnoticed in
+    // /admin, so the answer still has to name the outcome — it just has two
+    // outcomes now.
+    expect(CODE).toMatch(/status: live \? 'published' : 'draft'/);
     expect(CODE).toMatch(/DRAFT/);
+  });
+
+  it("🔴 reads the status back from the WRITE, not from what it meant to write", () => {
+    // Reporting our own intent would tell the tool an article is live when the
+    // stored row says otherwise — the same failure as the old unconditional
+    // 'draft', in the other direction.
+    expect(CODE).toMatch(/const live = data\?\.published/);
+    expect(CODE).toMatch(/\.select\('id,title,published'\)/);
+  });
+
+  it('🔴 ALERTS when an article is held, and only then', () => {
+    // A held article is the ABSENCE of a published page: the tool says it once
+    // into a response nobody reads, the draft looks like any other row, and
+    // nothing on any screen says a job is outstanding. That is the
+    // `shipping.delivery.problem` shape, so it alerts — while the sanitiser
+    // note beside it must not, or the mail stops being read.
+    const held = CODE.slice(CODE.indexOf("reportError('blog.ingest.held'"));
+    expect(held.slice(0, 400)).not.toMatch(/alert: false/);
+    const review = CODE.slice(CODE.indexOf("reportError('blog.ingest.review'"));
+    expect(review.slice(0, 400)).toMatch(/alert: false/);
+    // Gated on the CLAIMS, never on `warnings` — which also carries sanitiser
+    // notes, so alerting on those would email about every stray tag.
+    expect(CODE).toMatch(/if \(parsed\.claims\.length\)/);
+  });
+
+  it('🔴 a FAILED hero copy keeps the original address', () => {
+    // Writing null destroys the only thing that makes the real picture
+    // recoverable, and turns a fixable article into a permanent brand photo.
+    // `canRenderImage()` still refuses the foreign host, so the page looks
+    // exactly the same either way — the whole difference is whether /admin can
+    // still finish the copy.
+    expect(CODE).toMatch(/const stored = await rehostHeroImage\(/);
+    expect(CODE).toMatch(/if \(stored\) parsed\.post\.img = stored/);
+    expect(CODE).not.toMatch(/parsed\.post\.img = await rehostHeroImage/);
   });
 });

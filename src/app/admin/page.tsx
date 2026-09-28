@@ -17,7 +17,6 @@ import { describeSendTime } from '@/lib/campaign';
 import { storeTimeOfDay } from '@/lib/storeTime';
 import { ORDER_EMAIL_KINDS, EMAIL_KIND_LABELS, emailKindLabel, type OrderEmailKind, type EmailLogRow } from '@/lib/emailLog';
 import { validateUpload, canRenderImage } from '@/lib/upload';
-import { describeCoverRun, type CoverResult } from '@/lib/blogCoverFix';
 import { parseEmailList, chunk, IMPORT_CHUNK } from '@/lib/subscriberImport';
 import { MIGRATE_CHUNK } from '@/lib/memberInvite';
 import { labelProxyUrl, autoPrintEnabled, setAutoPrint, printPdfBlob } from '@/lib/labelPrint';
@@ -4939,9 +4938,6 @@ function BlogSection() {
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
-  const [fixing, setFixing] = useState(false);
-  const [coverRun, setCoverRun] = useState('');
-  const [coverFails, setCoverFails] = useState<CoverResult[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -4982,44 +4978,16 @@ function BlogSection() {
     await load();
   };
 
-  // Copy every cover that lives on somebody else's website onto our storage.
-  //
-  // 🔑 The INGEST already does this for new articles, so this is the backlog
-  // only — the ones published before that shipped, which render a brand photo
-  // because `next/image` refuses a host outside `remotePatterns`.
-  //
-  // ⚠️ It LOOPS until the route says it is done. Each copy is a fetch, a
-  // re-encode and an upload, so the route spends a budget and hands back
-  // `remaining` rather than being killed mid-run; stopping after one call
-  // would leave a long backlog half repaired with the button reporting
-  // success. Bounded so a route that never advances cannot spin for ever.
-  const fixCovers = async () => {
-    setFixing(true); setCoverRun('');
-    const all: CoverResult[] = [];
-    let checked = 0;
-    try {
-      for (let pass = 0; pass < 20; pass++) {
-        const res = await aFetch('/api/admin/blog/covers', { method: 'POST' });
-        const d = await res.json().catch(() => ({}));
-        // aFetch does not throw on a 4xx — the rule this panel keeps
-        // relearning. Unchecked, a 500 from a failed read would be reported as
-        // "every cover is already fine", which is the one answer that must
-        // never be invented.
-        if (!res.ok) { setCoverRun(d.error || 'Could not check the covers.'); setFixing(false); return; }
-        checked = d.checked ?? checked;
-        all.push(...(d.results || []));
-        if (d.done) break;
-      }
-      setCoverRun(describeCoverRun(checked, all));
-      setCoverFails(all.filter(r => !r.ok));
-      // The thumbnails in the list are drawn from `img`, so a repaired article
-      // keeps showing the old brand photo until the table is re-read.
-      await load();
-    } catch {
-      setCoverRun('Could not reach the server.');
-    }
-    setFixing(false);
-  };
+  // ⏹ There was a "Copy cover photos onto our storage" button here, and the
+  // route behind it, until 2026-09-28. It repaired the BACKLOG — articles
+  // stored before the ingest started copying hero images — and the owner ran
+  // it and reported the backlog cleared ("I already copied the images can we
+  // now remove the button"). It is gone rather than left in place because a
+  // control that does nothing on every press is a control whose next failure
+  // nobody believes. The two paths that replaced it are both automatic or
+  // per-article: the ingest copies every new cover itself, and `ImageField`
+  // warns on a picture we cannot serve and offers to copy that one. Recover it
+  // from `8b94557` if a bulk run is ever needed again.
 
   const set = (k: keyof DbPost, v: unknown) => setEditing(e => e ? { ...e, [k]: v } : e);
 
@@ -5089,33 +5057,9 @@ function BlogSection() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h2 style={{ fontSize: 20 }}>Blog posts <span style={{ fontSize: 14, color: 'var(--ink-3)', fontWeight: 400 }}>({posts.length})</span></h2>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {/* 🔑 It says what it does to the PICTURES, not "fix" — the owner has
-              to be able to tell this apart from anything that edits an article.
-              Copying a cover changes no words and unpublishes nothing. */}
-          <button className="btn btn-ghost btn-sm" onClick={() => void fixCovers()} disabled={fixing}
-            title="Articles published by the writing tool before this was automatic still point at their server, so the site shows a brand photo instead. This copies the real picture onto our storage.">
-            {fixing ? 'Copying covers…' : 'Copy cover photos onto our storage'}
-          </button>
-          <button className="btn btn-primary btn-sm" onClick={startNew}>+ New article</button>
-        </div>
+        <button className="btn btn-primary btn-sm" onClick={startNew}>+ New article</button>
       </div>
       {notice && <p style={{ color: 'var(--forest)', marginBottom: 12, fontSize: 13 }}>{notice}</p>}
-      {coverRun && (
-        <div role="status" style={{ marginBottom: 12, padding: '10px 12px', border: '1px solid var(--line)', background: 'var(--paper-2)', borderRadius: 'var(--r-sm)', fontSize: 13, lineHeight: 1.5 }}>
-          {coverRun}
-          {/* 🔴 A failure NAMES ITS ARTICLE. "2 could not be copied" sends the
-              owner through the whole list one at a time; the title plus the
-              reason is what makes it actionable — and every one of these is
-              still openable, because a failed copy deliberately leaves the
-              original address on the row. */}
-          {coverFails.length > 0 && (
-            <ul style={{ margin: '8px 0 0', paddingLeft: 18, color: 'var(--warn)' }}>
-              {coverFails.map(f => <li key={f.id} style={{ marginTop: 2 }}>{f.title} — {f.reason}</li>)}
-            </ul>
-          )}
-        </div>
-      )}
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={bsearch} onChange={e => setBsearch(e.target.value)} placeholder="Search title…" style={FBAR_INPUT} />
         <select value={bsort} onChange={e => setBsort(e.target.value as typeof bsort)} style={FBAR_SELECT}><option value="default">Default order</option><option value="title">Title A–Z</option></select>

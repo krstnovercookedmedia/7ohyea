@@ -128,10 +128,31 @@ describe('the ingest rehosts before it writes', () => {
     expect(rehost).toBeLessThan(write);
   });
 
-  it('🔴 stores the RESULT, never the tool’s own URL', () => {
-    // The mutation that matters: calling the rehost and then ignoring what it
-    // returned. The post would look correct in the diff and be broken on screen.
-    expect(route).toMatch(/parsed\.post\.img\s*=\s*await rehostHeroImage\(/);
+  it('🔴 stores the RESULT when the copy worked', () => {
+    // The mutation that matters is unchanged: calling the rehost and then
+    // ignoring what it returned. The post would look correct in the diff and
+    // be broken on screen.
+    //
+    // ⚠️ Rewritten 2026-09-28 in the change that made it false. It required
+    // the literal `parsed.post.img = await rehostHeroImage(…)`, i.e. it
+    // **pinned the mechanism** — and that exact spelling is the bug fixed
+    // below, since it also writes `null` back on a failure. The property is
+    // the same and is still checked, one level up: whatever the copy returns
+    // is what lands on the row.
+    expect(route).toMatch(/const stored = await rehostHeroImage\(/);
+    expect(route).toMatch(/parsed\.post\.img = stored/);
+  });
+
+  it('🔴 a FAILED copy leaves the original address on the row', () => {
+    // Blanking it destroys the only thing that makes the real picture
+    // recoverable, so a fixable article becomes a permanent brand photo with
+    // nothing on any screen able to say what it should have been. The page
+    // renders identically either way — `canRenderImage()` refuses the foreign
+    // host — so the whole difference is whether /admin → Blog → Edit can still
+    // finish the copy. This is what made the bulk repair button removable.
+    expect(route).toMatch(/if \(stored\) parsed\.post\.img = stored/);
+    expect(route).not.toMatch(/parsed\.post\.img\s*=\s*await rehostHeroImage\(/);
+    expect(route).not.toMatch(/parsed\.post\.img\s*=\s*null/);
   });
 
   it('⚠️ never widens remotePatterns instead', () => {

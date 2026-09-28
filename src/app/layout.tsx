@@ -4,8 +4,10 @@ import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
 import ClientWrapper from '@/components/ClientWrapper';
 import RecoveryRedirect from '@/components/RecoveryRedirect';
+import GoogleAnalytics from '@/components/GoogleAnalytics';
 import { SITE } from '@/config/site';
 import { NOTICE_KEY } from '@/lib/siteNotice';
+import { googleVerificationToken } from '@/lib/analytics';
 
 const hanken = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-hanken', display: 'swap' });
 const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono', display: 'swap' });
@@ -70,6 +72,16 @@ export const metadata: Metadata = {
     images: ['/og-image.png'],
   },
   robots: { index: true, follow: true },
+  // Search Console's `<meta>` verification, emitted only when
+  // `GOOGLE_SITE_VERIFICATION` is set — `verification: {}` adds no tag.
+  //
+  // ⚠️ **A Domain property verified by DNS is the better route and this is the
+  // fallback.** Every ranking URL in the Search Console exports is on
+  // `www.7ohyea.ca` while the sitemap and every canonical commit to the apex,
+  // so a URL-prefix property treats the other host's traffic as outside itself
+  // — see `googleVerificationToken` and the `HOST_REDIRECTS` note in CLAUDE.md.
+  // The tag is here because it needs no registrar access.
+  verification: googleVerificationToken() ? { google: googleVerificationToken()! } : {},
 };
 
 export default function RootLayout({
@@ -144,6 +156,12 @@ export default function RootLayout({
           {children}
         </ClientWrapper>
         <Analytics />
+        {/* Google Analytics 4 — renders nothing at all unless NEXT_PUBLIC_GA_ID
+            holds a real `G-…` id, so an unset or mis-pasted value leaves the
+            page exactly as it was. Vercel's own <Analytics/> above is
+            unaffected and stays: it is first-party and needs no consent
+            banner, and the two answer different questions. */}
+        <GoogleAnalytics />
       </body>
     </html>
   );
