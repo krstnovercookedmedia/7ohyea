@@ -2514,6 +2514,29 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
   }
   .sticky-buy[data-show="1"] { transform: none; opacity: 1; visibility: visible; }
   .sticky-buy-inner { display: flex; align-items: center; gap: 10px; padding: 9px 14px; }
+
+  /* 🔴 The ACTION is sized first and never shrinks; the name takes what is
+     left. Reported 2026-09-28 with a photograph: "Add to cart" rendered as
+     "Add to car" on a 390px phone.
+
+     The button was `flex: 1`, i.e. flex-BASIS 0 — so it was only ever handed
+     the space spare after the name had taken its full natural width. Measured
+     at 320/360/390/412: the name took 116/156/186/190px and never ellipsised,
+     while the button got 50px and needed 87. `.btn` is `white-space: nowrap`
+     and `.btn-primary` is `overflow: hidden`, so the label was CLIPPED rather
+     than wrapped — which is why nothing reported an overflow and why it looked
+     fine to every geometry check.
+
+     ⚠️ `flex-shrink: 0` on the button is the load-bearing half, not the basis.
+     Without it the button shrinks again the moment a longer label ("Out of
+     stock") or a wider price arrives, and the clipping returns silently.
+
+     ⚠️ The name is the right thing to sacrifice: the customer is ON that
+     product's page, so it is the one piece of text on this bar they already
+     know. The PRICE is not redundant — it moves with quantity and pack — so it
+     sits below the name and is never truncated. */
+  .sticky-buy-name { flex: 1 1 auto; min-width: 0; }
+  .sticky-buy-add { flex: 0 0 auto; }
   .sticky-buy-qty {
     display: flex; align-items: center; flex-shrink: 0;
     border: 1px solid var(--line); border-radius: 99px; overflow: hidden;

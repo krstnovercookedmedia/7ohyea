@@ -87,7 +87,11 @@ export default function StickyBuyBar({
       aria-hidden={!show}
     >
       <div className="sticky-buy-inner">
-        <div style={{ minWidth: 0, flex: '0 1 auto' }}>
+        {/* 🔴 The sizing lives in `.sticky-buy-name` / `.sticky-buy-add`, NOT
+            inline. An inline style outranks a media query, which is the trap
+            this codebase has recorded eight times — and it is what made the
+            button unfixable from CSS here. */}
+        <div className="sticky-buy-name">
           <div style={{
             fontSize: 11.5, color: 'var(--ink-3)', whiteSpace: 'nowrap',
             overflow: 'hidden', textOverflow: 'ellipsis',
@@ -105,8 +109,8 @@ export default function StickyBuyBar({
             aria-label="Increase quantity" disabled={qty >= maxQty}>+</button>
         </div>
 
-        <button className="btn btn-primary" onClick={onAdd} disabled={!inStock}
-          style={{ flex: 1, minWidth: 0, opacity: inStock ? 1 : 0.6, whiteSpace: 'nowrap' }}>
+        <button className="btn btn-primary sticky-buy-add" onClick={onAdd} disabled={!inStock}
+          style={{ opacity: inStock ? 1 : 0.6 }}>
           {!inStock ? 'Out of stock' : added ? 'Added ✓' : 'Add to cart'}
         </button>
       </div>
