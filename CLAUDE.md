@@ -6038,7 +6038,8 @@ can ask PostgREST for `?select=staff_notes` directly. A column-level
 Postgres then errors their `select('*')` outright, so the account page breaks
 for everyone rather than leaking for one. **Check this before adding any
 "internal" field to `orders`.**
-- **`2026_09_order_staff_notes.sql`** — its own table, RLS on and no policy, the
+- ✅ **`2026_09_order_staff_notes.sql` — APPLIED 2026-09-28** (owner's word).
+  Its own table, RLS on and no policy, the
   standing pattern for the thirteen server-only tables here. anon and
   authenticated read nothing at all; `service_role` bypasses RLS, and
   `/api/admin/order-notes` behind the `orders` permission is the only way in or
@@ -8114,12 +8115,17 @@ Supabase project settings, not the owner's.
   entry count and shape are unchanged, and confirm it still parses before
   writing — a malformed value breaks the chat widget rather than just looking
   stale.
-- ⏭️ **NOT YET APPLIED: `2026_09_order_staff_notes.sql`** (private staff notes
-  on an order, 2026-09-27). Until it is run, the note box in `/admin` → Orders
-  says so on screen and names the file — the feature is inert, not broken, and
-  nothing else is affected. Paste it into the Supabase SQL editor. It is safe to
-  re-run, and it **refuses to commit if a policy exists on `order_notes`**,
-  which is the one thing that would make these notes readable by customers.
+- ✅ **`2026_09_order_staff_notes.sql` applied 2026-09-28** (owner ran it and
+  reported done; recorded on her word — the sandbox cannot read this database).
+  Private staff notes on an order now save.
+  🔑 **The proof that matters arrives on its own and needs no database access:**
+  the note box in `/admin` → Orders → expand saves and the text is still there
+  after a reload. If it instead says *"Notes are not stored yet — run
+  2026_09_order_staff_notes.sql"*, the script did not take.
+  ⚠️ **If Supabase's advisor later flags `order_notes` under `rls_enabled_no_policy`,
+  that is the DESIRED state**, like the other thirteen server-only tables. Adding
+  a policy is the one edit that would hand these notes to the customer they are
+  about.
 - ✅ **Four migrations applied 2026-09-17** (owner ran them; recorded on her
   word — the sandbox cannot read this database):
   `2026_09_discount_product_scope.sql` (`discount_codes.product_ids`),
