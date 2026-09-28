@@ -5258,50 +5258,56 @@ request from being the wrong operation.
   property (whatever the copy returns is what lands on the row) is unchanged
   and still checked.
 
-## 🔴 A CLEAN ingested article PUBLISHES ITSELF (2026-09-28)
+## 🔴 EVERY ingested article PUBLISHES ITSELF — nothing holds one (2026-09-28)
 Owner, of the writing tool: *"it used to auto publish them but now I have to
-click publish on the admin panel"*, then — given the choice — **"1. Published
-itself"**. `/api/blog/ingest` wrote a draft unconditionally until this.
+click publish on the admin panel"* → **"1. Published itself"**; then, of the
+claim check built with it, **"No need for filter"**. Two decisions hours apart,
+both hers. `/api/blog/ingest` wrote a draft unconditionally before either.
 🔑 **The safer rule was withdrawn for a reason worth recording, because it will
-look like a regression to the next reader.** Holding every article was strictly
-safer and cost a human read per article; nobody knew a click was outstanding,
-so the articles piled up **invisible to Google** — and an article nobody reads
-is not protected by a rule, it is just unpublished. The risk the rule existed
-for is real and narrow, so what remains is the narrow half.
-- 🔴 **`bannedClaims()` IS the gate now.** Clean → live; trips one → held as a
-  draft. An SEO tool writing about 7OH tablets reaches for "lab-tested" as a
-  matter of course and that claim is **FALSE here** (only the powders are —
-  see WHERE THE TESTING ACTUALLY HAPPENS). `testingCopy.test.ts` keeps it out
-  of the repo and can say nothing at all about a row arriving over HTTP.
-  ⚠️ **It is a filter, not a proof**: it catches phrasings that have actually
-  occurred, and a paraphrase walks past it. **Adding a pattern is cheap — do it
-  the moment a bad sentence gets through.**
-- 🔴 **`claims` is kept SEPARATE from `warnings`.** `warnings` also carries
-  sanitiser notes ("an unknown tag was unwrapped"), which are housekeeping;
-  gating on the combined list would make every stray `<div>` a reason to hold
-  an article, i.e. the pile-up this change exists to end, wearing a new hat.
-  Mutation-verified both ways.
-- ⚠️ **The payload's own `status` can WITHHOLD publication and never grant
-  it.** A tool saying `draft`/`pending`/`scheduled` is not asking to be
-  second-guessed; a tool saying `published` does not clear a banned claim.
-- 🔴 **A HOLD ALERTS — `blog.ingest.held`, on `SHOP_ALERT_SCOPES`.** A draft
-  appearing silently is indistinguishable from the tool having stopped sending,
-  which is the state being got out of: the tool says it once into a response
-  nobody reads, the row looks like any other draft, and nothing on any screen
-  says a job is outstanding. Same shape as `shipping.delivery.problem`, and it
+look like a regression to the next reader.** Holding every article cost a human
+read per article; nobody knew a click was outstanding, so they piled up
+**invisible to Google** — and an article nobody reads is not protected by a
+rule, it is just unpublished. **This has now moved twice; do not re-derive the
+block from first principles and reinstate it.**
+- 🔴 **`bannedClaims()` still RUNS — it just no longer blocks.** It is a smoke
+  alarm, not a lock. An SEO tool writing about 7OH tablets reaches for
+  "lab-tested" as a matter of course and that claim is **FALSE here** (only the
+  powders are — see WHERE THE TESTING ACTUALLY HAPPENS).
+  ⚠️ **Do not delete it as now-pointless.** `testingCopy.test.ts` guards the
+  repo and can say nothing at all about a row arriving over HTTP, so this is
+  the only thing that can see such a claim at all; without it the failure is a
+  live page nobody ever hears about. Mutation-verified against exactly that
+  deletion.
+- 🔴 **THE ALERT IS NOW THE ENTIRE SAFEGUARD — `blog.ingest.claim`, on
+  `SHOP_ALERT_SCOPES`.** The page is live by the time anyone reads the mail,
+  nothing on any screen distinguishes that article from a good one, and the
+  tool will not say it again. Same shape as `shipping.delivery.problem`, and it
   is a job for whoever works /admin rather than a developer — the fix is a
-  sentence. The sanitiser-only row beside it stays `alert: false`.
+  sentence. The sanitiser-only row beside it stays `alert: false`, or the one
+  row that means something is buried under ones that do not.
   ⚠️ The **title is in the message** deliberately: `record_error` fingerprints
-  on the message, so each held article gets its own row and its own mail, while
-  a re-sent copy of the same one still dedups to one.
+  on the message, so each article gets its own row and its own mail, while a
+  re-sent copy of the same one still dedups to one.
+  ⚠️ **Being ON that list is asserted BACKWARDS as well as forwards.**
+  `adminRecipients.test.ts` checks every scope on the list is a real alerting
+  call; nothing checked that this scope is on the list, so deleting the entry
+  **survived the first mutation run**. Off the list it is an ordinary developer
+  row and `ERROR_ALERT_EMAIL` can send it to `off`, silently.
+- 🔴 **`claims` is kept SEPARATE from `warnings`.** `warnings` also carries
+  sanitiser notes ("an unknown tag was unwrapped"); alerting on the combined
+  list would email about every stray `<pre>`.
+- ⚠️ **The payload's own `status` is the ONE thing that withholds publication**
+  (`draft`/`pending`/`scheduled`/…) — and it can never grant it. A tool marking
+  an article unfinished is not asking to be second-guessed.
 - ⚠️ **The response reads `published` back from the WRITE**, not from what the
   route meant to write. Reporting our own intent is the same failure as the old
   unconditional `'draft'`, in the other direction.
-- Pinned by `blogIngest.test.ts` (39 tests, **seven mutations verified**).
-  ⚠️ A whole `describe` block titled *"an ingested article is never published
-  automatically"* was **rewritten rather than deleted** — the property it
-  existed for is intact and is now its first case: a banned claim still cannot
-  reach a public page unread.
+- Pinned by `blogIngest.test.ts` (40 tests, **nine mutations verified**).
+  ⚠️ One `describe` block has been **rewritten twice in one day**, each time in
+  the change that made it false — *"never published automatically"* → *"clean
+  publishes, flagged is held"* → *"every article publishes itself"*. What
+  survived both is the property that matters: a banned claim is still detected
+  and still alerts. Only its power to withhold the article is gone.
 
 ## Google Analytics 4 + Search Console (`src/lib/analytics.ts`)
 Owner, 2026-09-28: *"Can we add search console and GA4?"* — the immediate

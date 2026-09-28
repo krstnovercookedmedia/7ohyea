@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { normalizeIngest, unwrapArticle, markdownToHtml, bannedClaims } from './blogIngest';
+import { SHOP_ALERT_SCOPES, alertRecipients } from './adminAddresses';
 
 // `/api/blog/ingest` accepts an article from an outside writing tool
 // (BabyLoveGrowth) and writes it to `blog_posts`. Two things make it the most
@@ -15,6 +16,10 @@ import { normalizeIngest, unwrapArticle, markdownToHtml, bannedClaims } from './
 const ROUTE = readFileSync(join(process.cwd(), 'src/app/api/blog/ingest/route.ts'), 'utf8');
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const CODE = noComments(ROUTE);
+// ⚠️ Comment-stripped too. This file's own prose names `bannedClaims(body)`
+// more than once, so a raw-source check passes against a mutant that deleted
+// the call and left the paragraph explaining it. The `noComments()` rule.
+const SOURCE = noComments(readFileSync(join(process.cwd(), 'src/lib/blogIngest.ts'), 'utf8'));
 
 const article = { title: 'What 7OH actually is', content_html: '<p>Some body text about the compound.</p>' };
 
@@ -122,35 +127,17 @@ describe('the row it builds', () => {
   });
 });
 
-// ⚠️ This block used to read "an ingested article is never published
-// automatically" and asserted `published === false` unconditionally. It was
-// rewritten in the change that made it false (owner, 2026-09-28: "1. Published
-// itself") rather than deleted, per the standing rule — a test asserting
-// removed behaviour goes red and then goes unread. The property it existed for
-// is intact and is the first case below: a banned claim still cannot reach a
-// public page without a human reading it.
-describe('🔴 a clean article publishes itself; a flagged one is held', () => {
-  it('🔴 HOLDS an article that makes a claim this store may not make', () => {
-    // The most natural sentence such a tool can produce is "our lab-tested
-    // tablets", which is FALSE here — only the powders are tested — and is the
-    // claim the 2026-09-06 sweep spent a day removing from ~50 places.
-    // `testingCopy.test.ts` guards the repo and can say nothing at all about a
-    // row that arrives over HTTP, so this is the only thing standing in front
-    // of it.
-    const r = normalizeIngest({ title: 'T', content_html: '<p>Our lab-tested tablets arrive fast.</p>' });
-    if (!r.ok) throw new Error(r.error);
-    expect(r.post.published).toBe(false);
-    expect(r.claims.length).toBeGreaterThan(0);
-  });
-
-  it('🔴 holds it even when the payload asks to be published', () => {
-    for (const extra of [{ status: 'published' }, { published: true }, { status: 'live' }]) {
-      const r = normalizeIngest({ ...extra, title: 'T', content_html: '<p>Made in a GMP facility.</p>' });
-      if (!r.ok) throw new Error(r.error);
-      expect(r.post.published, JSON.stringify(extra)).toBe(false);
-    }
-  });
-
+// ⚠️ **Rewritten TWICE in one day, both times in the change that made it
+// false**, per the standing rule — a test asserting removed behaviour goes red
+// and then goes unread. It began as "an ingested article is never published
+// automatically" (`published === false` unconditionally); then became "a clean
+// article publishes itself, a flagged one is held" ("1. Published itself"); and
+// is now this, after "No need for filter". Both owner decisions, hours apart.
+//
+// 🔑 What survived every rewrite is the property that actually matters, and it
+// moved rather than disappearing: a banned claim is still DETECTED, and the
+// route still alerts on it. Only its power to withhold the article is gone.
+describe('🔴 every article publishes itself', () => {
   it('publishes a clean article', () => {
     const r = normalizeIngest(article);
     if (!r.ok) throw new Error(r.error);
@@ -158,11 +145,22 @@ describe('🔴 a clean article publishes itself; a flagged one is held', () => {
     expect(r.claims).toEqual([]);
   });
 
-  it('⚠️ a SANITISER warning does not hold an article', () => {
-    // The two lists are separate for exactly this case. An unknown tag being
-    // unwrapped is housekeeping; making it a reason to hold would put every
-    // article carrying a stray <div> back in the pile nobody reads, which is
-    // the complaint the gate was built to answer.
+  it('🔴 publishes one that makes a banned claim, AND still reports it', () => {
+    // Owner's call: "No need for filter". The detection is kept because it is
+    // the only thing that can catch a false testing claim arriving over HTTP —
+    // `testingCopy.test.ts` guards the repo and this never touches the repo —
+    // and because the route alerts on `claims`. Losing the detection would
+    // leave nothing at all.
+    const r = normalizeIngest({ title: 'T', content_html: '<p>Our lab-tested tablets arrive fast.</p>' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.post.published).toBe(true);
+    expect(r.claims.length).toBeGreaterThan(0);
+  });
+
+  it('⚠️ a SANITISER warning is not a claim', () => {
+    // The two lists stay separate now for the ALERT rather than for the gate:
+    // emailing about every unwrapped <pre> would bury the one row that means
+    // something under a stream of rows that do not, and then neither is read.
     const r = normalizeIngest({ title: 'T', content_html: '<p>Fine copy.</p><pre>a code sample</pre>' });
     if (!r.ok) throw new Error(r.error);
     expect(r.warnings.length).toBeGreaterThan(0);
@@ -170,8 +168,10 @@ describe('🔴 a clean article publishes itself; a flagged one is held', () => {
     expect(r.post.published).toBe(true);
   });
 
-  it('honours the payload asking for a draft', () => {
-    // It can only ever withhold publication, never grant it.
+  it('🔴 honours the payload asking for a draft — the ONE thing that withholds', () => {
+    // It can only ever withhold publication, never grant it. This is now the
+    // only route to an unpublished row, so losing it would mean a tool marking
+    // an article unfinished is overruled by us.
     for (const status of ['draft', 'Draft', 'pending', 'scheduled', 'unpublished', 'in review']) {
       const r = normalizeIngest({ ...article, status });
       if (!r.ok) throw new Error(r.error);
@@ -324,19 +324,42 @@ describe('the route', () => {
     expect(CODE).toMatch(/\.select\('id,title,published'\)/);
   });
 
-  it('🔴 ALERTS when an article is held, and only then', () => {
-    // A held article is the ABSENCE of a published page: the tool says it once
-    // into a response nobody reads, the draft looks like any other row, and
-    // nothing on any screen says a job is outstanding. That is the
-    // `shipping.delivery.problem` shape, so it alerts — while the sanitiser
-    // note beside it must not, or the mail stops being read.
-    const held = CODE.slice(CODE.indexOf("reportError('blog.ingest.held'"));
-    expect(held.slice(0, 400)).not.toMatch(/alert: false/);
+  it('🔴 ALERTS on a banned claim, and only then', () => {
+    // 🔴 Since the owner asked for no filter, this mail is the ENTIRE
+    // safeguard: the article is live by the time anyone reads it, nothing on
+    // any screen distinguishes it from a good one, and the tool will not say
+    // it again. That is the `shipping.delivery.problem` shape, so it alerts —
+    // while the sanitiser note beside it must not, or the mail stops being
+    // read and the one row that means something is buried.
+    const claim = CODE.slice(CODE.indexOf("reportError('blog.ingest.claim'"));
+    expect(claim.slice(0, 400)).not.toMatch(/alert: false/);
     const review = CODE.slice(CODE.indexOf("reportError('blog.ingest.review'"));
     expect(review.slice(0, 400)).toMatch(/alert: false/);
     // Gated on the CLAIMS, never on `warnings` — which also carries sanitiser
     // notes, so alerting on those would email about every stray tag.
     expect(CODE).toMatch(/if \(parsed\.claims\.length\)/);
+  });
+
+  it('🔴 the claim alert reaches the SHOP, whatever ERROR_ALERT_EMAIL says', () => {
+    // ⚠️ This survived its first mutation run: `adminRecipients.test.ts`
+    // checks the list FORWARDS (every scope on it is a real alerting call) and
+    // nothing checked it backwards, so deleting this entry passed. Off the
+    // list it is an ordinary developer row — `ERROR_ALERT_EMAIL` can send it
+    // elsewhere or to `off` — and the one safeguard left on this route then
+    // reaches nobody who can act on it, silently. Fixing the words is a job
+    // for whoever works /admin, not for a developer.
+    expect(SHOP_ALERT_SCOPES).toContain('blog.ingest.claim');
+    expect(alertRecipients('blog.ingest.claim', { ADMIN_EMAIL: 'shop@example.com', ERROR_ALERT_EMAIL: 'off' }))
+      .toEqual(['shop@example.com']);
+  });
+
+  it('🔴 keeps running the claim check although it no longer blocks', () => {
+    // ⚠️ The mutation this exists for is DELETING the check as now-pointless.
+    // It is not pointless: it is the only thing that can see a false testing
+    // claim on a row arriving over HTTP, and removing it leaves nothing at
+    // all — the failure would be a live page nobody ever hears about.
+    expect(SOURCE).toMatch(/const claims = bannedClaims\(body\)/);
+    expect(CODE).toMatch(/parsed\.claims/);
   });
 
   it('🔴 a FAILED hero copy keeps the original address', () => {

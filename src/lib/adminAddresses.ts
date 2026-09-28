@@ -71,14 +71,14 @@ export const SHOP_ALERT_SCOPES: readonly string[] = [
   // being down. `record_error` allows one alert per fingerprint per hour, so
   // even a total outage cannot turn this into a storm.
   'order.confirmation_unsent',
-  // 🔴 An article the writing tool sent and this store REFUSED to publish. It
-  // is the absence of a page, so there is nothing anywhere to notice: the tool
-  // reports it once into a response nobody reads, the article sits in /admin as
-  // a draft that looks like any other, and the writing service goes on billing
-  // for work that never reaches a reader. Whoever works /admin fixes it in a
-  // sentence; a developer cannot — the hold is a claim about the SHOP, not a
-  // fault in the code.
-  'blog.ingest.held',
+  // 🔴 An article the writing tool published that makes a claim this shop
+  // cannot make — a false statement about testing, LIVE on a public page under
+  // our name. Nothing else can catch it: `testingCopy.test.ts` guards the repo
+  // and this row never touches the repo, and since the owner asked for no
+  // filter (2026-09-28) the article is not held back either, so this mail is
+  // the entire mechanism. Whoever works /admin fixes it in a sentence; a
+  // developer cannot — it is a claim about the SHOP, not a fault in the code.
+  'blog.ingest.claim',
 ];
 
 /** Values that mean "send these to nobody", beyond a blank string. */

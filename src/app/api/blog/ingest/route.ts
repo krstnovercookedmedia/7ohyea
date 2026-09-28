@@ -17,21 +17,23 @@ import { rehostHeroImage } from '@/lib/blogHero';
  *
  * ## The two things that decide whether this is safe
  *
- * 🔴 **A CLEAN article publishes itself; one making a banned claim is HELD as a
- * draft and says so.** Owner, 2026-09-28: *"1. Published itself"*. This route
- * used to write a draft unconditionally, which was strictly safer and was
- * withdrawn for a reason worth recording: the tool auto-published into Wix, it
- * stopped doing so here, nobody knew a click was outstanding, and a month of
- * articles sat in /admin invisible to Google — so the articles the safety rule
- * protected were the ones nobody ever read either. What remains is the half
- * that matters: the most natural sentence such a tool can write is "our
- * lab-tested tablets", that claim is FALSE here (only the powders are tested),
- * and `bannedClaims()` holds exactly that. It is a filter, not a proof.
+ * 🔴 **EVERY article publishes on arrival, and nothing here blocks one.** Two
+ * decisions by the owner on 2026-09-28, in order: *"1. Published itself"*, then
+ * *"No need for filter"*. This route used to write a draft unconditionally,
+ * which was strictly safer and was withdrawn for a reason worth recording — the
+ * tool auto-published into Wix, it stopped doing so here, nobody knew a click
+ * was outstanding, and a month of articles sat in /admin invisible to Google.
+ * The articles the safety rule protected were the ones nobody ever read either.
  *
- * 🔑 **A hold ALERTS.** A draft appearing silently is indistinguishable from
- * the tool having stopped sending — which is the state being got out of — so
- * `blog.ingest.held` is on `SHOP_ALERT_SCOPES` and reaches the shop's own
- * inbox rather than a developer's.
+ * 🔴 **So the only safeguard left is the ALERT, and that is why it matters more
+ * than it looks.** The most natural sentence a tool like this can write is "our
+ * lab-tested tablets", which is FALSE here (only the powders are tested) and is
+ * the claim the 2026-09-06 sweep spent a day removing from fifty places.
+ * `testingCopy.test.ts` guards the repo and can say nothing at all about a row
+ * arriving over HTTP. `bannedClaims()` still runs, still catches exactly that,
+ * and now reports `blog.ingest.claim` — on `SHOP_ALERT_SCOPES`, so it reaches
+ * the shop's own inbox rather than a developer's. The page is live by then, so
+ * the mail is the whole mechanism.
  *
  * 🔴 **The secret is a bearer token and nothing else authorises this.** There is
  * no admin session behind a webhook, so `BLOG_INGEST_SECRET` is the entire
@@ -169,18 +171,19 @@ export async function POST(req: NextRequest) {
 
   if (parsed.claims.length) {
     // 🔴 This one ALERTS, and it is the only `blog.ingest.*` row that does.
-    // Everything else here is a developer's note; a held article is a job for
-    // whoever works /admin, it is the *absence* of a published article so there
-    // is nothing on any screen to notice, and the tool will not say it again.
-    // That is the same shape as `shipping.delivery.problem` — hence its place
-    // on `SHOP_ALERT_SCOPES`.
+    // It used to mean "held for review"; since the owner asked for no filter it
+    // means **already live and wrong**, which makes the mail more important
+    // rather than less — it is now the whole mechanism, not a courtesy beside a
+    // block. Nothing on any screen distinguishes this article from a good one,
+    // and the tool will not say it again. Same shape as
+    // `shipping.delivery.problem` — hence its place on `SHOP_ALERT_SCOPES`.
     //
     // ⚠️ The TITLE is in the message on purpose. `record_error` fingerprints on
-    // the message, so each held article gets its own row and its own mail
-    // instead of the second one joining a count nobody re-reads — and a
-    // re-sent copy of the same article still dedups to one.
-    void reportError('blog.ingest.held', `article "${parsed.post.title}" was held as a draft — read it before publishing`, {
-      detail: { id: parsed.post.id, claims: parsed.claims },
+    // the message, so each article gets its own row and its own mail instead of
+    // the second one joining a count nobody re-reads — and a re-sent copy of
+    // the same article still dedups to one.
+    void reportError('blog.ingest.claim', `article "${parsed.post.title}" is LIVE and makes a claim this shop cannot make`, {
+      detail: { id: parsed.post.id, claims: parsed.claims, published: parsed.post.published },
     });
   } else if (parsed.warnings.length) {
     // Sanitiser notes only. These do not hold an article and nobody has to act
@@ -205,10 +208,8 @@ export async function POST(req: NextRequest) {
     // when the post is a draft is how a month of articles sat unnoticed.
     message: live
       ? 'Published and live on the blog.'
-      : parsed.claims.length
-        ? 'Held as a DRAFT in /admin → Blog: it makes a claim this shop cannot make. Reword it and press Publish.'
-        : 'Saved as a DRAFT in /admin → Blog, because the payload asked for one. Press Publish to put it live.',
+      : 'Saved as a DRAFT in /admin → Blog, because the payload asked for one. Press Publish to put it live.',
     warnings: parsed.warnings,
-    heldFor: parsed.claims,
+    claims: parsed.claims,
   });
 }

@@ -53,15 +53,18 @@ export type IngestResult =
       post: IngestPost;
       warnings: string[];
       /**
-       * The subset of `warnings` that are BANNED CLAIMS, and therefore the only
-       * ones that hold an article back from publishing itself.
+       * The subset of `warnings` that are BANNED CLAIMS — a false statement
+       * about this shop's testing, which nothing else in the codebase can catch
+       * once it arrives over HTTP.
        *
-       * 🔴 Kept separate from `warnings` deliberately. A sanitiser note ("an
-       * unknown tag was unwrapped") is housekeeping and must never stop an
-       * article going live; a false claim about lab-tested tablets must always
-       * stop it. Folding the two into one list makes every stray `<div>` a
-       * reason to leave a week of articles sitting unread in /admin, which is
-       * the exact complaint this gate was built to end.
+       * 🔴 **These no longer hold the article back** (owner, 2026-09-28: *"No
+       * need for filter"*). They are reported instead, and the caller ALERTS on
+       * them, because the article is live by the time anyone reads the mail.
+       *
+       * ⚠️ Still kept separate from `warnings`, which also carries sanitiser
+       * notes ("an unknown tag was unwrapped"). Those are housekeeping and
+       * nobody has to act on them; emailing about both would bury the one that
+       * matters in a stream of the ones that don't, and then neither gets read.
        */
       claims: string[];
       /** True when the payload's own `status` asked for a draft. */
@@ -174,18 +177,22 @@ export function markdownToHtml(md: string): string {
  * keeps it out of the repo — but a test cannot see an article that arrives over
  * HTTP and goes straight into the database.
  *
- * 🔴 **This list is what decides whether an article publishes itself** (owner,
- * 2026-09-28, asked directly and answering *"1. Published itself"*). Clean →
- * live, exactly as the tool behaved on Wix; trips one of these → held as a
- * draft with the reason named in /admin.
+ * 🔴 **This list NO LONGER BLOCKS ANYTHING — it is a smoke alarm, not a lock.**
+ * The question has been answered twice in one day and both answers are the
+ * owner's: *"1. Published itself"*, then *"No need for filter"*. Every article
+ * now publishes on arrival, and a match here sends an email naming the article
+ * and the sentence so it can be fixed on a page that is already live.
  *
- * ⚠️ **It is a filter, not a proof, and the difference is worth stating because
- * the gate above now rests on it.** It catches the phrasings that have actually
- * occurred here; a paraphrase nobody has seen walks straight past it. The
- * previous answer — hold EVERY article — was strictly safer and was withdrawn
- * because it cost a human read per article and the articles then sat unread,
- * which is a worse outcome than the risk it was avoiding. Adding a pattern here
- * is cheap; do it the moment a bad sentence gets through.
+ * ⚠️ **Read before reinstating the block.** Holding flagged articles was built,
+ * shipped, and withdrawn within a day — not because the risk is imaginary, but
+ * because this shop's whole problem was articles nobody knew to look at, and a
+ * hold recreates that for the exact articles most worth reading. If a bad claim
+ * ever does reach a live page, the cheap fix is a new pattern here plus one
+ * edit in /admin, and the mail is what makes that possible at all.
+ *
+ * ⚠️ It catches phrasings that have actually occurred; a paraphrase nobody has
+ * seen walks straight past it. Adding a pattern is cheap — do it the moment a
+ * bad sentence gets through.
  */
 const BANNED: { re: RegExp; why: string }[] = [
   { re: /\blab[- ]tested[\w\s-]{0,30}\btablets?\b/i, why: 'says the TABLETS are lab-tested — only the powders are' },
@@ -216,22 +223,20 @@ const DRAFT_WORDS = /draft|pending|unpublish|schedul|review|hold/i;
 /**
  * Normalise one incoming article into a row.
  *
- * 🔴 **A CLEAN article publishes itself; a flagged one is held as a draft.**
- * Owner, 2026-09-28: *"1. Published itself"* — the tool auto-published into Wix
- * and stopped doing so here, so every article needed a click nobody knew to
- * make and they piled up unread. That is why the previous rule (hold
- * everything, always) is gone.
+ * 🔴 **Every article publishes itself.** Owner, 2026-09-28: *"1. Published
+ * itself"* — the tool auto-published into Wix and stopped doing so here, so
+ * every article needed a click nobody knew to make and they piled up unread —
+ * and then, of the claim check built alongside it, *"No need for filter"*.
  *
- * Three things decide it, and each can only withhold publication:
- *   - a BANNED claim in the body — a false statement about this shop's testing
- *     is the one thing that must never reach a public page unread;
- *   - the payload's own status asking for a draft — a tool that says "draft"
- *     is not asking to be second-guessed;
- *   - nothing else. A sanitiser warning does not hold an article.
+ * **One thing withholds publication, and it can never grant it:** the payload's
+ * own status asking for a draft. A tool that says `draft` is not asking to be
+ * second-guessed. Nothing else holds an article — not a sanitiser warning, and
+ * since the second decision above, not a banned claim either.
  *
- * ⚠️ **`claims` is returned so the caller can ANNOUNCE the hold.** A draft that
- * appears silently is indistinguishable from the tool having stopped sending —
- * which is the state this whole change exists to get out of.
+ * ⚠️ **`claims` is returned so the caller can ALERT.** It is now the only thing
+ * standing between an outside writing tool and a false statement about this
+ * shop's testing on a live page — and since it no longer stops the page going
+ * up, the mail is the entire mechanism rather than a courtesy beside one.
  */
 export function normalizeIngest(raw: unknown): IngestResult {
   const a = unwrapArticle(raw);
@@ -292,11 +297,12 @@ export function normalizeIngest(raw: unknown): IngestResult {
       cat: str(a, 'category', 'cat', 'topic') || 'General',
       read_time: readTime(body),
       date_label: `${MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`,
-      // 🔴 The gate. `claims.length === 0` is the half that matters: it is the
-      // only thing between an outside writing tool and a false statement about
-      // this shop's testing on a live page. `askedDraft` just honours the tool's
-      // own intent — it can withhold publication and can never grant it.
-      published: claims.length === 0 && !askedDraft,
+      // 🔴 **A banned claim does NOT hold the article** (owner, 2026-09-28:
+      // *"No need for filter"*, asked directly after the gate shipped). It goes
+      // live and `claims` is REPORTED instead — see the route. The only thing
+      // that withholds publication now is the tool's own status asking for a
+      // draft, which can never grant it either.
+      published: !askedDraft,
       tone: 't1',
       featured: false,
       sort_order: 0,
