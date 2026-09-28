@@ -1,3 +1,5 @@
+import { canRenderImage } from './upload';
+
 // Which image heads each article.
 //
 // One map, imported by both the listing and the article page, so a post can't
@@ -34,6 +36,7 @@ export const BLOG_IMAGES: Record<string, string> = {
 /** Last resort, so a post is never a grey box. */
 export const DEFAULT_BLOG_IMAGE = '/photos/grass-blue-raspberry.webp';
 
+
 /**
  * The image for a post, in priority order: what the admin chose, then the map
  * above, then the default.
@@ -50,6 +53,10 @@ export const DEFAULT_BLOG_IMAGE = '/photos/grass-blue-raspberry.webp';
  */
 export function blogImage(id: string, img?: string | null): string {
   const chosen = img?.trim();
-  if (chosen) return chosen;
+  // 🔴 Renderable, not merely present. A stored URL the optimizer will refuse
+  // renders a BROKEN ICON, which is worse than the brand photo below it —
+  // worse for the reader, and worse in the JSON-LD, where `image` is supposed
+  // to be a picture Google can actually fetch.
+  if (chosen && canRenderImage(chosen)) return chosen;
   return BLOG_IMAGES[id] ?? DEFAULT_BLOG_IMAGE;
 }

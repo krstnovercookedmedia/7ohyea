@@ -5,6 +5,7 @@ import Image from 'next/image';
 import FavoriteButton from './FavoriteButton';
 import Stars from './Stars';
 import { useReviewSummary } from '@/lib/reviewSummary';
+import { canRenderImage } from '@/lib/upload';
 import { salePercentFor, unitPrice, unitCompareAt, productAvailable } from '@/lib/products';
 import type { Product } from '@/lib/products';
 
@@ -99,7 +100,14 @@ export default function ProductCard({ p, href }: ProductCardProps) {
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-          {p.img ? (
+          {/* 🔴 `canRenderImage`, not a truthiness check on `p.img`. The admin
+              image field accepts a PASTED value, and `next/image` refuses a
+              host missing from `remotePatterns` with a 400 — so a foreign URL
+              renders a broken-image icon here rather than falling through to
+              the placeholder tile below, which is the honest state for a
+              product whose picture we cannot serve. Same fault the blog's
+              ingested covers had; one predicate, in `upload.ts`. */}
+          {p.img && canRenderImage(p.img) ? (
             <Image
               src={p.img}
               alt={p.name}

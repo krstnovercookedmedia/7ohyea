@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase';
 import { reportError } from '@/lib/report';
 import { enforce } from '@/lib/rateLimitPublic';
 import { normalizeIngest } from '@/lib/blogIngest';
+import { rehostHeroImage } from '@/lib/blogHero';
 
 /**
  * Publish an article sent by an outside writing tool.
@@ -111,6 +112,22 @@ export async function POST(req: NextRequest) {
       alert: false,
     });
     return NextResponse.json({ error: parsed.error, receivedKeys: parsed.sawKeys ?? [] }, { status: 400 });
+  }
+
+  // 🔴 The hero image is COPIED ONTO OUR STORAGE before the row is written.
+  // The tool sends a URL on its own CDN, and `next/image` refuses any host
+  // outside `remotePatterns` with a 400 — so storing theirs verbatim rendered a
+  // broken icon on the index and the article (Andrew, 2026-09-28). Widening
+  // `remotePatterns` instead would hotlink a third party for ever, which is the
+  // bill this project already paid once when all 80 Wix blog images had to be
+  // rehosted off `static.wixstatic.com`.
+  //
+  // ⚠️ Best-effort by construction: `rehostHeroImage` returns null on every
+  // failure path, and null is exactly what `blogImage()` treats as "no picture
+  // chosen", so the post falls through to a brand photo. Losing a cover must
+  // never reject an article that is otherwise fine.
+  if (parsed.post.img) {
+    parsed.post.img = await rehostHeroImage(parsed.post.img, parsed.post.id);
   }
 
   const sb = createServiceClient();

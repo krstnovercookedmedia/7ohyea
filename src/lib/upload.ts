@@ -85,3 +85,44 @@ export function isUsableImageRef(value: string): boolean {
     return false;
   }
 }
+
+/**
+ * Will **`next/image`** render this source?
+ *
+ * 🔴 **A STRICTER question than `isUsableImageRef` above, and the difference is
+ * the bug.** That one asks "is this a sane reference" and passes *any* https
+ * URL. The optimizer additionally requires the host to be in
+ * `images.remotePatterns`, and refuses anything else **before it fetches**:
+ * `/_next/image?url=…` answers **400 `"url" parameter is not allowed`**. So the
+ * `<img>` renders pointing at a 400 and the reader sees a broken-image icon.
+ * Measured against a real `next start`, not inferred.
+ *
+ * 🔑 That is how the blog broke (Andrew, 2026-09-28: *"none of the article
+ * cover photos are showing up"*). `/api/blog/ingest` wrote the publishing
+ * tool's own `heroImageUrl` straight into `blog_posts.img`; nothing rehosted it
+ * and nothing checked the host, so every agency-written post rendered a broken
+ * icon while the Wix-imported posts beside them were fine — those had been
+ * rehosted onto our own bucket back in August.
+ *
+ * ⚠️ **`products.img` has the same exposure** and is why this lives here rather
+ * than in `blogImages.ts`: the admin image field accepts a *pasted* value, so a
+ * product can carry a foreign URL just as easily, and `ProductCard` renders it
+ * through `next/image` too. One predicate, both call sites.
+ *
+ * ⚠️ **The allow-list is a second copy of `next.config.ts`'s `remotePatterns`,
+ * tied to it by a test.** It cannot be imported — this module is read by the
+ * admin panel, a client component, and the config pulls in the whole redirect
+ * map. Two hand-written copies is the `trackingUrl()` failure, so
+ * `upload.test.ts` parses the config and fails if they disagree.
+ */
+export function canRenderImage(value: string): boolean {
+  const v = (value || '').trim();
+  if (!v) return false;
+  // Served by this app, so it never reaches the optimizer's allow-list.
+  if (v.startsWith('/')) return !v.startsWith('//');
+  let u: URL;
+  try { u = new URL(v); } catch { return false; }
+  if (u.protocol !== 'https:') return false;
+  return u.hostname.endsWith('.supabase.co')
+    && u.pathname.startsWith('/storage/v1/object/public/');
+}
