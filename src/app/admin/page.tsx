@@ -16,7 +16,7 @@ import {
 import { describeSendTime } from '@/lib/campaign';
 import { storeTimeOfDay } from '@/lib/storeTime';
 import { ORDER_EMAIL_KINDS, EMAIL_KIND_LABELS, emailKindLabel, type OrderEmailKind, type EmailLogRow } from '@/lib/emailLog';
-import { validateUpload } from '@/lib/upload';
+import { validateUpload, canRenderImage } from '@/lib/upload';
 import { parseEmailList, chunk, IMPORT_CHUNK } from '@/lib/subscriberImport';
 import { MIGRATE_CHUNK } from '@/lib/memberInvite';
 import { labelProxyUrl, autoPrintEnabled, setAutoPrint, printPdfBlob } from '@/lib/labelPrint';
@@ -745,6 +745,34 @@ function ImageField({
     }
   };
 
+  // Copy the address already in the box onto our storage. JSON rather than
+  // multipart, which is how the route tells the two apart.
+  //
+  // ⚠️ It sends `value` — what is in the field — and NOT a url from anywhere
+  // else, so what gets copied is what the warning above is about. The response
+  // replaces the field, which is the whole confirmation: the address turns into
+  // ours and the warning disappears on its own.
+  const importUrl = async () => {
+    setBusy(true); setErr('');
+    try {
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { 'x-admin-key': getAdminKey(), 'content-type': 'application/json' },
+        body: JSON.stringify({ url: value, productId, scope }),
+      });
+      const d = await res.json().catch(() => ({}));
+      // fetch does not throw on a 4xx/5xx — the rule this panel keeps
+      // relearning — so a refusal has to be read off the status or the field
+      // would be left unchanged with nothing said.
+      if (!res.ok) { setErr(d.error || 'Could not copy that image.'); return; }
+      onChange(d.url);
+    } catch {
+      setErr('Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div>
       <label htmlFor={pathId} style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>{label}</label>
@@ -808,6 +836,29 @@ function ImageField({
           <div id={helpId} role={err ? 'alert' : undefined} style={{ fontSize: 11.5, color: err ? 'var(--warn)' : 'var(--ink-3)', marginTop: 4, lineHeight: 1.4 }}>
             {err || 'JPEG, PNG, WebP or AVIF · up to 5 MB. Converted to WebP and resized automatically.'}
           </div>
+          {/* 🔴 A value that will NOT render in public, said so here.
+              `next/image` refuses a host outside `remotePatterns` before it
+              fetches, so somebody else's url is a broken icon on the article
+              and a blank tile on the shop — while the 56px preview two inches
+              to the left loads it perfectly, because that is a plain `<img>`
+              with no such rule. So the editor looked correct and the site did
+              not, which is how three published articles went without a cover
+              until Andrew noticed (2026-09-28).
+
+              ⚠️ The warning is the half that matters; the button is only the
+              convenience. A silent wrong value is what cost the time, and it
+              would cost it again for the next url pasted into this box. */}
+          {value && !canRenderImage(value) && (
+            <div role="status" style={{ marginTop: 8, padding: '8px 10px', border: '1px solid var(--warn)', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)', fontSize: 11.5, lineHeight: 1.45, color: 'var(--warn)' }}>
+              <strong>This picture is on someone else&rsquo;s website, so it will not show on the site.</strong>{' '}
+              Copy it onto our storage and it becomes ours — the same as uploading it.
+              <div style={{ marginTop: 6 }}>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void importUrl()}>
+                  {busy ? 'Copying…' : 'Copy it onto our storage'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

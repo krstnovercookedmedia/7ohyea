@@ -5151,6 +5151,69 @@ at y=494).
   usable body image. If somebody later adds a real illustration to one of those
   four, that last check fails and the hand-written row should go.
 
+## 🔴 A picture on someone else's host renders NOTHING, silently (2026-09-28)
+Andrew: *"none of the article cover photos are showing up for some reason"*.
+🔑 **`next/image` refuses a host missing from `remotePatterns` BEFORE it
+fetches** — `/_next/image?url=…` answers **400 `"url" parameter is not
+allowed`** — so the `<img>` renders perfectly while pointing at a 400, and the
+reader gets a broken icon. Measured against an allowed and a foreign host, not
+inferred.
+- 🔴 **The ARTICLE IMAGE arrives from a webhook, so nobody chose it and nobody
+  knew to look.** `/api/blog/ingest` stored BabyLoveGrowth's own CDN url
+  verbatim. `rehostHeroImage()` in `src/lib/blogHero.ts` now copies the bytes
+  onto our `product-images` bucket before the row is written.
+  ⚠️ **Not by widening `remotePatterns`**, which is the smaller diff and the
+  wrong answer: it hotlinks a third party for ever — the bill this project
+  already paid when all 80 Wix blog images had to be rehosted off
+  `static.wixstatic.com` in a hurry — it points our optimizer at somebody
+  else's origin, and it makes every future publisher a config change.
+  ⚠️ Best-effort by construction: every path returns **null**, never throws,
+  because losing a cover must not reject an article that is otherwise fine.
+  `ref` is the **storage-key hint the caller builds** (`blog-<slug>`), not an id
+  the function reads — one bucket holds covers and product photos, and the
+  prefix is what keeps them apart.
+- 🔴 **`canRenderImage()` in `upload.ts` is the ONE predicate**, read by
+  `blogImage()` and `ProductCard`. That is what fixed the posts **already in the
+  database** on deploy, with no re-ingest: a value that cannot render falls
+  through to the brand photo instead of a broken icon.
+  ⚠️ Distinct from the looser `isUsableImageRef()` beside it. This one answers
+  *"will `next/image` serve this?"* — https, `*.supabase.co`, and the public
+  storage path — and nothing else.
+  ⚠️ `ProductCard` had the same latent fault and nobody had reported it: the
+  admin image field accepts a **pasted** value, so a foreign product photo was a
+  broken tile rather than the placeholder.
+- 🔴 **THE WARNING IS THE FIX; the button is the convenience.** `/admin`'s 56px
+  preview is a plain `<img>` with no `remotePatterns` rule, so it loads a
+  foreign picture *perfectly* — the editor looked right while the site did not,
+  which is how three published articles went coverless. `ImageField` now says so
+  on `!canRenderImage(value)`, and offers **"Copy it onto our storage"**.
+- **The import is a JSON body on `/api/admin/upload`**, not a second route: one
+  resource ("give me an image at a url we serve"), so the permission check, the
+  `SCOPES` allowlist and `ensureBucket` stay in **one** copy. Multipart means
+  "here are the bytes", JSON means "copy this address".
+  🔴 **A null from the rehost is a REFUSAL here (502), never an ok.** It is
+  deliberately best-effort for the *webhook*; on a button somebody pressed,
+  answering ok with the old value back is indistinguishable from the button
+  doing nothing — on the one control whose whole job is to fix a silent failure.
+  ⚠️ It makes an outbound request to a caller-supplied url. What bounds it:
+  an admin permission for the scope **before** the fetch, https only, one 8s
+  timeout, a 25 MB ceiling, and sharp must decode the bytes as an image.
+  ⚠️ **The admin panel must never import `blogHero.ts`** — it reads the service
+  key and imports `sharp`, and `/admin` is a client component. Pinned.
+- 🔑 **The already-stored urls are still intact**, because the render fix only
+  changed what is *drawn*. So an ingested article's real cover is recoverable by
+  opening it in /admin → Blog → Edit and pressing the button; uploading a file
+  wins over both, as it always did.
+- Pinned by `blogHero.test.ts` (19 tests) and `imageImport.test.ts` (15 tests,
+  **ten mutations verified**). Browser check:
+  **`scratchpad/verify-image-import.js`**, which reads the **request body that
+  leaves the browser**.
+  ⚠️ Two traps in it, each of which reads as the Blog tab being broken: the
+  admin fetches **`/api/admin/blog`**, not the public `/api/blog`, so stubbing
+  the wrong one lets the catch-all answer `{}` and the list renders empty; and
+  Playwright tries the **last-registered** route first, so the
+  `**/api/admin/**` catch-all must go in before the specific stubs.
+
 ## Blog index: Tiles / List (`src/lib/blogView.ts`)
 - The toggle beside the sort control. Thirty-nine articles is past the point
   where a three-across photo grid is the only sensible shape.

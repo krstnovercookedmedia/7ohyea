@@ -54,8 +54,14 @@ const MAX_BYTES = 25 * 1024 * 1024;
  * else, (b) strips metadata, and (c) normalises everything to WebP so
  * `storageKey`'s content hash means the same thing for every object in the
  * bucket.
+ *
+ * ⚠️ `ref` is the **storage-key hint**, not an id to interpret — the caller
+ * decides how the object is named, exactly as it does for the multipart
+ * uploader. The ingest route passes `blog-<slug>`; the admin's "copy it onto
+ * our storage" button passes whatever it is editing. It also labels the
+ * `error_log` detail, so make it something a person can look up.
  */
-export async function rehostHeroImage(url: string, postId: string): Promise<string | null> {
+export async function rehostHeroImage(url: string, ref: string): Promise<string | null> {
   const src = String(url || '').trim();
   // Only ever reach out over https to a real host. A `file:` or `http:` URL
   // here would be a request this server makes on behalf of whoever can call the
@@ -64,7 +70,7 @@ export async function rehostHeroImage(url: string, postId: string): Promise<stri
   try { parsed = new URL(src); } catch { return null; }
   if (parsed.protocol !== 'https:') {
     void reportError('blog.hero.scheme', new Error(`refused ${parsed.protocol}//`), {
-      detail: { postId, url: src.slice(0, 200) }, alert: false,
+      detail: { ref, url: src.slice(0, 200) }, alert: false,
     });
     return null;
   }
@@ -81,14 +87,14 @@ export async function rehostHeroImage(url: string, postId: string): Promise<stri
     }
     if (!res.ok) {
       void reportError('blog.hero.fetch', new Error(`HTTP ${res.status}`), {
-        detail: { postId, url: src.slice(0, 200) }, alert: false,
+        detail: { ref, url: src.slice(0, 200) }, alert: false,
       });
       return null;
     }
     const raw = Buffer.from(await res.arrayBuffer());
     if (raw.length > MAX_BYTES) {
       void reportError('blog.hero.toobig', new Error(`${raw.length} bytes`), {
-        detail: { postId, url: src.slice(0, 200) }, alert: false,
+        detail: { ref, url: src.slice(0, 200) }, alert: false,
       });
       return null;
     }
@@ -100,13 +106,13 @@ export async function rehostHeroImage(url: string, postId: string): Promise<stri
   } catch (e) {
     // Covers the abort, a DNS failure, and sharp refusing to decode — all of
     // which mean the same thing to the caller: there is no usable picture.
-    void reportError('blog.hero.read', e, { detail: { postId, url: src.slice(0, 200) }, alert: false });
+    void reportError('blog.hero.read', e, { detail: { ref, url: src.slice(0, 200) }, alert: false });
     return null;
   }
 
   try {
     const sb = createServiceClient();
-    const key = storageKey(`blog-${postId}`, processed);
+    const key = storageKey(ref, processed);
     const { error } = await sb.storage.from(BUCKET).upload(key, processed, {
       contentType: 'image/webp',
       // Same bytes ⇒ same key, so an overwrite is byte-identical. That is also
@@ -115,19 +121,19 @@ export async function rehostHeroImage(url: string, postId: string): Promise<stri
       cacheControl: '31536000',
     });
     if (error) {
-      void reportError('blog.hero.store', error, { detail: { postId, key }, alert: false });
+      void reportError('blog.hero.store', error, { detail: { ref, key }, alert: false });
       return null;
     }
     const base = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
     if (!base) {
       void reportError('blog.hero.config', new Error('NEXT_PUBLIC_SUPABASE_URL is not set'), {
-        detail: { postId }, alert: false,
+        detail: { ref }, alert: false,
       });
       return null;
     }
     return publicUrl(base, key);
   } catch (e) {
-    void reportError('blog.hero.store', e, { detail: { postId }, alert: false });
+    void reportError('blog.hero.store', e, { detail: { ref }, alert: false });
     return null;
   }
 }

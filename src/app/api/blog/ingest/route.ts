@@ -127,7 +127,11 @@ export async function POST(req: NextRequest) {
   // chosen", so the post falls through to a brand photo. Losing a cover must
   // never reject an article that is otherwise fine.
   if (parsed.post.img) {
-    parsed.post.img = await rehostHeroImage(parsed.post.img, parsed.post.id);
+    // `blog-<slug>` is the STORAGE KEY HINT, not an id the function reads — the
+    // caller names its own object, as it does for the multipart uploader. The
+    // prefix is what keeps an article's cover from colliding with a product
+    // photo of the same name in the one bucket they share.
+    parsed.post.img = await rehostHeroImage(parsed.post.img, `blog-${parsed.post.id}`);
   }
 
   const sb = createServiceClient();
