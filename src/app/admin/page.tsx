@@ -26,6 +26,7 @@ import {
   type LoyaltyFieldSpec, type LoyaltySettings,
 } from '@/lib/loyaltyAdmin';
 import { blogImage } from '@/lib/blogImages';
+import { mailtoReplyHref, gmailReplyHref } from '@/lib/inquiryReply';
 import { aFetch, setAdminKey, clearAdminKey, getAdminKey } from '@/lib/adminClient';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ImageCropper from '@/components/ImageCropper';
@@ -2739,7 +2740,7 @@ function InquiriesSection({ rows, loading, error, capped, limit, onReload }: {
             inquiries", and repeating it directly underneath said the same thing
             twice in the same two words. */}
         <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: 0, maxWidth: 460 }}>
-          Sent from the Wholesale, Partner and Contact pages. Reply from your own mailbox — the address is on each one.
+          Sent from the Wholesale, Partner and Contact pages. Press Reply to answer from your mailbox — it opens a draft addressed to them, with their message quoted.
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input
@@ -2841,13 +2842,35 @@ function InquiriesSection({ rows, loading, error, capped, limit, onReload }: {
                   <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                     {r.message}
                   </p>
-                  <div style={{ marginTop: 8, fontSize: 12.5, overflowWrap: 'anywhere' }}>
-                    <a href={`mailto:${r.email}?subject=${encodeURIComponent('Re: ' + (r.subject || 'your inquiry'))}`}
-                      style={{ color: 'var(--forest)' }}>{r.email}</a>
+                  <div style={{ marginTop: 8, fontSize: 12.5, overflowWrap: 'anywhere', color: 'var(--ink-3)' }}>
+                    {r.email}
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
-                  <button className={'btn btn-sm' + (r.read ? ' btn-ghost' : ' btn-primary')} style={{ fontSize: 12 }}
+                  {/* Reply is THE action on an inquiry, so it is the one red
+                      button. Opening a reply also marks it read — the draft is
+                      open, so it is being dealt with, and leaving it "New"
+                      keeps the Messages badge counting something answered. */}
+                  {(() => {
+                    const mailto = mailtoReplyHref(r);
+                    const gmail = gmailReplyHref(r);
+                    const markRead = () => { if (!r.read) void patch(r.id, true); };
+                    if (!mailto || !gmail) {
+                      return <span style={{ fontSize: 11.5, color: 'var(--warn)', maxWidth: 140 }}>This address can&apos;t be replied to from here — copy it above.</span>;
+                    }
+                    return (
+                      <>
+                        <a className="btn btn-primary btn-sm" style={{ fontSize: 12 }} href={mailto} onClick={markRead}>
+                          ✉ Reply by email
+                        </a>
+                        <a className="btn btn-ghost btn-sm" style={{ fontSize: 12 }} href={gmail} target="_blank" rel="noopener noreferrer" onClick={markRead}
+                          title="Opens a reply in Gmail in a new tab — use this if Reply by email does nothing on this computer">
+                          Reply in Gmail ↗
+                        </a>
+                      </>
+                    );
+                  })()}
+                  <button className="btn btn-sm btn-ghost" style={{ fontSize: 12 }}
                     disabled={busy === r.id}
                     onClick={() => patch(r.id, !r.read)}>
                     {r.read ? 'Mark unread' : 'Mark read'}
@@ -6968,10 +6991,15 @@ function EmailsSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Record<string, string>>({});
   const [testTo, setTestTo] = useState('');
+  // The abandoned-cart on/off switch. `null` = the server could not read it,
+  // so no toggle is offered (a guessed state the owner then saves would flip it
+  // over a blip); `undefined` = an older API that does not report it.
+  const [cartOn, setCartOn] = useState<boolean | null | undefined>(undefined);
 
   const load = () => {
     aFetch('/api/admin/email-templates').then(r => r.json()).then(d => {
       const list: EmailTpl[] = d.templates || [];
+      setCartOn(typeof d.abandonedCartEnabled === 'boolean' ? d.abandonedCartEnabled : d.abandonedCartEnabled === null ? null : undefined);
       setTpls(list);
       const dr: Record<string, { subject: string; body: string }> = {};
       list.forEach(t => { dr[t.key] = { subject: t.subject, body: t.body }; });
@@ -6984,6 +7012,22 @@ function EmailsSection() {
   const setDraft = (k: string, f: 'subject' | 'body', v: string) => setDrafts(d => ({ ...d, [k]: { ...d[k], [f]: v } }));
   const save = async (k: string) => { setBusy(k); const r = await aFetch('/api/admin/email-templates', { method: 'PUT', body: JSON.stringify({ key: k, ...drafts[k] }) }); const d = await r.json(); flash(k, d.ok ? 'Saved' : (d.error || 'Error')); setBusy(null); if (d.ok) load(); };
   const reset = async (k: string) => { if (!confirm('Reset this email to its default wording?')) return; setBusy(k); await aFetch('/api/admin/email-templates?key=' + k, { method: 'DELETE' }); const t = tpls.find(x => x.key === k); if (t) setDrafts(d => ({ ...d, [k]: { subject: t.defaultSubject, body: t.defaultBody } })); flash(k, 'Reset to default'); setBusy(null); load(); };
+  // `aFetch` does not throw on a 4xx, so the response is checked: a switch
+  // that shows "Off" while the server refused the write is a reminder email
+  // still going out to customers.
+  const toggleCart = async () => {
+    if (typeof cartOn !== 'boolean') return;
+    const next = !cartOn;
+    if (!next && !confirm('Stop sending the "you left something in your cart" email? No reminders go out until you switch it back on.')) return;
+    setBusy('cart-toggle');
+    try {
+      const r = await aFetch('/api/admin/email-templates', { method: 'PATCH', body: JSON.stringify({ abandonedCartEnabled: next }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) { setCartOn(next); flash('abandoned_cart', next ? 'Switched on' : 'Switched off'); }
+      else flash('abandoned_cart', d.error || `Could not save (HTTP ${r.status})`);
+    } catch { flash('abandoned_cart', 'Could not reach the server'); }
+    setBusy(null);
+  };
   const test = async (k: string) => { if (!testTo) { flash(k, 'Enter a test email up top'); return; } setBusy(k + '-t'); const r = await aFetch('/api/admin/email-templates', { method: 'POST', body: JSON.stringify({ key: k, ...drafts[k], to: testTo }) }); const d = await r.json(); flash(k, d.ok ? 'Test sent ✓' : (d.error || 'Error')); setBusy(null); };
 
   if (loading) return <p style={{ color: 'var(--ink-3)' }}>Loading…</p>;
@@ -7002,6 +7046,30 @@ function EmailsSection() {
           <div key={t.key} className="card" style={{ padding: '20px 24px' }}>
             <div style={{ fontSize: 15, fontWeight: 700 }}>{t.label}{t.customized && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--forest)', fontWeight: 600 }}>· customized</span>}</div>
             <div style={{ fontSize: 13, color: 'var(--ink-3)', margin: '2px 0 12px' }}>{t.description}</div>
+            {t.key === 'abandoned_cart' && cartOn !== undefined && (
+              <div style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+                padding: '10px 14px', marginBottom: 14, borderRadius: 'var(--r-sm)',
+                background: cartOn === false ? 'var(--warn-bg)' : 'var(--paper-2)',
+                border: '1px solid var(--line)',
+              }}>
+                <span style={{ fontSize: 13.5, color: cartOn === false ? 'var(--warn)' : 'var(--ink-2)', fontWeight: 600 }}>
+                  {cartOn === null
+                    ? "Couldn't read whether this email is switched on — reload to try again."
+                    : cartOn
+                      ? 'On — sent automatically once a day to shoppers who left checkout without ordering.'
+                      : 'Off — this email is not being sent to anyone.'}
+                </span>
+                {cartOn !== null && (
+                  <button
+                    className={'btn btn-sm ' + (cartOn ? 'btn-ghost' : 'btn-primary')}
+                    role="switch" aria-checked={cartOn}
+                    onClick={toggleCart} disabled={busy === 'cart-toggle'}>
+                    {busy === 'cart-toggle' ? 'Saving…' : cartOn ? 'Turn off' : 'Turn on'}
+                  </button>
+                )}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
               {t.placeholders.map(p => <span key={p.key} className="mono" title={p.desc} style={{ fontSize: 11.5, background: 'var(--paper-2)', border: '1px solid var(--line)', borderRadius: 6, padding: '3px 7px', color: 'var(--ink-2)' }}>{'{{' + p.key + '}}'}</span>)}
             </div>

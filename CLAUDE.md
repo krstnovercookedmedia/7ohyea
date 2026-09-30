@@ -2316,6 +2316,24 @@ the detail line under each row carries whatever identifies the card.
     a cluster and fall through to the "ships today" fallback — promising same-day
     dispatch on a closed day.
 
+### 📅 The timer warns about a closed weekday a week ahead (2026-09-30)
+Client: *"a notification or a banner in the timer ... that there's an upcoming
+holiday"*. `upcomingHolidays()` / `holidayNotice()` in `shippingHolidays.ts`
+(still import-free) → a `.ship-holiday` row on **all three** timer variants
+(home hero, product page, /shop). `HOLIDAY_NOTICE_DAYS` = 7.
+- Judged on the **store's** calendar (`SITE.shipping.timeZone`), never the
+  visitor's — a closure is a fact about the Nanaimo post office.
+- **Weekend holidays are left out** (Boxing Day 2026 is a Saturday; the
+  observed Monday is its own entry and is the one shown).
+- 🔴 **A sibling of the strip, never inside it.** The strip's height is
+  reserved by its placeholder and measured to the pixel; the notice is its own
+  row (`flex: 1 0 100%` in the /shop results row) that mounts with the clock.
+  Accepted cost: a row appearing after hydration, **only** in the week before a
+  closed weekday.
+- **Amber, not red** — a holiday is expected, not an error.
+- Pinned by `holidayNotice.test.ts`; browser check
+  `verify-holiday-reply-cart.js` fakes the clock (Fri Oct 9 → Thanksgiving).
+
 ### The checkout's quoting effect — "rates keep flashing rates not available"
 Reported by the client 2026-09-11. **Three causes, none of them in the rate
 code**: `getRates()`, both providers and `/api/shipping-rates` were working
@@ -5933,6 +5951,27 @@ this fault from a screenshot alone.
 - `priceOrder` takes the catalogue and a Supabase client as arguments, so the
   whole computation is testable without a database — see `checkout.test.ts`.
 
+## The abandoned-cart email has an ON/OFF switch (2026-09-30)
+Client: *"a function where we can turn off the 'you left something in your
+cart' email"*. `/admin` → Emails → the Abandoned-cart card → **Turn off / Turn
+on**. Stored as the `site_content` row **`abandoned_cart_email_enabled`**
+(`src/lib/abandonedCartSetting.ts`) — **no migration, no env var**, takes effect
+on the next daily cron run.
+- 🔴 **Absent means ON; unreadable means DON'T SEND.** No row = every store that
+  never touched it, so today's behaviour is kept. A failed read in the cron is a
+  500 + `cron.abandoned-cart.setting` and sends nothing — it may be switched
+  off, and emailing customers against that is worse than one skipped day.
+- The admin GET reports an unreadable setting as `null` and offers **no toggle**
+  (a guessed state saved back would flip it over a blip). The toggle checks
+  `res.ok` before showing the new state.
+- Carts are **not** marked reminded while it is off, so switching it back on
+  picks up carts still inside the 7-day window.
+- ⚠️ The PATCH on `/api/admin/email-templates` writes **that one key only**;
+  `loyaltyEditor.test.ts`'s site_content guard allows it by
+  `ABANDONED_CART_EMAIL_KEY`. Cart capture (`/api/abandoned-cart`) keeps running
+  either way, so Reports still counts abandoned checkouts.
+- Pinned by `abandonedCartSetting.test.ts`.
+
 ## Error monitoring (src/lib/report.ts)
 Several paths here fail **open** on purpose so a third-party outage can't break
 checkout — email, loyalty award/reverse/referral, the loyalty config read. That's
@@ -6064,6 +6103,17 @@ are all called with the service key; none is meant to be reachable from a browse
   matches on that shape rather than on gate names — routes gate through
   `requirePerm`, `hasPerm`, a local `auth(req)` and a local `isAdmin(req)`, and
   widening a name list every time is how the check erodes.
+
+### Reply buttons on each inquiry (`src/lib/inquiryReply.ts`, 2026-09-30)
+**✉ Reply by email** (`mailto:`) and **Reply in Gmail ↗** (compose URL, new
+tab), subject `Re: …` and the message quoted. Opening either marks it read.
+- 🔴 **Two links because a bare mailto can do NOTHING** on a computer with no
+  mail app set up, and the store's inbox is Gmail in a browser.
+- 🔴 **The address is checked before it goes into a URL** — it came from a
+  public form, and one carrying `?`/`&`/`#` would add recipients or rewrite the
+  subject. An unsafe one gets no button.
+- The quote is capped at `REPLY_QUOTE_MAX` (800) — long mailto URLs get
+  truncated mid-escape and open a blank draft.
 
 ## Site navigation
 - **The desktop header's "More" dropdown is gone.** `NAV_LINKS` (Shop, Handling &

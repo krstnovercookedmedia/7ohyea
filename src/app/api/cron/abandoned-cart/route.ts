@@ -5,6 +5,8 @@ import { sendEmail, orderItemsHtml } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
 import { orderLines } from '@/lib/orderLine';
 import { getProducts } from '@/lib/productsServer';
+import { reportError } from '@/lib/report';
+import { ABANDONED_CART_EMAIL_KEY, abandonedCartEnabledFrom } from '@/lib/abandonedCartSetting';
 
 const RECOVERY_CODE = 'COMEBACK5';
 const RECOVERY_MIN = 25;
@@ -22,6 +24,25 @@ export async function GET(req: NextRequest) {
   }
 
   const sb = createServiceClient();
+
+  // The owner's on/off switch (/admin → Emails). Checked before anything is
+  // queried or sent. A failed read SENDS NOTHING: it may be switched off, and
+  // emailing customers against that is worse than one skipped day.
+  const { data: setting, error: settingError } = await sb
+    .from('site_content')
+    .select('value')
+    .eq('key', ABANDONED_CART_EMAIL_KEY)
+    .maybeSingle();
+  if (settingError) {
+    await reportError('cron.abandoned-cart.setting', settingError);
+    return NextResponse.json({ error: 'Could not read the on/off setting; nothing sent.' }, { status: 500 });
+  }
+  if (!abandonedCartEnabledFrom(setting?.value)) {
+    // Carts are NOT marked reminded, so switching it back on resumes with the
+    // carts still inside the 7-day window rather than skipping them for ever.
+    return NextResponse.json({ ok: true, disabled: true, sent: 0 });
+  }
+
   const now = Date.now();
   const recentCutoff = new Date(now - GRACE_MS).toISOString();
   const oldCutoff = new Date(now - WINDOW_MS).toISOString();

@@ -6,6 +6,7 @@ import { DEFAULT_TEMPLATES, renderEmail, type TemplateKey } from '@/lib/emailTem
 import { SITE } from '@/config/site';
 import { RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
 import { absoluteUrl } from '@/lib/seo';
+import { ABANDONED_CART_EMAIL_KEY, abandonedCartEnabledFrom, abandonedCartValue } from '@/lib/abandonedCartSetting';
 
 const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
 
@@ -69,7 +70,33 @@ export async function GET(req: NextRequest) {
       defaultBody: def.body,
     };
   });
-  return NextResponse.json({ templates });
+
+  // The abandoned-cart on/off switch lives beside that email's card. `null`
+  // when it could not be read, so the panel shows "unknown" and refuses to
+  // offer a toggle — pre-filling a switch with a guess the owner then saves is
+  // how a blip would silently flip it.
+  const { data: setting, error: settingError } = await sb
+    .from('site_content').select('value').eq('key', ABANDONED_CART_EMAIL_KEY).maybeSingle();
+  const abandonedCartEnabled = settingError ? null : abandonedCartEnabledFrom(setting?.value);
+
+  return NextResponse.json({ templates, abandonedCartEnabled });
+}
+
+// Turn the abandoned-cart reminder on or off. Writes EXACTLY one site_content
+// key and nothing else — see abandonedCartSetting.ts for why that matters.
+export async function PATCH(req: NextRequest) {
+  if (!requirePerm(req, 'emails')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { abandonedCartEnabled } = await req.json().catch(() => ({}));
+  if (typeof abandonedCartEnabled !== 'boolean') {
+    return NextResponse.json({ error: 'abandonedCartEnabled must be true or false' }, { status: 400 });
+  }
+  const sb = createServiceClient();
+  const { error } = await sb.from('site_content').upsert(
+    { key: ABANDONED_CART_EMAIL_KEY, value: abandonedCartValue(abandonedCartEnabled), updated_at: new Date().toISOString() },
+    { onConflict: 'key' },
+  );
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ ok: true, abandonedCartEnabled });
 }
 
 export async function PUT(req: NextRequest) {

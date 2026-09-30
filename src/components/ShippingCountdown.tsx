@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { SITE } from '@/config/site';
 import { RED_ON_DARK, RED_RGB } from '@/config/brand';
-import { isShippingDay, holidayOn } from '@/lib/shippingHolidays';
+import { isShippingDay, holidayOn, upcomingHolidays, holidayNotice } from '@/lib/shippingHolidays';
 import PaymentMarks from './PaymentMarks';
 
 // Wall-clock time in a timezone → absolute UTC ms (DST-safe).
@@ -143,7 +143,7 @@ function Unit({ value, label }: { value: string; label: string }) {
  * is invisible on the other — don't share the palette between them.
  */
 export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'hero' | 'compact' | 'inline' } = {}) {
-  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; shipLabel: string; localTime: string; holidayName: string | null } | null>(null);
+  const [state, setState] = useState<{ h: string; m: string; s: string; shipsToday: boolean; shipLabel: string; localTime: string; holidayName: string | null; holidayNote: string | null } | null>(null);
 
   useEffect(() => {
     const tick = () => {
@@ -156,6 +156,10 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
       // When it dispatches: "today", "tomorrow", or the named weekday (so a
       // Friday-night / weekend visitor sees "Monday", never Saturday).
       const shipLabel = shipsToday ? 'today' : daysAhead === 1 ? 'tomorrow' : DAY_NAMES[shipDow];
+      // Closed weekdays coming up, judged on the STORE's calendar (Nanaimo), not
+      // the visitor's — a closure is a fact about the post office there.
+      const today = partsInTz(Date.now(), SITE.shipping.timeZone);
+      const holidayNote = holidayNotice(upcomingHolidays(today.y, today.mo, today.d));
       setState({
         h: pad(Math.floor(total / 3600)),
         m: pad(Math.floor((total % 3600) / 60)),
@@ -164,6 +168,7 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
         shipLabel,
         localTime,
         holidayName,
+        holidayNote,
       });
     };
     tick();
@@ -238,9 +243,19 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
         </span>
       </>
     );
+    // The holiday notice is a SIBLING of the strip, never inside it: the strip's
+    // height is reserved by its placeholder and measured to the pixel (see
+    // CLAUDE.md, "/shop above the fold"), and a second sentence inside it would
+    // wrap every phone width to three lines. As its own row it costs height
+    // only in the week before a closure, which is when it is worth it.
+    const note = state.holidayNote && (
+      <span className={`ship-holiday ship-holiday-${variant}`} role="note">
+        <span aria-hidden>📅</span> {state.holidayNote}
+      </span>
+    );
     return variant === 'inline'
-      ? <span className="ship-inline">{line}</span>
-      : <div className="ship-compact">{line}</div>;
+      ? <><span className="ship-inline">{line}</span>{note}</>
+      : <><div className="ship-compact">{line}</div>{note}</>;
   }
 
   const sep = (
@@ -300,6 +315,13 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
           They sit at the bottom rather than beside the timer because there is
           only ~70px spare beside the digits on a phone — enough for two marks
           at an unreadable size, or for these four across the full width. */}
+      {/* Above the payment marks, so it reads as part of the dispatch
+          message rather than as a footnote to the card logos. */}
+      {state.holidayNote && (
+        <div className="ship-holiday ship-holiday-hero" role="note">
+          <span aria-hidden>📅</span> {state.holidayNote}
+        </div>
+      )}
       <PaymentMarks />
     </div>
   );

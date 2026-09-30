@@ -60,7 +60,9 @@ describe('site_content has no generic editor', () => {
       if (!/\.upsert\(|\.update\(|\.insert\(/.test(src)) continue;
       // A writer is acceptable if it constrains which keys it will accept —
       // either an allow-list it checks, or a fixed set it derives itself.
-      const constrained = /CHAT_KEYS|settingsToRows|LOYALTY_KEYS/.test(src);
+      // ABANDONED_CART_EMAIL_KEY: /api/admin/email-templates writes that ONE
+      // key (the abandoned-cart on/off switch) and nothing else.
+      const constrained = /CHAT_KEYS|settingsToRows|LOYALTY_KEYS|ABANDONED_CART_EMAIL_KEY/.test(src);
       if (!constrained) offenders.push(`api/admin/${name.name}/route.ts`);
     }
     expect(offenders, `These write site_content without constraining the key:\n${offenders.join('\n')}`)

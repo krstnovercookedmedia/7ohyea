@@ -87,3 +87,84 @@ export function coverageEndMs(): number {
   const [y, mo, d] = last.split('-').map(Number);
   return Date.UTC(y, mo - 1, d);
 }
+
+/**
+ * How far ahead the timer warns about a closed day. A week covers the case
+ * that matters — the Friday before a long weekend — without a notice sitting
+ * on the site for most of a month before Christmas.
+ */
+export const HOLIDAY_NOTICE_DAYS = 7;
+
+export interface UpcomingHoliday {
+  /** ISO `YYYY-MM-DD`. */
+  iso: string;
+  name: string;
+  /** 0 = today, 1 = tomorrow … */
+  daysAway: number;
+  /** 0 = Sunday … 6 = Saturday. */
+  dow: number;
+  mo: number;
+  d: number;
+}
+
+/**
+ * Closed WEEKDAYS from today through the next `days - 1` days, soonest first.
+ *
+ * Client, 2026-09-30: *"add a notification or a banner in the timer where you
+ * could show that there's an upcoming holiday"*. The countdown already skipped
+ * holidays when working out the dispatch day, but it only ever said so AFTER
+ * the fact — on the Friday before Thanksgiving it announced "ships Tuesday" the
+ * moment the cutoff passed, and until then nothing warned that Monday was shut.
+ *
+ * ⚠️ **Weekend holidays are left out on purpose.** Boxing Day 2026 is a
+ * Saturday: nothing ships then anyway, so naming it tells a customer about a
+ * closure that changes nothing. The observed Monday is the one that matters,
+ * and that is its own entry in `NO_SHIP_DATES`.
+ *
+ * Takes the calendar date (in the store's timezone — the caller converts)
+ * rather than an instant, so this file stays free of timezone logic and
+ * import-free.
+ */
+export function upcomingHolidays(y: number, mo: number, d: number, days = HOLIDAY_NOTICE_DAYS): UpcomingHoliday[] {
+  const out: UpcomingHoliday[] = [];
+  const base = Date.UTC(y, mo - 1, d);
+  for (let i = 0; i < days; i++) {
+    const t = new Date(base + i * 86_400_000);
+    const yy = t.getUTCFullYear(), mm = t.getUTCMonth() + 1, dd = t.getUTCDate();
+    const dow = t.getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    const name = holidayOn(yy, mm, dd);
+    if (name) out.push({ iso: isoDate(yy, mm, dd), name, daysAway: i, dow, mo: mm, d: dd });
+  }
+  return out;
+}
+
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The sentence the timer shows, or null when no closed weekday is coming up.
+ *
+ * "Closed today for Truth and Reconciliation Day — no parcels ship."
+ * "Closed Mon, Oct 12 for Thanksgiving — no parcels ship that day."
+ * "Closed Fri, Dec 25 (Christmas Day) and Mon, Dec 28 (Boxing Day (observed))…"
+ *
+ * Month names are spelled out here rather than via `Intl` so the server and
+ * every browser produce the same string — this text renders on a clock that
+ * mounts after hydration, but a locale-dependent sentence is still one a test
+ * cannot pin.
+ */
+export function holidayNotice(list: UpcomingHoliday[]): string | null {
+  if (list.length === 0) return null;
+  const when = (h: UpcomingHoliday) =>
+    h.daysAway === 0 ? 'today'
+      : h.daysAway === 1 ? 'tomorrow'
+        : `${SHORT_DAYS[h.dow]}, ${SHORT_MONTHS[h.mo - 1]} ${h.d}`;
+  if (list.length === 1) {
+    const h = list[0];
+    return `Closed ${when(h)} for ${h.name} — no parcels ship ${h.daysAway === 0 ? 'today' : 'that day'}.`;
+  }
+  const parts = list.map((h) => `${when(h)} (${h.name})`);
+  const joined = parts.length === 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `Closed ${joined} — no parcels ship on those days.`;
+}
