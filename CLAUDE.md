@@ -2325,14 +2325,19 @@ holiday"*. `upcomingHolidays()` / `holidayNotice()` in `shippingHolidays.ts`
   visitor's — a closure is a fact about the Nanaimo post office.
 - **Weekend holidays are left out** (Boxing Day 2026 is a Saturday; the
   observed Monday is its own entry and is the one shown).
-- 🔴 **A sibling of the strip, never inside it.** The strip's height is
-  reserved by its placeholder and measured to the pixel; the notice is its own
-  row (`flex: 1 0 100%` in the /shop results row) that mounts with the clock.
-  Accepted cost: a row appearing after hydration, **only** in the week before a
-  closed weekday.
-- **Amber, not red** — a holiday is expected, not an error.
+- 🔴 **ONE box, two rows — the holiday line sits INSIDE the dispatch strip**
+  on /shop and the product page (client, same day: *"can you combine the two
+  messages instead?"*). It shipped first as a separate amber panel under the
+  strip, which read as two unrelated alerts stacked up. `.has-holiday` turns
+  the box into a column with a dashed divider; `.ship-strip-main` keeps the dot
+  and the sentence on one row so the dot can never be stranded alone.
+  Ink text, not amber — a third colour inside the red tint competes with the
+  red digits. The hero keeps its own row inside its dark panel.
+  Accepted cost: the box grows after hydration (390px: 49 → 78px), **only** in
+  the week before a closed weekday; an ordinary week is unchanged.
 - Pinned by `holidayNotice.test.ts`; browser check
-  `verify-holiday-reply-cart.js` fakes the clock (Fri Oct 9 → Thanksgiving).
+  `verify-holiday-combined.js` fakes the clock (Fri Oct 9 → Thanksgiving) and
+  asserts no holiday row renders outside a box.
 
 ### The checkout's quoting effect — "rates keep flashing rates not available"
 Reported by the client 2026-09-11. **Three causes, none of them in the rate

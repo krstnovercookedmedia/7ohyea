@@ -243,19 +243,25 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
         </span>
       </>
     );
-    // The holiday notice is a SIBLING of the strip, never inside it: the strip's
-    // height is reserved by its placeholder and measured to the pixel (see
-    // CLAUDE.md, "/shop above the fold"), and a second sentence inside it would
-    // wrap every phone width to three lines. As its own row it costs height
-    // only in the week before a closure, which is when it is worth it.
+    // The holiday notice is a SECOND ROW INSIDE the same box (client,
+    // 2026-09-30: "can you combine the two messages instead?"). As a separate
+    // panel under the strip it read as two unrelated alerts stacked up, when it
+    // is one fact about the same parcel: when it leaves. The main line keeps
+    // its own flex row (`.ship-strip-main`) so the dot can never be stranded
+    // on a line of its own once the box turns into a column.
+    // The box only grows in the week before a closed weekday — the strip's
+    // reserved height is still the floor, so an ordinary week is unchanged.
     const note = state.holidayNote && (
-      <span className={`ship-holiday ship-holiday-${variant}`} role="note">
-        <span aria-hidden>📅</span> {state.holidayNote}
+      <span className="ship-holiday-row" role="note">
+        <span aria-hidden>📅</span>
+        <span>{state.holidayNote}</span>
       </span>
     );
+    const body = note ? <><span className="ship-strip-main">{line}</span>{note}</> : line;
+    const cls = note ? ' has-holiday' : '';
     return variant === 'inline'
-      ? <><span className="ship-inline">{line}</span>{note}</>
-      : <><div className="ship-compact">{line}</div>{note}</>;
+      ? <span className={`ship-inline${cls}`}>{body}</span>
+      : <div className={`ship-compact${cls}`}>{body}</div>;
   }
 
   const sep = (

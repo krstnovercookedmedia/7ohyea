@@ -1001,30 +1001,36 @@ img { display: block; max-width: 100%; }
 }
 .ship-inline-ph                        { visibility: hidden; }
 /* 📅 The upcoming-holiday notice (client, 2026-09-30: "a notification or a
-   banner in the timer ... that there's an upcoming holiday"). One class for all
-   three timer variants, so the three surfaces quoting this cutoff also warn
-   about a closure in the same voice.
-   ⚠️ AMBER, not red, on paper: amber on this site means "expected, plan for
-   it" (the card-statement note); red means something is wrong, which a public
-   holiday is not.
-   🔴 It is its OWN row (`flex: 1 0 100%` inside the /shop results row), never
-   part of the strip, whose height is reserved by a placeholder and measured to
-   the pixel. It appears only in the week before a closed weekday, so the cost
-   of a row that mounts with the clock is paid only when it is worth paying. */
+   banner in the timer ... that there's an upcoming holiday", then "can you
+   combine the two messages instead?").
+   🔴 On /shop and the product page it is a SECOND ROW INSIDE the dispatch box,
+   not a panel of its own: two stacked boxes read as two unrelated alerts, and
+   this is one fact about when the parcel leaves. `.has-holiday` turns the box
+   into a column; `.ship-strip-main` keeps the dot and the sentence on one row
+   so wrapping can never strand the dot alone.
+   Ink, not amber, inside the red tint — an amber line on a red panel is a
+   third colour competing with the red digits. The dashed rule is what makes it
+   read as a second line of one message rather than a wrapped sentence.
+   It appears only in the week before a closed weekday; the strip's reserved
+   height is still the floor, so an ordinary week costs nothing. */
+.ship-compact.has-holiday,
+.ship-inline.has-holiday   { flex-direction: column; align-items: stretch; gap: 6px; }
+.ship-strip-main           { display: flex; align-items: center; gap: 8px; }
+.ship-holiday-row {
+  display: flex; align-items: flex-start; gap: 7px;
+  padding-top: 6px; border-top: 1px dashed var(--forest-line);
+  font-size: 12.5px; line-height: 1.35; font-weight: 600; color: var(--ink-2);
+}
+/* The hero sits on the dark banner, so there it stays its own row inside the
+   panel, white on a translucent dark wash. */
 .ship-holiday {
   display: flex; align-items: flex-start; gap: 7px;
   padding: 7px 11px; border-radius: var(--r-sm);
-  background: var(--warn-bg); color: var(--warn);
-  border: 1px solid rgba(160, 82, 8, .25);
   font-size: 13px; line-height: 1.4; font-weight: 600;
 }
-.ship-holiday-inline  { flex: 1 0 100%; }
-.ship-holiday-compact { margin-top: 8px; }
-/* The hero sits on the dark banner, where amber-on-cream would be a pale box
-   floating on a photograph. White on a translucent dark wash instead. */
 .ship-holiday-hero {
   margin-top: 12px; background: rgba(255, 255, 255, .08); color: #fff;
-  border-color: rgba(255, 255, 255, .22);
+  border: 1px solid rgba(255, 255, 255, .22);
 }
 .ship-inline strong                    { color: var(--ink); font-weight: 700; }
 .ship-inline .ship-compact-time        { color: var(--forest-text); font-weight: 700; }

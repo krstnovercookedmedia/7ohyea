@@ -65,17 +65,21 @@ describe('the timer renders it', () => {
     expect(COMPONENT).toMatch(/holidayNotice\(upcomingHolidays\(/);
   });
 
-  it('shows it on all three variants, outside the measured strip', () => {
-    // Hero, and the shared compact/inline return.
-    expect(COMPONENT.match(/className=\{?[`'"]ship-holiday/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(COMPONENT).toMatch(/<span className="ship-inline">\{line\}<\/span>\{note\}/);
-    expect(COMPONENT).toMatch(/<div className="ship-compact">\{line\}<\/div>\{note\}/);
+  it('puts it INSIDE the dispatch box on /shop and the product page, and in the hero panel', () => {
+    // One box, two rows — never a second panel beside the strip.
+    expect(COMPONENT).toMatch(/className="ship-holiday-row"/);
+    expect(COMPONENT).toMatch(/<span className=\{`ship-inline\$\{cls\}`\}>\{body\}<\/span>/);
+    expect(COMPONENT).toMatch(/<div className=\{`ship-compact\$\{cls\}`\}>\{body\}<\/div>/);
+    expect(COMPONENT).toMatch(/const body = note \? <><span className="ship-strip-main">\{line\}<\/span>\{note\}<\/> : line;/);
+    expect(COMPONENT).not.toMatch(/<\/span>\{note\}<\/>;|<\/div>\{note\}<\/>;/);
+    expect(COMPONENT).toMatch(/className="ship-holiday ship-holiday-hero"/);
   });
 
-  it('is amber on paper, and takes its own row in the /shop results row', () => {
-    const rule = CSS.slice(CSS.indexOf('.ship-holiday {'), CSS.indexOf('.ship-holiday-inline'));
-    expect(rule).toMatch(/background: var\(--warn-bg\)/);
-    expect(rule).not.toMatch(/--forest/);
-    expect(CSS).toMatch(/\.ship-holiday-inline\s*\{\s*flex: 1 0 100%;/);
+  it('stacks the box into a column only when there is a closure, keeping the dot with its sentence', () => {
+    expect(CSS).toMatch(/\.ship-compact\.has-holiday,\s*\.ship-inline\.has-holiday\s*\{\s*flex-direction: column;/);
+    expect(CSS).toMatch(/\.ship-strip-main\s*\{\s*display: flex;/);
+    const row = CSS.slice(CSS.indexOf('.ship-holiday-row {'), CSS.indexOf('}', CSS.indexOf('.ship-holiday-row {')));
+    expect(row).toMatch(/border-top: 1px dashed/);
+    expect(row).toMatch(/[^-]color: var\(--ink-2\)/);
   });
 });
