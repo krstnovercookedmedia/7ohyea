@@ -2333,6 +2333,12 @@ holiday"*. `upcomingHolidays()` / `holidayNotice()` in `shippingHolidays.ts`
   and the sentence on one row so the dot can never be stranded alone.
   Ink text, not amber — a third colour inside the red tint competes with the
   red digits. The hero keeps its own row inside its dark panel.
+- 🔴 **While the notice shows, the hero sentence STOPS at "to ship Thursday."**
+  (client: *"Just retain the notice below. Remove the 'closed Truth and
+  Reconciliation Day · from British Columbia'"*). The closure was being said
+  twice 100px apart. With no notice the old tail stays — "we don't ship
+  weekends · from British Columbia" is still the only explanation on an
+  ordinary Friday night.
   Accepted cost: the box grows after hydration (390px: 49 → 78px), **only** in
   the week before a closed weekday; an ordinary week is unchanged.
 - Pinned by `holidayNotice.test.ts`; browser check

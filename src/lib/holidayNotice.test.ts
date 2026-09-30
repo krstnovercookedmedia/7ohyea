@@ -82,4 +82,10 @@ describe('the timer renders it', () => {
     expect(row).toMatch(/border-top: 1px dashed/);
     expect(row).toMatch(/[^-]color: var\(--ink-2\)/);
   });
+
+  it('drops the hero\'s own "closed … · from British Columbia" tail while the notice is showing', () => {
+    // One statement of the closure, not two. The tail survives for an
+    // ordinary weekend, where it is the only explanation on screen.
+    expect(COMPONENT).toMatch(/\{state\.holidayNote\s*\?\s*<>\.<\/>\s*:\s*<>\{' · '\}\{state\.holidayName/);
+  });
 });

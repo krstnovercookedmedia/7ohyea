@@ -312,9 +312,16 @@ export default function ShippingCountdown({ variant = 'hero' }: { variant?: 'her
         ) : (
           <>Order before <strong style={{ color: '#fff' }}>{SITE.shipping.cutoffLabel}</strong> {state.shipLabel}
           {' '}(<strong style={{ color: '#fff' }}>{state.localTime}</strong> your time) to ship <strong style={{ color: '#fff' }}>{state.shipLabel}</strong>
-          {/* Name the holiday when one is the reason. "We don't ship weekends"
-              on the Friday before Labour Day is true and not the answer. */}
-          {' · '}{state.holidayName ? <>closed {state.holidayName}</> : <>we don&apos;t ship weekends</>} · from {SITE.region.split(',')[0]}</>
+          {/* 🔴 When the holiday notice is on screen it IS the reason, so the
+              sentence stops here (client, 2026-09-30: "Just retain the notice
+              below. Remove the 'closed Truth and Reconciliation Day · from
+              British Columbia'"). Saying the closure twice, 100px apart, is
+              the duplicate-sentence trap the Ship modal notes describe.
+              Without a notice the old reason stays: "we don't ship weekends"
+              is still the answer on an ordinary Friday night. */}
+          {state.holidayNote
+            ? <>.</>
+            : <>{' · '}{state.holidayName ? <>closed {state.holidayName}</> : <>we don&apos;t ship weekends</>} · from {SITE.region.split(',')[0]}</>}</>
         )}
       </div>
       {/* Client, 2026-09-08: card, e-Transfer and crypto marks, in this box.
