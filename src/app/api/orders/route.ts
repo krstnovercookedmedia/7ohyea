@@ -1,5 +1,6 @@
 import { parseBody, createOrderSchema } from '@/lib/schemas';
 import { priceOrder } from '@/lib/checkout';
+import { compareTotals, driftMessage } from '@/lib/quoteDrift';
 import { reserveStock, releaseStock } from '@/lib/stock';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
@@ -201,6 +202,45 @@ export async function POST(req: NextRequest) {
       // are stranded — invisibly, since nothing else would ever release them.
       await releaseStock(supabase, items);
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    // 🔴 THE INVARIANT: what the cart SHOWED is what the store CHARGED.
+    //
+    // Kyle's "totals are wrong in the cart" was found by a customer, relayed
+    // twice, and diagnosed days later, because the cart's figures and the
+    // server's were never compared anywhere. They are now. See quoteDrift.ts
+    // for what is compared and what deliberately is not.
+    //
+    // ⚠️ AFTER the insert, never before. The detail names an order number, and
+    // reporting one for an order that failed to be created — a stock 409, a
+    // rejected insert — puts an id in `error_log` that is in no table, which
+    // reads exactly like a real one and gets looked for. The same rule
+    // `validateShipping` follows with `order: orderNumber || null`.
+    //
+    // ⚠️ `void`, and nothing here may throw into the request: the money and the
+    // stock are committed by this point, so a fault in a *diagnostic* must not
+    // be able to tell the customer their order did not go through.
+    const totals = compareTotals(body, { subtotal, shipping, tax: taxAmount, total });
+    for (const d of totals.drifts) {
+      void reportError('order.total_mismatch', driftMessage(d.field), {
+        detail: {
+          order: orderNumber,
+          shown: d.shown,
+          charged: d.charged,
+          diff: Number(d.diff.toFixed(2)),
+          shippingDelta: totals.shippingDelta,
+          skipped: totals.skipped,
+          items: body.items,
+        },
+        // 🔴 It ALERTS, alone among the figures this route records. A cart
+        // showing the wrong price is invisible from every screen the shop
+        // owns — the order is correct in the database, the customer is charged
+        // correctly, and the only symptom is somebody deciding not to buy. It
+        // is the `shipping.delivery.problem` shape: nobody finds it on their
+        // own. In a healthy store this fires zero times; if it ever fires
+        // routinely, READ THE DETAIL before widening anything.
+        alert: true,
+      });
     }
 
     // They completed checkout — stop any pending abandoned-cart reminder.

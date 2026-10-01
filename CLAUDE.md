@@ -5697,6 +5697,85 @@ this fault from a screenshot alone.
   from the store — so they are left alone. **If any of them ever renders a
   total, move it onto the store's catalogue first.**
 
+### 🔴 THE INVARIANT: the cart's figures are compared with the server's (2026-10-01)
+Kristine, after the two-catalogue fix: *"Make sure this issue wont happen
+again"*.
+🔑 **Nothing can promise that, and this does not claim to** — the next cause
+will be a different file. What made this one expensive is **shared and IS
+preventable**: the customer read one number off the screen, the server charged
+another, and **nothing anywhere compared the two**. So it took a customer, then
+Kyle, then Kristine, then days. Instrumenting causes one at a time only ever
+covers the ones somebody has already thought of; comparing the two figures
+covers the ones nobody has. Same shape as `/api/cron/shipping-watch`, which
+reads the **orders** table rather than `error_log` for exactly this reason.
+- 🔴 **`src/lib/quoteDrift.ts` + `order.total_mismatch`.** `/api/orders` already
+  receives `subtotal`, `shipping`, `tax` and `total` through the schema's
+  `.passthrough()` — they were arriving and being ignored. `compareTotals()`
+  checks them against what `priceOrder` charged.
+- 🔴 **It REPORTS, it never refuses.** `priceOrder` is authoritative, so the
+  customer was charged **correctly** throughout Kyle's bug — what was wrong is
+  the number they *agreed to*. Blocking a sale to prevent a display fault turns
+  a conversion bug into a lost order. Same standing rule as the flat-rate work.
+- 🔴 **The tolerance is a rounding epsilon (half a cent), NOT a band**, and that
+  is the whole difference from `SHIPPING_DRIFT_TOLERANCE`'s $3. Shipping has a
+  real reason to move; these figures do not — both ends are the same arithmetic
+  over the same catalogue. Kyle's gap was $121.50 and obvious; the next may be
+  four cents on one line, which is the one nobody reports.
+- 🔴 **`subtotal` is compared ALWAYS; `tax` and `total` only when shipping
+  agrees.** Tax is charged on shipping too, so a carrier re-price legitimately
+  moves both downstream figures — and `shipping.drift` already owns that, with
+  its own band and its own decision to absorb it. Netting it out here would mean
+  a **second copy of `calcTax`**, the `trackingUrl()` failure.
+  ⚠️ Cost, stated rather than hidden: a shipping drift masks a tax bug on the
+  same order. Accepted — the subtotal check still runs, and it is the one that
+  catches this class.
+- ⚠️ **Shipping is never itself a drift row.** A second row for it under an
+  *alerting* scope would put a known, accepted, already-instrumented condition
+  at the top of a screen headed "failures the store recovered from silently" —
+  the trap `shipping.clickship.labelshape` cost 125 occurrences to learn.
+- 🔴 **It ALERTS**, alone among this route's figures: a cart showing the wrong
+  price is invisible from every screen the shop owns, and the only symptom is
+  somebody deciding not to buy. **If it ever fires routinely, read the detail
+  before widening anything.**
+- ⚠️ **AFTER the insert, never before.** The detail names an order number;
+  reporting one for an order that was never created puts an id in `error_log`
+  that is in no table and reads exactly like a real one. The `order: orderNumber
+  || null` rule from `validateShipping`.
+- ⚠️ **The order number goes in the DETAIL, the FIELD in the message.**
+  `record_error` fingerprints on the message with digits collapsed to `#` and an
+  order number is base36 — the **letters survive**, so every order would mint
+  its own row and its own email. The field being in the message is deliberate:
+  subtotal, tax and total mean different things and get their own counts.
+- ⚠️ **`money()` does NOT use bare `Number()`** — `Number('0x10')` is 16. Here
+  that costs no money; it manufactures a **false mismatch**, and a detector that
+  cries wolf is one whose next row nobody reads. Same strict regex as
+  `validateSalePercent`, for the mirror-image reason.
+- ⚠️ **The figures are deliberately NOT added to `createOrderSchema`.** They are
+  cosmetic claims with no effect on price, and a malformed one would then 400 a
+  real sale — the `attribution` rule ("non-critical metadata TRUNCATES rather
+  than rejects"). They are read defensively instead.
+- 🔴 **`CatalogSync` RETRIES — the second half of the fix.** Its effect runs
+  **once per session** and `fetchWithTimeout` gives up at 4s, so one slow cold
+  start left the store on the bundled catalogue **for the rest of the visit**,
+  with nothing that would ever correct it. That is why the report was *"several
+  times now"* rather than constant: not a tight race, but *nothing ever tries
+  again*. Now `[1500, 4000]`, bounded.
+  ⚠️ **An OK response with an EMPTY list is retried**, because that means the
+  database could not be read, not that the shop sold out (`dbFallback.ts`).
+  Scored a success, the retry stops and the bundled prices stay.
+  ⚠️ The attempt count is **derived from the schedule**, the `CLICKSHIP_POLLS`
+  trap — a literal leaves the tail unused or sleeping `undefined`, i.e. zero.
+- 🔴 **The cart posting those four figures is PINNED.** If it stops, the
+  detector compares nothing, finds nothing and reports nothing — the fix
+  switching itself off with no failure anywhere, the exact silence this exists
+  to end. A static guard fails the **build** instead of a screen going quiet.
+- Pinned by `quoteDrift.test.ts` (25 tests, **twenty mutations verified**).
+  🔑 **One "survivor" was my own mutation, not a weak guard**, and it is the
+  standing lesson again: `cart/page.tsx` has **two** `^\s*subtotal,$` lines and
+  a non-global `replace` hit the one at line 764, outside the order POST
+  entirely. The guard was fine. **Check the mutant landed where you meant before
+  believing a survivor.**
+
 ## Review photo uploads (PUBLIC endpoint — read this before changing it)
 - Customers can attach up to **3 photos** to a review. `/api/reviews/upload`,
   bucket `review-images`, added 2026-08-15. Migration
