@@ -5377,6 +5377,37 @@ reported nothing at all for this store. Two env vars, **inert until set**:
   Sections 1, 4 and 6 now name it, and the "Last updated" date moved — section
   8 promises material changes are dated, so a stale date is the one factually
   false sentence a privacy policy can carry about itself.
+### 🔴 WHICH GA4 PROPERTY — there are TWO, and reading the wrong one looks like no traffic
+Switched on 2026-09-29 and then "traffic is not showing up" for three days
+(Andrew, Kristine). Nothing was broken. **BabyLoveGrowth was connected to the
+other property.**
+- ✅ **`NEXT_PUBLIC_GA_ID` = `G-N9K8L94B93`**, live since **2026-09-29 05:23
+  UTC**, verified in the served HTML on `7ohyea.ca` rather than inferred. It
+  belongs to GA4 property **`7ohyea.ca` · Overcooked Media ·
+  `properties/556399416`** — **this is the live store.**
+- 🔴 **`7ohyea.com` · Google Ads Account · `properties/508311848` is the OLD
+  WIX-ERA property.** ~14.9K users from 22 April, and it **stops dead at the
+  cutover** (~7–12 September). It is the storefront's real history — the
+  volumes match today's — but it describes a site that no longer exists. **Not
+  deleted, just elsewhere**; that is what made switching the dashboard the
+  cheap fix rather than repointing the site at it.
+  🔑 **The tell, if this ever recurs: zero organic.** Reading the dead property
+  showed **18 users in 7 days, Direct 78% / Organic Search 0**, against
+  **1,524** on Vercel for the same dates. A store ranking #1 for its head terms
+  does not get zero organic in a week — that reads as "wrong property", never
+  as "no traffic".
+- ✅ **Search Console is `sc-domain:7ohyea.ca`, the DOMAIN property**, which is
+  correct and covers apex + `www`. ⚠️ A `https://7ohyea.ca/` **URL-prefix**
+  property also exists and must not be used: every ranking URL in the exports
+  is on `www`, which a prefix property on the apex treats as another site.
+- ⚠️ **GA4 captures ~58% of Vercel's count and that is NORMAL — do not "fix"
+  it.** 371 against 635 over the same three days. Vercel counts at the server;
+  GA4 is a JS tag and loses ad-blocked, Safari/Brave and bounce-before-load
+  visitors, which bites hardest on the ~99% mobile traffic here. **Vercel
+  answers "how many", GA4 answers "from where".**
+- ⏭️ **Key events = 0**: no ecommerce events, so GA4 can say a visitor came
+  from organic search and **not** whether they bought. That is the work that
+  would answer "which channel makes money".
 - Pinned by `analytics.test.ts` (20 tests, **fourteen mutations verified**).
   Browser check: **`scratchpad/verify-analytics.js`**, run against both builds
   (`EXPECT=on` / `EXPECT=off`).
@@ -8158,10 +8189,18 @@ exported and deleted from, and not added to.
   the stub: 3 requests, 500/500/193, 1,193 addresses, all lowercase and unique.
   ⚠️ Doc-comment examples must use `@example.com` — `contactEmail.test.ts` sweeps
   every `.ts` for address literals and does **not** strip comments.
-- ⏭️ **Still to do: the 1,193 addresses themselves.** Jasmin's
-  `unique_emails.docx` holds **1,193 unique addresses, not the ~2,000 she
-  mentioned** — worth saying before anyone reconciles a count. They are Kyle's
-  existing customers; paste them into this panel.
+- ✅ **The 1,193 addresses are IN — imported 2026-10-02** (Kristine, recorded on
+  her word; the sandbox cannot read this database). Jasmin's
+  `unique_emails.docx` held **1,193 unique addresses, not the ~2,000 she
+  mentioned** — worth knowing before anyone reconciles a count. They are Kyle's
+  existing customers.
+  ⚠️ **Check `subscribers.source` landed on them.** If the panel said the
+  migration was pending, `2026_09_subscriber_source.sql` is not applied, the
+  write retried without the column, and those 1,193 rows carry **no source** —
+  which the counters and the digest read as `!== 'import'`, i.e. as **real
+  signups**. The symptom is a weekly digest announcing ~1,193 new subscribers
+  and a CSV of Kyle's existing customers. Apply the migration if so; the rows
+  themselves are correct either way.
 
 ## Campaign sending (resumable — read this before touching it)
 **This is the newsletter feature: `/admin` → Marketing → Campaigns.** Subject,
