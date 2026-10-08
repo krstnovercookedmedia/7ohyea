@@ -2982,13 +2982,20 @@ describe('cancelling a label uses the provider that sold it', () => {
 });
 
 describe('the shipping origin name', () => {
-  it('is the legal entity, not the storefront brand', async () => {
-    // Prints on the label and matches what the card statement already reads, so
-    // the parcel on the doorstep and the line on the statement agree. It also
-    // serves the plain-packaging promise: the box carries neither the product
-    // name nor the store's.
+  // 🔴 Rewritten 2026-10-08, in the change that made the old assertions false.
+  // They pinned `Ember Peaks Inc.`, which was right while the reasoning was
+  // "the parcel and the card statement should agree". The owner reversed that
+  // for the parcel only: *"can you take the 'ember peaks' off the return
+  // address on both API's… Just put a '.' in there"*. The card statement is
+  // unchanged, and `cardPayment.test.ts` still pins the name there.
+  //
+  // What is pinned now is the PROPERTY — no company name reaches a carrier —
+  // rather than the one string, so the guards below survive a change of
+  // placeholder and still fail on a well-meaning revert.
+
+  it('carries no company name — a bare dot', () => {
     delete process.env.SHIP_FROM_NAME;
-    expect(shipFrom().name).toBe('Ember Peaks Inc.');
+    expect(shipFrom().name).toBe('.');
   });
 
   it('is overridable without a deploy', () => {
@@ -2997,15 +3004,35 @@ describe('the shipping origin name', () => {
     delete process.env.SHIP_FROM_NAME;
   });
 
-  it('is not the storefront brand name', async () => {
-    // SITE.brandName stays 7OHYEA. These are deliberately different things, and
-    // a change to one must not be assumed to follow to the other.
+  it('never falls back to the legal entity or the storefront brand', async () => {
+    // Both have been the answer here at some point and both are now wrong, so
+    // this is the assertion that catches a revert — including the tidy-up that
+    // reads `.` as a placeholder somebody forgot to fill in.
     const { SITE } = await import('../config/site');
     delete process.env.SHIP_FROM_NAME;
-    expect(shipFrom().name).not.toBe(SITE.brandName);
+    const name = shipFrom().name;
+    expect(name).not.toBe(SITE.brandName);
+    expect(name).not.toMatch(/ember\s*peaks/i);
+    expect(name).not.toMatch(/7\s*oh\s*yea/i);
+  });
+
+  it('is trimmed, so a pasted trailing newline cannot reach a carrier', () => {
+    // Vercel's env field keeps one and does not show it — the trap that made a
+    // correct DEVELOPER_PASSWORD read as "Incorrect password". On a
+    // one-character name it is most of the value.
+    process.env.SHIP_FROM_NAME = '.\n';
+    expect(shipFrom().name).toBe('.');
+    // Whitespace alone is not a name, and must not become one.
+    process.env.SHIP_FROM_NAME = '   ';
+    expect(shipFrom().name).toBe('.');
+    delete process.env.SHIP_FROM_NAME;
   });
 
   it('reaches the carrier as both name and contact_name', async () => {
+    // 🔴 BOTH, and that is the point rather than an accident: Freightcom
+    // requires `contact_name` to book and ignores it when quoting, so leaving
+    // the entity there would put the company back on whichever of the two it
+    // prints — while every rate quote went on looking perfect.
     delete process.env.SHIP_FROM_NAME;
     clickshipOn();
     const fetchMock = stubClickship({
@@ -3014,8 +3041,26 @@ describe('the shipping origin name', () => {
     });
     await withFakeClock(() => getRates(CS_SHIPMENT()));
     const origin = detailsSentTo(fetchMock, '/rate').origin;
-    expect(origin.name).toBe('Ember Peaks Inc.');
-    expect(origin.contact_name).toBe('Ember Peaks Inc.');
+    expect(origin.name).toBe('.');
+    expect(origin.contact_name).toBe('.');
+  });
+
+  it('reaches Shippo as the address_from name', async () => {
+    // The other carrier, and the one that prints the Canada Post label. Pinned
+    // separately because the two providers build their request bodies in
+    // completely different functions — fixing one and leaving the other is how
+    // half a change ships, and nothing on any screen would disagree.
+    delete process.env.SHIP_FROM_NAME;
+    process.env.SHIPPO_API_KEY = 'shippo_live_x';
+    goodOrigin();
+    const fetchMock = stubShippo(201, { rates: [], messages: [] });
+    await getRates({
+      from: shipFrom(),
+      to: { name: 'C', street1: '1 Main St', city: 'Niagara Falls', province: 'ON', postal: 'L2G 1A1', country: 'CA' },
+      parcel: defaultParcel(2),
+    });
+    const body = JSON.parse(String(rateCalls(fetchMock)[0][1]?.body));
+    expect(body.address_from.name).toBe('.');
   });
 });
 

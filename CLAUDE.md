@@ -728,17 +728,50 @@ what the programme owed. Both halves now live in one tab.
   `cutoffLabel` "2:00 PM PT"). Pages should render `cutoffLabel`, not a literal.
 
 ## Shipping
-- **The label's sender is `Ember Peaks Inc.`, not 7OHYEA** (owner, 2026-08-31).
-  `SHIP_FROM_NAME`, and the code fallback matches so a fresh environment can't
-  quietly revert to the brand name. Three reasons it is the legal entity:
-  the card statement already reads "Ember Peaks Inc.", so the parcel on the
-  doorstep and the line on the statement agree; the checkout promises plain
-  packaging with "no branding, no product names", which a box from 7OHYEA
-  breaks; and it is what ClickShip's own Ship From block says.
-  ⚠️ **`SITE.brandName` stays `7OHYEA`** — the storefront brand and the shipping
-  entity are deliberately different, and a change to one must not be assumed to
-  follow to the other. Pinned by tests in `shipping.test.ts`.
-  It is also sent as `contact_name`, which ClickShip requires to book.
+- 🔴 **The label carries NO SENDER NAME — `SHIP_FROM_NAME` is a bare `.`**
+  (owner, 2026-10-08: *"can you take the 'ember peaks' off the return address on
+  both API's, I didn't think I can do this. Just put a '.' in there"*). His
+  reason, in his own words: *"imagine this scenario: someone uses the product
+  alongside other dangerous opiates/drugs/alcohol (def happens) and they are
+  found dead. They find my product with them with my company name all over it….
+  Who gets the blame"*.
+  🔑 **The street address is UNCHANGED, and that was asked for explicitly.**
+  Offered a substitute address, he answered *"Still need the same return
+  address, just take the company off it"* — so returns, carrier pickups and
+  undeliverable parcels still come back to Nanaimo. **Do not re-propose a ghost
+  address**; it was raised and declined.
+  🔴 **This supersedes the 2026-08-31 decision**, which made it the legal entity
+  `Ember Peaks Inc.` so the parcel and the card statement agreed. That reasoning
+  was sound and the owner reversed it for the parcel only. **The card statement
+  is untouched and still reads "Ember Peaks Inc."** — a different surface, named
+  twice on the card screen on the client's own 2026-09-09 instruction and pinned
+  by `cardPayment.test.ts`. Nothing in this change touches that, `/shipping`'s
+  bank-statement FAQ, or `SITE.brandName`, which stays `7OHYEA`.
+  🔴 **It reaches ClickShip as `name` AND `contact_name`, deliberately.**
+  `contact_name` is **required to BOOK and ignored when quoting** — the asymmetry
+  this integration has produced five times — so leaving the entity there would
+  put the company back on whichever of the two Freightcom prints while every
+  rate quote went on looking perfect. On Shippo it is `address_from.name`.
+  ⚠️ **One character is the shortest value either carrier has ever been given,
+  and a quote proves nothing.** If a booking starts failing with
+  `contact-name-required` or any name-validation error, this is the first thing
+  to suspect — revert `SHIP_FROM_NAME` in Vercel and redeploy. The standing
+  procedure applies in full: **buy one real label immediately after the change**,
+  on each provider.
+  ⚠️ **Trimmed before use.** Vercel's env field keeps a pasted trailing newline
+  and does not show it — the trap that made a correct `DEVELOPER_PASSWORD` read
+  as "Incorrect password" — and on a one-character name that is most of the
+  value. Unlike `ADMIN_PASSWORD` this signs nothing, so trimming is free.
+  🔑 **The check now prints the sender name on BOTH providers.** The Shippo half
+  did not, so after this change there was no screen that could show what prints
+  at the top of a Canada Post label — the `SHIP_FROM_COUNTRY` shape exactly, where
+  the one screen that could have found it reported only which fields were
+  *empty*. `/admin/dev` → Shipping → Run check, "Sender name".
+  Pinned by `shipping.test.ts` (**six mutations verified**), which asserts the
+  property — no company name reaches a carrier — rather than the one string, so
+  it survives a change of placeholder and still fails on a revert to either the
+  entity or the brand. ⚠️ Four existing assertions were **rewritten in the same
+  change that made them false**, per the standing rule.
 - **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
   case/spacing-insensitive; unset = all). It exists because **quoting and buying
   are separate permissions in Shippo**: UPS quoted $15.35, a customer paid it,

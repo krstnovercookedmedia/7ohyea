@@ -97,14 +97,40 @@ export function countryNeedsFixing(raw: string): boolean {
 
 export function shipFrom(): ShipAddress {
   return {
-    // The LEGAL entity, not the storefront brand — this prints on the shipping
-    // label and is what the card statement already reads ("Ember Peaks Inc."),
-    // so the two match on a customer's doorstep and on their statement. It also
-    // serves the plain-packaging promise on checkout: the parcel carries no
-    // product name and not the store's name either.
+    // 🔴 **NO COMPANY NAME AT ALL — a bare `.`** (owner, 2026-10-08:
+    // *"can you take the 'ember peaks' off the return address on both API's…
+    // Just put a '.' in there"*, and when a substitute address was offered,
+    // *"Still need the same return address, just take the company off it"*).
+    // His reasoning, in his own words: *"imagine this scenario: someone uses
+    // the product alongside other dangerous opiates/drugs/alcohol and they are
+    // found dead. They find my product with them with my company name all over
+    // it… Who gets the blame"*.
     //
-    // SITE.brandName stays 7OHYEA. These are deliberately different things.
-    name: process.env.SHIP_FROM_NAME || 'Ember Peaks Inc.',
+    // 🔑 **The street address is UNCHANGED.** Only the name comes off, so
+    // returns, carrier pickups and undeliverable parcels all still come back to
+    // the same place. This is not a ghost address.
+    //
+    // ⚠️ It reaches BOTH carriers and, on ClickShip, as both `name` and
+    // `contact_name` — see `clickshipEstablishment()`, where `contact_name` is
+    // REQUIRED to book and ignored when quoting. A rate quote therefore proves
+    // nothing about whether a label can still be bought with this value; the
+    // only confirmation is a real label, which is the standing rule for every
+    // change to what the carriers receive.
+    //
+    // ⚠️ **This supersedes the old `Ember Peaks Inc.` fallback, which was
+    // deliberate at the time** (it matched the card statement, so parcel and
+    // statement agreed). The statement is unchanged and still reads
+    // "Ember Peaks Inc." — that is a different surface, and the client's own
+    // instruction of 2026-09-09 names it twice on the card screen on purpose.
+    // Only the parcel changes. `SITE.brandName` stays 7OHYEA; neither the legal
+    // entity nor the brand belongs here now.
+    //
+    // ⚠️ **Trimmed.** Vercel's env field keeps a trailing newline if one is
+    // pasted and does not show it — the trap that made a correct
+    // `DEVELOPER_PASSWORD` read as wrong — and a one-character name with a
+    // newline welded to it is exactly the shape a carrier rejects. Unlike
+    // `ADMIN_PASSWORD` this value signs nothing, so trimming is free.
+    name: (process.env.SHIP_FROM_NAME || '').trim() || '.',
     street1: process.env.SHIP_FROM_STREET || '',
     city: process.env.SHIP_FROM_CITY || 'Vancouver',
     province: process.env.SHIP_FROM_PROVINCE || 'BC',
@@ -1333,9 +1359,10 @@ export function clickshipShipDate(now = Date.now()): { year: number; month: numb
  * What goes in the package's `description`, which Freightcom requires.
  *
  * Deliberately generic. This is a field that can reach a carrier's paperwork, and
- * the store's whole packaging stance — plain outer packaging, "Ember Peaks Inc."
- * on card statements — is that nothing on the outside names the contents. Naming
- * the product here would undo that on the one document that travels with it.
+ * the store's whole packaging stance — plain outer packaging, and since
+ * 2026-10-08 no sender name on the label either — is that nothing on the outside
+ * names the contents or who sent them. Naming the product here would undo that
+ * on the one document that travels with it.
  */
 const CLICKSHIP_PACKAGE_DESCRIPTION = 'Merchandise';
 
@@ -1365,11 +1392,18 @@ function clickshipEstablishment(a: ShipAddress) {
     // reports one missing field at a time — the origin failing first says
     // nothing about whether the destination would have failed next.
     //
-    // `name` is never empty in practice: the origin falls back to the legal
-    // entity name in
+    // `name` is never empty in practice: the origin falls back to `.` in
     // shipFrom() and the destination to 'Customer' in the admin route. The
     // fallback here is belt-and-braces, because an empty string reproduces
     // exactly the error this line exists to fix.
+    //
+    // ⚠️ **Since 2026-10-08 the origin's name is a bare `.` by the owner's
+    // instruction**, so this field carries it too — deliberately, since a
+    // `contact_name` of "Ember Peaks Inc." beside a `name` of "." would put the
+    // company back on whichever of the two Freightcom chooses to print. If a
+    // booking ever starts failing with `contact-name-required` or a
+    // name-validation error, THIS is the first thing to suspect: one character
+    // is the shortest value either carrier has ever been given.
     contact_name: a.name || 'Shipping',
     address: {
       address_line_1: a.street1,

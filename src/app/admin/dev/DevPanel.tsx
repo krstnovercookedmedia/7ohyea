@@ -430,6 +430,14 @@ export function ShippingSection() {
               bad={!d.allowlist.entries.length}
             />
             <ShipRow label="Ships from" value={`${d.from.street1 || '—'}, ${d.from.city} ${d.from.province} ${d.from.postal || '—'}, ${d.from.country}`} bad={d.missingFrom.length > 0} />
+            {/* 🔴 The sender NAME, which is what prints at the top of the
+                return address. It is a bare `.` by the owner's instruction
+                (2026-10-08) — no company name on the parcel. This row is how
+                you check that without buying a label, and it is why the
+                ClickShip check has carried the same one since the
+                SHIP_FROM_COUNTRY incident: a check that reports only which
+                fields are EMPTY cannot find a wrong value. */}
+            <ShipRow label="Sender name" value={d.from.name || 'not set'} bad={!d.from.name} />
             <ShipRow label="Origin phone" value={d.from.phone || 'not set — some carriers require one to buy a label'} bad={!d.from.phone} />
             {/* 🔴 The BOX. An oversized parcel bills as a heavy one — 20 × 15 × 8 cm
                 measured 1.05 lb volumetric and Purolator charged the 2 lb tier on

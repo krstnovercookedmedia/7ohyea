@@ -94,11 +94,13 @@ export default function DiscreetPackaging() {
           readable from the outside." — was removed at the owner's request
           (2026-09-03, via Andrew).
           ⚠️ **The promise is narrowed, not withdrawn**, and the distinction
-          matters downstream: `SHIP_FROM_NAME` is `Ember Peaks Inc.` rather than
-          the brand *because* checkout promises plain packaging, and a parcel
-          from "7OHYEA" would contradict it. That reasoning rests on the
-          headline, which stays — so do not read this removal as licence to put
-          the brand back on the label. See CLAUDE.md → Shipping. */}
+          matters downstream: `SHIP_FROM_NAME` carries no company name at all —
+          a bare `.` since 2026-10-08 — *because* checkout promises plain
+          packaging, and a parcel from "7OHYEA" would contradict it. It was the
+          legal entity before that for the same reason; the owner took the
+          entity off too. That reasoning rests on the headline, which stays — so
+          do not read this removal as licence to put any name back on the label.
+          See CLAUDE.md → Shipping. */}
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13.5, fontWeight: 700 }}>
           Arrives in discreet plain packaging
