@@ -772,6 +772,17 @@ what the programme owed. Both halves now live in one tab.
   it survives a change of placeholder and still fails on a revert to either the
   entity or the brand. ⚠️ Four existing assertions were **rewritten in the same
   change that made them false**, per the standing rule.
+  ✅ **`SHIP_FROM_NAME` was set to `.` in Vercel Production and redeployed
+  2026-10-08** (read back off the API: `updatedAt` moved, deployment READY on
+  `76f036a`). The code fallback and the variable now agree, so neither can
+  quietly reintroduce the name.
+  ⏭️ **NOT YET PROVEN: no label has been bought since.** A rate quote says
+  nothing here — `contact_name` is ignored when quoting — so until one real
+  Canada Post label (Shippo) and one real Purolator/UPS label (ClickShip) have
+  been purchased, this is configured and unverified. **If a booking refuses,
+  put `Ember Peaks Inc.` back in `SHIP_FROM_NAME` and redeploy**; nothing else
+  needs undoing. Fallbacks the owner has already floated if `.` is rejected: a
+  first name alone, or `Shipping Dept`.
 - **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
   case/spacing-insensitive; unset = all). It exists because **quoting and buying
   are separate permissions in Shippo**: UPS quoted $15.35, a customer paid it,
