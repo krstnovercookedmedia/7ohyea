@@ -61,7 +61,12 @@ const SHIPPING_FAQS = [
   { q: 'Where do you ship from and to?', a: 'All orders are processed and shipped domestically from British Columbia, within Canada. Domestic fulfillment keeps delivery fast and avoids border fees and USD exchange.' },
   { q: 'What does the package look like?', a: 'A plain black mailer with nothing on the outside but the shipping label — no branding, no product names, and nothing indicating what is inside. The batch label and an itemized receipt are inside the package, not on it.' },
   { q: 'Will anyone be able to tell what it is?', a: 'Not from the outside. The exterior carries only the delivery address and the carrier\u2019s own barcode. Nobody handling it in transit sees a product name.' },
-  { q: 'What will show up on my bank statement?', a: 'Card payments appear as \u201cEmber Peaks Inc.\u201d — never 7OHYEA or any product name. Interac e-Transfer shows the recipient address instead, and crypto payments appear only in your own wallet history.' },
+  // 🔴 The billing company is deliberately NOT named here — see the reassurance
+  // line in src/app/page.tsx. The customer sees the exact name on the payment
+  // screen and again on their confirmation email, which is where it prevents a
+  // chargeback; naming it on a crawlable page is what tied it to this store in
+  // search results.
+  { q: 'What will show up on my bank statement?', a: 'Card payments appear under our billing company — never 7OHYEA or any product name. You will see the exact name on the payment screen before you pay, and again on your order confirmation. Interac e-Transfer shows the recipient address instead, and crypto payments appear only in your own wallet history.' },
   // "Transit time depends on the service you pick at checkout — the estimate for
   // each is shown beside it" was the old answer. There is nothing to pick: one
   // flat rate, one line in the summary. Replaced with the estimate itself.

@@ -384,6 +384,56 @@ Real end-to-end HTTP + email delivery must be confirmed by the owner on a device
   gets a line telling them to reopen in a real browser, gated on the user agent
   **after mount** (branching on it during render is a hydration mismatch).
 
+### 🔴 The billing name is on NO CRAWLABLE PAGE (2026-10-08)
+Owner: *"a customers wife googled ember peaks Inc and it came up 7oh related,
+search engines must have picked it up from my site. I haven't been able to
+replicate that though."*
+✅ **It WAS replicable, and it came from the home page.** A search for
+`"Ember Peaks Inc" 7ohyea` returned `7ohyea.ca` first and **quoted the
+reassurance line back verbatim** — *"Plain unmarked packaging, and card
+statements read 'Ember Peaks Inc.' — never 7OHYEA"*. The name sat on three
+indexable pages (`/`, `/shipping`, `/about`), each one a sentence putting the
+legal entity and the brand in the same breath, which is precisely the
+association a search engine exists to make. **Re-run that search before
+believing it is fixed; Google needs a recrawl.**
+🔴 **He asked for an IMAGE of the name at checkout instead of text. That fixes
+nothing, and the reason is worth keeping.** `/cart` is already
+`robots: { index: false }` **and** disallowed in `robots.txt`, so it is the one
+place the name was never reachable from — the indexed copies were marketing
+copy on pages nobody was thinking about. An image also loses screen readers and
+copy-paste, and both Google and the AI crawlers read images anyway. **Do not
+re-propose rendering text as a picture to hide it from search.**
+- ⚠️ **The name is KEPT on `/cart` and in the order email**, where it earns its
+  place: an unfamiliar vendor on a payment page loses the sale on the spot, and
+  an unrecognised line on a statement weeks later is a chargeback. That is the
+  client's own 2026-09-09 instruction and `cardPayment.test.ts` still pins it.
+  The fix is **not** "delete it everywhere".
+- **What the public pages say now**: the promise is unchanged, only the string
+  is gone — *"card statements never read 7OHYEA or name a product"*. `/shipping`
+  adds that the exact name is on the payment screen and the confirmation email,
+  so the customer still learns it before they pay.
+- 🔴 **`/about`'s line is a FALLBACK — check `site_content.about_body_4`.** If
+  that row exists it wins and the code edit changes nothing on screen. That is
+  the standing `site_content` trap, now recorded for the **fourth** time (free
+  shipping, the Standard/Express menu, the chat auto-reply address).
+- Pinned by **`billingName.test.ts`** (8 tests, **eleven mutations verified**):
+  the entity appears in no file outside `app/cart/` and `lib/orderEmails.ts`,
+  `/cart` stays noindex **and** robots-disallowed (the two facts that make that
+  allow-list safe), and the discretion promise survives on both the reassurance
+  list and the marquee.
+  ⚠️ One mutation **survived the first pass**: deleting the reassurance line
+  passed, because a whole-file check on `page.tsx` was still satisfied by the
+  **marquee's** shorter sentence. They are not interchangeable — the marquee is
+  `aria-hidden` and decorative. Sliced to each list now. *Slice to the boundary
+  you mean*, for the fifth time this week.
+- ⏭️ **Only the owner can finish it**: Search Console → Removals for the three
+  URLs, then Request Indexing so the new copy is what Google holds. Until it
+  recrawls, the old sentence is still in the index.
+- ⚠️ **This does not make the shipment anonymous**, and that should be said
+  plainly if it is asked again: the Square account, the carrier accounts and the
+  card statement all still carry the entity. What changed is that a search
+  engine can no longer join the two from our own pages.
+
 ## Payments (Square; Stripe fully removed)
 - **Card:** the order is placed first, then the customer pays via a **Square**
   hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)

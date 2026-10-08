@@ -46,14 +46,20 @@ export default async function AboutPage() {
   // 4 and 5 were added 2026-08-18 because the copy ran out before the photo did,
   // leaving a band of empty page beside it. Every claim in them is one the site
   // already makes elsewhere — the 2pm PT cutoff and the no-weekend-dispatch rule
-  // from ShippingCountdown, the plain packaging and "Ember Peaks Inc." statement
-  // from the homepage reassurance list and the cart, and the reviews policy from
+  // from ShippingCountdown, the plain packaging and card-statement line from the
+  // homepage reassurance list and the cart, and the reviews policy from
   // /reviews. Nothing here is new marketing.
   //
   // Note they deliberately do NOT repeat "never 7OHYEA" about card statements,
   // which the homepage does say: e-Transfers go to an address with 7ohyea in it,
   // so the absolute version of that claim is not true on every payment method.
-  const body4 = content.about_body_4 || 'Orders leave British Columbia the same day when they are placed before 2pm PT. There is no weekend dispatch, so a Saturday order goes out Monday. Packaging is plain, with nothing on the outside naming what is inside, and card statements read Ember Peaks Inc.';
+  //
+  // 🔴 The billing company is not named, same reason as the homepage — it was,
+  // and that is what put it in search results beside this store.
+  // ⚠️ This is a FALLBACK. If `site_content.about_body_4` holds a row, it wins
+  // and this edit changes nothing on screen — the standing `site_content` trap,
+  // recorded three times in CLAUDE.md. Check the row, not just this line.
+  const body4 = content.about_body_4 || 'Orders leave British Columbia the same day when they are placed before 2pm PT. There is no weekend dispatch, so a Saturday order goes out Monday. Packaging is plain, with nothing on the outside naming what is inside, and card statements show our billing company rather than the brand.';
   const body5 = content.about_body_5 || 'The reviews on this site are customers\' own words, kept as written — we do not tidy the typos, and we do not take down the critical ones. A two-star review with our reply underneath it tells you more about how we handle a problem than a wall of five stars ever could.';
 
   return (

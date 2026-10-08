@@ -110,7 +110,15 @@ const REASSURANCE = [
   // 100 mg is the mitragynine tablet — hence "tablets" rather than "7OH
   // tablets", which would be false of the 100.
   { k: 'Calibrated strengths', v: '15 / 30 / 50 / 80 / 100 mg tablets, each pressed to a set recipe' },
-  { k: 'Discreet, start to finish', v: 'Plain unmarked packaging, and card statements read “Ember Peaks Inc.” — never 7OHYEA' },
+  // 🔴 The billing company is NOT named here, and that is the whole point of
+  // this wording (owner, 2026-10-08: *"a customers wife googled ember peaks Inc
+  // and it came up 7oh related, search engines must have picked it up from my
+  // site"*). It had been named, and this line is the sentence Google was
+  // quoting back — see CLAUDE.md → "The billing name is not on any crawlable
+  // page". The promise is unchanged; only the string a search engine can index
+  // is gone. The real name is still on /cart and in the order email, which are
+  // noindex and robots-disallowed.
+  { k: 'Discreet, start to finish', v: 'Plain unmarked packaging, and card statements never read 7OHYEA or name a product' },
   { k: 'Research use only', v: 'Supplied for analytical and laboratory work. Not intended for human consumption' },
 ];
 
@@ -125,7 +133,8 @@ const MARQUEE = [
   // decorative reinforcement rather than the disclosure itself. The line a
   // customer can actually read while deciding sits beside the price.
   TAX_NOTE,
-  'Card statement reads “Ember Peaks Inc.”',
+  // Names no company, for the reason on the reassurance line above.
+  'Card statement never says 7OHYEA',
   'Adults 19+ only',
 ];
 
