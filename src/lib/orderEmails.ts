@@ -100,7 +100,7 @@ export async function orderPlacedEmail(
            </div>`
     : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>
-             <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">Convert <strong>$${total} CAD</strong> to USD and send it to the wallet shown on your order screen, then email <strong>${SITE.etransferEmail}</strong> with your order number <strong>${orderNumber}</strong> so we can confirm it.</p>
+             <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">Convert <strong>$${total} CAD</strong> to USD and send it to the wallet shown on your order screen, then email <strong>${SITE.contactEmail}</strong> with your order number <strong>${orderNumber}</strong> so we can confirm it.</p>
            </div>`;
 
   return {

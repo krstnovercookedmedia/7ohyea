@@ -28,6 +28,7 @@
 // that it spreads nowhere else.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { SITE } from '../config/site';
 
 const SRC = new URL('../', import.meta.url);
 
@@ -43,6 +44,20 @@ const ENTITY = /ember\s*peaks/i;
  *  - `lib/orderEmails.ts` — an email. Not a page, not crawled.
  */
 const ALLOWED = [/^app\/cart\//, /^lib\/orderEmails\.ts$/];
+
+/**
+ * 🔴 The e-Transfer address CONTAINS the entity — `emberpeaksinc@gmail.com`,
+ * set 2026-10-09 when the owner moved to a new business account. It is a bank
+ * auto-deposit address, so it cannot be spelled around; a customer types it
+ * into their banking app and a near-miss is money sent to a stranger.
+ *
+ * Stripping it before the match keeps the rule intact for everything else —
+ * prose naming the company in the config would still fail — and what makes the
+ * strip SAFE is the assertion below that every file rendering it sits on a
+ * route no crawler reaches. `contactEmail.test.ts` separately forbids this
+ * literal anywhere but the config, so there is exactly one place it can be.
+ */
+const stripPaymentAddress = (s: string) => s.split(SITE.etransferEmail).join('');
 
 /** Prose describing this rule names the entity; matching raw text would read
  *  the explanation as the thing being explained. `noComments()` for the eighth
@@ -75,7 +90,7 @@ describe('the billing company is named on no crawlable surface', () => {
   it('appears only in the cart and the order email', () => {
     const offenders = files.filter(rel => {
       if (ALLOWED.some(re => re.test(rel))) return false;
-      return ENTITY.test(noComments(readFileSync(new URL(rel, SRC), 'utf8')));
+      return ENTITY.test(stripPaymentAddress(noComments(readFileSync(new URL(rel, SRC), 'utf8'))));
     });
     expect(
       offenders,
@@ -107,6 +122,40 @@ describe('what makes the allow-list safe', () => {
     const robots = noComments(readFileSync(new URL('app/robots.ts', SRC), 'utf8'));
     const disallow = robots.slice(robots.indexOf('disallow'), robots.indexOf('disallow') + 200);
     expect(disallow).toMatch(/'\/cart'/);
+  });
+
+  // 🔴 Since 2026-10-09 the payment address itself carries the company name, so
+  // every page that prints it discloses the company. That is only acceptable
+  // while all of them are unreachable by a crawler — which is precisely the
+  // mistake this whole file exists to catch, arriving by a different route.
+  it('every surface rendering the payment address is off-limits to crawlers', () => {
+    const CRAWL_SAFE = [
+      /^app\/cart\//,          // noindex + robots-disallowed, both asserted above
+      /^app\/account\//,       // robots-disallowed, asserted below
+      /^app\/api\//,           // not a page
+      /^config\//,             // a constant, not a route
+      /^lib\//,                // emails and server helpers, never rendered as a page
+    ];
+    const renders = files.filter(rel => /SITE\.etransferEmail/.test(noComments(readFileSync(new URL(rel, SRC), 'utf8'))));
+    // Vacuous-guard: if the constant is ever renamed this list empties and the
+    // assertion stops meaning anything.
+    expect(renders.length, 'nothing renders the payment address — did it get renamed?').toBeGreaterThan(2);
+
+    const exposed = renders.filter(rel => !CRAWL_SAFE.some(re => re.test(rel)));
+    expect(
+      exposed,
+      'The e-Transfer address contains the billing company, so printing it on a\n' +
+        'crawlable page puts the company name back in the search index — the exact\n' +
+        'problem fixed on 2026-10-08. Offending files:\n  ' + exposed.join('\n  '),
+    ).toEqual([]);
+  });
+
+  it('/account is disallowed in robots.txt', () => {
+    // The order list and the order detail page both print the payment address
+    // to a customer waiting to pay. Neither should ever be indexed anyway.
+    const robots = noComments(readFileSync(new URL('app/robots.ts', SRC), 'utf8'));
+    const disallow = robots.slice(robots.indexOf('disallow'), robots.indexOf('disallow') + 200);
+    expect(disallow).toMatch(/'\/account'/);
   });
 });
 

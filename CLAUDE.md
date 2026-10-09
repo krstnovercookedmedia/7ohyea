@@ -460,7 +460,50 @@ re-propose rendering text as a picture to hide it from search.**
     name every time so far. The residual gap is a card in someone else's name
     (a gift, a spouse's card) landing on a total shared with another pending
     order. `/admin` → Overview's summed "Pending payment" is the tool for it.
-- **e-Transfer:** to `7ohyea@gmail.com` (auto-deposit). Address is `SITE.etransferEmail`.
+- **e-Transfer:** to **`emberpeaksinc@gmail.com`** (auto-deposit), changed
+  2026-10-09. Address is `SITE.etransferEmail`.
+  🔴 **It is a BANK DEPOSIT ADDRESS, not an inbox**, on the owner's new business
+  account — the customer's bank shows the payee as **`1610968 B.C. LTD.`**, a
+  numbered company that is neither the brand nor `Ember Peaks Inc.`
+  🔴 **`SITE.contactEmail` did NOT move with it** and is still
+  `7ohyea@gmail.com` — asked directly, the answer was *"Just the payment one"*.
+  The two had been the **same string for the life of the store**, which is the
+  whole hazard: every surface meaning *"write to us"* must read `contactEmail`,
+  and two of them did not.
+  🔑 **Two crypto surfaces were on the wrong one and nothing had ever shown
+  it** — `/cart`'s "Email confirmation to" field and the crypto order email's
+  *"then email … with your order number so we can confirm it"*. Both ask for a
+  **message**; both read `etransferEmail` because the strings matched. Left
+  alone they would have sent every crypto confirmation to an auto-deposit
+  address nobody opens: money sent, order stuck, nothing failing anywhere.
+  Moved in the same change and pinned.
+  ⚠️ **A stale comment on the constant claimed "server order/confirmation
+  emails prefer `process.env.ADMIN_EMAIL` when set".** They never have —
+  `orderEmails.ts` passes the constant straight through. Acting on it would
+  have meant editing `ADMIN_EMAIL`, which also carries the new-order alert, the
+  form inquiries, the subscriber digest and the **admin password-reset
+  allow-list**, and would still not have changed what a customer pays. Third
+  time in this file a note has asserted behaviour the code does not have.
+  🔴 **The new address CONTAINS the billing entity** (`emberpeaksinc@…`), one
+  day after it was stripped off every crawlable page. It is safe only because
+  every surface that prints it is `/cart`, `/account` or an email — all
+  noindex, robots-disallowed or not pages at all — and `billingName.test.ts`
+  now **asserts exactly that** rather than allow-listing the string: it strips
+  the address before matching, so prose naming the company still fails, and
+  separately fails the build if any file rendering `SITE.etransferEmail` sits
+  outside those routes. Four mutations verified on that half alone.
+  ⚠️ **Not changed, because it was never answered:** whether checkout should
+  name `1610968 B.C. LTD.` so an auto-deposit confirmation naming an unknown
+  numbered company does not read as a scam. Same reasoning as the card screen
+  naming its vendor. Put to the owner 2026-10-09 and still open.
+  ⚠️ **The old address's fate is unknown.** Anyone who has paid by e-Transfer
+  before has `7ohyea@gmail.com` saved as a payee, and anyone with a pending
+  unpaid order was given it. If that auto-deposit is switched off, those
+  payments bounce to the customer and nothing here reports it.
+  Pinned by **`src/lib/etransferAddress.test.ts`** (8 tests, **eight mutations
+  verified**), which checks both directions — the payment panels still reach
+  for `etransferEmail`, so a sweep "tidying" the page onto one address fails
+  too.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
   - 🔴 **THE ERC-20 WARNING IS THE MOST IMPORTANT TEXT ON THE SITE** (client,
@@ -4840,8 +4883,16 @@ counts.
 ## Contact address (one source: src/config/site.ts)
 - `SITE.contactEmail` is the public address (contact page, wholesale, COA request
   links, chat and admin auto-replies). `SITE.etransferEmail` is the payment
-  address shown on the cart and order pages. Both are `7ohyea@gmail.com` today,
-  but they are separate fields because they answer different questions.
+  address shown on the cart and order pages. They are separate fields because
+  they answer different questions.
+  🔴 **They DIVERGED on 2026-10-09** and this note used to end "both are
+  `7ohyea@gmail.com` today". Contact is still that; payment is now
+  `emberpeaksinc@gmail.com`, a bank auto-deposit address rather than an inbox —
+  see the e-Transfer bullet under Payments for the full story, including the two
+  crypto surfaces that were reading the wrong one. **The rule: money goes to
+  `etransferEmail`, messages go to `contactEmail`.** It is not inferable from
+  either name, and they were interchangeable for long enough that the next
+  reader will assume they still are.
 - 🔴 **Neither is the address mail is sent FROM.** That is `RESEND_FROM_EMAIL`
   (Vercel env), and it must sit on a domain we can DKIM-sign — **you cannot send
   as `@gmail.com`**, Google's DMARC policy makes receivers reject it. Pointing it

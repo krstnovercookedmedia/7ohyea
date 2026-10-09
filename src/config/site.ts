@@ -31,9 +31,29 @@ export const SITE = {
 
   /**
    * Interac e-Transfer recipient shown to customers on the payment screen.
-   * Server order/confirmation emails prefer process.env.ADMIN_EMAIL when set.
+   *
+   * 🔴 This is a BANK DEPOSIT ADDRESS, not an inbox. It is auto-deposit on the
+   * business account, and the customer sees `1610968 B.C. LTD.` as the payee
+   * name when their bank confirms the transfer. Changed 2026-10-09 (owner: new
+   * business account); `contactEmail` deliberately did NOT change with it —
+   * asked directly, the answer was *"Just the payment one"*.
+   *
+   * ⚠️ So the two are no longer the same string, and anything that means
+   * "write to us" must use `contactEmail`. They were identical for the whole
+   * life of this store, which is why two "email us to confirm your crypto
+   * payment" call sites had reached for THIS one — harmless while they matched,
+   * and a crypto payment nobody confirms once they diverged. Both were moved in
+   * the same change. If a new surface asks the customer to send a MESSAGE, it
+   * is `contactEmail`; only money comes here.
+   *
+   * ⚠️ A previous version of this comment claimed "server order/confirmation
+   * emails prefer process.env.ADMIN_EMAIL when set". They never have —
+   * `orderEmails.ts` passes this constant straight through. Acting on that note
+   * would have meant editing ADMIN_EMAIL, which carries the new-order alert,
+   * the form inquiries, the subscriber digest and the admin password-reset
+   * allow-list, and would still not have changed the address a customer pays.
    */
-  etransferEmail: '7ohyea@gmail.com',
+  etransferEmail: 'emberpeaksinc@gmail.com',
 
   /**
    * Optional full-bleed hero banner background image (wide, ~2000px+).

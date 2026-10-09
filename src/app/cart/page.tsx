@@ -1126,7 +1126,14 @@ export default function CartPage() {
                     )}
                     <CopyField label="Order total" value={`$${etransferOrder.total.toFixed(2)} CAD`} />
                     <CopyField label="Order number" value={etransferOrder.orderNumber} mono />
-                    <CopyField label="Email confirmation to" value={SITE.etransferEmail} />
+                    {/* 🔴 `contactEmail`, NOT `etransferEmail`. This asks the
+                        customer to send a MESSAGE, and since 2026-10-09 the
+                        e-Transfer address is a bank auto-deposit address rather
+                        than an inbox anyone opens. The two were the same string
+                        for the life of the store, so this line read correctly
+                        while being wrong; pointed at the deposit address it
+                        would mean crypto payments nobody ever confirms. */}
+                    <CopyField label="Email confirmation to" value={SITE.contactEmail} />
                   </div>
                   {/* ⚠️ The rate and its DATE are named, and the figure is called
                       approximate. Bank of Canada publishes once per business day,
