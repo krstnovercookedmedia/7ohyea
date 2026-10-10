@@ -2844,6 +2844,38 @@ They are listed in **`RETIRED_PRODUCT_IDS`** in `redirects.ts`.
   outage would show the retired ones. That is the existing outage-fallback
   trade-off, not a new bug.
 
+### ⏭️ OPEN: `ice-berry-30` is OFF in the database but not in the list (2026-10-10)
+Measured off the live deployment, not inferred — `/product/ice-berry-30` serves
+`<title>Product not found — 7OHYEA</title>`, **zero** `application/ld+json`
+blocks, no canonical, no `og:` tags and no meta description.
+🔑 **That means the database ANSWERED and the row was not in the answer**, which
+is the decisive step: `getProducts()` goes through `rowsOrFallback`, so an
+outage would fall back to `PRODUCTS` — which *contains* `ice-berry-30` — and the
+page would render. A successful "not found" can only be `active = false` (or
+`null`), or the row being gone.
+🔴 **So the drift recorded above has happened AGAIN, in the other direction.**
+On 2026-09-12 three products were switched back ON in /admin and left in
+`RETIRED_PRODUCT_IDS`; `ice-berry-30`'s id was removed and its redirect
+repointed at `/product/ice-berry-30` (`redirects.ts:153`, commented *"back on
+sale"*). It is off again, and nothing moved back. **`/product-page/30mg-7oh-tablet-ice-berry`
+— 82 impressions — now 308s into a dead page**, which this file already records
+as worse than no redirect: it spends the ranking on nothing.
+🔑 **The page LOOKS fine in a browser, which is why nobody reported it.**
+`page.tsx` is a client component seeding `useState(PRODUCTS)`, so the SSR HTML
+renders the real product title, price and pack picker from the bundled
+catalogue; only the metadata and the JSON-LD come from the server, and those are
+the not-found stub. **The body says the product exists and the head says it does
+not.** Treat a "not found" title over a populated page as this, every time.
+⏭️ **It needs one decision, and the fix differs by which:**
+- *Meant to be on* → `update products set active = true where id = 'ice-berry-30';`
+  and nothing in the repo changes.
+- *Meant to be off* → add it back to `RETIRED_PRODUCT_IDS` **and** repoint its
+  redirect at `/shop` in the same edit; `redirects.test.ts` fails if you do one
+  and forget the other.
+⚠️ **`redirects.test.ts` cannot catch this on its own** and is not broken for
+failing to: `active` lives in the database, the list is maintained by hand, and
+the test reads the list. The check that *can* see it is loading the URL.
+
 ## Shop order: the arrows in /admin → Products (`products.sort_order`)
 Client, 2026-09-10: *"how can I move products up and down on the shop page? For
 example I want to move the pineapple 15mg tab I just made into the 15mg tab
@@ -3460,6 +3492,35 @@ all**. It is **421px** now, at every phone width from 320 to 560 (measured
   passed, so CSS and React agree.
 - Scroll lock lives in `AgeGate`'s own effect, **not** global CSS — a stylesheet
   rule keyed on the attribute would also lock `/admin`, which has no gate.
+
+### 🔴 EVERY page had TWO `<h1>`s — the age gate's (2026-10-10)
+Found by an SEO audit of **one** product page reporting *"Multiple H1 tags found
+on this page"*, which is how a defect in shared chrome always presents: as a
+fault on whichever page somebody happened to audit.
+🔑 **The gate is in the HTML for everyone** — a returning visitor is hidden by
+CSS (`html[data-age-ok]`), not left out of the markup, which is the whole point
+of the server-rendering fix two bullets up. So its heading is a heading on all
+~130 prerendered pages, beside each page's own. Confirmed off a real `next
+start` HTML: `<h1 …>30 mg 7OH Tablet - Ice Berry` and
+`<h1 …>This site is for adults 19+ only.` in one document.
+- 🔴 **It is an `<h2>` inside a labelled dialog now, and the label is the half
+  that makes that an IMPROVEMENT rather than a trade.** The overlay was an
+  unlabelled `<div>` whose only accessible structure was that `<h1>`; demoting
+  the heading without `role="dialog"` + `aria-modal` + `aria-labelledby` would
+  have been a real loss. A heading inside a named dialog reads better than a
+  bare `<h1>` did.
+- ⚠️ **Visually identical BY CONSTRUCTION, not by luck.** `globals.css` styles
+  `h1, h2, h3, h4` with one shared rule, and every size on this element is
+  inline anyway. `.article-body h2` is scoped and never reaches it.
+- 🔑 **The guard is the RULE, not this one component**: `pageHeadings.test.ts`
+  **derives** the chrome from `ClientWrapper`'s own `./X` imports and fails if
+  any of them declares an `<h1>`. A hand-written list is the `okService()`
+  failure — a fixture standing next to the code it checks — and would stop
+  covering the thing it names the moment a component is added. It self-checks
+  that the derived list is non-empty, because a list that silently came back
+  empty passes against anything.
+  **Five mutations verified**, including the `<h1>` pasted back, the label
+  deleted, an `<h1>` added to `Footer`, and the import parse broken.
 - `title` — the root layout sets `template: '%s — 7OHYEA'`, so a page must return
   the **bare** title. Returning `'X — 7OHYEA'` renders `X — 7OHYEA — 7OHYEA`,
   which is what all 17 product pages did.

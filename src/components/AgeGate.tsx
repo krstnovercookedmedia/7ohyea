@@ -24,7 +24,25 @@ export default function AgeGate({ onPass }: AgeGateProps) {
   };
 
   return (
-    <div className="age-gate" style={{
+    <div
+      className="age-gate"
+      // 🔴 A DIALOG, not a page. The gate is in the HTML of EVERY page for
+      // everyone — a returning visitor is hidden by CSS, not by being left out
+      // of the markup — so whatever heading level it uses, every page on the
+      // site carries it. It used to be an <h1>, which made all ~130 prerendered
+      // pages have two of them: their own, and this one. Found by an SEO audit
+      // of /product/ice-berry-30 reporting "Multiple H1 tags", which read as a
+      // fault on that page and was in fact site-wide.
+      //
+      // ⚠️ The heading is a DIALOG LABEL, so it loses nothing by becoming an
+      // <h2>: `aria-labelledby` is what names the overlay to a screen reader,
+      // and it is named now where before it was an unlabelled <div>. Visually
+      // identical by construction — `globals.css` styles `h1, h2, h3, h4` with
+      // one shared rule, and every size on this element is inline anyway.
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="age-gate-title"
+      style={{
       position: 'fixed', inset: 0, zIndex: 9999,
       background: 'var(--forest-darker)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -81,14 +99,14 @@ export default function AgeGate({ onPass }: AgeGateProps) {
           Age verification required
         </div>
 
-        <h1 className="display" style={{
+        <h2 id="age-gate-title" className="display" style={{
           fontSize: 28, fontWeight: 700,
           letterSpacing: '-0.02em', lineHeight: 1.1,
           marginBottom: 14,
           color: 'var(--ink)',
         }}>
           This site is for adults 19+ only.
-        </h1>
+        </h2>
 
         <p style={{
           fontSize: 15, lineHeight: 1.6,
