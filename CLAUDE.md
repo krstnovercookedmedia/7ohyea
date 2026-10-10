@@ -990,6 +990,50 @@ what the programme owed. Both halves now live in one tab.
   put `Ember Peaks Inc.` back in `SHIP_FROM_NAME` and redeploy**; nothing else
   needs undoing. Fallbacks the owner has already floated if `.` is rejected: a
   first name alone, or `Shipping Dept`.
+
+### 🔴 The label's phone is a SECOND LINE, and a period is impossible here (2026-10-10)
+Owner, asking for the same trick the name got: *"can you also take my phone
+number off the return address and put a period there if it will allow you?"* —
+then, after the mechanism was put to him, *"If you have to put a number in
+there use this one"* / *"Actually ya might as well just put that number in
+there"*. ✅ **`SHIP_FROM_PHONE` = `1-250-848-4079` in Vercel Production**
+(set 2026-10-10; `updatedAt` moved). It was `1-250-713-3371`, his personal
+mobile, which prints on the label and is therefore visible to every customer.
+🔴 **A PERIOD CANNOT WORK HERE, and the reason is not a judgement call.**
+`clickshipEstablishment()` strips the phone to digits (`replace(/\D/g, '')`,
+the spec's "without any special characters") and then sends `phone_number`
+**only if any digits survive**. A period has none, so the field is omitted from
+the request entirely — `SHIP_FROM_PHONE = .` is byte-for-byte identical to
+deleting the variable. The name could take one because `name` is free text that
+is passed through; the phone is not.
+⚠️ **Shippo does the OPPOSITE** — `toShippoAddr` passes `phone` through raw, so
+a period would reach Canada Post as a literal phone number. So one value, two
+different behaviours, and only one of them is a no-op.
+🔴 **The dev check would have called it healthy.** `/admin/dev` → Shipping
+prints "Origin phone" and flags it red only when the string is empty, so `.`
+reads as configured on both providers while being absent on one. **The one
+screen that could warn about this would not.**
+⚠️ **Whether a carrier actually requires an ORIGIN phone is NOT measured here**
+and the older note hedges it ("can refuse"). What *is* measured is the
+**destination** phone: when `toAddress()` dropped it, every ClickShip booking
+failed with `bad or missing data` while rate quotes stayed perfect. Same shape,
+and it fails at label purchase — after the customer has paid.
+🔑 **So a second number is strictly better than no number**, and that is what
+was chosen. A courier with a problem parcel calls the sender, and the return
+address already carries no company name — blank the phone too and it is a bare
+street address a courier cannot resolve, on the address the owner explicitly
+asked to keep for returns.
+🔴 **⏭️ THE NUMBER'S SUBSCRIPTION EXPIRES 2026-10-16.** His screenshot shows
+"Locked In Number · Subscription expires on October 16, 2026" in red — **six
+days after it went on the labels**. A sender phone that stops answering is
+worse than one nobody calls: it is printed on parcels already in transit, and
+returns are exactly when it gets dialled. **Confirm it renews**, or this needs
+replacing before then.
+⚠️ **`SHIP_FROM_PHONE` is NOT trimmed in code** (`process.env.SHIP_FROM_PHONE
+|| ''`), unlike `SHIP_FROM_NAME`. ClickShip strips it to digits so whitespace
+is harmless there; **Shippo would send it raw**, so a value pasted into Vercel
+with a trailing newline reaches Canada Post. Set via the API here, so there is
+none today.
 - **`SHIP_CARRIERS` gates which carriers a customer is offered** (comma-separated,
   case/spacing-insensitive; unset = all). It exists because **quoting and buying
   are separate permissions in Shippo**: UPS quoted $15.35, a customer paid it,
@@ -9141,10 +9185,12 @@ Supabase project settings, not the owner's.
     the UI flagged **HTTP 201** red (Shippo answers a shipment POST with 201, not
     200 — `shippoRates()` gates on `res.ok` so checkout was never affected), and
     every test stubbed `200`, a status Shippo never returns there.
-  - ✅ **`SHIP_FROM_PHONE` is set** — **`1-250-713-3371`**, read off the live
-    admin's Run check 2026-09-26. ⚠️ It was `2507561234` on 2026-08-30 and this
-    note said so until it was re-read; **the variable has been edited since**,
-    so take the check's own line over anything written here. It was unset for a
+  - ✅ **`SHIP_FROM_PHONE` is set** — **`1-250-848-4079` since 2026-10-10**, the
+    owner's second line; see "The label's phone is a SECOND LINE" above, which
+    also records that its subscription expires 2026-10-16. ⚠️ It has now been
+    edited **three** times (`2507561234` → `1-250-713-3371` → this), and this
+    note was stale on two of them; **take the Run check's own line over anything
+    written here**. It was unset for a
     long time before that, which is worth knowing because the symptom is
     delayed: rates don't need it, but UPS and Purolator can refuse to sell a
     *label* without one, so it fails at fulfilment rather than checkout. It
