@@ -157,6 +157,34 @@ describe('what makes the allow-list safe', () => {
     const disallow = robots.slice(robots.indexOf('disallow'), robots.indexOf('disallow') + 200);
     expect(disallow).toMatch(/'\/account'/);
   });
+
+  // 🔴 THE ROUTE THE FILE-LEVEL ALLOW-LIST ABOVE CANNOT SEE. Every assertion in
+  // this file reasons about which SOURCE FILES print the address; the build then
+  // inlines the whole `SITE` object into a shared client chunk, and that chunk is
+  // served from a `/_next/static/` URL that `robots.ts` does not disallow. So the
+  // address leaves the allow-listed routes by a path no static check of `src/`
+  // could notice. Measured 2026-10-10, not inferred.
+  it('the static bundle is noindex', () => {
+    const cfg = noComments(readFileSync(new URL('../next.config.ts', SRC), 'utf8'));
+    // ⚠️ Anchor on the index, not on the slice's length: a missing anchor gives
+    // `indexOf` -1, and `slice(-1)` is the file's last character — one byte,
+    // truthy, non-empty. A length check there passes against the exact mutation
+    // it exists to catch. This repo has shipped that slip five times.
+    const at = cfg.indexOf('"/_next/static/:path*"');
+    expect(at, 'no rule for /_next/static — the chunk carrying the payment address is indexable')
+      .toBeGreaterThan(-1);
+    expect(cfg.slice(at, at + 300)).toMatch(/"X-Robots-Tag"[^}]*"noindex"/);
+  });
+
+  it('robots.txt still lets Googlebot FETCH the bundle', () => {
+    // ⚠️ The mutation that looks exactly like a stronger fix and is the one
+    // genuinely dangerous edit here. Blocking `/_next/` stops Google rendering
+    // the storefront at all — every ranking this repo's redirect map exists to
+    // protect. `noindex` above governs whether the URL is LISTED; robots.txt
+    // governs whether it is READ, and it must stay readable.
+    const robots = noComments(readFileSync(new URL('app/robots.ts', SRC), 'utf8'));
+    expect(robots).not.toMatch(/_next/);
+  });
 });
 
 describe('the promise the customer was given survives', () => {

@@ -579,14 +579,45 @@ re-propose rendering text as a picture to hide it from search.**
   `Send to` — and the chip now lives in that same div, making it `Send toNEW`.
   An exact-text locator finds nothing and reads as the panel being missing.
   Locate the **chip** and check what it sits beside.
-  ✅ **Kyle's search-engine question is already answered and pinned.** He
-  asked: *"we also need to make sure that search engines can't find that email
-  address and associate it with my site… I think since it's only listed at
-  checkout it should be safe from that?"* **He is right, and it is enforced
-  rather than assumed** — `billingName.test.ts` fails the build if any file
-  rendering `SITE.etransferEmail` sits outside `/cart`, `/account`, `/api` or
-  `lib`, all of which are noindex, robots-disallowed, or not pages. Four
-  mutations verified on that half, including printing it on a crawlable page.
+  #### 🔴 Kyle's search-engine question — and the route the file guard CANNOT see
+  He asked: *"we also need to make sure that search engines can't find that
+  email address and associate it with my site if someone were to Google it, I
+  think since it's only listed at checkout it should be safe from that? I gotta
+  protect my new business account this time"*.
+  ✅ **He is right about the PAGES, and it is enforced rather than assumed** —
+  `billingName.test.ts` fails the build if any file rendering
+  `SITE.etransferEmail` sits outside `/cart`, `/account`, `/api` or `lib`, all
+  of which are noindex, robots-disallowed, or not pages. Four mutations
+  verified on that half, including printing it on a crawlable page. Measured
+  2026-10-10: the address is in **no prerendered HTML at all** — not even
+  `/cart`'s, because the pay panel only renders once an order has been placed.
+  🔴 **But that guard reads SOURCE FILES, and the BUILD inlines the whole
+  `SITE` object into a shared client chunk.** `etransferEmail:"…"` sits in
+  `/_next/static/chunks/*.js`, that file is referenced by ~130 prerendered
+  pages, it answers **200**, and `robots.ts` disallows `/admin`, `/api/`,
+  `/account`, `/cart` and `/checkout` but **not `/_next/`**. So the address
+  leaves the allow-listed routes by a path no static check of `src/` could
+  notice — **a file-level allow-list says nothing about what the bundler
+  inlines where.** An earlier note here read "he is right, and it is enforced",
+  full stop; that was an over-claim and is corrected rather than deleted.
+  🔑 **What was actually open was narrow.** Google does not attribute text
+  inside a JS resource to the page that loads it, so no *page* could ever rank
+  for the address. What remained is the chunk URL being indexed as a document
+  of its own, which would make the bundle a search result for the address —
+  exactly the thing asked about. Closed by **`X-Robots-Tag: noindex` on
+  `/_next/static/:path*`** in `next.config.ts`; verified off a real `next
+  start` that the header is served on the chunk and **not** on `/shop`.
+  🔴 **NEVER close it with a robots.txt `Disallow: /_next/`.** That stops
+  Googlebot rendering the storefront at all — every ranking the redirect map
+  exists to protect — to hide one string. An indexing directive governs whether
+  a URL is *listed*; robots.txt governs whether it is *read*, and the bundle
+  must stay readable. `billingName.test.ts` asserts `robots.ts` never mentions
+  `_next`, which is the one genuinely dangerous edit here and the one that
+  looks like a stronger fix. Three mutations verified (rule deleted, `noindex`
+  weakened to `nosnippet`, `/_next/` added to the disallow list).
+  ⚠️ **It does not make the address secret and must not be described that
+  way.** Every customer who orders sees it and anyone can read the bundle. What
+  it buys is that no search engine lists the file.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
   - 🔴 **THE ERC-20 WARNING IS THE MOST IMPORTANT TEXT ON THE SITE** (client,
