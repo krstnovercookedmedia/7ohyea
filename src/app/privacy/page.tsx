@@ -9,13 +9,13 @@ export default function PrivacyPage() {
   const sections = [
     {
       title: '1. Information we collect',
-      body: `When you place an order, we collect your name, email address, and shipping address. Payment itself happens outside our site. Card payments are processed by Square, e-Transfers by your bank through Interac, so we never receive or store your card numbers. If you contact us, we retain the contents of that inquiry.
+      body: `When you place an order, we collect your name, email address, shipping address, and the IP address the order was submitted from. Payment itself happens outside our site. Card payments are processed by Square, e-Transfers by your bank through Interac, so we never receive or store your card numbers. If you contact us, we retain the contents of that inquiry.
 
 We collect standard web analytics (page views, referrers, browser type, approximate location from your IP address) through our hosting provider and through Google Analytics. This tells us which pages are read and where visitors arrive from. We do not use advertising or remarketing trackers, we do not run ads, and we do not sell this information.`,
     },
     {
       title: '2. How we use it',
-      body: `Order information is used to fulfill your order, send you a confirmation, and communicate about that order. We do not sell, rent, or share your personal information with third parties for marketing purposes.
+      body: `Order information is used to fulfill your order, send you a confirmation, and communicate about that order. The IP address recorded with an order is used only to investigate fraudulent or abusive orders and to protect the store against automated misuse; it is not used to profile you, build an advertising audience, or track you across other sites. We do not sell, rent, or share your personal information with third parties for marketing purposes.
 
 If you subscribe to our newsletter, your email is used only to send research-related updates and product announcements. You can unsubscribe at any time.`,
     },
@@ -61,7 +61,7 @@ If you subscribe to our newsletter, your email is used only to send research-rel
               promises "material changes will be noted on this page with a
               revised date", so a stale date is the one factually false
               sentence a privacy policy can carry about itself. */}
-          <p style={{ fontSize: 15, color: 'var(--ink-3)', marginTop: 14 }}>Last updated: September 2026</p>
+          <p style={{ fontSize: 15, color: 'var(--ink-3)', marginTop: 14 }}>Last updated: October 2026</p>
         </div>
       </section>
 

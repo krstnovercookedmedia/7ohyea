@@ -75,6 +75,12 @@ interface Order {
   notes?: string | null;
   /** ⚠️ The CUSTOMER's note, above, is not the staff note — see `StaffNote`. */
   source?: string; medium?: string; campaign?: string; referrer?: string; landing?: string;
+  /** Where the order was placed from, since 2026_10_order_client_ip.sql. NULL
+   *  on orders predating it, on any database where it is unapplied, and when
+   *  the request carried no usable header — those three are not the same thing
+   *  and the column cannot tell them apart, so read it as "unknown", never as
+   *  "nobody". */
+  client_ip?: string | null;
   items: Array<{ id: string; qty: number; pack?: number }>;
   // /api/orders selects '*', so these arrive too — they were simply undeclared
   // until the CSV export needed them.
@@ -2610,6 +2616,20 @@ function OrderDetail({ o, names, catalogUnits, onPrint, printing, notice, onSave
         <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           <a href={`mailto:${o.email}`} style={{ color: 'var(--forest)' }}>{o.email}</a>
         </div>
+        {/* Where it was placed from. Quiet by design — this is operational
+            metadata, not something to read on every order — but it has to be
+            ON SCREEN somewhere, because a value that is only ever written is
+            the `inquiries` table again: captured for months, read by nothing,
+            and discovered to be useless at the moment it was needed.
+            Selectable rather than a button: the next step is pasting it into
+            Vercel's firewall, and `user-select: all` makes that one click
+            without adding a control to a row that already has several. */}
+        {o.client_ip && (
+          <div className="mono" style={{ marginTop: 4, fontSize: 11.5, color: 'var(--ink-4)' }}>
+            <span style={{ letterSpacing: '.05em' }}>IP </span>
+            <span style={{ userSelect: 'all', color: 'var(--ink-3)' }}>{o.client_ip}</span>
+          </div>
+        )}
         {/* 🔴 The customer's own note, and it is styled to be NOTICED. It is the
             one thing on this screen the customer wrote themselves, and it is
             usually a packing instruction — so it gets a tinted block rather

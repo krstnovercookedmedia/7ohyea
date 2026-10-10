@@ -6720,6 +6720,87 @@ was lost. There IS a real delivery status (`orders.delivery_status`, filled by
 - ⚠️ **Import-free** — both readers are client components.
 - Pinned by `fulfilmentCopy.test.ts` (9 tests, **eight mutations verified**).
 
+## 🔴 The order records the IP it was placed from (`orders.client_ip`, 2026-10-10)
+Kristine, of an address reported as spamming the store: *"Also see if we can get
+IP of attacker to ban them?"* — and nothing could answer it.
+🔑 **The only IPs the system held were the rate limiter's own `order:<ip>` keys
+in `rate_limits`, and `prune_rate_limits()` deletes those after ONE DAY.** So
+the evidence for any incident is gone by the next morning, which is exactly
+when somebody gets round to looking. `orders` held no IP at all, so there was
+no history to go back to and no way to build one retroactively.
+- 🔴 **It is NOT in the INSERT, and that is the whole safety argument.**
+  PostgREST rejects an insert naming a column that does not exist, and this
+  insert *is* the order — so until `2026_10_order_client_ip.sql` is applied
+  **by hand**, putting it there would 500 **every checkout on the site**. It is
+  a best-effort UPDATE after the insert, where a failure costs one missing IP.
+- 🔴 **Its own statement, never folded into the attribution UPDATE above it.**
+  Sharing that one is the smaller diff and takes `source`/`medium`/`campaign`/
+  `referrer`/`landing` down with it for as long as the migration is
+  outstanding — PostgREST fails the whole update over the one unknown column.
+  Two statements cost a round trip and cannot take each other down.
+- 🔴 **The value comes from `clientIp(req)` and NEVER from the body.**
+  `createOrderSchema` is `.passthrough()`, so a request can carry `client_ip`
+  — and an attacker-supplied IP is worse than none, because it is the one field
+  anybody actually acts on. Same rule as the subtotal and the parcel's `unit`.
+  ⚠️ `clientIp` reads the **LAST** hop of `x-forwarded-for`, not the first: the
+  first entry is whatever the client claimed, and Vercel's edge appends the
+  real address at the end. Reading the wrong end records a header the spammer
+  controls and calls it proof.
+- ⚠️ **`'unknown'` is stored as NULL.** That is what `clientIp` answers with no
+  usable header; as a literal it reads like an address, groups every
+  unidentifiable order under one value, and is precisely the sort of thing
+  somebody eventually pastes into a firewall.
+- 🔴 **A failed write reports `order.ip_unsaved` (`alert: false`)**, where the
+  attribution write beside it is silent. The difference is deliberate: an
+  unapplied migration here leaves the column empty on exactly the orders
+  somebody will later need, and they would discover that *during* the next
+  incident. One row on `/admin/dev` → Errors naming the migration, not mail.
+- ✅ **A COLUMN IS FINE HERE, where `staff_notes` had to be its own table** —
+  and the precedent next door says the opposite, so the difference is written
+  into the migration. `orders_select_own` hands a signed-in customer the whole
+  row, which disqualified a staff note (written *about* them). An IP is the
+  customer's **own** — the address their browser connected from — so returning
+  it discloses nothing they do not have. No separate table, and **no
+  column-level revoke**, which would break their `select('*')` outright.
+- ⚠️ **It is rendered in `/admin` → Orders → expand**, under the email,
+  `user-select: all` so it is one click to paste into a firewall. Capturing a
+  value nothing ever shows is the `inquiries` table again — written for months,
+  read by nothing, found useless at the moment it was needed.
+- ⏭️ **RETENTION IS UNDECIDED AND DELIBERATELY NOT BUILT.** An IP is personal
+  data under PIPEDA, which says it should not outlive its purpose, and the
+  purpose here is investigating abuse — weeks, not the life of an order record.
+  The migration carries the one-line `update … set client_ip = null` for
+  `/api/cron/prune` when a window is chosen. **Null the column, never delete
+  the row.**
+- 🔴 **The PRIVACY POLICY moved in the same change**, and must move back if
+  this is ever removed. Section 1 now names the IP among what is collected,
+  section 2 states the purpose *and bounds it* (not profiling, not advertising,
+  not cross-site), and the revision date moved — section 8 promises material
+  changes are dated, so a stale date is the one factually false sentence a
+  privacy policy can carry about itself. Same rule the GA4 pass followed.
+- ⚠️ **An IP ban is worth less than it sounds, and that was said before
+  building this.** A residential address rotates (mobile data, carrier NAT), so
+  a ban can catch bystanders sharing that NAT while not stopping anyone
+  deliberate. This column exists to make an incident *answerable*, which is a
+  different and more durable thing than making it blockable.
+- Pinned by `orderIp.test.ts` (15 tests, **thirteen mutations verified**),
+  including the column pasted into the INSERT, folded into the attribution
+  update, taken from the body, `'unknown'` stored as a literal, `NOT NULL` on
+  the column, the index dropped, the admin stopping rendering it, and the
+  policy sentence or its revision date reverted.
+  ⚠️ **One mutation survived the first run** and it is this repo's own recorded
+  trap: `if (false) void reportError(…)` leaves every character of the call in
+  place, so matching the call text proves nothing. The assertion anchors on the
+  **guard** (`if (ipErr)`) now — the same correction `shippedEmail.test.ts`
+  already carries for `const emailed = false && await sendShippedEmail(…)`.
+  ⚠️ **A second assertion failed against CORRECT code**: a bare `/not null/`
+  matched the migration's own prose (`where client_ip is not null`, in the
+  retention snippet it suggests). SQL comments are stripped before matching and
+  the pattern is narrowed to the column's own constraint. `noComments()` for
+  the **tenth** time in this file — assume it applies to any new check.
+  Replayed twice against a scratch Postgres: idempotent, existing rows
+  untouched and still NULL, index created.
+
 ## 🔴 Private staff notes: `order_notes`, NEVER a column on `orders` (2026-09-27)
 Owner via the client: *"a place for me to add notes to orders that only I can
 see"*. `/admin` → Orders → expand, below the customer's own checkout note, with

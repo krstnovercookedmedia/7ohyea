@@ -1,0 +1,47 @@
+-- The IP the order was placed from.
+--
+-- Asked for 2026-10-10, after an address was reported as being used to spam the
+-- store and there was no way to answer "who". The only IPs the system held were
+-- the rate limiter's own `order:<ip>` keys in `rate_limits`, and
+-- `prune_rate_limits()` deletes those after one day — so the evidence for any
+-- incident is gone by the following morning, which is exactly when somebody
+-- gets round to looking.
+--
+-- Nullable, and it stays nullable. `clientIp()` answers the string 'unknown'
+-- when neither header is present; the route maps that to NULL rather than
+-- storing the word, because a literal 'unknown' reads as a value and would
+-- group every unidentifiable order under one fake address — and somebody would
+-- eventually try to ban it. NULL means "we could not tell", which is the honest
+-- answer and the one that can be filtered on.
+--
+-- The index is the whole point of the column: the question this exists to
+-- answer is "what else came from this address", and that is a lookup, not a
+-- scan of a growing orders table.
+-- ✅ A COLUMN ON `orders` IS FINE HERE, where `staff_notes` had to be its own
+-- table — and the difference is worth stating, because the precedent next door
+-- says the opposite. `orders_select_own` grants a signed-in customer SELECT on
+-- their own rows and RLS is ROW-level, so they receive this column whether or
+-- not anything renders it. For a staff note that was disqualifying: it is
+-- written ABOUT the customer and must never reach them. An IP is the
+-- customer's OWN — the address their own browser connected from — so handing
+-- it back discloses nothing they do not already have. No separate table, no
+-- column-level revoke (which would break their `select('*')` outright).
+alter table public.orders add column if not exists client_ip text;
+
+create index if not exists orders_client_ip_idx on public.orders (client_ip);
+
+-- ⚠️ NOT BACKFILLED, and it cannot be. Nothing recorded an IP before this, so
+-- every existing row is correctly NULL. If a row has NULL after this migration
+-- is applied, that means one of three things and they are not the same:
+-- the order predates the column; the request arrived with no usable header; or
+-- the write below failed (which reports `order.ip_unsaved` to `error_log`).
+--
+-- ⏭️ RETENTION IS A DECISION NOBODY HAS MADE YET. An IP is personal data under
+-- PIPEDA, which says it should not be kept longer than the purpose needs — and
+-- the purpose here is investigating abuse, which is weeks, not the lifetime of
+-- an order record. There is deliberately no automatic prune: choosing the
+-- window is the owner's call, not a default smuggled in with the column. When
+-- it is chosen, it belongs in `/api/cron/prune` beside the other two, as
+--   update public.orders set client_ip = null
+--    where client_ip is not null and created_at < now() - interval '<N> days';
+-- rather than as a row delete, so the order itself survives.

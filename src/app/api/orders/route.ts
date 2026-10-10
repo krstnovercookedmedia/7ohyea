@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml, emailWrapper, adminEmails, escapeHtml } from '@/lib/email';
 import { renderEmail } from '@/lib/emailTemplates';
-import { requirePerm } from '@/lib/admin-auth';
+import { requirePerm, clientIp } from '@/lib/admin-auth';
 import { normalizeEmail } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
 import { getProducts } from '@/lib/productsServer';
@@ -46,6 +46,14 @@ export const maxDuration = 30;
 export async function POST(req: NextRequest) {
   const limited = await enforce(req, LIMITS.order);
   if (limited) return limited;
+
+  // Read once, here, from the request — never from the parsed body below.
+  // 'unknown' is what `clientIp` answers when neither header is present, and it
+  // is stored as NULL rather than as the word: a literal 'unknown' sitting in
+  // the column reads like an address, groups every unidentifiable order under
+  // one value, and is the kind of thing somebody eventually tries to ban.
+  const rawIp = clientIp(req);
+  const orderIp = rawIp === 'unknown' ? null : rawIp;
 
   try {
     const parsed = await parseBody(req, createOrderSchema);
@@ -256,6 +264,47 @@ export async function POST(req: NextRequest) {
         referrer: attr.referrer || null,
         landing: attr.landing || null,
       }).eq('id', data.id);
+    }
+
+    // 🔴 THE IP, AND IT IS ITS OWN STATEMENT ON PURPOSE.
+    //
+    // Folding it into the attribution update above is the smaller diff and the
+    // wrong answer: PostgREST rejects the WHOLE update when it names a column
+    // that does not exist, so until `2026_10_order_client_ip.sql` is applied —
+    // and every migration here is applied BY HAND — one shared statement would
+    // silently stop recording attribution too. Two statements cost one extra
+    // round trip and cannot take each other down.
+    //
+    // 🔴 It is NOT in the INSERT, for the same reason turned up to catastrophic:
+    // an insert naming an unknown column fails, and this insert IS the order.
+    // Until the migration ran, every checkout on the site would 500. An update
+    // that fails costs one missing IP.
+    //
+    // 🔴 The value comes from `clientIp(req)` and NEVER from the body. The
+    // schema is `.passthrough()`, so a request can carry anything it likes —
+    // and an attacker-supplied IP is not merely useless, it is worse than
+    // nothing, because it would be the one field anybody actually acts on.
+    // Same rule as the subtotal and the parcel's `unit`: if a hostile client
+    // can set it, it cannot be evidence.
+    //
+    // ⚠️ `clientIp` reads the LAST hop of `x-forwarded-for`, not the first.
+    // The first entry is whatever the client claimed; Vercel's edge appends the
+    // real connection address at the end. Reading the wrong end here would
+    // record a header a spammer controls and call it proof.
+    if (data?.id && orderIp) {
+      const { error: ipErr } = await supabase
+        .from('orders').update({ client_ip: orderIp }).eq('id', data.id);
+      // ⚠️ Reported, where the attribution write above is silent, and the
+      // difference is deliberate: an unapplied migration here means the column
+      // is empty on exactly the orders somebody will later need it for, and
+      // they would find that out during the next incident — the worst possible
+      // moment. `alert: false`: it is one row on /admin/dev → Errors naming the
+      // migration, not mail. Nothing is thrown: the money and the stock are
+      // committed, and a diagnostic must never fail a paid order.
+      if (ipErr) void reportError('order.ip_unsaved', ipErr, {
+        detail: { order: orderNumber, hint: 'run 2026_10_order_client_ip.sql' },
+        alert: false,
+      });
     }
 
     // Which service the customer chose, in its own statement for the same reason:
