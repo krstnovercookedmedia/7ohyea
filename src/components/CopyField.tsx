@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { NEW_CHIP } from '@/lib/etransferNotice';
 
 /**
  * A payment detail with a copy button — amount, order number, e-Transfer address.
@@ -28,6 +29,18 @@ interface Props {
   tone?: 'light' | 'dark';
   /** Monospace the value — right for order numbers, wrong for amounts. */
   mono?: boolean;
+  /**
+   * A short chip beside the label, for a value that has CHANGED since the
+   * customer last used it. Today that is the e-Transfer address (see
+   * `etransferNotice.ts`): a repeat customer taps a saved payee rather than
+   * reading a field they have filled in before, so the money reaches an account
+   * the store has moved off and nothing anywhere reports it.
+   *
+   * ⚠️ It sits on the LABEL row, never beside the value. The value row already
+   * truncates a long address on a phone, so a chip in there eats the characters
+   * it exists to draw attention to.
+   */
+  badge?: string;
 }
 
 async function writeToClipboard(text: string): Promise<boolean> {
@@ -57,7 +70,7 @@ async function writeToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export default function CopyField({ label, value, tone = 'light', mono = false }: Props) {
+export default function CopyField({ label, value, tone = 'light', mono = false, badge }: Props) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const valueRef = useRef<HTMLDivElement>(null);
   const dark = tone === 'dark';
@@ -97,16 +110,52 @@ export default function CopyField({ label, value, tone = 'light', mono = false }
           fontFamily: 'var(--mono)',
           letterSpacing: '0.06em',
           textTransform: 'uppercase',
-        }}>{label}</div>
+          display: 'flex',
+          alignItems: 'center',
+          gap: 7,
+        }}>
+          {label}
+          {/* The chip brings its own opaque ground, so it reads the same on the
+              dark red panel and on the cream one — see NEW_CHIP. It is NOT
+              aria-hidden: "this value changed" is the entire message, and a
+              screen-reader user is exactly as likely to be pasting a saved
+              payee from memory. */}
+          {badge && (
+            <span style={{
+              ...NEW_CHIP,
+              fontSize: 9.5,
+              fontWeight: 800,
+              letterSpacing: '0.08em',
+              padding: '2px 6px',
+              borderRadius: 'var(--r-pill)',
+              lineHeight: 1.35,
+              flexShrink: 0,
+            }}>{badge}</span>
+          )}
+        </div>
         <div
           ref={valueRef}
           className={mono ? 'mono' : 'display'}
+          /* 🔴 THE VALUE WRAPS; IT IS NEVER TRUNCATED.
+             This was `nowrap` + `textOverflow: ellipsis`, and on 2026-10-09 the
+             e-Transfer address went from 16 characters to 23 — so the one value
+             a customer retypes into their banking app was being CUT OFF on a
+             phone. Measured at 18px on the dark panel: 88px short at 320, 48px
+             at 360, 18px at 390, fitting only from 412 up. ~99% of this store's
+             traffic is mobile, so that was most customers.
+             ⚠️ The ellipsis was over-defensive: it existed to stop the Copy
+             button being pushed off the edge, and it cannot be — the button is
+             `flex: 0 0 auto` and this column is `minWidth: 0, flex: 1`, so
+             wrapping grows the row downwards and never sideways. `anywhere`
+             rather than `break-word` because an address has no spaces to break
+             at, and half an address on two lines is readable where half an
+             address with the tail deleted is not. */
           style={{
             fontSize: dark ? 18 : 17,
             fontWeight: 700,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            lineHeight: 1.3,
           }}
         >{value}</div>
       </div>

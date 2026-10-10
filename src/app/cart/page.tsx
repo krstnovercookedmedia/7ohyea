@@ -23,6 +23,7 @@ import DiscreetPackaging from '@/components/DiscreetPackaging';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
+import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 // Import-free module, deliberately — see the note at the top of src/lib/fx.ts.
@@ -1008,7 +1009,17 @@ export default function CartPage() {
             <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'rgba(255,255,255,.7)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>{showAll ? 'Option 2 · No fees' : 'Interac e-Transfer'}</span>
             <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Pay by Interac e-Transfer</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <CopyField label="Send to" value={SITE.etransferEmail} tone="dark" />
+              {/* 🔴 The badge is the only thing on any screen telling a repeat
+                  customer the address moved — they tap a saved payee rather
+                  than reading a field they have used before, and the money
+                  then lands in an account the store has moved off with nothing
+                  anywhere reporting it. See `etransferNotice.ts`. */}
+              <CopyField
+                label="Send to"
+                value={SITE.etransferEmail}
+                tone="dark"
+                badge={ETRANSFER_ADDRESS_IS_NEW ? ETRANSFER_NEW_LABEL : undefined}
+              />
               <CopyField label="Amount" value={`$${etransferOrder.total.toFixed(2)} CAD`} tone="dark" />
               <CopyField label="Message / reference" value={etransferOrder.orderNumber} tone="dark" mono />
             </div>
@@ -1619,7 +1630,35 @@ export default function CartPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {([
                       { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex. Pay securely after ordering', Icon: IconCard },
-                      { id: 'etransfer' as PaymentMethod, label: 'Interac e-Transfer', sub: `Send to ${SITE.etransferEmail} after ordering`, Icon: IconTransfer },
+                      {
+                        id: 'etransfer' as PaymentMethod,
+                        label: 'Interac e-Transfer',
+                        // 🔴 The address is BOLD and carries the chip, one screen
+                        // before the panel that repeats both. Asked for directly,
+                        // and it is the earlier of the two moments a returning
+                        // customer could notice the account moved — by the time
+                        // they reach the payment panel they have already decided
+                        // how they are paying.
+                        sub: (
+                          <>
+                            Send to <strong style={{ color: 'var(--ink)', fontWeight: 700 }}>{SITE.etransferEmail}</strong>
+                            {ETRANSFER_ADDRESS_IS_NEW && (
+                              <span style={{
+                                ...NEW_CHIP,
+                                fontSize: 9.5,
+                                fontWeight: 800,
+                                letterSpacing: '0.08em',
+                                padding: '1px 5px',
+                                borderRadius: 'var(--r-pill)',
+                                marginLeft: 5,
+                                whiteSpace: 'nowrap',
+                              }}>{ETRANSFER_NEW_LABEL}</span>
+                            )}
+                            {' '}after ordering
+                          </>
+                        ),
+                        Icon: IconTransfer,
+                      },
                       { id: 'crypto' as PaymentMethod, label: 'Crypto', sub: 'USDC. Wallet details after ordering', Icon: IconTransfer },
                     ] as const).map(method => {
                       const active = form.paymentMethod === method.id;

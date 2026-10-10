@@ -79,7 +79,13 @@ describe('money goes to the payment address', () => {
   });
 
   it('the payment-method picker names the payment address', () => {
-    const picker = between(cart, "id: 'etransfer' as PaymentMethod", 'Icon: IconTransfer', 300);
+    // ⚠️ The cap was 300 and the entry is now ~1000: on 2026-10-09 the `sub`
+    // went from a one-line template string to JSX, because the owner asked for
+    // the address in bold with a "NEW" chip. The window guard REFUSED rather
+    // than quietly widening, which is what it is for — the property below is
+    // unchanged and still checked, only the entry it lives in got longer.
+    // Raised to what the entry actually measures, not to a round number.
+    const picker = between(cart, "id: 'etransfer' as PaymentMethod", 'Icon: IconTransfer', 1500);
     expect(picker).toMatch(/SITE\.etransferEmail/);
   });
 

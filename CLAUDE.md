@@ -504,6 +504,89 @@ re-propose rendering text as a picture to hide it from search.**
   verified**), which checks both directions — the payment panels still reach
   for `etransferEmail`, so a sweep "tidying" the page onto one address fails
   too.
+
+  #### 🔴 The "NEW" chip, and why it is the ONLY mitigation (2026-10-09)
+  Owner, of the pay panel: *"Put something in light yellow color maybe that
+  says 'new' or existing customers are not going to notice. We can leave it
+  like that for a couple weeks"*; of the picker one screen earlier: *"Maybe
+  could have this in bold too"* · *"With a 'new' beside it for now"*.
+  🔑 **A repeat customer taps a SAVED PAYEE; they do not re-read a field they
+  have filled in five times.** So the money reaches the account the owner has
+  moved off, and nothing says so — no row, no error, no screen. From the
+  store's side it is an order that was simply never paid.
+  🔴 **The announcement email was considered and DELIBERATELY NOT SENT** —
+  *"I'm thinking it might actually be ok that some existing customers still
+  send payments to my personal account to spread things out a bit. We'll see
+  how many people switch over, if there's still too many people not getting
+  the memo we'll have to send that email out."* **Do not re-file that email as
+  outstanding work**; it is a decision. The consequence is that the chip is the
+  entire mitigation, which is why all three surfaces are pinned.
+  - **`src/lib/etransferNotice.ts`** — import-free (three client components
+    read it). `ETRANSFER_ADDRESS_IS_NEW` is the whole switch.
+  - 🔴 **A BOOLEAN, never a clock read at render.** `/cart` is a client
+    component that is also server-rendered, so a `Date.now()` in the render
+    path is either baked in at build time or differs between SSR and
+    hydration — the `blogView.ts` trap. **The TEST carries the clock instead**
+    and fails the build after `NEW_BADGE_DAYS` (21), which forces somebody to
+    decide rather than letting a stale "NEW" sit for months. Same shape as
+    `shippingHolidays.test.ts`'s coverage floor. **Flip the switch; do not
+    raise the number.**
+  - ⚠️ **The chip carries its OWN opaque ground**, which is what lets one style
+    serve the dark red `/cart` panel, the cream order-detail panel and the
+    white picker. Text-only or translucent would need re-tuning per background
+    and be illegible on at least one. Measured in a browser: **11.21:1** on its
+    own ground, **3.52:1** against the red panel, opacity 1.
+  - ⚠️ **Yellow because every other hue here is spoken for** — red means stop,
+    amber means "expected, don't worry" (the card-statement note), green means
+    fine. A chip in any of those reads as that message instead.
+  🔴 **The browser check found a REAL defect that had nothing to do with the
+  chip.** `CopyField` was `nowrap` + `textOverflow: ellipsis`, and the address
+  went from **16 characters to 23** the day before — so the one value a
+  customer retypes into their banking app was **cut off**: measured 88px short
+  at 320px, 48px at 360, 18px at 390, fitting only from 412 up. ~99% of traffic
+  is mobile, so that was most customers, and it is silent — **Copy still
+  works**, so only somebody typing it by hand sends money to an address that
+  does not exist. It wraps now (`overflowWrap: 'anywhere'`).
+  ⚠️ **The ellipsis was over-defensive**: it existed to stop the Copy button
+  being pushed off, and it cannot be — the button is `flex: 0 0 auto` and the
+  value column is `minWidth: 0, flex: 1`, so wrapping grows the row downwards
+  and never sideways. Zero overflow at 320/360/390/412/768 after.
+  🔑 **A static test could not have found this and did not.** The guard written
+  the day before passed throughout; it took rendering the panel and reading
+  `scrollWidth` against `clientWidth`. **Run the browser check when a displayed
+  VALUE changes length, not just when the markup changes.**
+  Pinned by **`etransferNotice.test.ts`** (14 tests, **fourteen mutations
+  verified**) — including the truncation bug pasted back, a clock in the
+  module, and the badge prop being accepted and ignored.
+  ⚠️ That last one **survived the first run** and was the worst hole: every
+  other assertion read a CALL SITE, so `CopyField` could have stopped drawing
+  the chip and two of three surfaces would go blank with nothing failing. *A
+  prop that is accepted and ignored is the `site_content` row nothing ever
+  read.*
+  ⚠️ **One existing assertion was rewritten in the same change**, per the
+  standing rule: `etransferAddress.test.ts` capped the picker entry at 300
+  characters and the `sub` went from a template string to JSX. The window guard
+  **refused rather than widening**, which is what it is for; the property is
+  unchanged and still checked.
+  Browser check: **`scratchpad/verify-etransfer-badge.js`** (24 assertions at
+  390 and 1280).
+  ⚠️ **It opens the pay panel with `?preview=pay`, a route the cart already
+  has.** Driving a real checkout reached the orders route, was refused, and
+  left every pay-panel assertion **SKIPPED while the script still reported
+  PASSED** — a check that silently inspects nothing, which is the one thing
+  this repo cannot afford.
+  ⚠️ The CopyField label is uppercased by **CSS**, so its DOM text is
+  `Send to` — and the chip now lives in that same div, making it `Send toNEW`.
+  An exact-text locator finds nothing and reads as the panel being missing.
+  Locate the **chip** and check what it sits beside.
+  ✅ **Kyle's search-engine question is already answered and pinned.** He
+  asked: *"we also need to make sure that search engines can't find that email
+  address and associate it with my site… I think since it's only listed at
+  checkout it should be safe from that?"* **He is right, and it is enforced
+  rather than assumed** — `billingName.test.ts` fails the build if any file
+  rendering `SITE.etransferEmail` sits outside `/cart`, `/account`, `/api` or
+  `lib`, all of which are noindex, robots-disallowed, or not pages. Four
+  mutations verified on that half, including printing it on a crawlable page.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
   - 🔴 **THE ERC-20 WARNING IS THE MOST IMPORTANT TEXT ON THE SITE** (client,

@@ -11,6 +11,7 @@ import { trackingUrl } from '@/app/account/page';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
+import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL } from '@/lib/etransferNotice';
 import OrderItemThumb from '@/components/OrderItemThumb';
 import { FULFILLED_LABEL, UNFULFILLED_LABEL, FULFILLED_NOTE, FULFILLED_NOTE_NO_TRACKING, fulfilledVia } from '@/lib/fulfilmentCopy';
 
@@ -184,7 +185,14 @@ export default function OrderDetailPage() {
           {/* Copyable here too: this is the screen a customer comes back to when
               they pay later, so it is where the values actually get retyped. */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <CopyField label="Send to" value={SITE.etransferEmail} />
+            {/* Badged for the same reason as `/cart`, and it matters MORE here:
+                this is the screen somebody returns to a day later to pay, so
+                they are furthest from having read anything at checkout. */}
+            <CopyField
+              label="Send to"
+              value={SITE.etransferEmail}
+              badge={ETRANSFER_ADDRESS_IS_NEW ? ETRANSFER_NEW_LABEL : undefined}
+            />
             <CopyField label="Amount" value={`$${order.total.toFixed(2)} CAD`} />
             <CopyField label="Message / reference" value={order.order_number} mono />
           </div>
