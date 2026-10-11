@@ -85,6 +85,18 @@ export const RETIRED_PRODUCT_IDS = [
   // a dead page. It is listed anyway, because the value of this list is that it
   // is TRUE — the next person to add a redirect for a powder reads it.
   'powder-7oh-90',
+  // 🔴 Added back 2026-10-11, having been REMOVED from this list on 2026-09-12
+  // when it was switched on. It is off again — measured off the live deployment,
+  // not inferred: `/product/ice-berry-30` served `<title>Product not found` with
+  // no JSON-LD and no canonical, and a database outage could not produce that
+  // (`rowsOrFallback` would fall back to `PRODUCTS`, which contains this id, and
+  // the page would render). So the drift this list warns about has now happened
+  // in BOTH directions on the same product, eleven days apart.
+  //
+  // ⚠️ Its Wix URL carries 82 impressions and was 308ing into that dead page —
+  // the exact failure the note above calls "worse than no redirect", because it
+  // spends the ranking on nothing. Repointed at `/shop` in the same edit.
+  'ice-berry-30',
 ] as const;
 
 /*
@@ -100,6 +112,10 @@ export const RETIRED_PRODUCT_IDS = [
  * quieter half of the same loss the list exists to prevent.
  *
  * Meanwhile `powder-7oh-90` was switched OFF and never added.
+ *
+ * ⚠️ And `ice-berry-30` went off again before 2026-10-11 without coming back
+ * here, so one product has now drifted in both directions within a month. Read
+ * that as the rate this list goes stale at, not as a one-off.
  *
  * 🔑 NOTHING COULD HAVE CAUGHT EITHER. `active` lives in the database, the
  * sandbox cannot read it, and the test can only check this list against itself.
@@ -150,7 +166,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/buy-7oh-canada-30mg-blue-raspberry-tablet', destination: '/product/blue-razz-30', permanent: true },   // 1700 impr, 37 clicks
   { source: '/product-page/buy-7oh-canada-15mg-tablet-berry-cherry-tablet', destination: '/product/berry-cherry-15', permanent: true }, // 926 impr
   { source: '/product-page/buy-100mg-mitragynine-lemon-kratom-extract-tablet-canada', destination: '/product/lemon-mit-100', permanent: true }, // 186 impr, 26 clicks
-  { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/product/ice-berry-30', permanent: true },  // 82 impr · back on sale
+  { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/shop', permanent: true },  // 82 impr · retired again 2026-10-11, see RETIRED_PRODUCT_IDS
   { source: '/product-page/80mg-7oh-tablet-spearmint', destination: '/product/spearmint-80', permanent: true },                   // 42 impr
   { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/product/mojito-15', permanent: true },               // 39 impr
   { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/product/fullspectrum-mint-15', permanent: true }, // 35 impr

@@ -983,13 +983,22 @@ what the programme owed. Both halves now live in one tab.
   2026-10-08** (read back off the API: `updatedAt` moved, deployment READY on
   `76f036a`). The code fallback and the variable now agree, so neither can
   quietly reintroduce the name.
-  ⏭️ **NOT YET PROVEN: no label has been bought since.** A rate quote says
-  nothing here — `contact_name` is ignored when quoting — so until one real
-  Canada Post label (Shippo) and one real Purolator/UPS label (ClickShip) have
-  been purchased, this is configured and unverified. **If a booking refuses,
-  put `Ember Peaks Inc.` back in `SHIP_FROM_NAME` and redeploy**; nothing else
-  needs undoing. Fallbacks the owner has already floated if `.` is rejected: a
-  first name alone, or `Shipping Dept`.
+  ✅ **PROVEN 2026-10-11 — a real label was bought on EACH provider** (owner's
+  word, in answer to that specific question, which is what makes it evidence —
+  see the UPS note below on why a blanket all-clear is not). Both carriers
+  accept a one-character sender name at BOOK time, not just when quoting, which
+  is the only thing a rate could never have shown: `contact_name` is ignored
+  when quoting and required to book, the asymmetry this integration has
+  produced five times.
+  ⚠️ **It also proves the new `SHIP_FROM_PHONE`**, set the day before, since
+  both values were live when those labels were purchased. That is the one
+  genuine piece of luck here and it is worth naming: two unverified changes to
+  the same address went through on one test, so a failure would not have said
+  which. **Change one at a time if there is a next one.**
+  ⚠️ **If a booking ever refuses with a name-validation error, this is still the
+  first thing to suspect** — put `Ember Peaks Inc.` back in `SHIP_FROM_NAME` and
+  redeploy; nothing else needs undoing. Fallbacks the owner has already floated:
+  a first name alone, or `Shipping Dept`.
 
 ### 🔴 The label's phone is a SECOND LINE, and a period is impossible here (2026-10-10)
 Owner, asking for the same trick the name got: *"can you also take my phone
@@ -1023,12 +1032,17 @@ was chosen. A courier with a problem parcel calls the sender, and the return
 address already carries no company name — blank the phone too and it is a bare
 street address a courier cannot resolve, on the address the owner explicitly
 asked to keep for returns.
-🔴 **⏭️ THE NUMBER'S SUBSCRIPTION EXPIRES 2026-10-16.** His screenshot shows
-"Locked In Number · Subscription expires on October 16, 2026" in red — **six
-days after it went on the labels**. A sender phone that stops answering is
-worse than one nobody calls: it is printed on parcels already in transit, and
-returns are exactly when it gets dialled. **Confirm it renews**, or this needs
-replacing before then.
+✅ **PROVEN ON A REAL LABEL 2026-10-11, on both providers** — see the
+`SHIP_FROM_NAME` note above, which the same two purchases settled. ⚠️ Both
+unverified changes to the return address rode on one test, so a refusal would
+not have said which was at fault. **Change one at a time next time.**
+✅ **The subscription was confirmed 2026-10-11.** His screenshot had shown
+"Locked In Number · Subscription expires on October 16, 2026" in red — six days
+after it went on the labels — and that is worth keeping as the *shape* of the
+risk rather than deleting: a sender phone that stops answering is worse than one
+nobody calls, because it is printed on parcels already in transit and returns
+are exactly when it gets dialled. **Re-check it before any renewal date on a
+number used here.**
 ⚠️ **`SHIP_FROM_PHONE` is NOT trimmed in code** (`process.env.SHIP_FROM_PHONE
 || ''`), unlike `SHIP_FROM_NAME`. ClickShip strips it to digits so whitespace
 is harmless there; **Shippo would send it raw**, so a value pasted into Vercel
@@ -2888,7 +2902,7 @@ They are listed in **`RETIRED_PRODUCT_IDS`** in `redirects.ts`.
   outage would show the retired ones. That is the existing outage-fallback
   trade-off, not a new bug.
 
-### ⏭️ OPEN: `ice-berry-30` is OFF in the database but not in the list (2026-10-10)
+### ✅ RESOLVED: `ice-berry-30` is retired again (found 2026-10-10, closed 2026-10-11)
 Measured off the live deployment, not inferred — `/product/ice-berry-30` serves
 `<title>Product not found — 7OHYEA</title>`, **zero** `application/ld+json`
 blocks, no canonical, no `og:` tags and no meta description.
@@ -2910,12 +2924,17 @@ renders the real product title, price and pack picker from the bundled
 catalogue; only the metadata and the JSON-LD come from the server, and those are
 the not-found stub. **The body says the product exists and the head says it does
 not.** Treat a "not found" title over a populated page as this, every time.
-⏭️ **It needs one decision, and the fix differs by which:**
-- *Meant to be on* → `update products set active = true where id = 'ice-berry-30';`
-  and nothing in the repo changes.
-- *Meant to be off* → add it back to `RETIRED_PRODUCT_IDS` **and** repoint its
-  redirect at `/shop` in the same edit; `redirects.test.ts` fails if you do one
-  and forget the other.
+✅ **Answered 2026-10-11: it is meant to be OFF.** `'ice-berry-30'` is back in
+`RETIRED_PRODUCT_IDS` and its redirect now goes to `/shop`, in the same edit —
+`redirects.test.ts` fails if you do one and forget the other, mutation-verified
+by pasting the product destination back.
+🔑 **So one product has now drifted in BOTH directions within a month**, and
+that is the number worth carrying rather than the incident: 2026-09-12 it was
+switched on and left in the list, 2026-10-11 it was switched off and left out of
+it. Read that as the rate this list goes stale at. The only mechanism that
+catches it is somebody running
+`select id, active from public.products where not active order by id;` — or
+loading the URL, which is what found it this time.
 ⚠️ **`redirects.test.ts` cannot catch this on its own** and is not broken for
 failing to: `active` lives in the database, the list is maintained by hand, and
 the test reads the list. The check that *can* see it is loading the URL.
@@ -6833,6 +6852,13 @@ in `rate_limits`, and `prune_rate_limits()` deletes those after ONE DAY.** So
 the evidence for any incident is gone by the next morning, which is exactly
 when somebody gets round to looking. `orders` held no IP at all, so there was
 no history to go back to and no way to build one retroactively.
+✅ **`2026_10_order_client_ip.sql` APPLIED 2026-10-11** (owner ran it and
+reported *"Success. No rows returned"*, which is the normal response to DDL;
+recorded on her word — the sandbox cannot read this database). The proof that
+arrives on its own needs no database access: a new order's expanded row in
+`/admin` → Orders shows an IP under the email. If it never does, check
+`/admin/dev` → Errors for `order.ip_unsaved`, which is where the failed write
+reports and which names the migration.
 - 🔴 **It is NOT in the INSERT, and that is the whole safety argument.**
   PostgREST rejects an insert naming a column that does not exist, and this
   insert *is* the order — so until `2026_10_order_client_ip.sql` is applied
@@ -6871,12 +6897,35 @@ no history to go back to and no way to build one retroactively.
   `user-select: all` so it is one click to paste into a firewall. Capturing a
   value nothing ever shows is the `inquiries` table again — written for months,
   read by nothing, found useless at the moment it was needed.
-- ⏭️ **RETENTION IS UNDECIDED AND DELIBERATELY NOT BUILT.** An IP is personal
-  data under PIPEDA, which says it should not outlive its purpose, and the
-  purpose here is investigating abuse — weeks, not the life of an order record.
-  The migration carries the one-line `update … set client_ip = null` for
-  `/api/cron/prune` when a window is chosen. **Null the column, never delete
-  the row.**
+- ✅ **RETENTION IS 30 DAYS** (owner's call 2026-10-11), enforced by
+  `/api/cron/prune` — daily, beside the two RPC prunes. `ORDER_IP_RETENTION_DAYS`
+  is the one place the number lives.
+  🔴 **It NULLS the column and never deletes the row.** The order is a financial
+  record; only the address goes. That misreading is one word away in a route
+  whose other two tasks delete rows, so it is pinned.
+  🔴 **In the ROUTE, not as an RPC in a migration** — every migration here is
+  applied by hand, so a function added now would leave the retention inert until
+  somebody remembered to run it. That is the `subscribers.source` trap on the one
+  job whose entire value is that it happens without anybody thinking about it.
+  ⚠️ **`.not('client_ip', 'is', null)` is load-bearing twice.** Without it the
+  statement rewrites NULL over NULL on every order past the window every day, and
+  the `cleared` count then reports all of them — so the one number on the
+  response stops meaning anything.
+  ⚠️ **It is a retention window, not a ban window**, and the two get conflated.
+  Nothing here blocks anybody; see the bullet below on why an IP ban is worth
+  less than it sounds.
+  ⚠️ A failure reports **`cron.prune.order_ips`** and the detail names the
+  migration — PostgREST refuses a statement naming an unknown column and says
+  only that, which reads as a code fault rather than an unapplied migration.
+  Pinned by `orderIp.test.ts` (**eleven mutations verified** on this half,
+  including a `delete()`, the filter dropped, a literal window beside an unused
+  constant, the window widened to 365, the call moved inside the TASKS loop, and
+  the cron entry removed from `vercel.json`).
+  ⚠️ One of my own assertions **survived its first run**: it sliced *forward*
+  from the call and checked the `try` looked right, so wrapping the whole thing
+  in a loop matched the regex and passed. It is anchored on **order** now — the
+  call must come after the TASKS loop's own catch. *Measure the property, not
+  the shape of the code around it.*
 - 🔴 **The PRIVACY POLICY moved in the same change**, and must move back if
   this is ever removed. Section 1 now names the IP among what is collected,
   section 2 states the purpose *and bounds it* (not profiling, not advertising,
@@ -8639,13 +8688,15 @@ exported and deleted from, and not added to.
   `unique_emails.docx` held **1,193 unique addresses, not the ~2,000 she
   mentioned** — worth knowing before anyone reconciles a count. They are Kyle's
   existing customers.
-  ⚠️ **Check `subscribers.source` landed on them.** If the panel said the
-  migration was pending, `2026_09_subscriber_source.sql` is not applied, the
-  write retried without the column, and those 1,193 rows carry **no source** —
-  which the counters and the digest read as `!== 'import'`, i.e. as **real
-  signups**. The symptom is a weekly digest announcing ~1,193 new subscribers
-  and a CSV of Kyle's existing customers. Apply the migration if so; the rows
-  themselves are correct either way.
+  ✅ **`subscribers.source` landed on them — checked 2026-10-11** (owner's
+  word). So `2026_09_subscriber_source.sql` is applied and the 1,193 are marked
+  `import`: they are correctly excluded from **New this week / New this month**
+  and from the weekly digest. The hazard that was being checked for, kept
+  because it is silent and the next bulk import can recreate it: an unapplied
+  migration makes the write retry **without** the column, those rows carry no
+  source, and the counters read `!== 'import'` — so the digest announces ~1,193
+  new subscribers with a CSV of Kyle's existing customers. The rows themselves
+  are correct either way, which is why nothing would look broken.
 
 ## Campaign sending (resumable — read this before touching it)
 **This is the newsletter feature: `/admin` → Marketing → Campaigns.** Subject,

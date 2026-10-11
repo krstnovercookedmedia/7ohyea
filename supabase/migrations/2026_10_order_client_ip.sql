@@ -36,12 +36,19 @@ create index if not exists orders_client_ip_idx on public.orders (client_ip);
 -- the order predates the column; the request arrived with no usable header; or
 -- the write below failed (which reports `order.ip_unsaved` to `error_log`).
 --
--- ⏭️ RETENTION IS A DECISION NOBODY HAS MADE YET. An IP is personal data under
--- PIPEDA, which says it should not be kept longer than the purpose needs — and
--- the purpose here is investigating abuse, which is weeks, not the lifetime of
--- an order record. There is deliberately no automatic prune: choosing the
--- window is the owner's call, not a default smuggled in with the column. When
--- it is chosen, it belongs in `/api/cron/prune` beside the other two, as
+-- ✅ RETENTION IS DECIDED: 30 DAYS, owner's call 2026-10-11. An IP is personal
+-- data under PIPEDA, which says it should not be kept longer than the purpose
+-- needs — and the purpose here is investigating abuse, which is weeks, not the
+-- lifetime of an order record.
+--
+-- It is enforced in `/api/cron/prune`, in the ROUTE rather than as an RPC here,
+-- and that is deliberate: every migration in this project is applied by hand, so
+-- a function added now would leave the retention inert until somebody remembered
+-- to run it — the `subscribers.source` trap, on the one job whose whole value is
+-- that it happens without anybody thinking about it. `ORDER_IP_RETENTION_DAYS`
+-- is the single place the number lives; change it there.
+--
+-- ⚠️ It NULLS THE COLUMN, it never deletes the row:
 --   update public.orders set client_ip = null
---    where client_ip is not null and created_at < now() - interval '<N> days';
--- rather than as a row delete, so the order itself survives.
+--    where client_ip is not null and created_at < now() - interval '30 days';
+-- The order is a financial record and has to survive; only the address goes.

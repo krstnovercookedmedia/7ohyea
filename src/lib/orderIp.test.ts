@@ -178,6 +178,99 @@ describe('the policy says we store it', () => {
   });
 });
 
+describe('it does not outlive its purpose — the 30-day scrub', () => {
+  // 🔴 Collecting personal data is the easy half; NOT KEEPING IT is the half
+  // that is a compliance failure when it silently stops happening. Every
+  // assertion here is a defect that leaves the store looking exactly the same:
+  // the job reports ok, the response carries a number, and the addresses stay.
+  const prune = noComments(read('app/api/cron/prune/route.ts'));
+  const scrub = between(prune, 'async function scrubOrderIps', 'async function countRows', 1200);
+
+  it('keeps the window in one place, at 30 days', () => {
+    // The owner's answer, 2026-10-11. A literal in the statement instead of the
+    // constant is the `CLICKSHIP_POLLS` trap: two numbers, one of which is the
+    // one everybody reads and the other the one that runs.
+    expect(prune).toMatch(/const\s+ORDER_IP_RETENTION_DAYS\s*=\s*30\b/);
+    expect(scrub).toMatch(/ORDER_IP_RETENTION_DAYS\s*\*\s*86_?400_?000/);
+  });
+
+  it('BLANKS the column and never deletes the row', () => {
+    // 🔴 The catastrophic misreading. This sits beside two row-deleting RPC
+    // prunes under a heading that says "prune", and the orders table is the
+    // store's financial record.
+    expect(scrub).toMatch(/\.update\(\{\s*client_ip:\s*null\s*\}/);
+    expect(scrub, 'the order survives; only the address goes').not.toMatch(/\.delete\(/);
+  });
+
+  it('is bounded by age, not by anything else', () => {
+    // Without the date filter it clears the column on every order including the
+    // one placed a minute ago, which destroys the evidence the column exists
+    // for — and reports a healthy-looking count while doing it.
+    expect(scrub).toMatch(/\.lt\('created_at',\s*cutoff\)/);
+  });
+
+  it('skips rows that are already null', () => {
+    // 🔴 Load-bearing twice. Without it the statement rewrites NULL over NULL on
+    // every order past the window every single day, and `count` then reports all
+    // of them as cleared — so the one number on the response means nothing.
+    expect(scrub).toMatch(/\.not\('client_ip',\s*'is',\s*null\)/);
+  });
+
+  it('is independent of the two RPC prunes', () => {
+    // Inside the TASKS loop a failure on `error_log` would skip it, and a
+    // failure here would skip `rate_limits`. Its own try/catch, outside the
+    // loop — the reason the loop's own tasks are separate in the first place.
+    // ⚠️ Anchored on ORDER, not on the shape of the `try`. A first version
+    // sliced forward from the call and asserted the `try` looked right — so
+    // wrapping the whole thing in a loop, which is a change the window could
+    // not see and the regex still matched, SURVIVED. The property is where the
+    // call sits relative to the loop, so that is what is measured.
+    const loopCatch = prune.indexOf('results[task.table] = { error: true }');
+    const call = prune.indexOf('results.order_ips = await scrubOrderIps(sb);');
+    expect(loopCatch, 'the TASKS loop moved — re-anchor this').toBeGreaterThan(-1);
+    expect(call, 'no dedicated scrub call').toBeGreaterThan(-1);
+    expect(call, 'inside the TASKS loop, so one failing RPC skips it').toBeGreaterThan(loopCatch);
+    // One loop in this handler, and it is the RPC tasks. Anything wrapping the
+    // scrub runs it once per task and overwrites its own result.
+    expect(prune.match(/\bfor\s*\(/g) ?? []).toHaveLength(1);
+    expect(prune).toMatch(/\}\s*catch\s*\(err\)\s*\{[\s\S]{0,400}?cron\.prune\.order_ips/);
+  });
+
+  it('a failure is reported under its own scope', () => {
+    // Silence here is the whole hazard: nothing customer-facing changes, so the
+    // only symptom of a retention job that stopped running is data nobody meant
+    // to still have.
+    const block = between(prune, 'catch (err) {', 'results.order_ips = { error: true }', 600);
+    expect(block).toMatch(/reportError\('cron\.prune\.order_ips'/);
+    // The likely cause anywhere but this deployment, named so the message is not
+    // read as a code fault.
+    expect(block).toMatch(/2026_10_order_client_ip\.sql/);
+  });
+
+  it('actually runs — the route is scheduled', () => {
+    // A job nothing calls is the same as no job, and nothing else in the repo
+    // would notice. Same guard as `shippingWatch.test.ts`.
+    const vercel = JSON.parse(
+      readFileSync(new URL('../vercel.json', SRC), 'utf8'),
+    ) as { crons: { path: string; schedule: string }[] };
+    const entry = vercel.crons.find(c => c.path === '/api/cron/prune');
+    expect(entry, '/api/cron/prune is not in vercel.json').toBeTruthy();
+    // Daily. A weekly retention prune means an IP can outlive the window by six
+    // days, which is a different promise from the one the policy makes.
+    expect(entry!.schedule).toMatch(/^\S+ \S+ \* \* \*$/);
+  });
+
+  it('the migration no longer says the decision is outstanding', () => {
+    // Raw, comments INCLUDED — unlike the block above, the subject here is the
+    // prose itself. A migration still reading "there is deliberately no
+    // automatic prune" beside a route that prunes is the note-asserts-behaviour
+    // trap this repo keeps paying for, inverted.
+    const sql = readFileSync(new URL('../supabase/migrations/2026_10_order_client_ip.sql', SRC), 'utf8');
+    expect(sql).not.toMatch(/RETENTION IS A DECISION NOBODY HAS MADE/i);
+    expect(sql).toMatch(/30 days/i);
+  });
+});
+
 describe('it is readable by a human', () => {
   it('the admin renders the IP on the order', () => {
     // A value that is only ever written is the `inquiries` table again — a
