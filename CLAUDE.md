@@ -2939,6 +2939,53 @@ loading the URL, which is what found it this time.
 failing to: `active` lives in the database, the list is maintained by hand, and
 the test reads the list. The check that *can* see it is loading the URL.
 
+### 🔴 `/api/cron/redirect-watch` — the detector, because it happened a THIRD time (2026-10-12)
+An external SEO crawl of 20 Wix URLs reported `Product not found — 7OHYEA` as
+the title of **three** product pages. `ice-berry-30` was the one already fixed;
+the other two were new and are confirmed live off the deployment:
+**`mojito-15`** (39 impressions) and **`fruit-punch-50`** (sitemap only). Both
+still have exact redirects pointing straight at them, i.e. two more ranking URLs
+308ing into a dead page.
+🔑 **Every occurrence so far was found by a person loading a URL** — twice by an
+outside tool, once by a session that happened to look. That is the thing worth
+fixing, not the three instances: `active` is a database column, the list is
+hand-maintained, and a test that reads the list can only confirm the list agrees
+with itself.
+- 🔴 **It reads `getProducts()` — the catalogue actually being served — never
+  `RETIRED_PRODUCT_IDS`.** Same shape and same reason as
+  `/api/cron/shipping-watch` reading the orders table rather than `error_log`.
+  Daily, `seo.redirect.drift`, and it catches **both directions**: a redirect
+  aimed at a product the shop no longer serves, and an id listed as retired that
+  the shop is selling.
+- 🔴 **AN EMPTY CATALOGUE IS REFUSED, NOT JUDGED.** `getProducts()` falls back
+  to the bundled list on an outage, so an empty answer means the database
+  replied with nothing — and judged against that, **every** product redirect
+  looks dead at once. The mail would name fifteen healthy URLs on the one
+  morning the store is already broken, which is how a check gets ignored by its
+  second week. `findRedirectDrift` throws; the route reports
+  `cron.redirect-watch.empty` and answers 500. Same refusal, same reasoning, as
+  `setCatalog` declining to prune a cart against an empty list.
+- ⚠️ **A failed read is a 500, never "no drift"** — the `dbFallback.ts` rule,
+  and the one the Reports route had to learn live.
+- ⚠️ **Deliberately NOT on `SHOP_ALERT_SCOPES`.** That list is short on purpose
+  and means "the fix is a shop action nobody else will find". Here the *decision*
+  is the owner's (should this be on sale?) but the *repair* is usually a code
+  change to the map, so it belongs with the developer mail. Adding it dilutes a
+  list whose whole value is being small.
+- ⚠️ **A destination carrying `:` is a pattern placeholder, not an id.** Nothing
+  points at `/product/:slug` today, so the guard is insurance — but without it a
+  future pattern rule would report a dead product called `:slug` every morning
+  for ever.
+- Pinned by `redirectWatch.test.ts` (19 tests, **ten mutations verified**,
+  including the empty-catalogue refusal deleted, the placeholder guard weakened,
+  a failed read answering ok, and the cron entry removed from `vercel.json`).
+⏭️ **STILL OPEN — the same one decision as `ice-berry-30`, twice.** Either
+`update products set active = true where id in ('mojito-15','fruit-punch-50');`
+and nothing in the repo changes, or they join `RETIRED_PRODUCT_IDS` with their
+redirects repointed at `/shop` **in the same edit**. Until then the cron will
+report them daily, which is correct — it is telling the truth about a map that
+is out of step.
+
 ## Shop order: the arrows in /admin → Products (`products.sort_order`)
 Client, 2026-09-10: *"how can I move products up and down on the shop page? For
 example I want to move the pineapple 15mg tab I just made into the 15mg tab
@@ -3634,6 +3681,31 @@ start` HTML: `<h1 …>30 mg 7OH Tablet - Ice Berry` and
   metadata too when a claim is retired.**
 - `/shop` and `/product/[id]` are client components and cannot export metadata;
   it lives in a `layout.tsx` beside each.
+- 🔴 **EVERY PAGE IN THE SITEMAP STATES ITS OWN CANONICAL — three did not**
+  (2026-10-12). An external crawl reported `/` and `/about`; the sweep written
+  to close them found **`/privacy`** as well, which nothing had ever looked at.
+  Fourteen routes already set `alternates.canonical` and these three simply
+  never did.
+  🔑 **The guard DERIVES its route list from `sitemap.ts`** rather than writing
+  one out — the `okService()` failure twice recorded here is a fixture standing
+  beside the code it checks, and the page most likely to be forgotten is exactly
+  the one most likely to be missing a canonical. Adding a route to the sitemap
+  enrols it in the check on the same line. It self-checks that the parse found a
+  real list, because one that silently came back empty would pass against
+  anything.
+  ⚠️ **Scoped to the sitemap deliberately.** `/cart`, `/account` and `/admin`
+  are noindex and robots-disallowed; a sweep over every `page.tsx` would fail on
+  those and get loosened until it caught nothing.
+  ⚠️ **The root canonical is RELATIVE** (`'/'`), resolved by `metadataBase`.
+  `7ohyea.ca` is already written out in four files and an absolute string here
+  is a fifth place to edit if the domain moves — correct-looking either way,
+  which is what makes it dangerous. Pinned both ways.
+  🔑 **It matters most on `/`.** `HOST_REDIRECTS` folds `.com` and both `www`
+  hosts into the apex, but a redirect is a request the crawler has already made,
+  and the home page is additionally reachable with a trailing slash and with
+  whatever `?utm_*` an ad or an email appends. Without a canonical Google picks,
+  on the storefront's most valuable URL.
+  Pinned by `canonicalCoverage.test.ts` (16 tests, **four mutations verified**).
 - **Image URLs must go through `absoluteImageUrl()`** (`src/lib/seo.ts`).
   `products.img` is either a local path or an absolute Supabase Storage URL, and
   the old `` `https://7ohyea.ca${p.img}` `` produced
@@ -6781,6 +6853,43 @@ throughout — which is why nothing on screen looked wrong.
   price / currency / availability, the price is the **sale** price
   (`unitPrice(p)`, never `p.price`), the rating still comes from
   `getReviewAggregate`, and the city pages keep their FAQ.
+
+### ⚠️ What an SEO tool's SUGGESTED payload is worth here (2026-10-12)
+Two audits now have arrived with ready-made JSON-LD to paste in, and both were
+**refused**. Recorded so it is not re-litigated every time one lands.
+- 🔴 **The data in them is INVENTED.** The 2026-10-12 batch offered
+  `sku: "7OH-30MG-ICE-BERRY"`, `mpn: "7OH-2505-IB"`, nine priced offers
+  ($6.00–$1200.00) and `availability: InStock` — for `ice-berry-30`, a product
+  that is **switched off**. It also wrote `shippingRate: {value: "0.00"}`, which
+  is false, and which `shippingCopy.test.ts` forbids any page from stating.
+  Structured data that disagrees with the page is how a rich result gets pulled
+  and a Merchant listing suspended, and it validates perfectly while being
+  wrong.
+- 🔴 **It carries the BANNED claims, and the guard would NOT have caught
+  them.** The payloads assert `"verified alkaloid content"` and
+  `additionalProperty: "Certificate status: COA available"`; the suggested meta
+  descriptions say "lab-tested", "View the COA" and "certificates of analysis".
+  Only the **powders** are tested and no COA is published — and
+  `testingCopy.test.ts`'s patterns do not match those particular spellings, so
+  the build would have gone green. **That is a stronger reason to refuse than
+  "the test would fail".**
+- 🔴 **The suggested TITLES conflict with instructions already on file.** It
+  wants the home title changed, which the owner set verbatim on 2026-09-22, and
+  wants the head term added to every product title — the exact spread two
+  sections up forbids, since it splits the signal between pages that then
+  compete.
+- ⚠️ **"Image missing alt text" is a FALSE POSITIVE on all four hits.** The
+  hero plate, `newsletter-bc.webp` and `about.jpg` all carry `alt=""`
+  deliberately: they are decorative, the headline beside them carries the
+  meaning, and `HeroCarousel` hardcodes it with a comment saying so. A crawler
+  cannot tell an absent `alt` from an empty one. **Inventing alt text for a
+  decorative photo makes a screen reader worse, not better** — do not "fix" it.
+- 🔑 **What the audits ARE good for is the OUTCOME they observe**, which is why
+  both were worth reading: the duplicate `<h1>` on ~130 pages, and three
+  products serving `Product not found`. Take the finding, refuse the remedy.
+  ⚠️ Note also that every URL it crawls is a **Wix legacy path**, so it reports
+  whatever the redirect lands on against the old URL — several "problems" are
+  just `/shop`'s own title and description seen through a 308.
 
 ### 🔴 Two false testing claims were found in the same pass
 The deleted schema's description read *"Premium **lab-tested**

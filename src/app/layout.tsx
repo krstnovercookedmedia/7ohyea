@@ -72,6 +72,26 @@ export const metadata: Metadata = {
     images: ['/og-image.png'],
   },
   robots: { index: true, follow: true },
+  // 🔴 The home page's own canonical, and it was the one page without one.
+  // Fourteen routes set `alternates.canonical`; `/` and `/about` did not, which
+  // an external SEO crawl found before anybody here did.
+  //
+  // 🔑 It matters most on exactly this page. `HOST_REDIRECTS` folds `.com` and
+  // both `www` hosts into the apex, but a redirect is a request the crawler has
+  // already made — and the home page is reachable as `/`, with a trailing
+  // slash, and with whatever `?utm_*` an ad or an email appends. A canonical
+  // states which of those is the page; without one Google picks, and the
+  // storefront's most valuable URL is the worst place to leave that to chance.
+  //
+  // ⚠️ Relative on purpose. `metadataBase` above resolves it, so the apex is
+  // named once in this file rather than twice — and an absolute string here
+  // would be a second place to edit if the domain ever moves, which is the
+  // split that put `7ohyea.ca` in four files already.
+  //
+  // ⚠️ This is `title.default`'s page and nothing else inherits it: a child
+  // route setting its own `alternates.canonical` overrides this entirely, which
+  // is what the other fourteen do.
+  alternates: { canonical: '/' },
   // Search Console's `<meta>` verification, emitted only when
   // `GOOGLE_SITE_VERIFICATION` is set — `verification: {}` adds no tag.
   //

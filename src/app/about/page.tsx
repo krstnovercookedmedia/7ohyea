@@ -9,6 +9,10 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: 'About Us',
   description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Third-party tested material, transparent, and built for reproducible analytical work.',
+  // The second of the two pages that had no canonical. `/about` is also the
+  // destination of a Wix redirect (`/about-7oh`), so it is reachable by two
+  // paths from the index — which is the case a canonical exists to settle.
+  alternates: { canonical: '/about' },
 };
 
 const VALUES = [
