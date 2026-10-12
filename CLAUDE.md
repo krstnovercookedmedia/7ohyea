@@ -130,6 +130,25 @@ Connect these to the Claude account before working:
     connected. Four commits sat undeployed for 21 hours. The fix was
     disconnecting and reconnecting Git in Vercel → Settings → Git, then pushing
     once (reconnecting alone does not create a deployment).
+    🔴 **IT HAS HAPPENED AGAIN — 2026-10-12, and the symptom is `git_info_fail`.**
+    The last READY production deployment is **`f9abaa7`**; `cd1948f` produced
+    **no deployment record at all**, and `05905bb` is `state: ERROR` with
+    `errorCode: "git_info_fail"`, three seconds after `buildingAt`. That is
+    Vercel failing to read the repository, not the build failing — there are no
+    build events to read, and `npm run build` passes locally on that exact
+    commit.
+    🔑 **So "it is pushed" is NOT "it is live", and this is the second time that
+    gap has cost real work.** Two commits' worth of SEO fixes — the canonical
+    tags on `/`, `/about` and `/privacy`, and `/api/cron/redirect-watch` — were
+    reported as shipped and were not on the site, which turned an accurate
+    external audit finding into one that was dismissed as stale.
+    ⚠️ **CHECK THE DEPLOYMENT AFTER A PUSH** when anything externally observable
+    depends on it: `list_deployments` filtered to `target: production`, and read
+    `state` and `githubCommitSha` on the newest row. The alias is unchanged
+    while this is broken, so the live site looks completely healthy.
+    ⚠️ **A session here cannot fix it** — the remedy is in the Vercel dashboard
+    (Settings → Git, disconnect and reconnect, then push once), and the MCP's
+    project/deployment write calls are approval-gated from the sandbox.
   - **A session scoped to the old owner gets 403s** from the GitHub API on some
     endpoints (`actions/runs`, `commits`) while plain `git fetch`/`push` still
     work over the redirect. That asymmetry reads like a permissions bug; it's the
