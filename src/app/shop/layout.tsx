@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { OG_IMAGE } from '@/lib/seo';
+import { getProducts } from '@/lib/productsServer';
+import { shopCollectionSchema } from '@/lib/siteSchema';
 
 // page.tsx is a client component, so it cannot export metadata. A layout beside
 // it is a server component and can — which avoids refactoring the page.
@@ -33,6 +35,52 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ShopLayout({ children }: { children: React.ReactNode }) {
-  return children;
+/**
+ * 🔴 THE LIST IS BAKED AT BUILD TIME UNLESS THIS IS HERE.
+ *
+ * `getProducts()` goes through Supabase's own client rather than an
+ * instrumented `fetch`, so Next sees no dynamic input and prerenders `/shop`
+ * once — which would freeze `itemListElement` at whatever the catalogue held on
+ * the day of the last deploy. A product switched off in /admin would go on
+ * being advertised to Google, pointing at a page that renders "This product
+ * isn't available": the exact drift `/api/cron/redirect-watch` exists to catch,
+ * reintroduced in markup no screen shows. The same note sits on `sitemap.ts`
+ * for the same reason.
+ *
+ * ⚠️ An hour, not `force-dynamic`. This page is the landing site for ~15
+ * redirected Wix URLs and the catalogue changes a few times a month, so
+ * re-rendering it on every request would spend a Supabase query per visitor to
+ * be fresher than anyone needs.
+ */
+export const revalidate = 3600;
+
+/**
+ * `/shop`'s own structured data, rendered on the SERVER.
+ *
+ * 🔴 This is the page every retired `/product-page/…` and `/category/…` Wix URL
+ * now lands on — fifteen-odd redirects, carrying the rankings this whole
+ * migration exists to protect — and it described itself to a crawler as an
+ * untyped document. `page.tsx` is a client component, so the same split the
+ * metadata above already uses applies here: a layout beside it is a server
+ * component and can emit markup that reaches the HTML.
+ *
+ * 🔴 The list comes from `getProducts()` — the catalogue the storefront is
+ * actually serving. A hand-written one would start correct and quietly rot, in
+ * exactly the way the product/redirect map has three times in a month.
+ *
+ * ⚠️ `getProducts()` falls back to the bundled catalogue on an outage and
+ * returns a real empty list when the table is genuinely empty, so the two are
+ * already distinguished before they reach here; `shopCollectionSchema` then
+ * omits the list rather than publishing one of length zero.
+ */
+export default async function ShopLayout({ children }: { children: React.ReactNode }) {
+  const products = await getProducts();
+  const jsonLd = shopCollectionSchema(products.map(p => ({ id: p.id, name: p.name })));
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      {children}
+    </>
+  );
 }

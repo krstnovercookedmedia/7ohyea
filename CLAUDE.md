@@ -6854,9 +6854,76 @@ throughout — which is why nothing on screen looked wrong.
   (`unitPrice(p)`, never `p.price`), the rating still comes from
   `getReviewAggregate`, and the city pages keep their FAQ.
 
+### 🔴 Site-wide JSON-LD: `src/lib/siteSchema.ts` (2026-10-12)
+Three external crawls in a row reported **"Json ld missing"** at HIGH severity
+on `/`, `/about`, `/contact`, `/terms`, `/partner` and every URL that redirects
+to `/shop`. **The finding was TRUE** — only four files emitted structured data
+(the product page, the blog article, the city pages, `/shipping`), so most of
+the site described itself to a crawler as an untyped document.
+🔑 **The fix is the SITE's own facts, not the payload that came with the
+report.** Every suggested block was refused for the reasons in the section
+below, and the gap it named was real anyway. Those are two separate questions
+and conflating them is how a legitimate finding gets ignored three times.
+- **`Organization` + `WebSite` in ONE `@graph`, rendered in the ROOT layout**,
+  so it reaches every page. `/` is a client component with no layout of its own
+  between it and `app/layout.tsx`, so there is nowhere more specific to put it.
+  🔑 **Repeating it on ~130 pages is safe BECAUSE of the `@id`s** (`…/#organization`,
+  `…/#website`). Nodes sharing an `@id` are one node to a consumer; drop them
+  and every page declares a separate identically-named organisation.
+  `publisher: { '@id': ORG_ID }` is then a reference rather than a second copy.
+- 🔴 **NO `legalName`.** `billingName.test.ts` keeps the entity off every
+  crawlable page — a customer's search for it returned this storefront, which
+  is why it was stripped — and a `legalName` would put it back on all of them
+  at once, in a field built to be machine-read.
+- 🔴 **NO `potentialAction` / `SearchAction`.** The obvious addition is a
+  sitelinks search box at `/shop?q={search_term_string}`, and **`/shop` holds
+  its search in component state and reads no query parameter at all**, so that
+  template silently resolves to the unfiltered shop. Same class of claim as an
+  invented SKU. Build URL-driven search first if it is ever wanted.
+- ⚠️ **`contactEmail`, never `etransferEmail`** — the second is a bank
+  auto-deposit address that *contains the billing entity*, and two surfaces had
+  already reached for the wrong one while the strings matched. ⚠️ **No
+  `sameAs`**: every handle in `SITE.social` is empty, and a guessed profile URL
+  tells Google this brand is somebody else.
+- **`/shop` additionally gets `CollectionPage` + `ItemList`**, in its layout
+  (the page is a client component, same split the metadata already uses). It is
+  the landing site for ~15 redirected Wix URLs carrying the rankings this whole
+  migration protects.
+  🔴 **Built from `getProducts()`, never a hand-written list** — eight products
+  are `active = false` and the set has drifted three times in a month.
+  🔴 **Each entry is `url` + `name` and NO OFFER.** A nested `Product` per item
+  is the shape every pasted payload wanted, and it would restate the catalogue
+  in a second place able to disagree with the product page that already states
+  it correctly. `productSchema.test.ts`'s "exactly one file declares a
+  `Product`" rule still holds and covers this automatically.
+  🔴 **`export const revalidate = 3600` is LOAD-BEARING.** `getProducts()` goes
+  through Supabase's own client rather than an instrumented `fetch`, so Next
+  prerenders `/shop` once and would freeze `itemListElement` at deploy time —
+  advertising a switched-off product to Google, in markup no screen shows. Same
+  note, same reason, as `sitemap.ts`. An hour rather than `force-dynamic`: a
+  Supabase query per visitor to be fresher than anyone needs.
+  ⚠️ **An empty catalogue omits `mainEntity` entirely** rather than publishing
+  `itemListElement: []`, which would state that the shop sells nothing on the
+  one morning the database is down. The `dbFallback.ts` rule.
+- Pinned by **`siteSchema.test.ts`** (17 tests, **ten mutations verified**),
+  including the root layout rendering nothing (the whole change inert, with
+  nothing failing), a hardcoded shop list, an empty list published, a
+  `legalName`, the payment address, a `SearchAction`, an offer on a list entry,
+  a dropped `@id`, a relative logo URL and a testing claim in a description.
+  ⚠️ **The testing sweep is its own assertion here**: `testingCopy.test.ts`
+  reads page copy and its patterns do not reach a JSON-LD property name, which
+  is exactly how two banned claims survived the 2026-09-06 sweep inside
+  `metadata` objects.
+- ⏭️ **Not added, and deliberately:** `ContactPage` / `AboutPage` / `WebPage`
+  wrappers on the individual pages. The sitewide graph already gives each of
+  them structured data, and a `ContactPage` carrying nothing Google reads is
+  markup for a checklist rather than for a reader.
+
 ### ⚠️ What an SEO tool's SUGGESTED payload is worth here (2026-10-12)
-Two audits now have arrived with ready-made JSON-LD to paste in, and both were
+Three audits now have arrived with ready-made JSON-LD to paste in, and all were
 **refused**. Recorded so it is not re-litigated every time one lands.
+🔑 **Refusing the payload is NOT refusing the finding** — see the section above,
+where the real gap those reports named was closed from the site's own facts.
 - 🔴 **The data in them is INVENTED.** The 2026-10-12 batch offered
   `sku: "7OH-30MG-ICE-BERRY"`, `mpn: "7OH-2505-IB"`, nine priced offers
   ($6.00–$1200.00) and `availability: InStock` — for `ice-berry-30`, a product

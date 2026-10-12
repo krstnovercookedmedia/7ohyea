@@ -8,6 +8,7 @@ import GoogleAnalytics from '@/components/GoogleAnalytics';
 import { SITE } from '@/config/site';
 import { NOTICE_KEY } from '@/lib/siteNotice';
 import { googleVerificationToken } from '@/lib/analytics';
+import { siteGraph } from '@/lib/siteSchema';
 
 const hanken = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-hanken', display: 'swap' });
 const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono', display: 'swap' });
@@ -124,6 +125,26 @@ export default function RootLayout({
           To change it, export `viewport` from this file (see Next's
           generateViewport docs), never a <meta> tag.
         */}
+        {/*
+          Site-wide structured data: Organization + WebSite, in one `@graph`.
+
+          🔴 It is in the ROOT layout on purpose, so it reaches every page
+          rather than only the home page. Three external crawls reported "Json
+          ld missing" on `/`, `/about`, `/contact`, `/terms`, `/partner` and
+          every URL that redirects to `/shop` — only four files in the repo
+          emitted any — and `/` is a client component with no layout of its own
+          between it and this file, so there is nowhere more specific to put it.
+
+          🔑 Repeating it is safe BECAUSE of the `@id`s in siteSchema.ts: a
+          hundred nodes sharing one `@id` are one node to a consumer. Without
+          them this would be a hundred organisations with the same name.
+
+          ⚠️ It describes the SITE and never a product. The product page is the
+          only file allowed to declare a `Product`, which `productSchema.test.ts`
+          pins — see the note at the top of siteSchema.ts for what was refused.
+        */}
+        <script type="application/ld+json" suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteGraph()) }} />
         {/* Tracking / analytics (LeadJourney, Meta Pixel, GA…) — set in config/site.ts */}
         {SITE.tracking.src ? <script src={SITE.tracking.src} async /> : null}
         {SITE.tracking.inline ? <script dangerouslySetInnerHTML={{ __html: SITE.tracking.inline }} /> : null}
