@@ -97,6 +97,32 @@ export const RETIRED_PRODUCT_IDS = [
   // the exact failure the note above calls "worse than no redirect", because it
   // spends the ranking on nothing. Repointed at `/shop` in the same edit.
   'ice-berry-30',
+  // 🔴 These four were found by `/api/cron/redirect-watch` on its SECOND run —
+  // 2026-10-13, the day after it shipped — and that is the whole justification
+  // for building it rather than fixing instances. Two of them (`mojito-15`,
+  // `fruit-punch-50`) an external SEO crawl had already named; **the other two
+  // nobody knew about**, and one carries 57 impressions.
+  //
+  // 🔑 `fullspectrum-lemonade-15` is the SECOND product to drift in both
+  // directions, after `ice-berry-30` — switched back ON 2026-09-12 and its
+  // redirect repointed at the product, off again now, with nothing moved back.
+  // So the rate this list goes stale at is not one product being forgetful: it
+  // is the ordinary consequence of `active` living in the database while the
+  // map lives in code, and the cron is the only thing that sees it.
+  //
+  // ⚠️ `wild-berry-50` has no impressions yet but IS indexed, which is exactly
+  // the case the Search Console exports cannot show — see the crawl note on its
+  // redirect below. An indexed URL 308ing into "This product isn't available"
+  // spends a ranking that was still being earned.
+  //
+  // ⏭️ The owner has NOT yet said whether these four are meant to be off. They
+  // are listed here because a 308 to `/shop` is strictly better than a 308 into
+  // a dead page either way, and because it is reversible in one line: set
+  // `active = true`, delete the id, repoint the redirect at the product.
+  'mojito-15',
+  'wild-berry-50',
+  'fruit-punch-50',
+  'fullspectrum-lemonade-15',
 ] as const;
 
 /*
@@ -168,9 +194,9 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/buy-100mg-mitragynine-lemon-kratom-extract-tablet-canada', destination: '/product/lemon-mit-100', permanent: true }, // 186 impr, 26 clicks
   { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/shop', permanent: true },  // 82 impr · retired again 2026-10-11, see RETIRED_PRODUCT_IDS
   { source: '/product-page/80mg-7oh-tablet-spearmint', destination: '/product/spearmint-80', permanent: true },                   // 42 impr
-  { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/product/mojito-15', permanent: true },               // 39 impr
+  { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/shop', permanent: true },                            // 39 impr · retired 2026-10-13, see RETIRED_PRODUCT_IDS
   { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/product/fullspectrum-mint-15', permanent: true }, // 35 impr
-  { source: '/product-page/50mg-7oh-tablet-wild-berry', destination: '/product/wild-berry-50', permanent: true },                 // indexed, no impressions yet
+  { source: '/product-page/50mg-7oh-tablet-wild-berry', destination: '/shop', permanent: true },                                  // indexed, no impressions yet · retired 2026-10-13
   // 🔴 Found by crawling the old site's sitemaps (2026-09-04), NOT by the Search
   // Console exports — it has earned no impressions, so it never appeared in the
   // Performance report the rest of this list was built from. It is nonetheless a
@@ -182,7 +208,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // the sitemap) lists URLs that EXIST. A migration needs both, and the second
   // one has to be taken before the old site goes, because afterwards it cannot
   // be taken at all.
-  { source: '/product-page/buy-7oh-canada-50mg-tablet-fruit-punch', destination: '/product/fruit-punch-50', permanent: true },    // sitemap only, no impressions
+  { source: '/product-page/buy-7oh-canada-50mg-tablet-fruit-punch', destination: '/shop', permanent: true },                      // sitemap only, no impressions · retired 2026-10-13
 
   // ✅ The same correction as the assorted-fruit rule above. The reasoning here
   // was that "Ice Berry is the only mixed-berry 30mg tablet here" — true at the
@@ -212,7 +238,10 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/buy-95-pure-mitragynine-kratom-extract-powder-canada', destination: '/shop', permanent: true },        // 228 impr, 27 clicks
   { source: '/product-page/65-pure-7oh-powder', destination: '/shop', permanent: true },                                          // 175 impr
   // Added 2026-09-05 alongside Grape, same reason.
-  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/product/fullspectrum-lemonade-15', permanent: true }, // 57 impr · back on sale
+  // ⚠️ Repointed at `/shop` TWICE now and at the product once in between — on
+  // sale 2026-09-12, off again by 2026-10-13. The second product to drift both
+  // ways; see RETIRED_PRODUCT_IDS.
+  { source: '/product-page/buy-7oh-canada-15mg-full-spectrum-tablet-strawberry-lemonade-canada', destination: '/shop', permanent: true }, // 57 impr · retired again 2026-10-13
   { source: '/product-page/buy-43-pure-mitragynine-full-spectrum-powder-canada', destination: '/shop', permanent: true },         // 27 impr
   // ⚠️ SR17018 is a DIFFERENT compound, not the 50mg Orange 7OH tablet. Sending
   // it to /product/orange-50 on the strength of the word "orange" would put a

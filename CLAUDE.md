@@ -149,6 +149,16 @@ Connect these to the Claude account before working:
     ⚠️ **A session here cannot fix it** — the remedy is in the Vercel dashboard
     (Settings → Git, disconnect and reconnect, then push once), and the MCP's
     project/deployment write calls are approval-gated from the sandbox.
+    ✅ **RECOVERED by 2026-10-13, and the PROOF came from the owner's inbox
+    rather than from Vercel.** A `seo.redirect.drift` alert arrived carrying the
+    exact message and detail shape of `/api/cron/redirect-watch` — a route that
+    **did not exist before `cd1948f`** — so production is running that commit or
+    later. ⚠️ That is all it proves: it says nothing about whether `05905bb`
+    (the JSON-LD) is live, because that commit added no observable alert. Read
+    `list_deployments` for the newest `state: READY` sha before claiming more.
+    🔑 **A feature that reports on itself is how a deployment got verified with
+    no access to the deployment platform**, which is worth remembering the next
+    time the Vercel MCP is unreachable or approval-gated.
   - **A session scoped to the old owner gets 403s** from the GitHub API on some
     endpoints (`actions/runs`, `commits`) while plain `git fetch`/`push` still
     work over the redirect. That asymmetry reads like a permissions bug; it's the
@@ -2998,12 +3008,51 @@ with itself.
 - Pinned by `redirectWatch.test.ts` (19 tests, **ten mutations verified**,
   including the empty-catalogue refusal deleted, the placeholder guard weakened,
   a failed read answering ok, and the cron entry removed from `vercel.json`).
-⏭️ **STILL OPEN — the same one decision as `ice-berry-30`, twice.** Either
-`update products set active = true where id in ('mojito-15','fruit-punch-50');`
-and nothing in the repo changes, or they join `RETIRED_PRODUCT_IDS` with their
-redirects repointed at `/shop` **in the same edit**. Until then the cron will
-report them daily, which is correct — it is telling the truth about a map that
-is out of step.
+#### ✅ It fired on its SECOND run and found TWO the audits had not (2026-10-13)
+`seo.redirect.drift`, occurrence 2, from the owner's own inbox:
+**`4 redirects point at products the catalogue no longer serves; 0 retired ids
+are live`**, `checked: 14`.
+
+    mojito-15                 39 impr   — already named by the SEO crawl
+    fruit-punch-50            sitemap   — already named by the SEO crawl
+    wild-berry-50             indexed   ← NEW, nobody knew
+    fullspectrum-lemonade-15  57 impr   ← NEW, nobody knew
+
+🔑 **That is the justification for having built a detector rather than fixing
+the three instances.** Half of what it reported was invisible to two external
+crawls and to every check in this repo, and one of them carries more
+impressions than either of the known two.
+🔑 **`fullspectrum-lemonade-15` is the SECOND product to drift in BOTH
+directions**, after `ice-berry-30`: switched ON 2026-09-12 with its redirect
+repointed at the product, off again by 2026-10-13 with nothing moved back. So
+the rate recorded above is not one forgetful product — it is the ordinary
+consequence of `active` living in the database while the map lives in code.
+⚠️ **`wild-berry-50` is the case the Search Console exports structurally
+cannot show**: indexed, no impressions yet, so it appears in no Performance
+report. Only a sitemap crawl or this cron sees it. Same lesson as the note on
+its own redirect line.
+✅ **All four are in `RETIRED_PRODUCT_IDS` with their redirects repointed at
+`/shop`**, in one edit, mutation-verified by pasting a product destination back.
+⏭️ **The owner has still not said whether they are meant to be off.** `/shop`
+is the right holding position either way — a 308 into "This product isn't
+available" spends the ranking on nothing — and putting one back is one line:
+`active = true`, delete the id, repoint the redirect.
+
+🔴 **KNOWN GAP, recorded rather than closed: the QUIETER direction is covered
+by NEITHER the test nor the cron.** Mutation-checked — deleting an id from
+`RETIRED_PRODUCT_IDS` while its redirect still says `/shop` **passes
+everything**. `redirects.test.ts` only refuses a redirect aimed at a *listed*
+id, and `findRedirectDrift`'s `retiredButLive` only reads ids still on the
+list, so a product switched back on and unlisted without repointing its
+redirect is invisible to both. The cost is real but soft: the ranking URL keeps
+landing on a listing instead of the product it was earned by.
+🔑 **It is left open deliberately, because nothing can derive the fix.** Once
+the id is off the list, no code connects `/product-page/…-wild-berry` to
+`wild-berry-50` — most `/shop` redirects are powders with no product at all, so
+a rule like "a `/shop` redirect whose slug names a live product is wrong" would
+fire on the eight that are correct by design. **The check that can see it is a
+person reading the map when they switch a product back on**, which is what the
+`TO PUT ONE BACK` instruction on the list is for.
 
 ## Shop order: the arrows in /admin → Products (`products.sort_order`)
 Client, 2026-09-10: *"how can I move products up and down on the shop page? For
@@ -3155,6 +3204,22 @@ product. Now a **`featured` boolean** ticked in /admin → Products
   column already existed can.
 - `FEATURED_LIMIT` is 4. An admin ticking a dozen would turn the home page's
   most valuable space into a second copy of the shop.
+- 🔴 **RETIRING A PRODUCT TOUCHES THREE COPIES OF THE FEATURED LIST, and only
+  the first is obvious** (found 2026-10-13, when `fruit-punch-50` went off):
+  `FEATURED_IDS`, the `featured: true` flag **inline on that product's entry in
+  `PRODUCTS`**, and the seed in `2026_09_product_featured.sql`.
+  `shopFilters.test.ts` caught the first two in one run — it asserts the list
+  holds no retired id *and* that the inline flags match the list — which is why
+  this is a line in CLAUDE.md rather than a missing card on the home page.
+  ⚠️ **The migration is self-correcting and the other two are not.** Its seed
+  carries `and active = true`, so a replay simply skips a dead id and seeds
+  three; the code copies have no such guard, and a retired id there is
+  *silently dropped* by the home page's filter — a four-column grid rendering
+  three cards, which reads as a layout fault rather than a missing product.
+  🔑 **The 50 mg slot has now swapped twice between `orange-50` and
+  `fruit-punch-50`**, each time because the other one was switched off. Neither
+  swap was a merchandising decision. **Don't read that slot as a preference** —
+  it holds whichever 50 mg tablet is on sale.
 
 ### A rail shorter than its columns: `.product-rail` (added 2026-09-10)
 🔴 **This was NOT the fault the client photographed** — see "AnimateIn must fail

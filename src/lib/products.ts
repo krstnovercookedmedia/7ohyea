@@ -289,7 +289,7 @@ export const PRODUCTS: Product[] = [
     id: 'orange-50', img: '/products/orange-50.webp', batch: '7OH-2504-OR',
     name: '50 mg 7OH Tablet - Orange',
     sub: 'High strength',
-    cat: 'tab7oh', strength: 's50', tone: 't5',
+    featured: true, cat: 'tab7oh', strength: 's50', tone: 't5',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 47,
@@ -313,7 +313,7 @@ export const PRODUCTS: Product[] = [
     id: 'fruit-punch-50', img: '/products/fruit-punch-50.webp', batch: '7OH-2504-FP',
     name: '50 mg 7OH Tablet - Fruit Punch',
     sub: 'High strength',
-    featured: true, cat: 'tab7oh', strength: 's50', tone: 't6',
+    cat: 'tab7oh', strength: 's50', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 31,
@@ -584,7 +584,16 @@ export const EDU = {
 // is silently dropped and the row renders three cards in a four-column grid —
 // a missing product that reads as a layout fault. `orange-50` was here while
 // switched off. Guarded by shopFilters.test.ts against RETIRED_PRODUCT_IDS.
-export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'fruit-punch-50', 'lemon-mit-100'];
+//
+// 🔑 THE TWO 50 mg TABLETS HAVE NOW SWAPPED PLACES TWICE, and that is the whole
+// pattern in one line. `2026_09_product_featured.sql` put `fruit-punch-50` here
+// *because* `orange-50` was switched off; on 2026-10-13 the cron found
+// fruit-punch off and orange back on, so it is orange again. Neither swap was
+// a merchandising decision — both are the catalogue moving underneath a list
+// that lives in code, which is the same force behind `RETIRED_PRODUCT_IDS`.
+// ⚠️ So do not read this slot as a preference. It holds whichever 50 mg tablet
+// is on sale, and the test is what notices when that stops being true.
+export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'lemon-mit-100'];
 
 /**
  * How many products Top Picks shows.

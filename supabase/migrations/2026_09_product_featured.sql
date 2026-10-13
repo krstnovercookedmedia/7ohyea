@@ -53,11 +53,15 @@ begin
     add column if not exists featured boolean not null default false;
 
   if not had_column then
-    -- What the code already featured, minus orange-50, which is switched off.
-    -- fruit-punch-50 replaces it: the 50 mg tablet with the most reviews.
+    -- What the code featured, kept in step with FEATURED_IDS in products.ts.
+    -- The 50 mg slot has swapped twice: orange-50 was off when this file was
+    -- written so fruit-punch-50 took it, and on 2026-10-13 the redirect-drift
+    -- cron found that reversed. `and active = true` makes a replay
+    -- self-correcting either way -- a switched-off id is simply not seeded, so
+    -- the worst a stale list here can do is seed three instead of four.
     update public.products
        set featured = true
-     where id in ('berry-cherry-15', 'blue-razz-30', 'fruit-punch-50', 'lemon-mit-100')
+     where id in ('berry-cherry-15', 'blue-razz-30', 'orange-50', 'lemon-mit-100')
        and active = true;
     raise notice 'featured column created and seeded';
   else
