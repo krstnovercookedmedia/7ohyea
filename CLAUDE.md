@@ -2654,6 +2654,63 @@ the detail line under each row carries whatever identifies the card.
     a cluster and fall through to the "ships today" fallback — promising same-day
     dispatch on a closed day.
 
+### 🔴 `clickshipShipDate()` did NOT know about holidays, and that is a REFUSED BOOKING (2026-10-14)
+Kristine, forwarding `shipping.clickship.buy` occurrence **5**:
+`booking failed: bad or missing data`, `fields: ["rate (not found)"]`,
+`order: ORD-MV73IGWD`.
+🔑 **Freightcom ACCEPTED the submit and failed the booking afterwards** — the
+message carries the `booking failed:` prefix, which is the **poll** path, and
+the row has a `shipmentId`. So the rejection is not about the address or the
+parcel: it is *"there is no rate for that `service_id` with the details you just
+sent"*, seconds after it quoted that exact service.
+🔴 **`clickshipDetails()` is shared by `/rate` and `/shipment` and a test diffs
+the two bodies, so only ONE field can differ between quoting and booking —
+`expected_ship_date`, because it is a CLOCK READ.** That is where to look first
+on any future `rate (not found)`.
+- 🔴 **It skipped Sat/Sun and NOT statutory holidays.** `shippingHolidays.ts` has
+  been import-free since 2026-09-04 precisely so a server file can share it, and
+  `shipping.ts` never picked it up — so the countdown and the carrier request
+  disagreed on exactly the days that matter: **the Friday before a long
+  weekend**, every time. Thanksgiving (Mon 2026-10-12) sits inside the window
+  those five occurrences fall in.
+- 🔑 **Rating tolerated what booking refused**, which is the **sixth**
+  rate-vs-book asymmetry in this integration — and the first one that is OURS
+  rather than Freightcom's. That is why five rounds of diagnosis went looking at
+  the provider. **A quote proves nothing about a booking; check what we SEND
+  before theorising about what they dislike.**
+- ⚠️ **The loop went 7 → 9 to match `computeCutoff()`**, and the bound is now
+  **read out of both sources and compared**. Today's list cannot test it: the
+  longest closed run in `NO_SHIP_DATES` is four days, so 7 and 9 behave
+  identically and reverting it survived every other assertion
+  (mutation-checked). It starts to matter the moment a longer closure is added,
+  silently, with the fallback returning a **closed** day — one rule in two
+  implementations drifting apart, which is this bug's own shape.
+- ⚠️ One existing test was **rewritten in the same change that made it
+  insufficient**: `never returns a weekend` swept 21 days of **August 2026**,
+  which carries no holiday at all, so it could not have failed. All seven named
+  fixtures were August too — *a rule about closed days needs a closed day in the
+  fixtures.* It is `never returns a closed day` now, over 140 days covering
+  every shape in the list, plus three holiday cases in the agreement set.
+  **Four mutations verified** (either `isShippingDay` call reverted to a weekday
+  test, and the loop bound moved on either side).
+- 🔴 **THE OTHER HALF IS NOT FIXED, and it is the same field.** The date is
+  recomputed at every call, so a Ship modal left **open across the 2pm PT
+  cutoff** books against a date its own rates were never quoted for — quote at
+  13:55, buy at 14:05, and `expected_ship_date` has rolled to tomorrow. On a
+  Friday it jumps to Monday. The fix is to capture the date when the rates are
+  quoted and replay it at book time; until then this remains a live cause of
+  `rate (not found)`. **Check `error_log.last_seen` against 14:00 PT** before
+  assuming the holiday half explains an occurrence.
+- ⚠️ **Shippo is unaffected** — it sends no ship date at all.
+- ⏭️ **No screen shows the date we send.** `clickshipShipDate()` appears in the
+  `shipping.clickship.norates` detail and nowhere else; `/admin/dev` → Shipping
+  prints the origin, the parcel and the billed tier but not this. Same shape as
+  the `SHIP_FROM_COUNTRY` incident, where the one screen that could have found a
+  wrong value reported only which fields were *empty*.
+- ⚠️ **Standing procedure applies: buy one real label on ClickShip** after this
+  deploys. Nothing here has egress to Freightcom, so a passing test says only
+  that we send a day parcels move on.
+
 ### 📅 The timer warns about a closed weekday a week ahead (2026-09-30)
 Client: *"a notification or a banner in the timer ... that there's an upcoming
 holiday"*. `upcomingHolidays()` / `holidayNotice()` in `shippingHolidays.ts`

@@ -5,6 +5,7 @@ import { applyServiceRules, SERVICE_RULES, serviceAllowed } from './shipServices
 import { SITE } from '../config/site';
 import { isCanadianPostal } from './postal';
 import { isPoBox, PO_BOX_CARRIERS } from './poBox';
+import { isShippingDay } from './shippingHolidays';
 import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
 import { verifyQuote } from './quoteToken';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
@@ -1321,36 +1322,60 @@ function clickshipMoney(m: unknown): { amount: number; currency: string } {
  * pickup that will not happen.
  *
  * So it is the same dispatch day the storefront's countdown promises: today if
- * it is a weekday before the cutoff, otherwise the next weekday. That rule lives
+ * it is a shipping day before the cutoff, otherwise the next one. That rule lives
  * in ShippingCountdown's computeCutoff() — a 'use client' module this server file
  * must not import — so the arithmetic is repeated here and shipping.test.ts
  * asserts the two agree, rather than trusting them to.
+ *
+ * 🔴 **It skipped weekends and NOT statutory holidays until 2026-10-14.** A
+ * holiday is a day no carrier runs, so Freightcom has no rate for one — and
+ * `shippingHolidays.ts` has taught the countdown about them since 2026-09-04,
+ * and is import-free precisely so a server file can share it. This one never
+ * picked it up, so the storefront and the carrier request disagreed on exactly
+ * the days that matter: the Friday before a long weekend, every time.
+ *
+ * 🔑 **The symptom is a BOOKING that fails after the quote succeeded** — this
+ * integration's signature shape, and the reason the last five diagnoses went
+ * looking at Freightcom rather than at us. `shipping.clickship.buy`, 5
+ * occurrences by 2026-10-13: `booking failed: bad or missing data` with
+ * `fields: ["rate (not found)"]`. Freightcom accepts the submit, then cannot
+ * find a rate for that `service_id` on the date it was handed. Thanksgiving
+ * (Mon 2026-10-12) sits inside the window those five fall in.
+ *
+ * ⚠️ **The whole field is a CLOCK READ, which is the other half of the same
+ * fault.** `clickshipDetails()` is shared by /rate and /shipment and a test
+ * diffs the two bodies, so nothing else can differ between quoting and
+ * booking — but this is recomputed at each call, so a Ship modal left open
+ * across the 2pm PT cutoff books against a date its own rates were never
+ * quoted for. That half is NOT fixed here: it needs the date captured when the
+ * rates are quoted and replayed at book time.
+ *
+ * ⚠️ **Nine days, not seven, and it has to match computeCutoff().** A holiday
+ * next to a weekend pushes dispatch more than a week out from a Saturday, and
+ * the fallback below returns TODAY — which on a closed day is the one answer
+ * this function exists never to give.
  */
 export function clickshipShipDate(now = Date.now()): { year: number; month: number; day: number } {
   const { cutoffHour, cutoffMinute, timeZone } = SITE.shipping;
   const parts = (ms: number) => {
     const f = new Intl.DateTimeFormat('en-CA', {
       timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short',
+      hour: '2-digit', minute: '2-digit', hour12: false,
     }).formatToParts(new Date(ms));
     const g = (t: string) => f.find(x => x.type === t)?.value || '';
-    return {
-      y: +g('year'), mo: +g('month'), d: +g('day'),
-      h: +g('hour') % 24, mi: +g('minute'), dow: g('weekday'),
-    };
+    return { y: +g('year'), mo: +g('month'), d: +g('day'), h: +g('hour') % 24, mi: +g('minute') };
   };
-  const isWeekday = (dow: string) => dow !== 'Sat' && dow !== 'Sun';
 
   const t = parts(now);
   const beforeCutoff = t.h < cutoffHour || (t.h === cutoffHour && t.mi < cutoffMinute);
-  if (isWeekday(t.dow) && beforeCutoff) return { year: t.y, month: t.mo, day: t.d };
+  if (isShippingDay(t.y, t.mo, t.d) && beforeCutoff) return { year: t.y, month: t.mo, day: t.d };
 
   // Anchor on local noon so adding whole days cannot land on a DST-shifted
   // instant — the same guard computeCutoff() uses.
   const noon = Date.UTC(t.y, t.mo - 1, t.d, 12, 0, 0);
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 9; i++) {
     const p = parts(noon + i * 86_400_000);
-    if (isWeekday(p.dow)) return { year: p.y, month: p.mo, day: p.d };
+    if (isShippingDay(p.y, p.mo, p.d)) return { year: p.y, month: p.mo, day: p.d };
   }
   return { year: t.y, month: t.mo, day: t.d };
 }

@@ -9,6 +9,7 @@ import {
   type ShipRate, type ClickshipLabel,
 } from './shipping';
 import { SITE } from '../config/site';
+import { isShippingDay, holidayOn } from './shippingHolidays';
 
 /**
  * 🔑 Strip comments before reading this file's own source.
@@ -1936,6 +1937,13 @@ describe('clickshipShipDate agrees with the storefront countdown', () => {
     ['Saturday',                      '2026-08-22T19:00:00Z'],
     ['Sunday',                        '2026-08-23T19:00:00Z'],
     ['Monday before cutoff',          '2026-08-24T16:00:00Z'],
+    // 🔴 The cases this function got WRONG until 2026-10-14, and the reason the
+    // ones above all passed while it was broken: August 2026 carries no
+    // statutory holiday, so every fixture here agreed with the countdown by
+    // accident. A rule about closed days needs a closed day in the fixtures.
+    ['Friday before Thanksgiving, after cutoff', '2026-10-09T23:00:00Z'], // → Tue 13th, not Mon 12th
+    ['Thanksgiving itself, before cutoff',       '2026-10-12T18:00:00Z'], // closed, though a weekday before 2pm
+    ['Christmas Eve after cutoff',               '2026-12-24T23:00:00Z'], // Fri 25 + weekend + Mon 28 observed → Tue 29
   ];
 
   afterEach(() => vi.useRealTimers());
@@ -1953,13 +1961,48 @@ describe('clickshipShipDate agrees with the storefront countdown', () => {
     });
   }
 
-  it('never returns a weekend', () => {
-    const dow = (d: { year: number; month: number; day: number }) =>
-      new Date(Date.UTC(d.year, d.month - 1, d.day, 12)).getUTCDay();
-    for (let i = 0; i < 21; i++) {
-      const d = clickshipShipDate(new Date('2026-08-15T19:00:00Z').getTime() + i * 86_400_000);
-      expect([1, 2, 3, 4, 5], `${JSON.stringify(d)} is a weekend`).toContain(dow(d));
+  // ⚠️ REWRITTEN in the change that made it insufficient, per the standing rule
+  // — it read `never returns a weekend`, swept 21 days of August 2026 and so
+  // could never have failed on a holiday. The property it existed for (the date
+  // handed to a carrier is a day parcels actually move) is unchanged; "weekend"
+  // was simply the wrong spelling of "closed".
+  it('never returns a closed day', () => {
+    const start = new Date('2026-09-01T19:00:00Z').getTime();
+    // 140 days covers Labour Day, Truth and Reconciliation, Thanksgiving,
+    // Remembrance Day and the whole Christmas/Boxing Day cluster — i.e. every
+    // shape in NO_SHIP_DATES, including an observed day adjacent to a weekend.
+    for (let i = 0; i < 140; i++) {
+      // Both sides of the cutoff: "ships today" and "ships next" are different
+      // branches and only one of them was ever weekend-aware.
+      for (const offset of [-3 * 3_600_000, +3 * 3_600_000]) {
+        const d = clickshipShipDate(start + i * 86_400_000 + offset);
+        expect(isShippingDay(d.year, d.month, d.day),
+          `${d.year}-${d.month}-${d.day} is closed (${holidayOn(d.year, d.month, d.day) ?? 'weekend'})`)
+          .toBe(true);
+      }
     }
+  });
+
+  // 🔴 The two look-ahead loops must span the same number of days, and today's
+  // holiday list CANNOT show it: the longest closed run in NO_SHIP_DATES is
+  // four days, so 7 and 9 behave identically and every assertion above passes
+  // either way (mutation-checked — reverting 9 to 7 survives all eleven). The
+  // bound only starts to matter when a list with a longer closure is added, by
+  // which point the divergence is silent and the fallback returns a CLOSED day.
+  //
+  // 🔑 Which is precisely this bug's own shape: one rule, two implementations,
+  // drifting apart with nothing comparing them. So they are compared.
+  it('looks ahead as far as the storefront countdown does', () => {
+    const bound = (src: string, after: string) => {
+      const body = noComments(src.slice(src.indexOf(after)));
+      const m = body.match(/for \(let i = 1; i <= (\d+); i\+\+\)/);
+      expect(m, `no look-ahead loop found after ${after}`).toBeTruthy();
+      return Number(m![1]);
+    };
+    const lib = readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8');
+    const ui = readFileSync(new URL('../components/ShippingCountdown.tsx', import.meta.url), 'utf8');
+    expect(bound(lib, 'export function clickshipShipDate'))
+      .toBe(bound(ui, 'export function computeCutoff'));
   });
 });
 
