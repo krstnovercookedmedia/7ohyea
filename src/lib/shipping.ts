@@ -1057,6 +1057,12 @@ export interface ClickshipDiagnosis {
   /** Every field on a returned rate, and any weight-shaped one — see ClickshipTrace. */
   rateKeys: string[];
   rateWeights: string[];
+  /**
+   * `expected_ship_date` as `YYYYMMDD` — the one field in the request that is a
+   * clock read rather than a fact about the shipment, and the one no screen
+   * could show. See ClickshipTrace.shipDate.
+   */
+  shipDate: string | null;
   /** Carriers that survive the allow-list and would reach checkout. */
   offered: string[];
   /** Carriers ClickShip quoted that the allow-list drops. */
@@ -1149,6 +1155,7 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     messages: [],
     rateKeys: [],
     rateWeights: [],
+    shipDate: null,
     offered: [],
     blocked: [],
     quotes: [],
@@ -1208,6 +1215,7 @@ export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
     d.messages = trace.messages;
     d.rateKeys = trace.rateKeys;
     d.rateWeights = trace.rateWeights;
+    d.shipDate = trace.shipDate;
     d.rateCount = rates.length;
     d.carriers = [...new Set(rates.map(r => r.carrier).filter(Boolean))];
     d.offered = d.carriers.filter(c => carrierAllowed(c, allow));
@@ -1564,11 +1572,27 @@ function clickshipDestination(a: ShipAddress) {
  * function for both calls: quoting one thing and shipping another is a class of
  * bug worth making impossible rather than careful.
  */
-function clickshipDetails(s: Shipment, reference?: string) {
+function clickshipDetails(
+  s: Shipment,
+  reference?: string,
+  /**
+   * 🔴 The dispatch date, passed in rather than read from the clock HERE.
+   *
+   * This is the only field in the body that is not derived from the shipment,
+   * and it moves on its own at the 2pm PT cutoff — so a `/shipment` built
+   * minutes after its `/rate` could carry a different one and Freightcom
+   * answered `rate (not found)`. The rate path mints it once and the buy path
+   * replays the quoted one off the rate id; see `clickshipQuotedShipDate`.
+   *
+   * It still defaults to reading the clock, so the two diagnostics and any
+   * future caller are unchanged.
+   */
+  shipDate: { year: number; month: number; day: number } = clickshipShipDate(),
+) {
   return {
     origin: clickshipEstablishment(s.from),
     destination: clickshipDestination(s.to),
-    expected_ship_date: clickshipShipDate(),
+    expected_ship_date: shipDate,
     // The one field that differs between quoting and booking, and it carries no
     // price: the order number, so a label in the ClickShip dashboard can be
     // matched back to an order. Absent when quoting, because at that point in
@@ -1606,8 +1630,8 @@ function clickshipDetails(s: Shipment, reference?: string) {
  * empty rate list, which on this store is indistinguishable from the provider
  * being switched off.
  */
-function clickshipShipment(s: Shipment) {
-  return { details: clickshipDetails(s) };
+function clickshipShipment(s: Shipment, shipDate?: { year: number; month: number; day: number }) {
+  return { details: clickshipDetails(s, undefined, shipDate) };
 }
 /**
  * Somewhere for `clickshipRates()` to record what it saw, for the diagnostic.
@@ -1660,12 +1684,24 @@ export interface ClickshipTrace {
   rateKeys: string[];
   /** `key=value` for anything weight-shaped, flattened one level. */
   rateWeights: string[];
+  /**
+   * 🔴 `expected_ship_date` as `YYYYMMDD`, because NO SCREEN COULD SHOW IT.
+   *
+   * It decides which services Freightcom offers and what transit times come
+   * back, it is the one field in the request that is a clock read rather than a
+   * fact about the shipment, and it cost five `rate (not found)` bookings
+   * before anyone looked at it. The dev check printed the origin, the parcel
+   * and the billed tier and not this — the `SHIP_FROM_COUNTRY` shape exactly,
+   * where the one screen that could have found a wrong value reported only
+   * which fields were empty.
+   */
+  shipDate: string | null;
 }
 
 export function newClickshipTrace(): ClickshipTrace {
   return {
     httpStatus: null, polls: 0, currencies: [], messages: [], requestId: null,
-    rateKeys: [], rateWeights: [],
+    rateKeys: [], rateWeights: [], shipDate: null,
   };
 }
 
@@ -1751,10 +1787,17 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
     void reportError('shipping.clickship.config', `SHIP_FROM_* incomplete: ${missing.join(', ')}`, { detail: { missing } });
     return [];
   }
+  // 🔴 Read ONCE, here, and carried on every rate id this request mints. It is a
+  // clock read that moves at the 2pm PT cutoff, so computing it again at book
+  // time is how a `/shipment` came to name a day its own `/rate` never asked
+  // about — `fields: ["rate (not found)"]`. See `clickshipQuotedShipDate`.
+  const shipDate = clickshipShipDate();
+  const stamp = `${shipDate.year}${String(shipDate.month).padStart(2, '0')}${String(shipDate.day).padStart(2, '0')}`;
+  if (trace) trace.shipDate = stamp;
   try {
     // Freightcom rating is asynchronous: submit a request, then poll for results.
     const submit = await fetch(`${clickshipBase()}/rate`, {
-      method: 'POST', headers: clickshipHeaders(), body: JSON.stringify(clickshipShipment(s)),
+      method: 'POST', headers: clickshipHeaders(), body: JSON.stringify(clickshipShipment(s, shipDate)),
     });
     const sd = await submit.json().catch(() => ({}));
     if (trace) {
@@ -1871,7 +1914,11 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
           if (!serviceId) { unbuyable++; continue; }
           out.push({
             provider: 'clickship',
-            id: `${reqId}:${serviceId}`,
+            // 🔴 The quoted ship date rides in FRONT of the request id, so
+            // `clickshipServiceId`'s lastIndexOf split cannot see it and a rate
+            // id minted before this existed still books. See
+            // `clickshipQuotedShipDate` for why it has to travel at all.
+            id: `${stamp}|${reqId}:${serviceId}`,
             carrier: String(r.carrier_name || ''),
             service: String(r.service_name || ''),
             amount,
@@ -1939,7 +1986,11 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
                 // and a healthy one produce identical rows.
                 street: s.to.street1,
                 from: `${s.from.city} ${s.from.province} ${s.from.postal} ${s.from.country}`,
-                shipDate: clickshipShipDate(),
+                // The date actually SENT, not one computed again at report
+                // time — a row that re-reads the clock can print a different
+                // day from the request it is describing, which is the whole
+                // fault one function along.
+                shipDate: stamp,
                 residential: clickshipResidential(),
                 parcel: `${s.parcel.length}x${s.parcel.width}x${s.parcel.height}${s.parcel.distanceUnit}`,
                 weightKg: s.parcel.weight,
@@ -1987,14 +2038,71 @@ async function clickshipRates(s: Shipment, trace?: ClickshipTrace): Promise<Ship
 /**
  * Recover the `service_id` from a rate id built by clickshipRates().
  *
- * Split on the LAST colon: the id is `${requestId}:${serviceId}` and Freightcom
+ * Split on the LAST colon: the id is `…${requestId}:${serviceId}` and Freightcom
  * ids are opaque alphanumeric tokens, so either end works in practice — but if
  * one of them ever did contain a colon, the service id is the half that must
  * come out intact, because booking the wrong service ships the parcel wrong.
+ *
+ * ⚠️ The `YYYYMMDD|` prefix below is deliberately in front of the request id for
+ * exactly this reason: a `lastIndexOf` split cannot see it, so this function is
+ * unchanged by it and an older rate id with no prefix still parses.
  */
 function clickshipServiceId(rateId: string): string {
   const i = rateId.lastIndexOf(':');
   return i >= 0 ? rateId.slice(i + 1) : '';
+}
+
+/**
+ * The ship date the rate was QUOTED for, carried on the rate id.
+ *
+ * 🔴 **`expected_ship_date` is the one field in `clickshipDetails()` that is not
+ * derived from the shipment — it is a CLOCK READ**, and quoting and booking are
+ * two separate HTTP requests minutes or an hour apart. So a Ship modal left open
+ * across the 2pm PT cutoff quoted one date and booked another, and Freightcom
+ * answered `fields: ["rate (not found)"]`: there is no rate for that service on
+ * the day it was handed. On a Friday the jump is to Monday.
+ *
+ * 🔑 **The rate id is the only thing that survives the round trip**, so that is
+ * what carries it. Nothing else changes — not `buyLabel`'s signature, not the
+ * admin route, not the panel — and `clickshipServiceId` above still reads the
+ * tail, so a rate id minted before this deploy books exactly as it did.
+ *
+ * 🔴 **It comes back through the client, so it is CHECKED rather than trusted.**
+ * The caller is an authenticated admin spending the store's own money, so there
+ * is no privilege to escalate here — what there is, is a stale tab. A day that
+ * is already over is refused, and so is one further out than
+ * `MAX_QUOTED_SHIP_AHEAD`: `clickshipShipDate()`'s own look-ahead spans at most
+ * 9 days, so anything beyond that was not minted by it. Either way the caller
+ * falls back to computing the date now, which is precisely today's behaviour.
+ */
+const MAX_QUOTED_SHIP_AHEAD = 14;
+
+export function clickshipQuotedShipDate(
+  rateId: string,
+  now = Date.now(),
+): { year: number; month: number; day: number } | null {
+  const bar = rateId.indexOf('|');
+  if (bar < 0) return null;
+  const stamp = rateId.slice(0, bar);
+  if (!/^\d{8}$/.test(stamp)) return null;
+  const year = +stamp.slice(0, 4), month = +stamp.slice(4, 6), day = +stamp.slice(6, 8);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  // 🔴 The floor is the CALENDAR DAY in the store's timezone — NOT
+  // `clickshipShipDate()`, which is the dispatch day and has already rolled to
+  // tomorrow the moment the cutoff passes. Using the dispatch day refuses a
+  // quote minted at 13:55 and bought at 14:05, which is precisely the case this
+  // whole function exists for: Freightcom rated that service for today, and it
+  // is still today. A date is stale only once its day is over.
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: SITE.shipping.timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date(now));
+  const g = (t: string) => Number(f.find(x => x.type === t)?.value);
+  const floor = Date.UTC(g('year'), g('month') - 1, g('day'));
+  const quoted = Date.UTC(year, month - 1, day);
+  if (quoted < floor) return null;
+  if (quoted > floor + MAX_QUOTED_SHIP_AHEAD * 86_400_000) return null;
+  return { year, month, day };
 }
 
 /**
@@ -2137,6 +2245,32 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
   const serviceId = clickshipServiceId(rateId);
   if (!serviceId) throw new Error('That rate has no ClickShip service id — re-quote and pick a rate again.');
 
+  // 🔴 Book for the day the rate was QUOTED for, not for the day it is now.
+  // Freightcom re-rates the service against the details it is handed, so a
+  // modal left open across the 2pm PT cutoff asked about one date and booked
+  // another — `fields: ["rate (not found)"]`, with the quote minutes old and
+  // perfect. A rate id with no stamp, a stale one or an implausible one falls
+  // back to computing it now, which is exactly what this did before.
+  const quoted = clickshipQuotedShipDate(rateId);
+  const today = clickshipShipDate();
+  // 🔑 Reported ONLY when the two differ — i.e. only when this replay changed
+  // what reaches Freightcom. A row on every successful purchase is what put
+  // `shipping.clickship.labelshape` at 125 occurrences on a screen headed
+  // "failures the store recovered from silently". `alert: false`: nothing is
+  // broken here, the booking is being saved. It is also the only evidence that
+  // would ever confirm the cutoff was a real cause rather than a plausible one.
+  if (quoted && (quoted.year !== today.year || quoted.month !== today.month || quoted.day !== today.day)) {
+    void reportError('shipping.clickship.shipdate',
+      'booking replayed the ship date the rate was quoted for', {
+      detail: {
+        order: uniqueId,
+        quoted: `${quoted.year}-${quoted.month}-${quoted.day}`,
+        today: `${today.year}-${today.month}-${today.day}`,
+      },
+      alert: false,
+    });
+  }
+
   const submit = await fetch(`${clickshipBase()}/shipment`, {
     method: 'POST',
     headers: clickshipHeaders(),
@@ -2144,7 +2278,7 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
       unique_id: uniqueId.slice(0, 128), // spec maximum
       payment_method_id: paymentMethodId,
       service_id: serviceId,
-      details: clickshipDetails(shipment, uniqueId),
+      details: clickshipDetails(shipment, uniqueId, quoted ?? today),
     }),
   });
   const sd = await submit.json().catch(() => ({}));

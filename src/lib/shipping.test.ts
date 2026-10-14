@@ -4,7 +4,7 @@ import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   diagnoseShipping, bestRateChoices, refundLabel, shippoKeyKind, buyLabel, getRates,
-  shipFrom, defaultParcel, clickshipShipDate, extractPaymentMethods, providersEnabled,
+  shipFrom, defaultParcel, clickshipShipDate, clickshipQuotedShipDate, extractPaymentMethods, providersEnabled,
   diagnoseClickship, pickClickshipLabel, type Shipment,
   type ShipRate, type ClickshipLabel,
 } from './shipping';
@@ -2280,9 +2280,127 @@ describe('ClickShip rate parsing', () => {
     expect(out[0].days).toBeNull();
   });
 
+  // ⚠️ REWRITTEN in the change that made it false, per the standing rule. It
+  // read `toBe('req_1:svc_xpresspost')`, i.e. it pinned the id's exact SHAPE —
+  // and the shape had to grow a `YYYYMMDD|` prefix so the quoted ship date can
+  // survive to the buy call. The property it existed for is unchanged: the
+  // request id and the service id both reach the booking, and the service id is
+  // the TAIL, because `clickshipServiceId` splits on the last colon.
   it('carries service_id into the rate id, so the label can be bought', async () => {
     const { out } = await csQuote();
-    expect(out[0].id).toBe('req_1:svc_xpresspost');
+    expect(out[0].id.endsWith(':svc_xpresspost')).toBe(true);
+    expect(out[0].id).toContain('req_1');
+  });
+
+  // 🔴 The ship date rides in FRONT of the request id, and that position is the
+  // load-bearing part: `clickshipServiceId` reads the last colon, so a prefix
+  // is invisible to it and a rate id minted before this existed still books.
+  it('stamps the rate id with the ship date it quoted for', async () => {
+    const { out } = await csQuote();
+    const stamp = out[0].id.slice(0, out[0].id.indexOf('|'));
+    expect(stamp).toMatch(/^\d{8}$/);
+    const d = clickshipShipDate();
+    expect(stamp).toBe(`${d.year}${String(d.month).padStart(2, '0')}${String(d.day).padStart(2, '0')}`);
+  });
+});
+
+// ── The quoted ship date survives to the booking ─────────────────────────────
+//
+// 🔴 `expected_ship_date` is the ONLY field in `clickshipDetails()` that is not
+// derived from the shipment — it is a clock read, and it moves at the 2pm PT
+// cutoff. Quoting and booking are two HTTP requests minutes apart, so a Ship
+// modal open across that moment asked Freightcom about one date and booked
+// another, and got `fields: ["rate (not found)"]` back on a quote that was
+// minutes old and perfect. `clickshipDetails` is shared by /rate and /shipment
+// and a test already diffs the two bodies, which is exactly why this was the
+// one thing that could still differ.
+describe('clickshipQuotedShipDate replays the date the rate was quoted for', () => {
+  const stampOf = (ms: number) => {
+    const d = clickshipShipDate(ms);
+    return `${d.year}${String(d.month).padStart(2, '0')}${String(d.day).padStart(2, '0')}`;
+  };
+  const idFor = (ms: number) => `${stampOf(ms)}|req_1:svc_x`;
+
+  it('reads back the stamp it was given', () => {
+    const now = new Date('2026-10-14T18:00:00Z').getTime(); // Wed 11:00 PT
+    expect(clickshipQuotedShipDate(idFor(now), now)).toEqual(clickshipShipDate(now));
+  });
+
+  // 🔑 THE CASE THIS EXISTS FOR. Quote at 13:55 PT, buy at 14:05: the cutoff has
+  // passed, so computing the date again now answers TOMORROW — and the service
+  // id in hand was never rated for tomorrow.
+  it('survives the cutoff passing between the quote and the purchase', () => {
+    const quotedAt = new Date('2026-10-14T20:55:00Z').getTime(); // Wed 13:55 PT
+    const boughtAt = new Date('2026-10-14T21:05:00Z').getTime(); // Wed 14:05 PT
+    const id = idFor(quotedAt);
+    expect(clickshipShipDate(boughtAt)).not.toEqual(clickshipShipDate(quotedAt));
+    expect(clickshipQuotedShipDate(id, boughtAt)).toEqual(clickshipShipDate(quotedAt));
+  });
+
+  // ⚠️ A rate id minted before this existed carries no stamp, and must still
+  // book — the caller falls back to computing the date, which is what it always
+  // did. Silence, not a refusal.
+  it('answers null for an un-stamped rate id', () => {
+    expect(clickshipQuotedShipDate('req_1:svc_x')).toBeNull();
+  });
+
+  // 🔴 It comes back through the client, so it is CHECKED. A tab left open
+  // overnight holds yesterday's stamp; replaying it books for a day that has
+  // gone, which is strictly worse than recomputing.
+  it('refuses a stamp whose day is already over', () => {
+    const quotedAt = new Date('2026-10-13T18:00:00Z').getTime();
+    const boughtAt = new Date('2026-10-15T18:00:00Z').getTime();
+    expect(clickshipQuotedShipDate(idFor(quotedAt), boughtAt)).toBeNull();
+  });
+
+  // ⚠️ The floor is the CALENDAR day, not the dispatch day. After the cutoff
+  // `clickshipShipDate()` already answers tomorrow, so using it as the floor
+  // would refuse today's own quote — i.e. refuse the one case above. This is
+  // the mutation that silently switches the whole fix off.
+  it('still accepts today after the cutoff has passed', () => {
+    const boughtAt = new Date('2026-10-14T21:05:00Z').getTime(); // Wed 14:05 PT
+    expect(clickshipQuotedShipDate('20261014|req_1:svc_x', boughtAt))
+      .toEqual({ year: 2026, month: 10, day: 14 });
+  });
+
+  // ⚠️ `clickshipShipDate()`'s own look-ahead spans at most 9 days, so anything
+  // beyond MAX_QUOTED_SHIP_AHEAD was not minted by it.
+  it('refuses a stamp implausibly far ahead', () => {
+    const now = new Date('2026-10-14T18:00:00Z').getTime();
+    expect(clickshipQuotedShipDate('20270401|req_1:svc_x', now)).toBeNull();
+  });
+
+  it('refuses a malformed or impossible stamp', () => {
+    const now = new Date('2026-10-14T18:00:00Z').getTime();
+    for (const bad of ['2026101|r:s', 'abcdefgh|r:s', '20261344|r:s', '20261400|r:s', '|r:s']) {
+      expect(clickshipQuotedShipDate(bad, now), bad).toBeNull();
+    }
+  });
+
+  // 🔴 The prefix must be invisible to the service-id split, or every booking
+  // ships the wrong service — which is far worse than the bug being fixed.
+  it('leaves the service id as the tail of the rate id', () => {
+    const now = new Date('2026-10-14T18:00:00Z').getTime();
+    const id = idFor(now);
+    expect(id.slice(id.lastIndexOf(':') + 1)).toBe('svc_x');
+  });
+
+  it('is wired into the booking body and reported only when it differs', () => {
+    // ⚠️ Comment-stripped: `clickshipBuy`'s own prose names every scope and
+    // spelling below, so a raw-source read passes against a mutant that deleted
+    // the call and left the paragraph explaining it. The `noComments()` rule.
+    const src = noComments(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8'));
+    const fn = src.slice(src.indexOf('async function clickshipBuy'));
+    const body = fn.slice(0, fn.indexOf('const submit = await fetch'));
+    expect(body.length, 'did not find the booking body').toBeGreaterThan(100);
+    // The booking is built from the QUOTED date, falling back to today's.
+    expect(fn).toMatch(/details: clickshipDetails\(shipment, uniqueId, quoted \?\? today\)/);
+    expect(body).toMatch(/clickshipQuotedShipDate\(rateId\)/);
+    // 🔑 Reported only on a DIFFERENCE. A row on every successful purchase is
+    // what put `shipping.clickship.labelshape` at 125 occurrences on a screen
+    // headed "failures the store recovered from silently".
+    expect(body).toMatch(/quoted\.day !== today\.day[^]*?shipping\.clickship\.shipdate/);
+    expect(body).toMatch(/alert: false/);
   });
 });
 
@@ -3312,7 +3430,13 @@ describe('one slow provider cannot suppress the other', () => {
     // passes and an unparseable address is indistinguishable from a good one.
     expect(block).toMatch(/street: s\.to\.street1/);
     expect(block).toMatch(/from: `/);
-    expect(block).toMatch(/shipDate: clickshipShipDate\(\)/);
+    // ⚠️ REWRITTEN in the change that made it false: it required the literal
+    // `shipDate: clickshipShipDate()`, which is a SECOND clock read — the row
+    // could print a different day from the request it is describing, which is
+    // the exact fault one function along. The property is stronger now: it
+    // reports the stamp that was SENT, and never recomputes it.
+    expect(block).toMatch(/shipDate: stamp/);
+    expect(block).not.toMatch(/shipDate: clickshipShipDate\(\)/);
     expect(block).toMatch(/parcel: `/);
     // Still not an alert: ClickShip going quiet costs a customer nothing while
     // Shippo still quotes. `shipping.fallback` is the row that means money.

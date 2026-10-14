@@ -2666,7 +2666,8 @@ sent"*, seconds after it quoted that exact service.
 🔴 **`clickshipDetails()` is shared by `/rate` and `/shipment` and a test diffs
 the two bodies, so only ONE field can differ between quoting and booking —
 `expected_ship_date`, because it is a CLOCK READ.** That is where to look first
-on any future `rate (not found)`.
+on any future `rate (not found)`. **Both ways it could move are now closed** —
+the holiday list below, and the cutoff replay at the end of this section.
 - 🔴 **It skipped Sat/Sun and NOT statutory holidays.** `shippingHolidays.ts` has
   been import-free since 2026-09-04 precisely so a server file can share it, and
   `shipping.ts` never picked it up — so the countdown and the carrier request
@@ -2693,23 +2694,59 @@ on any future `rate (not found)`.
   every shape in the list, plus three holiday cases in the agreement set.
   **Four mutations verified** (either `isShippingDay` call reverted to a weekday
   test, and the loop bound moved on either side).
-- 🔴 **THE OTHER HALF IS NOT FIXED, and it is the same field.** The date is
-  recomputed at every call, so a Ship modal left **open across the 2pm PT
-  cutoff** books against a date its own rates were never quoted for — quote at
-  13:55, buy at 14:05, and `expected_ship_date` has rolled to tomorrow. On a
-  Friday it jumps to Monday. The fix is to capture the date when the rates are
-  quoted and replay it at book time; until then this remains a live cause of
-  `rate (not found)`. **Check `error_log.last_seen` against 14:00 PT** before
-  assuming the holiday half explains an occurrence.
 - ⚠️ **Shippo is unaffected** — it sends no ship date at all.
-- ⏭️ **No screen shows the date we send.** `clickshipShipDate()` appears in the
-  `shipping.clickship.norates` detail and nowhere else; `/admin/dev` → Shipping
-  prints the origin, the parcel and the billed tier but not this. Same shape as
-  the `SHIP_FROM_COUNTRY` incident, where the one screen that could have found a
-  wrong value reported only which fields were *empty*.
 - ⚠️ **Standing procedure applies: buy one real label on ClickShip** after this
   deploys. Nothing here has egress to Freightcom, so a passing test says only
   that we send a day parcels move on.
+
+#### ✅ The other half: the quoted ship date is REPLAYED at book time
+Same field, same day. The date was **recomputed at every call**, so a Ship modal
+left open across the **2pm PT cutoff** booked against a day its own rates were
+never quoted for — quote at 13:55, buy at 14:05, and `expected_ship_date` has
+rolled to tomorrow; on a Friday it jumps to Monday.
+🔑 **The rate id is the only thing that survives the round trip**, so that is
+what carries it: `${YYYYMMDD}|${requestId}:${serviceId}`. Nothing else changed —
+not `buyLabel`'s signature, not `/api/admin/shipping`, not the panel.
+- 🔴 **The stamp goes in FRONT of the request id.** `clickshipServiceId` splits
+  on the **last** colon, so a prefix is invisible to it and a rate id minted
+  before this deploy still books. Putting it on the tail instead would feed
+  Freightcom a service id with a date glued to it — every booking the wrong
+  service, which is far worse than the bug being fixed. Mutation-verified both
+  ways.
+- 🔴 **It comes back through the client, so it is CHECKED, not trusted.** The
+  caller is an admin spending the store's own money, so there is no privilege to
+  escalate — what there is, is a stale tab. 8 digits, a real calendar date, not
+  a day that is over, and no further out than `MAX_QUOTED_SHIP_AHEAD` (14;
+  `clickshipShipDate()`'s own look-ahead spans at most 9). Any refusal falls
+  back to computing the date now, which is exactly today's behaviour — the fix
+  can only ever do nothing, never something wrong.
+- 🔴 **The floor is the CALENDAR day, never `clickshipShipDate()`.** That is the
+  mutation that silently switches the whole fix off: after the cutoff the
+  dispatch day is already tomorrow, so using it as the floor refuses *today's
+  own quote* — i.e. refuses precisely the case this exists for. Freightcom rated
+  that service for today and it is still today; a date is stale only once its
+  day is over. Pinned by its own test, because every other assertion passes
+  against it.
+- 🔑 **`shipping.clickship.shipdate` fires ONLY when the two differ**
+  (`alert: false`). A row on every successful purchase is what put
+  `shipping.clickship.labelshape` at 125 occurrences on a screen headed
+  "failures the store recovered from silently". It is also the **only evidence
+  that would ever confirm the cutoff was a real cause** rather than a plausible
+  one — if it never fires, the holiday half was the whole story.
+- ✅ **`/admin/dev` → Shipping now prints "Ship date sent"**, off the trace. It
+  was the one field in the request that no screen could show, which is the
+  `SHIP_FROM_COUNTRY` shape exactly: the check reported which `SHIP_FROM_*`
+  fields were *empty* and never what the rest contained.
+  ⚠️ The `shipping.clickship.norates` detail now reports the stamp that was
+  **sent** rather than re-reading the clock — a row that recomputes can print a
+  different day from the request it describes, which is this bug one function
+  along.
+- Pinned by `shipping.test.ts` (9 tests, **nine mutations verified**).
+  ⚠️ **Two existing assertions were rewritten in the same change**, both because
+  they pinned a spelling: `toBe('req_1:svc_xpresspost')` fixed the rate id's
+  exact shape, and the `norates` guard required the literal
+  `shipDate: clickshipShipDate()` — which *is* the second clock read. Both
+  properties are unchanged and now checked more strictly.
 
 ### 📅 The timer warns about a closed weekday a week ahead (2026-09-30)
 Client: *"a notification or a banner in the timer ... that there's an upcoming

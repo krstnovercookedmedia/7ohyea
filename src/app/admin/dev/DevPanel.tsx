@@ -592,6 +592,10 @@ function ClickshipCheck() {
         // in render and blank EVERY view on this page, not just this one.
         rateKeys: raw.rateKeys ?? [],
         rateWeights: raw.rateWeights ?? [],
+        // Rendered behind its own truthiness test rather than `.length`, so no
+        // default is load-bearing here — but kept explicit beside the two that
+        // are, since an older response simply omits it.
+        shipDate: raw.shipDate ?? null,
         allowlist: { raw: '', entries: [], ...raw.allowlist },
       } as ClickshipDiagnosis);
     } catch {
@@ -764,6 +768,20 @@ function ClickshipCheck() {
                   value={d.currencies.length ? d.currencies.join(', ') : 'none'}
                   bad={d.currencies.length > 0 && !d.currencies.includes(d.storeCurrency)}
                 />
+                {/* 🔴 `expected_ship_date` — the one field in the request that
+                    is a clock read rather than a fact about the shipment, and
+                    the one nothing on any screen could show. It decides which
+                    services Freightcom offers, and five bookings were refused
+                    with `rate (not found)` before anybody looked at it. Same
+                    shape as SHIP_FROM_COUNTRY reading `Canada`: the check
+                    reported which fields were EMPTY and never what the rest
+                    contained. */}
+                {d.shipDate && (
+                  <ShipRow
+                    label="Ship date sent"
+                    value={`${d.shipDate.slice(0, 4)}-${d.shipDate.slice(4, 6)}-${d.shipDate.slice(6, 8)}`}
+                  />
+                )}
                 {/* 🔴 What Freightcom sends back per rate. "Billed weight"
                     above is OUR arithmetic on the 139 in3/lb divisor, so it
                     cannot say what the carrier charged — and this is the only
