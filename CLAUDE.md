@@ -4448,6 +4448,86 @@ table to cross 1,000 rows will do the same thing.
   **readiness head-count** near the top, so one slice ran backwards and passed
   an empty string to every assertion. Anchor on the `fetchAllRows` call.
 
+### 🔴 The SECOND table to cross 1,000 rows: `orders` (2026-10-15)
+Kyle, with a photograph of the Orders tab reading **Total orders 1000** /
+**Showing 1000 orders** / **Products $176,303.46**: *"also looks like the
+backend is maxing out at 1000 orders"*. **He was right, and it was not one
+read — it was SIX, none of them paged, none of them failing.**
+🔑 **The tell is the round number.** 1000 is the PostgREST cap exactly; a real
+count landing on it to the unit is a query that stopped, not a shop that
+stopped selling. Treat any screen reporting precisely 1000 of anything as this
+until proven otherwise.
+- **`/api/orders` GET** — `.select('*')` with no range. The list, the four
+  stat cards, the money line, the search, the date filter, **the CSV export**
+  and the bulk actions are all computed from that array, so every one of them
+  silently covered the newest 1,000 only. Now paged, and the response carries
+  **`total`** (the database's own count) and **`truncated`**.
+  🔴 **`MAX_ADMIN_ORDERS` is 20,000, deliberately NOT `pagedRows`' `MAX_ROWS`
+  (100,000).** That ceiling is sized for a list of email addresses; these are
+  whole order rows carrying `items`, an address and a note. Crossing it is a
+  **visible** refusal — the tab says "Showing the newest N of M" — never a
+  silent cut, which is the entire fault being fixed.
+- **`/api/admin/customers`** — orders **and** the ledger, both un-paged. Past a
+  thousand orders a customer whose purchases were all older read
+  `0 orders / $0.00 lifetime`, and an old **guest** vanished from the list
+  completely, the rows being the only thing that creates their entry.
+  ⚠️ **`created_at DESC` decided WHO was wrong**: the cap always keeps the
+  newest, so the loss fell entirely on the oldest and most loyal customers.
+- **`/api/admin/reports`** — paid orders in the range. Revenue, the chart,
+  by-source, by-province and the by-product table all understated, and **the
+  longer the range the wronger the number**, which is the opposite of what
+  anyone expects from a date picker. 🔴 **A truncated read is REFUSED (500),
+  on that route's own standing rule** — a wrong number that looks right is
+  worse than a screen admitting it is broken, because nobody goes back to
+  check a plausible figure. Reports `admin.reports.truncated`.
+- **`/api/admin/overview`** — "Pending payment" is every unpaid order ever and
+  is bounded by nothing; this shop leaves an order pending until the money
+  lands, so it only grows. Today's read is paged in the same pass.
+- 🔴 **`loyalty.ts` `getAccountActivity` — the one where the cap DELETES A
+  CUSTOMER'S BALANCE.** That map is what `/api/cron/loyalty-expire` judges
+  inactivity on, so an account whose ledger rows or recent order fell past the
+  cap reads as twelve months idle and is cleared. It now **refuses**: a
+  truncated or failed read reports `loyalty.activity.partial` and returns an
+  **empty map**, which the callers treat as "nothing to do". A skipped run
+  costs a day; a wrong one costs the customer their points.
+- **`getLifetimeSpend`** was paged too, although it is scoped to one account.
+  A thousand paid orders for one customer is implausible rather than
+  impossible, and it would drop them a VIP tier they had earned — but the real
+  reason is that **exempting it teaches the guard to stop covering the shape**.
+- 🔑 **The guard is the INVARIANT, not six per-route checks**:
+  `pagedRows.test.ts` walks every file that reads `orders` and fails on a
+  select that is neither paged nor bounded (`head: true`, `.single`,
+  `.eq('id'`, `.limit`). That is what found the sixth read, which no grep of
+  mine had — it spans two lines.
+  ⚠️ **It found the sixth only because the window stops at the next
+  `from('`.** A flat character budget reached into the neighbouring paged read
+  in the customers route's `Promise.all` and found *its* `.range(`, so
+  un-paging the orders read **passed**. Fourth time this file has re-anchored
+  for exactly that: two calls close together, one window spanning both.
+  ⚠️ **A negative lookahead CANNOT do this job.**
+  `\.select\([^;]*?\)(?![^;]*\brange\()` reported the correctly-paged read as
+  un-paged: the lazy quantifier simply backtracks to a longer match where the
+  lookahead happens to hold. **A regex that can talk itself into a match is
+  worse than no regex.**
+  Pinned by `pagedRows.test.ts` (23 tests, **ten mutations verified**).
+  ⚠️ **Two survived the first run**, both the standing boundary lesson:
+  un-paging the customers read (above), and deleting the panel's truncation
+  notice — `/truncated &&/` over the whole 7,600-line panel is satisfied by the
+  **campaign recipient** panels further down, so the guard was reading someone
+  else's feature. Both are sliced to what they mean now.
+  ⚠️ One existing assertion was **rewritten in the same change that made it
+  false**: `productSales.test.ts`'s schema-derived column guard sliced the
+  select to the next `)`, which `.select('…', { count: 'exact' })` moved — the
+  last column came back as `address'` and `{ count: 'exact' }` arrived as two
+  more "columns", failing against correct code. It reads the select's first
+  argument now; the property is unchanged.
+- ⏭️ **NOT done, and it is the real ceiling:** the Orders tab still holds every
+  order in the browser, because its search, sort, date filter, CSV export and
+  bulk selection are all client-side and all assume that. 20,000 rows is a
+  payload, not a crash, and the notice is honest when it is hit — but past
+  roughly that the tab needs **server-side paging**, which is a re-architecture
+  of all five of those features and a decision rather than a tidy-up.
+
 ## Who received a campaign (`src/lib/campaignDelivery.ts`)
 Owner, 2026-09-26: *"Not sure how to see who received and who didn't"*.
 🔴 **The data had existed since `2026_08_campaign_recipients.sql` and NOTHING

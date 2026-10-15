@@ -5,6 +5,7 @@ import { storeDayKey } from '@/lib/storeTime';
 import { reportError } from '@/lib/report';
 import { dbToProduct } from '@/lib/productsServer';
 import { productSales, type SalesOrder } from '@/lib/productSales';
+import { fetchAllRows } from '@/lib/pagedRows';
 
 type Item = { id: string; qty: number; pack?: number };
 type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; email?: string | null; address?: { province?: string; city?: string } };
@@ -74,8 +75,18 @@ export async function GET(req: NextRequest) {
     // orders, which looks exactly like a shop that has sold nothing.
     // `productSales` lowercases it instead. Pinned by `productSales.test.ts`,
     // which checks this list against the columns the migrations actually add.
-    sb.from('orders').select('items, subtotal, shipping, total, created_at, source, email, address')
-      .eq('payment_status', 'paid').gte('created_at', fetchSince.toISOString()),
+    //
+    // 🔴 PAGED. PostgREST caps a select at 1000 rows in silence, so a range
+    // covering more than a thousand paid orders quietly charted a thousand of
+    // them: revenue, the chart, by-source, by-province and the by-product
+    // table all understated, all looking completely plausible. A shop that has
+    // just passed 1,000 orders reaches this on a 12-month range immediately,
+    // and the longer the range the wronger the number — the opposite of what
+    // anyone would expect from a date picker.
+    fetchAllRows<Order>((from, to) => sb.from('orders')
+      .select('items, subtotal, shipping, total, created_at, source, email, address', { count: 'exact' })
+      .eq('payment_status', 'paid').gte('created_at', fetchSince.toISOString())
+      .range(from, to)),
     // 🔴 `select('*')` with NO `active` filter, deliberately. The product
     // breakdown has to show a SKU that sold inside the range and has since been
     // retired, and it prices lines through `packPrice`, which needs the pack
@@ -101,7 +112,7 @@ export async function GET(req: NextRequest) {
   // renders a failed section as "This section couldn't load".
   if (ordersRes.error || productsRes.error) {
     const which = ordersRes.error ? 'orders' : 'products';
-    void reportError('admin.reports.read', (ordersRes.error || productsRes.error)?.message, {
+    void reportError('admin.reports.read', ordersRes.error || productsRes.error?.message, {
       detail: { table: which, period, custom: !!(fromParam && toParam) },
     });
     return NextResponse.json(
@@ -110,11 +121,28 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  // 🔴 A TRUNCATED read is refused on exactly the same grounds as a failed one,
+  // and this is the half that a `truncated` flag exists to make possible. The
+  // rows are real and they are not all of them, so every total computed from
+  // them is understated by an unknown amount while looking entirely credible —
+  // which is strictly worse than the 500, because nobody goes looking for a
+  // number that seems fine. Narrowing the date range is the way through.
+  if (ordersRes.truncated) {
+    void reportError('admin.reports.truncated',
+      `read ${ordersRes.rows.length} of ${ordersRes.total} paid orders`, {
+      detail: { period, total: ordersRes.total, read: ordersRes.rows.length, custom: !!(fromParam && toParam) },
+    });
+    return NextResponse.json(
+      { error: `That range covers ${ordersRes.total.toLocaleString('en-CA')} orders — more than this report can add up at once. Pick a shorter range.` },
+      { status: 500 },
+    );
+  }
+
   const costMap: Record<string, number> = {};
   for (const p of productsRes.data || []) costMap[p.id] = Number(p.cost || 0);
   const costsSet = (productsRes.data || []).some(p => Number(p.cost || 0) > 0);
 
-  const allOrders = (ordersRes.data || []) as Order[];
+  const allOrders = ordersRes.rows;
   const cogsOf = (o: Order) => (o.items || []).reduce((s, it) => s + (costMap[it.id] || 0) * it.qty * (it.pack || 1), 0);
   const profitOf = (o: Order) => Number(o.subtotal || 0) - cogsOf(o);
 

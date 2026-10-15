@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { reportError } from './report';
 import { LOYALTY_FALLBACKS as F } from './loyaltyAdmin';
+import { fetchAllRows } from './pagedRows';
 
 // Loyalty points — earn on net product spend (only once an order is actually
 // paid), redeem at an admin-configurable dollar-per-point rate. Both rates are
@@ -123,12 +124,18 @@ export async function getPointsBalance(sb: SupabaseClient, userId: string): Prom
 // Lifetime paid *product* spend for an account (excludes shipping/tax and any
 // points/promo discounts) — this is what drives the VIP tier.
 export async function getLifetimeSpend(sb: SupabaseClient, userId: string): Promise<number> {
-  const { data } = await sb
-    .from('orders')
-    .select('subtotal, discount_amount, points_discount, payment_status')
-    .eq('user_id', userId)
-    .eq('payment_status', 'paid');
-  return (data || []).reduce((sum, o) => {
+  // ⚠️ Paged like every other read of this table. One account holding a
+  // thousand paid orders is implausible rather than impossible, and the cap
+  // would understate their lifetime spend — dropping them a VIP tier they had
+  // earned, silently. Exempting it because the number looks safe is how the
+  // guard next door stops covering the shape at all.
+  const { rows } = await fetchAllRows<{ subtotal: number; discount_amount: number; points_discount: number }>(
+    (from, to) => sb.from('orders')
+      .select('subtotal, discount_amount, points_discount, payment_status', { count: 'exact' })
+      .eq('user_id', userId)
+      .eq('payment_status', 'paid')
+      .range(from, to));
+  return rows.reduce((sum, o) => {
     const net = (Number(o.subtotal) || 0) - (Number(o.discount_amount) || 0) - (Number(o.points_discount) || 0);
     return sum + Math.max(0, net);
   }, 0);
@@ -146,20 +153,49 @@ export function tierMultiplier(spend: number, cfg: LoyaltyConfig): number {
 // points are omitted (nothing to expire or nudge).
 export async function getAccountActivity(sb: SupabaseClient): Promise<Map<string, { balance: number; lastActivity: number }>> {
   const m = new Map<string, { balance: number; lastActivity: number }>();
-  const { data: ledger } = await sb.from('loyalty_points').select('user_id, points, created_at');
-  for (const r of ledger || []) {
-    const uid = r.user_id as string;
+
+  // 🔴 BOTH reads are PAGED, and here the 1000-row cap does not merely
+  // understate a figure on a screen — it DELETES A CUSTOMER'S BALANCE. This
+  // map is what `/api/cron/loyalty-expire` judges inactivity on, so an account
+  // whose ledger rows or whose recent order fell past the cap reads as having
+  // had no activity for twelve months and is cleared. The customer did nothing
+  // wrong, nothing fails, and `loyalty_points` is append-only so the reversal
+  // is a row rather than something anyone would notice as a mistake.
+  const ledger = await fetchAllRows<{ user_id: string; points: number; created_at: string }>(
+    (from, to) => sb.from('loyalty_points')
+      .select('user_id, points, created_at', { count: 'exact' }).range(from, to));
+  const orders = await fetchAllRows<{ user_id: string; created_at: string }>(
+    (from, to) => sb.from('orders')
+      .select('user_id, created_at', { count: 'exact' }).not('user_id', 'is', null).range(from, to));
+
+  // 🔴 REFUSES rather than answering with what it managed to read. A partial
+  // read here is indistinguishable from a quiet shop, and acting on it expires
+  // real balances — so an incomplete answer must not be returned at all. The
+  // callers treat an empty map as "nothing to do", which is the safe direction:
+  // a skipped run costs a day, a wrong run costs the customer their points.
+  if (ledger.error || ledger.truncated || orders.error || orders.truncated) {
+    void reportError('loyalty.activity.partial',
+      ledger.error || orders.error || 'read was truncated', {
+      detail: {
+        ledger: { read: ledger.rows.length, total: ledger.total, truncated: ledger.truncated },
+        orders: { read: orders.rows.length, total: orders.total, truncated: orders.truncated },
+      },
+    });
+    return m;
+  }
+
+  for (const r of ledger.rows) {
+    const uid = r.user_id;
     const cur = m.get(uid) || { balance: 0, lastActivity: 0 };
     cur.balance += Number(r.points) || 0;
-    const t = new Date(r.created_at as string).getTime();
+    const t = new Date(r.created_at).getTime();
     if (t > cur.lastActivity) cur.lastActivity = t;
     m.set(uid, cur);
   }
-  const { data: orders } = await sb.from('orders').select('user_id, created_at').not('user_id', 'is', null);
-  for (const o of orders || []) {
-    const cur = m.get(o.user_id as string);
+  for (const o of orders.rows) {
+    const cur = m.get(o.user_id);
     if (!cur) continue; // no points → nothing to expire/nudge
-    const t = new Date(o.created_at as string).getTime();
+    const t = new Date(o.created_at).getTime();
     if (t > cur.lastActivity) cur.lastActivity = t;
   }
   return m;

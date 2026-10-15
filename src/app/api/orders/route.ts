@@ -23,6 +23,21 @@ import { sendShippedEmail } from '@/lib/shippedEmail';
 import { shouldSendShipped, type ShippedState } from '@/lib/shippedNotify';
 import { absoluteUrl } from '@/lib/seo';
 import { orderPlacedEmail } from '@/lib/orderEmails';
+import { fetchAllRows } from '@/lib/pagedRows';
+
+/**
+ * How many orders the Orders tab will hold at once.
+ *
+ * 🔴 Deliberately NOT `pagedRows`' own `MAX_ROWS` (100,000). That ceiling is
+ * sized for a list of email addresses; these are whole order rows carrying
+ * `items`, an address and a note, so 100,000 of them is a payload no browser
+ * should be handed and a request that would time out before it got there.
+ *
+ * ⚠️ Crossing it is a VISIBLE refusal, never a silent cut — `truncated` goes
+ * to the client and the tab says so. That is the whole point: the fault being
+ * fixed here is that 1,000 looked exactly like "all of them".
+ */
+export const MAX_ADMIN_ORDERS = 20_000;
 
 // Carrier → tracking URL (server-safe copy of the account-page helper).
 
@@ -489,12 +504,30 @@ export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'orders')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const supabase = createServiceClient();
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .order('created_at', { ascending: false });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    // 🔴 PAGED, because PostgREST caps a select at 1000 rows and says nothing
+    // about it. This route was `.select('*')` with no range, so the moment the
+    // shop passed a thousand orders the tab showed the newest 1,000 and looked
+    // completely healthy — the owner read "Total orders 1000" and "Products
+    // $176,303.46" off stat cards computed from that array, and reported the
+    // backend as "maxing out at 1000 orders". He was right. Every older order
+    // was absent from the list, from the money line, from the CSV export and
+    // from the search, with nothing anywhere saying so.
+    //
+    // ⚠️ `total` is the DATABASE'S OWN COUNT, not `rows.length`. The panel
+    // renders it as "Total orders", so the two must never be confused again —
+    // printing how many rows we managed to fetch as the size of the table is
+    // exactly the bug, and it is the one the Subscribers tab had first.
+    const { rows, total, truncated, error } = await fetchAllRows<Record<string, unknown>>(
+      (from, to) => supabase
+        .from('orders')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to),
+      { max: MAX_ADMIN_ORDERS },
+    );
+
+    if (error) return NextResponse.json({ error }, { status: 500 });
 
     // Whether the loyalty programme is running, so the admin's cancel dialog can
     // stop claiming "points are reversed" while `loyalty_enabled` is 0 — nothing
@@ -511,7 +544,15 @@ export async function GET(req: NextRequest) {
     // `site_content` as "off", which is the safe reading here too — the dialog
     // simply omits a line rather than blocking a cancellation.
     const loyalty = await getLoyaltyConfig(supabase).catch(() => null);
-    return NextResponse.json({ orders: data, loyaltyEnabled: !!loyalty?.enabled });
+    return NextResponse.json({
+      orders: rows,
+      // The real size of the table, so the stat card can stop reporting the
+      // page size as the total. `truncated` says the rows are knowingly
+      // incomplete; the panel must say so rather than present them as whole.
+      total,
+      truncated,
+      loyaltyEnabled: !!loyalty?.enabled,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });

@@ -230,11 +230,21 @@ describe('the report is fed the right rows', () => {
    * code, which is exactly what the first draft of these two did. Slice to the
    * boundary you mean.
    */
+  /*
+   * ⚠️ Reads the select's FIRST ARGUMENT — the quoted column list — rather
+   * than slicing to the next `)`. That earlier spelling broke the moment these
+   * reads were paged, because `.select('…', { count: 'exact' })` puts a second
+   * argument between the string and the closing paren: the last column came
+   * back as `address'` and `{ count: 'exact' }` arrived as two more "columns",
+   * so the guard failed against perfectly correct code. The property it pins
+   * is unchanged; only the boundary moved.
+   */
   const selectArg = (src: string, table: string) => {
     const at = src.indexOf(`from('${table}')`);
     expect(at, `no read of ${table} in the reports route`).toBeGreaterThan(-1);
-    const sel = src.indexOf('.select(', at);
-    return src.slice(sel, src.indexOf(')', sel) + 1);
+    const m = /\.select\(\s*(['"])([\s\S]*?)\1/.exec(src.slice(at));
+    expect(m, `no .select( after from('${table}')`).toBeTruthy();
+    return m![2];
   };
 
   it('🔴 the route reads the catalogue WITHOUT the active filter', () => {
@@ -242,7 +252,7 @@ describe('the report is fed the right rows', () => {
     // the range and has since been switched off — and would seed the zero rows
     // from a shorter list than the owner sees in Products.
     const route = noComments(read('../app/api/admin/reports/route.ts'));
-    expect(selectArg(route, 'products')).toBe(".select('*')");
+    expect(selectArg(route, 'products')).toBe('*');
     // The filter would be chained after the select, still inside the fetch
     // array — so the window is that statement, not the whole file.
     const fetches = route.slice(route.indexOf('Promise.all('), route.indexOf(']);'));
@@ -287,7 +297,6 @@ describe('the report is fed the right rows', () => {
 
     const route = noComments(read('../app/api/admin/reports/route.ts'));
     const cols = selectArg(route, 'orders')
-      .replace(/^\.select\(['"]|['"]\)$/g, '')
       .split(',').map(s => s.trim()).filter(Boolean);
     expect(cols.length).toBeGreaterThan(3);
     for (const c of cols) {

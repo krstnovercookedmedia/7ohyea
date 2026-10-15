@@ -3003,6 +3003,13 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // /api/orders GET). Starts false so the cancel dialog never claims points are
   // reversed before the answer has arrived.
   const [loyaltyOn, setLoyaltyOn] = useState(false);
+  // 🔴 The DATABASE'S own count of orders, not `orders.length`. Those two were
+  // the same expression until the shop passed a thousand orders and PostgREST
+  // silently capped the read — at which point the card read "Total orders
+  // 1000" for a table holding more, and the owner reported the backend as
+  // maxing out. `truncated` says the rows on screen are knowingly incomplete.
+  const [totalOrders, setTotalOrders] = useState<number | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState<string | null>(null);
@@ -3128,6 +3135,11 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       const res = await aFetch('/api/orders'); const d = await res.json();
       if (d.orders) {
         setOrders(d.orders);
+        // `?? null` rather than `|| d.orders.length`: a deployment that does
+        // not send a total yet should fall back to counting rows, but a real
+        // total of 0 must not be mistaken for a missing one.
+        setTotalOrders(typeof d.total === 'number' ? d.total : null);
+        setTruncated(!!d.truncated);
         // Served alongside the orders so the cancel dialog can tell the truth
         // about points without needing the `loyalty` permission. Defaults to
         // false, which is the safe reading: it omits a line rather than
@@ -3662,7 +3674,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       </div>
       <div className="admin-stats" style={{ ...statVars('repeat(4, minmax(0, 1fr))', 16, STATS_MD_2), marginBottom: 28 }}>
         {[
-          { label: 'Total orders',      value: orders.length },
+          { label: 'Total orders',      value: totalOrders ?? orders.length },
           { label: 'Pending payment',   value: orders.filter(o => o.payment_status === 'pending').length },
           { label: 'Paid',              value: orders.filter(o => o.payment_status === 'paid').length },
           { label: 'Needs fulfillment', value: orders.filter(o => o.fulfillment_status === 'unfulfilled' && o.payment_status === 'paid').length },
@@ -3673,6 +3685,19 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           </div>
         ))}
       </div>
+      {/* 🔴 A short read SAYS SO. The fault this whole change fixes is that
+          1,000 rows looked exactly like every row, so the one thing that must
+          never happen again is a capped list presenting itself as complete —
+          the three cards above and the money line below are all computed from
+          what was fetched, and they are understated whenever this shows. */}
+      {truncated && totalOrders !== null && (
+        <div className="card" style={{ padding: '12px 16px', marginBottom: 16, background: 'var(--amber-tint, #fef5e0)', border: '1px solid #f0d9a8' }}>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-2)' }}>
+            <strong>Showing the newest {orders.length.toLocaleString('en-CA')} of {totalOrders.toLocaleString('en-CA')} orders.</strong>{' '}
+            The counts and totals on this page cover only those. Export the CSV in batches, or ask for older orders to be read directly.
+          </p>
+        </div>
+      )}
       {orders.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search order #, name, email…"

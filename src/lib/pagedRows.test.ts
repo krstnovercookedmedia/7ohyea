@@ -255,4 +255,138 @@ describe('the callers actually page', () => {
       expect(bare.map(m => m[0]), `un-paged subscribers read in ${f}`).toEqual([]);
     }
   });
+
+  /*
+   * 🔴 ORDERS — the second table to cross 1,000 rows, reported by the owner as
+   * "the backend is maxing out at 1000 orders" with a photograph of the stat
+   * card reading exactly that. He was right, and it was the same silent cap:
+   * five separate reads, every one of them un-paged, each wrong in its own way
+   * and none of them failing.
+   */
+  describe('🔴 every read of the orders table is paged', () => {
+    const ORDER_READERS = [
+      '../app/api/orders/route.ts',
+      '../app/api/admin/customers/route.ts',
+      '../app/api/admin/reports/route.ts',
+      '../app/api/admin/overview/route.ts',
+      './loyalty.ts',
+    ];
+
+    it('🔴 no un-paged read of orders is left anywhere', () => {
+      // The invariant, not another per-route guard: one un-paged read is all
+      // this class needs to survive, and it is silent wherever it is.
+      for (const f of ORDER_READERS) {
+        const src = noComments(read(f));
+        const bare = [...src.matchAll(/from\('orders'\)\s*\.select\(/g)]
+          // ⚠️ A FORWARD WINDOW, never a negative lookahead. The first draft
+          // was `\.select\([^;]*?\)(?![^;]*\brange\()` and it reported this
+          // file's own correctly-paged read as un-paged: the lazy quantifier
+          // simply backtracks to a longer match where the lookahead happens to
+          // hold, so the guard can always find *some* way to fire. A regex that
+          // can talk itself into a match is worse than no regex.
+          // ⚠️ The window stops at the NEXT `from('` rather than running a
+          // flat 320 characters. The customers route puts its orders read and
+          // its ledger read in one `Promise.all` array, so a fixed budget
+          // reaches into the neighbour and finds *its* `.range(` — un-paging
+          // the orders read then passed. Fourth time this file has had to
+          // re-anchor for exactly this: two calls close together, a window
+          // that spans both. Stop where it ends.
+          .map(m => {
+            const rest = src.slice(m.index + 10, m.index + 400);
+            const next = rest.indexOf(".from('") >= 0 ? rest.indexOf(".from('")
+              : rest.indexOf("from('") >= 0 ? rest.indexOf("from('") : rest.length;
+            return { at: m.index, w: src.slice(m.index, m.index + 10 + next) };
+          })
+          .filter(({ w }) => !w.includes('.range('))
+          // A head-count is unaffected by the cap — it returns a number, not rows.
+          .filter(({ w }) => !w.includes('head: true'))
+          // Single-row and id-bounded lookups cannot be truncated by a 1000 cap.
+          .filter(({ w }) => !/\.(maybeSingle|single)\(|\.in\('id'|\.eq\('id'|\.limit\(/.test(w))
+          // Writes select their own returned rows.
+          .filter(({ at }) => !/\.(update|insert|upsert|delete)\(/.test(
+            src.slice(Math.max(0, at - 120), at + 40)));
+        expect(bare.map(({ w }) => w.slice(0, 90)), `un-paged orders read in ${f}`).toEqual([]);
+      }
+    });
+
+    it('🔴 the Orders tab reports the DB count, never the rows it fetched', () => {
+      // The exact number in the screenshot. `orders.length` and the real total
+      // were the same expression until the table passed a thousand, at which
+      // point the card could not show the discrepancy even in principle — the
+      // Subscribers tab's bug, one table along.
+      const route = noComments(read('../app/api/orders/route.ts'));
+      expect(pagedRead(route, 'orders')).toBeGreaterThan(-1);
+      expect(route).toMatch(/\btotal\b/);
+      expect(route).toMatch(/\btruncated\b/);
+
+      // ⚠️ The end anchor is searched FORWARD FROM the start one. `Pending
+      // payment` is also an Overview card, which sits earlier in this 7,600
+      // line file — so a bare `indexOf` of it returns a position *before* the
+      // slice begins and hands back an empty string that matches nothing and
+      // passes against anything. Slice to the boundary you mean, and check you
+      // found it.
+      const panel = noComments(read('../app/admin/page.tsx'));
+      const from = panel.indexOf("label: 'Total orders'");
+      expect(from).toBeGreaterThan(-1);
+      const card = panel.slice(from, panel.indexOf("label: 'Pending payment'", from));
+      expect(card.length).toBeGreaterThan(10);
+      expect(card).toMatch(/totalOrders/);
+      // 🔴 The mutation that quietly restores the bug: the card falling back to
+      // the array it was always computed from, with the real total fetched and
+      // ignored. Every other assertion here passes against it.
+      expect(card).not.toMatch(/value:\s*orders\.length/);
+    });
+
+    it('🔴 a short list SAYS it is short', () => {
+      // A capped list that presents itself as whole is the entire fault. The
+      // three remaining cards and the money line are all computed from what was
+      // fetched, so the notice is what keeps them honest.
+      //
+      // ⚠️ Sliced to OrdersSection, and anchored on what the notice SAYS. A
+      // bare `/truncated &&/` over the whole 7,600-line panel passed with the
+      // notice deleted — the campaign recipient panels carry their own
+      // truncation flags further down, so the guard was reading someone else's
+      // feature. Slice to the boundary you mean.
+      const panel = noComments(read('../app/admin/page.tsx'));
+      const at = panel.indexOf('function OrdersSection');
+      expect(at).toBeGreaterThan(-1);
+      const section = panel.slice(at, panel.indexOf('\nfunction ', at + 10));
+      expect(section.length).toBeGreaterThan(1000);
+      expect(section).toMatch(/truncated\s*&&/);
+      expect(section).toMatch(/Showing the newest/);
+    });
+
+    it('🔴 Reports REFUSES a truncated range rather than under-reporting it', () => {
+      // Its own standing rule: a wrong number that looks right is worse than a
+      // screen admitting it is broken. Understating revenue by an unknown
+      // amount is exactly that, and nobody goes looking for a plausible figure.
+      const route = noComments(read('../app/api/admin/reports/route.ts'));
+      const at = pagedRead(route, 'orders');
+      expect(at).toBeGreaterThan(-1);
+      const after = route.slice(at);
+      expect(after).toMatch(/ordersRes\.truncated/);
+      // Refused, not merely noted.
+      const guard = after.slice(after.indexOf('ordersRes.truncated'));
+      expect(guard.slice(0, 700)).toMatch(/status:\s*500/);
+    });
+
+    it('🔴 loyalty expiry REFUSES to judge inactivity on a partial read', () => {
+      // The one place the cap does not merely understate a figure: this map is
+      // what `/api/cron/loyalty-expire` clears balances on, so a truncated read
+      // reads as a customer who has not touched the store in a year. Returning
+      // the empty map makes the cron a no-op, which is the safe direction — a
+      // skipped run costs a day, a wrong one costs the customer their points.
+      const src = noComments(read('./loyalty.ts'));
+      const fn = src.slice(src.indexOf('export async function getAccountActivity'));
+      const body = fn.slice(0, fn.indexOf('\nexport '));
+      expect(body.length).toBeGreaterThan(200);
+      expect(body).toMatch(/\.truncated/);
+      expect(body).toMatch(/reportError\(\s*'loyalty\.activity\.partial'/);
+      // 🔴 It must bail BEFORE summing, or it reports a confident balance built
+      // from rows it knows are incomplete.
+      const bail = body.indexOf('return m;');
+      expect(bail).toBeGreaterThan(-1);
+      expect(body.indexOf('cur.balance +=')).toBeGreaterThan(bail);
+    });
+  });
 });
