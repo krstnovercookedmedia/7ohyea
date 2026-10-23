@@ -4862,7 +4862,7 @@ invite after the order · signups as a GA4 key event. All six shipped together.
   shows nothing. Below the payment instructions, never above.
 
 ### "Notify me" on sold-out products (`restockAlert.ts`)
-✅ **Needs `2026_10_restock_alerts.sql` APPLIED** — until then the form answers
+✅ **`2026_10_restock_alerts.sql` APPLIED 2026-10-23** (owner ran it; recorded on her word). If it ever goes missing the form answers
 "couldn't save that" and `restock.insert` names the migration.
 - The buy card's "Buy it now" becomes **Notify me** when `productAvailable` is
   false. One row per (product, address) pending; asking twice is "already
@@ -4881,7 +4881,7 @@ invite after the order · signups as a GA4 key event. All six shipped together.
   for; the form and the email both say "not a newsletter signup".
 
 ### The first-order popup (`welcomeOffer.ts`, `WelcomePopup.tsx`)
-✅ **Needs `2026_10_welcome_offers.sql` APPLIED.** **10% off, single use, 30
+✅ **`2026_10_welcome_offers.sql` APPLIED 2026-10-23** (owner's word). **10% off, single use, 30
 days, first order only** — the owner had no preference on size, so it is the
 recommended figure, held in **`WELCOME_OFFER_PERCENT`** (`welcomeOfferCopy.ts`):
 change it there and the popup, the email and new codes all follow.
