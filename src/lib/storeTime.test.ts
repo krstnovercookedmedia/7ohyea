@@ -36,11 +36,19 @@ describe('the store’s day is a Pacific day', () => {
   it('⚠️ is right on both sides of a daylight-saving change', () => {
     // The reason this measures the offset instead of adding a constant: a
     // hardcoded −8 is wrong for eight months of the year, and −7 is wrong for
-    // the other four. Pacific returns to standard time on 1 Nov 2026.
-    expect(startOfStoreDay(new Date('2026-10-20T12:00:00Z')).toISOString())
-      .toBe('2026-10-20T07:00:00.000Z');   // PDT, UTC−7
-    expect(startOfStoreDay(new Date('2026-11-20T12:00:00Z')).toISOString())
-      .toBe('2026-11-20T08:00:00.000Z');   // PST, UTC−8
+    // the other four.
+    // 🔴 The dates are in 2025 ON PURPOSE. British Columbia adopted permanent
+    // UTC−7 and its clocks did NOT go back on 1 Nov 2026 (tzdata 2026b). This
+    // test said "Pacific returns to standard time on 1 Nov 2026" and expected
+    // UTC−8 for Nov 2026 — true under the sandbox's older tzdata (2025c), false
+    // under CI's newer Node, so it failed in CI and passed locally. The CODE was
+    // right throughout: it measures the offset, which is precisely why it
+    // followed the law change with no edit. A real DST change both tzdata
+    // versions agree on is the 2 Nov 2025 one.
+    expect(startOfStoreDay(new Date('2025-10-20T12:00:00Z')).toISOString())
+      .toBe('2025-10-20T07:00:00.000Z');   // PDT, UTC−7
+    expect(startOfStoreDay(new Date('2025-11-20T12:00:00Z')).toISOString())
+      .toBe('2025-11-20T08:00:00.000Z');   // PST, UTC−8
   });
 
   it('counts whole days back from the start of today', () => {
