@@ -4,7 +4,9 @@ import { useState, useEffect, useId, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { removedNotice } from '@/lib/cartPrune';
-import { funnel } from '@/lib/track';
+import { funnel, signups } from '@/lib/track';
+import { markSubscribed } from '@/lib/newsletterClient';
+import PostOrderInvite from '@/components/PostOrderInvite';
 import { getAttribution } from '@/lib/attribution';
 // ⚠️ No `PRODUCTS` here on purpose. The bundled catalogue is the store's
 // starting value and its outage fallback; a second reference to it on this page
@@ -26,6 +28,8 @@ import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+import { SIGNUP_BENEFIT, SIGNUP_FINE_PRINT } from '@/lib/signupCopy';
+import NewsletterInline from '@/components/NewsletterInline';
 // Import-free module, deliberately — see the note at the top of src/lib/fx.ts.
 import { usdFromCad, fxDateLabel } from '@/lib/fx';
 
@@ -129,6 +133,9 @@ interface EtransferOrder {
   total: number;
   email: string;
   method?: string;
+  /** Whether the checkout newsletter box was ticked. Absent on an order saved
+   *  before this existed — which is NOT the same as false: see PostOrderInvite. */
+  subscribed?: boolean;
 }
 
 function StepBar({ step }: { step: 'cart' | 'checkout' }) {
@@ -900,11 +907,16 @@ export default function CartPage() {
         // It previously fired only on the Stripe success page, so it stopped
         // firing at all when Stripe went and the funnel lost its final step.
         funnel.purchase(data.order.order_number, total);
+        // The checkout box joined the list server-side with the order; count it
+        // here, where it is known to have succeeded (the order exists), and
+        // remember it on this device so the popup and the post-order invite do
+        // not ask again.
+        if (form.subscribe === true) { markSubscribed(); signups.newsletter('checkout'); }
         // Express purchases clear only their own line. Calling clearCart() here
         // would delete a basket the customer built and did not just pay for.
         if (expressMode) clearBuyNow(); else clearCart();
         try { localStorage.removeItem('7oh_ref'); } catch {}
-        const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod };
+        const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod, subscribed: form.subscribe === true };
         // Persist so the payment instructions survive leaving/returning.
         try {
           localStorage.setItem('7oh_last_order', JSON.stringify(order));
@@ -1174,6 +1186,10 @@ export default function CartPage() {
             );
           })()}
 
+          {/* Below the payment instructions, never above: paying is this
+              screen's job. Never on the preview, which is not an order. */}
+          {!isPreview && <PostOrderInvite email={etransferOrder.email} subscribed={etransferOrder.subscribed} />}
+
           <div style={{ textAlign: 'center' }}>
             <Link href="/shop" onClick={() => { try { localStorage.removeItem('7oh_last_order'); } catch {} }} className="btn btn-ghost">Continue shopping</Link>
           </div>
@@ -1204,6 +1220,9 @@ export default function CartPage() {
               Browse our research-grade 7OH products to get started.
             </p>
             <Link href="/shop" className="btn btn-primary btn-lg">Shop the catalog</Link>
+            <div className="nl-inline-card" style={{ marginTop: 36, textAlign: 'left' }}>
+              <NewsletterInline placement="cart" />
+            </div>
           </div>
         </div>
       </div>
@@ -1268,6 +1287,15 @@ export default function CartPage() {
                 <button className="btn btn-primary continue-cta-desktop" onClick={() => setStep('checkout')}>
                   Continue to checkout →
                 </button>
+                {/* Newsletter, on the CART step only (owner's to-do
+                    2026-10-22). After the Continue button, never before it —
+                    nothing on this screen may sit between the customer and
+                    checkout. Not repeated on the checkout step, which already
+                    carries the opt-in tickbox; two asks one screen apart is
+                    the same question twice. */}
+                <div className="nl-inline-card" style={{ marginTop: 28 }}>
+                  <NewsletterInline placement="cart" />
+                </div>
               </>
             ) : (
               /* Checkout form */
@@ -1488,14 +1516,16 @@ export default function CartPage() {
                         style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0, accentColor: 'var(--forest)' }}
                       />
                       <span>
-                        Email me discount codes, restock alerts and new drops.
-                        {/* ⚠️ Promises only what the home-page panel promises —
-                            codes in FUTURE sends, never a welcome discount.
-                            Inventing one here would be a cost the owner never
-                            agreed to, made at the moment of purchase. Pinned by
-                            `checkoutOptIn.test.ts`. */}
+                        {/* 🔴 Sells the BENEFIT, not the mechanism (owner's
+                            to-do, 2026-10-22). One shared string — see
+                            signupCopy.ts — and it promises only what campaigns
+                            already deliver: no figure, no timing, never a
+                            welcome discount. Inventing one here would be a cost
+                            the owner never agreed to, made at the moment of
+                            purchase. Pinned by `checkoutOptIn.test.ts`. */}
+                        <strong style={{ fontWeight: 650, color: 'var(--ink)' }}>{SIGNUP_BENEFIT}</strong>
                         <span style={{ display: 'block', color: 'var(--ink-3)', fontSize: 12.5, marginTop: 2 }}>
-                          Optional — you can unsubscribe from any email in one click.
+                          {SIGNUP_FINE_PRINT}
                         </span>
                       </span>
                     </label>

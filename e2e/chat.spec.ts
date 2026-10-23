@@ -11,7 +11,11 @@ import { test, expect } from '@playwright/test';
 
 test.describe('chat widget', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('7oh_age', '1'));
+    // Snooze the first-order popup too, or it can cover the chat button.
+    await page.addInitScript(() => {
+      localStorage.setItem('7oh_age', '1');
+      localStorage.setItem('7oh_welcome_snooze', String(Date.now()));
+    });
     await page.goto('/');
     await page.getByRole('button', { name: /open chat/i }).click();
   });

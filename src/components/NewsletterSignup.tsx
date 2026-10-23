@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { subscribeToNewsletter } from '@/lib/newsletterClient';
 
 /**
  * The email capture panel, shared by the home page and /shop.
@@ -20,17 +21,26 @@ import Image from 'next/image';
  * padding, so a matching 40px each side would double up. Anything else about
  * this panel should change for both callers at once.
  */
-export default function NewsletterSignup({ spacing = 'inline' }: { spacing?: 'inline' | 'section' }) {
+export default function NewsletterSignup({ spacing = 'inline', placement = 'home' }: { spacing?: 'inline' | 'section'; placement?: 'home' | 'shop' }) {
   const pad = spacing === 'section' ? '8px 32px 56px' : '40px 32px';
   const [email, setEmail] = useState('');
   const [done, setDone] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  // 🔴 It used to `fetch` and then `setDone(true)` whatever came back — the
+  // response was never read — so a 500 from /api/subscribe, which answers 500
+  // exactly when the row did NOT store, still printed "You're subscribed".
+  // `subscribeToNewsletter` reads `res.ok` and is the one path every signup
+  // form shares, so they cannot disagree about what "subscribed" means.
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    try {
-      await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
-    } catch {}
-    setDone(true);
+    if (!email.trim() || sending) return;
+    setError('');
+    setSending(true);
+    const r = await subscribeToNewsletter(email, placement);
+    setSending(false);
+    if (r.ok) setDone(true);
+    else setError(r.error);
   };
 
   return (
@@ -77,9 +87,13 @@ export default function NewsletterSignup({ spacing = 'inline' }: { spacing?: 'in
                 placeholder="Enter your email here" className="field-on-red"
                 style={{ flex: 1, minWidth: 220, padding: '14px 18px', fontFamily: 'var(--sans)', fontSize: 15, border: '1px solid var(--forest-well-line)', borderRadius: 'var(--r-pill)', background: 'var(--forest-well)', color: 'var(--on-accent)', outline: 'none' }}
               />
-              <button type="submit" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Subscribe now</button>
+              <button type="submit" disabled={sending} className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>{sending ? 'Subscribing…' : 'Subscribe now'}</button>
             </form>
           )}
+          {/* White, bold, on the red panel: a red error message on a red
+              ground would be invisible, which is the one place an error must
+              not be. role="alert" so a screen reader hears it too. */}
+          {error && <p role="alert" style={{ fontSize: 14, fontWeight: 700, marginTop: 12 }}>{error}</p>}
           <p style={{ fontSize: 12, opacity: .6, marginTop: 16 }}>No spam. Unsubscribe anytime.</p>
         </div>
         {/* Was a striped grey placeholder with a watermark — visibly unfinished

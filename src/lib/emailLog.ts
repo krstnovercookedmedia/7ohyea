@@ -49,6 +49,8 @@ export type EmailKind =
   | 'password_reset'
   | 'member_invite'
   | 'subscribe_welcome'
+  | 'welcome_offer'
+  | 'restock_alert'
   | 'loyalty_expiring'
   | 'loyalty_expired'
   | 'loyalty_winback'
@@ -88,6 +90,8 @@ export const EMAIL_KIND_LABELS: Record<EmailKind, string> = {
   password_reset: 'Password reset',
   member_invite: 'Member invite',
   subscribe_welcome: 'Newsletter signup',
+  welcome_offer: 'First-order code',
+  restock_alert: 'Back in stock',
   loyalty_expiring: 'Points expiring soon',
   loyalty_expired: 'Points expired',
   loyalty_winback: 'Points waiting',

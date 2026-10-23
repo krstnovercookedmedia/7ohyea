@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
+import NewsletterInline from '@/components/NewsletterInline';
 import { blogImage } from '@/lib/blogImages';
 import { getPost, getPublishedPosts } from '@/lib/blogPost';
 import { categoriesAreUseful } from '@/lib/blogCats';
@@ -88,6 +89,17 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         style={{ maxWidth: 680, padding: '0 32px' }}
         dangerouslySetInnerHTML={{ __html: body }}
       />
+
+      {/* Signup at the END of the article, at the article's own width: the
+          reader who got this far is the one worth asking, and it sits outside
+          .article-body so that stylesheet's p/h2 rules cannot restyle it. A
+          client island inside a server page — the page itself stays a server
+          component (see blogSeo.test.ts). */}
+      <div className="wrap" style={{ maxWidth: 680, padding: '36px 32px 0' }}>
+        <div className="nl-inline-card">
+          <NewsletterInline placement="blog" />
+        </div>
+      </div>
 
       {/* More articles — hidden when this is the only one. A "Keep reading"
           heading over an empty row is worse than no heading. */}

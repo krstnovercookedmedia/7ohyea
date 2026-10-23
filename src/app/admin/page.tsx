@@ -34,6 +34,7 @@ import { TRACKING_LABELS, type TrackingStatus } from '@/lib/trackingStatus';
 import { SITE } from '@/config/site';
 import { mergeThread } from '@/lib/chatThread';
 import { trackingUrl } from '@/lib/tracking';
+import { isWelcomeCode } from '@/lib/welcomeOfferCopy';
 import { promoState, promoWindowError, toLocalInput, fromLocalInput, PROMO_STATE_LABEL, type PromoState } from '@/lib/promoWindow';
 import { inStoredOrder, reorderedIds, reorderVisible, canMove } from '@/lib/productOrder';
 import type { ChatMsg } from '@/lib/chatThread';
@@ -5559,6 +5560,11 @@ function PromotionsSection() {
   const [csearch, setCsearch] = useState('');
   const [cfilter, setCfilter] = useState<'all' | 'active' | 'scheduled' | 'expired'>('all');
   const [csort, setCsort] = useState<'new' | 'used'>('new');
+  // The popup mints one single-use WELCOME- code per signup, so these grow by
+  // one a subscriber and would bury the codes the owner actually manages. Hidden
+  // by default behind one chip that also says how many were redeemed — the
+  // only figure about them worth reading at a glance.
+  const [showWelcome, setShowWelcome] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<Partial<DiscountCode>>(BLANK_CODE);
@@ -5714,7 +5720,10 @@ function PromotionsSection() {
   // One rule, shared with the status badge and with validateDiscount. The
   // expiry test used to be recomputed inline here, so the chip and the checkout
   // could disagree — and with a start date there are four states, not two.
+  const welcomeCodes = codes.filter(c => isWelcomeCode(c.code));
+  const welcomeUsed = welcomeCodes.filter(c => c.uses_count > 0).length;
   const vCodes = codes.filter(c => {
+    if (isWelcomeCode(c.code) !== showWelcome) return false;
     const state = promoState(c);
     if (cfilter === 'active' && state !== 'active') return false;
     if (cfilter === 'scheduled' && state !== 'scheduled') return false;
@@ -5902,6 +5911,12 @@ function PromotionsSection() {
               </button>
             );
           })}
+          {welcomeCodes.length > 0 && (
+            <button onClick={() => setShowWelcome(v => !v)} style={fbarChip(showWelcome)} aria-pressed={showWelcome}
+              title="One single-use code per popup signup">
+              {showWelcome ? '← Your codes' : `First-order codes (${welcomeCodes.length} · ${welcomeUsed} used)`}
+            </button>
+          )}
         </div>
       )}
       {vCodes.length > 0 && (

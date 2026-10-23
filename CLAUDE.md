@@ -23,8 +23,15 @@ sale-transfer/ownership steps see `HANDOFF.md`; first-time service setup is in
   is dormant (manual `workflow_dispatch` only, no automatic trigger).
   `DEPLOY.md` has the two steps to turn it on. Don't treat the unused workflow
   as a loose end to tidy.
-  **`production` is deleted** (owner did it 2026-08-08; confirmed absent via both
-  the GitHub API and `git ls-remote`). Note for future sessions: the sandbox's
+  🔴 **`production` EXISTS AGAIN and is STALE — read before touching Vercel.**
+  It was recreated by the promote workflow on 2026-09-30 at `9bbf2cd`, when the
+  owner said the handoff was done, and the Vercel Production Branch was **never
+  switched** to it (production kept serving `clean-main` — the
+  `seo.redirect.drift` alert of 2026-10-13 came from a later commit). So it now
+  sits dozens of commits behind. **Run the promote workflow BEFORE pointing
+  Vercel at it**, or the cutover rolls the live site back to 30 September.
+  (History: the owner deleted it 2026-08-08; the paragraph below explains why a
+  stale one is dangerous, and it applies to this one exactly.) Note for future sessions: the sandbox's
   git proxy refuses delete pushes and the GitHub MCP has no branch-delete tool,
   so branch deletion is always an owner action from here.
   🔴 **Its absence is the point, not an oversight.** A `production` branch
@@ -4818,6 +4825,98 @@ silent bugs in nine lines.
   `error_log` now carries it.
 - Pinned by `src/lib/subscribeEmail.test.ts` (13 tests, **eight mutations
   verified**).
+
+## Growing the list: six surfaces, one path (2026-10-22)
+Owner's to-do: better checkbox copy · signup on product/cart/blog/footer · a
+first-order popup (one code per email) · "Notify me" on sold-out products · an
+invite after the order · signups as a GA4 key event. All six shipped together.
+- 🔴 **Every newsletter signup goes through `subscribeToNewsletter`**
+  (`src/lib/newsletterClient.ts`). The home/shop panel had its own fetch and
+  printed "You're subscribed" **whatever came back** — it never read the
+  response, so a 500 from `/api/subscribe` (which answers 500 exactly when the
+  row did NOT store) still showed the tick. Fixed in the same change; pinned.
+- **The words live in `signupCopy.ts`**: *"Get subscriber-only deals + restock
+  alerts"*. The owner's example *"Get sales 24h early"* was put to them and
+  **declined** as a timing promise every future sale would have to keep — a
+  test fails on a figure, an hour count or "early access". Six surfaces quote
+  it; written out six times it would drift, and the copy that drifts is the one
+  that over-promises.
+- **Placements**: `NewsletterInline` (compact, `.nl-inline*` in globals.css) on
+  the product page (after the details, NOT in the buy card — and not at all on a
+  sold-out page, which already asks for an address), the cart step and the empty
+  cart (after Continue, never before it; not on the checkout step, which has the
+  tickbox), the end of every blog article (outside `.article-body`, a client
+  island in a server page), and the footer on every page.
+- **GA4: `newsletter_signup` with a `placement` param, `restock_alert_signup`**
+  (`signups` in `track.ts`). Fired only after the server said yes.
+  ⏭️ **Marking them as KEY EVENTS is a Google dashboard setting**: GA4 → Admin →
+  Events → star them. GA lists an event only after it has fired once.
+  ⚠️ **Custom names, never GA4's `sign_up`** — that one means "created an
+  account" in GA4's own reports. ⚠️ **The funnel (`add_to_cart`, `purchase`) is
+  deliberately NOT forwarded to GA4**: those are GA4's reserved ecommerce names
+  and need `currency`/`value`/`items[]`; sent flat they fill the Monetization
+  reports with zero-value purchases. That is the separate "GA4 ecommerce fix".
+- **Post-order invite** (`PostOrderInvite.tsx`): one button, *"Yes, add me"*,
+  naming the address — the click is the express consent CASL wants. Shown only
+  when the stored order says `subscribed: false`; an older order with no value
+  shows nothing. Below the payment instructions, never above.
+
+### "Notify me" on sold-out products (`restockAlert.ts`)
+✅ **Needs `2026_10_restock_alerts.sql` APPLIED** — until then the form answers
+"couldn't save that" and `restock.insert` names the migration.
+- The buy card's "Buy it now" becomes **Notify me** when `productAvailable` is
+  false. One row per (product, address) pending; asking twice is "already
+  asked" (23505), not an error.
+- 🔴 **Sent by an HOURLY CRON, not a hook on the product save**
+  (`/api/cron/restock-alerts`, `:20` past). Stock comes back four ways (the
+  Stock field, a sold-out pack unticked, a cancelled order releasing stock, SQL)
+  and only one passes the admin PATCH.
+- 🔴 **The cron reads `products` DIRECTLY and refuses on a failed read** —
+  `getProducts()` falls back to the bundled catalogue, where nothing is sold
+  out, so an outage would email every waiting customer a false "it's back".
+- 🔴 Each row is stamped `notified_at` **right after its own send**; a killed
+  run must not re-email the ones already done. Refused sends count `attempts`
+  and stop at 3.
+- ⚠️ **It never touches `subscribers`.** One email about one product was asked
+  for; the form and the email both say "not a newsletter signup".
+
+### The first-order popup (`welcomeOffer.ts`, `WelcomePopup.tsx`)
+✅ **Needs `2026_10_welcome_offers.sql` APPLIED.** **10% off, single use, 30
+days, first order only** — the owner had no preference on size, so it is the
+recommended figure, held in **`WELCOME_OFFER_PERCENT`** (`welcomeOfferCopy.ts`):
+change it there and the popup, the email and new codes all follow.
+- 🔴 **THE CODE IS EMAILED, NEVER SHOWN.** That is what makes "one per email"
+  mean one per inbox. The route's responses never contain it — pinned.
+- 🔴 **One code per NORMALISED address** (`welcome_offers.norm_email` primary
+  key; gmail dots and `+tags` are one inbox). A repeat request re-sends the same
+  code. A stored pairing, deliberately NOT a code derived from the email by a
+  keyed hash: rotating that key would silently break every unused code.
+- 🔴 **Enforced at checkout in `priceOrder`** via `welcomeCodeRefusal`: the order
+  email must be the one it was sent to, and that address must have no earlier
+  (non-cancelled) order. It **refuses the order with a message** rather than
+  dropping the discount, because the cart already showed the saving. It
+  **fails open** on a lookup error and on a `WELCOME-` code with no pairing row
+  (one typed into Promotions by hand is the owner's own decision).
+- ⚠️ A returning customer who asks gets the list and **no code** (`existing`).
+- **When it appears** (`welcomePopupRules.ts`, all pure and tested): never
+  before the age gate is passed, never on `/cart` `/checkout` `/pay` `/account`
+  `/admin`, never for this browser's subscribers, once per session, 14 days
+  quiet after a close. **25s from the session's first page** for everyone
+  (not per page — clicking through products must not reset it); **exit intent**
+  (cursor out through the top) additionally on a desktop pointer.
+- **The minted codes are folded away in /admin → Promotions** behind one chip
+  ("First-order codes (N · M used)") — one row per signup would bury the codes
+  the owner actually manages.
+- ⚠️ **The e2e suite snoozes it** (`7oh_welcome_snooze`). The shop-grid journey
+  takes ~24s, one second under the timer; without the snooze the suite goes
+  flaky the day it slows down, a modal swallowing a click.
+- Pinned by **`signupGrowth.test.ts`** (38 tests, **thirteen mutations
+  verified** — one first run "survived" only because the mutant landed in a
+  comment; re-run on the code line it was caught). Browser check:
+  **`scratchpad/verify-signups.js`** (all six at 320/390/1280).
+  ⚠️ Its popup reset is guarded to run ONCE: Playwright init scripts run on
+  every navigation, so an unguarded reset wiped the snooze and made "does not
+  come back after closing" impossible to pass.
 
 ## The site-wide notice bar (`src/lib/siteNotice.ts`)
 Owner, 2026-09-13: *"we might need a pop up or banner on the site to let people

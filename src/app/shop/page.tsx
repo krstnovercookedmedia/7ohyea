@@ -321,7 +321,7 @@ export default function ShopPage() {
           finished looking at the products.
           Shared component, not a copy — see NewsletterSignup.tsx. */}
       <AnimateIn>
-        <NewsletterSignup spacing="section" />
+        <NewsletterSignup spacing="section" placement="shop" />
       </AnimateIn>
 
       {/* SEO content */}

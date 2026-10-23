@@ -21,7 +21,9 @@ We collect standard web analytics (page views, referrers, browser type, approxim
       title: '2. How we use it',
       body: `Order information is used to fulfill your order, send you a confirmation, and communicate about that order. The IP address recorded with an order is used only to investigate fraudulent or abusive orders and to protect the store against automated misuse; it is not used to profile you, build an advertising audience, or track you across other sites. We do not sell, rent, or share your personal information with third parties for marketing purposes.
 
-If you subscribe to our newsletter, your email is used only to send research-related updates and product announcements. You can unsubscribe at any time.`,
+If you subscribe to our newsletter, your email is used only to send product announcements, restock news and subscriber offers, including a one-time first-order code if you sign up through our offer window. You can unsubscribe at any time.
+
+If you ask to be notified when a sold-out product is back in stock, we keep your email address for that one purpose and send you a single email when it returns. That request does not add you to our newsletter.`,
     },
     {
       title: '3. Age verification',
@@ -29,7 +31,7 @@ If you subscribe to our newsletter, your email is used only to send research-rel
     },
     {
       title: '4. Cookies',
-      body: `We use session cookies to maintain your cart and authentication state. Google Analytics sets its own cookies so a returning visit is not counted as a new one; these measure how the site is used and are not used for advertising, remarketing or profiling. You can disable cookies in your browser, or install Google's own opt-out add-on, but disabling them may affect cart functionality.`,
+      body: `We use session cookies and your browser's local storage to maintain your cart and authentication state, and to remember small preferences on this device, such as whether you have already joined our list or closed our offer window, so we do not ask you again. Google Analytics sets its own cookies so a returning visit is not counted as a new one; these measure how the site is used and are not used for advertising, remarketing or profiling. You can disable cookies in your browser, or install Google's own opt-out add-on, but disabling them may affect cart functionality.`,
     },
     {
       title: '5. Data storage and security',

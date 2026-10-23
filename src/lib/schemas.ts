@@ -91,6 +91,17 @@ export const contactSchema = z.object({
 
 export const subscribeSchema = z.object({ email });
 
+// "Notify me when it's back". The product id is a catalogue slug — the route
+// still checks it names a real product, so this only bounds the shape.
+export const restockAlertSchema = z.object({
+  email,
+  product_id: z.string().trim().min(1).max(80).regex(/^[a-z0-9][a-z0-9-]*$/),
+});
+
+// The popup's first-order code. The address is the whole request: the code is
+// derived from it server-side and EMAILED, never shown, so one inbox gets one.
+export const welcomeOfferSchema = z.object({ email });
+
 export const discountCheckSchema = z.object({
   code: shortText(40).min(1),
   subtotal: z.coerce.number().min(0).max(1_000_000).optional(),

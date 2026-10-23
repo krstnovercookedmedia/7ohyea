@@ -10,6 +10,8 @@ import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import { funnel } from '@/lib/track';
+import NewsletterInline from '@/components/NewsletterInline';
+import RestockNotify from '@/components/RestockNotify';
 import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor, productAvailable } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
@@ -708,10 +710,15 @@ export default function ProductPage() {
                   {!inStock ? 'Out of stock' : added ? 'Added to cart ✓' : `Add to cart · $${(unitTotal * qty).toFixed(2)}`}
                 </button>
               </div>
-              {inStock && (
+              {/* Out of stock: "Buy it now" becomes "Notify me". A sold-out
+                  page used to offer nothing at all, so the customer who wanted
+                  the product most simply left (owner's to-do 2026-10-22). */}
+              {inStock ? (
                 <button className="btn btn-dark btn-block" style={{ marginTop: 10 }} onClick={handleBuyNow}>
                   Buy it now, checkout →
                 </button>
+              ) : (
+                <RestockNotify productId={p.id} />
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--ink-3)' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -1138,6 +1145,23 @@ export default function ProductPage() {
           </div>
           </div>
         </div>
+
+        {/* Newsletter, after the product and before the rails (owner's to-do
+            2026-10-22). Deliberately NOT in the buy card: the one thing that
+            card is for is adding to cart, and a second form there competes
+            with it on the ~99%-phone path. Here it reaches the visitor who
+            read the details and is still deciding. Capped width so a desktop
+            field is not 1200px long. */}
+        {/* Not on a sold-out page: that one already asks for an address in
+            the buy card, and two email forms on one screen is the same
+            question twice with different answers. */}
+        {inStock && (
+          <div style={{ marginTop: 56, maxWidth: 620 }}>
+            <div className="nl-inline-card">
+              <NewsletterInline placement="product" />
+            </div>
+          </div>
+        )}
 
         {related.length > 0 && (
           <div style={{ marginTop: 70 }}>

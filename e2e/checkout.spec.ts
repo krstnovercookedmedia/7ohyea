@@ -19,7 +19,15 @@ const CART_KEY = '7oh-cart';
 
 /** Skip the age gate. Its own behaviour is asserted separately below. */
 async function ageVerified(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('7oh_age', '1'));
+  // …and snooze the first-order popup. It is timed at 25s from the session's
+  // first page and the shop-grid journey already takes ~24s here, so without
+  // this the suite goes flaky the day it gets one second slower — a modal
+  // swallowing the next click, which reads as checkout being broken. The popup
+  // has its own tests (signupGrowth.test.ts, scratchpad/verify-signups.js).
+  await page.addInitScript(() => {
+    localStorage.setItem('7oh_age', '1');
+    localStorage.setItem('7oh_welcome_snooze', String(Date.now()));
+  });
 }
 
 /** Seed the basket directly for tests that aren't about adding to it. */

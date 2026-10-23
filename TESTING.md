@@ -54,6 +54,9 @@ as an answer too.
 | 2.6 | Holiday notice (only in the week before a closed weekday, e.g. from **Oct 5** for Thanksgiving, Mon Oct 12) | A 📅 line **inside** the timer box on Shop and product pages, under a dashed divider, **not** a separate panel. On the home page the sentence ends at "to ship Tuesday." and the notice sits below it, with no repeat of the holiday name |
 | 2.7 | Phone width (narrow the window or use a phone) | Nothing runs off the right edge on Shop, a product page or the cart |
 
+| 2.8 | Bottom of any page → footer signup, enter your email, **Join** | Says you're on the list. A welcome email arrives |
+| 2.9 | Fresh private window, pass the age gate, browse ~30 s (or on desktop, move the mouse out through the top of the window) | A **"Get 10% off your first order"** window appears. Never on the cart or checkout. Enter an email → it says the code is on its way, and the code arrives **by email only**. Close it → it does not come back on the next page |
+
 ## 3. Product page
 
 | # | Do | Pass |
@@ -64,6 +67,8 @@ as an answer too.
 | 3.4 | Add to cart | Cart count goes up |
 | 3.5 | Desktop: where the timer sits | **Directly above "Choose your pack"**, inside the buy box |
 | 3.6 | Reviews tab → submit a review | Success panel says it is **waiting to be approved** and will not appear straight away. **Delete it afterwards** in /admin → Reviews |
+| 3.7 | Under a product's details | "Get subscriber-only deals + restock alerts" signup box |
+| 3.8 | A **sold-out** product (ask Kristine for one, or set Stock qty 0 on a test product) | "Buy it now" is replaced by **Notify me**; entering an email confirms. Within the hour after it's restocked, one "Back in stock" email arrives |
 
 ## 4. Checkout
 
@@ -74,11 +79,13 @@ as an answer too.
 | 4.2a | Press Place order **straight after** typing the postal code | Button reads **"Checking shipping…"** and does nothing until rates arrive. It must **never** go through at $25 while rates are still loading |
 | 4.2b | Pick an Alberta postal code (e.g. `T5G 2L7`) but leave province on BC | **Refused**, and the province box shows the error |
 | 4.2c | Type a long unit line | Stops at **30 characters**, and the hint says so |
-| 4.2d | The newsletter box ("Email me discount codes…") | **Unticked** to start |
+| 4.2d | The newsletter box ("Get subscriber-only deals + restock alerts") | **Unticked** to start |
 | 4.3 | 🔴 **Write down every shipping price shown** | — |
 | 4.4 | Check the services | Canada Post **Xpresspost**, Purolator **Express**, UPS **Standard** |
 | 4.5 | If rates fail | Press **Try again**; report if it still fails |
 | 4.6 | Place the order (e-Transfer) | Payment instructions with copy buttons. Note the order number |
+| 4.7 | Below the payment instructions (only if you left the newsletter box unticked) | "…restock alerts?" with **Yes, add me** naming your email |
+| 4.8 | Use a first-order code from 2.9 with a **different** email at checkout | Refused: "sent to a different email address" |
 
 ## 5. Confirmation email — must be a NEW one
 

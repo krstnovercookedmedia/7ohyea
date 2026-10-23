@@ -54,6 +54,14 @@ export async function enforce(req: NextRequest, limit: PublicLimit): Promise<Nex
 export const LIMITS = {
   contact:  { key: 'contact',  max: 5,  windowMs: 15 * 60_000, message: 'Too many messages just now. Please try again shortly.' },
   subscribe:{ key: 'subscribe',max: 5,  windowMs: 60 * 60_000, message: 'Too many signups from this connection. Please try again later.' },
+  // A shopper may ask to be told about several sold-out products in one
+  // visit, so more room than a newsletter signup — but each request stores an
+  // address the store will email, so it is still a tight hourly budget.
+  restock:  { key: 'restock',  max: 10, windowMs: 60 * 60_000, message: 'Too many requests from this connection. Please try again later.' },
+  // The popup's code request mints a real discount row, so it is the tightest
+  // public budget here: one person needs one, and anything past three in an
+  // hour is somebody harvesting codes.
+  welcomeOffer: { key: 'welcomeOffer', max: 3, windowMs: 60 * 60_000, message: 'Too many requests from this connection. Please try again later.' },
   review:   { key: 'review',   max: 5,  windowMs: 60 * 60_000, message: 'Too many reviews submitted. Please try again later.' },
   chat:     { key: 'chat',     max: 30, windowMs: 10 * 60_000, message: 'You are sending messages very quickly. Please slow down.' },
   discount: { key: 'discount', max: 15, windowMs: 10 * 60_000, message: 'Too many code attempts. Please wait a few minutes.' },

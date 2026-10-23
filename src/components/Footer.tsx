@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PAYMENT_MARKS } from '@/lib/paymentMarks';
 import Image from 'next/image';
+import NewsletterInline from './NewsletterInline';
 
 const SOCIALS = [
   {
@@ -73,6 +74,16 @@ export default function Footer() {
       marginTop: 80,
     }}>
       <div className="wrap" style={{ padding: '44px 32px 0' }}>
+        {/* Newsletter, on every page (owner's to-do 2026-10-22: signup "not
+            just the homepage"). A band ABOVE the link columns rather than a
+            fifth column: .grid-footer is already four across on desktop and
+            stacks on a phone, so a column would sit at the very bottom of a
+            long footer where nobody reaches it. Capped width so the field does
+            not stretch to 1200px on a desktop. */}
+        <div className="footer-signup">
+          <NewsletterInline placement="footer" tone="dark" />
+        </div>
+
         <div className="grid-footer">
           {/* Brand column */}
           <div>

@@ -3,6 +3,7 @@ import { packPrice, packTierLabel } from './products';
 import { packSoldOut } from './packStock';
 import type { Product } from './products';
 import { validateDiscount } from './coupons';
+import { welcomeCodeRefusal } from './welcomeOffer';
 import { resolveUserId, quoteRedemption } from './loyalty';
 import { calcTax } from './tax';
 import { validateShipping } from './shipping';
@@ -37,6 +38,9 @@ export interface CheckoutRequest {
   /** The signed quote from `/api/shipping-rates`; opaque until `verifyQuote`. */
   quote_token?: unknown;
   discount_code?: string;
+  /** The customer's email — read only to check a first-order welcome code is
+   *  being used by the address it was sent to. */
+  email?: string;
   /** Supabase access token, if the shopper is signed in. */
   token?: string;
   points_redeem?: unknown;
@@ -166,6 +170,14 @@ export async function priceOrder(
   const discountResult = input.discount_code
     ? await validateDiscount(sb, input.discount_code, subtotal, input.token, pricedLines)
     : null;
+  // 🔴 The popup's first-order code: valid as a coupon, but only for the
+  // address it was emailed to and only on that address's first order. Refused
+  // with a message rather than silently dropped — the cart already showed the
+  // saving. See welcomeOffer.ts.
+  if (discountResult?.valid) {
+    const refusal = await welcomeCodeRefusal(sb, discountResult.code, input.email);
+    if (refusal) return { ok: false, error: refusal };
+  }
   const discount = discountResult?.valid ? discountResult : null;
   const discountAmount = discount?.savings || 0;
 

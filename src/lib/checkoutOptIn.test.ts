@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { createOrderSchema } from './schemas';
+import { SIGNUP_BENEFIT, SIGNUP_FINE_PRINT } from './signupCopy';
 
 /**
  * The newsletter opt-in at checkout.
@@ -75,11 +76,18 @@ describe('the checkout form', () => {
     const at = src.indexOf('name="subscribe"');
     expect(at).toBeGreaterThan(-1);
     const label = src.slice(at, at + 900);
-    expect(label).not.toMatch(/%\s*off/i);
-    expect(label).not.toMatch(/use code/i);
-    expect(label).not.toMatch(/first order/i);
+    // The words live in signupCopy.ts (one string for six surfaces), so the
+    // label must render THOSE — and the strings themselves are checked, which
+    // is where a "10% off" would now be typed.
+    expect(label).toMatch(/\{SIGNUP_BENEFIT\}/);
+    expect(label).toMatch(/\{SIGNUP_FINE_PRINT\}/);
+    for (const text of [label, SIGNUP_BENEFIT, SIGNUP_FINE_PRINT]) {
+      expect(text).not.toMatch(/%\s*off/i);
+      expect(text).not.toMatch(/use code/i);
+      expect(text).not.toMatch(/first order/i);
+    }
     // And it states the way out, which is what makes the ask fair.
-    expect(label).toMatch(/unsubscribe/i);
+    expect(SIGNUP_FINE_PRINT).toMatch(/unsubscribe/i);
   });
 
   it('⚠️ the whole line is the hit target, not just the 18px box', () => {
