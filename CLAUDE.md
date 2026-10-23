@@ -6245,11 +6245,13 @@ events arrived.
   nothing reported. Failures report `ga4.purchase` / `ga4.refund`, `alert:
   false`; bounded at 3s; never fails the PATCH.
 - **Attribution**: `/api/orders` reads `_ga` and `_ga_<id>` cookies (never the
-  body) into `orders.ga_client_id` / `ga_session_id` — ⏭️
-  **`2026_10_order_ga_ids.sql` is OPTIONAL and NOT applied** (the brief said ask
-  Andrew first). Without it the write fails silently and the purchase goes with
-  a stand-in client id derived from the order number (stable, so its refund
-  joins it): revenue counts, the channel reads as Direct. Never in the INSERT.
+  body) into `orders.ga_client_id` / `ga_session_id` — ✅
+  **`2026_10_order_ga_ids.sql` APPLIED 2026-10-23** (owner ran it; "Success. No
+  rows returned"; recorded on her word). Only orders placed AFTER that carry
+  the ids. If it is ever missing, the write fails silently and the purchase
+  goes with a stand-in client id derived from the order number (stable, so its
+  refund joins it): revenue counts, the channel reads as Direct. Never in the
+  INSERT.
   Both `_ga_` cookie formats are parsed (`GS1.` and `GS2.…s<id>`).
 - **No personal data**: province + city only, as the brief asked. The privacy
   policy section 1 now says so.
