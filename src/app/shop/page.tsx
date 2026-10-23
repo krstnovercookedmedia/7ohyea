@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -11,6 +11,7 @@ import ShippingCountdown from '@/components/ShippingCountdown';
 import { PRODUCTS, CATEGORIES, STRENGTHS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
+import { ecommerce } from '@/lib/gaEcommerce';
 import { useFavorites, useHydrated } from '@/lib/favorites';
 
 
@@ -55,6 +56,16 @@ export default function ShopPage() {
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  // GA4 `view_item_list`, once per page view, after the live catalogue has
+  // landed (or failed and left the seed in place) — firing on the seed would
+  // report prices the shop is about to correct.
+  const listedRef = useRef(false);
+  useEffect(() => {
+    if (loading || listedRef.current || !products.length) return;
+    listedRef.current = true;
+    ecommerce.viewItemList(products, 'shop');
+  }, [loading, products]);
 
   // ── Filters derived from the catalogue, not hardcoded ─────────────────────
   //

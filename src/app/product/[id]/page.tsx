@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import ShippingCountdown from '@/components/ShippingCountdown';
 import { funnel } from '@/lib/track';
+import { ecommerce } from '@/lib/gaEcommerce';
 import NewsletterInline from '@/components/NewsletterInline';
 import RestockNotify from '@/components/RestockNotify';
 import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor, productAvailable } from '@/lib/products';
@@ -244,10 +245,22 @@ export default function ProductPage() {
     .filter((x): x is Product => !!x);
   const unitWas = unitCompareAt(p);
 
+  // GA4 `view_item`, once per product, and only for a product that is really
+  // there — `found` falls back to products[0] so the hooks stay in order, and
+  // counting that stand-in would record a view of a product nobody opened.
+  const viewedRef = useRef<string | null>(null);
+  const realProduct = products.find(x => x.id === id);
+  useEffect(() => {
+    if (!realProduct || viewedRef.current === realProduct.id) return;
+    viewedRef.current = realProduct.id;
+    ecommerce.viewItem(realProduct, smallestPackFor(realProduct));
+  }, [realProduct]);
+
   const handleAdd = () => {
     if (!inStock) return;
     addItem(p.id, qty, hasPacks ? pack : 1);
     funnel.addToCart(p.id, p.name, unitTotal, qty);
+    ecommerce.addToCart(p, hasPacks ? pack : 1, qty);
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
   };
@@ -262,6 +275,7 @@ export default function ProductPage() {
     if (!inStock) return;
     startBuyNow(p.id, qty, hasPacks ? pack : 1);
     funnel.addToCart(p.id, p.name, unitTotal, qty);
+    ecommerce.addToCart(p, hasPacks ? pack : 1, qty);
     router.push('/cart?checkout=1');
   };
 

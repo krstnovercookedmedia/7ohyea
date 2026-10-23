@@ -4855,7 +4855,7 @@ invite after the order · signups as a GA4 key event. All six shipped together.
   account" in GA4's own reports. ⚠️ **The funnel (`add_to_cart`, `purchase`) is
   deliberately NOT forwarded to GA4**: those are GA4's reserved ecommerce names
   and need `currency`/`value`/`items[]`; sent flat they fill the Monetization
-  reports with zero-value purchases. That is the separate "GA4 ecommerce fix".
+  reports with zero-value purchases. They go through `gaEcommerce.ts` instead (see "GA4 ecommerce").
 - **Post-order invite** (`PostOrderInvite.tsx`): one button, *"Yes, add me"*,
   naming the address — the click is the express consent CASL wants. Shown only
   when the stored order says `subscribed: false`; an older order with no value
@@ -6217,9 +6217,54 @@ other property.**
   GA4 is a JS tag and loses ad-blocked, Safari/Brave and bounce-before-load
   visitors, which bites hardest on the ~99% mobile traffic here. **Vercel
   answers "how many", GA4 answers "from where".**
-- ⏭️ **Key events = 0**: no ecommerce events, so GA4 can say a visitor came
-  from organic search and **not** whether they bought. That is the work that
-  would answer "which channel makes money".
+- ✅ **Ecommerce events BUILT 2026-10-23** — see "GA4 ecommerce" below. Key
+  events are still a GA dashboard setting (star `purchase`).
+
+### GA4 ecommerce (`gaEcommerce.ts` browser, `gaPurchase.ts` server — 2026-10-23)
+Andrew's brief: no sale had reached GA4 since the cutover; only automatic
+events arrived.
+- **Browser**: `view_item_list` (/shop, after the live catalogue lands),
+  `view_item`, `add_to_cart` (both product buttons, and the cart's +),
+  `remove_from_cart` (✕ and −), `view_cart`, `begin_checkout` (arriving at the
+  checkout step), `add_shipping_info` (when the quote settles), and
+  `add_payment_info` (at Place order, with `payment_type`).
+  🔑 **One item per cart LINE: `price` = PACK price, `quantity` = packs**, size
+  in `item_variant` ("100-pack", "1 g"), so items reconcile to `value`.
+  🔴 **Queued until `gtag` exists** — the bootstrap is `afterInteractive` and
+  mount effects run before it; sent bare, `view_item`/`view_cart` were lost.
+- 🔴 **`purchase` is NEVER fired from the browser, for ANY method — the brief
+  assumed card is paid at checkout and it is NOT here.** Every order, card
+  included, is placed `pending` and paid afterwards on Square's page or by
+  hand. So `purchase` goes **server-side via the Measurement Protocol in the
+  orders PATCH, on the TRANSITION into `paid`** (`gaEventFor`), and leaving
+  paid (refund, cancel, "Not paid") sends a `refund`. Bulk mark paid goes
+  through the same PATCH. Never in the browser at placement: that would count
+  every abandoned Square tab as revenue.
+- ⏭️ **INERT until `GA4_API_SECRET` is set in Vercel** (GA → Admin → Data
+  streams → 7ohyea → Measurement Protocol API secrets). Unset: nothing sent,
+  nothing reported. Failures report `ga4.purchase` / `ga4.refund`, `alert:
+  false`; bounded at 3s; never fails the PATCH.
+- **Attribution**: `/api/orders` reads `_ga` and `_ga_<id>` cookies (never the
+  body) into `orders.ga_client_id` / `ga_session_id` — ⏭️
+  **`2026_10_order_ga_ids.sql` is OPTIONAL and NOT applied** (the brief said ask
+  Andrew first). Without it the write fails silently and the purchase goes with
+  a stand-in client id derived from the order number (stable, so its refund
+  joins it): revenue counts, the channel reads as Direct. Never in the INSERT.
+  Both `_ga_` cookie formats are parsed (`GS1.` and `GS2.…s<id>`).
+- **No personal data**: province + city only, as the brief asked. The privacy
+  policy section 1 now says so.
+- 🔴 **GA configures ONLY on `7ohyea.ca`/`www` and never on `/admin`/`/api`**
+  (`gaSnippet`): `vercel.app`, previews and localhost are disabled. The one way
+  past it is **`?debug_mode=true`**, which configures in DebugView mode — so
+  testing works on production itself. `GaRouteGuard` disables it on a client
+  navigation into /admin. A **preview BUILD renders no tag** (`VERCEL_ENV=preview`;
+  `GA_ALLOW_PREVIEW=1` overrides). ⚠️ **An UNSET `VERCEL_ENV` is allowed** — one
+  Vercel checkbox must not silently remove GA from the live site.
+  ⚠️ Local testing: `/product/[id]` renders on demand, so `NEXT_PUBLIC_GA_ID`
+  must be in the `next start` env too, not just the build's — otherwise the
+  product page carries no tag and it reads as the events being broken.
+- Pinned by `gaEcommerce.test.ts`. Browser check:
+  `scratchpad/verify-ga.js` (reads `window.dataLayer`; stub googletagmanager).
 - Pinned by `analytics.test.ts` (20 tests, **fourteen mutations verified**).
   Browser check: **`scratchpad/verify-analytics.js`**, run against both builds
   (`EXPECT=on` / `EXPECT=off`).

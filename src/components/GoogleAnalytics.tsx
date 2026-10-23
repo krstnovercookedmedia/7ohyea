@@ -1,5 +1,6 @@
 import Script from 'next/script';
-import { gaMeasurementId, gaSnippet } from '@/lib/analytics';
+import { gaMeasurementId, gaSnippet, gaLoadsInThisBuild } from '@/lib/analytics';
+import GaRouteGuard from './GaRouteGuard';
 
 /**
  * Google Analytics 4, or nothing at all.
@@ -27,6 +28,9 @@ import { gaMeasurementId, gaSnippet } from '@/lib/analytics';
 export default function GoogleAnalytics() {
   const id = gaMeasurementId();
   if (!id) return null;
+  // A preview build carries no tag at all (see gaLoadsInThisBuild); the
+  // snippet's own host check is the second layer.
+  if (!gaLoadsInThisBuild()) return null;
 
   return (
     <>
@@ -34,6 +38,7 @@ export default function GoogleAnalytics() {
       {/* `id` is required on an inline next/script — without one it can be
           injected twice across a client navigation, which double-counts. */}
       <Script id="ga4-init" strategy="afterInteractive" dangerouslySetInnerHTML={{ __html: gaSnippet(id) }} />
+      <GaRouteGuard id={id} />
     </>
   );
 }

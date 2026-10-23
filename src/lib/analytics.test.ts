@@ -87,7 +87,9 @@ describe('the Search Console token', () => {
 
 describe('the bootstrap snippet', () => {
   it('configures the id it was given', () => {
-    expect(gaSnippet('G-ABC1234567')).toContain("gtag('config',\"G-ABC1234567\")");
+    // The config now carries a debug_mode argument (see gaEcommerce.test.ts for
+    // the host gating); the property — it configures THIS id — is unchanged.
+    expect(gaSnippet('G-ABC1234567')).toContain("gtag('config',\"G-ABC1234567\",");
   });
 
   it('⚠️ JSON-encodes the id rather than concatenating it', () => {

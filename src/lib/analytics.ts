@@ -77,6 +77,32 @@ export function googleVerificationToken(env: Record<string, string | undefined> 
 }
 
 /**
+ * Does THIS BUILD load GA4 at all?
+ *
+ * Andrew's brief: preview deployments and admin use were being counted. A
+ * preview build (`VERCEL_ENV=preview`) renders no tag.
+ *
+ * 🔴 **Unset is ALLOWED, and that is deliberate.** Vercel exposes `VERCEL_ENV`
+ * through a project setting ("Automatically expose System Environment
+ * Variables") that is on by default and can be switched off. Requiring
+ * `=== 'production'` would make that one checkbox silently remove analytics
+ * from the live site, with nothing anywhere saying so. A build outside Vercel
+ * (local, CI) is never served to the public, and the hostname check in
+ * `gaSnippet` keeps `localhost` out regardless.
+ *
+ * `GA_ALLOW_PREVIEW=1` lets a preview carry the tag for DebugView testing; the
+ * snippet still only configures it when the URL says `?debug_mode=true`.
+ */
+export function gaLoadsInThisBuild(env: Record<string, string | undefined> = process.env): boolean {
+  const v = String(env.VERCEL_ENV || '').trim();
+  if (!v || v === 'production') return true;
+  return String(env.GA_ALLOW_PREVIEW || '').trim() === '1';
+}
+
+/** Paths GA must never count: the admin panel and API routes. */
+export const GA_EXCLUDED_PATH = /^\/(admin|api)(\/|$)/;
+
+/**
  * The GA4 bootstrap, as an inline script body.
  *
  * ⚠️ **The id is JSON-encoded into it**, not concatenated. It has already been
@@ -84,13 +110,25 @@ export function googleVerificationToken(env: Record<string, string | undefined> 
  * string is injected with `dangerouslySetInnerHTML` and an encoding that
  * depends on a validator three functions away is one edit from being wrong.
  *
- * 🔑 `send_page_view` is left at its default. Next's client-side navigation
- * does not reload the document, so in-app page views would need a route
- * listener — deliberately not built: the question being answered is "does this
- * site get traffic", which the landing view answers, and a half-wired
- * pageview hook that double-counts is worse than one that undercounts.
+ * 🔴 **`config` runs ONLY on the real host (apex or `www`) and never under
+ * `/admin` or `/api`.** Anywhere else the property is disabled and nothing is
+ * sent — so `7ohyea.vercel.app`, a preview URL, `localhost` and the admin panel
+ * stop polluting the reports. The one way past it is `?debug_mode=true`, which
+ * configures the tag in DebugView mode so a test session is visible in GA →
+ * Admin → DebugView and is kept out of the standard reports.
+ *
+ * ⚠️ `gtag` itself is always defined, so `gaEvent()` calls elsewhere never
+ * throw; with no `config`, an event has no destination and goes nowhere.
+ *
+ * 🔑 `send_page_view` is left at its default; GA4's enhanced measurement counts
+ * client-side navigations from the History API on its own.
  */
-export function gaSnippet(id: string): string {
+export function gaSnippet(id: string, host = '7ohyea.ca'): string {
   const q = JSON.stringify(id);
-  return `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${q});`;
+  const h = JSON.stringify(host.replace(/^www\./, ''));
+  return `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}`
+    + `(function(){var d=/[?&]debug_mode=(1|true)(&|$)/.test(location.search);`
+    + `var ok=(location.hostname.replace(/^www\\./,'')===${h}||d)&&!${GA_EXCLUDED_PATH.toString()}.test(location.pathname);`
+    + `if(!ok){window['ga-disable-'+${q}]=true;return;}`
+    + `gtag('js',new Date());gtag('config',${q},d?{debug_mode:true}:{});})();`;
 }

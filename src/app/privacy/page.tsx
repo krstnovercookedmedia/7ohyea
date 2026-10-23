@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       title: '1. Information we collect',
       body: `When you place an order, we collect your name, email address, shipping address, and the IP address the order was submitted from. Payment itself happens outside our site. Card payments are processed by Square, e-Transfers by your bank through Interac, so we never receive or store your card numbers. If you contact us, we retain the contents of that inquiry.
 
-We collect standard web analytics (page views, referrers, browser type, approximate location from your IP address) through our hosting provider and through Google Analytics. This tells us which pages are read and where visitors arrive from. We do not use advertising or remarketing trackers, we do not run ads, and we do not sell this information.`,
+We collect standard web analytics (page views, referrers, browser type, approximate location from your IP address) through our hosting provider and through Google Analytics. This tells us which pages are read and where visitors arrive from. When an order is paid we also report it to Google Analytics — the order number, its value, the products in it, and the delivery province and city — so we can see which pages and channels lead to sales; never your name, email address, phone number or street address. We do not use advertising or remarketing trackers, we do not run ads, and we do not sell this information.`,
     },
     {
       title: '2. How we use it',

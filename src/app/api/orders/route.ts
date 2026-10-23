@@ -24,6 +24,8 @@ import { shouldSendShipped, type ShippedState } from '@/lib/shippedNotify';
 import { absoluteUrl } from '@/lib/seo';
 import { orderPlacedEmail } from '@/lib/orderEmails';
 import { fetchAllRows } from '@/lib/pagedRows';
+import { gaClientIdFromCookie, gaSessionIdFromCookie, gaSessionCookieName, gaEventFor, sendGaPurchase, sendGaRefund, type PaidOrder } from '@/lib/gaPurchase';
+import { gaMeasurementId } from '@/lib/analytics';
 
 /**
  * How many orders the Orders tab will hold at once.
@@ -320,6 +322,25 @@ export async function POST(req: NextRequest) {
         detail: { order: orderNumber, hint: 'run 2026_10_order_client_ip.sql' },
         alert: false,
       });
+    }
+
+    // GA4's ids for this visitor, so the purchase sent when the order is marked
+    // PAID (see gaPurchase.ts) is attributed to the visit that produced it —
+    // which channel actually makes money is the question GA is there to answer.
+    // Read off the cookies gtag sets, never the body. Its OWN statement and
+    // deliberately SILENT, like the attribution write above: until
+    // `2026_10_order_ga_ids.sql` is applied the columns do not exist and this
+    // fails, and the purchase is then sent with a stand-in id — the revenue
+    // still counts, only the channel is lost. Analytics must never be a reason
+    // a paid order reports an error.
+    {
+      const gaId = gaMeasurementId();
+      const gaClient = gaClientIdFromCookie(req.cookies.get('_ga')?.value);
+      const gaSession = gaId ? gaSessionIdFromCookie(req.cookies.get(gaSessionCookieName(gaId))?.value) : null;
+      if (data?.id && gaClient) {
+        await supabase.from('orders')
+          .update({ ga_client_id: gaClient, ga_session_id: gaSession }).eq('id', data.id);
+      }
     }
 
     // Which service the customer chose, in its own statement for the same reason:
@@ -694,6 +715,21 @@ export async function PATCH(req: NextRequest) {
       // a pending order that was never paid: cancel it.
       const o = data as { items?: { id: string; qty: number; pack?: number }[] };
       if (Array.isArray(o.items)) await releaseStock(supabase, o.items);
+    }
+
+    // 🔴 GA4's `purchase` is sent HERE, on the transition into paid, for every
+    // payment method — nothing is charged at checkout on this store, so this
+    // transition is the sale. Leaving paid (refund, cancel, "Not paid") sends a
+    // `refund`, or GA would go on counting revenue that was given back. Only on
+    // a transition, so re-saving a paid order cannot count it twice. Awaited
+    // and bounded; it never throws. See gaPurchase.ts.
+    if (data) {
+      const gaEvent = gaEventFor(prev, { payment_status, fulfillment_status });
+      if (gaEvent === 'purchase') {
+        try { await sendGaPurchase(data as PaidOrder, await getProducts()); } catch { /* analytics never fails a PATCH */ }
+      } else if (gaEvent === 'refund') {
+        try { await sendGaRefund(data as PaidOrder); } catch { /* analytics never fails a PATCH */ }
+      }
     }
 
     // Customer status emails (best-effort — never block the update).

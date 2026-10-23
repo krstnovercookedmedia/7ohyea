@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { removedNotice } from '@/lib/cartPrune';
 import { funnel, signups } from '@/lib/track';
+import { ecommerce } from '@/lib/gaEcommerce';
 import { markSubscribed } from '@/lib/newsletterClient';
 import PostOrderInvite from '@/components/PostOrderInvite';
 import { getAttribution } from '@/lib/attribution';
@@ -717,6 +718,49 @@ export default function CartPage() {
   const quotePending = step === 'checkout' && subtotal > 0
     && quoteAddress.ok && !selectedRate && !ratesUnavailable;
   const discount = promoApplied?.savings ?? 0;
+
+  // ── GA4 ecommerce funnel (see gaEcommerce.ts) ────────────────────────────
+  // 🔴 No `purchase` is fired from this page for ANY method: nothing is charged
+  // when an order is placed here — card goes out to Square, e-Transfer and
+  // crypto are sent by hand — so the sale is counted server-side when the order
+  // is marked PAID (gaPurchase.ts). Each event below fires once per moment,
+  // guarded by a ref, so a re-render cannot repeat it.
+  const gaSent = useRef({ viewCart: false, begin: false, shipping: false });
+  useEffect(() => {
+    if (step !== 'cart' || gaSent.current.viewCart || !items.length || etransferOrder) return;
+    gaSent.current.viewCart = true;
+    ecommerce.viewCart(items, catalog);
+  }, [step, items, catalog, etransferOrder]);
+  useEffect(() => {
+    // Every arrival at the checkout step is a checkout begun; going Back and
+    // returning is a second attempt, and counts as one.
+    if (step !== 'checkout') { gaSent.current.begin = false; gaSent.current.shipping = false; return; }
+    if (gaSent.current.begin || !items.length) return;
+    gaSent.current.begin = true;
+    ecommerce.beginCheckout(items, catalog, promoApplied?.code);
+  }, [step, items, catalog, promoApplied]);
+  useEffect(() => {
+    // Shipping is "entered" when the quote settles on an answer: a carrier
+    // rate the customer can see, or the flat rate for an unquotable address.
+    if (step !== 'checkout' || gaSent.current.shipping || !items.length) return;
+    const tier = selectedRate ? `${selectedRate.carrier} · ${selectedRate.service}` : ratesUnavailable ? 'Flat rate' : '';
+    if (!tier) return;
+    gaSent.current.shipping = true;
+    ecommerce.addShippingInfo(items, catalog, tier);
+  }, [step, items, catalog, selectedRate, ratesUnavailable]);
+  /** A quantity change, counted as an add or a remove of the difference. */
+  const changeQty = (id: string, next: number, pack: number | undefined, prev: number) => {
+    setQty(id, next, pack);
+    const p = catalog.find(x => x.id === id);
+    if (!p || next === prev) return;
+    if (next > prev) ecommerce.addToCart(p, pack ?? 1, next - prev);
+    else ecommerce.removeFromCart(p, pack, prev - Math.max(0, next));
+  };
+  const removeLine = (id: string, pack: number | undefined, qty: number) => {
+    removeItem(id, pack);
+    const p = catalog.find(x => x.id === id);
+    if (p) ecommerce.removeFromCart(p, pack, qty);
+  };
   // Loyalty redemption: cap the points the shopper asked to use to their real
   // balance and to the redeemable share of the subtotal (maxRedeemPct) after the
   // promo discount. The server re-quotes this authoritatively — this is just for
@@ -850,6 +894,8 @@ export default function CartPage() {
     }
     const attribution = getAttribution();
     funnel.beginCheckout(items.length, total, form.paymentMethod, attribution.source);
+    // GA4: the payment method is committed when the order is placed.
+    ecommerce.addPaymentInfo(items, catalog, form.paymentMethod, promoApplied?.code);
     setSubmitting(true);
     try {
       const { data: { session: coSession } } = await supabase.auth.getSession();
@@ -1255,10 +1301,10 @@ export default function CartPage() {
                           {/* Named: "−", "+" and a bare ✕ repeated down a list
                               tell a screen-reader user which control they are on
                               but not which product it acts on. */}
-                          <button onClick={() => setQty(id, qty - 1, pack)} aria-label={qty === 1 ? `Remove ${product.name}` : `One fewer ${product.name}`} style={{ padding: '7px 12px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
+                          <button onClick={() => changeQty(id, qty - 1, pack, qty)} aria-label={qty === 1 ? `Remove ${product.name}` : `One fewer ${product.name}`} style={{ padding: '7px 12px', fontSize: 16, color: 'var(--ink-2)' }}>−</button>
                           <span className="tnum" style={{ width: 24, textAlign: 'center', fontWeight: 600, fontSize: 14 }}>{qty}</span>
                           <button
-                            onClick={() => setQty(id, Math.min(20, qty + 1), pack)}
+                            onClick={() => changeQty(id, Math.min(20, qty + 1), pack, qty)}
                             aria-label={`One more ${product.name}`}
                             style={{ padding: '7px 12px', fontSize: 16, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)' }}
                             disabled={qty >= 20}
@@ -1267,7 +1313,7 @@ export default function CartPage() {
                         <span className="display" style={{ fontSize: 17, fontWeight: 700, minWidth: 68, textAlign: 'right' }}>
                           ${(packPrice(product, pack ?? 1) * qty).toFixed(2)}
                         </span>
-                        <button onClick={() => removeItem(id, pack)} style={{ padding: 6, color: 'var(--ink-4)' }} title="Remove" aria-label={`Remove ${product.name} from your cart`}>
+                        <button onClick={() => removeLine(id, pack, qty)} style={{ padding: 6, color: 'var(--ink-4)' }} title="Remove" aria-label={`Remove ${product.name} from your cart`}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                             <path d="M18 6L6 18M6 6l12 12"/>
                           </svg>
@@ -1822,20 +1868,20 @@ export default function CartPage() {
                           {/* At qty 1 this removes the line: setQty() treats 0 as a
                               removal, matching how the rows above already behave. */}
                           <button
-                            onClick={() => setQty(id, qty - 1, pack)}
+                            onClick={() => changeQty(id, qty - 1, pack, qty)}
                             aria-label={qty === 1 ? `Remove ${product.name}` : `One fewer ${product.name}`}
                             style={{ padding: '2px 10px', fontSize: 15, color: 'var(--ink-2)', background: 'none', border: 'none', cursor: 'pointer' }}
                           >−</button>
                           <span className="tnum" style={{ width: 22, textAlign: 'center', fontWeight: 600, fontSize: 12.5 }}>{qty}</span>
                           <button
-                            onClick={() => setQty(id, Math.min(20, qty + 1), pack)}
+                            onClick={() => changeQty(id, Math.min(20, qty + 1), pack, qty)}
                             disabled={qty >= 20}
                             aria-label={`One more ${product.name}`}
                             style={{ padding: '2px 10px', fontSize: 15, color: qty >= 20 ? 'var(--ink-4)' : 'var(--ink-2)', background: 'none', border: 'none', cursor: qty >= 20 ? 'default' : 'pointer' }}
                           >+</button>
                         </div>
                         <button
-                          onClick={() => removeItem(id, pack)}
+                          onClick={() => removeLine(id, pack, qty)}
                           aria-label={`Remove ${product.name} from your order`}
                           style={{ fontSize: 11.5, color: 'var(--ink-4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                         >Remove</button>
