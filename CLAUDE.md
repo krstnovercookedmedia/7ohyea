@@ -4881,6 +4881,11 @@ invite after the order · signups as a GA4 key event. All six shipped together.
   for; the form and the email both say "not a newsletter signup".
 
 ### The first-order popup (`welcomeOffer.ts`, `WelcomePopup.tsx`)
+🔴 **REMOVED FROM THE SITE 2026-10-24** (Andrew, urgently: *"We need to remove
+this asap"*). Only the render in `ClientWrapper.tsx` was deleted; the component,
+rules, route and table are untouched, so codes already emailed still work at
+checkout. `signupGrowth.test.ts` now asserts it is NOT mounted — putting it back
+is the one JSX line plus that test. **Do not re-add it without the owner asking.**
 ✅ **`2026_10_welcome_offers.sql` APPLIED 2026-10-23** (owner's word). **10% off, single use, 30
 days, first order only** — the owner had no preference on size, so it is the
 recommended figure, held in **`WELCOME_OFFER_PERCENT`** (`welcomeOfferCopy.ts`):

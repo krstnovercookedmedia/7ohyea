@@ -313,8 +313,10 @@ describe('popup rules', () => {
     expect(isExitIntent({ clientY: -1, relatedTarget: {} })).toBe(false);
   });
 
-  it('is mounted once, given the age-gate state', () => {
-    expect(read('components/ClientWrapper.tsx')).toMatch(/<WelcomePopup ageVerified=\{ageVerified\} \/>/);
+  it('is NOT mounted — removed from the site 2026-10-24 (owner request)', () => {
+    const wrapper = noComments(read('components/ClientWrapper.tsx'));
+    expect(wrapper).not.toMatch(/<WelcomePopup/);
+    expect(wrapper).not.toMatch(/import WelcomePopup/);
   });
 });
 

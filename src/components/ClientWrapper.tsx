@@ -10,7 +10,6 @@ import CatalogSync from './CatalogSync';
 import FavoritesSync from './FavoritesSync';
 import BottomNav from './BottomNav';
 import SiteNotice from './SiteNotice';
-import WelcomePopup from './WelcomePopup';
 import { captureAttribution } from '@/lib/attribution';
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
@@ -70,9 +69,9 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
       <BottomNav />
       {/* Overlay, not a replacement. Also stamps the document so the pre-paint
           script in layout.tsx agrees with React on later navigations. */}
-      {/* First-order popup. Given `ageVerified` so it can never stack on the
-          gate; every other rule is in welcomePopupRules.ts. */}
-      <WelcomePopup ageVerified={ageVerified} />
+      {/* The first-order popup (WelcomePopup) was REMOVED 2026-10-24 at the
+          owner's request. The component and its rules are kept so it can come
+          back with one line; see CLAUDE.md. */}
       {!ageVerified && (
         <AgeGate onPass={() => {
           document.documentElement.setAttribute('data-age-ok', '1');
