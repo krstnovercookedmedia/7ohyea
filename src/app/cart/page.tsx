@@ -27,6 +27,10 @@ import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
+import {
+  ETRANSFER_AUTODEPOSIT, ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER,
+  ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE,
+} from '@/lib/etransferPayment';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SIGNUP_BENEFIT, SIGNUP_FINE_PRINT } from '@/lib/signupCopy';
@@ -1121,6 +1125,31 @@ export default function CartPage() {
               />
               <CopyField label="Amount" value={`$${etransferOrder.total.toFixed(2)} CAD`} tone="dark" />
               <CopyField label="Message / reference" value={etransferOrder.orderNumber} tone="dark" mono />
+              {/* 🔴 The account came off autodeposit on 2026-10-25, so Interac
+                  now REQUIRES the sender to set a security question. If we do
+                  not give them one they invent their own, nobody here can
+                  answer it, and the transfer expires back to them ~30 days
+                  later — with no error, no row and no screen on our side
+                  saying so. See `etransferPayment.ts`.
+                  Badged because this is the change Kyle asked to be
+                  unmissable: *"make sure it's very visible so people can't
+                  miss the change"*, *"there needs to be a 'NEW' part added"*. */}
+              {!ETRANSFER_AUTODEPOSIT && (
+                <>
+                  <CopyField
+                    label={ETRANSFER_QUESTION_LABEL}
+                    value={ETRANSFER_SECURITY_QUESTION}
+                    tone="dark"
+                    badge={ETRANSFER_NEW_LABEL}
+                  />
+                  <CopyField
+                    label={ETRANSFER_ANSWER_LABEL}
+                    value={ETRANSFER_SECURITY_ANSWER}
+                    tone="dark"
+                    badge={ETRANSFER_NEW_LABEL}
+                  />
+                </>
+              )}
             </div>
 
             {/* 🔴 Directly under the field it is about, and in a panel that
@@ -1152,10 +1181,29 @@ export default function CartPage() {
               your order, and the message goes through your own bank.
             </div>
 
+            {/* 🔴 This paragraph used to read "No security question needed, as
+                this account is set to auto-deposit." That was true until
+                2026-10-25 and is the exact OPPOSITE of the truth now — a
+                customer who follows it sends with no question we can answer
+                and the money cannot be claimed. It is the most dangerous
+                sentence this panel has carried, which is why the instruction
+                below is a real callout and not a 12.5px aside at 65% white. */}
+            {!ETRANSFER_AUTODEPOSIT && (
+              <div style={{
+                marginTop: 14, padding: '12px 14px', borderRadius: 'var(--r-sm)',
+                background: '#fff', color: 'var(--ink)',
+                border: '2px solid var(--warn)', fontSize: 13.5, lineHeight: 1.55,
+              }}>
+                <strong style={{ color: 'var(--warn)', display: 'block', marginBottom: 4 }}>
+                  Set the security question above.
+                </strong>
+                {ETRANSFER_SECURITY_NOTE}
+              </div>
+            )}
+
             <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.65)', marginTop: 14, lineHeight: 1.6 }}>
-              No security question needed, as this account is set to auto-deposit. Your order is
-              processed once we receive your e-Transfer, typically fulfilled within 1–2 business
-              days of payment.
+              Your order is processed once we receive your e-Transfer, typically fulfilled within
+              1–2 business days of payment.
             </p>
           </div>
           )}
@@ -1832,11 +1880,21 @@ export default function CartPage() {
                         Your card statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong> as the vendor, which is expected.
                       </p>
                     )}
+                    {/* 🔴 This said "Your e-Transfer is set to auto-deposit,
+                        so no security answer is needed." It was TRUE until
+                        2026-10-25 and became the opposite of the truth when
+                        the account came off autodeposit.
+
+                        🔑 It is also the sentence that proves the invariant in
+                        `etransferPayment.test.ts` was worth writing: a hand
+                        search for "security question" does not find it,
+                        because it says security *answer*. The rule found it;
+                        reading would not have. */}
                     {form.paymentMethod === 'etransfer' && (
                       <p style={{ margin: '8px 0 0' }}>
-                        Your e-Transfer is set to auto-deposit, so no security answer is needed.
-                        You&apos;ll get the details after ordering — the message field must contain{' '}
-                        <strong>only your order number</strong>, nothing else.
+                        You&apos;ll get the payment details after ordering, including a{' '}
+                        <strong>security question you&apos;ll need to set</strong> — and the message
+                        field must contain <strong>only your order number</strong>, nothing else.
                       </p>
                     )}
                     {form.paymentMethod === 'crypto' && (

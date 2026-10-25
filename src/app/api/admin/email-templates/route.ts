@@ -7,6 +7,7 @@ import { SITE } from '@/config/site';
 import { RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
 import { absoluteUrl } from '@/lib/seo';
 import { ABANDONED_CART_EMAIL_KEY, abandonedCartEnabledFrom, abandonedCartValue } from '@/lib/abandonedCartSetting';
+import { ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER } from '@/lib/etransferPayment';
 
 const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
 
@@ -17,6 +18,11 @@ const SAMPLE: Record<string, string> = {
   total: '42.00', min: '25', code: 'COMEBACK5',
   addressLine: '123 Main St, Vancouver, BC, V6B 1A1',
   etransferEmail: SITE.etransferEmail,
+  // The REAL question and answer, not invented sample text. This preview is
+  // what the owner proof-reads the template against, and a placeholder value
+  // here would let a wrong one ship while the screen looked right.
+  etransferQuestion: ETRANSFER_SECURITY_QUESTION,
+  etransferAnswer: ETRANSFER_SECURITY_ANSWER,
   carrierText: ' via Canada Post',
   // Absolute, always. These render inside emails, where a relative path has no
   // base to resolve against and the link is dead on arrival.

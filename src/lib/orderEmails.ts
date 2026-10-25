@@ -3,6 +3,7 @@ import { renderEmail } from './emailTemplates';
 import { orderLines, type OrderLineItem } from './orderLine';
 import { absoluteUrl } from './seo';
 import { SITE } from '@/config/site';
+import { ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER } from './etransferPayment';
 import type { Product } from './products';
 
 // The email a customer gets when an order is PLACED — one implementation, for
@@ -78,6 +79,14 @@ export async function orderPlacedEmail(
       total,
       addressLine,
       etransferEmail: SITE.etransferEmail,
+      // 🔴 The account came off autodeposit on 2026-10-25, so Interac requires
+      // the sender to set a security question. Supplied even while
+      // ETRANSFER_AUTODEPOSIT is true: an unfilled `{{…}}` placeholder renders
+      // as literal braces in a customer's inbox, and the template is
+      // admin-editable, so the row and the code can disagree about which
+      // placeholders exist. See `etransferPayment.ts`.
+      etransferQuestion: ETRANSFER_SECURITY_QUESTION,
+      etransferAnswer: ETRANSFER_SECURITY_ANSWER,
     });
   }
 

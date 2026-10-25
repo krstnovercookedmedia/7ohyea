@@ -496,8 +496,11 @@ re-propose rendering text as a picture to hide it from search.**
     name every time so far. The residual gap is a card in someone else's name
     (a gift, a spouse's card) landing on a total shared with another pending
     order. `/admin` → Overview's summed "Pending payment" is the tool for it.
-- **e-Transfer:** to **`emberpeaksinc@gmail.com`** (auto-deposit), changed
-  2026-10-09. Address is `SITE.etransferEmail`.
+- **e-Transfer:** to **`emberpeaksinc@gmail.com`**, changed 2026-10-09. Address
+  is `SITE.etransferEmail`.
+  ⚠️ **It was on auto-deposit until 2026-10-25 and is NOT any more** — there is
+  a security question now, and nothing may go back to saying otherwise. See
+  *"AUTODEPOSIT IS OFF"* below; this line used to read "(auto-deposit)".
   🔴 **It is a BANK DEPOSIT ADDRESS, not an inbox**, on the owner's new business
   account — the customer's bank shows the payee as **`1610968 B.C. LTD.`**, a
   numbered company that is neither the brand nor `Ember Peaks Inc.`
@@ -529,9 +532,14 @@ re-propose rendering text as a picture to hide it from search.**
   separately fails the build if any file rendering `SITE.etransferEmail` sits
   outside those routes. Four mutations verified on that half alone.
   ⚠️ **Not changed, because it was never answered:** whether checkout should
-  name `1610968 B.C. LTD.` so an auto-deposit confirmation naming an unknown
-  numbered company does not read as a scam. Same reasoning as the card screen
-  naming its vendor. Put to the owner 2026-10-09 and still open.
+  name `1610968 B.C. LTD.` so a confirmation naming an unknown numbered company
+  does not read as a scam. Same reasoning as the card screen naming its vendor.
+  Put to the owner 2026-10-09 and still open.
+  ⚠️ **It got sharper on 2026-10-25, not milder.** Off auto-deposit the payee
+  name is shown to the sender while they are *setting up* the transfer — before
+  the money moves rather than after — so an unrecognised numbered company is
+  now a doubt at the moment of paying, which is the card screen's own argument
+  for naming its vendor twice.
   ⚠️ **The old address's fate is unknown.** Anyone who has paid by e-Transfer
   before has `7ohyea@gmail.com` saved as a payee, and anyone with a pending
   unpaid order was given it. If that auto-deposit is switched off, those
@@ -654,6 +662,102 @@ re-propose rendering text as a picture to hide it from search.**
   ⚠️ **It does not make the address secret and must not be described that
   way.** Every customer who orders sees it and anyone can read the bundle. What
   it buys is that no search engine lists the file.
+
+  #### 🔴 AUTODEPOSIT IS OFF, so there is a SECURITY QUESTION (2026-10-25)
+  `src/lib/etransferPayment.ts`. Kyle, relayed by Andrew: *"Let's just change
+  it today on the site and I'll take the auto deposit off"* — volume, plus
+  *"This bank account is not letting me etransfer out now so ya this has to be
+  done."*
+  🔑 **THE FAILURE IS ASYMMETRIC, and that is the whole reason this is a
+  module rather than a copy edit.** With autodeposit **on**, Interac never asks
+  the sender for a security question; with it **off**, Interac *requires* one.
+  So showing a password while autodeposit is on is harmless — the bank never
+  asks and the money still arrives — while showing **nothing** once it is off
+  means the customer invents their own question, **nobody here can answer it**,
+  and the transfer expires back to them ~30 days later. No error, no row, no
+  screen: from the store's side it is simply an order that was never paid.
+  🔴 **THAT DECIDES THE ORDER OF OPERATIONS: the site must say this BEFORE
+  Kyle flips the switch, never after**, which is what he asked for in his own
+  words (*"Let me know when that's done and I'll take the auto deposit off"*).
+  Shipping early is free; shipping late is not.
+  🔴 **`ETRANSFER_SECURITY_ANSWER` must match Kyle's bank BYTE FOR BYTE**, and
+  it is the one value nothing in this repo can verify — the real copy lives in
+  his banking app. Confirmed as **`ember`** on 2026-10-25. His chat had floated
+  `embers` and *"at least 6 characters"*; the shorter spelling is the one that
+  was confirmed. **Re-confirm against his screen before changing it, never
+  from a chat message.**
+  - 🔴 **THE GUARD IS THE INVARIANT, NOT ONE CHECK PER SCREEN: *nowhere asks
+    for the money without also giving the password*.** A per-screen list only
+    covers the screens somebody remembered, and the forgotten one is the one
+    that costs a customer their money. `etransferPayment.test.ts` walks every
+    surface that names `SITE.etransferEmail` and fails unless it also names
+    the question **and** the answer.
+    🔑 **It found a second false sentence on its first run**, which is the
+    justification for writing it that way: `/cart`'s checkout step said *"Your
+    e-Transfer is set to auto-deposit, so no security **answer** is needed."*
+    A hand search for "security question" does not find it. The rule did;
+    reading would not have.
+  - ⚠️ **Import statements are stripped before every check (`noImports()`).**
+    Deleting the rendered fields from `/account` while leaving the import at
+    the top **passed every assertion** — the file still "named" the constant,
+    so the guard was reading an import rather than a render. Same shape as
+    `etransferNotice.test.ts`'s worst survivor, a prop accepted and ignored.
+    Comments are stripped too, for the eleventh time in this file.
+  - 🔴 **`ETRANSFER_AUTODEPOSIT` is ONE boolean every surface branches on.**
+    The dangerous state is a *partial* rollout — one screen saying "no
+    security question needed" beside another giving a password — because the
+    customer follows whichever they read first.
+  - **Four surfaces**: `/cart`'s pay panel and `/account/orders/[id]` render
+    both values as `CopyField`s (badged **NEW**, the `etransferNotice.ts`
+    chip, at Kyle's request that the change be unmissable); `/account`'s
+    pending-order line names them inline; the **order-confirmation email**
+    carries `{{etransferQuestion}}` / `{{etransferAnswer}}`.
+  - ⚠️ **The email placeholders are supplied even while autodeposit is on.**
+    An unfilled `{{…}}` renders as literal braces in a customer's inbox, and
+    the template is admin-editable, so the row and the code can disagree about
+    which placeholders exist.
+  - 🔴 **`supabase/migrations/2026_10_order_confirmation_template_reset.sql`
+    MUST BE RUN BY HAND or the email change does nothing.** `renderEmail()`
+    reads `email_templates` first, so a template ever saved in `/admin` keeps
+    sending the saved copy for ever — the trap
+    `2026_09_shipped_email_template_reset.sql` already exists for. It is
+    near-certain here: Deek said on 2026-10-22 that he was *"changing the
+    email coding and wording right now, it will take effect immediately"*, and
+    *immediately, with no deploy* is exactly what editing the template in
+    `/admin` does. Scoped to that one key; the other templates may have been
+    edited deliberately.
+  - ⚠️ **The callout is a white panel with a `--warn` border, not a 12.5px
+    aside at 65% white.** The sentence it replaces was the most dangerous this
+    panel has carried, and the step it describes *looks skippable*, which is
+    the entire problem.
+  - ⚠️ **`ETRANSFER_CHANGED_ON` moved `2026-10-09` → `2026-10-25`**, four days
+    before the 21-day window expired — for a **new customer-facing fact**, not
+    to silence the test. A returning customer now has two things to notice
+    rather than one. **That is the only legitimate reason to move it.**
+  - ⚠️ **No announcement email, deliberately** (same decision as the address
+    change): blasting the list risks the store being flagged and reported. The
+    details appear only after an order is placed — `/cart` and `/account` are
+    noindex and robots-disallowed — and a test asserts they are rendered in no
+    file outside `lib/`, `app/api/`, `app/cart/` and `app/account/`, mirroring
+    the allow-list `billingName.test.ts` applies to the address itself.
+  - **Import-free**, same rule as `shippingRates.ts` / `fx.ts` /
+    `etransferNotice.ts`, and **clock-free** — the `blogView.ts` hydration
+    trap; the state is a boolean somebody flips.
+  - Pinned by `etransferPayment.test.ts` (14 tests, **twelve mutations
+    verified**, including the auto-deposit sentence pasted back, the cart
+    fields dropped, the template placeholders removed, the sender no longer
+    supplying them, `/account` losing the password, a trailing space on the
+    answer, the answer blanked, the module growing an import, the placeholders
+    left undeclared, the order-detail page losing both fields, autodeposit
+    flipped true with the copy unchanged, and the question giving away its own
+    answer).
+    ⚠️ The `/auto-?deposit/` ban strips `ETRANSFER_AUTODEPOSIT` before
+    matching rather than being exempted by a looser pattern — every surface
+    imports and branches on it, so a bare pattern fails against correct code.
+    What must not survive is the word in **prose**.
+  ⏭️ **Not built, and asked for: making the question editable from `/admin`.**
+  It belongs as a dedicated, validated Payments screen — **never** a generic
+  `site_content` editor, for the reasons the Loyalty admin section records.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
   - 🔴 **THE ERC-20 WARNING IS THE MOST IMPORTANT TEXT ON THE SITE** (client,

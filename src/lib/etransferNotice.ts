@@ -33,8 +33,23 @@
 /** Flip to `false` to retire the badge. That is the whole switch. */
 export const ETRANSFER_ADDRESS_IS_NEW = true;
 
-/** The day the address changed — read only by the test, never by a render. */
-export const ETRANSFER_CHANGED_ON = '2026-10-09';
+/**
+ * The day the e-Transfer details last changed — read only by the test, never
+ * by a render.
+ *
+ * ⚠️ **Moved forward on 2026-10-25, and for a real change rather than to
+ * silence the test.** It was `2026-10-09`, the day the address moved, and that
+ * window was four days from expiring. On the 25th the account came off Interac
+ * **autodeposit**, so there is now a security question the customer has to set
+ * (`etransferPayment.ts`) — a second thing a returning customer has never had
+ * to do, arriving before they had finished noticing the first. The chip points
+ * at both.
+ *
+ * 🔴 This is the only legitimate reason to move this date: a NEW fact the
+ * customer has to notice. Moving it because the build went red is the thing
+ * the test exists to prevent.
+ */
+export const ETRANSFER_CHANGED_ON = '2026-10-25';
 
 /** "A couple weeks", with a few days of slack. The test fails after this. */
 export const NEW_BADGE_DAYS = 21;

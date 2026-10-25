@@ -12,6 +12,10 @@ import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL } from '@/lib/etransferNotice';
+import {
+  ETRANSFER_AUTODEPOSIT, ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER,
+  ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE,
+} from '@/lib/etransferPayment';
 import OrderItemThumb from '@/components/OrderItemThumb';
 import { FULFILLED_LABEL, UNFULFILLED_LABEL, FULFILLED_NOTE, FULFILLED_NOTE_NO_TRACKING, fulfilledVia } from '@/lib/fulfilmentCopy';
 
@@ -195,7 +199,38 @@ export default function OrderDetailPage() {
             />
             <CopyField label="Amount" value={`$${order.total.toFixed(2)} CAD`} />
             <CopyField label="Message / reference" value={order.order_number} mono />
+            {/* 🔴 The account came off autodeposit on 2026-10-25, so Interac
+                requires the sender to set a security question — and this
+                screen matters MORE than `/cart` for it, not less. Everyone
+                who reaches here is paying later, so they are furthest from
+                having read anything at checkout, and the address sitting here
+                without the password is half an instruction somebody will act
+                on. See `etransferPayment.ts`. */}
+            {!ETRANSFER_AUTODEPOSIT && (
+              <>
+                <CopyField
+                  label={ETRANSFER_QUESTION_LABEL}
+                  value={ETRANSFER_SECURITY_QUESTION}
+                  badge={ETRANSFER_NEW_LABEL}
+                />
+                <CopyField
+                  label={ETRANSFER_ANSWER_LABEL}
+                  value={ETRANSFER_SECURITY_ANSWER}
+                  badge={ETRANSFER_NEW_LABEL}
+                />
+              </>
+            )}
           </div>
+          {!ETRANSFER_AUTODEPOSIT && (
+            <p style={{
+              marginTop: 12, padding: '10px 12px', borderRadius: 'var(--r-sm)',
+              background: '#fff', border: '2px solid var(--warn)',
+              fontSize: 13, lineHeight: 1.55, color: 'var(--ink)',
+            }}>
+              <strong style={{ color: 'var(--warn)' }}>Set the security question above.</strong>{' '}
+              {ETRANSFER_SECURITY_NOTE}
+            </p>
+          )}
           {/* 🔴 This screen carried the copyable values and NO instruction about
               what may go in the message — and it is the screen a customer comes
               back to when they pay later, so it is where the field actually gets

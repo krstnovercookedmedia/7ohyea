@@ -20,6 +20,10 @@ import { SkeletonOrderRow } from '@/components/Skeleton';
 import type { User } from '@supabase/supabase-js';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
+import {
+  ETRANSFER_AUTODEPOSIT, ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER,
+  ETRANSFER_QUESTION_LABEL,
+} from '@/lib/etransferPayment';
 
 type AccountTab = 'orders' | 'saved' | 'profile';
 
@@ -215,9 +219,22 @@ function OrdersSection({ user }: { user: User }) {
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              {/* 🔴 Names the security question as well as the address, and
+                  that is not optional tidiness: the account came off
+                  autodeposit on 2026-10-25, so an address WITHOUT the password
+                  is half an instruction — and it is the half a customer can
+                  act on. They send, nobody here can answer their own question,
+                  and the transfer expires back to them with nothing on our
+                  side failing. See `etransferPayment.ts`. Kept to one line;
+                  the copyable fields live on the order page behind View
+                  details. */}
               {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
                 <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
                   Send e-Transfer to <strong>{SITE.etransferEmail}</strong>, ref <strong>{order.order_number}</strong>
+                  {!ETRANSFER_AUTODEPOSIT && (
+                    <> — {ETRANSFER_QUESTION_LABEL.toLowerCase()} <strong>{ETRANSFER_SECURITY_QUESTION}</strong>,
+                    {' '}answer <strong>{ETRANSFER_SECURITY_ANSWER}</strong></>
+                  )}
                 </p>
               )}
               {!(order.payment_status === 'pending' && order.payment_method === 'etransfer') && <div style={{ flex: 1 }} />}

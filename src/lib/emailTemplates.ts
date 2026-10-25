@@ -68,6 +68,8 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       { key: 'total', desc: 'Order total, e.g. 42.00' },
       { key: 'addressLine', desc: 'Shipping address' },
       { key: 'etransferEmail', desc: 'e-Transfer recipient email' },
+      { key: 'etransferQuestion', desc: 'Security question the customer must set' },
+      { key: 'etransferAnswer', desc: 'Answer to that security question' },
     ],
     subject: 'Order received: {{orderNumber}}',
     body: `
@@ -91,7 +93,10 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
           <tr><td style="padding:3px 0;font-size:13px;color:#374151;width:90px">Send to</td><td style="padding:3px 0;font-size:13px;font-weight:600">{{etransferEmail}}</td></tr>
           <tr><td style="padding:3px 0;font-size:13px;color:#374151">Amount</td><td style="padding:3px 0;font-size:13px;font-weight:600">$\{{total}} CAD</td></tr>
           <tr><td style="padding:3px 0;font-size:13px;color:#374151">Message</td><td style="padding:3px 0;font-size:13px;font-weight:600;font-family:monospace">{{orderNumber}}</td></tr>
+          <tr><td style="padding:3px 0;font-size:13px;color:#374151">Security question</td><td style="padding:3px 0;font-size:13px;font-weight:600">{{etransferQuestion}} <span style="background:#ffe9a8;color:#3d2c00;border:1px solid #e8c766;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;letter-spacing:.08em">NEW</span></td></tr>
+          <tr><td style="padding:3px 0;font-size:13px;color:#374151">Answer</td><td style="padding:3px 0;font-size:13px;font-weight:600">{{etransferAnswer}} <span style="background:#ffe9a8;color:#3d2c00;border:1px solid #e8c766;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;letter-spacing:.08em">NEW</span></td></tr>
         </table>
+        <p style="margin:10px 0 0;font-size:13px;color:#b45309;line-height:1.5"><strong>Your bank will ask you to set a security question.</strong> Use exactly the two above — we cannot accept the transfer otherwise.</p>
       </div>
 
       <p style="margin:0;font-size:13px;color:#9ca3af">Order will be fulfilled within 1–2 business days of payment. Questions? Reply to this email.</p>`,
