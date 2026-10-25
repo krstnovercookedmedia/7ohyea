@@ -2827,3 +2827,45 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
   .welcome-pop { padding: 26px 18px 18px; }
   .welcome-pop-h { font-size: 22px; }
 }
+
+/* ── The yellow e-Transfer banner (`EtransferBanner.tsx`, 2026-10-25) ──────────
+   Directly under the red notice, inside `.site-top`, so it stays pinned with it.
+   Yellow with near-black text so it stands apart from the red; ~1.5× the red
+   bar's height (red: 58–63px on a phone, 48–50px on desktop). Not dismissible.
+   🔴 The placeholder SHARES the min-height rule, so the server-rendered empty
+   box and the real bar are the same height and nothing jumps when the text
+   lands. The `.ph` variant carries no text — the password is never in the HTML. */
+.et-banner {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 92px;
+  padding: 12px 16px;
+  background: #ffd23f;
+  color: #1a1400;
+  text-align: center;
+  text-decoration: none;
+  border-bottom: 1px solid #d9a800;
+}
+.et-banner:hover .et-banner-text { text-decoration: underline; }
+.et-banner:focus-visible { outline: 3px solid #1a1400; outline-offset: -3px; }
+.et-banner-text {
+  font-size: 16px; line-height: 1.35; font-weight: 700;
+  max-width: 1100px;
+  overflow-wrap: anywhere;
+}
+.et-banner-text strong { font-weight: 900; }
+@media (max-width: 400px) {
+  .et-banner-text { font-size: 15px; }
+}
+/* Two lines at 320px, not three. */
+@media (max-width: 359px) {
+  .et-banner { padding: 10px 12px; }
+  .et-banner-text { font-size: 14px; }
+}
+/* Tablet: the text fits one line and the red bar is ~44px, so 92px would be 2×. */
+@media (min-width: 561px) and (max-width: 768px) {
+  .et-banner { min-height: 66px; }
+}
+@media (min-width: 769px) {
+  .et-banner { min-height: 74px; padding: 14px 24px; }
+  .et-banner-text { font-size: 18px; }
+}

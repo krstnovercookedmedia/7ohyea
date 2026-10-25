@@ -29,6 +29,7 @@ import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
+import { ETRANSFER_BANNER_ENABLED, ETRANSFER_BANNER_LEAD, etransferBannerText } from '@/lib/etransferBanner';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SIGNUP_BENEFIT, SIGNUP_FINE_PRINT } from '@/lib/signupCopy';
@@ -336,6 +337,19 @@ export default function CartPage() {
   // useEtransferPayment for why a value that appears late is fine and one that
   // rewrites itself under the customer is not.
   const { pay: etPay, ready: payReady } = useEtransferPayment();
+  // The yellow "NEW e-Transfer details" box on the checkout step — the same
+  // message as the site-wide bar, plus the address, which only this noindex
+  // route may print. One switch: `ETRANSFER_BANNER_ENABLED`.
+  const etDetailsBox = ETRANSFER_BANNER_ENABLED && payReady && !etPay.autodeposit ? (
+    <div role="note" style={{
+      padding: '14px 16px', background: '#ffd23f', color: '#1a1400',
+      border: '2px solid #1a1400', borderRadius: 'var(--r-sm)',
+      fontSize: 15, lineHeight: 1.45, fontWeight: 600, overflowWrap: 'anywhere',
+    }}>
+      <strong style={{ fontWeight: 900 }}>{ETRANSFER_BANNER_LEAD}</strong>{' '}
+      {etransferBannerText(etPay, SITE.etransferEmail)}
+    </div>
+  ) : null;
   // USD/CAD for the crypto screen's converted amount. `null` while unknown,
   // which is also the permanent state when /api/fx cannot answer — the crypto
   // block then asks the customer to convert the total themselves, exactly as it
@@ -1807,6 +1821,7 @@ export default function CartPage() {
                     <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--forest)', color: '#fff', display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0 }}>2</span>
                     Payment method
                   </h2>
+                  {etDetailsBox && <div style={{ marginBottom: 16 }}>{etDetailsBox}</div>}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {([
                       { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex. Pay securely after ordering', Icon: IconCard },
@@ -1934,6 +1949,8 @@ export default function CartPage() {
                   {formError && (
                     <p role="alert" style={{ marginTop: 12, fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{formError}</p>
                   )}
+
+                  {form.paymentMethod === 'etransfer' && etDetailsBox && <div style={{ marginTop: 16 }}>{etDetailsBox}</div>}
 
                   <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
                     <button className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={() => setStep('cart')}>← Back</button>
