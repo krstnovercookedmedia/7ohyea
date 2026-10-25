@@ -32,10 +32,12 @@ export const SITE = {
   /**
    * Interac e-Transfer recipient shown to customers on the payment screen.
    *
-   * 🔴 This is a BANK DEPOSIT ADDRESS, not an inbox. It is auto-deposit on the
-   * business account, and the customer sees `1610968 B.C. LTD.` as the payee
-   * name when their bank confirms the transfer. Changed 2026-10-09 (owner: new
-   * business account); `contactEmail` deliberately did NOT change with it —
+   * 🔴 Changed to `support@emberpeaks.ca` on 2026-10-25 (client), the same day
+   * the account came OFF auto-deposit. With auto-deposit off Interac EMAILS this
+   * address a link to accept each transfer, so it must be a mailbox that
+   * actually receives mail — on 2026-10-25 `emberpeaks.ca` had NO MX record.
+   * Was `emberpeaksinc@gmail.com` from 2026-10-09 (owner: new business
+   * account); `contactEmail` deliberately did NOT change with it —
    * asked directly, the answer was *"Just the payment one"*.
    *
    * ⚠️ So the two are no longer the same string, and anything that means
@@ -53,7 +55,7 @@ export const SITE = {
    * the form inquiries, the subscriber digest and the admin password-reset
    * allow-list, and would still not have changed the address a customer pays.
    */
-  etransferEmail: 'emberpeaksinc@gmail.com',
+  etransferEmail: 'support@emberpeaks.ca',
 
   /**
    * Optional full-bleed hero banner background image (wide, ~2000px+).

@@ -56,7 +56,7 @@ describe('the two addresses are distinct jobs', () => {
     // money to an account the owner has moved off, and nothing else would say
     // so — an e-Transfer to a closed auto-deposit address simply bounces days
     // later, to the customer, not to us.
-    expect(SITE.etransferEmail).toBe('emberpeaksinc@gmail.com');
+    expect(SITE.etransferEmail).toBe('support@emberpeaks.ca');
   });
 
   it('the contact address did NOT move with it', () => {
