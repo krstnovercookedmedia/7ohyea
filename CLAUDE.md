@@ -496,7 +496,11 @@ re-propose rendering text as a picture to hide it from search.**
     name every time so far. The residual gap is a card in someone else's name
     (a gift, a spouse's card) landing on a total shared with another pending
     order. `/admin` → Overview's summed "Pending payment" is the tool for it.
-- **e-Transfer:** to **`emberpeaksinc@gmail.com`**, changed 2026-10-09. Address
+- **e-Transfer:** to **`support@emberpeaks.ca`**, changed 2026-10-25 (client),
+  the same day the account came OFF auto-deposit. ⚠️ With auto-deposit off,
+  Interac emails this address a link to accept each transfer, and on
+  2026-10-25 `emberpeaks.ca` had **no MX record** — it must receive mail before
+  this goes live. Was a Gmail auto-deposit address from 2026-10-09. Address
   is `SITE.etransferEmail`.
   ⚠️ **It was on auto-deposit until 2026-10-25 and is NOT any more** — there is
   a security question now, and nothing may go back to saying otherwise. See
@@ -523,7 +527,7 @@ re-propose rendering text as a picture to hide it from search.**
   form inquiries, the subscriber digest and the **admin password-reset
   allow-list**, and would still not have changed what a customer pays. Third
   time in this file a note has asserted behaviour the code does not have.
-  🔴 **The new address CONTAINS the billing entity** (`emberpeaksinc@…`), one
+  🔴 **The new address CONTAINS the billing entity** (`…@emberpeaks.ca`), one
   day after it was stripped off every crawlable page. It is safe only because
   every surface that prints it is `/cart`, `/account` or an email — all
   noindex, robots-disallowed or not pages at all — and `billingName.test.ts`
@@ -5753,7 +5757,7 @@ counts.
   they answer different questions.
   🔴 **They DIVERGED on 2026-10-09** and this note used to end "both are
   `7ohyea@gmail.com` today". Contact is still that; payment is now
-  `emberpeaksinc@gmail.com`, a bank auto-deposit address rather than an inbox —
+  `support@emberpeaks.ca` (since 2026-10-25), the e-Transfer deposit address —
   see the e-Transfer bullet under Payments for the full story, including the two
   crypto surfaces that were reading the wrong one. **The rule: money goes to
   `etransferEmail`, messages go to `contactEmail`.** It is not inferable from

@@ -36,7 +36,7 @@ export const SITE = {
    * the account came OFF auto-deposit. With auto-deposit off Interac EMAILS this
    * address a link to accept each transfer, so it must be a mailbox that
    * actually receives mail — on 2026-10-25 `emberpeaks.ca` had NO MX record.
-   * Was `emberpeaksinc@gmail.com` from 2026-10-09 (owner: new business
+   * Was a Gmail auto-deposit address from 2026-10-09 (owner: new business
    * account); `contactEmail` deliberately did NOT change with it —
    * asked directly, the answer was *"Just the payment one"*.
    *

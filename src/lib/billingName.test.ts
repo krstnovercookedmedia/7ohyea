@@ -46,7 +46,7 @@ const ENTITY = /ember\s*peaks/i;
 const ALLOWED = [/^app\/cart\//, /^lib\/orderEmails\.ts$/];
 
 /**
- * 🔴 The e-Transfer address CONTAINS the entity — `emberpeaksinc@gmail.com`,
+ * 🔴 The e-Transfer address CONTAINS the entity — `support@emberpeaks.ca`,
  * set 2026-10-09 when the owner moved to a new business account. It is a bank
  * auto-deposit address, so it cannot be spelled around; a customer types it
  * into their banking app and a near-miss is money sent to a stranger.
