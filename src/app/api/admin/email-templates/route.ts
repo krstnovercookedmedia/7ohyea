@@ -7,22 +7,20 @@ import { SITE } from '@/config/site';
 import { RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
 import { absoluteUrl } from '@/lib/seo';
 import { ABANDONED_CART_EMAIL_KEY, abandonedCartEnabledFrom, abandonedCartValue } from '@/lib/abandonedCartSetting';
-import { ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER } from '@/lib/etransferPayment';
+import { getEtransferPayment } from '@/lib/etransferPaymentServer';
 
 const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
 
 // Sample values so admins can preview / send a test without a real order.
+// ⚠️ The e-Transfer question and answer are NOT in here — they are the two
+// sample values that must be the LIVE ones, so they are merged in per request
+// by `sample()` below.
 const SAMPLE: Record<string, string> = {
   firstName: 'Alex', name: 'Alex Chen', orderNumber: 'ORD-DEMO123',
   subtotal: '30.00', shippingAmt: '12.00', taxAmt: '5.04',
   total: '42.00', min: '25', code: 'COMEBACK5',
   addressLine: '123 Main St, Vancouver, BC, V6B 1A1',
   etransferEmail: SITE.etransferEmail,
-  // The REAL question and answer, not invented sample text. This preview is
-  // what the owner proof-reads the template against, and a placeholder value
-  // here would let a wrong one ship while the screen looked right.
-  etransferQuestion: ETRANSFER_SECURITY_QUESTION,
-  etransferAnswer: ETRANSFER_SECURITY_ANSWER,
   carrierText: ' via Canada Post',
   // Absolute, always. These render inside emails, where a relative path has no
   // base to resolve against and the link is dead on arrival.
@@ -51,6 +49,21 @@ const SAMPLE: Record<string, string> = {
   link: absoluteUrl('/account/reset-password'),
   expiry: RESET_EXPIRY_TEXT,
 };
+
+/**
+ * The sample set, with the e-Transfer question and answer resolved LIVE.
+ *
+ * 🔴 **They must be the real stored values, not sample text and not the
+ * compiled-in defaults.** This preview is the only place the owner proof-reads
+ * the order-confirmation email, and a test send is what they check the wording
+ * against — so a hardcoded pair would show them the old password while
+ * customers were being sent the new one, which is precisely the drift the
+ * editable setting exists to remove. One read per preview is nothing.
+ */
+async function sampleValues(): Promise<Record<string, string>> {
+  const pay = await getEtransferPayment(createServiceClient());
+  return { ...SAMPLE, etransferQuestion: pay.question, etransferAnswer: pay.answer };
+}
 
 export async function GET(req: NextRequest) {
   if (!requirePerm(req, 'emails')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -150,14 +163,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Enter a valid test email address' }, { status: 400 });
   }
   const { emailWrapper } = await import('@/lib/email');
-  const fill = (s: string) => s.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k) => SAMPLE[k] ?? '');
+  const sample = await sampleValues();
+  const fill = (s: string) => s.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k) => sample[k] ?? '');
   // Use the provided draft if given, else the saved/default render.
   let outSubject: string, outHtml: string;
   if (subject && body) {
     outSubject = fill(subject);
     outHtml = emailWrapper(fill(body));
   } else if (key && (KEYS as string[]).includes(key)) {
-    const r = await renderEmail(key as TemplateKey, SAMPLE);
+    const r = await renderEmail(key as TemplateKey, sample);
     outSubject = r.subject; outHtml = r.html;
   } else {
     return NextResponse.json({ error: 'Nothing to send' }, { status: 400 });

@@ -3,7 +3,8 @@ import { renderEmail } from './emailTemplates';
 import { orderLines, type OrderLineItem } from './orderLine';
 import { absoluteUrl } from './seo';
 import { SITE } from '@/config/site';
-import { ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER } from './etransferPayment';
+import { getEtransferPayment } from './etransferPaymentServer';
+import { createServiceClient } from './supabase';
 import type { Product } from './products';
 
 // The email a customer gets when an order is PLACED — one implementation, for
@@ -69,6 +70,13 @@ export async function orderPlacedEmail(
     .filter(Boolean).join(', ');
 
   if (o.payment_method === 'etransfer') {
+    // 🔴 Read HERE rather than taken as an argument, so no call site can forget
+    // it. This email is built from two places — checkout and the admin's Resend
+    // button — and a parameter one of them omits is silent: the receipt simply
+    // carries the compiled-in default, which is the stale password this whole
+    // setting exists to stop. Same reasoning as `defaultParcel`'s lines.
+    // ⚠️ Inside the branch, so a card or crypto order costs no extra read.
+    const pay = await getEtransferPayment(createServiceClient());
     return renderEmail('order_confirmation', {
       name: o.name ?? '',
       orderNumber,
@@ -80,13 +88,15 @@ export async function orderPlacedEmail(
       addressLine,
       etransferEmail: SITE.etransferEmail,
       // 🔴 The account came off autodeposit on 2026-10-25, so Interac requires
-      // the sender to set a security question. Supplied even while
-      // ETRANSFER_AUTODEPOSIT is true: an unfilled `{{…}}` placeholder renders
-      // as literal braces in a customer's inbox, and the template is
-      // admin-editable, so the row and the code can disagree about which
-      // placeholders exist. See `etransferPayment.ts`.
-      etransferQuestion: ETRANSFER_SECURITY_QUESTION,
-      etransferAnswer: ETRANSFER_SECURITY_ANSWER,
+      // the sender to set a security question. Supplied even while autodeposit
+      // is ON: an unfilled `{{…}}` placeholder renders as literal braces in a
+      // customer's inbox, and the template is admin-editable, so the row and
+      // the code can disagree about which placeholders exist.
+      // 🔑 This is the ONE surface that is never stale — it is rendered on the
+      // server from whatever is stored at send time, with no fallback path to
+      // go wrong. See `etransferPaymentServer.ts`.
+      etransferQuestion: pay.question,
+      etransferAnswer: pay.answer,
     });
   }
 

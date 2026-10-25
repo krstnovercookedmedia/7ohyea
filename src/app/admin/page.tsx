@@ -7,6 +7,12 @@ import Lightbox from '@/components/Lightbox';
 import { formatPhone } from '@/lib/phone';
 import { isPoBox, PO_BOX_CARRIERS } from '@/lib/poBox';
 import { ADMIN_ROLES, CUSTOM_ROLE, NO_ROLE, permsForRole, roleFor, roleHelp, roleLabel } from '@/lib/adminRoles';
+// Import-free module, so the panel reads the validation and the defaults
+// without dragging anything server-side into the client bundle.
+import {
+  ETRANSFER_MAX_ANSWER, ETRANSFER_MAX_QUESTION, etransferWarnings, validateEtransferPayment,
+  type EtransferDraft, type EtransferPayment,
+} from '@/lib/etransferPayment';
 import { EXPORT_SCOPES, selectOrdersForExport, exportFilename, inDateRange, type ExportScopeId } from '@/lib/orderExport';
 import { orderTotals } from '@/lib/orderTotals';
 import { repeatRate, type ProductSalesRow } from '@/lib/productSales';
@@ -7042,6 +7048,175 @@ function ReviewsSection() {
 
 interface EmailTpl { key: string; label: string; description: string; placeholders: { key: string; desc: string }[]; subject: string; body: string; customized: boolean; defaultSubject: string; defaultBody: string; }
 
+// /admin → Emails → "Payment instructions".
+//
+// 🔴 **NOT a new sidebar item.** The nav's vertical budget is spent (see
+// CLAUDE.md, "Admin panel layout"), and a new *section* would also need a new
+// permission — which is baked into the session token at login, so it would be
+// invisible to every signed-in admin until granted AND they signed in again.
+// That is exactly why Form inquiries is a sub-view of Messages rather than a
+// fifteenth item, and the same answer applies here.
+// 🔑 **Emails is the right tab rather than merely the cheapest one**: these two
+// values are placeholders in the order-confirmation template edited three
+// cards below, so the screen that renders `{{etransferQuestion}}` is the screen
+// that sets it.
+function PaymentInstructionsCard() {
+  const pInput: React.CSSProperties = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
+  const pLabel: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', margin: '0 0 6px' };
+
+  const [draft, setDraft] = useState<EtransferDraft | null>(null);
+  const [saved, setSaved] = useState<EtransferDraft | null>(null);
+  const [defaults, setDefaults] = useState<EtransferPayment | null>(null);
+  const [differs, setDiffers] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  const load = () => {
+    aFetch('/api/admin/payment-info')
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(d => {
+        const p: EtransferDraft = { autodeposit: !!d.pay?.autodeposit, question: d.pay?.question ?? '', answer: d.pay?.answer ?? '' };
+        setDraft(p); setSaved(p); setDefaults(d.defaults ?? null); setDiffers(!!d.differs);
+      })
+      .catch(() => setLoadFailed(true));
+  };
+  useEffect(load, []);
+
+  if (loadFailed) {
+    // 🔴 Says so rather than rendering an empty form. A blank question box that
+    // looks editable is one Save away from wiping the live value.
+    return (
+      <div className="card" style={{ padding: '20px 24px', marginBottom: 18, border: '1px solid var(--warn)' }}>
+        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Payment instructions</div>
+        <p style={{ fontSize: 13.5, color: 'var(--warn)' }}>
+          Couldn&apos;t load the current settings, so they are not shown — reload to try again.
+          Nothing has changed on the site.
+        </p>
+      </div>
+    );
+  }
+  if (!draft || !saved) return null;
+
+  const errors = validateEtransferPayment(draft);
+  const warnings = etransferWarnings(draft);
+  const dirty = draft.autodeposit !== saved.autodeposit
+    || draft.question.trim() !== saved.question.trim()
+    || draft.answer.trim() !== saved.answer.trim();
+
+  const set = <K extends keyof EtransferDraft>(k: K, v: EtransferDraft[K]) =>
+    setDraft(d => (d ? { ...d, [k]: v } : d));
+
+  const save = async () => {
+    if (errors.length) return;
+    setBusy(true);
+    try {
+      // ⚠️ `aFetch` does not throw on a 4xx — the rule this panel keeps
+      // relearning. A refused write that reported "Saved" would leave the owner
+      // believing customers are being given a password the store never stored.
+      const r = await aFetch('/api/admin/payment-info', { method: 'PUT', body: JSON.stringify(draft) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) {
+        const p: EtransferDraft = { autodeposit: !!d.pay?.autodeposit, question: d.pay?.question ?? '', answer: d.pay?.answer ?? '' };
+        setDraft(p); setSaved(p); setDefaults(d.defaults ?? null); setDiffers(!!d.differs);
+        setNotice('Saved — live on the site within a minute.');
+        setTimeout(() => setNotice(''), 4000);
+      } else {
+        setNotice(d.error || `Could not save (HTTP ${r.status})`);
+      }
+    } catch { setNotice('Could not reach the server'); }
+    setBusy(false);
+  };
+
+  return (
+    <div className="card" style={{ padding: '20px 24px', marginBottom: 18 }}>
+      <div style={{ fontSize: 15, fontWeight: 700 }}>Payment instructions</div>
+      <div style={{ fontSize: 13, color: 'var(--ink-3)', margin: '2px 0 14px' }}>
+        What a customer paying by e-Transfer is told to type into their banking app. Shown on the
+        order screen, on their order page, and in the order confirmation email.
+      </div>
+
+      {/* The switch that decides whether any of it is shown at all. */}
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+        padding: '10px 14px', marginBottom: 14, borderRadius: 'var(--r-sm)',
+        background: draft.autodeposit ? 'var(--paper-2)' : 'var(--warn-bg)', border: '1px solid var(--line)',
+      }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600, color: draft.autodeposit ? 'var(--ink-2)' : 'var(--warn)' }}>
+          {draft.autodeposit
+            ? 'Auto-deposit is ON — the bank never asks for a security question, so none is shown.'
+            : 'Auto-deposit is OFF — the customer must set the question and answer below.'}
+        </span>
+        <button className="btn btn-ghost btn-sm" onClick={() => set('autodeposit', !draft.autodeposit)}>
+          {draft.autodeposit ? 'Turn auto-deposit off' : 'Turn auto-deposit on'}
+        </button>
+      </div>
+
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}>
+        <div>
+          <label style={pLabel} htmlFor="et-q">Security question</label>
+          <input id="et-q" style={pInput} value={draft.question} maxLength={ETRANSFER_MAX_QUESTION}
+            onChange={e => set('question', e.target.value)} />
+        </div>
+        <div>
+          <label style={pLabel} htmlFor="et-a">Answer</label>
+          <input id="et-a" style={pInput} value={draft.answer} maxLength={ETRANSFER_MAX_ANSWER}
+            onChange={e => set('answer', e.target.value)} />
+        </div>
+      </div>
+
+      {/* 🔴 THE ANSWER MUST MATCH THE BANK, and nothing here can check that.
+          It is the one value in the panel whose correctness lives entirely
+          outside this system, so the screen says so instead of implying the
+          save is the end of the job. */}
+      <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '10px 0 0', lineHeight: 1.55 }}>
+        Set the <strong>same answer in your bank</strong> first. Interac compares it character for
+        character, and nothing here can check what your account expects — if the two differ, every
+        e-Transfer becomes unclaimable and nothing on this site will report it.
+      </p>
+
+      {warnings.map((w, i) => (
+        <p key={i} style={{ fontSize: 12.5, color: 'var(--warn)', margin: '8px 0 0', lineHeight: 1.5 }}>⚠️ {w}</p>
+      ))}
+      {errors.map((e, i) => (
+        <p key={i} style={{ fontSize: 12.5, color: 'var(--forest)', margin: '8px 0 0', fontWeight: 600, lineHeight: 1.5 }}>{e}</p>
+      ))}
+
+      {/* 🔴 The drift warning. Once a value is stored, the constant compiled
+          into the site is a STALE FALLBACK: a customer whose browser cannot
+          reach the settings is shown it, and their bank refuses the transfer.
+          Nothing in the code can close that, so it is made visible to the only
+          person who can — at the moment they create it, naming the file and
+          the exact value. See src/lib/etransferPayment.ts. */}
+      {differs && defaults && (
+        <div style={{
+          marginTop: 14, padding: '10px 14px', borderRadius: 'var(--r-sm)',
+          background: 'var(--warn-bg)', border: '1px solid var(--warn)', fontSize: 12.5, lineHeight: 1.6,
+        }}>
+          {/* ⚠️ The word "developer" must not appear anywhere in this panel —
+              `adminDevSections.test.ts` greps the whole file for it, because
+              nothing an owner can read may reveal that the role exists. This
+              copy said it and the guard caught it. */}
+          <strong style={{ color: 'var(--warn)' }}>This still needs a code change.</strong>{' '}
+          These settings no longer match the values built into the site
+          (<span className="mono">{defaults.question}</span> / <span className="mono">{defaults.answer}</span>),
+          which is what a customer is shown if their browser can&apos;t load this setting. Until the
+          two agree, that customer would be given the old answer. Send{' '}
+          <span className="mono">src/lib/etransferPayment.ts</span> to whoever maintains the site.
+        </div>
+      )}
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14, flexWrap: 'wrap' }}>
+        <button className="btn btn-primary btn-sm" onClick={save} disabled={busy || !dirty || errors.length > 0}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+        {dirty && <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>Unsaved changes</span>}
+        {notice && <span style={{ fontSize: 12.5, color: 'var(--ink-2)', fontWeight: 600 }}>{notice}</span>}
+      </div>
+    </div>
+  );
+}
+
 function EmailsSection() {
   const eInput: React.CSSProperties = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
   const eLabel: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', margin: '0 0 6px' };
@@ -7101,6 +7276,10 @@ function EmailsSection() {
         <input value={testTo} onChange={e => setTestTo(e.target.value)} placeholder="you@email.com" style={{ ...eInput, maxWidth: 260 }} />
         <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>Send yourself a test of any email below (uses sample data).</span>
       </div>
+      {/* Above the templates: the order-confirmation template three cards down
+          renders {{etransferQuestion}} / {{etransferAnswer}}, and this is where
+          those two come from. */}
+      <PaymentInstructionsCard />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {tpls.map(t => (
           <div key={t.key} className="card" style={{ padding: '20px 24px' }}>

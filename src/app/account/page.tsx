@@ -21,9 +21,9 @@ import type { User } from '@supabase/supabase-js';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import {
-  ETRANSFER_AUTODEPOSIT, ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER,
   ETRANSFER_QUESTION_LABEL,
 } from '@/lib/etransferPayment';
+import { useEtransferPayment } from '@/lib/useEtransferPayment';
 
 type AccountTab = 'orders' | 'saved' | 'profile';
 
@@ -62,6 +62,8 @@ function OrdersSection({ user }: { user: User }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [reordering, setReordering] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  // The live e-Transfer question/answer, for the pending-order line below.
+  const { pay: etPay, ready: payReady } = useEtransferPayment();
   const addItem = useCart(s => s.addItem);
   const clearCart = useCart(s => s.clearCart);
 
@@ -231,9 +233,9 @@ function OrdersSection({ user }: { user: User }) {
               {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
                 <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
                   Send e-Transfer to <strong>{SITE.etransferEmail}</strong>, ref <strong>{order.order_number}</strong>
-                  {!ETRANSFER_AUTODEPOSIT && (
-                    <> — {ETRANSFER_QUESTION_LABEL.toLowerCase()} <strong>{ETRANSFER_SECURITY_QUESTION}</strong>,
-                    {' '}answer <strong>{ETRANSFER_SECURITY_ANSWER}</strong></>
+                  {payReady && !etPay.autodeposit && (
+                    <> — {ETRANSFER_QUESTION_LABEL.toLowerCase()} <strong>{etPay.question}</strong>,
+                    {' '}answer <strong>{etPay.answer}</strong></>
                   )}
                 </p>
               )}

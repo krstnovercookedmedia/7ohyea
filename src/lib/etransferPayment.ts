@@ -90,3 +90,169 @@ export const ETRANSFER_ANSWER_LABEL = 'Answer';
  */
 export const ETRANSFER_SECURITY_NOTE =
   'Your bank will ask you to set a security question. Use exactly these — we cannot accept the transfer otherwise.';
+
+// ───────────────────────────────────────────────────────────────────────────
+// EDITABLE FROM /admin → Emails → "Payment instructions" (added 2026-10-25)
+// ───────────────────────────────────────────────────────────────────────────
+//
+// 🔴 **The three constants above are now DEFAULTS, not the live values.** The
+// stored row wins wherever one exists. They are kept — rather than deleted in
+// favour of the database — for two reasons, and both are load-bearing:
+//   · they are what every client surface renders if the settings request fails,
+//     and a payment panel that shows no password at all is a lost order;
+//   · they are what a store with no row has always shown, so a fresh deployment
+//     is correct with nothing configured.
+//
+// ⚠️ **Which makes a DRIFT the one real hazard here**, and it is worth stating
+// plainly because nothing in the code can close it: once a value is stored, the
+// constant above is a *stale* fallback, and a customer whose browser cannot
+// reach `/api/payment-info` is shown a password their bank will refuse. The
+// admin screen therefore says so, names this file, and prints the exact line to
+// change. **If you edit the stored value, edit the constant to match.**
+//
+// 🔴 **`site_content` rows, NOT a migration and NOT env vars** — the
+// `abandonedCartSetting.ts` reasoning exactly. Every migration in this project
+// is applied by hand, and a setting that stays inert until somebody remembers
+// one gets reported as broken; an env var puts it behind a redeploy, which is
+// the developer this change exists to remove.
+// ⚠️ They are written through ONE route that accepts only these three keys.
+// `site_content` must never get a generic editor again (CLAUDE.md, "Loyalty
+// admin"), and `loyaltyEditor.test.ts` fails the build on a route that upserts
+// an unconstrained key.
+
+export const ETRANSFER_KEYS = {
+  autodeposit: 'etransfer_autodeposit',
+  question: 'etransfer_security_question',
+  answer: 'etransfer_security_answer',
+} as const;
+
+export interface EtransferPayment {
+  autodeposit: boolean;
+  question: string;
+  answer: string;
+}
+
+/** What the site shows with nothing stored, and what it falls back to. */
+export const ETRANSFER_DEFAULTS: EtransferPayment = {
+  autodeposit: ETRANSFER_AUTODEPOSIT,
+  question: ETRANSFER_SECURITY_QUESTION,
+  answer: ETRANSFER_SECURITY_ANSWER,
+};
+
+/**
+ * Length caps.
+ *
+ * ⚠️ These are a **paste guard, not Interac's rule.** Interac does cap both
+ * fields and this sandbox cannot verify the numbers, so they are set generously
+ * on purpose: refusing a value the owner's own bank accepts would be worse than
+ * letting a long one through, and a value longer than the bank allows cannot be
+ * entered there anyway — the customer finds out immediately rather than losing
+ * money. What they really stop is a whole paragraph pasted into the box.
+ */
+export const ETRANSFER_MAX_QUESTION = 80;
+export const ETRANSFER_MAX_ANSWER = 40;
+
+/** Words that should not be the answer — a warning on screen, never a refusal. */
+const BRANDISH = ['7oh', '7ohyea', 'kratom', 'mitragynine'];
+
+export interface EtransferDraft {
+  autodeposit: boolean;
+  question: string;
+  answer: string;
+}
+
+/**
+ * Refusals. Empty array = saveable.
+ *
+ * 🔴 **Checked in the route as well as the form.** The panel's copy is a
+ * courtesy; the route is what writes the value a customer retypes into their
+ * banking app, and it is reachable with any body. Same rule as
+ * `isCanadianPostal` — a validator wired to one screen is not a rule the store
+ * enforces, and the two look identical from outside.
+ */
+export function validateEtransferPayment(d: EtransferDraft): string[] {
+  const errors: string[] = [];
+  const q = d.question.trim();
+  const a = d.answer.trim();
+
+  // Only meaningful while autodeposit is OFF — with it on the bank never asks,
+  // so a blank pair is a legitimate state to save on the way to turning it on.
+  if (!d.autodeposit) {
+    if (!q) errors.push('Security question is required while auto-deposit is off.');
+    if (!a) errors.push('Answer is required while auto-deposit is off.');
+  }
+  if (q.length > ETRANSFER_MAX_QUESTION) errors.push(`Security question is longer than ${ETRANSFER_MAX_QUESTION} characters.`);
+  if (a.length > ETRANSFER_MAX_ANSWER) errors.push(`Answer is longer than ${ETRANSFER_MAX_ANSWER} characters.`);
+
+  // "What is the answer? → answer" is a question anyone can guess, which is the
+  // whole point of there being one. Refused rather than warned: it is a clear
+  // mistake and trivially avoidable.
+  if (q && a && q.toLowerCase().includes(a.toLowerCase())) {
+    errors.push('The question gives the answer away — the answer must not appear in it.');
+  }
+  return errors;
+}
+
+/**
+ * Advice that does NOT block a save.
+ *
+ * Kyle, choosing the first answer: *"at least it's similar to the email address
+ * and not related to anything 7oh"* — an answer naming the product puts it in
+ * the customer's own banking record. That is his judgement, not a rule, so the
+ * screen says it and the owner decides.
+ */
+export function etransferWarnings(d: EtransferDraft): string[] {
+  const out: string[] = [];
+  const a = d.answer.trim().toLowerCase();
+  if (a && BRANDISH.some(w => a.includes(w))) {
+    out.push('This answer names the brand or product, so it appears in the customer’s banking record. A neutral word is safer.');
+  }
+  if (d.answer !== d.answer.trim() || d.question !== d.question.trim()) {
+    out.push('Leading or trailing spaces were removed — Interac compares the answer character for character.');
+  }
+  return out;
+}
+
+/**
+ * Stored rows → the live values. Anything missing, blank or unusable falls back
+ * to the default rather than rendering an empty field.
+ *
+ * 🔴 **Trimmed, always.** It is retyped into a bank field and compared character
+ * for character; a trailing space is invisible on screen, survives a copy, and
+ * makes the answer wrong — the `SHIP_FROM_NAME` trailing-newline trap, on a
+ * value that decides whether money can be claimed.
+ */
+export function etransferPaymentFrom(
+  map: Record<string, string | null | undefined>,
+): EtransferPayment {
+  const raw = (k: string) => (map[k] ?? '').trim();
+  const auto = raw(ETRANSFER_KEYS.autodeposit).toLowerCase();
+  const q = raw(ETRANSFER_KEYS.question);
+  const a = raw(ETRANSFER_KEYS.answer);
+  return {
+    // Absent → the code default. Present → only '1'/'true'/'on'/'yes' is ON, so
+    // an unreadable value reads as OFF, which is the state that SHOWS the
+    // password. Erring the other way would hide it, which is the silent failure
+    // this whole module exists to prevent.
+    autodeposit: auto === '' ? ETRANSFER_DEFAULTS.autodeposit
+      : (auto === '1' || auto === 'true' || auto === 'on' || auto === 'yes'),
+    question: q || ETRANSFER_DEFAULTS.question,
+    answer: a || ETRANSFER_DEFAULTS.answer,
+  };
+}
+
+/** Rows to write. Trimmed here so nothing downstream has to remember. */
+export function etransferRows(d: EtransferDraft): { key: string; value: string }[] {
+  return [
+    { key: ETRANSFER_KEYS.autodeposit, value: d.autodeposit ? '1' : '0' },
+    { key: ETRANSFER_KEYS.question, value: d.question.trim() },
+    { key: ETRANSFER_KEYS.answer, value: d.answer.trim() },
+  ];
+}
+
+/** Does the stored pair differ from the fallback compiled into this file? */
+export function differsFromDefaults(p: EtransferPayment): boolean {
+  return p.question !== ETRANSFER_DEFAULTS.question
+    || p.answer !== ETRANSFER_DEFAULTS.answer
+    || p.autodeposit !== ETRANSFER_DEFAULTS.autodeposit;
+}

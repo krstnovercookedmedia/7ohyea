@@ -12,10 +12,8 @@ import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL } from '@/lib/etransferNotice';
-import {
-  ETRANSFER_AUTODEPOSIT, ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER,
-  ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE,
-} from '@/lib/etransferPayment';
+import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE } from '@/lib/etransferPayment';
+import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import OrderItemThumb from '@/components/OrderItemThumb';
 import { FULFILLED_LABEL, UNFULFILLED_LABEL, FULFILLED_NOTE, FULFILLED_NOTE_NO_TRACKING, fulfilledVia } from '@/lib/fulfilmentCopy';
 
@@ -49,6 +47,12 @@ export default function OrderDetailPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  // The live e-Transfer question/answer, editable in /admin → Emails.
+  // 🔑 This screen matters MORE for it than /cart, not less: everyone who
+  // reaches it is paying LATER, so they are furthest from having read anything
+  // at checkout — and most likely to be looking at it after the owner has
+  // changed the value.
+  const { pay: etPay, ready: payReady } = useEtransferPayment();
   const addItem = useCart(s => s.addItem);
   const clearCart = useCart(s => s.clearCart);
 
@@ -206,22 +210,22 @@ export default function OrderDetailPage() {
                 having read anything at checkout, and the address sitting here
                 without the password is half an instruction somebody will act
                 on. See `etransferPayment.ts`. */}
-            {!ETRANSFER_AUTODEPOSIT && (
+            {payReady && !etPay.autodeposit && (
               <>
                 <CopyField
                   label={ETRANSFER_QUESTION_LABEL}
-                  value={ETRANSFER_SECURITY_QUESTION}
+                  value={etPay.question}
                   badge={ETRANSFER_NEW_LABEL}
                 />
                 <CopyField
                   label={ETRANSFER_ANSWER_LABEL}
-                  value={ETRANSFER_SECURITY_ANSWER}
+                  value={etPay.answer}
                   badge={ETRANSFER_NEW_LABEL}
                 />
               </>
             )}
           </div>
-          {!ETRANSFER_AUTODEPOSIT && (
+          {payReady && !etPay.autodeposit && (
             <p style={{
               marginTop: 12, padding: '10px 12px', borderRadius: 'var(--r-sm)',
               background: '#fff', border: '2px solid var(--warn)',

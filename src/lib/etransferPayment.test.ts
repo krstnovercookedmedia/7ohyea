@@ -101,6 +101,19 @@ describe('🔴 nowhere asks for the money without giving the password', () => {
     '../app/api/admin/email-templates/route.ts',
   ];
 
+  /*
+   * ⚠️ **Rewritten on 2026-10-25, in the change that made it false** — the
+   * standing rule, since a test asserting removed behaviour goes red and then
+   * goes unread. The values became editable in /admin, so the three client
+   * surfaces now read them through `useEtransferPayment()` instead of naming
+   * the constants. **The property is unchanged**: a surface that gives the
+   * customer the address must also give them the password. Only the spelling
+   * of where it comes from moved, and the mechanism is now one of the accepted
+   * spellings rather than the only one.
+   */
+  const NAMES_QUESTION = /ETRANSFER_SECURITY_QUESTION|etransferQuestion|useEtransferPayment/;
+  const NAMES_ANSWER = /ETRANSFER_SECURITY_ANSWER|etransferAnswer|useEtransferPayment/;
+
   it('🔴 every surface naming the address also names the question', () => {
     // THE INVARIANT. Not one guard per screen: a per-screen check only ever
     // covers the screens somebody remembered, and the one that gets forgotten
@@ -109,10 +122,8 @@ describe('🔴 nowhere asks for the money without giving the password', () => {
       const src = body(f);
       const namesAddress = /etransferEmail/.test(src);
       expect(namesAddress, `${f} no longer names the e-Transfer address — update PAYMENT_SURFACES`).toBe(true);
-      const namesQuestion = /ETRANSFER_SECURITY_QUESTION|etransferQuestion/.test(src);
-      expect(namesQuestion, `${f} gives the e-Transfer address and NOT the security question`).toBe(true);
-      const namesAnswer = /ETRANSFER_SECURITY_ANSWER|etransferAnswer/.test(src);
-      expect(namesAnswer, `${f} gives the e-Transfer address and NOT the answer`).toBe(true);
+      expect(NAMES_QUESTION.test(src), `${f} gives the e-Transfer address and NOT the security question`).toBe(true);
+      expect(NAMES_ANSWER.test(src), `${f} gives the e-Transfer address and NOT the answer`).toBe(true);
     }
   });
 
@@ -121,12 +132,20 @@ describe('🔴 nowhere asks for the money without giving the password', () => {
     // True until 2026-10-25 and the exact opposite of the truth afterwards. A
     // customer who follows it sends with no question anyone here can answer.
     for (const f of PAYMENT_SURFACES) {
-      // ⚠️ The CONSTANT is stripped before matching, not exempted by a looser
-      // pattern. Every surface imports `ETRANSFER_AUTODEPOSIT` and branches on
-      // it — that is the fix, not the bug — so a bare /auto-?deposit/ fails
-      // against perfectly correct code. What must not survive is the word in
-      // PROSE, which is what a customer reads.
-      const src = body(f).replace(/ETRANSFER_AUTODEPOSIT/g, '');
+      // ⚠️ IDENTIFIERS are stripped before matching, not exempted by a looser
+      // pattern. Every surface branches on the switch — that is the fix, not
+      // the bug — so a bare /auto-?deposit/ fails against perfectly correct
+      // code. What must not survive is the word in PROSE, which is what a
+      // customer reads.
+      // 🔑 The three spellings stripped are all unhyphenated, because that is
+      // what tells code from copy here: `etPay.autodeposit` is a property read,
+      // while the retired sentence a customer saw said "auto-deposit". The
+      // hyphenated form therefore still fails, which is mutation-checked below
+      // by pasting that sentence back.
+      const src = body(f)
+        .replace(/ETRANSFER_AUTODEPOSIT/g, '')
+        .replace(/\.autodeposit\b/gi, '')
+        .replace(/\bautodeposit\s*:/gi, '');
       expect(src, `${f} still tells customers no security question is needed`)
         .not.toMatch(/no security question/i);
       expect(src, `${f} still describes the account to customers as auto-deposit`)
@@ -139,12 +158,46 @@ describe('🔴 nowhere asks for the money without giving the password', () => {
     // later. These are where the values are actually retyped, so here the
     // check is on the rendered fields rather than on the file merely
     // mentioning the constants.
+    // ⚠️ Either spelling is accepted — the constant, or the live value off
+    // `useEtransferPayment()`. Pinning only the constant is what made this
+    // test false when the setting became editable; pinning only the live form
+    // would make it false again the moment the editor is removed. What it is
+    // really about is that both values reach a CopyField.
     for (const f of ['../app/cart/page.tsx', '../app/account/orders/[id]/page.tsx']) {
       const src = body(f);
       expect(src, `${f} does not render the question as a copyable field`)
-        .toMatch(/value=\{ETRANSFER_SECURITY_QUESTION\}/);
+        .toMatch(/value=\{(ETRANSFER_SECURITY_QUESTION|\w+\.question)\}/);
       expect(src, `${f} does not render the answer as a copyable field`)
-        .toMatch(/value=\{ETRANSFER_SECURITY_ANSWER\}/);
+        .toMatch(/value=\{(ETRANSFER_SECURITY_ANSWER|\w+\.answer)\}/);
+    }
+  });
+
+  it('🔴 the two pay screens wait for the live values before showing them', () => {
+    // 🔑 The property that replaced "the constant is rendered". These are the
+    // two fields a customer retypes into their bank, so they must not appear
+    // and then CHANGE when the settings request lands — somebody who already
+    // copied the first value sends money against a password the store has
+    // since changed, and nothing on either side ever says so.
+    //
+    // Mutation-checked by dropping the `ready` half of the gate: the fields
+    // then render immediately from the defaults and swap under the customer.
+    //
+    // 🔑 **Sliced to the GATE THAT CONTROLS THIS FIELD, not to the file.** The
+    // first version searched the whole file and SURVIVED that mutation — the
+    // callout panel further down carries an identical gate, so the pattern was
+    // still found while the two CopyFields had lost theirs. That is the
+    // `billingName.test.ts` marquee survivor exactly: a whole-file check
+    // satisfied by a different element. The window runs back to the end of the
+    // previous CopyField (`/>`), which is a real boundary rather than a
+    // character budget, and contains only this field's own gate.
+    for (const f of ['../app/cart/page.tsx', '../app/account/orders/[id]/page.tsx']) {
+      const src = body(f);
+      const at = src.indexOf('label={ETRANSFER_QUESTION_LABEL}');
+      expect(at, `${f} no longer renders the security question`).toBeGreaterThan(-1);
+      const prev = src.lastIndexOf('/>', at);
+      expect(prev, `${f}: could not find the field before the question`).toBeGreaterThan(-1);
+      expect(src.slice(prev, at), `${f} renders the security fields without waiting for the live values`)
+        .toMatch(/payReady/);
     }
   });
 
@@ -156,9 +209,40 @@ describe('🔴 nowhere asks for the money without giving the password', () => {
     expect(tpl).toMatch(/\{\{etransferQuestion\}\}/);
     expect(tpl).toMatch(/\{\{etransferAnswer\}\}/);
 
+    // ⚠️ The sender fills them from the LIVE values now (`getEtransferPayment`)
+    // rather than the constants — rewritten in the change that made the old
+    // spelling false. The property is unchanged: both placeholders are
+    // supplied, so neither renders as literal braces in a customer's inbox.
     const sender = body('./orderEmails.ts');
-    expect(sender).toMatch(/etransferQuestion:\s*ETRANSFER_SECURITY_QUESTION/);
-    expect(sender).toMatch(/etransferAnswer:\s*ETRANSFER_SECURITY_ANSWER/);
+    expect(sender).toMatch(/etransferQuestion:\s*(ETRANSFER_SECURITY_QUESTION|\w+\.question)/);
+    expect(sender).toMatch(/etransferAnswer:\s*(ETRANSFER_SECURITY_ANSWER|\w+\.answer)/);
+  });
+
+  it('🔴 the order email reads the LIVE values, never the compiled-in defaults', () => {
+    // 🔑 The email is the one surface with no fallback path to go wrong: it is
+    // rendered on the server at send time, so it is never stale. It is also
+    // the copy a customer still has days later when they finally sit down to
+    // pay — so if any surface has to be right, it is this one.
+    //
+    // ⚠️ Read INSIDE the function rather than taken as an argument, so no call
+    // site can forget it. This email is built from two places (checkout and the
+    // admin's Resend button) and a parameter one of them omits is silent — the
+    // receipt simply carries the default. Same shape as `defaultParcel`'s lines.
+    // 🔑 **It follows the variable rather than grepping for the call.** The
+    // first version only asserted `getEtransferPayment(` appeared somewhere in
+    // the file, and SURVIVED a mutation that resolved the live values into an
+    // unused variable and then filled the placeholders from the compiled-in
+    // defaults — the read was still there, and doing nothing. So: find what
+    // the resolved value is called, then require the two placeholders to come
+    // from THAT. A rename is free; reading the defaults is not.
+    const sender = body('./orderEmails.ts');
+    const resolved = sender.match(/const\s+(\w+)\s*=\s*await\s+getEtransferPayment\(/);
+    expect(resolved, 'orderEmails no longer resolves the live e-Transfer settings').not.toBeNull();
+    const v = resolved![1];
+    expect(sender, `the order email fills etransferQuestion from something other than ${v}`)
+      .toMatch(new RegExp(`etransferQuestion:\\s*${v}\\.question`));
+    expect(sender, `the order email fills etransferAnswer from something other than ${v}`)
+      .toMatch(new RegExp(`etransferAnswer:\\s*${v}\\.answer`));
   });
 
   it('🔴 both placeholders are DECLARED, or the admin editor cannot offer them', () => {

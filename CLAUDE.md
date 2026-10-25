@@ -755,9 +755,99 @@ re-propose rendering text as a picture to hide it from search.**
     matching rather than being exempted by a looser pattern — every surface
     imports and branches on it, so a bare pattern fails against correct code.
     What must not survive is the word in **prose**.
-  ⏭️ **Not built, and asked for: making the question editable from `/admin`.**
-  It belongs as a dedicated, validated Payments screen — **never** a generic
-  `site_content` editor, for the reasons the Loyalty admin section records.
+  ##### ✅ It is EDITABLE from /admin → Emails → "Payment instructions" (2026-10-25)
+  Three `site_content` rows (`etransfer_autodeposit`,
+  `etransfer_security_question`, `etransfer_security_answer`), **no migration
+  and no env var** — the `abandonedCartSetting.ts` reasoning exactly: every
+  migration here is applied by hand, and a setting inert until somebody
+  remembers one gets reported as broken.
+  🔴 **The constants in `etransferPayment.ts` are now DEFAULTS, not the live
+  values** — and they are kept rather than deleted, because they are what a
+  client surface renders if the settings request fails and what a store with
+  nothing configured has always shown.
+  🔴 **WHICH MAKES A DRIFT THE ONE HAZARD, and no code can close it.** Once a
+  value is stored, that constant is a *stale fallback*: a customer whose
+  browser cannot reach `/api/payment-info` is shown a password their bank will
+  refuse. So it is made visible to the only person who can create it — the
+  admin screen prints the compiled-in pair, names
+  `src/lib/etransferPayment.ts`, and says a code change is still needed.
+  **If you edit the stored value, edit the constant to match.**
+  ⚠️ **The panel may never say "developer"** — `adminDevSections.test.ts` greps
+  the whole file, and the first draft of that warning said it. That guard is
+  what caught it.
+  - 🔴 **NOT a new sidebar item.** The nav budget is spent, and a new *section*
+    needs a new permission — baked into the session token at login, so
+    invisible to every signed-in admin until granted **and** they sign in
+    again. That is why Form inquiries is a sub-view, and the same answer
+    applies here: it lives on **Emails**, on the existing `emails` permission.
+    🔑 Emails is the right tab rather than merely the cheapest: these two
+    values are the `{{etransferQuestion}}` / `{{etransferAnswer}}` placeholders
+    in the order-confirmation template edited three cards below it.
+  - 🔴 **`useEtransferPayment()` is ONE implementation for all three client
+    surfaces.** Three copies of that fetch would eventually disagree about the
+    password a customer types into their bank — the `trackingUrl()` failure for
+    the sixth time, on the one value where being wrong loses them the money.
+  - 🔴 **`ready` means SETTLED, not succeeded**, and it is what the fields
+    render on. Rendering the default immediately and swapping it when the
+    response lands is the obvious shape and the dangerous one: somebody who
+    copied the first value sends money against a password the store has since
+    changed. **A field that appears a moment late is free; one that rewrites
+    itself under the customer is not.** It flips true in a `finally`, behind
+    `fetchWithTimeout`, so a dead endpoint costs one 4s wait and then the
+    defaults — never a field missing for ever.
+  - 🔑 **The ORDER EMAIL is the one surface that is never stale** — rendered on
+    the server from whatever is stored at send time, with no fallback path. It
+    reads `getEtransferPayment()` **inside** `orderPlacedEmail`, not as an
+    argument, so neither call site (checkout, the Resend button) can forget it;
+    a parameter one of them omits is silent. The `defaultParcel` rule.
+  - ⚠️ **The `/admin` email PREVIEW uses the live pair too.** A hardcoded
+    sample would show the owner the old password while customers were sent the
+    new one — the exact drift the editor exists to remove.
+  - ⚠️ **`etransferPaymentServer.ts` is a separate module** because
+    `etransferPayment.ts` must stay import-free (three client components read
+    it). Same split as `uploadKey.ts` / `upload.ts`; pinned, including that the
+    admin panel never imports the server half.
+  - ⚠️ **An unreadable `autodeposit` value reads as OFF, which SHOWS the
+    password.** Erring the other way hides it, which is the silent failure the
+    whole area exists to prevent. An **absent** row is different again and
+    keeps the compiled-in default.
+  - ⚠️ A failed read anywhere answers with the defaults and **reports**
+    (`payment.etransfer.read`). There is no safe "unavailable" here: an email
+    that omits the question tells the customer to send money with no password.
+  - ⚠️ The brand-ish-answer check is a **warning, not a refusal** — Kyle's
+    *"not related to anything 7oh"* is a judgement, not a rule. A question that
+    gives away its own answer **is** refused.
+  - Pinned by **`etransferAdmin.test.ts`** (28 tests) plus the rewritten
+    invariant in `etransferPayment.test.ts`; **twenty-three mutations
+    verified**, including the `ready` gate dropped on either screen, the email
+    reverting to the defaults, the resolver losing its trim, an unreadable
+    switch reading as ON, the route skipping server-side validation, the route
+    echoing the draft instead of reading it back, the hook never settling, a
+    surface fetching the endpoint itself, and the route writing whatever key
+    the body names.
+    ⚠️ **Four survived the first run and three were real weaknesses of mine.**
+    The `ready` assertion searched the *whole file* and was satisfied by the
+    callout's identical gate while the two CopyFields had lost theirs — the
+    `billingName.test.ts` marquee survivor exactly; it slices back to the
+    previous `/>` now. The email assertion only grepped for
+    `getEtransferPayment(`, so a mutant that resolved the value into an unused
+    variable and filled the placeholders from the defaults walked through; it
+    follows the variable now. And `ETRANSFER_KEYS` was a **decorative import**
+    in the route — named, never used — so `loyaltyEditor.test.ts`'s allow-list
+    was satisfied by a mention; the route now re-checks its rows against it at
+    the write.
+  - Browser check: **`scratchpad/verify-payment-settings.js`** (11 assertions).
+    🔴 **It DELAYS the stubbed `/api/payment-info` on purpose** — answered
+    instantly the `ready` window does not exist and the check passes vacuously,
+    the trap `verify-quote-gate.js` already records.
+    ⚠️ **Verifying it against a deliberately ungated build reported a clean
+    pass the first time, because `next start` served a STALE `.next`** — a
+    killed rebuild, not a weak assertion. Rebuild and confirm the build
+    finished before concluding a browser check is vacuous.
+  ⏭️ **Not done:** the stored value is cached for 60s at the edge, so an edit
+  is not instant for a customer holding a cached response. For a value that
+  changes once a year that is the right trade; the number to drop is in
+  `/api/payment-info`.
 - **Crypto:** USDC (ERC-20), wallet shown on the order screen (`CRYPTO_WALLETS` in
   `src/app/cart/page.tsx`).
   - 🔴 **THE ERC-20 WARNING IS THE MOST IMPORTANT TEXT ON THE SITE** (client,

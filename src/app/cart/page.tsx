@@ -27,10 +27,8 @@ import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
-import {
-  ETRANSFER_AUTODEPOSIT, ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER,
-  ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE,
-} from '@/lib/etransferPayment';
+import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE } from '@/lib/etransferPayment';
+import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SIGNUP_BENEFIT, SIGNUP_FINE_PRINT } from '@/lib/signupCopy';
@@ -331,6 +329,13 @@ export default function CartPage() {
   // — and to a screen reader that IS a name error.
   const [formError, setFormError] = useState('');
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
+  // 🔴 The e-Transfer security question/answer, editable in /admin → Emails.
+  // Fetched on MOUNT rather than when the pay panel appears: the panel renders
+  // after the order POST returns, so this has normally landed and the fields
+  // are there on the first paint. `payReady` is what they render on — see
+  // useEtransferPayment for why a value that appears late is fine and one that
+  // rewrites itself under the customer is not.
+  const { pay: etPay, ready: payReady } = useEtransferPayment();
   // USD/CAD for the crypto screen's converted amount. `null` while unknown,
   // which is also the permanent state when /api/fx cannot answer — the crypto
   // block then asks the customer to convert the total themselves, exactly as it
@@ -1133,18 +1138,23 @@ export default function CartPage() {
                   saying so. See `etransferPayment.ts`.
                   Badged because this is the change Kyle asked to be
                   unmissable: *"make sure it's very visible so people can't
-                  miss the change"*, *"there needs to be a 'NEW' part added"*. */}
-              {!ETRANSFER_AUTODEPOSIT && (
+                  miss the change"*, *"there needs to be a 'NEW' part added"*.
+                  ⚠️ Gated on `payReady` as well as the switch: these are the
+                  two values the customer retypes into their bank, so they must
+                  not appear and then CHANGE when the settings land. Late is
+                  free; rewriting itself under a customer who has already
+                  copied one is not. */}
+              {payReady && !etPay.autodeposit && (
                 <>
                   <CopyField
                     label={ETRANSFER_QUESTION_LABEL}
-                    value={ETRANSFER_SECURITY_QUESTION}
+                    value={etPay.question}
                     tone="dark"
                     badge={ETRANSFER_NEW_LABEL}
                   />
                   <CopyField
                     label={ETRANSFER_ANSWER_LABEL}
-                    value={ETRANSFER_SECURITY_ANSWER}
+                    value={etPay.answer}
                     tone="dark"
                     badge={ETRANSFER_NEW_LABEL}
                   />
@@ -1188,7 +1198,7 @@ export default function CartPage() {
                 and the money cannot be claimed. It is the most dangerous
                 sentence this panel has carried, which is why the instruction
                 below is a real callout and not a 12.5px aside at 65% white. */}
-            {!ETRANSFER_AUTODEPOSIT && (
+            {payReady && !etPay.autodeposit && (
               <div style={{
                 marginTop: 14, padding: '12px 14px', borderRadius: 'var(--r-sm)',
                 background: '#fff', color: 'var(--ink)',
@@ -1890,11 +1900,19 @@ export default function CartPage() {
                         search for "security question" does not find it,
                         because it says security *answer*. The rule found it;
                         reading would not have. */}
-                    {form.paymentMethod === 'etransfer' && (
+                    {/* ⚠️ The security-question half is gated on the live
+                        setting, because it is a CLAIM about what the customer
+                        will be asked to do. Left unconditional it becomes
+                        false the moment auto-deposit is switched back on, and
+                        a promise of a step that never comes reads as the
+                        checkout being broken. Waits for `payReady` so it
+                        cannot assert one thing and then the other. */}
+                    {form.paymentMethod === 'etransfer' && payReady && (
                       <p style={{ margin: '8px 0 0' }}>
-                        You&apos;ll get the payment details after ordering, including a{' '}
-                        <strong>security question you&apos;ll need to set</strong> — and the message
-                        field must contain <strong>only your order number</strong>, nothing else.
+                        You&apos;ll get the payment details after ordering
+                        {etPay.autodeposit ? '' : <>, including a <strong>security question you&apos;ll need to set</strong></>}
+                        {' '}— and the message field must contain{' '}
+                        <strong>only your order number</strong>, nothing else.
                       </p>
                     )}
                     {form.paymentMethod === 'crypto' && (
