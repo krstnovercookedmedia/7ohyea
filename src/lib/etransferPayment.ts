@@ -58,7 +58,7 @@ export const ETRANSFER_AUTODEPOSIT = false;
  * This is retyped by hand on a phone, into a field with its own length limits,
  * by someone who is already irritated at having to do it.
  */
-export const ETRANSFER_SECURITY_QUESTION = "What's the password?";
+export const ETRANSFER_SECURITY_QUESTION = 'password';
 
 /**
  * The answer. Lowercase, and shown exactly as it must be typed.
@@ -68,7 +68,7 @@ export const ETRANSFER_SECURITY_QUESTION = "What's the password?";
  * as shown" and show one spelling, which costs the customer nothing and
  * removes the only ambiguity they could introduce.
  */
-export const ETRANSFER_SECURITY_ANSWER = 'ember';
+export const ETRANSFER_SECURITY_ANSWER = 'embers';
 
 /**
  * Field labels, in one place so the three screens and the email cannot drift
@@ -89,7 +89,23 @@ export const ETRANSFER_ANSWER_LABEL = 'Answer';
  * it anywhere.
  */
 export const ETRANSFER_SECURITY_NOTE =
-  'Your bank will ask you to set a security question. Use exactly these — we cannot accept the transfer otherwise.';
+  'Use exactly these — we cannot accept the transfer otherwise.';
+
+/**
+ * The NEW notice on every e-Transfer payment screen (owner's wording,
+ * 2026-10-25): *"Autodeposit is now OFF. Please set this security question on
+ * your e-Transfer. Security question: password. Answer: embers."*
+ *
+ * 🔴 Built from the LIVE question and answer, never typed out with them in it.
+ * Both are editable in /admin → Emails → Payment instructions; a sentence with
+ * the values written in would go on naming the old password the day they
+ * change, right beside the copy fields showing the new one.
+ */
+export function etransferOffNotice(question: string, answer: string): string {
+  const end = (v: string) => (/[.?!]$/.test(v.trim()) ? v.trim() : `${v.trim()}.`);
+  return 'Autodeposit is now OFF. Please set this security question on your e-Transfer. '
+    + `Security question: ${end(question)} Answer: ${end(answer)}`;
+}
 
 // ───────────────────────────────────────────────────────────────────────────
 // EDITABLE FROM /admin → Emails → "Payment instructions" (added 2026-10-25)

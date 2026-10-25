@@ -5,6 +5,7 @@ import {
   ETRANSFER_SECURITY_QUESTION,
   ETRANSFER_SECURITY_ANSWER,
   ETRANSFER_SECURITY_NOTE,
+  etransferOffNotice,
 } from './etransferPayment';
 
 /**
@@ -318,5 +319,23 @@ describe('🔴 the details stay off public pages', () => {
     });
 
     expect(offenders, 'the e-Transfer password is rendered on a page customers can reach without ordering').toEqual([]);
+  });
+});
+
+describe('the NEW autodeposit-off notice', () => {
+  it("reads exactly as the owner wrote it, with today's defaults", () => {
+    expect(etransferOffNotice(ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER)).toBe(
+      'Autodeposit is now OFF. Please set this security question on your e-Transfer. Security question: password. Answer: embers.',
+    );
+  });
+  it('is built from the live values, so an /admin edit carries through', () => {
+    expect(etransferOffNotice("What's the code?", 'maple')).toBe(
+      "Autodeposit is now OFF. Please set this security question on your e-Transfer. Security question: What's the code? Answer: maple.",
+    );
+  });
+  it('is rendered on both payment screens', () => {
+    for (const f of ['src/app/cart/page.tsx', 'src/app/account/orders/[id]/page.tsx']) {
+      expect(readFileSync(f, 'utf8')).toMatch(/etransferOffNotice\(etPay\.question, etPay\.answer\)/);
+    }
   });
 });

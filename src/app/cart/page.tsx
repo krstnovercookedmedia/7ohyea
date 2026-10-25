@@ -27,7 +27,7 @@ import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
-import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE } from '@/lib/etransferPayment';
+import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, etransferOffNotice } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -1204,8 +1204,13 @@ export default function CartPage() {
                 background: '#fff', color: 'var(--ink)',
                 border: '2px solid var(--warn)', fontSize: 13.5, lineHeight: 1.55,
               }}>
-                <strong style={{ color: 'var(--warn)', display: 'block', marginBottom: 4 }}>
-                  Set the security question above.
+                <span style={{
+                  ...NEW_CHIP, display: 'inline-block', fontSize: 10, fontWeight: 800,
+                  letterSpacing: '0.08em', padding: '2px 7px', borderRadius: 'var(--r-pill)',
+                  marginBottom: 6,
+                }}>{ETRANSFER_NEW_LABEL}</span>
+                <strong style={{ display: 'block', marginBottom: 4 }}>
+                  {etransferOffNotice(etPay.question, etPay.answer)}
                 </strong>
                 {ETRANSFER_SECURITY_NOTE}
               </div>

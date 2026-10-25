@@ -11,8 +11,8 @@ import { trackingUrl } from '@/app/account/page';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
-import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL } from '@/lib/etransferNotice';
-import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE } from '@/lib/etransferPayment';
+import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
+import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, etransferOffNotice } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import OrderItemThumb from '@/components/OrderItemThumb';
 import { FULFILLED_LABEL, UNFULFILLED_LABEL, FULFILLED_NOTE, FULFILLED_NOTE_NO_TRACKING, fulfilledVia } from '@/lib/fulfilmentCopy';
@@ -231,7 +231,12 @@ export default function OrderDetailPage() {
               background: '#fff', border: '2px solid var(--warn)',
               fontSize: 13, lineHeight: 1.55, color: 'var(--ink)',
             }}>
-              <strong style={{ color: 'var(--warn)' }}>Set the security question above.</strong>{' '}
+              <span style={{
+                ...NEW_CHIP, display: 'inline-block', fontSize: 10, fontWeight: 800,
+                letterSpacing: '0.08em', padding: '2px 7px', borderRadius: 'var(--r-pill)',
+                marginRight: 6,
+              }}>{ETRANSFER_NEW_LABEL}</span>
+              <strong>{etransferOffNotice(etPay.question, etPay.answer)}</strong>{' '}
               {ETRANSFER_SECURITY_NOTE}
             </p>
           )}
