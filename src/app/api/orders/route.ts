@@ -255,6 +255,12 @@ export async function POST(req: NextRequest) {
           diff: Number(d.diff.toFixed(2)),
           shippingDelta: totals.shippingDelta,
           skipped: totals.skipped,
+          // Which side of the taxable base moved. A tax gap with matching
+          // subtotal and shipping can only be the discount or the points.
+          discountCode: discount?.code ?? (body.discount_code || null),
+          discountShown: body.discount_amount ?? null,
+          discountCharged: discountAmount,
+          pointsDiscount,
           items: body.items,
         },
         // 🔴 It ALERTS, alone among the figures this route records. A cart

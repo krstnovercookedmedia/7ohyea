@@ -829,6 +829,47 @@ export default function CartPage() {
     }
   };
 
+  // 🔴 The saving is RE-QUOTED whenever the basket changes. It used to be
+  // frozen at the moment the code was applied, so removing an item afterwards
+  // left the old (larger) saving on screen while the server priced the order
+  // on what was actually in it — the cart then showed less tax and a lower
+  // total than the customer was charged (`order.total_mismatch`, "the cart
+  // displayed a tax the server did not charge"). The server stays
+  // authoritative; this only keeps the preview honest.
+  const promoCodeApplied = promoApplied?.code;
+  const basketKey = items.map(i => `${i.id}:${i.qty}:${i.pack ?? 1}`).join('|') + `@${subtotal}`;
+  const promoKeyRef = useRef(basketKey);
+  useEffect(() => {
+    if (!promoCodeApplied) { promoKeyRef.current = basketKey; return; }
+    if (promoKeyRef.current === basketKey) return;
+    promoKeyRef.current = basketKey;
+    let stale = false;
+    (async () => {
+      try {
+        const { data: { session: ps } } = await supabase.auth.getSession();
+        const res = await fetch('/api/discount', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: promoCodeApplied,
+            subtotal,
+            token: ps?.access_token,
+            items: items.map(i => ({ id: i.id, qty: i.qty, pack: i.pack ?? 1 })),
+          }),
+        });
+        if (stale || !res.ok) return;
+        const data = await res.json();
+        if (stale) return;
+        if (data.valid) setPromoApplied(data);
+        else {
+          setPromoApplied(null);
+          setPromoError(data.error || 'That code no longer applies to this cart.');
+        }
+      } catch { /* keep the last quote; checkout re-prices anyway */ }
+    })();
+    return () => { stale = true; };
+  }, [basketKey, promoCodeApplied, subtotal, items]);
+
   const cartProducts = items.map(item => {
     const p = catalog.find(x => x.id === item.id);
     return { ...item, product: p };

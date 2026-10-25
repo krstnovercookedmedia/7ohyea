@@ -45,3 +45,7 @@ begin
     raise exception 'restock_alerts must have NO RLS policy — it is server-only';
   end if;
 end $$;
+
+-- Tell the API layer the new table exists, so the hourly cron can read it
+-- straight away instead of answering "not in the schema cache".
+notify pgrst, 'reload schema';
