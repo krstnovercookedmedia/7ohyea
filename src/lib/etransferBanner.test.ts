@@ -4,8 +4,10 @@ import {
   ETRANSFER_BANNER_ENABLED,
   ETRANSFER_BANNER_HREF,
   ETRANSFER_BANNER_LEAD,
+  ETRANSFER_BANNER_SITEWIDE,
   etransferBannerText,
 } from './etransferBanner';
+import { ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER } from './etransferPayment';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
@@ -28,20 +30,20 @@ describe('the yellow e-Transfer banner', () => {
       .toBe('send to x@example.com. Autodeposit is OFF. Security question: q. Answer: a.');
   });
 
-  it('🔴 the site-wide bar never carries the deposit address', () => {
-    // It is on every crawlable page; Kyle asked that the address never be
-    // associated with the site by a search engine.
-    expect(BANNER).not.toMatch(/etransferEmail|SITE\b/);
-    expect(BANNER).toMatch(/etransferBannerText\(pay\)/);
+  it('🔴 the site-wide bar says only that autodeposit is off — no address, no password', () => {
+    // It is on every crawlable page. Kyle asked that the address never be
+    // associated with the site, and the 25 Oct decision keeps the question and
+    // answer to checkout.
+    expect(ETRANSFER_BANNER_SITEWIDE).toBe('NEW e-Transfer details — autodeposit is now OFF, see checkout');
+    expect(ETRANSFER_BANNER_SITEWIDE).not.toMatch(/@/);
+    expect(ETRANSFER_BANNER_SITEWIDE.toLowerCase()).not.toContain(ETRANSFER_SECURITY_ANSWER.toLowerCase());
+    expect(ETRANSFER_BANNER_SITEWIDE).not.toContain(`question: ${ETRANSFER_SECURITY_QUESTION}`);
+    expect(BANNER).toMatch(/\{ETRANSFER_BANNER_SITEWIDE\}/);
+    expect(BANNER).not.toMatch(/etransferEmail|SITE\b|etransferBannerText|pay\.(question|answer)/);
   });
 
-  it('🔴 renders only values that came back from the robots-blocked endpoint', () => {
-    // `fromServer`, never `ready` alone: the fallback is the compiled-in
-    // password, and printing it would put it in every crawled page.
-    expect(BANNER).toMatch(/if \(!fromServer \|\| pay\.autodeposit\) return null/);
-    expect(BANNER).not.toMatch(/ETRANSFER_SECURITY_(QUESTION|ANSWER)|ETRANSFER_DEFAULTS/);
-    const robots = read('src/app/robots.ts');
-    expect(robots).toMatch(/'\/api\/'/);
+  it('hides itself when the admin setting says auto-deposit is on', () => {
+    expect(BANNER).toMatch(/if \(pay\.autodeposit\) return null/);
   });
 
   it('the server-rendered placeholder carries no text', () => {

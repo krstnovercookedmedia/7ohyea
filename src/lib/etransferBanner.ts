@@ -10,9 +10,12 @@
 // and robots-disallowed, and the address is built there from
 // `SITE.etransferEmail`, which `billingName.test.ts` allow-lists to that route.
 //
-// 🔴 The question and answer come from the admin "Payment instructions"
-// setting via `useEtransferPayment()`, never from the compiled-in constants, so
-// there is one place to edit them. The bar renders only on `fromServer`.
+// 🔴 The site-wide bar carries NO password either (owner's call, same day):
+// it says only that autodeposit is off and points to checkout, where the
+// question and answer are shown. That keeps the 25 Oct decision — the details
+// appear only once someone is checking out. The checkout boxes read the
+// question and answer from the admin "Payment instructions" setting via
+// `useEtransferPayment()`, so there is one place to edit them.
 //
 // ⚠️ Import-free: a client component reads it on every page.
 
@@ -22,6 +25,9 @@ export const ETRANSFER_BANNER_ENABLED = true;
 export const ETRANSFER_BANNER_HREF = '/cart';
 
 export const ETRANSFER_BANNER_LEAD = 'NEW e-Transfer details:';
+
+/** The whole site-wide bar. No address, no question, no answer. */
+export const ETRANSFER_BANNER_SITEWIDE = 'NEW e-Transfer details — autodeposit is now OFF, see checkout';
 
 /** The sentence after the lead. `email` is only passed on the checkout step. */
 export function etransferBannerText(p: { question: string; answer: string }, email?: string): string {

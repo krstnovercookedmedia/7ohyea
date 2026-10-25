@@ -28,22 +28,11 @@ export interface EtransferPaymentState {
    * not.
    */
   ready: boolean;
-  /**
-   * True only when the values came back from `/api/payment-info`, never when
-   * they are the compiled-in fallback.
-   *
-   * 🔴 **The site-wide banner renders on this, not on `ready`.** `/api/` is
-   * disallowed in robots.txt, so a crawler rendering the page cannot fetch it
-   * and the banner never appears to a search engine. Falling back to the
-   * defaults there would print the password into every crawled page.
-   */
-  fromServer: boolean;
 }
 
 export function useEtransferPayment(): EtransferPaymentState {
   const [pay, setPay] = useState<EtransferPayment>(ETRANSFER_DEFAULTS);
   const [ready, setReady] = useState(false);
-  const [fromServer, setFromServer] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -62,12 +51,11 @@ export function useEtransferPayment(): EtransferPaymentState {
           question: typeof d.question === 'string' && d.question.trim() ? d.question.trim() : ETRANSFER_DEFAULTS.question,
           answer: typeof d.answer === 'string' && d.answer.trim() ? d.answer.trim() : ETRANSFER_DEFAULTS.answer,
         });
-        setFromServer(true);
       })
       .catch(() => {})
       .finally(() => { if (live) setReady(true); });
     return () => { live = false; };
   }, []);
 
-  return { pay, ready, fromServer };
+  return { pay, ready };
 }
