@@ -5,7 +5,7 @@ import {
   ETRANSFER_SECURITY_QUESTION,
   ETRANSFER_SECURITY_ANSWER,
   ETRANSFER_SECURITY_NOTE,
-  etransferOffNotice,
+  ETRANSFER_OFF_NOTICE,
 } from './etransferPayment';
 
 /**
@@ -323,19 +323,16 @@ describe('🔴 the details stay off public pages', () => {
 });
 
 describe('the NEW autodeposit-off notice', () => {
-  it("reads exactly as the owner wrote it, with today's defaults", () => {
-    expect(etransferOffNotice(ETRANSFER_SECURITY_QUESTION, ETRANSFER_SECURITY_ANSWER)).toBe(
-      'Autodeposit is now OFF. Please set this security question on your e-Transfer. Security question: password. Answer: embers.',
-    );
+  it('reads as the owner wrote it', () => {
+    expect(ETRANSFER_OFF_NOTICE).toMatch(/^Autodeposit is now OFF\. Please set the security question/);
   });
-  it('is built from the live values, so an /admin edit carries through', () => {
-    expect(etransferOffNotice("What's the code?", 'maple')).toBe(
-      "Autodeposit is now OFF. Please set this security question on your e-Transfer. Security question: What's the code? Answer: maple.",
-    );
+  it('does not repeat the values the copy fields already show', () => {
+    expect(ETRANSFER_OFF_NOTICE).not.toContain(ETRANSFER_SECURITY_QUESTION);
+    expect(ETRANSFER_OFF_NOTICE).not.toContain(ETRANSFER_SECURITY_ANSWER);
   });
   it('is rendered on both payment screens', () => {
     for (const f of ['src/app/cart/page.tsx', 'src/app/account/orders/[id]/page.tsx']) {
-      expect(readFileSync(f, 'utf8')).toMatch(/etransferOffNotice\(etPay\.question, etPay\.answer\)/);
+      expect(readFileSync(f, 'utf8')).toMatch(/\{ETRANSFER_OFF_NOTICE\}/);
     }
   });
 });

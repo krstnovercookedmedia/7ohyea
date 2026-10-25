@@ -27,7 +27,7 @@ import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
-import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, etransferOffNotice } from '@/lib/etransferPayment';
+import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import PayByCardButton from '@/components/PayByCardButton';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -1210,7 +1210,7 @@ export default function CartPage() {
                   marginBottom: 6,
                 }}>{ETRANSFER_NEW_LABEL}</span>
                 <strong style={{ display: 'block', marginBottom: 4 }}>
-                  {etransferOffNotice(etPay.question, etPay.answer)}
+                  {ETRANSFER_OFF_NOTICE}
                 </strong>
                 {ETRANSFER_SECURITY_NOTE}
               </div>

@@ -93,19 +93,12 @@ export const ETRANSFER_SECURITY_NOTE =
 
 /**
  * The NEW notice on every e-Transfer payment screen (owner's wording,
- * 2026-10-25): *"Autodeposit is now OFF. Please set this security question on
- * your e-Transfer. Security question: password. Answer: embers."*
- *
- * 🔴 Built from the LIVE question and answer, never typed out with them in it.
- * Both are editable in /admin → Emails → Payment instructions; a sentence with
- * the values written in would go on naming the old password the day they
- * change, right beside the copy fields showing the new one.
+ * 2026-10-25), shortened at the owner's call so it does not repeat the
+ * question and answer: those sit right beside it as copyable fields, which
+ * are easier to use on a phone than a sentence to retype from.
  */
-export function etransferOffNotice(question: string, answer: string): string {
-  const end = (v: string) => (/[.?!]$/.test(v.trim()) ? v.trim() : `${v.trim()}.`);
-  return 'Autodeposit is now OFF. Please set this security question on your e-Transfer. '
-    + `Security question: ${end(question)} Answer: ${end(answer)}`;
-}
+export const ETRANSFER_OFF_NOTICE =
+  'Autodeposit is now OFF. Please set the security question and answer shown above on your e-Transfer.';
 
 // ───────────────────────────────────────────────────────────────────────────
 // EDITABLE FROM /admin → Emails → "Payment instructions" (added 2026-10-25)
