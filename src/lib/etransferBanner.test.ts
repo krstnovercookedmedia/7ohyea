@@ -34,7 +34,7 @@ describe('the yellow e-Transfer banner', () => {
     // It is on every crawlable page. Kyle asked that the address never be
     // associated with the site, and the 25 Oct decision keeps the question and
     // answer to checkout.
-    expect(ETRANSFER_BANNER_SITEWIDE).toBe('NEW e-Transfer details — autodeposit is now OFF, see checkout');
+    expect(ETRANSFER_BANNER_SITEWIDE).toBe('NEW e-Transfer details — new email address and autodeposit is now OFF, see checkout');
     expect(ETRANSFER_BANNER_SITEWIDE).not.toMatch(/@/);
     expect(ETRANSFER_BANNER_SITEWIDE.toLowerCase()).not.toContain(ETRANSFER_SECURITY_ANSWER.toLowerCase());
     expect(ETRANSFER_BANNER_SITEWIDE).not.toContain(`question: ${ETRANSFER_SECURITY_QUESTION}`);

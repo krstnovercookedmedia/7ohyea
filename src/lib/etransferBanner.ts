@@ -27,7 +27,7 @@ export const ETRANSFER_BANNER_HREF = '/cart';
 export const ETRANSFER_BANNER_LEAD = 'NEW e-Transfer details:';
 
 /** The whole site-wide bar. No address, no question, no answer. */
-export const ETRANSFER_BANNER_SITEWIDE = 'NEW e-Transfer details — autodeposit is now OFF, see checkout';
+export const ETRANSFER_BANNER_SITEWIDE = 'NEW e-Transfer details — new email address and autodeposit is now OFF, see checkout';
 
 /** The sentence after the lead. `email` is only passed on the checkout step. */
 export function etransferBannerText(p: { question: string; answer: string }, email?: string): string {
