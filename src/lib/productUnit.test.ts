@@ -501,3 +501,15 @@ describe('the module stays import-free', () => {
     expect(raw).not.toMatch(/process\.env/);
   });
 });
+
+describe('the products route validates unit server-side', () => {
+  const route = readFileSync('src/app/api/admin/products/route.ts', 'utf8');
+  it('checks unit on create and on edit', () => {
+    expect(route).toMatch(/function unitError/);
+    expect(route).toMatch(/saleError\(body\) \|\| soldOutError\(body\) \|\| unitError\(body\)/);
+    expect(route).toMatch(/saleError\(fields\) \|\| soldOutError\(fields\) \|\| unitError\(fields\)/);
+  });
+  it('requires a whole-number divisor', () => {
+    expect(route).toMatch(/Number\.isInteger\(n\) \|\| n < 1/);
+  });
+});

@@ -65,6 +65,29 @@ function soldOutError(fields: Record<string, unknown>): string | null {
   return null;
 }
 
+/**
+ * `unit` — null (sold by the item) or `{ label, per }` (sold by weight).
+ *
+ * 🔴 Checked here because a bad value is silent everywhere else: `cleanUnit`
+ * drops it on read, so a powder saved with `per: 0` or `per: "10"` would quietly
+ * go back to pack labelling on the shop while the admin looked right. The form
+ * only ever sends `GRAM_UNIT` or null, but this route takes any JSON.
+ */
+function unitError(fields: Record<string, unknown>): string | null {
+  if (!('unit' in fields)) return null;
+  const raw = fields.unit;
+  if (raw === null || raw === undefined || raw === '') { fields.unit = null; return null; }
+  if (typeof raw !== 'object' || Array.isArray(raw)) return 'Sold-by unit is not valid.';
+  const { label, per } = raw as { label?: unknown; per?: unknown };
+  if (typeof label !== 'string' || !label.trim() || label.trim().length > 8) {
+    return 'Sold-by unit needs a short label, like "g".';
+  }
+  const n = Number(per);
+  if (!Number.isInteger(n) || n < 1 || n > 1000) return 'Sold-by unit has an invalid divisor.';
+  fields.unit = { label: label.trim(), per: n };
+  return null;
+}
+
 export async function GET(req: NextRequest) {
   if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const sb = createServiceClient();
@@ -76,7 +99,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await req.json();
-  const bad = saleError(body) || soldOutError(body);
+  const bad = saleError(body) || soldOutError(body) || unitError(body);
   if (bad) return NextResponse.json({ error: bad }, { status: 400 });
   const sb = createServiceClient();
   const { data, error } = await sb.from('products').insert(body).select().single();
@@ -128,7 +151,7 @@ export async function PATCH(req: NextRequest) {
   if ('reorder' in (body ?? {})) return reorder(body.reorder);
 
   const { id, ...fields } = body;
-  const bad = saleError(fields) || soldOutError(fields);
+  const bad = saleError(fields) || soldOutError(fields) || unitError(fields);
   if (bad) return NextResponse.json({ error: bad }, { status: 400 });
   const sb = createServiceClient();
   // 🔴 maybeSingle, not single. `single()` reports "no rows" as an error, so a
