@@ -4350,6 +4350,110 @@ inside the 1000 cap both the order schema and `cleanPackPrices` enforce.
   photo says "no photo"; a borrowed one asserts something false. Two tests now
   fail on an `img` path with no file, and on two products sharing one image.
 
+## 🔴 A powder could not be ADDED from /admin — `products.unit` had no input (2026-10-28)
+Kyle, via Kristine: *"I'm trying to add some MGM powder to the site but I can't
+make it powder instead of tablets"*. He was right, and it was three faults at
+once — the panel did not merely lack the control, it offered two that **looked**
+like it.
+🔑 **`products.unit` is the only thing that makes a product sell by weight.**
+The storefront has read it since 2026-09, eight powders carry it, the admin
+PATCH passes it straight through to Postgres — and the only way to set one was
+SQL. The `sort_order` and `featured` shape exactly: a column the shop already
+honoured with no control in the panel.
+- 🔴 **The Category menu offered "7OH powder" and the Strength menu offered
+  "Powder", so a product read as a powder in both filters while still selling
+  packs of tablets at a per-tablet price.** Those two are filter facets; `unit`
+  is what changes what is sold. Picking them is the obvious move and it cannot
+  work.
+  🔴 **Worse, that Strength option was a LIE.** Both menus were hand-written
+  lists standing beside `CATEGORIES` / `STRENGTHS`, and both had drifted:
+  `pure` was labelled **"Powder"** when `pure` is the 100 mg Mitragynine
+  **tablet** — renamed by dose in 2026-09 precisely because the same word in two
+  filter rows produced an empty grid — while the real `powder` strength and
+  `s80` were absent. So the option that said Powder set a tablet strength.
+  🔴 **`mgm` and `sr17018` were in NEITHER menu**, so the two compounds this
+  shop is careful not to file under 7OH could not be chosen at all, and a
+  product added for either was left a 7OH tablet — the confusion
+  `2026_09_product_categories.sql` exists to undo. Both menus are **derived**
+  now; adding a category enrols it on the same line. ⚠️ `all` is filtered out:
+  stored on a product it matches the All chip and no other, so the product is
+  unreachable from every real filter.
+  ⚠️ **There were TWO hand-written copies and the staler was the product-list
+  FILTER BAR** — it called `mit` "Mit blend" and omitted `mgm`/`sr17018`, on the
+  screen somebody goes to when they cannot find a product. Fixing one and
+  leaving the other is how a symptom migrates; a test pins both as derived.
+- 🔴 **GRAMS ON SCREEN, TENTHS IN THE DATABASE — `src/lib/productUnit.ts`.**
+  `pack_prices` is keyed `5` for 0.5 g because `pack` feeds `unitsFor()` and the
+  stock RPC, where a fraction corrupts the arithmetic. The owner must never know
+  that: typing `0.5` stores `5`. Without the conversion they type 0.5, the row
+  is refused as "not a whole number", and typing `5` instead sells half a gram
+  at the price meant for five.
+- 🔴 **A weight between steps is REFUSED, never rounded.** `Math.round` on
+  0.55 g lands on 0.5 or 0.6 — one sells less than was priced, the other more,
+  and neither says so. It now says *"Sizes go in steps of 0.1 g"*, in the
+  product's own unit: "must be a whole number" is wrong advice on a powder.
+  ⚠️ A refused size is **reported**. The box commits on blur, so a rejected
+  value otherwise sits there looking saved — the "it won't let me save" shape
+  the Product ID field produced.
+- ⚠️ **The float guard CANNOT FIRE at `per: 10` — measured, not assumed.**
+  Multiplying a decimal by ten is exact here, so `0.3 * 10` is exactly `3`; the
+  comment this file would naturally carry ("binary floating point refuses 0.3")
+  is simply **false** at this scale. It bites at `per: 100`, where
+  `0.07 * 100` is `7.000000000000001`, so the guard stays and is pinned on a
+  **synthetic** hundredths unit — the `billedTierLb()` precedent. *A guard
+  justified by a fiction is one the next reader deletes for the wrong reason.*
+- ⚠️ **The per-unit column divides by the AMOUNT, not the stored quantity.** On
+  a powder `q` is tenths, so `price / q` is the price per tenth under a heading
+  reading "Per g" — a tenth of the real figure, in the one column a ladder is
+  sanity-checked against.
+- ⚠️ **Switching an existing product REINTERPRETS its ladder, deliberately.**
+  1 / 10 / 100 becomes 0.1 g / 1 g / 10 g at the prices it already held.
+  Converting would guess intent and rewrite a live price list — the one-way door
+  `sale_percent` exists to avoid. The grid relabels itself instead, and the
+  panel says to check the sizes.
+- 🔴 **THE BROWSER FOUND A BUG EVERY STATIC ASSERTION PASSED.** The size box is
+  uncontrolled (`defaultValue`, committed on blur) so "0." on the way to "0.5"
+  is not reformatted mid-keystroke — and `defaultValue` applies **once, at
+  mount**. So flipping Sold by relabelled the headings and left the **old
+  numbers in the boxes**: a ladder of 1 and 10 still read "1" and "10" after
+  becoming 0.1 g and 1 g, which is the one reading that makes the
+  reinterpretation invisible at the moment it is made. `key={`size-${per}`}`
+  remounts it. **Run the browser check when a displayed VALUE's meaning
+  changes, not just when the markup does** — the `CopyField` truncation lesson
+  in a new place.
+- ⚠️ **Suggested sizes differ by unit.** The tablet ladder starts at 1 and
+  offers 3, which on a powder is 0.1 g and 0.3 g — below anything this shop
+  sells and not a size any of the eight powders carries.
+- ⚠️ **`unit` is sent as `null`, never `undefined`** — `JSON.stringify` drops
+  undefined keys, so switching a powder back to tablets would send no `unit` and
+  the row would keep the old one. The clearable-field rule, for the fifth time.
+- **Import-free and clock-free**, same rule as `shippingRates.ts` / `fx.ts` /
+  `packStock.ts` / `etransferPayment.ts`.
+- ⏭️ **To add the MGM powder**: new product (ids are fixed after creation),
+  category **MGM-15**, strength **Powder**, Sold by **By weight (grams)**, then
+  a ladder in grams. Leaving the ladder empty falls back to `PACK_TIERS` and
+  offers 0.1 / 0.3 / 0.5 g at tablet prices — *a tablet degrades to a dearer
+  price; a powder degrades to nonsense.*
+- Pinned by `productUnit.test.ts` (47 tests, **nineteen mutations verified**).
+  Browser check: **`scratchpad/verify-product-unit.js`** (20 assertions), which
+  reads the **request body that leaves the browser** — the only thing proving
+  that typing 0.5 g stores `5`.
+  ⚠️ One assertion **was satisfied by the prop merely being present**:
+  `unit={null}` matches a bare `/unit=\{/` while making every powder sell in
+  packs again. It reads the real expression now, on all three call sites. ⚠️ And
+  a "survivor" in the first run turned out to be a mutation that **never
+  landed** — *check the mutant applied before believing it.*
+
+### ⚠️ A STALE `.next` reads exactly like a broken font download
+`npm run build` failed here with ten `Can't resolve
+'@vercel/turbopack-next/internal/font/google/font'` errors and a wall of
+`fonts.gstatic.com` URLs — which looks like egress being blocked and sends you
+to the proxy. It is not: the real line is **`next/font/google queries have
+exactly one entry`**, a Turbopack assertion over its own *cached* generated CSS.
+`rm -rf .next` fixes it. A clean tree failed identically, which is what proved
+it was not the change under test. **Diff against a stashed tree before
+diagnosing a build failure**, and read past the font URLs to the assertion.
+
 ## Percentage sales (`products.sale_percent`)
 Owner's request via the client, 2026-09-06: *"a way of applying a percentage
 discount to any product easily, so if I just want to put something on 15% sale

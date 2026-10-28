@@ -49,9 +49,13 @@ import {
   applySale, packListPrice, packTierLabel, salePercentFor,
   // `packTierLabel` is also what the order rows use, so the packing screen and
   // the customer's receipt describe the same parcel in the same words.
-  cleanUnit,
+  cleanUnit, CATEGORIES, STRENGTHS,
 } from '@/lib/products';
 import type { Product } from '@/lib/products';
+import {
+  soldByOf, unitForSoldBy, amountFromQty, qtyFromAmount, packSizeError,
+  nextPackQty, packGridLabels, type ProductUnit, type SoldBy,
+} from '@/lib/productUnit';
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
@@ -564,13 +568,86 @@ function SaleField({
   );
 }
 
+/**
+ * Is this product sold by the item or by weight? — `products.unit`.
+ *
+ * 🔴 **THE COLUMN HAD NO INPUT ANYWHERE UNTIL 2026-10-28.** The storefront has
+ * always read it, eight powders have always carried it, and the only way to set
+ * one was a migration. Reported as *"I'm trying to add some MGM powder to the
+ * site but I can't make it powder instead of tablets"* — and the panel made
+ * that worse than a plain absence, because Category offered "7OH powder" and
+ * Strength offered "Powder", so the product read as a powder in both filters
+ * while still selling packs of tablets at a per-tablet price. Those two are
+ * filter facets; this is the one that changes what is sold.
+ *
+ * ⚠️ **Switching an existing product REINTERPRETS its ladder rather than
+ * converting it**, and that is deliberate. A tablet ladder of 1 / 10 / 100
+ * becomes 0.1 g / 1 g / 10 g at the prices it already held — a 10 g bag for the
+ * old 100-tablet price. Converting instead would guess what the owner meant and
+ * rewrite a live price list, the one-way door `sale_percent` exists to avoid.
+ * So the grid below relabels itself the moment this changes, which shows the
+ * reinterpretation at the instant it is made, and the note says to check it.
+ */
+function SoldByField({ unit, hasLadder, onChange }: {
+  unit: ProductUnit;
+  hasLadder: boolean;
+  onChange: (u: ProductUnit) => void;
+}) {
+  const current = soldByOf(unit);
+  const choices: { id: SoldBy; label: string; hint: string }[] = [
+    { id: 'each', label: 'Each (tablets)', hint: 'Sizes are a count — 1, 10, 100.' },
+    { id: 'weight', label: 'By weight (grams)', hint: 'Sizes are in grams — 0.5, 1, 50.' },
+  ];
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: 14, marginBottom: 16 }}>
+      <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-2)', marginBottom: 8 }}>
+        Sold by
+      </span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
+        {choices.map(c => (
+          <label key={c.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', flex: '1 1 220px', minWidth: 0 }}>
+            <input
+              type="radio" name="sold-by" value={c.id} checked={current === c.id}
+              onChange={() => onChange(unitForSoldBy(c.id))}
+              style={{ marginTop: 3 }}
+            />
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 13.5, color: 'var(--ink)', fontWeight: current === c.id ? 600 : 400 }}>{c.label}</span>
+              <span style={{ display: 'block', fontSize: 11.5, color: 'var(--ink-3)', lineHeight: 1.45 }}>{c.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p style={{ fontSize: 11.5, color: 'var(--ink-3)', lineHeight: 1.5, margin: '10px 0 0' }}>
+        A powder is sold by weight. This is what puts <strong>0.5 g</strong> on the pack
+        picker instead of <strong>5-pack</strong>, on the product page, the cart, the
+        receipt and the packing screen alike.
+        {hasLadder && (
+          <>
+            {' '}<strong style={{ color: 'var(--warn)' }}>Changing it re-reads the sizes below</strong> —
+            they keep their prices, so check them before you save.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 function PackPriceField({
-  prices, compareAt, singlePrice, soldOut, onChange, onSoldOutChange,
+  prices, compareAt, singlePrice, soldOut, unit, onChange, onSoldOutChange,
 }: {
   prices: Record<string, number> | null | undefined;
   compareAt: Record<string, number> | null | undefined;
   singlePrice: number;
   soldOut: number[] | null | undefined;
+  /**
+   * 🔴 The ladder is keyed in the product's own base unit — TENTHS of a gram
+   * for a powder — so this grid takes grams in and writes tenths out. Without
+   * it the owner types 0.5 for half a gram, the row is refused as "not a whole
+   * number", and typing 5 instead sells half a gram at the price they meant for
+   * five. That is the shape of "I can't make it powder instead of tablets".
+   */
+  unit: ProductUnit;
   onChange: (prices: Record<string, number> | null, compareAt: Record<string, number> | null) => void;
   onSoldOutChange: (qtys: number[]) => void;
 }) {
@@ -579,6 +656,13 @@ function PackPriceField({
   // quantities would be a second place to keep the same sizes in step, and the
   // owner would have to retype "100" to take the 100-pack off sale.
   const gone = new Set(cleanSoldOutPacks(soldOut));
+  const heads = packGridLabels(unit);
+  // 🔴 A refused size has to SAY so. The size box commits on blur and a bad
+  // value is simply not written, so without this the figure sits in the box
+  // looking saved while the ladder still holds the old one — the shape of
+  // "it won't let me save" the Product ID field produced, and far easier to hit
+  // on a powder, where 0.55 g is a plausible thing to type.
+  const [sizeError, setSizeError] = useState('');
   const toggleGone = (qty: number, on: boolean) => {
     const next = new Set(gone);
     if (on) next.add(qty); else next.delete(qty);
@@ -607,8 +691,16 @@ function PackPriceField({
   };
 
   const setQty = (from: number, raw: string) => {
-    const to = Math.floor(Number(raw));
-    if (!Number.isInteger(to) || to < 1 || to > 1000 || (to !== from && qtys.includes(to))) return;
+    // Grams in, tenths out — `qtyFromAmount` is the only place that scale is
+    // applied, and it refuses rather than rounding a size that does not land on
+    // a whole step. Rounding 0.55 g to 0.5 would sell less than was priced.
+    const to = qtyFromAmount(raw, unit);
+    if (to === null) { setSizeError(packSizeError(raw, unit) || 'That size cannot be used.'); return; }
+    if (to !== from && qtys.includes(to)) {
+      setSizeError(`${packTierLabel(to, unit)} is already in the list.`);
+      return;
+    }
+    setSizeError('');
     const p = asNum(prices); const c = asNum(compareAt);
     if (from in p) { p[to] = p[from]; delete p[from]; }
     if (from in c) { c[to] = c[from]; delete c[from]; }
@@ -621,8 +713,11 @@ function PackPriceField({
   };
 
   const addRow = () => {
-    const next = [1, 3, 5, 10, 20, 30, 50, 100, 200].find(q => !qtys.includes(q))
-      ?? (Math.max(0, ...qtys) + 1);
+    // ⚠️ The suggested sizes differ by unit. The tablet ladder starts at 1 and
+    // offers 3, which on a powder is 0.1 g and 0.3 g — below anything this shop
+    // sells and not a size any of the eight existing powders carries.
+    const next = nextPackQty(qtys, unit);
+    if (qtys.includes(next)) return;
     const p = asNum(prices); const c = asNum(compareAt);
     p[next] = Math.round(singlePrice * next * 100) / 100;
     write([...qtys, next], p, c);
@@ -646,28 +741,48 @@ function PackPriceField({
   return (
     <div>
       <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>
-        Pack prices — the total for each size, not the per-tablet price
+        Pack prices — the total for each size, not the {heads.per.replace(/^Per /, '')} price
       </span>
       {qtys.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr 90px 76px 80px', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Tablets</span>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>{heads.size}</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Price</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Strikethrough price</span>
-          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Per tablet</span>
+          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>{heads.per}</span>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>Sold out</span>
           <span />
           {qtys.map(q => {
             const price = (prices || {})[String(q)];
-            const per = Number.isFinite(price) ? price / q : NaN;
+            // 🔴 Divided by the AMOUNT the customer gets, not by the stored
+            // quantity. On a powder `q` is tenths, so `price / q` is the price
+            // per tenth of a gram under a heading reading "Per g" — a tenth of
+            // the real figure, on the one column somebody sanity-checks a
+            // ladder against.
+            const amount = Number(amountFromQty(q, unit));
+            const per = Number.isFinite(price) && amount > 0 ? price / amount : NaN;
+            const shown = amountFromQty(q, unit);
+            const label = packTierLabel(q, unit);
             return (
               <Fragment key={q}>
-                <input type="number" min={1} max={1000} defaultValue={q} aria-label={`Pack size, currently ${q}`}
+                {/* 🔴 KEYED ON THE SCALE, not just the quantity. This box is
+                    uncontrolled on purpose — bound to a value, "0." on the way
+                    to "0.5" reformats under the typist, the reason `SaleField`
+                    holds its percentage as raw text — and `defaultValue` is
+                    applied once, at mount. So switching Sold by relabelled the
+                    headings and left the OLD numbers sitting in the boxes: a
+                    ladder of 1 and 10 kept reading "1" and "10" when it had
+                    just become 0.1 g and 1 g, which is the one reading that
+                    makes the reinterpretation invisible at the moment it
+                    happens. Found in a browser; every static assertion passed.
+                    Changing the key remounts the input, so it re-reads. */}
+                <input key={`size-${unit ? unit.per : 0}`}
+                  type="number" step="any" min={0} defaultValue={shown} aria-label={`Pack size, currently ${label}`}
                   onBlur={e => setQty(q, e.target.value)} style={cell} />
                 <input type="number" step="0.01" min={0} value={Number.isFinite(price) ? String(price) : ''}
-                  aria-label={`Price for ${q}`} onChange={e => setCell(q, 'price', e.target.value)} style={cell} />
+                  aria-label={`Price for ${label}`} onChange={e => setCell(q, 'price', e.target.value)} style={cell} />
                 <input type="number" step="0.01" min={0}
                   value={Number.isFinite((compareAt || {})[String(q)]) ? String((compareAt || {})[String(q)]) : ''}
-                  aria-label={`Strikethrough price for ${q}`} onChange={e => setCell(q, 'was', e.target.value)} style={cell} />
+                  aria-label={`Strikethrough price for ${label}`} onChange={e => setCell(q, 'was', e.target.value)} style={cell} />
                 <span style={{ fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--ink-3)' }}>
                   {Number.isFinite(per) ? `$${per.toFixed(2)}` : '—'}
                 </span>
@@ -677,16 +792,19 @@ function PackPriceField({
                     later is one tick rather than retyping a ladder. */}
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--ink-3)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={gone.has(q)}
-                    aria-label={`Mark the ${q} pack sold out`}
+                    aria-label={`Mark ${label} sold out`}
                     onChange={e => toggleGone(q, e.target.checked)} />
                   {gone.has(q) ? 'Off sale' : 'On sale'}
                 </label>
                 <button type="button" className="btn btn-ghost btn-sm"
-                  aria-label={`Remove the ${q} pack`} onClick={() => removeRow(q)}>Remove</button>
+                  aria-label={`Remove ${label}`} onClick={() => removeRow(q)}>Remove</button>
               </Fragment>
             );
           })}
         </div>
+      )}
+      {sizeError && (
+        <p role="alert" style={{ fontSize: 12.5, color: 'var(--warn)', margin: '0 0 8px' }}>{sizeError}</p>
       )}
       <button type="button" className="btn btn-ghost btn-sm" onClick={addRow}>
         {qtys.length ? 'Add pack size' : 'Add pack pricing'}
@@ -4442,7 +4560,10 @@ const EMPTY_PRODUCT: Partial<DbProduct> = {
   price: 0, compare_at: undefined, count: '', mg: '', purity: 'Lab-tested',
   form: 'Pressed tablet', rating: 4.8, reviews: 0, badge: '', blurb: '',
   use_note: 'Analytical & research use only', serving: 'Not for human consumption',
-  img: '', active: true, sort_order: 0,
+  // `null`, not absent: a new product is explicitly sold by the item, so the
+  // "Sold by" control has a value to render rather than inferring one, and the
+  // POST carries the column either way.
+  img: '', active: true, sort_order: 0, unit: null,
 };
 
 const FBAR_INPUT = { flex: '1 1 200px', maxWidth: 300, padding: '8px 12px', fontSize: 13.5, border: '1px solid var(--line)', borderRadius: 8, outline: 'none', background: 'var(--paper)', color: 'var(--ink)' } as const;
@@ -4710,10 +4831,21 @@ function ProductsSection() {
             productId={editing.id}
             onChange={v => set('gallery', v.length ? v : null)}
           />
+          {/* Above the ladder on purpose: it decides what the rows below MEAN,
+              so reading downwards is the order the decision happens in. */}
+          <SoldByField
+            unit={cleanUnit(editing.unit) ?? null}
+            hasLadder={Object.keys(editing.pack_prices || {}).length > 0}
+            // `|| null`, never undefined — JSON.stringify drops undefined keys,
+            // so switching a powder back to tablets would send no `unit` at all
+            // and the row would keep the old one. The clearable-field rule.
+            onChange={u => set('unit', u || null)}
+          />
           <PackPriceField
             prices={editing.pack_prices}
             compareAt={editing.pack_compare_at}
             soldOut={editing.sold_out_packs}
+            unit={cleanUnit(editing.unit) ?? null}
             // An ARRAY, always — never `|| null` and never undefined. The
             // clearable-field rule above is about JSON.stringify dropping
             // undefined keys, and `[]` is the "nothing is off sale" value here:
@@ -4730,25 +4862,45 @@ function ProductsSection() {
             value={editing.sale_percent}
             price={Number(editing.price) || 0}
             packPrices={editing.pack_prices}
-            unit={(editing as { unit?: { label: string; per: number } | null }).unit}
+            unit={cleanUnit(editing.unit) ?? null}
             onChange={pct => set('sale_percent', pct)}
           />
           <div className="grid-2col-cart">
             <label style={{ display: 'block' }}>
               <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Category</span>
+              {/* 🔴 DERIVED from CATEGORIES, never a list beside it. Written
+                  out, this one had gone stale in the way that matters: `mgm`
+                  and `sr17018` were missing, so the two compounds the shop is
+                  careful NOT to file under 7OH could not be chosen at all —
+                  and a product added for either was left as a 7OH tablet,
+                  which is the confusion 2026_09_product_categories.sql exists
+                  to undo. A fixture standing next to the code it describes is
+                  the `okService()` failure; adding a category now enrols it
+                  here on the same line.
+                  ⚠️ `all` is a filter chip, not a category. Stored on a
+                  product it matches the All chip and no other, so the product
+                  is unreachable from every real filter. */}
               <select value={editing.cat || 'tab7oh'} onChange={e => set('cat', e.target.value)} style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
-                <option value="tab7oh">7OH Tablets</option>
-                <option value="mit">Mitragynine</option>
-                <option value="powder">7OH Powder</option>
+                {CATEGORIES.filter(c => c.id !== 'all').map(c => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
               </select>
             </label>
             <label style={{ display: 'block' }}>
               <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>Strength</span>
+              {/* 🔴 DERIVED from STRENGTHS, and the hand-written list it
+                  replaces was actively misleading rather than merely short.
+                  It labelled `pure` "Powder" — but `pure` is the 100 mg
+                  Mitragynine TABLET, relabelled by dose in 2026-09 precisely
+                  because the same word in two filter rows produced an empty
+                  grid. Meanwhile the real `powder` strength ("sold by weight")
+                  and `s80` were absent. So picking the option that said
+                  "Powder" set a tablet strength, which is most of why a powder
+                  could not be added here. */}
               <select value={editing.strength || 's15'} onChange={e => set('strength', e.target.value)} style={{ width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)' }}>
-                <option value="s15">15 mg</option>
-                <option value="s30">30 mg</option>
-                <option value="s50">50 mg</option>
-                <option value="pure">Powder</option>
+                {Object.entries(STRENGTHS).map(([id, s]) => (
+                  <option key={id} value={id}>{s.label}{s.note ? ` — ${s.note}` : ''}</option>
+                ))}
               </select>
             </label>
           </div>
@@ -4835,11 +4987,20 @@ function ProductsSection() {
         {(['all', 'active', 'inactive'] as const).map(f => (
           <button key={f} onClick={() => setPactive(f)} style={fbarChip(pactive === f)}>{f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}</button>
         ))}
+        {/* 🔴 The SECOND hand-written copy of these two lists, and the staler
+            of the pair: it called `mit` "Mit blend", omitted `mgm` and
+            `sr17018` entirely, and offered `pure` as "Powder/pure". So a
+            product in either of the two categories this shop is careful not to
+            file under 7OH could not be filtered to here at all — on the screen
+            somebody goes to when they cannot find a product. Derived from the
+            same source as the editor's, so the two cannot disagree again. */}
         <select value={pcat} onChange={e => setPcat(e.target.value)} style={FBAR_SELECT}>
-          <option value="all">All categories</option><option value="tab7oh">7OH tablets</option><option value="mit">Mit blend</option><option value="powder">Powder</option>
+          <option value="all">All categories</option>
+          {CATEGORIES.filter(c => c.id !== 'all').map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
         <select value={pstr} onChange={e => setPstr(e.target.value)} style={FBAR_SELECT}>
-          <option value="all">All strengths</option><option value="s15">15 mg</option><option value="s30">30 mg</option><option value="s50">50 mg</option><option value="pure">Powder/pure</option>
+          <option value="all">All strengths</option>
+          {Object.entries(STRENGTHS).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
         </select>
       </div>
       {/* Says what the arrows do and where the result shows up. Without it the
