@@ -2756,6 +2756,28 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   // the moment — better than offering that customer nothing from that carrier —
   // and worth knowing about if it stops being rare, which is what a
   // fingerprinted row makes visible. Not an error: nothing is broken.
+  //
+  // 🔴 **`alert: false`, and its absence was a real defect until 2026-10-28.**
+  // This row EMAILED the owner on every rescue, headed like a failure, about a
+  // branch whose own comment says nothing is broken — and it reached occurrence
+  // 9 on a single Purolator fingerprint before anyone said so. That is the trap
+  // this file has already paid for twice: `shipping.clickship.labelshape` sat
+  // at 125 occurrences at the top of a screen headed "failures the store
+  // recovered from silently" while describing a success, and a log whose
+  // loudest row is not a failure is one nobody reads.
+  //
+  // 🔑 **The omission is provable rather than a judgement call.** The sentence
+  // above names the ROW as the mechanism ("which is what a fingerprinted row
+  // makes visible"), never the mail; and `shipping.drift` below writes
+  // "`alert: false` for the same reason as `shipping.services`" — citing this
+  // call as its precedent for a flag this call did not carry. A comment
+  // asserting behaviour the code does not have, for the fourth time here.
+  //
+  // ⚠️ **Nothing is lost.** The occurrence count is the thing worth watching
+  // and it is unchanged, on `/admin/dev` → Errors. The house pattern for "has
+  // this stopped being rare" is a cron that judges a RATE — `shipping.flat`
+  // counts silently and `shipping.flat.spike` is what alerts — never a mail per
+  // occurrence, which cannot tell one rescue from forty.
   if (rescued.length) {
     void reportError(
       'shipping.services',
@@ -2767,6 +2789,7 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
           quoted: carrierKept.map(r => `${r.carrier} · ${r.service}`),
           rules: SERVICE_RULES.map(r => r.why),
         },
+        alert: false,
       },
     );
   }

@@ -3193,6 +3193,40 @@ has to be UPS Standard not express."*
 - A fallback reports `shipping.services` with what was quoted. It is the store
   selling a service it chose not to sell: right in the moment, wrong if it stops
   being rare.
+  🔴 **`alert: false` since 2026-10-28 — it EMAILED the owner until then, and
+  the flag's absence was a defect rather than a decision.** Kyle forwarded
+  **occurrence 9** on one Purolator fingerprint, headed like a failure, about a
+  branch whose own comment reads *"Not an error: nothing is broken"*. Same trap
+  as `shipping.clickship.labelshape` at **125 occurrences** at the top of a
+  screen headed *"failures the store recovered from silently"*: a log whose
+  loudest row is not a failure is one nobody reads.
+  🔑 **The omission is PROVABLE, not a matter of taste.** The sentence above the
+  call names the ROW as the mechanism (*"which is what a fingerprinted row makes
+  visible"*), never the mail — and `shipping.drift` a few hundred lines below
+  writes *"`alert: false` for the same reason as `shipping.services`"*, citing
+  this call as its precedent for a flag it did not carry. **A comment asserting
+  behaviour the code does not have, for the fourth time in this file.**
+  ⚠️ **Nothing is lost and the count is unchanged** — `/admin/dev` → Errors is
+  where "has this stopped being rare" is read. The house pattern for a trend is
+  a cron judging a **rate** (`shipping.flat` counts silently,
+  `shipping.flat.spike` alerts), never a mail per occurrence, which cannot tell
+  one rescue from forty. ⏭️ If this needs to become loud again, that is the
+  shape to build, not `alert: true`.
+  Pinned by `shipping.test.ts` (**three mutations verified**). ⚠️ The assertion
+  reads the **comment-stripped** source and slices to the call's own argument
+  object: eleven other `alert: false` occurrences survive the mutant, and both
+  paragraphs around this one now contain the string while explaining it, so a
+  whole-file match passes against a deletion. `noComments()` for the eighth
+  time, with *slice to the boundary you mean* beside it.
+  🔑 **What that occurrence 9 actually said, which is the part worth acting
+  on:** Purolator quoted **Ground alone** — one service, against Canada Post's
+  four and UPS's five — so the Express-only rule matched nothing and the rescue
+  sold **Purolator · Ground $21.53**. Purolator *was* quoting Express as
+  recently as 2026-09-26 (`$18.33` off the ClickShip check, and `$16.33` plain
+  against the timed tiers on 09-17). **`/admin/dev` → Shipping → Check
+  ClickShip is what separates the two readings**: Express listed there means the
+  loss is lane-specific, Ground alone means it is the Freightcom account and
+  every Purolator order is now being sold a service the owner chose not to sell.
 - 🔴 **The rules are CODE, not an env var.** An unset variable means "allow
   everything", which is the right default for `SHIPPO_CARRIERS` /
   `CLICKSHIP_CARRIERS` — a fresh deployment must not silently ship nothing — and

@@ -3623,6 +3623,38 @@ describe('service rules applied by getRates', () => {
     expect(out.map(r => r.carrier)).toEqual(['Canada Post']);
     expect(out.map(r => r.service)).toEqual(['Expedited Parcel']);
   });
+
+  it('🔴 a rescue is COUNTED, never emailed', () => {
+    // It emailed the owner until 2026-10-28, headed like a failure, about a
+    // branch whose own comment reads "Not an error: nothing is broken" — and
+    // reached occurrence 9 on one Purolator fingerprint first. Same trap as
+    // `shipping.clickship.labelshape` at 125 occurrences on a screen headed
+    // "failures the store recovered from silently".
+    //
+    // The omission was provable rather than a matter of taste: `shipping.drift`
+    // a few hundred lines below says "`alert: false` for the same reason as
+    // `shipping.services`", citing a flag this call did not carry.
+    //
+    // ⚠️ Read off the COMMENT-STRIPPED source and sliced to this call's own
+    // argument object. Both paragraphs around it now contain the string
+    // `alert: false` while explaining it, so a raw whole-file match passes
+    // against a mutant that deleted the flag and kept the prose — `noComments()`
+    // for the eighth time, and "slice to the boundary you mean" beside it.
+    // ⚠️ Not the `bare()` of the ClickShip blocks — that is a local declaration
+    // inside another describe and is not in scope here.
+    const lib = noComments(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8'));
+    const at = lib.indexOf("reportError(\n      'shipping.services'");
+    expect(at).toBeGreaterThan(-1);
+    const block = lib.slice(at, lib.indexOf('}\n\n', at));
+    expect(block.length).toBeLessThan(700);
+    expect(block).toMatch(/alert: false/);
+    // The detail is what makes the counted row answerable on its own, since
+    // record_error keeps only the newest: which service was sold, what the
+    // carrier actually quoted, and the rule that rejected it.
+    expect(block).toMatch(/rescued: rescued\.map/);
+    expect(block).toMatch(/quoted: carrierKept\.map/);
+    expect(block).toMatch(/rules: SERVICE_RULES\.map/);
+  });
 });
 
 describe('per-provider carrier allow-lists', () => {
