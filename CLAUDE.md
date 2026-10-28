@@ -4429,15 +4429,45 @@ honoured with no control in the panel.
   the row would keep the old one. The clearable-field rule, for the fifth time.
 - **Import-free and clock-free**, same rule as `shippingRates.ts` / `fx.ts` /
   `packStock.ts` / `etransferPayment.ts`.
+- 🔴 **FOUR MORE FIELDS ARE COUNTED IN THE BASE UNIT, and none of them said
+  so** (found 2026-10-28 on "I'll need to be able to add powders with
+  weights", after the Sold by control had shipped — the control alone does not
+  finish the job). `price`, `cost` and `compare_at` are **per 0.1 g**, and
+  `stock` is **counted in 0.1 g units**, because `unitsFor()` reserves
+  `qty × pack` and `pack` is tenths.
+  🔑 **`powder-7oh-93` is the proof: `price: 13` with a 0.5 g tier at $65** —
+  thirteen dollars per *tenth* of a gram, $130/g either way. An owner adding a
+  powder at $130/g types `130`, and that figure is **the shop tile, the JSON-LD
+  offer price Google holds**, and what `packPrice()` charges for any size the
+  ladder does not cover. Stock typed in grams holds a **tenth** of what was
+  meant — which refuses real orders rather than overselling, the safer
+  direction and still wrong.
+  **Each label now names the unit** (`Price (CAD) — per 0.1 g`,
+  `Stock qty — in 0.1 g units`) and price, cost and stock **restate the figure
+  under the box** (`= $130.00 per g`, `= 100 g in stock`).
+  ⚠️ **Nothing is converted.** Letting the owner type per-gram and dividing by
+  ten puts fractional cents into `price`, which is a display and fallback
+  value; naming the scale is correct and matches what is stored. Same call as
+  refusing a between-steps weight rather than rounding it.
+  ⚠️ **`baseUnitLabel()` returns null for a tablet**, so all four fields are
+  byte-identical on every tablet in the catalogue — verified in a browser, not
+  assumed.
+  🔴 **An EMPTY stock box means UNLIMITED, and `Number(null)` is `0`.** The
+  first version glossed it as **"0 g in stock"** — the opposite of the truth,
+  on every untracked powder, reading as sold out. Caught by its own test on the
+  first run. Same trap `csvMoney` records for an unset tax: guard
+  null/undefined/`''` *before* `Number()`, on any field where zero means
+  something.
 - ⏭️ **To add the MGM powder**: new product (ids are fixed after creation),
   category **MGM-15**, strength **Powder**, Sold by **By weight (grams)**, then
   a ladder in grams. Leaving the ladder empty falls back to `PACK_TIERS` and
   offers 0.1 / 0.3 / 0.5 g at tablet prices — *a tablet degrades to a dearer
-  price; a powder degrades to nonsense.*
-- Pinned by `productUnit.test.ts` (47 tests, **nineteen mutations verified**).
-  Browser check: **`scratchpad/verify-product-unit.js`** (20 assertions), which
-  reads the **request body that leaves the browser** — the only thing proving
-  that typing 0.5 g stores `5`.
+  price; a powder degrades to nonsense.* **Price, cost and stock go in per
+  0.1 g**; the screen says so and restates them.
+- Pinned by `productUnit.test.ts` (58 tests, **twenty-five mutations
+  verified**). Browser check: **`scratchpad/verify-product-unit.js`** (29
+  assertions), which reads the **request body that leaves the browser** — the
+  only thing proving that typing 0.5 g stores `5`.
   ⚠️ One assertion **was satisfied by the prop merely being present**:
   `unit={null}` matches a bare `/unit=\{/` while making every powder sell in
   packs again. It reads the real expression now, on all three call sites. ⚠️ And

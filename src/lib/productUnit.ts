@@ -193,3 +193,59 @@ export function packGridLabels(unit: ProductUnit | undefined): { size: string; p
     ? { size: `Size (${u.label})`, per: `Per ${u.label}` }
     : { size: 'Tablets', per: 'Per tablet' };
 }
+
+/**
+ * How much ONE stored unit is, as the owner reads it — `0.1 g` at `per: 10`.
+ * Null when the product is sold by the item, where "one unit" needs no gloss.
+ *
+ * 🔴 **This is the scale `price`, `cost`, `compare_at` and `stock` are all
+ * counted in, and NOTHING on the admin screen said so.** `powder-7oh-93` is
+ * `price: 13` with a 0.5 g tier at $65 — thirteen dollars per *tenth* of a
+ * gram. An owner adding a powder at $130/g types `130`, and that figure is the
+ * shop tile, the JSON-LD offer price Google holds, and what `packPrice()`
+ * charges for any size the ladder does not cover. Same tenfold misreading that
+ * printed "10-pack · 10 units" on the packing screen and declared half a kilo
+ * for a pouch.
+ */
+export function baseUnitLabel(unit: ProductUnit | undefined): string | null {
+  const u = usableUnit(unit);
+  if (!u) return null;
+  return `${amountFromQty(1, u)} ${u.label}`;
+}
+
+/**
+ * A per-base-unit money value restated per whole unit — 13 at `per: 10` is 130
+ * per gram. Null when sold by the item, or when the value is not a usable
+ * number, so a half-typed box renders no gloss rather than `$NaN per g`.
+ */
+export function perWholeUnit(value: unknown, unit: ProductUnit | undefined): number | null {
+  const u = usableUnit(unit);
+  if (!u) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  // Rounded to the cent: the gloss is a sanity check, not a stored figure, and
+  // `13 * 10` style arithmetic on a typed decimal can land a fraction out.
+  return Math.round(n * u.per * 100) / 100;
+}
+
+/**
+ * A stock count restated in the product's own unit — 1000 at `per: 10` is
+ * "100 g". Zero is a real answer (out of stock) and is kept.
+ *
+ * ⚠️ **`stock` is in BASE UNITS because `unitsFor()` reserves `qty × pack`**,
+ * and `pack` is tenths. So a powder stocked by typing grams holds a tenth of
+ * what was meant — it refuses real orders rather than overselling, which is
+ * the safer direction and still wrong.
+ */
+export function stockLabel(qty: unknown, unit: ProductUnit | undefined): string | null {
+  const u = usableUnit(unit);
+  if (!u) return null;
+  // 🔴 `Number(null)` is 0 and `Number('')` is 0, and on THIS field zero is a
+  // meaningful value that means the opposite of what they are: an empty stock
+  // box means UNLIMITED, so glossing it as "0 g in stock" reads as sold out on
+  // every untracked powder. Same trap `csvMoney` records for an unset tax.
+  if (qty === null || qty === undefined || qty === '') return null;
+  const n = Number(qty);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return `${amountFromQty(n, u)} ${u.label}`;
+}

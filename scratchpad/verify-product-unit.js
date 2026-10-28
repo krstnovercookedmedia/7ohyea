@@ -173,6 +173,52 @@ async function openProducts(page, products) {
     await page.close();
   }
 
+  // 7 — 🔴 the four BASE-UNIT fields say which unit they are in, and restate
+  // the figure. price/cost/compare_at are per 0.1 g and stock is counted in
+  // them; a per-gram figure typed here is wrong by ten on the shop tile, the
+  // JSON-LD offer price and the stock reservation.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    await openProducts(page, [POWDER]);
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.waitForSelector('text=Sold by', { timeout: 8000 });
+    console.log('\n7 · the base-unit fields name their scale');
+    const txt = await page.innerText('body');
+    for (const label of ['Price (CAD) — per 0.1 g', 'Cost — your cost (for profit) — per 0.1 g',
+      'Compare-at price (blank = hide) — per 0.1 g', 'Stock qty (blank = unlimited) — in 0.1 g units']) {
+      ok(txt.includes(label), `"${label}"`);
+    }
+    // POWDER.price is 9 → $90.00 per g.
+    ok(/= \$90\.00 per g/.test(txt), 'the price is restated per gram');
+    await page.close();
+  }
+
+  // 8 — a tablet is byte-identical: no gloss, no unit in any label.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    await openProducts(page, [TABLET]);
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.waitForSelector('text=Sold by', { timeout: 8000 });
+    console.log('\n8 · a tablet carries no gloss at all');
+    const txt = await page.innerText('body');
+    ok(txt.includes('Price (CAD)') && !/Price \(CAD\) —/.test(txt), 'the price label is unchanged');
+    ok(!/per 0\.1/.test(txt), 'no base-unit gloss anywhere');
+    ok(!/ per g\b/.test(txt), 'no per-gram restatement');
+    await page.close();
+  }
+
+  // 9 — an EMPTY stock box means unlimited, and must not read as "0 g".
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    await openProducts(page, [{ ...POWDER, stock: null }]);
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.waitForSelector('text=Sold by', { timeout: 8000 });
+    console.log('\n9 · an unlimited powder does not read as sold out');
+    const txt = await page.innerText('body');
+    ok(!/0 g in stock/.test(txt), 'no "0 g in stock" on an untracked product');
+    await page.close();
+  }
+
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

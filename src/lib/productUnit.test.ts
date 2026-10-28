@@ -4,7 +4,7 @@ import path from 'node:path';
 import {
   GRAM_UNIT, MAX_PACK_QTY, WEIGHT_PACK_STEPS, EACH_PACK_STEPS,
   soldByOf, unitForSoldBy, amountFromQty, qtyFromAmount, packSizeError,
-  nextPackQty, packGridLabels,
+  nextPackQty, packGridLabels, baseUnitLabel, perWholeUnit, stockLabel,
 } from './productUnit';
 import { cleanPackPrices, packTierLabel, CATEGORIES, STRENGTHS } from './products';
 
@@ -253,6 +253,100 @@ describe('the sizes offered when a row is added', () => {
         expect(q).toBeLessThanOrEqual(MAX_PACK_QTY);
       }
     }
+  });
+});
+
+describe('🔴 the four fields counted in the BASE unit say so', () => {
+  it('names one stored unit the way the owner reads it', () => {
+    expect(baseUnitLabel(G)).toBe('0.1 g');
+    expect(baseUnitLabel({ label: 'g', per: 100 })).toBe('0.01 g');
+  });
+
+  it('says nothing for a product sold by the item', () => {
+    // A tablet's "one unit" needs no gloss, and rendering one would change
+    // four fields on every tablet in the catalogue for nothing.
+    expect(baseUnitLabel(null)).toBeNull();
+    expect(perWholeUnit(6, null)).toBeNull();
+    expect(stockLabel(50, null)).toBeNull();
+  });
+
+  it('🔴 restates a per-tenth price per GRAM — the tenfold trap', () => {
+    // powder-7oh-93 is price 13 with a 0.5 g tier at $65, i.e. $13 per TENTH
+    // of a gram. An owner typing the per-gram figure makes the shop tile and
+    // the JSON-LD offer price ten times the truth.
+    expect(perWholeUnit(13, G)).toBe(130);
+    expect(perWholeUnit(12, G)).toBe(120);
+  });
+
+  it('the gloss agrees with the real catalogue ladder', async () => {
+    // $13 per 0.1 g must be the same money as the 0.5 g tier at $65.
+    const { PRODUCTS } = await import('./products');
+    const p = PRODUCTS.find(x => x.id === 'powder-7oh-93');
+    expect(p?.unit).toEqual({ label: 'g', per: 10 });
+    const perGram = perWholeUnit(p!.price, p!.unit);
+    expect(perGram).toBe(130);
+    expect(p!.packPrices!['5'] ?? (p!.packPrices as Record<number, number>)[5]).toBe(65);
+    expect(perGram! * 0.5).toBe(65);
+  });
+
+  it('renders no gloss for a half-typed or unusable figure', () => {
+    // `$NaN per g` under the box reads as the editor being broken.
+    for (const bad of ['', '.', 'abc', 0, -5, null, undefined]) {
+      expect(perWholeUnit(bad, G)).toBeNull();
+    }
+  });
+
+  it('🔴 restates STOCK in the product\'s own unit', () => {
+    // `unitsFor()` reserves qty x pack and pack is tenths, so stock is tenths.
+    // Typed as grams it holds a tenth of what was meant.
+    expect(stockLabel(1000, G)).toBe('100 g');
+    expect(stockLabel(5, G)).toBe('0.5 g');
+    expect(stockLabel(0, G)).toBe('0 g');
+  });
+
+  it('refuses a negative or unreadable stock rather than glossing it', () => {
+    for (const bad of [-1, 'abc', null, undefined]) {
+      expect(stockLabel(bad, G)).toBeNull();
+    }
+  });
+});
+
+describe('the admin labels the base unit on all four fields', () => {
+  const panel = noComments(src('src/app/admin/page.tsx'));
+
+  it('resolves the unit once, from the product', () => {
+    expect(panel).toMatch(/const editUnit = cleanUnit\(editing\.unit\)/);
+    expect(panel).toMatch(/const baseUnit = baseUnitLabel\(editUnit\)/);
+  });
+
+  it('🔴 every one of the four names the unit in its label', () => {
+    // Price, cost and compare-at are per base unit; stock is counted in them.
+    // A field that does not say so is the tenfold misreading with nothing on
+    // screen to catch it.
+    const grid = panel.slice(panel.indexOf('label={`Price (CAD)'));
+    const body = grid.slice(0, grid.indexOf('</div>'));
+    expect(body.length).toBeGreaterThan(200);
+    for (const field of ['Price (CAD)', 'Cost', 'Compare-at price', 'Stock qty']) {
+      const at = body.indexOf(field);
+      expect(at, field).toBeGreaterThanOrEqual(0);
+      // `baseUnit` is interpolated into that same template literal.
+      expect(body.slice(at, at + 160), field).toMatch(/baseUnit \?/);
+    }
+  });
+
+  it('price and stock additionally restate the figure under the box', () => {
+    expect(panel).toMatch(/hint=\{perGramPrice !== null/);
+    expect(panel).toMatch(/hint=\{stockInUnit !== null/);
+  });
+
+  it('🔴 Field actually RENDERS the hint it accepts', () => {
+    // A prop accepted and ignored is this repo's worst kind of survivor — the
+    // CopyField NEW chip, where every assertion read a call site.
+    const fn = panel.slice(panel.indexOf('function Field({'));
+    const body = fn.slice(0, fn.indexOf('\nfunction '));
+    expect(body).toMatch(/hint\?: string/);
+    expect(body).toMatch(/\{hint &&/);
+    expect(body).toMatch(/\{hint\}</);
   });
 });
 

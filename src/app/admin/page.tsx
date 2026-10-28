@@ -54,7 +54,8 @@ import {
 import type { Product } from '@/lib/products';
 import {
   soldByOf, unitForSoldBy, amountFromQty, qtyFromAmount, packSizeError,
-  nextPackQty, packGridLabels, type ProductUnit, type SoldBy,
+  nextPackQty, packGridLabels, baseUnitLabel, perWholeUnit, stockLabel,
+  type ProductUnit, type SoldBy,
 } from '@/lib/productUnit';
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
@@ -997,7 +998,7 @@ function ImageField({
   );
 }
 
-function Field({ label, value, onChange, textarea, placeholder, autoComplete }: { label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string; autoComplete?: string }) {
+function Field({ label, value, onChange, textarea, placeholder, autoComplete, hint }: { label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string; autoComplete?: string; hint?: string }) {
   const shared = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
   return (
     <label style={{ display: 'block' }}>
@@ -1012,6 +1013,12 @@ function Field({ label, value, onChange, textarea, placeholder, autoComplete }: 
         // temp one over them.
         : <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} style={shared} />
       }
+      {/* The gloss restating a weight product's figure in its own unit — see
+          `baseUnitLabel`. Rendered only when there is one, so a tablet's fields
+          are byte-identical to what they were. */}
+      {hint && (
+        <span style={{ fontSize: 11.5, color: 'var(--ink-3)', display: 'block', marginTop: 4, lineHeight: 1.4 }}>{hint}</span>
+      )}
     </label>
   );
 }
@@ -4756,6 +4763,14 @@ function ProductsSection() {
   const set = (k: keyof DbProduct, v: unknown) => setEditing(e => e ? { ...e, [k]: v } : e);
 
   if (editing) {
+    // Resolved ONCE, so every field below reads the same unit. `cleanUnit` is
+    // what the storefront runs over the stored value, so the editor and the
+    // shop agree on whether this product is sold by weight at all.
+    const editUnit = cleanUnit(editing.unit) ?? null;
+    const baseUnit = baseUnitLabel(editUnit);
+    const perGramPrice = perWholeUnit(editing.price, editUnit);
+    const perGramCost = perWholeUnit(editing.cost, editUnit);
+    const stockInUnit = stockLabel(editing.stock, editUnit);
     return (
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
@@ -4809,11 +4824,38 @@ function ProductsSection() {
             <Field label="Name" value={editing.name || ''} onChange={v => set('name', v)} placeholder="30 mg 7OH Tablet - Blue Raspberry" />
           </div>
           <Field label="Subtitle" value={editing.sub || ''} onChange={v => set('sub', v)} placeholder="Mid strength" />
+          {/* 🔴 ALL FOUR of these are counted in the product's BASE UNIT, which
+              for a powder is a tenth of a gram — and nothing said so. `price`
+              is the shop tile and the JSON-LD offer price Google holds, and
+              `stock` is what `unitsFor()` reserves against, so a per-gram
+              figure typed here is wrong by ten in the one place nobody checks.
+              The unit is named in the label and the figure is restated below
+              the box; `baseUnitLabel` returns null for a tablet, so those are
+              unchanged. */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
-            <Field label="Price (CAD)" value={String(editing.price || '')} onChange={v => set('price', v)} placeholder="6.00" />
-            <Field label="Cost — your cost (for profit)" value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''} onChange={v => set('cost', v === '' ? null : Number(v))} placeholder="2.50" />
-            <Field label="Compare-at price (blank = hide)" value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || null)} placeholder="7.00" />
-            <Field label="Stock qty (blank = unlimited)" value={editing.stock !== undefined && editing.stock !== null ? String(editing.stock) : ''} onChange={v => set('stock', v === '' ? null : Number(v))} placeholder="e.g. 50" />
+            <Field
+              label={`Price (CAD)${baseUnit ? ` — per ${baseUnit}` : ''}`}
+              value={String(editing.price || '')} onChange={v => set('price', v)}
+              placeholder={baseUnit ? '13.00' : '6.00'}
+              hint={perGramPrice !== null ? `= $${perGramPrice.toFixed(2)} per ${editUnit!.label}` : undefined}
+            />
+            <Field
+              label={`Cost — your cost (for profit)${baseUnit ? ` — per ${baseUnit}` : ''}`}
+              value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''}
+              onChange={v => set('cost', v === '' ? null : Number(v))} placeholder="2.50"
+              hint={perGramCost !== null ? `= $${perGramCost.toFixed(2)} per ${editUnit!.label}` : undefined}
+            />
+            <Field
+              label={`Compare-at price (blank = hide)${baseUnit ? ` — per ${baseUnit}` : ''}`}
+              value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || null)} placeholder="7.00"
+            />
+            <Field
+              label={`Stock qty (blank = unlimited)${baseUnit ? ` — in ${baseUnit} units` : ''}`}
+              value={editing.stock !== undefined && editing.stock !== null ? String(editing.stock) : ''}
+              onChange={v => set('stock', v === '' ? null : Number(v))}
+              placeholder={baseUnit ? 'e.g. 1000' : 'e.g. 50'}
+              hint={stockInUnit !== null ? `= ${stockInUnit} in stock` : undefined}
+            />
           </div>
           <div className="grid-2col-cart">
             {/* `|| null`, never `|| undefined`. JSON.stringify omits undefined
