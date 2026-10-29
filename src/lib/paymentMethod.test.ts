@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { paymentMethodChip } from './paymentMethod';
+import { paymentMethodChip, paymentMethodColor } from './paymentMethod';
 
 /**
  * Comments are stripped before every source assertion. The cell's own comment
@@ -13,6 +13,7 @@ const noComments = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 const admin = () => noComments(readFileSync(new URL('../app/admin/page.tsx', import.meta.url), 'utf8'));
+const cart = () => noComments(readFileSync(new URL('../app/cart/page.tsx', import.meta.url), 'utf8'));
 
 /**
  * One top-level function's body, ending at the next top-level declaration.
@@ -212,5 +213,95 @@ describe('the chip does not look like a status badge', () => {
     // The Method track is `minmax(84px, 0.7fr)`, and an unrecognised value is
     // printed verbatim, so the label is not bounded by this file's own list.
     expect(chip()).toMatch(/textOverflow:\s*'ellipsis'/);
+  });
+});
+
+describe("/cart's payment-method picker takes the SAME three colours", () => {
+  /** The icon span inside the picker's row, sliced to its own element. */
+  function iconSpan(): string {
+    const src = cart();
+    const at = src.indexOf('<method.Icon />');
+    expect(at, 'the picker icon was not found in /cart').toBeGreaterThan(-1);
+    // Back to the opening tag of the span that colours it.
+    const open = src.lastIndexOf('<span', at);
+    expect(open, 'no wrapping span before the picker icon').toBeGreaterThan(-1);
+    const block = src.slice(open, at);
+    expect(block.length, `the icon window is ${block.length} chars — re-anchor it`).toBeLessThan(200);
+    return block;
+  }
+
+  it('🔴 paymentMethodColor IS the chip colour, not a second map', () => {
+    // ⚠️ This assertion exists because a mutation SURVIVED the first run:
+    // giving the helper its own `etransfer ? '#2563eb' : …` ladder passed
+    // every other check in this file, because they all read the CALL SITE.
+    // The call site was fine; the thing that would have disagreed with
+    // /admin is the function. Checked by VALUE, which is what a divergent
+    // literal actually breaks — and over an unknown method too, since that
+    // is the branch a hand-written ladder is most likely to get wrong.
+    for (const m of ['card', 'etransfer', 'crypto', 'stripe', '', null, undefined]) {
+      expect(paymentMethodColor(m), `${m} drifted between the two surfaces`)
+        .toBe(paymentMethodChip(m).color);
+    }
+    // ⚠️ And the body is checked too, because the value check above CANNOT
+    // see the version that matters most: a duplicate ladder carrying the
+    // same hexes is behaviourally identical today — an equivalent mutant —
+    // and becomes a second place to edit the first time a colour moves. That
+    // is the drift, not the disagreement it eventually causes.
+    const src = noComments(readFileSync(new URL('./paymentMethod.ts', import.meta.url), 'utf8'));
+    const at = src.indexOf('export function paymentMethodColor');
+    expect(at, 'paymentMethodColor not found').toBeGreaterThan(-1);
+    const body = src.slice(at, src.indexOf('\n}', at));
+    expect(body.length).toBeLessThan(260);
+    expect(body).toMatch(/paymentMethodChip\(/);
+    expect(body, 'a colour literal here is a second palette').not.toMatch(/#[0-9a-fA-F]{6}|var\(--/);
+  });
+
+  it('🔴 reads paymentMethodColor, never its own copy of the palette', () => {
+    // Two maps would eventually disagree about which blue an e-Transfer is,
+    // and the one that mattered would be whichever surface was being looked
+    // at — the `trackingUrl()` failure this repo has already paid for.
+    const block = iconSpan();
+    expect(block).toMatch(/paymentMethodColor\(method\.id\)/);
+    expect(block).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+
+  it('🔴 leaves the SELECTED row exactly as it was', () => {
+    // Colour in this control already means "selected": red border, tinted
+    // ground, red radio. Painting a selected row by method would put the
+    // method's colour and the selection signal on the same property, on the
+    // one page where being misread costs an order. The whole change is
+    // additive, and it is additive only because of this ternary.
+    expect(iconSpan()).toMatch(/active \? 'var\(--forest\)'/);
+  });
+
+  it('card is unchanged on both surfaces — it resolves to the picker\'s old grey', () => {
+    // The picker drew `var(--ink-3)` for every unselected icon. `card` is that
+    // exact token, so the common path is byte-identical and only the two rows
+    // that needed telling apart moved.
+    expect(paymentMethodColor('card')).toBe('var(--ink-3)');
+  });
+
+  it('e-Transfer and crypto are each distinguishable from card at rest', () => {
+    // The defect this closes on the customer's side: e-Transfer and crypto
+    // share `IconTransfer`, so two of the three rows were identical but for
+    // the words.
+    const card = paymentMethodColor('card');
+    expect(paymentMethodColor('etransfer')).not.toBe(card);
+    expect(paymentMethodColor('crypto')).not.toBe(card);
+    expect(paymentMethodColor('crypto')).not.toBe(paymentMethodColor('etransfer'));
+  });
+
+  it('🔴 clears the icon floor on the UNSELECTED row\'s own white ground', () => {
+    // `var(--card)`, not the sage tint — a selected row is red either way, so
+    // white is the ground these three are actually drawn on. 3:1 is the WCAG
+    // 1.4.11 floor for a non-text graphic; these are asserted against the
+    // stricter text floor because they are also the chip colours in /admin.
+    const white = css().match(/--card:\s*(#[0-9a-fA-F]{6})/)![1].toLowerCase();
+    const ink3 = css().match(/--ink-3:\s*(#[0-9a-fA-F]{6})/)![1].toLowerCase();
+    for (const m of ['card', 'etransfer', 'crypto']) {
+      const c = paymentMethodColor(m);
+      const hex = c === 'var(--ink-3)' ? ink3 : c;
+      expect(contrast(hex, white), `the ${m} icon is under AA on an unselected row`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

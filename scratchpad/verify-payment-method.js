@@ -34,6 +34,78 @@ const ORDERS = [
 let fails = 0;
 const ok = (c, msg, extra = '') => { console.log(`  ${c ? '✓' : '✗'} ${msg}${extra ? ' — ' + extra : ''}`); if (!c) fails++; };
 
+/**
+ * The other half: `/cart`'s payment-method picker takes the same three colours
+ * on its ICON, and only while the row is unselected.
+ *
+ * ⚠️ Seeding traps, each of which reads as the checkout being broken rather
+ * than as the script being wrong: the age-gate key is `7oh_age` (not
+ * `7oh_age_ok`) and the cart's zustand key is `7oh-cart` with a HYPHEN; and
+ * there are TWO "Continue to checkout" buttons, one `display: none` at each
+ * width, so the locator must be `button:visible`.
+ */
+async function checkoutPicker(b, W) {
+  const page = await b.newPage({ viewport: { width: W, height: 900 }, isMobile: W < 700, hasTouch: W < 700 });
+  await page.addInitScript(() => {
+    localStorage.setItem('7oh_age', '1');
+    localStorage.setItem('7oh-cart', JSON.stringify({ state: { items: [{ id: 'cherry-30', qty: 1, pack: 1 }] }, version: 0 }));
+  });
+  // The carrier quote is not what this is about, and an unanswered one holds
+  // the Place order button for ~13s.
+  await page.route('**/api/shipping-rates', r => r.fulfill({ json: { rates: [] } }));
+  await page.goto(`http://localhost:${PORT}/cart`, { waitUntil: 'domcontentloaded' });
+  await page.locator('button:visible', { hasText: /Continue to checkout/i }).first().click();
+  await page.locator('input[name="payment"]').first().waitFor({ timeout: 15000 });
+
+  console.log(`\n${'='.repeat(60)}\n  /cart picker @ ${W}px\n${'='.repeat(60)}`);
+
+  const read = async () => page.evaluate(() => {
+    const out = [];
+    for (const input of document.querySelectorAll('input[name="payment"]')) {
+      const row = input.closest('label');
+      const svg = row.querySelector('svg');
+      out.push({
+        id: input.value,
+        selected: input.checked,
+        // The icon takes `currentColor`, so the colour is on the span holding it.
+        color: getComputedStyle(svg.parentElement).color,
+        label: row.innerText.split('\n')[0].trim(),
+      });
+    }
+    return out;
+  });
+
+  // Card is selected by default, so at rest the other two show their own colour.
+  const rest = await read();
+  for (const r of rest) console.log(`  · ${r.id.padEnd(10)} ${r.selected ? 'SELECTED' : '        '}  ${r.color}  "${r.label}"`);
+  const by = Object.fromEntries(rest.map(r => [r.id, r]));
+
+  ok(rest.length === 3, 'all three options rendered', `${rest.length}`);
+  ok(by.etransfer && by.crypto && by.card, 'card, etransfer and crypto are all present');
+  if (by.card && by.etransfer && by.crypto) {
+    ok(by.etransfer.color !== by.crypto.color, 'e-Transfer and crypto differ — they share an icon', `${by.etransfer.color} vs ${by.crypto.color}`);
+  }
+
+  // Selecting e-Transfer must hand the row back to the red "selected" signal —
+  // the whole safety argument for touching this control at all.
+  const forest = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--forest').trim());
+  const toRgb = h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+  await page.locator('input[name="payment"][value="etransfer"]').check();
+  await page.waitForTimeout(250);
+  const after = Object.fromEntries((await read()).map(r => [r.id, r]));
+  ok(after.etransfer.color === toRgb(forest), 'selecting e-Transfer turns its icon the brand red, as before', after.etransfer.color);
+  // ⚠️ Card vs e-Transfer is compared HERE, not in the at-rest read above:
+  // card is the default selection, so at rest it is brand red whatever this
+  // change does — an assertion made there passes against a picker that was
+  // never touched. Measured once card is unselected and e-Transfer is not.
+  ok(after.card.color !== by.etransfer.color,
+    'e-Transfer differs from card when BOTH are unselected', `${after.card.color} vs ${by.etransfer.color}`);
+
+  const overflow = await page.evaluate(vw => Math.max(0, document.documentElement.scrollWidth - vw), W);
+  ok(overflow === 0, 'no horizontal page overflow on the checkout', `${overflow}px`);
+  await page.close();
+}
+
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
   for (const W of WIDTHS) {
@@ -129,6 +201,7 @@ const ok = (c, msg, extra = '') => { console.log(`  ${c ? '✓' : '✗'} ${msg}$
     ok(m.doc === 0, 'no horizontal page overflow', `${m.doc}px`);
     await page.close();
   }
+  for (const W of WIDTHS) await checkoutPicker(b, W);
   await b.close();
   console.log(fails ? `\n${fails} FAILED` : '\nAll checks passed');
   process.exit(fails ? 1 : 0);

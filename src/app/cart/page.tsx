@@ -27,6 +27,7 @@ import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
+import { paymentMethodColor } from '@/lib/paymentMethod';
 import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import { ETRANSFER_BANNER_ENABLED, ETRANSFER_BANNER_LEAD, etransferBannerText } from '@/lib/etransferBanner';
@@ -1874,7 +1875,21 @@ export default function CartPage() {
                             onChange={() => setF('paymentMethod', method.id)}
                             style={{ accentColor: 'var(--forest)', flexShrink: 0 }}
                           />
-                          <span style={{ color: active ? 'var(--forest)' : 'var(--ink-3)' }}>
+                          {/* 🔴 The method's own colour, and ONLY while the row
+                              is unselected. Colour in this control already
+                              means *selected* — red border, tinted ground, red
+                              radio — so the selected state is left exactly as
+                              it was and this is purely additive. Unselected is
+                              also when the customer is actually comparing the
+                              three, and e-Transfer and crypto share
+                              `IconTransfer`, so until now the only thing
+                              telling those two apart was the words.
+                              `card` resolves to `--ink-3`, i.e. the grey this
+                              drew before, so that row is unchanged either way.
+                              One source for both surfaces — see
+                              `paymentMethod.ts`, which the Orders table reads
+                              for the same three colours. */}
+                          <span style={{ color: active ? 'var(--forest)' : paymentMethodColor(method.id) }}>
                             <method.Icon />
                           </span>
                           <div>

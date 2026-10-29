@@ -8064,14 +8064,48 @@ table daily and could only be answered by reading a column of identical grey.
   print "METHOD" *inside* the coloured pill. Same trap and same fix as the
   Payment badge beside it.
 - **Import-free**, same rule as `shippingRates.ts` / `fx.ts` / `numericField.ts`.
-- Pinned by `paymentMethod.test.ts` (15 tests, **twelve mutations verified**,
+- ✅ **`/cart`'s payment-method picker takes the same three colours** (asked for
+  the same day: *"Also changed it in the checkout page"*), on the **icon**, and
+  **only while the row is unselected**.
+  🔑 **That restriction is the whole safety argument for touching a
+  conversion-critical control.** Colour in that picker already means *selected*
+  — red border, tinted ground, red radio — so painting a selected row by method
+  would put two meanings on one property. The selected state is byte-identical
+  to what it was; unselected is also exactly when the customer is comparing.
+  🔑 **It closes a real defect on the customer's side**: e-Transfer and crypto
+  **share `IconTransfer`**, so two of the three rows were identical but for the
+  words. `card` resolves to `var(--ink-3)`, the grey the picker already drew, so
+  that row is unchanged either way.
+  ⚠️ **`paymentMethodColor()` DELEGATES to `paymentMethodChip()`** rather than
+  keeping its own map — one blue, both surfaces. Measured on the unselected
+  row's own `--card` white: e-Transfer **6.70:1**, crypto **7.10:1**, card
+  **5.13:1**.
+  ⏭️ **Deliberately NOT done**: tinting the whole e-Transfer row, or styling it
+  as the recommended no-fee option. Both are merchandising decisions and are the
+  owner's to ask for; neither is inferable from "a bit different color".
+- Pinned by `paymentMethod.test.ts` (21 tests, **seventeen mutations verified**,
   including the cell reverting to grey text, `admin-td-detail` pasted back, the
   `data-l` moved onto the chip, the chip made uppercase mono, a hardcoded hex in
   place of the map, e-Transfer painted the same as card, crypto the same as
-  e-Transfer, an unknown method filed under Card, and a colour under AA).
-  Browser check: **`scratchpad/verify-payment-method.js`** (46 assertions at 390
-  and 1440), which reads the **computed** background and the `::before` content
-  — the only thing that can say the label landed outside the pill.
+  e-Transfer, an unknown method filed under Card, a colour under AA, the picker
+  reverted to a flat grey, the picker given its own palette, and the selected
+  row painted by method).
+  ⚠️ **Two survived the first run on the checkout half and both are
+  instructive.** Giving `paymentMethodColor()` its own `etransfer ? '#2563eb'`
+  ladder passed everything, because every assertion read the **call site** — the
+  call site was fine, and the thing that would have disagreed with `/admin` is
+  the function. And a ladder carrying the **same** hexes is an *equivalent*
+  mutant no value check can see: harmless today, a second place to edit the
+  first time a colour moves. So the helper is now checked both by value and by
+  body.
+  Browser check: **`scratchpad/verify-payment-method.js`** (60 assertions at 390
+  and 1440, over `/admin` **and** the real `/cart` picker), which reads the
+  **computed** colour and the `::before` content — the only thing that can say
+  the label landed outside the pill.
+  ⚠️ **The card-vs-e-Transfer comparison is made AFTER switching the
+  selection.** Card is the default choice, so at rest it is brand red whatever
+  this change does, and the obvious assertion passes against a picker nobody
+  touched.
   ⚠️ **Verified failing against the old cell pasted back and rebuilt**, not just
   passing against correct code.
   ⚠️ Two of my own anchors failed first, the standing lesson again: `MoneyRow`
