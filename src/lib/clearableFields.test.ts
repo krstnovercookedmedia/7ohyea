@@ -39,9 +39,38 @@ describe('clearing an admin field actually clears it', () => {
   it('sends null for each of them', () => {
     // Guards the test above from passing because a handler was deleted or
     // renamed rather than fixed.
+    //
+    // ⚠️ REWRITTEN 2026-10-29, in the change that made it false. `cost` and
+    // `stock` are numeric, and their handlers used to end `: Number(v)` — which
+    // yields NaN for a stray character, and `JSON.stringify` turns NaN into
+    // null, so they cleared the column when nothing asked them to. That is this
+    // file's own bug in the opposite direction, and fixing it moved the literal
+    // `null` out of the call site and into `numericFieldValue`.
+    //
+    // So this assertion pinned the MECHANISM (a `null` token in the handler)
+    // rather than the PROPERTY (an empty box clears the column). The property
+    // is unchanged and is now checked harder — `numericField.test.ts` asserts
+    // the helper returns null for an empty or whitespace box, and that nothing
+    // it ever returns serialises to a surprise null.
+    const DELEGATED: Record<string, string> = { cost: 'numericFieldValue', stock: 'numericFieldValue' };
     for (const field of CLEARABLE) {
-      const re = new RegExp(`set\\('${field}',[^)]*null`);
-      expect(CODE, `no null-clearing handler found for ${field}`).toMatch(re);
+      const via = DELEGATED[field];
+      const re = via
+        ? new RegExp(`set\\('${field}', ${via}\\(v, editing\\.${field}\\)\\)`)
+        : new RegExp(`set\\('${field}',[^)]*null`);
+      expect(CODE, `no clearing handler found for ${field}`).toMatch(re);
+    }
+  });
+
+  it('🔴 a numeric field never clears itself through NaN', () => {
+    // The other half, and the reason the assertion above could be relaxed
+    // safely. `Number(v)` on a free-text input is the spelling that produced a
+    // literal `NaN` in the Stock box on 2026-10-29 and would have saved as
+    // "unlimited stock" — so it is banned outright on these two, not merely
+    // replaced. Everything else in the panel may still call Number().
+    for (const field of ['cost', 'stock']) {
+      const re = new RegExp(`set\\('${field}',[^)]*Number\\(v\\)`);
+      expect(CODE, `${field} parses with Number(v); NaN serialises to null`).not.toMatch(re);
     }
   });
 

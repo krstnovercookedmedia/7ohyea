@@ -4492,6 +4492,56 @@ honoured with no control in the panel.
   first run. Same trap `csvMoney` records for an unset tax: guard
   null/undefined/`''` *before* `Number()`, on any field where zero means
   something.
+
+#### 🔴 `NaN` in the Stock box, which SAVED AS UNLIMITED (`numericField.ts`, 2026-10-29)
+Kyle, with a photograph of `/admin` → Products on a phone: the Stock field
+reading a literal **`NaN`**. Pre-existing since 2026-09-18 — the Sold-by work
+only made these fields something a person actually types into.
+🔑 **`Number(v)` on a free-text input yields NaN for ONE stray character** (a
+space, a `g`, a slip on a phone keyboard), and both numeric handlers were
+written `set('stock', v === '' ? null : Number(v))`. So NaN went straight into
+form state, rendered as the text `NaN`, and then —
+🔴 **`JSON.stringify({stock: NaN})` is `{"stock":null}`.** JSON has no NaN. So
+pressing Save stored **`null` = unlimited stock**, silently. Reproduced in a
+browser against the bug: box reads `NaN`, request body carries `stock: null`.
+On `cost` it blanks the profit figure; on `stock` it **oversells**, which is the
+dangerous direction, and no screen afterwards says the number was dropped.
+🔑 **THE SERVER CANNOT CATCH THIS, which is why the guard is client-side.** By
+the time the body reaches `/api/admin/products` the NaN is already an ordinary
+`null`, indistinguishable from a deliberate clear. `unitError`/`saleError` have
+no analogue here — the evidence is destroyed by the serializer, in the browser.
+- 🔑 **It is the clearable-field rule in the MIRROR.** That one exists because
+  `JSON.stringify` *omits* undefined keys, so a field would not clear; this is
+  the same function on the same fields clearing when nothing asked. One
+  serializer, two opposite silent failures.
+- ⚠️ **The empty box is TRIMMED now.** The old test was `v === ''`, so a box
+  holding a space reached `Number(' ')` → **0**, marking a product *out of
+  stock* rather than untracked — the opposite meaning, from a keystroke that
+  looks like nothing.
+- ⚠️ **`Number.isFinite`, never a bare `!isNaN`** — `isNaN('Infinity')` is
+  false, and Infinity serialises to `null` exactly as NaN does.
+- ⚠️ **`inputMode="decimal"`, not `type="number"`.** It gives a phone a numeric
+  keypad — which is where this was typed — without the spinner, the scroll-wheel
+  edits, or `type="number"`'s browser-dependent empty `.value`. A keyboard hint,
+  not the guard.
+- 🔴 **`clearableFields.test.ts` had to be REWRITTEN in the same change**, per
+  the standing rule: it required a literal `null` token in each handler, i.e. it
+  **pinned the mechanism**, and the fix moves that into `numericFieldValue`. The
+  property is unchanged and now checked harder, and a new assertion bans
+  `Number(v)` on these two outright. Mutation-verified that the rewritten guard
+  still catches the original `undefined` bug.
+- Pinned by `numericField.test.ts` (13 tests, **six mutations verified**).
+  Browser check: **`scratchpad/verify-product-unit.js`** case 10 — the only
+  thing that can see what the box renders, which is how this was reported.
+  ⚠️ **Verified against the bug pasted back**, not just against correct code.
+  ⚠️ Two of my own assertions failed first, both the standing anchor lesson:
+  `indexOf('// ── Sections')` answers **-1** on comment-stripped source, so
+  `slice(at, -1)` ran to the end of a 7,600-line file; and
+  `<input[^>]*inputMode=` cannot match, because the `>` of `onChange={e => …}`
+  ends the negated class.
+- ⏭️ **`price` and `compare_at` are NOT affected** — they store the raw string
+  rather than calling `Number()`, so they cannot produce NaN. Left alone;
+  changing how a price is held is a bigger decision than this bug.
 - ⏭️ **To add the MGM powder**: new product (ids are fixed after creation),
   category **MGM-15**, strength **Powder**, Sold by **By weight (grams)**, then
   a ladder in grams. Leaving the ladder empty falls back to `PACK_TIERS` and

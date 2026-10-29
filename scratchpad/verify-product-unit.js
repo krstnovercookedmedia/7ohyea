@@ -219,6 +219,39 @@ async function openProducts(page, products) {
     await page.close();
   }
 
+  // 10 — 🔴 THE BOX MUST NEVER READ "NaN". Reported 2026-10-29 from a
+  // photograph of the Stock field on a phone. `Number(v)` on a free-text input
+  // yields NaN for one stray character, and `JSON.stringify` turns NaN into
+  // null — so the box showed NaN and Save stored "unlimited stock" silently.
+  // Only a browser can see the rendered value, which is why this case exists.
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    let body = null;
+    await openProducts(page, [POWDER]);
+    page.on('request', r => {
+      if (r.url().includes('/api/admin/products') && r.method() === 'PATCH') {
+        try { body = JSON.parse(r.postData() || '{}'); } catch {}
+      }
+    });
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.waitForSelector('text=Sold by', { timeout: 8000 });
+    // ⚠️ Scoped by LABEL, never by index — the panel has other number boxes,
+    // and `Field` renders <label><span>…</span><input/></label>.
+    const stock = page.locator('label').filter({ hasText: 'Stock qty' }).locator('input');
+    await stock.fill('1000');
+    await stock.fill('1000 g');          // the shape a person actually types
+    await page.waitForTimeout(150);
+    console.log('\n10 · a stray character never renders as NaN');
+    const shown = await stock.inputValue();
+    ok(shown !== 'NaN', `stock box reads ${JSON.stringify(shown)}, not "NaN"`);
+    ok(shown === '1000', 'it keeps the last good figure rather than clearing');
+    await page.getByRole('button', { name: /^Save/ }).first().click();
+    await page.waitForTimeout(1200);
+    ok(!!body, 'the save request was captured');
+    ok(body && body.stock === 1000, `stock saved as ${body && JSON.stringify(body.stock)} — never a silent null`);
+    await page.close();
+  }
+
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

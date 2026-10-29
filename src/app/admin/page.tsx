@@ -57,6 +57,7 @@ import {
   nextPackQty, packGridLabels, baseUnitLabel, perWholeUnit, stockLabel,
   type ProductUnit, type SoldBy,
 } from '@/lib/productUnit';
+import { numericFieldValue } from '@/lib/numericField';
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
@@ -998,7 +999,7 @@ function ImageField({
   );
 }
 
-function Field({ label, value, onChange, textarea, placeholder, autoComplete, hint }: { label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string; autoComplete?: string; hint?: string }) {
+function Field({ label, value, onChange, textarea, placeholder, autoComplete, hint, inputMode }: { label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string; autoComplete?: string; hint?: string; inputMode?: 'decimal' }) {
   const shared = { width: '100%', padding: '10px 14px', fontFamily: 'var(--sans)', fontSize: 14, border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--paper)', color: 'var(--ink)', outline: 'none' };
   return (
     <label style={{ display: 'block' }}>
@@ -1011,7 +1012,13 @@ function Field({ label, value, onChange, textarea, placeholder, autoComplete, hi
         // check — but without `new-password` the browser offers to fill the
         // admin's OWN saved credentials into it, and then offers to save the
         // temp one over them.
-        : <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} style={shared} />
+        // ⚠️ `inputMode="decimal"` rather than `type="number"`: it brings up a
+        // numeric keypad on a phone — which is where the `NaN` that prompted
+        // `numericField.ts` was typed — without the spinner, the scroll-wheel
+        // edits and the browser-dependent empty `.value` that `type="number"`
+        // brings with it. It is a keyboard hint, not a guard, so the guard
+        // still does the work on a desktop where any character can be typed.
+        : <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} inputMode={inputMode} style={shared} />
       }
       {/* The gloss restating a weight product's figure in its own unit — see
           `baseUnitLabel`. Rendered only when there is one, so a tablet's fields
@@ -4842,7 +4849,8 @@ function ProductsSection() {
             <Field
               label={`Cost — your cost (for profit)${baseUnit ? ` — per ${baseUnit}` : ''}`}
               value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''}
-              onChange={v => set('cost', v === '' ? null : Number(v))} placeholder="2.50"
+              onChange={v => set('cost', numericFieldValue(v, editing.cost))} placeholder="2.50"
+              inputMode="decimal"
               hint={perGramCost !== null ? `= $${perGramCost.toFixed(2)} per ${editUnit!.label}` : undefined}
             />
             <Field
@@ -4852,7 +4860,8 @@ function ProductsSection() {
             <Field
               label={`Stock qty (blank = unlimited)${baseUnit ? ` — in ${baseUnit} units` : ''}`}
               value={editing.stock !== undefined && editing.stock !== null ? String(editing.stock) : ''}
-              onChange={v => set('stock', v === '' ? null : Number(v))}
+              onChange={v => set('stock', numericFieldValue(v, editing.stock))}
+              inputMode="decimal"
               placeholder={baseUnit ? 'e.g. 1000' : 'e.g. 50'}
               hint={stockInUnit !== null ? `= ${stockInUnit} in stock` : undefined}
             />
