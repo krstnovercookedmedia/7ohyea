@@ -58,6 +58,7 @@ import {
   type ProductUnit, type SoldBy,
 } from '@/lib/productUnit';
 import { numericFieldValue } from '@/lib/numericField';
+import { paymentMethodChip } from '@/lib/paymentMethod';
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
@@ -256,6 +257,31 @@ function Badge({ s, type }: { s: string; type: 'payment' | 'fulfillment' }) {
   return (
     <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 600, background: c.bg, color: c.color, fontFamily: 'var(--mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
       {s}
+    </span>
+  );
+}
+
+/**
+ * How this order is being paid — Card · e-Transfer · Crypto.
+ *
+ * Deliberately NOT a `Badge`: the Payment and Fulfilment cells beside it are
+ * uppercase mono letter-spaced because they are STATES somebody acts on, and
+ * this is a property of the order that never changes. Sentence case and
+ * proportional is what stops three adjacent pills reading as three of the same
+ * kind of thing — which on a phone they literally are, as consecutive lines of
+ * one card. The colours and the reasoning live in `paymentMethod.ts`.
+ */
+function MethodChip({ m }: { m?: string | null }) {
+  const c = paymentMethodChip(m);
+  return (
+    <span style={{
+      display: 'inline-block', maxWidth: '100%', padding: '3px 8px', borderRadius: 'var(--r-pill)',
+      fontSize: 11.5, fontWeight: 600, background: c.bg, color: c.color,
+      // The column is `minmax(84px, …)`, so a long label truncates rather than
+      // pushing into Source. On the phone card the wrapping rule unsets this.
+      minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    }}>
+      {c.label}
     </span>
   );
 }
@@ -4081,7 +4107,24 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                         left looking like an arithmetic error. */}
                     {reduced(o) > 0 && <span style={{ color: 'var(--forest)', fontWeight: 700 }}>*</span>}
                   </span>
-                  <span className="admin-td-detail" style={{ fontSize: 12, color: 'var(--ink-3)', textTransform: 'capitalize', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.payment_method}</span>
+                  {/* 🔴 NOT `admin-td-detail` any more, i.e. no longer hidden
+                      on a phone. That class's own rule says the breakdown is
+                      safe to drop because "the row's own ▶ expander shows every
+                      one of them in full" — true of subtotal, shipping and tax,
+                      and NOT of the method, which the expanded panel has never
+                      named. So on the surface the owner actually reads the
+                      admin on, how an order is being paid was not merely quiet,
+                      it was absent. It is also not money: it is a property of
+                      the order like Payment and Fulfilment, both of which stay.
+                      ⚠️ Wrapped rather than labelling the chip itself — the
+                      chip is `display: inline-block`, which beats the phone
+                      rule, so a `::before` on it would render the label INSIDE
+                      the coloured pill. Same shape as the Payment cell below.
+                      See `paymentMethod.ts` for why it is a chip and not a
+                      `Badge`. */}
+                  <span data-l="Method" style={{ minWidth: 0, overflow: 'hidden' }}>
+                    <MethodChip m={o.payment_method} />
+                  </span>
                   <span
                     className="admin-td-detail"
                     title={[o.source, o.medium, o.campaign && `campaign: ${o.campaign}`, o.referrer && `ref: ${o.referrer}`, o.landing && `landed: ${o.landing}`].filter(Boolean).join(' · ') || 'direct'}

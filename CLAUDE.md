@@ -8014,6 +8014,72 @@ for everyone rather than leaking for one. **Check this before adding any
   because `_` is a word character.
 
 ## Orders table + shipment details
+
+### 🔴 The Method cell is a coloured chip, and it is no longer hidden on a phone (2026-10-29)
+Owner via Kristine: *"make the etransfer orders a bit different color than the
+credit card orders"*. `src/lib/paymentMethod.ts`.
+🔑 **It is a WORK QUEUE, which is what makes a colour worth spending here.** The
+three methods are reconciled in three different places and only one is
+automatic: card lands in Square by itself, an e-Transfer arrives at
+`SITE.etransferEmail` and — since the account came **off auto-deposit on
+2026-10-25** — has to be *accepted* by hand, and crypto is a USDC transfer
+checked against a wallet. "Which of these are e-Transfers" is asked of this
+table daily and could only be answered by reading a column of identical grey.
+- 🔴 **It was NOT rendering on a phone at all, and the note justifying that was
+  wrong on its own terms.** `.admin-td-detail` drops the money breakdown below
+  760px on the stated grounds that *"the row's own ▶ expander shows every one of
+  them in full"* — true of subtotal, shipping and tax, and **false of the
+  method**, which `OrderDetail` has never named. So on the surface the owner
+  actually reads this admin on, the thing being coloured was absent. The cell
+  lost `admin-td-detail`: the method is not money, it is a property of the order
+  like Payment and Fulfilment, both of which stay. ⏭️ Four breakdown lines are
+  still hidden and that decision is unchanged.
+- 🔴 **A CHIP, not a `Badge`, and the difference is load-bearing.** Payment and
+  Fulfilment sit two columns along on desktop and as the *very next lines of the
+  same card* on a phone. Those are uppercase mono letter-spaced because they are
+  STATES somebody acts on; this is sentence case and proportional because it is
+  a property that never changes. Three pills that look identical a few pixels
+  apart read as three of the same kind of decision — the Ship modal trap.
+- 🔴 **`card` keeps the grey it already had.** It is the common case and the one
+  needing nothing from anybody, so the request is answered by making the other
+  two stand out. A table where every row is coloured says as little as one where
+  none is.
+- ⚠️ **Blue and violet because every other hue here is spoken for** — red means
+  stop, `--warn` amber means "works but needs attention", `--ok` green means
+  fine. A payment method is none of those, and borrowing one is how the dev
+  panel ended up painting a passing check in the brand red. Neither is red by
+  `brand.test.ts`'s own `isRed`, which **already sweeps all of `src/`** — so
+  there is deliberately no second copy of that predicate in the new test.
+- ⚠️ Contrast measured on the chip's **own ground**, not on white (a tinted pill
+  is its own background): e-Transfer **5.77:1**, crypto **6.06:1**, card
+  **5.13:1**. The test reads `--paper-2` / `--ink-3` out of `globals.css`, so
+  moving either token fails here rather than quietly dropping under AA.
+- ⚠️ **An unrecognised method is PRINTED, never filed under Card.**
+  `payment_method` is a stored column and this is a display map, so they can
+  disagree — a legacy `stripe` row, or a fourth value added to
+  `orders_payment_method_check` first. Falling back to "Card" hides it under the
+  one method that needs no attention, the dangerous direction.
+- ⚠️ **The label is on the WRAPPER, never on the chip** — the chip is
+  `display: inline-block`, which beats the phone rule, so a `data-l` on it would
+  print "METHOD" *inside* the coloured pill. Same trap and same fix as the
+  Payment badge beside it.
+- **Import-free**, same rule as `shippingRates.ts` / `fx.ts` / `numericField.ts`.
+- Pinned by `paymentMethod.test.ts` (15 tests, **twelve mutations verified**,
+  including the cell reverting to grey text, `admin-td-detail` pasted back, the
+  `data-l` moved onto the chip, the chip made uppercase mono, a hardcoded hex in
+  place of the map, e-Transfer painted the same as card, crypto the same as
+  e-Transfer, an unknown method filed under Card, and a colour under AA).
+  Browser check: **`scratchpad/verify-payment-method.js`** (46 assertions at 390
+  and 1440), which reads the **computed** background and the `::before` content
+  — the only thing that can say the label landed outside the pill.
+  ⚠️ **Verified failing against the old cell pasted back and rebuilt**, not just
+  passing against correct code.
+  ⚠️ Two of my own anchors failed first, the standing lesson again: `MoneyRow`
+  sits *above* `OrderDetail` and `ImageField` 500 lines *below* `MethodChip`, so
+  both windows ran to -1 or to the end of a 7,600-line panel. There is an
+  `fnBody()` helper now that stops at the next top-level declaration and
+  **self-checks its own size**.
+
 - **Tracking lives in the FULFILMENT column, not Actions.** It was a fourth item
   in a fixed 168px actions cell beside two or three buttons, so a shipped order's
   row ran past the edge of the table and the buttons were clipped. It was also
