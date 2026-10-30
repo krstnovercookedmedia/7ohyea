@@ -59,7 +59,7 @@ import {
 } from '@/lib/productUnit';
 import { numericFieldValue } from '@/lib/numericField';
 import { paymentMethodChip } from '@/lib/paymentMethod';
-import { shipModalEnterAction, isPlainEnter, focusConsumesEnter } from '@/lib/shipModalEnter';
+import { shipModalEnterAction, isPlainEnter, focusConsumesEnter, type ShipEnterAction } from '@/lib/shipModalEnter';
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
@@ -3894,7 +3894,31 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
    * ⚠️ On `window` rather than the card, so a click on the backdrop (which
    * leaves focus on `<body>`) still reaches it. It is gated on `fulfillModal`,
    * so nothing is listening when the modal is shut.
+   *
+   * 🔴 **It fires through a REF holding the latest render's functions, never a
+   * closure captured in a dependency array.** `buyChosen` and `buyRate` read
+   * values this effect does not list, and one of them is reachable today:
+   * `autoPrint`'s tickbox is INSIDE this modal, so ticking it and then pressing
+   * Enter would buy the label and then do the opposite of what the box says
+   * about the print dialog. A dep array fixes that one value and has to be
+   * re-audited every time either function grows another; a ref cannot go stale
+   * at all. Same reasoning as the one-computation rule above — the guard is the
+   * invariant, not a list of the values somebody remembered.
    */
+  const fireShipEnter = useRef<(a: Exclude<ShipEnterAction, null>) => void>(() => {});
+  // No dep array: it re-points after every render, which is what keeps it current.
+  useEffect(() => {
+    fireShipEnter.current = (action) => {
+      if (action === 'buy-chosen') {
+        const shipped = shipModal.o?.shipping;
+        const paid = shipped != null ? Number(shipped) : null;
+        void buyChosen(shipModal.chose, paid);
+      } else {
+        void buyRate(shipModal.visible[0]);
+      }
+    };
+  });
+
   useEffect(() => {
     if (!fulfillModal) return;
     const onKey = (e: KeyboardEvent) => {
@@ -3909,17 +3933,14 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
       });
       if (!action) return;
       e.preventDefault();
-      if (action === 'buy-chosen') {
-        const shipped = shipModal.o?.shipping;
-        const paid = shipped != null ? Number(shipped) : null;
-        void buyChosen(shipModal.chose, paid);
-      } else {
-        void buyRate(shipModal.visible[0]);
-      }
+      fireShipEnter.current(action);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // No disable directive, and that is worth noticing: this effect needed one
+    // while it closed over `buyChosen` / `buyRate`. Routing the call through
+    // `fireShipEnter` left it reading only values it lists, so the lint rule is
+    // satisfied on its own — independent confirmation the staleness is gone.
   }, [fulfillModal, shipModal, addressEditing, buyingChosen, buyingRate, ratesLoading, updating]);
 
   // Give the dialog focus when it opens. See `fulfillCardRef`.

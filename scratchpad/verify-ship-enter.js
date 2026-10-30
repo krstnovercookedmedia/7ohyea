@@ -76,7 +76,9 @@ async function openModal(b, { rates = false } = {}) {
     }
     if (body.action === 'buy') {
       counts.buys++;
-      return r.fulfill({ json: { tracking_number: '1028972140765275', carrier: 'Canada Post', saved: true } });
+      // `labelUrl` is what gates the auto-print path in `buyRate`; without it
+      // the print branch never runs and case 9 below cannot see anything.
+      return r.fulfill({ json: { tracking_number: '1028972140765275', carrier: 'Canada Post', saved: true, labelUrl: 'https://example.com/l.pdf' } });
     }
     return r.fulfill({ json: {} });
   });
@@ -251,6 +253,52 @@ const focused = page => page.evaluate(() => {
       await page.waitForTimeout(200);
     }
     ok(counts.buys === 0, '🔴 no modifier combination bought a label', `${counts.buys}`);
+    await page.close();
+  }
+
+  // ── 9. The handler reads the LATEST print preference ─────────────────────
+  {
+    console.log(`\n${'='.repeat(62)}\n  9. Untick "open the print dialog", then press Enter\n${'='.repeat(62)}`);
+    // 🔴 THE STALE-CLOSURE CASE, and the only one that can see it. The tickbox
+    // lives INSIDE this modal and `autoPrint` was not in the keydown effect's
+    // dependency array — so before the ref, pressing Enter called a `buyRate`
+    // closure still holding the value from whenever the effect last
+    // re-registered. The label bought correctly either way; what was wrong is
+    // that the print dialog did the opposite of what the box said.
+    //
+    // It is observed by COUNTING requests to the label proxy, because that is
+    // the only externally visible consequence of `autoPrint`.
+    const { page, counts } = await openModal(b, { rates: true });
+    let labelFetches = 0;
+    await page.route('**/api/admin/label**', r => { labelFetches++; return r.fulfill({ status: 404, json: {} }); });
+
+    // ⚠️ Scoped by its LABEL, never by index. The Orders table behind the modal
+    // carries a bulk-select checkbox per row, so `input[type=checkbox]`.first()
+    // picks one of those — it unticks nothing visible, autoPrint stays on, and
+    // the case reports a failure that is entirely the script's own. Same trap
+    // `verify-ship-address.js` already records for the date inputs.
+    const tick = page.locator('label', { hasText: /Open the print dialog/ }).locator('input[type="checkbox"]');
+    await tick.waitFor({ timeout: 4000 });
+    ok(await tick.isChecked(), 'the print tickbox starts ON (its documented default)');
+    await tick.uncheck();
+    ok(!(await tick.isChecked()), 'it is unticked');
+
+    // ⚠️ Focus is still ON the checkbox here, and Enter must do nothing — the
+    // key belongs to whatever is focused. Worth asserting rather than stepping
+    // around: it is `focusConsumesEnter` doing its job on a real control.
+    // (`document.body.focus()` is a no-op while a focusable element still
+    // holds focus, which is why the earlier cases could use it — their clicked
+    // button had been removed from the DOM.)
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(600);
+    ok(counts.buys === 0, 'Enter on the focused tickbox bought nothing', `${counts.buys}`);
+
+    // Now blur it, as clicking neutral space in the dialog would.
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur());
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1200);
+    ok(counts.buys === 1, 'Enter still bought the label', `${counts.buys}`);
+    ok(labelFetches === 0, '🔴 it did NOT open the print dialog — the fresh value was used', `${labelFetches} label fetch(es)`);
     await page.close();
   }
 

@@ -168,6 +168,23 @@ function shortcutBlock(): string {
   return block;
 }
 
+/**
+ * The latest-ref effect: its body, and the characters immediately after the
+ * `useEffect` call's closing brace — which is where a dependency array would
+ * appear.
+ */
+function refEffect(): { body: string; after: string } {
+  const src = panel();
+  const at = src.indexOf('fireShipEnter.current = (action)');
+  expect(at, 'the ref assignment moved — re-anchor this').toBeGreaterThan(-1);
+  const CLOSE = '\n    };\n  }';
+  const close = src.indexOf(CLOSE, at);
+  expect(close, 'the ref effect has no closing brace where expected').toBeGreaterThan(at);
+  const body = src.slice(at, close);
+  expect(body.length, `the ref window is ${body.length} chars — re-anchor it`).toBeLessThan(500);
+  return { body, after: src.slice(close + CLOSE.length, close + CLOSE.length + 20) };
+}
+
 /** The keydown effect's body, anchored on its own call and stopped at the listener. */
 function handler(): string {
   const src = panel();
@@ -197,10 +214,34 @@ describe('the panel is wired to it', () => {
     expect(handler()).not.toContain('fetchRates');
   });
 
-  it('🔴 it buys through the same two functions the buttons use', () => {
+  it('🔴 it buys through a REF, never a captured closure', () => {
+    // `buyChosen` / `buyRate` read values this effect does not list, and one is
+    // reachable: `autoPrint`'s tickbox is INSIDE the modal, so ticking it and
+    // pressing Enter bought the label and then did the opposite of what the box
+    // said about the print dialog. A dep array fixes that one value and must be
+    // re-audited whenever either function grows another; a ref cannot go stale.
     const h = handler();
-    expect(h).toMatch(/buyChosen\(/);
-    expect(h).toMatch(/buyRate\(/);
+    expect(h).toMatch(/fireShipEnter\.current\(action\)/);
+    expect(h, 'the handler closes over a buy function again').not.toMatch(/buyChosen\(|buyRate\(/);
+  });
+
+  it('🔴 the ref re-points after EVERY render', () => {
+    // A dependency array on this effect is exactly what makes the ref stale,
+    // i.e. the bug it exists to prevent — so it must have none at all.
+    //
+    // ⚠️ Anchored on the effect's OWN closing brace, never on a `});` found by
+    // searching forward: the mutation that adds a dep array is the mutation
+    // that deletes that token, so `indexOf('});')` skips to an unrelated one
+    // and the guard passes against the very edit it is written for. It did,
+    // on the first run. *Slice to the boundary you mean, and check you found it.*
+    const { after } = refEffect();
+    expect(after.startsWith(');'), `the latest-ref effect grew a dependency array: ${after}`).toBe(true);
+  });
+
+  it('🔴 it still buys through the same two functions the buttons use', () => {
+    const { body } = refEffect();
+    expect(body).toMatch(/buyChosen\(/);
+    expect(body).toMatch(/buyRate\(/);
   });
 
   it('🔴 it reports every busy flag', () => {

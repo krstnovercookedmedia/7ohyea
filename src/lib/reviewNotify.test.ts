@@ -73,6 +73,17 @@ describe('a submitted review reaches the shop', () => {
     expect(notify).toBeGreaterThan(err);
   });
 
+  it('🔴 the route has a duration budget that covers the send', () => {
+    // It ran on the platform's 10s default until the notification was added.
+    // `sendEmail` retries a 429 three times with up to 2s of backoff — a real
+    // state for this store — and an overrun kills the function AFTER the row is
+    // stored: the customer sees a failure for a review that saved, writes it
+    // again, and the shop gets a duplicate. Same value as /api/orders.
+    const m = route().match(/export const maxDuration = (\d+)/);
+    expect(m, 'the reviews route declares no maxDuration').not.toBeNull();
+    expect(Number(m![1])).toBeGreaterThanOrEqual(30);
+  });
+
   it('🔴 can never fail the submission', () => {
     // The row is stored and the customer's screen is about to say so. A throw
     // here would tell somebody their review did not send when it did — and

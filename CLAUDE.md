@@ -5904,6 +5904,15 @@ review's loyalty point.
   paying customer to a Vercel login page.
 - ⚠️ **The rating is in the SUBJECT**, because it decides how urgently the mail
   gets opened: a one-star needs reading today, a five-star does not.
+- 🔴 **The route needed `maxDuration = 30`, and it had NONE.** It ran on the
+  platform's 10s default, which stopped being safe the moment this send was
+  added to the response path: `sendEmail` retries a 429 three times with up to
+  2s of backoff — a real state for this store, which is why that retry exists —
+  on top of a catalogue read. Overrun, the function is killed **after** the
+  review row is stored, so the customer sees a failure for a review that saved,
+  writes it again, and the shop gets a duplicate. Same value and same reasoning
+  as `/api/orders`, which learned it the same way; `/api/reviews/upload` beside
+  it already had one. ⚠️ `maxDuration` is build output — it needs a deploy.
 - ⚠️ **`sendEmail` returns `false` rather than throwing**, so the result is
   read; a refusal reports `review.notify_unsent`, a throw `review.notify`,
   **both `alert: false`** and under separate scopes — `record_error`
@@ -9585,6 +9594,21 @@ unambiguous action and nothing else needs to be reachable from a keypress.
   `setOpen` goes through `show()`** or the parent's copy silently stops
   matching; `openFulfill` clears the flag, since the editor remounts per order
   but this copy is the parent's.
+- 🔴 **It fires through a REF holding the latest render's functions, never a
+  closure in a dependency array.** `buyChosen` / `buyRate` read values the
+  keydown effect does not list, and one was reachable: **`autoPrint`'s tickbox
+  is INSIDE this modal**, so ticking it and pressing Enter bought the label and
+  then did the opposite of what the box said about the print dialog. A dep array
+  fixes that one value and has to be re-audited every time either function grows
+  another; a ref cannot go stale at all — the guard is the invariant, not a list
+  of the values somebody remembered.
+  ⚠️ **No dependency array on the latest-ref effect** — one is exactly what
+  makes the ref stale, i.e. the bug it exists to prevent.
+  🔑 **The keydown effect's `eslint-disable react-hooks/exhaustive-deps` went
+  UNUSED after the change**, which is independent confirmation: with the call
+  routed through the ref the effect reads only values it lists, so the rule is
+  satisfied on its own. A disable directive going quiet is a signal worth
+  reading rather than deleting silently.
 - ⚠️ **`repeat` and `isComposing` are both refused.** Autorepeat arrives faster
   than React re-renders, so `busy` is still false when the second one lands; and
   on a Japanese, Chinese or Korean keyboard Enter commits the candidate being
@@ -9600,7 +9624,7 @@ unambiguous action and nothing else needs to be reachable from a keypress.
   window on to `buyChosen(` swallowed the markup where `o.shipping_method` is
   legitimately *printed*. *Slice to the boundary you mean, and check you found
   it.*
-- Browser check: **`scratchpad/verify-ship-enter.js`** (8 scenarios). It stubs
+- Browser check: **`scratchpad/verify-ship-enter.js`** (9 scenarios). It stubs
   `/api/admin/shipping` and **counts the `action: 'buy'` POSTs** — the only
   thing that distinguishes "fired once" from "fired twice", and obviously the
   only way to test this at all. ⚠️ It clicks Ship with a **real mouse**, because
@@ -9608,9 +9632,23 @@ unambiguous action and nothing else needs to be reachable from a keypress.
   overcome. ⚠️ There are **two "Cancel" buttons** on screen with the editor open
   and the last is the modal's own — clicking that closes the dialog, after which
   the re-check measures nothing and reports a working feature as broken.
-  ✅ Verified failing against the handler disabled (5 assertions) and against
-  the focus check removed (3, including Enter on "Mark as shipped" buying a
-  label and **not** marking it shipped).
+  ✅ Verified failing against the handler disabled (5 assertions), against the
+  focus check removed (3, including Enter on "Mark as shipped" buying a label
+  and **not** marking it shipped), and — case 9 — against the stale closure
+  pasted back, where unticking the print box and pressing Enter still opened
+  the print dialog. **Case 9 is the only check that can see `autoPrint`**: it
+  counts requests to the label proxy, which is that flag's sole observable
+  consequence.
+  ⚠️ **Its tickbox is located by LABEL, never by index.** The Orders table
+  behind the modal carries a bulk-select checkbox per row, so
+  `input[type=checkbox]`.first() picks one of those — it unticks nothing
+  visible, `autoPrint` stays on, and the case reports a failure that is
+  entirely the script's own. Same trap `verify-ship-address.js` records for
+  the date inputs.
+  ⚠️ **`document.body.focus()` is a NO-OP while a focusable element still holds
+  focus.** The earlier cases get away with it only because their clicked button
+  had been removed from the DOM. After ticking a checkbox, focus is still on it
+  and Enter is correctly suppressed — case 9 asserts that, then `blur()`s.
 
 ## Account sections
 - **Three tabs: Orders · Saved · Profile.** Password and addresses live *inside*

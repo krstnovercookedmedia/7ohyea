@@ -9,6 +9,24 @@ import { sendEmail, escapeHtml, adminEmails, emailWrapper } from '@/lib/email';
 import { reportError } from '@/lib/report';
 import { absoluteUrl } from '@/lib/seo';
 
+/**
+ * 🔴 This route had NO `maxDuration` and so ran on the platform's 10s default,
+ * which stopped being safe the moment the admin notification was added below.
+ * The POST now does a catalogue read and a `sendEmail` — and `sendEmail` retries
+ * a 429 three times with up to 2s of backoff, which is a real state for this
+ * store (it is why that retry exists). Overrun, the function is killed AFTER the
+ * review row is already stored: the customer sees a failed submission for a
+ * review that saved, writes it again, and the shop gets a duplicate.
+ *
+ * ⚠️ The notification is deliberately AWAITED rather than left floating — a
+ * promise still running when a serverless response returns can be killed, which
+ * is the trap the shipped email was fixed for. So the budget has to cover it.
+ *
+ * ⚠️ `maxDuration` is build output, not an env var: it needs a deploy. Same
+ * value and same reasoning as `/api/orders` and `/api/reviews/upload`.
+ */
+export const maxDuration = 30;
+
 export async function GET(req: NextRequest) {
   const productId = req.nextUrl.searchParams.get('product_id');
   const featured = req.nextUrl.searchParams.get('featured');
