@@ -5873,6 +5873,51 @@ counts.
   passing.
 - ⚠️ `/reviews` has no submit form; the product page is the only surface.
 
+### 🔴 …and the SHOP is told, because nothing else said so (2026-10-30)
+Owner: *"Add an email notification to 7ohyea@gmail.com when someone leaves a
+review that needs to be approved"*. `notifyAdminOfReview()` at the bottom of
+`src/app/api/reviews/route.ts`.
+🔑 **Nothing announced one.** The POST inserts `approved: false` — always, and
+the test above pins that — so a review sat invisible until somebody happened to
+open `/admin` → Reviews. The customer had meanwhile been told it is *"waiting
+to be approved"*, so the delay was a promise the shop made and **had no way of
+hearing about**. It is not a free wait either: approving is what pays the
+review's loyalty point.
+- 🔴 **`adminEmails()`, never the literal address.** It resolves `ADMIN_EMAIL`
+  — which is where the owner's `7ohyea@gmail.com` lives — shared with the
+  new-order alert and the form inquiries, so there is one address to change. A
+  hardcoded one fails `contactEmail.test.ts` anyway, and would follow the
+  codebase to a future owner.
+- 🔴 **It can NEVER fail the submission.** The row is stored by the time it
+  runs and the customer's screen is about to say so; throwing would tell
+  somebody their review did not send when it did, and they would write it
+  again. Its own try, its own report, same response either way.
+- ⚠️ **Sent AFTER the insert error check**, or it announces a review that was
+  never saved — the owner opens /admin, finds nothing, and reads that as the
+  panel being broken.
+- ⚠️ **Every customer value is escaped**, the product name included (it is
+  admin-editable). That this mail is read only by the shop is not a mitigation;
+  it is why it matters, because the reader trusts it.
+- ⚠️ **`absoluteUrl()` for the "Open Reviews" button.** A relative path in an
+  email resolves against nothing — `emailLinks.test.ts` exists because the
+  order email's own Pay button once fell back to the preview origin and sent a
+  paying customer to a Vercel login page.
+- ⚠️ **The rating is in the SUBJECT**, because it decides how urgently the mail
+  gets opened: a one-star needs reading today, a five-star does not.
+- ⚠️ **`sendEmail` returns `false` rather than throwing**, so the result is
+  read; a refusal reports `review.notify_unsent`, a throw `review.notify`,
+  **both `alert: false`** and under separate scopes — `record_error`
+  fingerprints on scope + message, so sharing one would merge "the provider
+  said no" into "something threw" under a single count.
+- ⚠️ `admin_review` is registered in **both** halves of `emailLog.ts` (the
+  union and `EMAIL_KIND_LABELS`) and deliberately **not** in
+  `ORDER_EMAIL_KINDS` — a review has no order to rebuild it from.
+- Pinned by **`reviewNotify.test.ts`** (16 tests, **twelve mutations
+  verified**, including the call deleted, moved above the insert check, a
+  hardcoded address, the empty-list guard dropped, the comment or product name
+  unescaped, a relative link, the send result ignored, the kind dropped, the
+  label unregistered, and the catch rethrowing).
+
 ## Reviews on the site
 - Both views page **five at a time** with `‹ Previous / Next ›` (`ReviewPager`,
   `src/lib/reviewPaging.ts`). Two traps, both handled: the list scrolls back to
@@ -9489,6 +9534,83 @@ overlapping problems, all of them "two things that look like the same decision":
 - `Refresh rates` is a quiet text link, not a full-width button — it's a recovery
   action, and at button weight it read as a step in the flow.
 - `manualOpen` resets in `openFulfill`, or it stays open for the next order.
+
+### 🔴 ENTER buys the label (`src/lib/shipModalEnter.ts`, 2026-10-30)
+Owner via Kristine: *"when I hit the ship button and the window pops up, is it
+possible to make it so that when I hit the enter button on my keyboard it
+clicks the 'buy label' button?"*
+🔑 **The ask names ONE button and that is the whole design.** Opening the modal
+on an ordinary order shows the shortcut labelled exactly *Buy label* — the
+customer's own service, bought in one click — so Ship-then-Enter is a single
+unambiguous action and nothing else needs to be reachable from a keypress.
+- 🔴 **THE RULE IS "EXACTLY ONE BUY ON SCREEN", not a list of cases.** Buying a
+  label spends real money and cannot be undone by pressing Escape, so the key
+  may only fire where there is no decision left. Counting what is *rendered*
+  covers every arrangement this modal has and the ones it grows later, where a
+  list of named states only covers the ones somebody remembered: shortcut alone
+  (1) fires · one collapsed Buy row (1) fires · four rows expanded (4) nothing ·
+  shortcut beside a rate list, i.e. their service is not quoted (1+N) nothing ·
+  empty modal (0) nothing. **The last two are the screen *asking* something;
+  firing there answers it for them.**
+- 🔴 **It NEVER fires "Mark as shipped".** That fulfils the order and emails the
+  customer that it shipped with no parcel behind it — the 2026-09-13 report,
+  where the manual form was the only red button on screen and somebody who came
+  to buy a label pressed it. A shortcut onto it is that accident with no click
+  to regret.
+- 🔴 **It never fires "Get rates" either, deliberately.** Enter would load the
+  rates, the list would collapse to one Buy row, and a second Enter — or a key
+  held a moment too long — buys a label. **Nothing may chain a read into a
+  purchase.**
+- 🔴 **`shipModal` (a `useMemo`) is ONE computation the screen and the key both
+  read.** The shortcut's visibility and the rate list's filter are the same two
+  facts — did the customer choose a service, is it being quoted — and a copy
+  that drifts means the key fires on a button nobody can see. The
+  `trackingUrl()` failure, on a control that spends money. One `filter` in the
+  file, inside the memo; a test counts it.
+- 🔴 **The dialog TAKES FOCUS when it opens**, and that is not an accessibility
+  nicety here. Chrome and Firefox focus a clicked button, so without it the
+  operator's Ship click leaves the Ship BUTTON focused and `focusConsumesEnter`
+  suppresses the shortcut — **the feature doing nothing, on the browsers it is
+  used in, with nothing to say why.**
+- 🔴 **A focused BUTTON suppresses it, and the reason is the OPPOSITE of the
+  obvious one.** The instinct is that the browser's own activation would fire
+  the buy twice; it would not, because the handler calls `preventDefault()`,
+  which cancels that activation. What actually happens is worse — the focused
+  button's own action is **replaced**: Enter on "Mark as shipped" buys a label
+  instead of marking the order shipped. **Measured in a browser; the first
+  version of that comment claimed the double-fire and was wrong.**
+- 🔴 **Suppressed while the address editor is open.** Somebody is mid-correction
+  and a label bought now prints the address the correction exists to fix.
+  `AddressEditor` reports its own `open` up through `onOpenChange`, and **every
+  `setOpen` goes through `show()`** or the parent's copy silently stops
+  matching; `openFulfill` clears the flag, since the editor remounts per order
+  but this copy is the parent's.
+- ⚠️ **`repeat` and `isComposing` are both refused.** Autorepeat arrives faster
+  than React re-renders, so `busy` is still false when the second one lands; and
+  on a Japanese, Chinese or Korean keyboard Enter commits the candidate being
+  typed, which must not buy a label. Modifiers are excluded rather than ignored
+  — ⌘⏎/Ctrl+⏎ mean "submit" elsewhere.
+- ⚠️ **Import-free**, same rule as `shippingRates.ts` / `fx.ts` /
+  `numericField.ts` / `paymentMethod.ts`.
+- Pinned by `shipModalEnter.test.ts` (28 tests, **twenty mutations verified**).
+  ⚠️ One survived the first run and it is the standing anchor lesson: a
+  whole-file match for `shipModal.shortcut` is satisfied by the **key handler's
+  own** reference while the shortcut block quietly recomputes the condition. The
+  tightened version then **failed against correct code**, because running the
+  window on to `buyChosen(` swallowed the markup where `o.shipping_method` is
+  legitimately *printed*. *Slice to the boundary you mean, and check you found
+  it.*
+- Browser check: **`scratchpad/verify-ship-enter.js`** (8 scenarios). It stubs
+  `/api/admin/shipping` and **counts the `action: 'buy'` POSTs** — the only
+  thing that distinguishes "fired once" from "fired twice", and obviously the
+  only way to test this at all. ⚠️ It clicks Ship with a **real mouse**, because
+  focusing that button is precisely the condition the dialog's focus has to
+  overcome. ⚠️ There are **two "Cancel" buttons** on screen with the editor open
+  and the last is the modal's own — clicking that closes the dialog, after which
+  the re-check measures nothing and reports a working feature as broken.
+  ✅ Verified failing against the handler disabled (5 assertions) and against
+  the focus check removed (3, including Enter on "Mark as shipped" buying a
+  label and **not** marking it shipped).
 
 ## Account sections
 - **Three tabs: Orders · Saved · Profile.** Password and addresses live *inside*

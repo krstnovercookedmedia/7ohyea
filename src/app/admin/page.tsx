@@ -59,6 +59,7 @@ import {
 } from '@/lib/productUnit';
 import { numericFieldValue } from '@/lib/numericField';
 import { paymentMethodChip } from '@/lib/paymentMethod';
+import { shipModalEnterAction, isPlainEnter, focusConsumesEnter } from '@/lib/shipModalEnter';
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
@@ -2257,11 +2258,21 @@ function TrackingEditor({ o, onSave }: {
  * accepting more, is an instruction shown in full everywhere except on the
  * parcel.
  */
-function AddressEditor({ address, onSave }: {
+function AddressEditor({ address, onSave, onOpenChange }: {
   address: NonNullable<Order['address']>;
   onSave: (a: { street: string; unit: string; city: string; postal: string; phone: string }) => Promise<string>;
+  /**
+   * 🔴 The modal's Enter shortcut must not buy a label while somebody is
+   * mid-correction here — the parcel would be routed to the address the edit
+   * exists to fix. The state is private to this component, so it is reported
+   * up rather than lifted: every other caller is unaffected and the editor
+   * keeps owning its own draft. Every `setOpen` goes through `show()`, or the
+   * parent's copy silently stops matching.
+   */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const show = (v: boolean) => { setOpen(v); onOpenChange?.(v); };
   const [f, setF] = useState({
     street: address.street || '', unit: address.unit || '',
     city: address.city || '', postal: address.postal || '', phone: address.phone || '',
@@ -2274,7 +2285,7 @@ function AddressEditor({ address, onSave }: {
       street: address.street || '', unit: address.unit || '',
       city: address.city || '', postal: address.postal || '', phone: address.phone || '',
     });
-    setErr(''); setOpen(true);
+    setErr(''); show(true);
   };
 
   const line = [address.street, address.unit, address.city, address.province, address.postal]
@@ -2349,11 +2360,11 @@ function AddressEditor({ address, onSave }: {
             setErr(problem);
             // Stays open on a refusal, with the typing intact — closing would
             // discard the correction AND look like it saved.
-            if (!problem) setOpen(false);
+            if (!problem) show(false);
           }}>
           {saving ? 'Saving…' : 'Save address'}
         </button>
-        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5 }} disabled={saving} onClick={() => setOpen(false)}>
+        <button className="btn btn-ghost btn-sm" style={{ fontSize: 11.5 }} disabled={saving} onClick={() => show(false)}>
           Cancel
         </button>
       </div>
@@ -3237,6 +3248,14 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // Manual carrier + tracking. Hidden while a label can actually be bought, so
   // the modal shows ONE primary action instead of two red buttons competing.
   const [manualOpen, setManualOpen] = useState(false);
+  // Reported up by `AddressEditor` so the Enter shortcut can keep out of the
+  // way while a delivery address is being corrected. See `shipModalEnter.ts`.
+  const [addressEditing, setAddressEditing] = useState(false);
+  // The modal's own card, focused when it opens. Without that the operator's
+  // Ship click leaves the Ship BUTTON focused in Chrome and Firefox, and
+  // `focusConsumesEnter` then suppresses the shortcut on exactly the browsers
+  // it is used in — the feature doing nothing, with nothing to say why.
+  const fulfillCardRef = useRef<HTMLDivElement | null>(null);
   const [query, setQuery] = useState('');
   // Which orders have their detail panel open. A set, not a single id: filling a
   // batch means having several open side by side, and closing the one you were
@@ -3469,6 +3488,10 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   const openFulfill = (id: string) => {
     setFulfillModal(id); setTrackingNum(''); setCarrier('Canada Post');
     setShipRates([]); setRatesLoaded(false); setRatesError(''); setBuyError(''); setBuyingRate(null); setBuyingChosen(false); setShowAllRates(false); setManualOpen(false);
+    // The AddressEditor remounts per order (it is keyed on the id), so its own
+    // `open` starts false — but this copy is the parent's and would otherwise
+    // carry a previous order's editor forward and suppress Enter for ever.
+    setAddressEditing(false);
   };
 
   /**
@@ -3824,6 +3847,85 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     });
     setFulfillModal(null);
   };
+
+  /**
+   * What the Ship modal is currently offering, as ONE computation.
+   *
+   * 🔴 The shortcut's visibility and the rate list's filter are the same two
+   * facts read twice — "did the customer choose a service" and "is that service
+   * being quoted" — and the Enter shortcut has to agree with what is on screen
+   * exactly, or it fires on a button nobody can see. Three copies of that
+   * arithmetic would eventually disagree, and the one that mattered would be
+   * whichever the key handler read: the `trackingUrl()` failure, on a control
+   * that spends money.
+   */
+  const shipModal = useMemo(() => {
+    const o = fulfillModal ? orders.find(x => x.id === fulfillModal) : undefined;
+    const chose = o?.shipping_method || '';
+    const label = (r: { carrier: string; service: string }) => `${r.carrier} · ${r.service}`;
+    const quoted = !!chose && shipRates.some(r => label(r) === chose);
+    // Collapse to the customer's own service only when there IS one to collapse
+    // to — otherwise the admin is left with no way to ship at all.
+    const visible = (!chose || !quoted || showAllRates)
+      ? shipRates
+      : shipRates.filter(r => label(r) === chose);
+    return {
+      o, chose, quoted, visible,
+      // The one-click shortcut. Hidden once the rate list is showing that same
+      // service with a CUSTOMER'S CHOICE badge, or the same carrier, service
+      // and price appear twice, one above the other.
+      shortcut: !!chose && !(ratesLoaded && quoted),
+    };
+  }, [fulfillModal, orders, shipRates, showAllRates, ratesLoaded]);
+
+  /**
+   * Enter buys the label.
+   *
+   * Owner, 2026-10-30: *"when I hit the ship button and the window pops up, is
+   * it possible to make it so that when I hit the enter button on my keyboard
+   * it clicks the 'buy label' button?"*
+   *
+   * 🔴 Every decision about WHETHER it may fire lives in `shipModelEnter.ts`,
+   * because it is the kind of rule that has to be read as one thing rather than
+   * pieced together from a condition spread across a handler. The short version
+   * — it fires only when there is exactly one buy on screen, never "Mark as
+   * shipped", never "Get rates", and never while the address is being edited.
+   *
+   * ⚠️ On `window` rather than the card, so a click on the backdrop (which
+   * leaves focus on `<body>`) still reaches it. It is gated on `fulfillModal`,
+   * so nothing is listening when the modal is shut.
+   */
+  useEffect(() => {
+    if (!fulfillModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!isPlainEnter(e)) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (focusConsumesEnter(el?.tagName, el?.isContentEditable)) return;
+      const action = shipModalEnterAction({
+        busy: buyingChosen || buyingRate !== null || ratesLoading || updating === fulfillModal,
+        shortcut: shipModal.shortcut,
+        visibleRates: shipModal.visible.length,
+        addressEditing,
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === 'buy-chosen') {
+        const shipped = shipModal.o?.shipping;
+        const paid = shipped != null ? Number(shipped) : null;
+        void buyChosen(shipModal.chose, paid);
+      } else {
+        void buyRate(shipModal.visible[0]);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fulfillModal, shipModal, addressEditing, buyingChosen, buyingRate, ratesLoading, updating]);
+
+  // Give the dialog focus when it opens. See `fulfillCardRef`.
+  useEffect(() => {
+    if (fulfillModal) fulfillCardRef.current?.focus();
+  }, [fulfillModal]);
 
   return (
     <div>
@@ -4347,7 +4449,20 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
           and centre a short card without ever clipping a tall one. */}
       {fulfillModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', zIndex: 500, padding: 24 }}>
-          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 32, maxWidth: 420, width: '100%', margin: 'auto', boxShadow: 'var(--sh-3)' }}>
+          {/* ⚠️ `tabIndex={-1}` and focused on open: a dialog should take focus
+              anyway, and here it is also what lets the Enter shortcut work at
+              all — clicking Ship leaves that BUTTON focused in Chrome and
+              Firefox, and `focusConsumesEnter` would then suppress the key. The
+              outline is suppressed because this is a programmatic focus nobody
+              navigated to; every control inside keeps its own ring. */}
+          <div
+            ref={fulfillCardRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Ship order"
+            style={{ background: 'var(--card)', borderRadius: 'var(--r-xl)', padding: 32, maxWidth: 420, width: '100%', margin: 'auto', boxShadow: 'var(--sh-3)', outline: 'none' }}
+          >
             <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>Ship order</h3>
             <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 18 }}>
               Buy a shipping label, or enter tracking info by hand.
@@ -4373,6 +4488,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                   key={o.id}
                   address={o.address || {}}
                   onSave={a => saveAddress(o.id, a)}
+                  onOpenChange={setAddressEditing}
                 />
               );
             })()}
@@ -4384,14 +4500,14 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                 re-quoted here, because a carrier's rate token goes stale, so the
                 choice is shown rather than reused. */}
             {(() => {
-              const o = orders.find(x => x.id === fulfillModal);
-              if (!o?.shipping_method) return null;
-              // Only when the rate list isn't already showing this service with a
-              // CUSTOMER'S CHOICE badge — otherwise the same carrier, service and
-              // price appear twice, one above the other, which is what made the
-              // modal read as two competing decisions instead of one.
-              const shownInRates = ratesLoaded && shipRates.some(r => `${r.carrier} · ${r.service}` === o.shipping_method);
-              if (shownInRates) return null;
+              // 🔴 `shipModal.shortcut`, never a second copy of the condition:
+              // the Enter shortcut fires `buyChosen` on exactly this button, so
+              // a rule computed twice is a key that buys against a button
+              // nobody can see. Hidden once the rate list shows that same
+              // service with a CUSTOMER'S CHOICE badge, or the same carrier,
+              // service and price appear twice, one above the other.
+              const o = shipModal.o;
+              if (!o || !shipModal.shortcut) return null;
               const paid = o.shipping != null ? Number(o.shipping) : null;
               return (
                 <div style={{ background: 'var(--sage-tint)', borderRadius: 'var(--r-sm)', padding: '10px 14px', marginBottom: 18, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'nowrap' }}>
@@ -4438,10 +4554,9 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     // and the wrong click ships something other than what was sold —
                     // at a different price and a different delivery estimate.
                     // So: their service alone, with the rest behind a disclosure.
-                    const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
-                    const match = chose ? shipRates.find(r => `${r.carrier} · ${r.service}` === chose) : undefined;
+                    const chose = shipModal.chose;
                     if (!chose || showAllRates) return null;
-                    if (!match) {
+                    if (!shipModal.quoted) {
                       return (
                         <p style={{ fontSize: 12.5, color: 'var(--warn)', margin: 0 }}>
                           <strong>{chose}</strong> isn&apos;t being quoted right now, so it can&apos;t be
@@ -4451,17 +4566,13 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     }
                     return null;
                   })()}
-                  {shipRates
-                    .filter(r => {
-                      const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
-                      const match = chose ? shipRates.some(x => `${x.carrier} · ${x.service}` === chose) : false;
-                      // Only collapse when there IS a match to collapse down to,
-                      // otherwise the admin is left with no way to ship at all.
-                      if (!chose || !match || showAllRates) return true;
-                      return `${r.carrier} · ${r.service}` === chose;
-                    })
-                    .map(r => {
-                    const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
+                  {/* 🔴 `shipModal.visible`, the SAME list the Enter shortcut
+                      counts. Filtering here as well would be two copies of
+                      "collapse to what the customer paid for" that can
+                      disagree — and the one that mattered would be the one the
+                      key handler read. */}
+                  {shipModal.visible.map(r => {
+                    const chose = shipModal.chose;
                     const isChoice = !!chose && `${r.carrier} · ${r.service}` === chose;
                     return (
                     <div key={r.provider + r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '9px 12px', border: `1px solid ${isChoice ? 'var(--forest)' : 'var(--line)'}`, borderRadius: 'var(--r-sm)', background: isChoice ? 'var(--sage-tint)' : undefined }}>
@@ -4484,10 +4595,8 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                     );
                   })}
                   {(() => {
-                    const chose = orders.find(x => x.id === fulfillModal)?.shipping_method;
-                    const match = chose ? shipRates.some(r => `${r.carrier} · ${r.service}` === chose) : false;
                     const others = shipRates.length - 1;
-                    if (!chose || !match || others < 1) return null;
+                    if (!shipModal.chose || !shipModal.quoted || others < 1) return null;
                     return (
                       <button className="btn btn-ghost btn-sm" onClick={() => setShowAllRates(v => !v)} style={{ fontSize: 12 }}>
                         {showAllRates ? 'Show only what the customer paid for' : `Ship a different service (${others} other${others === 1 ? '' : 's'})`}
