@@ -4,6 +4,10 @@ import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { getAllReviewAggregates } from '@/lib/reviewsServer';
+import { getProducts } from '@/lib/productsServer';
+import { sendEmail, escapeHtml, adminEmails, emailWrapper } from '@/lib/email';
+import { reportError } from '@/lib/report';
+import { absoluteUrl } from '@/lib/seo';
 
 export async function GET(req: NextRequest) {
   const productId = req.nextUrl.searchParams.get('product_id');
@@ -142,9 +146,109 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    await notifyAdminOfReview({
+      product_id, name: name.trim(), role: role?.trim() || '', email: email?.trim() || '',
+      rating: Number(rating), comment: comment.trim(),
+    });
+
     return NextResponse.json({ id: data.id });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+/**
+ * Tell the shop a review is waiting to be approved.
+ *
+ * Owner, 2026-10-30: *"Add an email notification … when someone leaves a review
+ * that needs to be approved"*.
+ *
+ * 🔑 **Nothing else announces one.** The public POST inserts `approved: false`
+ * — always, and `reviewPending.test.ts` pins that, which is what makes the
+ * subject line's "needs approval" true rather than a guess — so a review sits
+ * invisible until somebody happens to open `/admin` → Reviews. The customer has
+ * meanwhile been told it is "waiting to be approved", so the delay is a promise
+ * the shop made and had no way of hearing about. It is also not a free wait:
+ * approving is what awards the review's loyalty point.
+ *
+ * 🔴 **It can NEVER fail the submission, and that ordering is the point.** The
+ * row is already stored by the time this runs, and the customer's screen is
+ * about to say so. Throwing here would tell somebody their review did not send
+ * when it did — and they would write it again. So: its own try, its own report,
+ * and the response is the same either way.
+ *
+ * ⚠️ **`adminEmails()`, never a literal.** It resolves `ADMIN_EMAIL`, which is
+ * also what the new-order alert and the form inquiries use, so there is one
+ * address to change. A hardcoded one would fail `contactEmail.test.ts` anyway,
+ * and more to the point it would follow the codebase to a future owner.
+ *
+ * ⚠️ **`absoluteUrl()`, never a hand-rolled env read.** It is built on the
+ * hardcoded `SITE_URL`, so there is no configuration state in which the button
+ * degrades to a relative path — which in an email resolves against nothing and
+ * is simply dead. `emailLinks.test.ts` exists because the order email's own Pay
+ * button once fell back to the preview origin and sent a paying customer to a
+ * Vercel login page.
+ *
+ * ⚠️ **Every customer-supplied value is escaped.** The name, role, address and
+ * comment are attacker-controlled text going into an HTML mail — the same rule
+ * `/api/contact` follows for the same reason. That this one is read only by the
+ * shop is not a mitigation; it is the reason it matters, because the reader
+ * trusts it.
+ */
+async function notifyAdminOfReview(r: {
+  product_id: string; name: string; role: string; email: string; rating: number; comment: string;
+}) {
+  try {
+    const to = adminEmails();
+    if (!to.length) return;
+
+    // The id is a readable slug, so it is a usable fallback on its own — but a
+    // product NAME is what the owner recognises, and `getProducts()` falls back
+    // to the bundled catalogue rather than throwing, so this cannot be the thing
+    // that stops the mail going out.
+    let productName = r.product_id;
+    try {
+      const found = (await getProducts()).find(p => p.id === r.product_id);
+      if (found?.name) productName = found.name;
+    } catch { /* the id stands in */ }
+
+    const stars = '★'.repeat(Math.max(0, Math.min(5, r.rating))) + '☆'.repeat(Math.max(0, 5 - r.rating));
+    const who = escapeHtml(r.name) + (r.role ? ` · ${escapeHtml(r.role)}` : '');
+
+    const sent = await sendEmail(
+      to,
+      // The rating is in the SUBJECT because it is what decides how urgently
+      // this gets opened — a one-star needs reading today, a five-star does not.
+      `New review awaiting approval · ${r.rating}★ · ${productName}`,
+      emailWrapper(`
+        <h2 style="margin:0 0 14px;font-size:18px;color:#111">A review is waiting to be approved</h2>
+        <p style="margin:0 0 16px;color:#374151;line-height:1.6">
+          It is <strong>not public yet</strong>. Approve or reject it in
+          /admin &rarr; Reviews.
+        </p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Product</td><td style="padding:4px 0;font-weight:600;text-align:right">${escapeHtml(productName)}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Rating</td><td style="padding:4px 0;font-weight:700;text-align:right">${stars} (${r.rating}/5)</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">From</td><td style="padding:4px 0;text-align:right">${who}</td></tr>
+          ${r.email ? `<tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Account</td><td style="padding:4px 0;text-align:right">${escapeHtml(r.email)}</td></tr>` : ''}
+        </table>
+        <p style="margin:0 0 4px;color:#6b7280;font-size:13px"><strong>What they wrote:</strong></p>
+        <p style="margin:0 0 18px;padding:12px;background:#f4f2f3;border-radius:6px;color:#374151;line-height:1.6;white-space:pre-wrap">${escapeHtml(r.comment)}</p>
+        <a href="${absoluteUrl('/admin#reviews')}" style="display:inline-block;padding:11px 20px;background:#df413f;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">Open Reviews</a>
+      `),
+      undefined, { kind: 'admin_review' });
+
+    // `sendEmail` RETURNS false rather than throwing, so this has to be read.
+    // Unread, the one failure that matters here — the shop never hearing about a
+    // review — would look exactly like nobody having written one.
+    if (!sent) {
+      await reportError('review.notify_unsent', 'Review submitted but the admin notification did not send', {
+        detail: { product: r.product_id, rating: r.rating }, alert: false,
+      });
+    }
+  } catch (e) {
+    await reportError('review.notify', e, { detail: { product: r.product_id }, alert: false });
   }
 }

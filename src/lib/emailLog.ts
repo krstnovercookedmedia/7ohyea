@@ -61,6 +61,7 @@ export type EmailKind =
   | 'admin_order'
   | 'admin_inquiry'
   | 'admin_chat'
+  | 'admin_review'
   | 'admin_digest'
   | 'admin_error'
   | 'template_test';
@@ -101,6 +102,7 @@ export const EMAIL_KIND_LABELS: Record<EmailKind, string> = {
   admin_order: 'Admin: new order',
   admin_inquiry: 'Admin: form inquiry',
   admin_chat: 'Admin: chat message',
+  admin_review: 'Admin: review to approve',
   admin_digest: 'Admin: subscriber digest',
   admin_error: 'Admin: error alert',
   template_test: 'Template test',
