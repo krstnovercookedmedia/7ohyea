@@ -404,7 +404,7 @@ function missingShipFrom(): string[] {
 export function providersEnabled() {
   return {
     shippo: !!process.env.SHIPPO_API_KEY,
-    clickship: !!process.env.CLICKSHIP_API_KEY && !!(process.env.CLICKSHIP_PAYMENT_METHOD_ID || '').trim(),
+    clickship: !!clickshipKey() && !!(process.env.CLICKSHIP_PAYMENT_METHOD_ID || '').trim(),
   };
 }
 
@@ -798,10 +798,30 @@ export async function refundLabel(provider: string, txn: string): Promise<Refund
 // so CLICKSHIP_API_BASE must be set explicitly when pointing at test. It is not
 // inferable from the live hostname.
 function clickshipBase() { return process.env.CLICKSHIP_API_BASE || 'https://external-api.freightcom.com'; }
+/**
+ * The Freightcom token, **trimmed**, and the one place it is read.
+ *
+ * 🔴 **Vercel's env field keeps a pasted trailing newline and does not show
+ * it.** That is the trap `DEVELOPER_PASSWORD` already cost a day on, where the
+ * correct password read as "Incorrect password" with nothing on any screen to
+ * explain it — and it is worse here, because the untrimmed value goes straight
+ * into an `Authorization` header: Freightcom answers **403 Forbidden**, which
+ * is byte-for-byte the same answer a revoked token gets. So the one state the
+ * check cannot distinguish is "the token is dead" from "the token is fine and
+ * has a newline on the end", and somebody re-pasting a good token would loop.
+ *
+ * ⚠️ **Unlike `ADMIN_PASSWORD`, trimming here is free.** That one doubles as
+ * the HMAC signing key for every admin session, so changing what it resolves to
+ * would invalidate live tokens; this signs nothing. Same reasoning as
+ * `SHIP_FROM_NAME`, and the same rule `CLICKSHIP_PAYMENT_METHOD_ID` has always
+ * followed two lines below.
+ */
+function clickshipKey() { return (process.env.CLICKSHIP_API_KEY || '').trim(); }
+
 // The spec's only security scheme: the raw token in `Authorization`, with no
 // `Bearer ` prefix and no other scheme name.
 function clickshipHeaders() {
-  return { Authorization: process.env.CLICKSHIP_API_KEY || '', 'Content-Type': 'application/json' };
+  return { Authorization: clickshipKey(), 'Content-Type': 'application/json' };
 }
 
 export interface ClickshipPaymentMethod {
@@ -937,7 +957,7 @@ function redactLongDigits(s: string): string {
 export async function clickshipPaymentMethods(): Promise<ClickshipMethodsResult> {
   const current = (process.env.CLICKSHIP_PAYMENT_METHOD_ID || '').trim();
   const out: ClickshipMethodsResult = {
-    keyPresent: !!process.env.CLICKSHIP_API_KEY,
+    keyPresent: !!clickshipKey(),
     configured: !!current,
     current,
     methods: [],
@@ -1119,7 +1139,7 @@ export interface ClickshipDiagnosis {
  * the state most likely to need diagnosing.
  */
 export async function diagnoseClickship(): Promise<ClickshipDiagnosis> {
-  const key = process.env.CLICKSHIP_API_KEY || '';
+  const key = clickshipKey();
   const base = clickshipBase();
   // ClickShip's own allow-list, not the global one — the whole point of the
   // per-provider split is that these two can differ, and a check that reads the
@@ -2226,7 +2246,7 @@ export function pickClickshipLabel(labels: ClickshipLabel[]): ClickshipLabel | u
 }
 
 async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: string): Promise<LabelResult> {
-  if (!process.env.CLICKSHIP_API_KEY) throw new Error('No CLICKSHIP_API_KEY set.');
+  if (!clickshipKey()) throw new Error('No CLICKSHIP_API_KEY set.');
 
   const paymentMethodId = (process.env.CLICKSHIP_PAYMENT_METHOD_ID || '').trim();
   if (!paymentMethodId) {
@@ -2446,7 +2466,7 @@ async function clickshipBuy(rateId: string, shipment?: Shipment, reference?: str
  * booked again afterwards and will get a genuinely new shipment.
  */
 async function clickshipCancel(shipmentId: string): Promise<RefundResult> {
-  if (!process.env.CLICKSHIP_API_KEY) return { state: 'error', message: 'No CLICKSHIP_API_KEY set.' };
+  if (!clickshipKey()) return { state: 'error', message: 'No CLICKSHIP_API_KEY set.' };
   if (!shipmentId) return { state: 'error', message: 'No ClickShip shipment id was stored for that label.' };
   try {
     const res = await fetch(`${clickshipBase()}/shipment/${encodeURIComponent(shipmentId)}`, {
@@ -2498,7 +2518,7 @@ export async function trackShipment(opts: {
 
   if (provider === 'clickship') {
     const txn = String(opts.txn || '').trim();
-    if (!process.env.CLICKSHIP_API_KEY) return none('No CLICKSHIP_API_KEY set.');
+    if (!clickshipKey()) return none('No CLICKSHIP_API_KEY set.');
     // Freightcom has no tracking endpoint of its own in the spec — the shipment
     // record carries the status — so this needs the shipment id, not the
     // tracking number.
@@ -2667,7 +2687,7 @@ export async function getRates(s: Shipment): Promise<ShipRate[]> {
   // Shippo still quotes. Somebody who set the key and expected rates has nothing
   // to look at. Deduped by fingerprint, so this is one row and one alert however
   // many orders pass through.
-  if (!on.clickship && process.env.CLICKSHIP_API_KEY) {
+  if (!on.clickship && clickshipKey()) {
     void reportError(
       'shipping.clickship.config',
       'CLICKSHIP_API_KEY is set but CLICKSHIP_PAYMENT_METHOD_ID is not, so ClickShip was not asked for rates. Both are required: the payment method id is only read when a label is bought, so quoting without it would sell a rate that cannot be purchased.',

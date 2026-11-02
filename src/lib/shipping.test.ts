@@ -4414,3 +4414,54 @@ describe('ClickShip rate fields reach the diagnostic', () => {
     vi.doUnmock('./report');
   });
 });
+
+/**
+ * 🔴 The Freightcom token is TRIMMED before it reaches the header.
+ *
+ * Vercel's env field keeps a pasted trailing newline and does not show it —
+ * the trap `DEVELOPER_PASSWORD` cost a day on. Here it is worse: the value goes
+ * straight into `Authorization`, and Freightcom answers **403 Forbidden**,
+ * which is byte-for-byte what a revoked token gets. So without the trim the one
+ * thing `/admin/dev` → Shipping cannot tell you is whether the token is dead or
+ * merely has a newline on it, and re-pasting a good token loops forever.
+ *
+ * Found 2026-11-02, while diagnosing a real 403 on a token that had genuinely
+ * expired — the trim was not that outage's cause, it was the thing that would
+ * have made fixing it unfalsifiable.
+ */
+describe('the ClickShip token is trimmed', () => {
+  it('🔴 a pasted trailing newline never reaches the Authorization header', async () => {
+    // NOT through csQuote(): it calls clickshipOn() itself, which would put the
+    // clean fixture key back and leave this asserting nothing.
+    clickshipOn();
+    process.env.CLICKSHIP_API_KEY = 'cs_live_token\n';
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    await withFakeClock(() => getRates(CS_SHIPMENT()));
+    const auth = fetchMock.mock.calls
+      .map(c => (c[1] as { headers?: Record<string, string> } | undefined)?.headers?.Authorization)
+      .filter(Boolean);
+    expect(auth.length).toBeGreaterThan(0);
+    for (const a of auth) expect(a).toBe('cs_live_token');
+  });
+
+  it('🔴 a whitespace-only key counts as NOT configured', () => {
+    // Otherwise `providersEnabled().clickship` is true, ClickShip is asked on
+    // every order, and every request 403s — a provider that is "on" and can
+    // never answer, which is the silent half of this outage.
+    process.env.CLICKSHIP_API_KEY = '   ';
+    process.env.CLICKSHIP_PAYMENT_METHOD_ID = 'pm_1';
+    expect(providersEnabled().clickship).toBe(false);
+  });
+
+  it('🔴 nothing reads the raw variable except the resolver', () => {
+    // One implementation, or a site that kept the raw read sends the untrimmed
+    // value while every other site reports the key as fine.
+    const lib = noComments(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8'));
+    const raw = [...lib.matchAll(/process\.env\.CLICKSHIP_API_KEY/g)];
+    expect(raw.length, 'a raw CLICKSHIP_API_KEY read crept back in').toBe(1);
+    expect(lib).toMatch(/function clickshipKey\(\)[^\n]*\.trim\(\)/);
+  });
+});

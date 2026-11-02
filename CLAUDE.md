@@ -2417,6 +2417,51 @@ the detail line under each row carries whatever identifies the card.
 - ⚠️ **The token pasted into chat is the `ssd-test` sandbox one and must be treated
   as exposed.** Get a fresh one from ClickShip before production, and set it as an
   env var only — never in the repo.
+
+#### 🔴 THE TOKEN EXPIRES, AND 403 IS THE WHOLE SYMPTOM (2026-11-02)
+Kyle, urgently: *"Purolator and UPS aren't showing up at checkout and I can't
+print labels from them. Freightcom account seems ok"*. Both halves, one cause:
+**Freightcom answered `403 Forbidden` to every ClickShip call** — the rate
+request and the `/finance/payment-methods` lookup alike — so `getRates()` got
+nothing from that provider, and the Ship modal re-quotes through the same
+function, which is why checkout and fulfilment failed together.
+🔑 **Canada Post was unaffected throughout**, because it comes from Shippo.
+So the store kept selling and nothing alerted: `shipping.flat.spike` judges
+flat-rate orders and there were none to judge. **A dead provider that still
+leaves one working provider is silent by construction** — the only screen that
+says so is `/admin/dev` → Shipping → Check ClickShip.
+🔑 **"The account seems ok" is not evidence about the token.** Logging in to
+Freightcom and holding a valid API token are different things, and the dashboard
+says nothing about the second. Read the check, not the account.
+- ⚠️ **What it was NOT, each ruled out before the check was run:** no ClickShip
+  env var had been edited since August (so `providersEnabled().clickship` was
+  true and the allow-list was intact); `CLICKSHIP_API_BASE` was unset, i.e. the
+  production host; the only shipping commit in six weeks added a comment, a test
+  and an `alert: false`. **Read the env var timestamps off Vercel before
+  theorising** — it is one call and it eliminates the two cheapest hypotheses.
+- 🔴 **`clickshipKey()` TRIMS, and that was the fix worth making on the day.**
+  The key went into `Authorization` as `process.env.CLICKSHIP_API_KEY || ''`,
+  raw — and **Vercel's env field keeps a pasted trailing newline without showing
+  it**, the trap `DEVELOPER_PASSWORD` already cost a day on. Here it is worse:
+  an untrimmed token answers **403**, byte-for-byte what a revoked one answers.
+  So the one state the check could not distinguish was *"the token is dead"*
+  from *"the token is fine and has a newline on it"* — and somebody re-pasting a
+  good token would have looped with no way to tell. **The trim did not cause
+  this outage and could not have prevented it; it is what makes the outage
+  fixable.**
+  ⚠️ **Unlike `ADMIN_PASSWORD`, trimming here is free** — that one doubles as
+  the HMAC signing key for every admin session, so changing what it resolves to
+  logs everyone out. This signs nothing. Same call as `SHIP_FROM_NAME`, and the
+  rule `CLICKSHIP_PAYMENT_METHOD_ID` had always followed two lines away.
+  ⚠️ **One resolver, seven call sites.** A site left on the raw read sends the
+  untrimmed value while every other site reports the key as fine — pinned by a
+  count, so a raw read creeping back fails the build.
+- **The workaround while it is down** (unchanged from the 2026-09-02 outage):
+  ship Canada Post via Shippo, or buy the label in **Freightcom's own portal**
+  and use *"Already shipped it yourself? Enter tracking by hand"*, which fills
+  carrier and tracking and sends the customer their shipped email as normal.
+- Pinned by `shipping.test.ts` (3 tests, **two mutations verified** — the
+  resolver losing its trim, and the header reverting to the raw read).
 - **Freightcom quotes money in CENTS, as a string.** `total: {currency:'CAD',
   value:'1885'}` is $18.85. The pre-spec code did `Number(total.value)`, so an
   $18.85 quote would have reached checkout as **$1,885.00 of shipping**. Every
