@@ -1998,6 +1998,47 @@ its quote budget to be told nothing and wrote the loudest row in the log.
   the flat $12 forever. `SHIP_FROM_STREET` / `_CITY` / `_PROVINCE` / `_POSTAL` /
   `_COUNTRY` are all required; missing ones now report to `error_log` under
   `shipping.shippo.config`, and API/auth failures under `shipping.shippo.rates`.
+- 🔴 **A HYPHENATED POSTAL CODE KILLED THE CANADA POST QUOTE — `carrierPostal()`
+  (2026-11-02).** From the live log, 13 × `shipping.shippo.carrier`:
+  *"CanadaPost: /rs/ship/price: cvc-simple-type 1: element postal-code is not a
+  valid instance of type PostalCodeType. Value is `L5H-0A9`"*. Canada Post's
+  schema type is six characters and nothing else, and **Shippo passes the value
+  straight through** — so a customer typing `L5H-0A9`, an entirely ordinary
+  thing to type, got no Canada Post rate at all.
+  🔑 **`CA_POSTAL` accepts `[ -]?` ON PURPOSE** — "rejecting a code the post
+  office would have accepted is worse than passing a typo through to the
+  carrier, which validates properly anyway". That reasoning is still right; what
+  was missing is the **normalisation on the way out**. `normalizePostal()` has
+  existed since the postal work and its doc comment says *"what carrier APIs
+  expect"* — **it was called on no carrier path at all.** A helper written for a
+  job and wired to nothing, for the second time in this file after
+  `isCanadianPostal` being used only to decide whether to call a carrier.
+  🔴 **The consequence is the FLAT RATE, silently, and the second row proves
+  it.** Beside it sat 10 × `shipping.carriers`: *"shippo quoted UPS against
+  SHIPPO_CARRIERS=Canada Post; clickship quoted nothing"*. With Canada Post
+  refused, Shippo returns **UPS alone** — correctly excluded, since its labels
+  cannot be bought on that account — so **every quoted rate is filtered out**
+  and the order pays `FLAT_RATE_FALLBACK`. Nothing on the customer's screen is
+  wrong; the carrier list is just short.
+  ⚠️ **Normalised at the CARRIER BOUNDARY, not at the callers.** Five build an
+  address — the cart's quote, the order's re-quote, the admin Ship modal and
+  both diagnostics — and a copy at each is the `trackingUrl()` failure, where
+  the one that matters is the one that drifts. Both providers go through it:
+  one boundary is not a fix, and a test asserts each separately.
+  ⚠️ **Only a value that IS a Canadian postal code is touched.** A US ZIP+4's
+  hyphen is meaningful (`12345-6789`) and stripping it would corrupt an address
+  this store does not ship to today but might — the `normalizeCountry()` rule,
+  which passes an unrecognised value through rather than inventing one.
+  Mutation-verified on exactly that.
+  ⚠️ **It covers the stored form too.** `formatPostal()` writes `A1A 1A1` onto
+  the order and the re-quote reads it back, so the space has to survive the same
+  boundary; it does.
+  ⚠️ **One existing assertion was rewritten in the same change that made it
+  false**, per the standing rule: `diagnoseShipping`'s *"sends the origin it
+  reports"* compared the sent zip to the reported one, and the sent one is now
+  normalised. The property — the check describes the same origin checkout
+  transmits — is unchanged and still checked, through `normalizePostal`.
+  Pinned by `shipping.test.ts` (4 tests, **three mutations verified**).
 - **Rates are filtered to `STORE_CURRENCY` (default CAD).** Shippo quotes in the
   carrier account's currency, so a USD account returns a smaller number that we'd
   charge as CAD and undercharge on every order. Non-matching rates are dropped

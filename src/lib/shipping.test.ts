@@ -10,6 +10,7 @@ import {
 } from './shipping';
 import { SITE } from '../config/site';
 import { isShippingDay, holidayOn } from './shippingHolidays';
+import { normalizePostal } from './postal';
 
 /**
  * 🔑 Strip comments before reading this file's own source.
@@ -295,7 +296,14 @@ describe('diagnoseShipping', () => {
     const d = await diagnoseShipping();
     const body = JSON.parse(rateCalls(fetchMock)[0][1].body);
     expect(body.address_from.street1).toBe(d.from.street1);
-    expect(body.address_from.zip).toBe(d.from.postal);
+    // ⚠️ Rewritten 2026-11-02, in the change that made it false. The origin is
+    // now normalised at the carrier boundary (`carrierPostal`), so the SENT zip
+    // carries no separator while the REPORTED one keeps its display form. The
+    // property is unchanged and is the point of this test: the check describes
+    // the same origin checkout transmits, with one transformation we control —
+    // the `SHIP_FROM_COUNTRY` lesson, where the screen said `Canada` and the
+    // carrier was sent something else.
+    expect(body.address_from.zip).toBe(normalizePostal(d.from.postal));
     expect(body.address_from.city).toBe(d.from.city);
     // Shippo uses state/zip, not province/postal — an easy field-name mistake.
     expect(body.address_from).toHaveProperty('state');
@@ -4463,5 +4471,63 @@ describe('the ClickShip token is trimmed', () => {
     const raw = [...lib.matchAll(/process\.env\.CLICKSHIP_API_KEY/g)];
     expect(raw.length, 'a raw CLICKSHIP_API_KEY read crept back in').toBe(1);
     expect(lib).toMatch(/function clickshipKey\(\)[^\n]*\.trim\(\)/);
+  });
+});
+
+/**
+ * 🔴 A hyphenated postal code reaches the carriers WITHOUT its hyphen.
+ *
+ * Canada Post's schema type is six characters and nothing else, and Shippo
+ * passes the value through — so `L5H-0A9` came back
+ * "postal-code is not a valid instance of type PostalCodeType" and Canada Post
+ * quoted nothing. `CA_POSTAL` accepts `[ -]?` on purpose, so the address
+ * validates and the customer sees nothing wrong; the only consequence is a
+ * short carrier list, and with Canada Post gone the allow-list drops UPS and
+ * the order silently pays the flat rate.
+ *
+ * Found live 2026-11-02: 13 × `shipping.shippo.carrier` beside 10 ×
+ * `shipping.carriers`, both naming the same cause.
+ */
+describe('the postal code a carrier is given', () => {
+  const hyphenated = () => ({
+    ...CS_SHIPMENT(),
+    to: { ...CS_TO, postal: 'L5H-0A9' },
+  });
+
+  it('🔴 Shippo gets the six characters, not the hyphen', async () => {
+    process.env.SHIPPO_API_KEY = 'shippo_live_k';
+    delete process.env.CLICKSHIP_API_KEY;
+    goodOrigin();
+    const fetchMock = stubShippo(200, { rates: [] });
+    await getRates(hyphenated());
+    const body = JSON.parse(rateCalls(fetchMock)[0][1].body);
+    expect(body.address_to.zip).toBe('L5H0A9');
+  });
+
+  it('🔴 ClickShip gets it too — one boundary is not a fix', async () => {
+    clickshipOn();
+    const fetchMock = stubClickship({
+      rateSubmit: { status: 202, body: { request_id: 'req_1' } },
+      ratePoll: { status: 200, body: { status: { done: true }, rates: [CS_RATE] } },
+    });
+    await withFakeClock(() => getRates(hyphenated()));
+    const submit = fetchMock.mock.calls.find(c => String(c[0]).endsWith('/rate'));
+    const body = JSON.parse(String((submit?.[1] as { body?: string })?.body ?? '{}'));
+    expect(body.details.destination.address.postal_code).toBe('L5H0A9');
+  });
+
+  it('⚠️ a space is normalised too — that is the form the ORDER stores', () => {
+    // `formatPostal()` writes `A1A 1A1` onto the order, and the re-quote reads
+    // it back, so the stored form has to survive the same boundary.
+    expect(normalizePostal('L5H 0A9')).toBe('L5H0A9');
+  });
+
+  it('⚠️ a value that is NOT a Canadian postal code passes through untouched', () => {
+    // A US ZIP+4's hyphen is meaningful. Stripping it would corrupt an address
+    // this store does not ship to today but might — the `normalizeCountry()`
+    // rule: pass an unrecognised value through rather than inventing one.
+    const lib = noComments(readFileSync(new URL('./shipping.ts', import.meta.url), 'utf8'));
+    const fn = lib.slice(lib.indexOf('function carrierPostal'));
+    expect(fn.slice(0, 220)).toMatch(/isCanadianPostal\(\s*s\s*\)\s*\?\s*normalizePostal\(\s*s\s*\)\s*:\s*s/);
   });
 });

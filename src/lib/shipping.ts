@@ -3,7 +3,7 @@ import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { contentWeightKg, type WeighedItem } from './parcelWeight';
 import { applyServiceRules, SERVICE_RULES, serviceAllowed } from './shipServices';
 import { SITE } from '../config/site';
-import { isCanadianPostal } from './postal';
+import { isCanadianPostal, normalizePostal } from './postal';
 import { isPoBox, PO_BOX_CARRIERS } from './poBox';
 import { isShippingDay } from './shippingHolidays';
 import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
@@ -537,10 +537,44 @@ export function shippoKeyKind(): 'live' | 'test' | 'none' {
   if (!key) return 'none';
   return /^shippo_test/i.test(key) ? 'test' : 'live';
 }
+/**
+ * 🔴 The postal code a CARRIER is given, with no separator.
+ *
+ * Canada Post's schema type is six characters and nothing else, and Shippo
+ * passes the value straight through — so a customer who types `L5H-0A9`, which
+ * is an entirely ordinary thing to type, gets
+ * `cvc-simple-type 1: element postal-code is not a valid instance of type
+ * PostalCodeType` back from Canada Post and **no Canada Post rate at all**.
+ *
+ * 🔑 **It fails in the one way nobody reports.** `CA_POSTAL` accepts `[ -]?`
+ * deliberately (rejecting a code the post office would take is worse than
+ * passing a typo to the carrier), so the address validates, the customer sees
+ * nothing wrong, and the only visible consequence is that the carrier list
+ * comes back short. With Canada Post gone, Shippo returns UPS alone — which
+ * `SHIPPO_CARRIERS` correctly excludes, because its labels cannot be bought —
+ * so **every quoted rate is filtered out and the order silently pays
+ * `FLAT_RATE_FALLBACK`**. Found 2026-11-02 at 13 occurrences of
+ * `shipping.shippo.carrier` beside 10 of `shipping.carriers`.
+ *
+ * ⚠️ **Normalised HERE, at the carrier boundary, not at the callers.** Five
+ * build an address — the cart's quote, the order's re-quote, the admin Ship
+ * modal, and both diagnostics — and a copy of this at each is the
+ * `trackingUrl()` failure, where the one that matters is the one that drifts.
+ *
+ * ⚠️ **Only a value that IS a Canadian postal code is touched.** A US ZIP+4
+ * carries a meaningful hyphen (`12345-6789`), and stripping it would corrupt an
+ * address this store does not ship to today but might. Anything unrecognised
+ * passes through unchanged, for the same reason `normalizeCountry()` does.
+ */
+function carrierPostal(v: string | undefined): string {
+  const s = String(v ?? '');
+  return isCanadianPostal(s) ? normalizePostal(s) : s;
+}
+
 function toShippoAddr(a: ShipAddress) {
   return {
     name: a.name, street1: a.street1, street2: a.street2 || '',
-    city: a.city, state: a.province, zip: a.postal, country: a.country,
+    city: a.city, state: a.province, zip: carrierPostal(a.postal), country: a.country,
     phone: a.phone || '', email: a.email || '',
   };
 }
@@ -1464,7 +1498,7 @@ function clickshipEstablishment(a: ShipAddress) {
       city: a.city,
       region: a.province,
       country: a.country,
-      postal_code: a.postal,
+      postal_code: carrierPostal(a.postal),
     },
     ...(digits ? { phone_number: { number: digits } } : {}),
     email_addresses: clickshipEmails(a),
