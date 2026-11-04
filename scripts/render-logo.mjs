@@ -68,6 +68,26 @@ function markSvg() {
 /** Lockup width is pinned so the two colourways cannot drift apart again. */
 const LOCKUP = { w: 1093, h: 256 };
 
+/** Transparent, which is what every target but the Apple icon wants. */
+const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
+
+/**
+ * 🔴 The Apple touch icon is the ONE raster flattened onto white, and it is not
+ * a style choice: **iOS does not honour alpha in a home-screen icon — it
+ * composites transparent pixels onto BLACK.** The disc is inscribed in the
+ * square (r = half the viewBox), so the only non-disc pixels are the four
+ * corners; left transparent they come back as black wedges around the mark,
+ * and iOS's squircle mask is wider than the circle so it does not hide them.
+ * On white they read as the mark on paper, which is how it appears in the
+ * email header and on the admin login.
+ *
+ * ⚠️ `assertBrandRed()` still works on it: that function skips every pixel
+ * above 240 on all three channels so the white cross cannot outvote the disc,
+ * and a white ground is skipped by the same clause. The modal non-white colour
+ * is the disc either way.
+ */
+const APPLE_BG = { r: 255, g: 255, b: 255, alpha: 1 };
+
 const TARGETS = [
   { out: 'public/logo-email-mark.png', svg: markSvg, w: 104, h: 104 },
   { out: 'public/logo-mark.png', svg: markSvg, w: 512, h: 512 },
@@ -76,6 +96,10 @@ const TARGETS = [
   // what Next serves as the favicon.
   { out: 'public/logo.png', svg: markSvg, w: 512, h: 512 },
   { out: 'src/app/icon.png', svg: markSvg, w: 512, h: 512 },
+  // 180×180 is the size iOS asks for. Next's `apple-icon` file convention
+  // reads the dimensions off the file and emits the `<link rel=
+  // "apple-touch-icon">` itself, so there is no tag to keep in step with this.
+  { out: 'src/app/apple-icon.png', svg: markSvg, w: 180, h: 180, bg: APPLE_BG },
   { out: 'public/logo-lockup-light.png', svg: () => Buffer.from(light), ...LOCKUP },
   { out: 'public/logo-lockup-dark.png', svg: () => Buffer.from(dark), ...LOCKUP },
 ];
@@ -108,10 +132,12 @@ for (const t of TARGETS) {
   const abs = join(ROOT, t.out);
   const before = (() => { try { return statSync(abs).size; } catch { return 0; } })();
 
-  const png = await sharp(t.svg())
-    .resize(t.w, t.h, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png()
-    .toBuffer();
+  // `flatten` and not just a resize background: the SVG's own transparent
+  // interior has to go too, not only the letterboxing the resize adds. Without
+  // it the corners stay alpha-0 and iOS paints them black.
+  let pipe = sharp(t.svg()).resize(t.w, t.h, { fit: 'contain', background: t.bg ?? CLEAR });
+  if (t.bg) pipe = pipe.flatten({ background: t.bg });
+  const png = await pipe.png().toBuffer();
 
   await assertBrandRed(png, t.out);
 
