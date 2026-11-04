@@ -108,11 +108,18 @@ sale-transfer/ownership steps see `HANDOFF.md`; first-time service setup is in
 - Running the e2e suite in the sandbox: `npm run build` first (Playwright starts
   `next start`, not `next dev` — dev mode hides bundling/SSR problems and the
   admin panel doesn't even hydrate under it here), then
-  `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npm run test:e2e`.
-  The image's Chromium build (1194) doesn't match what npm Playwright wants
-  (1234), and `playwright install` is not available. No Supabase credentials
-  needed — the catalogue falls back to the bundled `PRODUCTS` constant, which is
-  also what makes the run deterministic.
+  `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
+  The image's Chromium build doesn't match what npm Playwright wants, and
+  `playwright install` is not available. No Supabase credentials needed — the
+  catalogue falls back to the bundled `PRODUCTS` constant, which is also what
+  makes the run deterministic.
+  🔴 **Use the UNVERSIONED `/opt/pw-browsers/chromium`, not a numbered path.**
+  This line said `chromium-1194/chrome-linux/chrome` until 2026-11-04, when the
+  image had moved to **1243** and that path simply did not exist — so every
+  browser check died with *"Failed to launch chromium because executable
+  doesn't exist"*, which reads as Playwright being broken rather than as a
+  stale note. The unversioned path is a stable alias and survives the next
+  bump; **a version number written down here goes stale silently.**
 - Site config values (loyalty, page copy) live in the `site_content` table and
   are a DB update, not a deploy — they take effect immediately. **Page content was
   removed 2026-08-18** (owner's call): loyalty lives in `/admin` → Loyalty, and
@@ -9406,6 +9413,73 @@ Same scoping rule as Subscribers and Customers, and for the same reason:
   pending again rather than cancelled (`statusEffects`).
 - The grid gained a leading `22px` track; the table's `minWidth` went 1280 →
   1314. Guarded by `src/lib/orderBulk.test.ts`.
+
+## Deleting an order (`src/lib/orderDelete.ts`)
+Two rules, and only one of them is absolute. Deleting is **the only action in
+this panel with no undo of any kind** — Cancel can be re-paid, "Mark paid" has
+"Not paid", this has nothing — so both are enforced **server-side** against the
+stored row, not by hiding a button: a request naming an order id is trivial to
+shape by hand.
+- 🔴 **CANCELLED ONLY, and this one never bends.** A cancelled order has already
+  given its stock back (`statusEffects` → `releaseStock`) and had its loyalty
+  ledger reversed, so deleting the row moves neither. Deleting a **pending**
+  order strands its reservation **for ever**: `release_stock()` is driven by the
+  order row, so once the row is gone nothing can hand those units back and the
+  shelf count is permanently short with nothing on any screen saying why.
+- 🔴 **A SHIPPING LABEL IS A CONFIRMATION, NOT A REFUSAL (changed 2026-11-04).**
+  It was an outright block, on the original ask *"only allow deletion of orders
+  that has no shipping#"*. The owner reversed it: *"need to still be able to
+  delete an order that has a shipping label printed for it"*.
+  🔑 **The money argument behind the block was weaker than it read, and that is
+  the part worth keeping.** Deletion already requires `cancelled`, and
+  `statusEffects()` returns `refundLabel: releaseStock` — so **cancelling has
+  already ATTEMPTED the postage refund**, with its outcome sitting in
+  `orders.label_refund` by the time the row is deletable. Deleting costs nothing
+  further; what it destroys is a *copy* of a record whose authoritative version
+  is the **carrier account**, where the billing lives.
+  🔴 **So it is DOWNGRADED, not removed.** The caller must pass
+  `{ confirmShipping: true }`, and without it those rows are refused exactly as
+  before. Two things that buys: the **bulk bar cannot sweep one in by accident**
+  (it deletes "the cancelled rows currently on screen"), and a hand-shaped
+  request still cannot do it silently.
+  ⚠️ **`=== true`, never truthy.** It arrives in a JSON body where the *string*
+  `"false"` is truthy — the `z.coerce.boolean()` trap the checkout opt-in
+  records — on the one field here whose whole job is to be hard to set.
+  ⚠️ **It unlocks NOTHING else.** `not_cancelled` and `not_found` ignore it; no
+  flag in a request body may buy a stranded stock reservation. Pinned.
+- 🔴 **The dialog NAMES each labelled order, it does not count them.** "3 of
+  these had labels" is not something the reader can check against the rows in
+  front of them, which is the whole test a confirm has to pass. Each line also
+  carries `labelRefundNote(o)` — what became of that refund — because the
+  question at that moment is *"am I throwing postage away?"*, and it is already
+  answered. A dialog that says only "this had a label" leaves them to guess, and
+  the safe guess is to not press the button, i.e. the workflow stays blocked.
+  ⚠️ **`queued` may not be reported as refunded.** Shippo refunds
+  asynchronously, so that state is in-progress; claiming it landed is a
+  statement nothing here can support. An absent `label_refund` likewise proves
+  nothing and says so.
+- ⚠️ **The row still shows "Has a shipping #"** beside the button, where it used
+  to show "Kept (has a shipping #)" *instead* of one. Dropping the marker with
+  the block would make a shipped order look identical to one that never shipped
+  at the exact moment of deleting it.
+- ⚠️ **`deletableSelected` counts labelled rows**, so the bulk button's own
+  invariant holds — "Delete (12)" must delete twelve. Filtering them out would
+  understate by exactly the rows the dialog is about to name.
+- Pinned by `orderDelete.test.ts` (29 tests, **eight mutations verified**:
+  the `=== true` relaxed, the flag unlocking `not_cancelled`, the route reading
+  it and never threading it, the panel sending it unconditionally, `queued`
+  claiming a refund, an absent record implying one, the check deleted outright,
+  and the dialog counting rather than naming).
+  ⚠️ **Two existing assertions were rewritten in the same change**, per the
+  standing rule: both pinned a literal call spelling (`partitionDeletable(ids,
+  found)` and `canDeleteOrder(o)`) and went red against correct code the moment
+  an argument was added. The properties are unchanged and still checked.
+  Browser check: **`scratchpad/verify-order-delete-shipped.js`** (19 assertions),
+  which reads the **DELETE body that actually leaves the browser** — the only
+  thing proving `confirmShipping` survives the dialog, the fetch and
+  `JSON.stringify`. ✅ Verified failing against a panel that never sends it,
+  **rebuilt first** (`next start` serves a stale `.next` otherwise, the trap
+  `verify-payment-settings.js` already records).
 
 ## Admin panel layout
 - The sidebar is **grouped**, not a flat list: `Today` (Overview/Orders/Messages)

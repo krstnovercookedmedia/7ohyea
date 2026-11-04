@@ -27,14 +27,45 @@
  * is not a reliable witness to it: the fulfilment write after a purchase can
  * fail on its own (`shipping.label.fulfil_unsaved`), which leaves postage paid,
  * a real shipment at the carrier, and an order row carrying neither a carrier
- * nor a number. Deleting that row destroys the only record on our side that the
- * money was spent. So `label_txn` and `label_url` count too.
+ * nor a number. So `label_txn` and `label_url` count too.
  *
  * ⚠️ Both are optional columns — they arrive with migrations that are applied
  * by hand — so their ABSENCE must never be read as "no label". The caller reads
  * the row with `select('*')`, which tolerates a missing column, and an
  * `undefined` here simply fails to prove a shipment either way; the
  * `tracking_number` test is what carries the common case.
+ *
+ * ## 🔴 A shipping number is a CONFIRMATION, not a refusal (changed 2026-11-04)
+ *
+ * It was an outright block until now, on the original instruction *"only allow
+ * deletion of orders that has no shipping#"*, and the reasoning recorded here
+ * was that the row is "the only record on our side that the money was spent".
+ * The owner has reversed it: *"need to still be able to delete an order that
+ * has a shipping label printed for it"*.
+ *
+ * 🔑 **The money argument was weaker than it read, and the reason is worth
+ * keeping.** Deletion already requires `fulfillment_status === 'cancelled'`,
+ * and `statusEffects()` returns `refundLabel: releaseStock` — so **cancelling
+ * has already ATTEMPTED the postage refund**, and its outcome is sitting in
+ * `orders.label_refund` by the time the row is deletable. Deleting therefore
+ * costs nothing further; what it destroys is a *copy* of a record whose
+ * authoritative version is the carrier account, where the billing lives.
+ *
+ * 🔴 **So it is downgraded, NOT removed.** The caller must pass
+ * `{ confirmShipping: true }` — an explicit acknowledgement for the specific
+ * rows that carry a label — and without it these rows are refused exactly as
+ * before. Two things that buys, both of which deleting the check outright
+ * would lose:
+ *
+ *   - **The bulk bar cannot sweep one in by accident.** It deletes "the
+ *     cancelled rows currently on screen", and a shipped order among them must
+ *     be a decision rather than a side effect of a filter.
+ *   - **A hand-shaped request still cannot do it silently**, which is the
+ *     property the server-side re-check exists for in the first place.
+ *
+ * ⚠️ `confirmShipping` does NOT weaken anything else. `not_cancelled` and
+ * `not_found` ignore it — the stock argument below is untouched, and a flag in
+ * a request body must never be able to strand a reservation.
  */
 
 export interface DeletableOrder {
@@ -48,10 +79,28 @@ export interface DeletableOrder {
   label_txn?: string | null;
   /** Present once 2026_08_order_label_url.sql is applied. */
   label_url?: string | null;
+  /**
+   * What the refund attempted at cancel time came back with — `success`,
+   * `queued` (Shippo refunds asynchronously), `error`, or absent if there was
+   * no label to refund. Read only to TELL the admin; it never gates anything,
+   * because a failed refund is a reason to look at the carrier account, not a
+   * reason to keep a row the owner has asked to remove.
+   */
+  label_refund?: string | null;
 }
 
 /** Why an order cannot be deleted. `null` means it can. */
 export type DeleteRefusal = 'not_found' | 'not_cancelled' | 'has_shipping';
+
+/**
+ * `confirmShipping` acknowledges, for this request, that rows carrying a label
+ * are meant to go too. Deliberately an object rather than a positional boolean:
+ * `orderDeleteRefusal(o, true)` reads as nothing at the call site, and the one
+ * thing this flag must never do is get passed by accident.
+ */
+export interface DeleteOptions {
+  confirmShipping?: boolean;
+}
 
 /**
  * The most rows one request may delete.
@@ -80,15 +129,72 @@ export function shippingRef(o: DeletableOrder | null | undefined): string | null
   return null;
 }
 
-export function orderDeleteRefusal(o: DeletableOrder | null | undefined): DeleteRefusal | null {
+export function orderDeleteRefusal(
+  o: DeletableOrder | null | undefined,
+  opts?: DeleteOptions,
+): DeleteRefusal | null {
   if (!o) return 'not_found';
+  // ⚠️ Checked BEFORE the shipping test and deliberately NOT subject to
+  // `confirmShipping`: deleting a pending order strands its stock reservation
+  // for ever, and no flag in a request body may buy that.
   if (String(o.fulfillment_status || '') !== 'cancelled') return 'not_cancelled';
-  if (shippingRef(o)) return 'has_shipping';
+  // `=== true` rather than truthy. The value arrives from a JSON body, where
+  // the string "false" is truthy — the `z.coerce.boolean()` trap recorded on
+  // the checkout opt-in, on a field whose whole job is to be hard to set.
+  if (shippingRef(o) && opts?.confirmShipping !== true) return 'has_shipping';
   return null;
 }
 
-export function canDeleteOrder(o: DeletableOrder | null | undefined): boolean {
-  return orderDeleteRefusal(o) === null;
+export function canDeleteOrder(
+  o: DeletableOrder | null | undefined,
+  opts?: DeleteOptions,
+): boolean {
+  return orderDeleteRefusal(o, opts) === null;
+}
+
+/**
+ * Whether this row needs the extra acknowledgement — i.e. it is deletable, but
+ * only once somebody has said so about its label.
+ *
+ * 🔑 The UI needs this as its own question, because "show the Delete button"
+ * and "send `confirmShipping`" are now different conditions. Deriving it at a
+ * call site means writing `cancelled && shippingRef(o)` out again, which is the
+ * `trackingUrl()` duplication this file already exists to avoid.
+ */
+export function needsShippingConfirm(o: DeletableOrder | null | undefined): boolean {
+  return orderDeleteRefusal(o) === 'has_shipping';
+}
+
+/**
+ * One line about the postage for the confirm dialog, or null when there is no
+ * label to describe.
+ *
+ * 🔴 It states what happened to the REFUND, not just that a label exists. The
+ * question the admin actually has at this moment is "am I throwing money
+ * away?", and the honest answer is already known: cancelling attempted the
+ * refund and `label_refund` holds the outcome. A dialog that says only "this
+ * has a label" leaves them to guess, and the safe guess is to not press the
+ * button — which is the workflow being unblocked.
+ */
+export function labelRefundNote(o: DeletableOrder | null | undefined): string | null {
+  const ref = shippingRef(o);
+  if (!ref) return null;
+  const state = String(o?.label_refund || '').trim().toLowerCase();
+  const head = `${ref} — postage was bought on this order.`;
+  switch (state) {
+    case 'success':
+      return `${head} The label was refunded when it was cancelled.`;
+    case 'queued':
+      // Shippo refunds asynchronously, so `queued` is in-progress rather than
+      // a failure — saying "refunded" here would be a claim we cannot support.
+      return `${head} Its refund was submitted when it was cancelled and had not settled yet.`;
+    case 'error':
+      return `${head} ⚠️ Its refund FAILED — check the carrier account before deleting this, because the row is where the transaction id is.`;
+    default:
+      // Includes a label bought before `label_refund` existed, and one whose
+      // cancel predates the provider fix. Neither proves a refund either way.
+      return `${head} There is no record of its refund settling — the carrier account is the place to check.`;
+  }
 }
 
 /**
@@ -116,12 +222,13 @@ export function canDeleteOrder(o: DeletableOrder | null | undefined): boolean {
 export function partitionDeletable(
   ids: string[],
   byId: Map<string, DeletableOrder>,
+  opts?: DeleteOptions,
 ): { deletable: DeletableOrder[]; refused: { id: string; order_number: string | null; reason: DeleteRefusal; message: string }[] } {
   const deletable: DeletableOrder[] = [];
   const refused: { id: string; order_number: string | null; reason: DeleteRefusal; message: string }[] = [];
   for (const id of ids) {
     const o = byId.get(id);
-    const reason = orderDeleteRefusal(o);
+    const reason = orderDeleteRefusal(o, opts);
     if (reason) refused.push({ id, order_number: o?.order_number ?? null, reason, message: refusalMessage(reason, o) });
     else deletable.push(o!);
   }
@@ -135,7 +242,12 @@ export function refusalMessage(reason: DeleteRefusal, o?: DeletableOrder | null)
       return 'That order no longer exists — it may already have been deleted. Reload the list.';
     case 'not_cancelled':
       return `${label} is not cancelled. Cancel it first: that is what puts its stock back on the shelf and reverses any loyalty points, and deleting the row cannot do either.`;
+    // ⚠️ Rewritten 2026-11-04, in the change that made it false. This used to
+    // end "It is kept as the record of that", which is now a lie: the row CAN
+    // go. A refusal message that describes a permanent rule when the rule has
+    // become a confirmable one sends the reader looking for a setting that
+    // does not exist — so it names the acknowledgement instead.
     case 'has_shipping':
-      return `${label} has a shipping number (${shippingRef(o) || 'a label was bought'}), so postage was paid on it. It is kept as the record of that.`;
+      return `${label} has a shipping number (${shippingRef(o) || 'a label was bought'}), so deleting it needs to be confirmed on its own. Use Delete on that row and confirm the label.`;
   }
 }

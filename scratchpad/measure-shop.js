@@ -39,7 +39,7 @@ const VIEWPORTS = [
     // The image's Chromium (1194) is not the build npm Playwright wants (1234),
     // and `playwright install` is not available here.
     executablePath: process.env.PW_CHROMIUM_PATH
-      || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+      || '/opt/pw-browsers/chromium',
   });
 
   for (const [label, viewport] of VIEWPORTS) {

@@ -1,13 +1,26 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { canDeleteOrder, orderDeleteRefusal, partitionDeletable, refusalMessage, shippingRef, MAX_DELETE } from './orderDelete';
+import {
+  canDeleteOrder, orderDeleteRefusal, partitionDeletable, refusalMessage,
+  shippingRef, needsShippingConfirm, labelRefundNote, MAX_DELETE,
+} from './orderDelete';
 
 // Deleting an order is the only action in the admin panel with no undo of any
 // kind: Cancel can be re-paid, "Mark paid" has "Not paid", this has nothing.
-// Every guard here is therefore about what must NEVER be deleted, and the two
-// rules come straight from the ask (2026-09-15): *"a way to delete cancelled
-// orders in the backend, only allow deletion of orders that has no shipping#"*.
+// Every guard here is therefore about what must NEVER be deleted.
+//
+// ⚠️ The shipping rule MOVED on 2026-11-04 and the assertions below moved with
+// it, per the standing rule that a test asserting removed behaviour is
+// rewritten in the change that removes it — otherwise the suite goes red and
+// then goes unread. It began as the ask of 2026-09-15 (*"only allow deletion of
+// orders that has no shipping#"*) and the owner reversed it: *"need to still be
+// able to delete an order that has a shipping label printed for it"*.
+//
+// 🔑 What is unchanged, and is what these tests are really for: a labelled
+// order is STILL refused unless the caller explicitly confirms it, and no
+// confirmation unlocks anything else. The rule was downgraded from a block to
+// an acknowledgement, not deleted.
 
 const cancelled = { id: 'a', order_number: 'ORD-1', fulfillment_status: 'cancelled', payment_status: 'pending' };
 
@@ -31,18 +44,79 @@ describe('which orders may be deleted', () => {
     }
   });
 
-  it('🔴 refuses an order carrying a tracking number', () => {
-    expect(orderDeleteRefusal({ ...cancelled, tracking_number: '520726276105' })).toBe('has_shipping');
+  it('🔴 refuses an order carrying a tracking number UNLESS it is confirmed', () => {
+    const shipped = { ...cancelled, tracking_number: '520726276105' };
+    expect(orderDeleteRefusal(shipped)).toBe('has_shipping');
+    expect(orderDeleteRefusal(shipped, {})).toBe('has_shipping');
+    expect(orderDeleteRefusal(shipped, { confirmShipping: false })).toBe('has_shipping');
+    expect(orderDeleteRefusal(shipped, { confirmShipping: true })).toBeNull();
   });
 
   it('🔴 counts a bought label as a shipping number even with no tracking number', () => {
     // `tracking_number` is not a reliable witness that postage was paid: the
     // fulfilment write after a purchase can fail on its own
     // (`shipping.label.fulfil_unsaved`), which leaves a real shipment at the
-    // carrier and an order row with neither carrier nor number. Deleting that
-    // destroys the only record on our side that the money went out.
+    // carrier and an order row with neither carrier nor number. That row still
+    // needs confirming before it goes.
     expect(orderDeleteRefusal({ ...cancelled, label_txn: 'shp_123' })).toBe('has_shipping');
     expect(orderDeleteRefusal({ ...cancelled, label_url: 'https://example.com/label.pdf' })).toBe('has_shipping');
+    expect(canDeleteOrder({ ...cancelled, label_txn: 'shp_123' }, { confirmShipping: true })).toBe(true);
+  });
+
+  it('🔴 confirming the LABEL unlocks nothing else', () => {
+    // The flag arrives in a request body, so it has to be incapable of buying
+    // anything but the one thing it names. `not_cancelled` is the dangerous
+    // one: deleting a pending order strands its stock reservation for ever,
+    // and `release_stock()` is driven by the row that would be gone.
+    for (const status of ['unfulfilled', 'fulfilled', '', undefined, null]) {
+      expect(
+        orderDeleteRefusal({ ...cancelled, fulfillment_status: status }, { confirmShipping: true }),
+        String(status),
+      ).toBe('not_cancelled');
+    }
+    expect(orderDeleteRefusal(null, { confirmShipping: true })).toBe('not_found');
+    expect(orderDeleteRefusal(undefined, { confirmShipping: true })).toBe('not_found');
+  });
+
+  it('🔴 only the BOOLEAN true confirms — not a truthy string', () => {
+    // The value comes off a JSON body, where "false" is truthy. This is the
+    // `z.coerce.boolean()` trap the checkout opt-in already records, on the one
+    // field here whose entire purpose is to be hard to set by accident.
+    const shipped = { ...cancelled, tracking_number: '123' };
+    for (const v of ['false', 'true', 1, 'yes', {}, []] as unknown[]) {
+      expect(
+        orderDeleteRefusal(shipped, { confirmShipping: v as boolean }),
+        JSON.stringify(v),
+      ).toBe('has_shipping');
+    }
+  });
+
+  it('needsShippingConfirm marks exactly the rows the dialog must name', () => {
+    expect(needsShippingConfirm(cancelled)).toBe(false);
+    expect(needsShippingConfirm({ ...cancelled, tracking_number: '123' })).toBe(true);
+    // Not a stand-in for "is deletable": an uncancelled row is refused for a
+    // different reason and must not be reported as merely needing a tick.
+    expect(needsShippingConfirm({ ...cancelled, fulfillment_status: 'fulfilled', tracking_number: '1' })).toBe(false);
+  });
+
+  it('🔴 labelRefundNote tells the admin what happened to the POSTAGE', () => {
+    // The question at the moment of pressing Delete is "am I throwing money
+    // away?", and it is already answered: cancelling attempted the refund and
+    // `label_refund` holds the outcome. A dialog that says only "this had a
+    // label" leaves them to guess, and the safe guess is to not press it.
+    expect(labelRefundNote(cancelled)).toBeNull();
+    expect(labelRefundNote({ ...cancelled, tracking_number: '123', label_refund: 'success' })).toMatch(/refunded/i);
+    // `queued` is Shippo's async in-progress state, so it must NOT claim the
+    // refund landed — that is a statement we cannot support.
+    const queued = labelRefundNote({ ...cancelled, tracking_number: '123', label_refund: 'queued' })!;
+    expect(queued).toMatch(/not settled|had not settled/i);
+    expect(queued).not.toMatch(/was refunded/i);
+    expect(labelRefundNote({ ...cancelled, tracking_number: '123', label_refund: 'error' })).toMatch(/FAILED/);
+    // No column, or a label bought before `label_refund` existed: neither
+    // proves a refund either way, so it may not imply one.
+    const unknown = labelRefundNote({ ...cancelled, tracking_number: '123' })!;
+    expect(unknown).toMatch(/no record/i);
+    expect(unknown).not.toMatch(/was refunded/i);
   });
 
   it('treats blank and whitespace-only shipping fields as absent', () => {
@@ -157,7 +231,12 @@ describe('the route enforces it, the button only offers it', () => {
     // `partitionDeletable` hands back — the same function tested for real
     // above — and it must read the row from the database to decide.
     const del = ROUTE.slice(ROUTE.indexOf('export async function DELETE'));
-    expect(del).toContain('partitionDeletable(ids, found)');
+    // ⚠️ Matched on the ARGUMENTS rather than the literal call text, rewritten
+    // 2026-11-04 when the options argument was added. The old assertion was
+    // `toContain('partitionDeletable(ids, found)')`, i.e. it pinned the
+    // spelling — and went red against correct code the moment a third argument
+    // appeared. The property is that the route decides from the rows it read.
+    expect(del).toMatch(/partitionDeletable\(\s*ids,\s*found/);
     expect(del).toContain("from('orders').select('*')");
     expect(del).toContain('.in(\'id\', okIds)');
     // The ids deleted come from `deletable`, never from the request body.
@@ -222,14 +301,43 @@ describe('the route enforces it, the button only offers it', () => {
   it('🔴 the panel offers Delete through the SAME rule, not its own', () => {
     // Two copies of "which orders are deletable" is the `trackingUrl()` failure
     // this codebase has already paid for once.
+    //
+    // ⚠️ Widened 2026-11-04 from the literal `canDeleteOrder(o)`, which the
+    // options argument made false. It still forbids the panel deriving the
+    // rule itself, which is the thing being pinned.
     expect(PANEL).toContain("from '@/lib/orderDelete'");
-    expect(PANEL).toContain('canDeleteOrder(o)');
+    expect(PANEL).toMatch(/canDeleteOrder\(o/);
     expect(PANEL).not.toMatch(/fulfillment_status === 'cancelled' && !o\.tracking_number/);
+  });
+
+  it('🔴 the route reads the confirmation off the BODY, strictly', () => {
+    const del = ROUTE.slice(ROUTE.indexOf('export async function DELETE'));
+    // `=== true`: this arrives as JSON, where the string "false" is truthy.
+    expect(del).toMatch(/confirmShipping\s*=\s*body\?\.confirmShipping === true/);
+    // And it must reach the rule. A flag that is read and then not threaded
+    // leaves every labelled order refused while the UI insists it confirmed —
+    // the "prop accepted and ignored" shape `etransferNotice` records.
+    expect(del).toMatch(/partitionDeletable\([\s\S]{0,80}confirmShipping/);
   });
 
   it('checks the response instead of assuming it worked', () => {
     const fn = PANEL.slice(PANEL.indexOf('const deleteOrders ='), PANEL.indexOf('const unmarkPaid ='));
     expect(fn).toContain('res.ok');
     expect(fn).toContain('confirm(');
+  });
+
+  it('🔴 the panel only sends confirmShipping when a labelled row is in the batch', () => {
+    const fn = PANEL.slice(PANEL.indexOf('const deleteOrders ='), PANEL.indexOf('const unmarkPaid ='));
+    expect(fn.length, 'deleteOrders window not found').toBeGreaterThan(400);
+    expect(fn.length, 'deleteOrders window ran past the function').toBeLessThan(4000);
+    // Conditional on the batch, never unconditional — a flag every delete
+    // carries is not an acknowledgement, and the server check it feeds becomes
+    // decorative.
+    expect(fn).toMatch(/shipped\.length \? \{ confirmShipping: true \}/);
+    // The dialog names each labelled order rather than counting them: "3 of
+    // these had labels" is not something the reader can check against the rows
+    // in front of them.
+    expect(fn).toMatch(/for \(const o of shipped\)/);
+    expect(fn).toContain('labelRefundNote(o)');
   });
 });

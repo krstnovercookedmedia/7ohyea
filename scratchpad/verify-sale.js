@@ -19,7 +19,7 @@ const ok = (label, pass, detail = '') =>
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM_PATH
-      || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+      || '/opt/pw-browsers/chromium',
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 

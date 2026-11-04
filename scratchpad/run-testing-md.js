@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
 
 const PORT = process.env.PORT || 3311;
 const BASE = `http://localhost:${PORT}`;
-const EXE = process.env.PW_CHROMIUM_PATH || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const EXE = process.env.PW_CHROMIUM_PATH || '/opt/pw-browsers/chromium';
 
 const results = [];
 const pass = (id, what, detail) => results.push({ id, state: 'PASS', what, detail: detail || '' });

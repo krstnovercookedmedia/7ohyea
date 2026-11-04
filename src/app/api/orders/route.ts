@@ -867,10 +867,18 @@ export async function DELETE(req: NextRequest) {
     const found = new Map<string, DeletableOrder>();
     for (const r of (rows || []) as DeletableOrder[]) if (r?.id) found.set(String(r.id), r);
 
+    // 🔴 `=== true`, never truthy. This arrives from a JSON body, where the
+    // STRING "false" is truthy — the `z.coerce.boolean()` trap recorded on the
+    // checkout opt-in — and it is the one field here whose whole purpose is to
+    // be hard to set by accident. It is also read off the body rather than
+    // inferred from the rows: "every row in this request has a label" is not
+    // the same statement as "I meant to delete the labelled ones".
+    const confirmShipping = body?.confirmShipping === true;
+
     // The rule, applied by the same pure function the tests exercise directly —
     // an inline loop here could be disabled by a one-word edit with nothing but
     // a text-matching assertion to notice.
-    const { deletable, refused } = partitionDeletable(ids, found);
+    const { deletable, refused } = partitionDeletable(ids, found, { confirmShipping });
 
     if (!deletable.length) {
       // 400 rather than 200: nothing happened, and a bulk action that reports

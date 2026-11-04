@@ -20,7 +20,7 @@ const PRODUCT = {
 const ok = (l, p, d = '') => console.log(`${p ? '  ok  ' : '  FAIL'} ${l}${d ? ' — ' + d : ''}`);
 
 (async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const page = await b.newPage({ viewport: { width: 1280, height: 950 } });
   let saved = null;
   await page.route('**/api/admin/products*', async route => {

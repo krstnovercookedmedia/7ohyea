@@ -61,7 +61,7 @@ import { numericFieldValue } from '@/lib/numericField';
 import { paymentMethodChip } from '@/lib/paymentMethod';
 import { shipModalEnterAction, isPlainEnter, focusConsumesEnter, type ShipEnterAction } from '@/lib/shipModalEnter';
 import { cleanSoldOutPacks } from '@/lib/packStock';
-import { canDeleteOrder, shippingRef } from '@/lib/orderDelete';
+import { canDeleteOrder, needsShippingConfirm, labelRefundNote, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -3429,10 +3429,15 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
    */
   const deleteOrders = async (list: Order[]) => {
     if (deleting) return;
-    const ok = list.filter(canDeleteOrder);
+    // ⚠️ `{ confirmShipping: true }` here so the list is everything the server
+    // would accept once confirmed — the dialog below is what actually decides,
+    // and filtering them out first would make the Delete button on a shipped
+    // row silently do nothing.
+    const ok = list.filter(o => canDeleteOrder(o, { confirmShipping: true }));
     if (!ok.length) return;
     const n = ok.length;
     const paid = ok.filter(o => o.payment_status === 'paid').length;
+    const shipped = ok.filter(needsShippingConfirm);
     const lines = [
       n === 1
         ? `Permanently delete order ${ok[0].order_number}?`
@@ -3450,10 +3455,34 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
     if (paid) {
       lines.push('', `⚠ ${paid} of ${n === 1 ? 'these' : 'them'} ${paid === 1 ? 'is' : 'are'} marked PAID, so Reports will show that much less revenue afterwards.`);
     }
+    // 🔴 The labelled rows are named ONE BY ONE, not counted. This is the half
+    // of the dialog carrying the irreversible, money-adjacent consequence, and
+    // "3 of these had labels" is not something the reader can check against the
+    // rows in front of them — which is the whole test a confirm has to pass.
+    // `labelRefundNote` also says what became of each refund, so the question
+    // they actually have ("am I throwing postage away?") is answered here
+    // rather than left to a guess that defaults to not pressing the button.
+    if (shipped.length) {
+      lines.push(
+        '',
+        shipped.length === 1
+          ? 'This order had a shipping label bought for it:'
+          : `${shipped.length} of these had a shipping label bought for them:`,
+      );
+      for (const o of shipped) lines.push(`· ${o.order_number}: ${labelRefundNote(o)}`);
+      lines.push('', 'Deleting does not refund anything — the refund was already attempted when the order was cancelled. Your carrier account stays the record of what was spent.');
+    }
     if (!confirm(lines.join('\n'))) return;
 
     setDeleting(true);
-    const res = await aFetch('/api/orders', { method: 'DELETE', body: JSON.stringify({ ids: ok.map(o => o.id) }) });
+    // 🔴 Sent only when a labelled row is actually in this batch, so the flag
+    // cannot become something every delete carries by default — at which point
+    // it stops being an acknowledgement and the server-side check it feeds is
+    // decorative.
+    const res = await aFetch('/api/orders', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids: ok.map(o => o.id), ...(shipped.length ? { confirmShipping: true } : {}) }),
+    });
     // ⚠️ aFetch does NOT throw on a 4xx. Reading the body and reloading without
     // checking is how a delete that the server refused outright reports itself
     // as done — the shape this panel keeps getting wrong.
@@ -3700,7 +3729,12 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
   // Which of those may actually be deleted. Derived from `sorted` for the same
   // reason every other bulk action reads `selectedShown`: a row off screen is
   // never acted on — and here that matters more, because there is no undo.
-  const deletableSelected = sorted.filter(o => selected.has(o.id) && canDeleteOrder(o));
+  // ⚠️ `{ confirmShipping: true }`, so a selected row carrying a label is
+  // COUNTED here. That keeps the button's own invariant — "Delete (12)" must
+  // delete twelve — true now that those rows are deletable; filtering them out
+  // would make the count understate by exactly the rows the dialog is about to
+  // name. The dialog is what turns it into a decision, not this filter.
+  const deletableSelected = sorted.filter(o => selected.has(o.id) && canDeleteOrder(o, { confirmShipping: true }));
 
   const toggleOne = (id: string) => setSelected(prev => {
     const next = new Set(prev);
@@ -4092,7 +4126,7 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                   className="btn btn-sm btn-ghost"
                   style={{ fontSize: 12.5, color: '#c0392b', borderColor: '#fce8e8' }}
                   onClick={() => deleteOrders(deletableSelected)}
-                  title="Delete the selected cancelled orders that have no shipping number"
+                  title="Delete the selected cancelled orders. Any that had a shipping label are named individually before anything happens."
                 >
                   Delete ({deletableSelected.length})
                 </button>
@@ -4333,35 +4367,48 @@ function OrdersSection({ onPendingCount }: { onPendingCount?: (n: number) => voi
                         {updating === o.id ? '…' : 'Cancel'}
                       </button>
                     )}
-                    {/* 🔴 Only on a cancelled row with no shipping number —
-                        `canDeleteOrder` is the same rule the route re-applies
-                        server-side. A cancelled row's Actions cell is otherwise
-                        EMPTY (Cancel, Ship and Not paid are all hidden on one),
-                        so this crowds nothing: the mobile-row trap is that cell
+                    {/* 🔴 On every cancelled row, INCLUDING the ones carrying a
+                        shipping label (changed 2026-11-04 — those used to show
+                        "Kept (has a shipping #)" and no button at all). The
+                        label is now confirmed in the dialog rather than blocked
+                        here, and the server re-applies the same rule against
+                        the stored row: the panel passing `confirmShipping` is
+                        a request, not the decision.
+
+                        A cancelled row's Actions cell is otherwise EMPTY
+                        (Cancel, Ship and Not paid are all hidden on one), so
+                        this crowds nothing: the mobile-row trap is that cell
                         needing ~415px inside a ~320px card, and a cancelled row
                         spends none of it. */}
-                    {canDeleteOrder(o) && (
+                    {canDeleteOrder(o, { confirmShipping: true }) && (
                       <button
                         className="btn btn-ghost btn-sm"
                         style={{ fontSize: 11, padding: '6px 10px', color: '#c0392b', borderColor: '#fce8e8' }}
                         onClick={() => deleteOrders([o])}
                         disabled={deleting}
-                        title="Delete this cancelled order for good. It cannot be undone."
+                        title={
+                          needsShippingConfirm(o)
+                            // The tooltip carries the number, as the "Kept"
+                            // label's did — it is the one place the admin can
+                            // check WHICH shipment this is before committing.
+                            ? `Delete this cancelled order for good. It cannot be undone. ${labelRefundNote(o)}`
+                            : 'Delete this cancelled order for good. It cannot be undone.'
+                        }
                       >
                         {deleting ? '…' : 'Delete'}
                       </button>
                     )}
-                    {/* Why the button is absent on the cancelled orders that DO
-                        have one. Without this the cell is simply empty and the
-                        rule reads as the button being broken on some rows — the
-                        complaint that started this ("the clear button doesn't
-                        work"). */}
-                    {o.fulfillment_status === 'cancelled' && !canDeleteOrder(o) && (
-                      <span style={{ fontSize: 11, color: 'var(--ink-3)' }} title={`Shipping number ${shippingRef(o)} — postage was paid, so this order is kept as the record of it.`}>
+                    {/* The row still SAYS it had a label, beside the button
+                        rather than instead of it. Dropping the marker with the
+                        block would make a shipped order look identical to one
+                        that never shipped at the moment of deleting it, which
+                        is precisely when the difference matters. */}
+                    {needsShippingConfirm(o) && (
+                      <span style={{ fontSize: 11, color: 'var(--ink-3)' }} title={`Shipping number ${shippingRef(o)} — postage was bought on this order.`}>
                         {/* Short enough for the 168px Actions cell on one line;
                             the tooltip carries the number. Two wrapped lines of
                             grey there read as a fault in the row. */}
-                        Kept (has a shipping #)
+                        Has a shipping #
                       </span>
                     )}
                   </div>
