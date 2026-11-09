@@ -4572,6 +4572,9 @@ honoured with no control in the panel.
   **Each label now names the unit** (`Price (CAD) — per 0.1 g`,
   `Stock qty — in 0.1 g units`) and price, cost and stock **restate the figure
   under the box** (`= $130.00 per g`, `= 100 g in stock`).
+  ⚠️ **The three MONEY labels were moved off the base unit on 2026-11-09** —
+  they now name the smallest size SOLD. `stock` is the only one still labelled
+  this way, and must stay that way. See the subsection two below.
   ⚠️ **Nothing is converted.** Letting the owner type per-gram and dividing by
   ten puts fractional cents into `price`, which is a display and fallback
   value; naming the scale is correct and matches what is stored. Same call as
@@ -4585,6 +4588,64 @@ honoured with no control in the panel.
   first run. Same trap `csvMoney` records for an unset tax: guard
   null/undefined/`''` *before* `Number()`, on any field where zero means
   something.
+
+#### 🔴 …and the money labels say the size SOLD, not the base unit (2026-11-09)
+Owner, of the MGM powder editor: *"Check admin, its still 0.1, it should be
+0.5"* · *"Just change the label in the admin, but dont change the prices or
+anything"*. `priceUnitLabel()` in `productUnit.ts`.
+🔑 **THE STORED DATA WAS ALREADY RIGHT AND THE LABEL DISAGREED WITH IT —
+measured, not assumed.** Read off the live catalogue
+(`mcp__Vercel__web_fetch_vercel_url` on `https://7ohyea.ca/api/products`, the
+one route to live data from the sandbox), **all four active powders hold
+`price` equal to their own 0.5 g ladder rung**: MGM-15 58/58, `powder-7oh-81`
+45/45, `powder-sr17018-99` 45/45, `powder-mit-fullspectrum-43` 5.40/5.40. So
+the field is filled in per smallest-size everywhere, the shop tile and the
+JSON-LD offer are right *because of it*, and `— per 0.1 g` was the one thing
+out of step. The bullet above reasoned from `powder-7oh-93` at `price: 13`
+against a $65 rung — that product is **retired**, and no live powder matches
+it.
+- 🔴 **`stock` KEEPS the base unit, and that is the half that cannot move.**
+  It is the only one of the four genuinely counted in tenths, because
+  `unitsFor()` reserves `qty × pack` against it. Relabelling it would be wrong
+  by **five in the direction that OVERSELLS** — the opposite of the safe
+  direction the bullet above records. Pinned, with the relabel
+  mutation-verified.
+- 🔴 **NOTHING STORED MOVES.** `price` is written and read exactly as before;
+  no customer is charged differently. The one place the two readings differ is
+  `packPrice()`'s `qty × price` fallback for a size the ladder does not cover
+  — **unreachable from an honest cart**, since every tile `packTiersFor()`
+  renders is a ladder row, and it errs upward anyway.
+- 🔴 **The GLOSS had to move with the label or it contradicts it on screen.**
+  `perWholeUnit` takes the same `packQtys`: left alone, `58` under *"per
+  0.5 g"* read back as `= $580.00 per g`, arithmetic the reader can see is
+  wrong. Mutation-verified.
+- ⚠️ **It follows the PRODUCT, never a fixed 0.5.** A ladder that really does
+  start at `1` reads `0.1 g` again, and an empty ladder falls back to the base
+  unit — which is exactly what `packPrice()` then charges against. The
+  placeholder `13.00` is therefore still correct: it renders only on a new
+  product, which has no ladder and so reads `0.1 g`.
+- ⚠️ **`smallestPackQty` filters junk rungs** (non-integer, `< 1`, over
+  `MAX_PACK_QTY`) rather than labelling by one — `pack_prices` keys are
+  strings off a stored object.
+- ⚠️ **Import-free and clock-free**, same rule as the rest of the module — so
+  it takes `packQtys: number[]` rather than importing `smallestPackFor` from
+  `products.ts`.
+- ⏭️ **NOT done, and it needs Kyle:** switching a powder's stored base unit
+  from tenths to half-grams so `Stock qty` could read 0.5 g too. That
+  reinterprets every ladder, so each product's sizes would have to be re-entered
+  and verified. A label change was what was asked for.
+- Pinned by `productUnit.test.ts` (71 tests, **eight mutations verified** — the
+  ladder ignored, the largest rung taken, the junk filter dropped, the gloss
+  left on the base unit, **stock relabelled**, the price label reverted,
+  `editPackQtys` emptied).
+  ⚠️ **One existing assertion was rewritten in the same change that made it
+  false**, per the standing rule: *"every one of the four names the unit"*
+  required `baseUnit` on all four, i.e. it **pinned the answer rather than the
+  property**. The property — no field goes unlabelled — is unchanged and is
+  checked harder: each must name its own basis **and not the other's**.
+  Browser check: **`scratchpad/verify-product-unit.js`** cases 7 and 7b, case 7
+  likewise rewritten. ✅ Verified failing against the old label pasted back
+  (4 assertions), **rebuilt first** — the stale `.next` trap.
 
 #### 🔴 `NaN` in the Stock box, which SAVED AS UNLIMITED (`numericField.ts`, 2026-10-29)
 Kyle, with a photograph of `/admin` → Products on a phone: the Stock field

@@ -214,18 +214,68 @@ export function baseUnitLabel(unit: ProductUnit | undefined): string | null {
 }
 
 /**
- * A per-base-unit money value restated per whole unit — 13 at `per: 10` is 130
- * per gram. Null when sold by the item, or when the value is not a usable
- * number, so a half-typed box renders no gloss rather than `$NaN per g`.
+ * The size the three MONEY fields are labelled by: the smallest size this
+ * product is actually sold in, falling back to the base unit when it sells no
+ * ladder at all.
+ *
+ * 🔴 **The label said `0.1 g` and every powder's `price` holds its 0.5 g
+ * figure** (owner, 2026-11-09: *"its still 0.1, it should be 0.5"*). Measured
+ * against the live catalogue rather than assumed — all four active powders
+ * have `price` equal to their own 0.5 g ladder rung: MGM-15 58/58, 7OH-81
+ * 45/45, SR17018 45/45, Mit-FS-43 5.40/5.40. So the field is *filled in* per
+ * smallest-size everywhere, the shop tile and the JSON-LD offer are right
+ * because of it, and the base-unit label was the one thing out of step.
+ *
+ * ⚠️ **This is a LABEL, and no stored value moves with it.** `price` is still
+ * written and read exactly as before; `packPrice()` still falls back to
+ * `qty × price` for a size the ladder does not cover, which is the one place
+ * the two readings differ — and it is unreachable from an honest cart, because
+ * every tile `packTiersFor()` renders is a ladder row. It also errs upward,
+ * which is the direction that rule already chose.
+ *
+ * 🔴 **`stock` is deliberately NOT labelled this way** and keeps the base
+ * unit. It is the one of the four that is genuinely counted in tenths —
+ * `unitsFor()` reserves `qty × pack` against it — so moving it would be wrong
+ * by a factor of five in the direction that OVERSELLS.
+ *
+ * ⚠️ A powder whose ladder starts at `1` correctly reads `0.1 g` again, and an
+ * empty ladder falls back to the base unit — which is exactly what
+ * `packPrice()` then charges against.
  */
-export function perWholeUnit(value: unknown, unit: ProductUnit | undefined): number | null {
+export function priceUnitLabel(unit: ProductUnit | undefined, packQtys?: number[]): string | null {
+  const u = usableUnit(unit);
+  if (!u) return null;
+  return `${amountFromQty(smallestPackQty(packQtys), u)} ${u.label}`;
+}
+
+/** The smallest usable ladder quantity, or 1 (the base unit) when there is none. */
+function smallestPackQty(packQtys?: number[]): number {
+  const usable = (packQtys ?? [])
+    .map(Number)
+    .filter(q => Number.isInteger(q) && q >= 1 && q <= MAX_PACK_QTY);
+  return usable.length ? Math.min(...usable) : 1;
+}
+
+/**
+ * A money value restated per whole unit — 13 per 0.1 g is 130 per gram, and 58
+ * per 0.5 g is 116 per gram. Null when sold by the item, or when the value is
+ * not a usable number, so a half-typed box renders no gloss rather than
+ * `$NaN per g`.
+ *
+ * 🔴 **`packQtys` has to be the SAME basis the label names.** The gloss sits
+ * directly under the box, so a figure computed on a different size than the
+ * label states is arithmetic the reader can see is wrong — `58` under
+ * *"per 0.5 g"* glossed as `$580.00 per g` is the contradiction this argument
+ * exists to prevent.
+ */
+export function perWholeUnit(value: unknown, unit: ProductUnit | undefined, packQtys?: number[]): number | null {
   const u = usableUnit(unit);
   if (!u) return null;
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return null;
   // Rounded to the cent: the gloss is a sanity check, not a stored figure, and
   // `13 * 10` style arithmetic on a typed decimal can land a fraction out.
-  return Math.round(n * u.per * 100) / 100;
+  return Math.round((n * u.per * 100) / smallestPackQty(packQtys)) / 100;
 }
 
 /**

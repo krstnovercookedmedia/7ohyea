@@ -173,23 +173,50 @@ async function openProducts(page, products) {
     await page.close();
   }
 
-  // 7 — 🔴 the four BASE-UNIT fields say which unit they are in, and restate
-  // the figure. price/cost/compare_at are per 0.1 g and stock is counted in
-  // them; a per-gram figure typed here is wrong by ten on the shop tile, the
-  // JSON-LD offer price and the stock reservation.
+  // 7 — 🔴 the four fields say which scale they are in, and the MONEY three no
+  // longer say the same thing as STOCK.
+  //
+  // ⚠️ Rewritten 2026-11-09 in the change that made the old form false — it
+  // asserted `per 0.1 g` on all four. Owner: *"its still 0.1, it should be
+  // 0.5"*. Price, cost and compare-at are filled in per the smallest size SOLD
+  // (measured: every live powder's `price` equals its own 0.5 g rung), so they
+  // name that. `stock` KEEPS the base unit: it is the one really counted in
+  // tenths, because `unitsFor()` reserves `qty x pack` against it, so moving it
+  // would be wrong by five in the direction that oversells.
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     await openProducts(page, [POWDER]);
     await page.getByRole('button', { name: 'Edit' }).first().click();
     await page.waitForSelector('text=Sold by', { timeout: 8000 });
-    console.log('\n7 · the base-unit fields name their scale');
+    console.log('\n7 · the money fields name the size sold; stock names the base unit');
     const txt = await page.innerText('body');
-    for (const label of ['Price (CAD) — per 0.1 g', 'Cost — your cost (for profit) — per 0.1 g',
-      'Compare-at price (blank = hide) — per 0.1 g', 'Stock qty (blank = unlimited) — in 0.1 g units']) {
+    // POWDER's ladder is { 5, 10 } — 0.5 g and 1 g.
+    for (const label of ['Price (CAD) — per 0.5 g', 'Cost — your cost (for profit) — per 0.5 g',
+      'Compare-at price (blank = hide) — per 0.5 g']) {
       ok(txt.includes(label), `"${label}"`);
     }
-    // POWDER.price is 9 → $90.00 per g.
-    ok(/= \$90\.00 per g/.test(txt), 'the price is restated per gram');
+    ok(txt.includes('Stock qty (blank = unlimited) — in 0.1 g units'),
+      '🔴 stock still reads 0.1 g units — relabelling it would oversell by five');
+    ok(!/Price \(CAD\) — per 0\.1 g/.test(txt), 'the money labels no longer say 0.1 g');
+    // 🔴 The gloss is on the SAME basis as the label: 9 per 0.5 g is $18/g.
+    // Left on the base unit it would read $90.00 per g under "per 0.5 g" —
+    // arithmetic the reader can see is wrong.
+    ok(/= \$18\.00 per g/.test(txt), 'the price is restated on the basis the label names');
+    ok(!/= \$90\.00 per g/.test(txt), 'and NOT on the old base-unit basis');
+    await page.close();
+  }
+
+  // 7b — a powder whose ladder really does start at a tenth still reads 0.1 g.
+  // The label follows the product, it is not a blanket rename to 0.5.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    await openProducts(page, [{ ...POWDER, pack_prices: { '1': 9, '5': 45 } }]);
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.waitForSelector('text=Sold by', { timeout: 8000 });
+    console.log('\n7b · a ladder starting at a tenth still says 0.1 g');
+    const txt = await page.innerText('body');
+    ok(txt.includes('Price (CAD) — per 0.1 g'), 'the label follows the ladder, not a fixed 0.5');
+    ok(/= \$90\.00 per g/.test(txt), 'and the gloss follows it too');
     await page.close();
   }
 

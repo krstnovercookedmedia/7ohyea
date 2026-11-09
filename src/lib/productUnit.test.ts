@@ -4,7 +4,7 @@ import path from 'node:path';
 import {
   GRAM_UNIT, MAX_PACK_QTY, WEIGHT_PACK_STEPS, EACH_PACK_STEPS,
   soldByOf, unitForSoldBy, amountFromQty, qtyFromAmount, packSizeError,
-  nextPackQty, packGridLabels, baseUnitLabel, perWholeUnit, stockLabel,
+  nextPackQty, packGridLabels, baseUnitLabel, priceUnitLabel, perWholeUnit, stockLabel,
 } from './productUnit';
 import { cleanPackPrices, packTierLabel, CATEGORIES, STRENGTHS } from './products';
 
@@ -311,7 +311,7 @@ describe('🔴 the four fields counted in the BASE unit say so', () => {
   });
 });
 
-describe('the admin labels the base unit on all four fields', () => {
+describe('the admin names a unit on all four fields', () => {
   const panel = noComments(src('src/app/admin/page.tsx'));
 
   it('resolves the unit once, from the product', () => {
@@ -319,18 +319,35 @@ describe('the admin labels the base unit on all four fields', () => {
     expect(panel).toMatch(/const baseUnit = baseUnitLabel\(editUnit\)/);
   });
 
-  it('🔴 every one of the four names the unit in its label', () => {
-    // Price, cost and compare-at are per base unit; stock is counted in them.
-    // A field that does not say so is the tenfold misreading with nothing on
-    // screen to catch it.
+  it('🔴 every one of the four names ITS OWN unit in its label', () => {
+    // ⚠️ Rewritten 2026-11-09 in the change that made the old form false — it
+    // required `baseUnit` on all four, i.e. it pinned the ANSWER rather than
+    // the property. The property is unchanged and is checked harder: no field
+    // may go unlabelled (that is the tenfold misreading with nothing on screen
+    // to catch it), AND each names the basis its own figure is really in.
+    //
+    // 🔴 The split is the point. Price, cost and compare-at are filled in per
+    // the smallest size SOLD — measured: every live powder's `price` equals
+    // its own 0.5 g rung — so they read `priceUnit`. `stock` is the one field
+    // genuinely counted in tenths, because `unitsFor()` reserves `qty x pack`
+    // against it; labelling it 0.5 g would be wrong by five in the direction
+    // that OVERSELLS.
     const grid = panel.slice(panel.indexOf('label={`Price (CAD)'));
     const body = grid.slice(0, grid.indexOf('</div>'));
     expect(body.length).toBeGreaterThan(200);
-    for (const field of ['Price (CAD)', 'Cost', 'Compare-at price', 'Stock qty']) {
+    const basis: Record<string, 'priceUnit' | 'baseUnit'> = {
+      'Price (CAD)': 'priceUnit',
+      'Cost': 'priceUnit',
+      'Compare-at price': 'priceUnit',
+      'Stock qty': 'baseUnit',
+    };
+    for (const [field, want] of Object.entries(basis)) {
       const at = body.indexOf(field);
       expect(at, field).toBeGreaterThanOrEqual(0);
-      // `baseUnit` is interpolated into that same template literal.
-      expect(body.slice(at, at + 160), field).toMatch(/baseUnit \?/);
+      const label = body.slice(at, at + 160);
+      const other = want === 'priceUnit' ? 'baseUnit' : 'priceUnit';
+      expect(label, field).toMatch(new RegExp(`${want} \\?`));
+      expect(label, field).not.toContain(other);
     }
   });
 
@@ -511,5 +528,82 @@ describe('the products route validates unit server-side', () => {
   });
   it('requires a whole-number divisor', () => {
     expect(route).toMatch(/Number\.isInteger\(n\) \|\| n < 1/);
+  });
+});
+
+/**
+ * The three money fields are labelled by the smallest size SOLD (2026-11-09).
+ *
+ * Owner: *"its still 0.1, it should be 0.5"*. Every live powder already holds
+ * its 0.5 g figure in `price` — so the stored data was right and the base-unit
+ * label was what disagreed with it. A label change only: nothing stored moves,
+ * and `stock` keeps the base unit because it is the one field really counted
+ * in tenths.
+ */
+describe('priceUnitLabel', () => {
+  const G = { label: 'g', per: 10 };
+
+  it('names the smallest ladder size, not the base unit', () => {
+    // MGM-15-powder's real ladder, read off the live catalogue.
+    expect(priceUnitLabel(G, [5, 10, 20, 30, 50, 100])).toBe('0.5 g');
+  });
+
+  it('follows a ladder that really does start at a tenth', () => {
+    expect(priceUnitLabel(G, [1, 5, 10])).toBe('0.1 g');
+  });
+
+  it('falls back to the base unit with no ladder — what packPrice then charges', () => {
+    expect(priceUnitLabel(G, [])).toBe('0.1 g');
+    expect(priceUnitLabel(G)).toBe('0.1 g');
+  });
+
+  it('ignores junk rungs rather than labelling by one', () => {
+    expect(priceUnitLabel(G, [0, -5, 1.5, NaN, 2000, 5, 10])).toBe('0.5 g');
+  });
+
+  it('is null for a tablet, so its labels are untouched', () => {
+    expect(priceUnitLabel(undefined, [1, 10])).toBeNull();
+    expect(priceUnitLabel(null as never, [1, 10])).toBeNull();
+  });
+});
+
+describe('perWholeUnit reads the same basis the label names', () => {
+  const G = { label: 'g', per: 10 };
+
+  it('glosses MGM-15 as its ladder does, not ten times it', () => {
+    // 58 per 0.5 g is $116/g — the ladder's own rate. The old reading was 580.
+    expect(perWholeUnit(58, G, [5, 10, 20, 30, 50, 100])).toBe(116);
+  });
+
+  it('still reads per-tenth when the ladder sells a tenth', () => {
+    expect(perWholeUnit(13, G, [1, 5, 10])).toBe(130);
+  });
+
+  it('and with no ladder at all', () => {
+    expect(perWholeUnit(13, G, [])).toBe(130);
+    expect(perWholeUnit(13, G)).toBe(130);
+  });
+
+  it('is null for a tablet and for a half-typed box', () => {
+    expect(perWholeUnit(13, undefined, [5])).toBeNull();
+    expect(perWholeUnit('', G, [5])).toBeNull();
+    expect(perWholeUnit('abc', G, [5])).toBeNull();
+    expect(perWholeUnit(0, G, [5])).toBeNull();
+  });
+});
+
+describe('the admin editor feeds the label and the gloss one ladder', () => {
+  const panel = noComments(src('src/app/admin/page.tsx'));
+
+  it('reads the ladder off the product being edited', () => {
+    expect(panel).toMatch(/const editPackQtys = Object\.keys\(editing\.pack_prices \|\| \{\}\)\.map\(Number\)/);
+    expect(panel).toMatch(/const priceUnit = priceUnitLabel\(editUnit, editPackQtys\)/);
+  });
+
+  it('🔴 glosses the figure on the SAME basis the label names', () => {
+    // Leaving the gloss on the base unit puts a visibly false number on
+    // screen: `58` under "per 0.5 g", read back as "= $580.00 per g".
+    expect(panel).toMatch(/perWholeUnit\(editing\.price, editUnit, editPackQtys\)/);
+    expect(panel).toMatch(/perWholeUnit\(editing\.cost, editUnit, editPackQtys\)/);
   });
 });

@@ -54,7 +54,7 @@ import {
 import type { Product } from '@/lib/products';
 import {
   soldByOf, unitForSoldBy, amountFromQty, qtyFromAmount, packSizeError,
-  nextPackQty, packGridLabels, baseUnitLabel, perWholeUnit, stockLabel,
+  nextPackQty, packGridLabels, baseUnitLabel, priceUnitLabel, perWholeUnit, stockLabel,
   type ProductUnit, type SoldBy,
 } from '@/lib/productUnit';
 import { numericFieldValue } from '@/lib/numericField';
@@ -4995,8 +4995,15 @@ function ProductsSection() {
     // shop agree on whether this product is sold by weight at all.
     const editUnit = cleanUnit(editing.unit) ?? null;
     const baseUnit = baseUnitLabel(editUnit);
-    const perGramPrice = perWholeUnit(editing.price, editUnit);
-    const perGramCost = perWholeUnit(editing.cost, editUnit);
+    // 🔴 The three MONEY fields are labelled by the smallest size this product
+    // actually sells; `stock` keeps `baseUnit` because it is the only one of
+    // the four really counted in tenths (`unitsFor()` reserves against it), so
+    // relabelling it would be wrong by five in the direction that oversells.
+    // Nothing stored moves — see `priceUnitLabel`.
+    const editPackQtys = Object.keys(editing.pack_prices || {}).map(Number);
+    const priceUnit = priceUnitLabel(editUnit, editPackQtys);
+    const perGramPrice = perWholeUnit(editing.price, editUnit, editPackQtys);
+    const perGramCost = perWholeUnit(editing.cost, editUnit, editPackQtys);
     const stockInUnit = stockLabel(editing.stock, editUnit);
     return (
       <div>
@@ -5061,20 +5068,20 @@ function ProductsSection() {
               unchanged. */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
             <Field
-              label={`Price (CAD)${baseUnit ? ` — per ${baseUnit}` : ''}`}
+              label={`Price (CAD)${priceUnit ? ` — per ${priceUnit}` : ''}`}
               value={String(editing.price || '')} onChange={v => set('price', v)}
               placeholder={baseUnit ? '13.00' : '6.00'}
               hint={perGramPrice !== null ? `= $${perGramPrice.toFixed(2)} per ${editUnit!.label}` : undefined}
             />
             <Field
-              label={`Cost — your cost (for profit)${baseUnit ? ` — per ${baseUnit}` : ''}`}
+              label={`Cost — your cost (for profit)${priceUnit ? ` — per ${priceUnit}` : ''}`}
               value={editing.cost !== undefined && editing.cost !== null ? String(editing.cost) : ''}
               onChange={v => set('cost', numericFieldValue(v, editing.cost))} placeholder="2.50"
               inputMode="decimal"
               hint={perGramCost !== null ? `= $${perGramCost.toFixed(2)} per ${editUnit!.label}` : undefined}
             />
             <Field
-              label={`Compare-at price (blank = hide)${baseUnit ? ` — per ${baseUnit}` : ''}`}
+              label={`Compare-at price (blank = hide)${priceUnit ? ` — per ${priceUnit}` : ''}`}
               value={String(editing.compare_at || '')} onChange={v => set('compare_at', v || null)} placeholder="7.00"
             />
             <Field
