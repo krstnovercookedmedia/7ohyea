@@ -4651,6 +4651,57 @@ no analogue here — the evidence is destroyed by the serializer, in the browser
   a "survivor" in the first run turned out to be a mutation that **never
   landed** — *check the mutant applied before believing it.*
 
+#### 🔴 …and the picker then SOLD 0.1 g of it — `packOffered()` (2026-11-09)
+Deek, with a photo of `/admin`: *".5g of this keeps coming up as .1g in the
+cart"*, over an order reading `1× 98% Pure MGM-15 Powder   0.1 g`. The product
+is `MGM-15-powder`, **`By weight (grams)` with a ladder of 0.5 g ($65) and 1 g
+($130) — it has no 0.1 g size at all.** Real orders shipped at that phantom
+size for days.
+🔑 **THE PRODUCT PAGE HOLDS TWO CATALOGUES IN SEQUENCE AND THE PICKER WAS
+SEEDED FROM THE FIRST.** `products` starts as the bundled `PRODUCTS` and is
+replaced when `/api/products` lands — so for a product added through /admin the
+opening render resolves `products.find(id)` to **undefined**, falls through to
+`products[0]` (`berry-cherry-15`, a **tablet**), and
+`useState(() => smallestPackFor(p))` froze the answer for that tablet at **1**.
+A lazy initialiser never runs again: the tiles relabelled themselves to 0.5 g /
+1 g and the SELECTION stayed on a rung that is not among them.
+- 🔴 **The tell is that NO tile is highlighted.** `active` is
+  `pack === t.qty`, so with `pack = 1` against a {5, 10} ladder the picker opens
+  with nothing selected — and `packPrice(p, 1)` falls through to `qty × price`,
+  quoting **$58** beside a real 0.5 g at $65. *Reproduced in a browser against
+  the bug pasted back: 0 tiles selected, cart line `pack=1`.*
+- 🔴 **Every bundled powder was immune, which is exactly why this hid for two
+  months.** `powder-7oh-93` and the other seven are IN `PRODUCTS`, so
+  `find(id)` succeeds on the first render and the seed is their own ladder.
+  **Only a product that exists solely in the database can reproduce it** — so a
+  browser check that forgets to use a DB-only id passes against the defect.
+- 🔴 **The fix corrects an IMPOSSIBLE selection, never a deliberate one.**
+  `setPack(prev => packOffered(p, prev) ? prev : smallestPackFor(p))`. The
+  obvious `setPack(smallestPackFor(p))` passes every "the effect exists" check
+  and throws away the size the customer just picked on each catalogue refresh.
+  `packOffered()` treats **sold out as not offered**, for the same reason
+  `smallestPackFor` skips those: opening on a tier whose Add to cart is
+  disabled reads as the product being gone.
+- ⚠️ **Both halves stay.** Dropping the initialiser for the effect alone paints
+  one frame on whatever `useState` was given before the effect runs.
+- ⚠️ **Not a pricing bug.** `priceOrder` re-prices every order from the
+  catalogue, so the customer was charged correctly *for 0.1 g* — they were sold
+  a quantity nobody offers. The owner's guess that the per-0.1 g **price field**
+  caused it is wrong; see the field note above, which is honest and restates
+  the rate (`= $580.00 per g`).
+- Pinned by `packSeed.test.ts` (15 tests, **seven mutations verified** — the
+  effect deleted, the guard dropped, deps `[]`, the initialiser dropped,
+  `packOffered` always true, sold-out ignored, and `>=` for `===`).
+  Browser check: **`scratchpad/verify-pack-seed.js`** (13 assertions), which
+  reads the **persisted cart line** — the exact `pack` `/api/orders` is handed.
+  ✅ Verified failing against the effect removed **and rebuilt** (stale `.next`
+  trap). ⚠️ Its selected-tile read is the inline `border: 2px solid` — the tile
+  carries **no `aria-pressed`**, so an aria locator answers "none selected" for
+  every tile and passes against the bug.
+  ⚠️ Case 5 must serve the bundled tablet in the stub too: an empty catalogue
+  for that id renders *"This product isn't available"* and there are no tiles
+  at all, which reads as the fix having broken tablets.
+
 ### ⚠️ A STALE `.next` reads exactly like a broken font download
 `npm run build` failed here with ten `Can't resolve
 '@vercel/turbopack-next/internal/font/google/font'` errors and a wall of

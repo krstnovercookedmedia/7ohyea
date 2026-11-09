@@ -906,6 +906,31 @@ export function smallestPackFor(p: Product): number {
   return tiers.length ? tiers[0].qty : 1;
 }
 
+/**
+ * Is `qty` a size this product offers AND can be bought right now?
+ *
+ * 🔴 **The question a picker has to ask after the catalogue lands**, and the
+ * one nothing asked until 2026-11-09. `/product/[id]` seeds its catalogue with
+ * the bundled `PRODUCTS` and corrects it from `/api/products`, so for a product
+ * added through /admin the FIRST render resolves `products.find(id)` to
+ * undefined and falls through to `products[0]` — a tablet. A pack state seeded
+ * from that tablet is `1`, and on a powder `1` renders as **0.1 g**: a size the
+ * product does not sell, at `qty x price` because the ladder has no row for it.
+ * Reported live on `MGM-15-powder` (*".5g of this keeps coming up as .1g in the
+ * cart"*), whose ladder is 0.5 g and 1 g and which had shipped real orders at
+ * "0.1 g".
+ *
+ * 🔑 **It asks whether the SELECTION is still valid, never whether the product
+ * changed.** Re-seeding on identity would throw away a size the customer had
+ * just picked every time the catalogue refreshed; this only moves a selection
+ * the product cannot honour. Sold-out counts as not offered for the same reason
+ * `smallestPackFor` skips those: a picker opening on a tier whose Add to cart
+ * is disabled reads as the product being gone.
+ */
+export function packOffered(p: Product, qty: number): boolean {
+  return packTiersFor(p).some(t => t.qty === qty && !t.soldOut);
+}
+
 export function packTiersFor(p: Product): PackTier[] {
   const ladder = cleanPackPrices(p.packPrices);
   const qtys = ladder

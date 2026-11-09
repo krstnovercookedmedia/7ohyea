@@ -13,7 +13,7 @@ import { funnel } from '@/lib/track';
 import { ecommerce } from '@/lib/gaEcommerce';
 import NewsletterInline from '@/components/NewsletterInline';
 import RestockNotify from '@/components/RestockNotify';
-import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor, productAvailable } from '@/lib/products';
+import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, packOffered, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor, productAvailable } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -83,6 +83,21 @@ export default function ProductPage() {
   // with no tier button — packPrice() falls through to qty x price and quotes a
   // figure nothing on screen matches. Lazy initialiser so it is computed once.
   const [pack, setPack] = useState(() => smallestPackFor(p));
+  // 🔴 **And re-seeded once the real catalogue lands.** The initialiser above
+  // runs ONCE, against `products` while it is still the bundled `PRODUCTS` — so
+  // for a product added through /admin, `products.find(id)` is undefined on the
+  // first render and `p` is `products[0]`, a TABLET. `pack` was therefore
+  // seeded to 1 and never moved: on a powder that renders as **0.1 g**, a size
+  // the product does not sell, priced by `packPrice()`'s `qty x price`
+  // fallback. Reported live on `MGM-15-powder` (*".5g of this keeps coming up
+  // as .1g in the cart"*) after it had shipped real orders reading "0.1 g".
+  //
+  // ⚠️ It corrects an IMPOSSIBLE selection, never a deliberate one — without
+  // `packOffered` this would reset the customer's own choice to the smallest
+  // size every time the catalogue refreshed under them.
+  useEffect(() => {
+    setPack(prev => (packOffered(p, prev) ? prev : smallestPackFor(p)));
+  }, [p]);
   // 🔴 Reviews open first (owner, 2026-09-06). What other customers said is the
   // question a shopper actually arrives with; "About" restates the product name
   // and the intended-use line, both of which are already further up the page.
