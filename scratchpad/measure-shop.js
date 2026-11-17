@@ -70,11 +70,15 @@ const VIEWPORTS = [
         noticeAdj,
         viewportH: window.innerHeight,
         heroBand: height(q('.shop-hero-wrap')),
-        filterRow: height(q('.shop-filter-row')),
-        // Touch targets: the fields are packed tight, and the 44px floor is the
-        // one thing the packing must never buy pixels from.
-        fieldHeights: [...document.querySelectorAll('.shop-filter')]
-          .map(e => Math.round(e.getBoundingClientRect().height)),
+        // ⚠️ The search box, the two filter <select>s and the sort menu were
+        // removed on 2026-11-17, so `.shop-filter-row` / `.shop-filter` no
+        // longer exist and their height and touch-target readings went with
+        // them. What is left above the grid is the results row — count, Liked,
+        // dispatch countdown — and that is what the first-product figure is
+        // now made of. A reading of `0` here would have looked like a layout
+        // collapse rather than a deletion, which is why the keys are gone
+        // rather than left reporting zero.
+        metaRow: height(q('.shop-filter-meta')),
         // 🔴 document.scrollWidth CANNOT see this. <html> is `overflow-x: clip`,
         // so a card painting past the screen edge is clipped rather than
         // scrolled and the page reports zero overflow. Compare each element's
@@ -92,8 +96,7 @@ const VIEWPORTS = [
       label.padEnd(16),
       `firstProduct=${String(m.firstProductTop).padStart(4)}px`,
       `hero=${String(m.heroBand).padStart(3)}`,
-      `filters=${String(m.filterRow).padStart(3)}`,
-      `fields=${JSON.stringify(m.fieldHeights)}`,
+      `meta=${String(m.metaRow).padStart(3)}`,
       m.overflowing.length ? `OVERFLOW ${JSON.stringify(m.overflowing.slice(0, 6))}` : 'no overflow',
       m.noticeAdj ? `(−${m.noticeAdj}px sandbox notice)` : '',
     );

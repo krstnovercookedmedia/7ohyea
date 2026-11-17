@@ -8,7 +8,11 @@ import { SkeletonProductCard } from '@/components/Skeleton';
 import AnimateIn from '@/components/AnimateIn';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import ShippingCountdown from '@/components/ShippingCountdown';
-import { PRODUCTS, CATEGORIES, STRENGTHS } from '@/lib/products';
+// ⚠️ `CATEGORIES` / `STRENGTHS` are no longer imported here — the dropdowns
+// that read them are gone. They are NOT dead: /admin derives its own Category
+// and Strength menus from them and `gaEcommerce` sends `item_category` from
+// them, so the taxonomy is still load-bearing, just not on this page.
+import { PRODUCTS } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { ecommerce } from '@/lib/gaEcommerce';
@@ -16,11 +20,34 @@ import { useFavorites, useHydrated } from '@/lib/favorites';
 
 
 export default function ShopPage() {
-  const [cat, setCat] = useState('all');
-  const [strength, setStrength] = useState('all');
-  const [sort, setSort] = useState('featured');
+  // 🔴 NO SEARCH, NO CATEGORY/STRENGTH/SORT CONTROLS (owner, 2026-11-15:
+  // "I'm thinking we can as also just get rid of this search function and
+  // these drop down menus, I've only got 16 products and there probably won't
+  // be any more, I don't think anyone really needs this or uses it").
+  //
+  // 🔑 Sixteen products is the whole argument. Filtering earns its place on a
+  // catalogue you cannot take in at a glance; at sixteen the controls cost
+  // three rows at the top of the one page whose job is showing products —
+  // which is the brief this page was already rebuilt around once ("people have
+  // no attention span, they want product and price right there").
+  //
+  // ⚠️ The LIKED toggle stays. It is neither a search box nor a dropdown, it
+  // renders only once the customer has saved something, and it is the only
+  // route to saved products from /shop. So does `.shop-filter-meta` below —
+  // it carries the product count and the dispatch countdown, which were
+  // separately asked for and are not filters.
+  //
+  // ⚠️ Sorting is gone with them, so the grid is now always in the order
+  // `sort_order` gives it — the order set by the arrows and drag-and-drop in
+  // /admin → Products. That control existed and was being overridden by a
+  // "Featured" default nobody chose; it is now the only order there is.
+  //
+  // To bring any of it back: `git show 0aa04a8:src/app/shop/page.tsx` has the
+  // whole implementation — search box, both derived <select>s and the sort
+  // menu — rather than a starting point. `CATEGORIES` / `STRENGTHS` are
+  // untouched in `products.ts` and still drive /admin's own menus and GA4's
+  // `item_category`, so nothing about the taxonomy was lost.
   const [likedOnly, setLikedOnly] = useState(false);
-  const [search, setSearch] = useState('');
   // Seeded with the built-in catalogue, and that is deliberate even though the
   // blog's equivalent is not.
   //
@@ -67,48 +94,17 @@ export default function ShopPage() {
     ecommerce.viewItemList(products, 'shop');
   }, [loading, products]);
 
-  // ── Filters derived from the catalogue, not hardcoded ─────────────────────
+  // The grid, in the order the catalogue gives it — `getProducts()` sorts by
+  // `sort_order`, so this is exactly the order set in /admin → Products.
   //
-  // 🔴 They used to be two literal arrays, and the catalogue outgrew them. By
-  // the time this was reported, `powder` (5 products), `sr17018` (2) and the
-  // 80 mg tablet had no chip at all — reachable only by search or a direct
-  // link. Adding a product simply did not add it to the filters, and nothing
-  // said so. Deriving them means that can't happen again.
-  const catsPresent = CATEGORIES.filter(
-    c => c.id === 'all' || products.some(p => p.cat === c.id));
-
-  // 🔴 Strengths are scoped to the SELECTED CATEGORY, which is the actual fix
-  // for the reported bug. "Mitragynine" used to sit in the strength row as
-  // `pure`, matching exactly one product — so 50 mg + Mitragynine matched
-  // nothing and the shop went blank, which reads as "sold out" rather than "bad
-  // filter combination". Now a strength chip only exists if the current
-  // category has products at that strength, so an empty grid cannot be reached
-  // by chips at all. Mitragynine is a category now, where it belongs: it is a
-  // compound, not a dose.
-  const inCat = products.filter(p => cat === 'all' || p.cat === cat);
-  const strengthsPresent = Object.keys(STRENGTHS)
-    .filter(id => inCat.some(p => p.strength === id));
-
-  // Selecting a category the current strength doesn't exist in resets the
-  // strength rather than showing nothing — "clicking mit should clear the 50mg".
-  // Computed during render rather than in an effect, so there is no frame where
-  // the grid is empty before a state update lands.
-  const activeStrength = strength !== 'all' && !strengthsPresent.includes(strength)
-    ? 'all' : strength;
-
-  const q = search.toLowerCase();
-  let list = products.filter(p =>
-    (cat === 'all' || p.cat === cat) &&
-    (activeStrength === 'all' || p.strength === activeStrength) &&
-    // Composes with the other filters rather than replacing them, so "liked
-    // 30 mg" is a thing you can ask for. Held off until hydrated, or the first
-    // paint would filter against an empty list and flash "no products".
-    (!likedOnly || (hydrated && favIds.includes(p.id))) &&
-    (!q || p.name.toLowerCase().includes(q) || p.blurb.toLowerCase().includes(q) || p.mg.toLowerCase().includes(q))
-  );
-  if (sort === 'low') list = [...list].sort((a, b) => a.price - b.price);
-  if (sort === 'high') list = [...list].sort((a, b) => b.price - a.price);
-  if (sort === 'rated') list = [...list].sort((a, b) => b.rating - a.rating);
+  // ⚠️ Not re-sorted here. With the Sort menu gone a second ordering in this
+  // file would be one nobody can see or change, quietly overriding the arrows
+  // and the drag handle that exist to decide it.
+  //
+  // `likedOnly` is held off until hydrated: saved ids live in localStorage, so
+  // the first paint would filter against an empty list and flash "nothing
+  // saved" at someone who has saved things.
+  const list = products.filter(p => !likedOnly || (hydrated && favIds.includes(p.id)));
 
   return (
     <div className="rise">
@@ -132,14 +128,16 @@ export default function ShopPage() {
               <h1 className="display shop-hero-title" style={{ maxWidth: 520 }}>
                 Lab-tested, research-grade 7OH, calibrated for your studies.
               </h1>
-              {/* Two sentences doing different jobs, so they are separately
-                  droppable. The first is a trust claim and survives on a phone;
-                  the second explains two controls that are three inches below it
-                  and clearly labelled, so on a phone it is 45px spent telling
-                  someone to use a dropdown they can already see. */}
+              {/* ⚠️ The second sentence — "Filter by strength or format to
+                  match your protocol." — went with the dropdowns on
+                  2026-11-15. It was already hidden on a phone; left on desktop
+                  it would have been the page telling the reader to use a
+                  control that is no longer there. A page that describes its own
+                  missing furniture reads as broken, not as simplified.
+                  The trust claim is the half that was never about the
+                  controls, so it stays at every width. */}
               <p className="shop-hero-lede" style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
-                Every item links to its certificate of analysis.{' '}
-                <span className="shop-hero-lede-2">Filter by strength or format to match your protocol.</span>
+                Every item links to its certificate of analysis.
               </p>
             </div>
           </AnimateIn>
@@ -147,95 +145,6 @@ export default function ShopPage() {
       </section>
 
       <section className="wrap shop-controls" style={{ padding: '30px 32px 40px' }}>
-        {/* Search */}
-        <div className="shop-search" style={{ position: 'relative', marginBottom: 18 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-            style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
-            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-          </svg>
-          <input
-            type="search"
-            placeholder="Search products…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{
-              width: '100%', padding: '11px 14px 11px 40px', fontFamily: 'var(--sans)',
-              fontSize: 14.5, border: '1px solid var(--line)', borderRadius: 'var(--r-pill)',
-              background: 'var(--paper)', color: 'var(--ink)', outline: 'none',
-            }}
-            onFocus={e => (e.target.style.borderColor = 'var(--forest)')}
-            onBlur={e => (e.target.style.borderColor = 'var(--line)')}
-          />
-        </div>
-
-        {/* 🔴 DROPDOWNS, not chip rows (owner's instruction via the client,
-            2026-09-06: "can we use dropdown instead? so that it won't take a lot
-            of space"). On a 390px phone the chips ran to FIVE wrapped rows —
-            six categories, seven strengths — and pushed the first product most
-            of a screen further down, on the page whose whole job is showing
-            products. Two <select>s and the sort control fit on one or two.
-
-            Native <select> rather than a custom menu, deliberately: on a phone
-            it opens the OS picker, which is a better control than anything
-            rebuilt here, and it is keyboard- and screen-reader-correct for
-            free. The chips were prettier at three options and became a wall at
-            thirteen.
-
-            The lists are still derived from the catalogue — see above — so a
-            new category still appears on its own, and a strength still only
-            appears if the chosen category has products at it. */}
-        <div className="shop-filter-row">
-          <label className="shop-filter">
-            <span className="shop-filter-label">Product</span>
-            <select
-              className="shop-select"
-              value={cat}
-              onChange={e => setCat(e.target.value)}
-            >
-              {catsPresent.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                  {c.id !== 'all' ? ` (${products.filter(p => p.cat === c.id).length})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* Hidden when the chosen category has one strength or none: a control
-              whose only options select the same products twice is noise. */}
-          {strengthsPresent.length > 1 && (
-            <label className="shop-filter">
-              <span className="shop-filter-label">Strength</span>
-              <select
-                className="shop-select"
-                value={activeStrength}
-                onChange={e => setStrength(e.target.value)}
-              >
-                <option value="all">All strengths</option>
-                {strengthsPresent.map(id => (
-                  <option key={id} value={id}>
-                    {STRENGTHS[id].label} ({inCat.filter(p => p.strength === id).length})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          <label className="shop-filter">
-            <span className="shop-filter-label">Sort</span>
-            <select
-              className="shop-select"
-              value={sort}
-              onChange={e => setSort(e.target.value)}
-            >
-              <option value="featured">Featured</option>
-              <option value="low">Price: low → high</option>
-              <option value="high">Price: high → low</option>
-              <option value="rated">Top rated</option>
-            </select>
-          </label>
-        </div>
-
         <div className="shop-filter-meta">
           <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>
             {list.length} {list.length === 1 ? 'product' : 'products'}
@@ -301,21 +210,25 @@ export default function ShopPage() {
             </div>
           ) : (
             <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
-              {/* Three different reasons for an empty grid, and offering
-                  "Clear filters" for the third is a dead end — there are no
-                  filters to clear when the catalogue itself is empty. */}
+              {/* ⚠️ With the filters gone, Liked is the ONLY way to empty this
+                  grid while the catalogue has products in it — so the third
+                  branch is no longer "no products match those filters", which
+                  would name controls the page does not have and leave the
+                  reader hunting for them. It is a saved product that has since
+                  been retired: eight are `active = false` on purpose, and a
+                  heart outlives the product it was tapped on. */}
               {products.length === 0
                 ? "Our catalogue is being updated. Nothing is available to order right now — please check back shortly."
-                : likedOnly && favCount === 0
+                : favCount === 0
                   ? "You haven't saved anything yet. Tap the heart on a product to keep it here."
-                  : 'No products match those filters.'}
-              {products.length > 0 && (
+                  : "Nothing you've saved is available right now."}
+              {products.length > 0 && likedOnly && (
                 <div style={{ marginTop: 14 }}>
                   <button
                     className="btn btn-ghost btn-sm"
-                    onClick={() => { setCat('all'); setStrength('all'); setSearch(''); setLikedOnly(false); }}
+                    onClick={() => setLikedOnly(false)}
                   >
-                    Clear filters
+                    Show all products
                   </button>
                 </div>
               )}

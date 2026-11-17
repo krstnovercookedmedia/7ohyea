@@ -136,13 +136,24 @@ export default function Footer() {
               Shop
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {/* ⚠️ "7OH Tablets" pointed at `/shop?cat=tab7oh` until
+                  2026-11-17. That parameter never did anything — /shop reads no
+                  query parameter and never has, so the link already landed on
+                  the unfiltered shop — but with the category dropdown now gone
+                  it named a filter the site does not have anywhere, and it put
+                  a second crawlable URL for /shop in the footer of ~130 pages.
+                  The label is kept: "7OH Tablets" is anchor text for the head
+                  term this store ranks on, and that is the half that was ever
+                  doing any work. */}
               {[
                 { href: '/shop', label: 'All Products' },
-                { href: '/shop?cat=tab7oh', label: '7OH Tablets' },
+                { href: '/shop', label: '7OH Tablets' },
                 { href: '/wholesale', label: 'Wholesale' },
                 { href: '/shipping', label: 'Shipping & Returns' },
               ].map(({ href, label }) => (
-                <Link key={href} href={href} style={{
+                // ⚠️ Keyed on the LABEL, not the href: two rows now point at
+                // /shop, and `key={href}` would be a duplicate React key.
+                <Link key={label} href={href} style={{
                   fontSize: 14.5,
                   color: 'rgba(255,255,255,.68)',
                   textDecoration: 'none',

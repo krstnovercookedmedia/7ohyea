@@ -60,12 +60,53 @@ describe('every product is reachable from the shop filters', () => {
     // It is a compound, not a dose. As a strength chip it matched exactly one
     // product and could not combine with any other filter, which is what
     // produced the empty grid.
+    //
+    // ⚠️ Rewritten 2026-11-17, in the change that made it false. It used to
+    // assert `/shop` matched `strengthsPresent` — i.e. it PINNED THE MECHANISM,
+    // the derived strength list inside the shop page, and that page no longer
+    // has filters at all. The property is unchanged and is still checked: the
+    // taxonomy puts `mit` among the categories. Where the menus are *derived*
+    // is now /admin's business, and `productUnit.test.ts` pins both of its
+    // copies far more tightly than this ever did.
     expect(CATEGORIES.some(c => c.id === 'mit')).toBe(true);
+    expect('mit' in STRENGTHS).toBe(false);
+  });
+
+  it('🔴 /shop offers no search box and no filter or sort menus', () => {
+    // Owner, 2026-11-15: "get rid of this search function and these drop down
+    // menus, I've only got 16 products … I don't think anyone really needs
+    // this or uses it".
+    //
+    // 🔑 This is an ABSENCE, so it is the one thing nothing else would catch.
+    // Every other assertion in this file is about the taxonomy and passes
+    // whether or not the controls render, and the e2e journey clicks a card
+    // rather than a filter — so the controls could come back in a stray revert
+    // and the only signal would be the page growing three rows again.
+    //
+    // ⚠️ Read COMMENT-STRIPPED: the page now carries several paragraphs
+    // explaining what was removed and naming every one of these strings, so a
+    // raw-source check reports the explanation as the bug. `noComments()` for
+    // the twelfth time in this repo.
     const shop = readFileSync(join(process.cwd(), 'src/app/shop/page.tsx'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    // The hardcoded array is what went stale; deriving is the fix.
-    expect(shop).not.toMatch(/const STRENGTH_FILTERS\s*=/);
-    expect(shop).toMatch(/strengthsPresent/);
+    expect(shop).not.toMatch(/type="search"/);
+    expect(shop).not.toMatch(/<select/);
+    expect(shop).not.toMatch(/shop-filter-row|shop-select|shop-search/);
+    // The state behind them, so a half-revert leaving dead setters also fails.
+    expect(shop).not.toMatch(/setSearch|setSort|setCat\b|setStrength/);
+
+    // 🔴 …and the three things in that row that are NOT filters must survive.
+    // The countdown and the count were separately asked for, and Liked is the
+    // only route to saved products from here. Deleting the row wholesale is
+    // the obvious way to do this job and would take all three with it.
+    expect(shop).toMatch(/className="shop-filter-meta"/);
+    expect(shop).toMatch(/<ShippingCountdown variant="inline" \/>/);
+    // ⚠️ The TOGGLE, not the state. `/setLikedOnly/` over the whole file is
+    // satisfied by the `useState` declaration, so the chip could stop
+    // rendering entirely and this would still pass — it did, on the first
+    // mutation run. Read the handler that flips it and the gate that shows it.
+    expect(shop).toMatch(/onClick=\{\(\) => setLikedOnly\(v => !v\)\}/);
+    expect(shop).toMatch(/\{\(favCount > 0 \|\| likedOnly\) && \(/);
   });
 
   it('files MGM-15 and SR17018 away from the 7OH tablets', () => {

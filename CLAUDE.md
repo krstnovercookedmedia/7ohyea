@@ -3764,11 +3764,18 @@ refreshing the page"* · *"only happened after I tried to change the top picks"*
   reveal paths still present, no timer backstop, and `.animate-in` still
   `opacity: 0` — because that last one is *why* the rest matter.
 
-## Shop filters are derived, not hardcoded (`/shop`)
-The chips were two literal arrays and the catalogue outgrew them: `powder` (5
-products), `sr17018` (2) and the 80 mg tablet had **no chip at all** — they
-existed, had pages, were in the sitemap, and there was no way to click to them.
-Both rows now derive from the products present.
+## The product taxonomy (`CATEGORIES` / `STRENGTHS`)
+🔴 **`/shop` HAS NO FILTERS ANY MORE — removed 2026-11-17 at Kyle's request**
+(see "/shop above the fold"). This section is about the **taxonomy**, which is
+still live and still enforced: `/admin` derives its Category and Strength menus
+from these two, `product/[id]` reads them, and `gaEcommerce.ts` sends
+`item_category` from them. Everything below still applies to those surfaces;
+only `/shop`'s two dropdowns are gone.
+History, because it is the reason the lists are derived rather than written
+out: the chips were two literal arrays and the catalogue outgrew them —
+`powder` (5 products), `sr17018` (2) and the 80 mg tablet had **no chip at
+all**, so they existed, had pages, were in the sitemap, and there was no way to
+click to them.
 - 🔴 **Strength options are scoped to the selected category.** That is the fix
   for "50 mg + Mitragynine shows nothing": Mitragynine sat in the STRENGTH row
   as `pure`, matching one product, so the pair matched nothing and the grid went
@@ -3779,12 +3786,20 @@ Both rows now derive from the products present.
 - **MGM-15 has its own category** (`2026_09_product_categories.sql`). Filing it
   under "7OH tablets" tells someone filtering for 7OH that it is one — the
   confusion `redirects.ts` refuses to make with the sr17018 slug.
-- **Dropdowns, not chips** (client, 2026-09-06): at thirteen options the chips
-  ran to five wrapped rows on a phone. Native `<select>` on purpose — it opens
-  the OS picker and is keyboard/screen-reader correct for free.
+- ~~**Dropdowns, not chips** (client, 2026-09-06)~~ — superseded by the removal.
+  The reasoning is kept because `/admin`'s two menus face the same pressure: at
+  thirteen options chips ran to five wrapped rows on a phone, so a native
+  `<select>` was chosen — it opens the OS picker and is keyboard and
+  screen-reader correct for free.
 - `shopFilters.test.ts` fails if a product's category or strength has no label,
   if a category selects nothing, or if any reachable category+strength pair is
-  empty.
+  empty — **and now also fails if a search box or a `<select>` reappears on
+  `/shop`** while the product count, the dispatch countdown or the Liked toggle
+  stops rendering there.
+  ⚠️ The "no pair can empty the grid" check is no longer reachable from the
+  storefront and is **deliberately kept**: `/admin` still files every product
+  under a category and a strength, and a category selecting nothing there is
+  the same dead end one screen back.
 
 ## Wix redirect map (`src/lib/redirects.ts`)
 The old Wix site ranks **#1** for the head terms. Rankings attach to URLs, so the
@@ -3937,31 +3952,97 @@ gonna get it, when will it ship"*. Measured at 390×844 before this, the first
 product card sat at **556px** — past the bottom of a phone's visible viewport
 (~600px once the browser's own chrome and the tab bar are taken off), so `/shop`
 opened on a headline, a paragraph and three form fields and **no product at
-all**. It is **421px** now, at every phone width from 320 to 560 (measured
-2026-09-11 — previously 415px; see the two-line reserve below for the 6px).
-- **Nothing was deleted** (first card 496px on desktop, 344px at 768).
-  Every element is still in the HTML on every device; the phone breakpoint just
-  decides which of them are worth their share of the opening screen. The savings,
-  in order of size: the whole hero lede, the eyebrow, the hero band's
-  padding, the section's top padding, the filter fields' leading.
+all**. It is **385px** now at 360/390 and **381px** at 320 (measured
+2026-11-17; see the control removal below).
+⚠️ **This figure has been restated THREE times and the middle one went stale
+without anyone noticing.** It read "421px, measured 2026-09-11" until
+2026-11-17, and the page measured **557px** on the morning of the removal —
+because the **sticky notice bar** landed two days after that measurement
+(2026-09-13) and takes ~55px off the opening screen of every page, and nothing
+re-ran the script. **A number in this file describes the day it was measured.**
+Re-measure the *before* rather than subtracting from what is written here: a
+stashed build and two runs cost ten minutes and are the only honest comparison.
+
+### 🔴 The search box and the three dropdowns are GONE (2026-11-17)
+Kyle, over a screenshot of `/shop`: *"I'm thinking we can as also just get rid
+of this search function and these drop down menus, I've only got 16 products
+and there probably won't be any more, I don't think anyone really needs this or
+uses it"* · *"Keep a copy of that stuff as well just in case"*.
+🔑 **Recovery is `git show 0aa04a8:src/app/shop/page.tsx`** — that is the "copy
+of that stuff", named here because a deleted file in a repo is only findable if
+somebody wrote down where it went. Same house pattern as `git show 707dcc9` for
+the reverted mobile work, and as `WelcomePopup`, where only the render was cut.
+**What it cost, measured either side on one machine** (`measure-shop.js`):
+
+    320px  553 → 381   ·  360/390  557 → 385   (−172px)
+    768px  436 → 304   (−132)      ·  1280  598 → 450  (−148)
+
+- 🔴 **THREE things in that row are NOT what he asked about and had to
+  survive**, which is the whole reason this was not a one-line deletion: the
+  **product count**, the **Liked** chip, and `<ShippingCountdown variant="inline" />`
+  — separately requested twice ("add the shipping time in the Shop", "make sure
+  it is noticeable") and anchored on `.shop-filter-meta` by
+  `shipCutoff.test.ts`. Deleting the row wholesale is the obvious way to do
+  this job and takes all three with it, silently.
+- 🔴 **`CATEGORIES` / `STRENGTHS` stay in `products.ts` and are NOT dead code.**
+  `/admin` **derives** both of its menus from them (the hand-written copies that
+  drifted are exactly what `productUnit.test.ts` pins), `product/[id]` reads
+  them, and `gaEcommerce.ts` sends `item_category` from them. The taxonomy is
+  load-bearing; it is just no longer a control on `/shop`.
+- 🔴 **The grid is now in `sort_order` and nothing re-sorts it here.** That is
+  the order set by the arrows and the drag handle in `/admin` → Products, which
+  a "Featured" default nobody chose had been overriding. A second ordering in
+  this file would be one no screen can see or change.
+- ⚠️ **The hero lede lost its second sentence** ("filter by strength…"), which
+  described controls that no longer exist. The first is kept and is still hidden
+  on a phone by the ≤768 rule below.
+- ⚠️ **The footer's "7OH Tablets" row pointed at `/shop?cat=tab7oh`, and that
+  parameter never did anything** — `/shop` reads no query parameter at all
+  (grep for `useSearchParams|searchParams|location.search`). It now points at
+  `/shop`, which removes a second crawlable `/shop` URL from ~130 page footers.
+  ⚠️ The two rows then share an href, so the list is **keyed on the label**;
+  `key={href}` would be a duplicate React key.
+- ⚠️ **`shopFilters.test.ts`'s Mitragynine test pinned the MECHANISM** — it
+  grepped `/shop` for `strengthsPresent`, the derived list inside the page —
+  and was rewritten in the same change that made it false, per the standing
+  rule. The property (the taxonomy files `mit` as a category, not a strength)
+  is unchanged and still checked. A new absence guard fails the build if a
+  search box, a `<select>` or the filter classes come back, **and** asserts the
+  count row, the countdown and the Liked toggle are still rendered.
+  ⚠️ That last assertion **survived its first mutation**: `/setLikedOnly/` over
+  the whole file is satisfied by the `useState` declaration, so the chip could
+  stop rendering entirely and it still passed. It reads the rendered
+  `onClick={() => setLikedOnly(v => !v)}` and the gate around it now. *Anchor on
+  the handler, not the setter's name.*
+- **The ORIGINAL pass deleted nothing** — every element stayed in the HTML on
+  every device and the phone breakpoint just decided which were worth their
+  share of the opening screen. The savings, in order of size: the whole hero
+  lede, the eyebrow, the hero band's padding, the section's top padding, the
+  filter fields' leading.
+  ⚠️ **That is no longer true of the page as a whole**: the controls those
+  rules were tuning were removed outright on 2026-11-17 at Kyle's request (see
+  above), so the hero rules below are now doing the work on a much shorter
+  page. The breakpoint rules themselves are unchanged and still apply.
 - ⚠️ **The H1 stays and must stay.** It is the page's only H1 and it is the
   research-use framing the age gate and `/legality` rest on. It is *sized* down
   on a phone (20px), not hidden.
 - 🔴 **The whole lede is hidden on a phone** (client, 2026-09-11: *"on mobile at
   the top of the shop page, let's delete 'every item links to....' and then move
-  everything up"*), so the band there is now the headline alone. It is two
+  everything up"*), so the band there is now the headline alone. It **was** two
   sentences in two elements, and half of it was already gone: the second
-  ("filter by strength…") explains two dropdowns three inches below it, and
+  ("filter by strength…") explained two dropdowns three inches below it, and
   `.shop-hero-lede-2` had been hiding it since the above-the-fold work. This
-  drops the first with it — `.shop-hero-lede { display: none }` in the ≤768
+  dropped the first with it — `.shop-hero-lede { display: none }` in the ≤768
   block, so **desktop is untouched and both sentences still render there.**
   ⚠️ "Every item links to its certificate of analysis" is a real claim, not
   filler — it survives on the phone in the place it is acted on, which is the
   COA request link on every product page. Don't read this as the claim being
   retired; see "WHERE THE TESTING ACTUALLY HAPPENS" for the ones that were.
-- **Filter fields are ~47px on a phone, and that floor is deliberate** — the
-  height came out of padding and leading, never out of the tap target, which
-  stays above the 44px guideline. Don't buy more pixels there.
+- ~~**Filter fields are ~47px on a phone, and that floor is deliberate**~~ —
+  there are no filter fields any more (2026-11-17). Kept because the rule
+  behind it is general and still governs the Liked chip and anything added to
+  this row: **the height came out of padding and leading, never out of the tap
+  target**, which stays above the 44px guideline. Don't buy pixels there.
 - 🔴 **The dispatch panel answers the other half of that brief, and it lives in
   the RESULTS ROW.** "Can you also add the shipping time in the Shop?" then
   "make sure the shipping time in shop is noticeable" (client, both 2026-09-09) —
