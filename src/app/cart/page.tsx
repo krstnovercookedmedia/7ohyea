@@ -1165,13 +1165,13 @@ export default function CartPage() {
                     label={ETRANSFER_QUESTION_LABEL}
                     value={etPay.question}
                     tone="dark"
-                    badge={ETRANSFER_NEW_LABEL}
+                    badge={ETRANSFER_ADDRESS_IS_NEW ? ETRANSFER_NEW_LABEL : undefined}
                   />
                   <CopyField
                     label={ETRANSFER_ANSWER_LABEL}
                     value={etPay.answer}
                     tone="dark"
-                    badge={ETRANSFER_NEW_LABEL}
+                    badge={ETRANSFER_ADDRESS_IS_NEW ? ETRANSFER_NEW_LABEL : undefined}
                   />
                 </>
               )}
@@ -1219,11 +1219,13 @@ export default function CartPage() {
                 background: '#fff', color: 'var(--ink)',
                 border: '2px solid var(--warn)', fontSize: 13.5, lineHeight: 1.55,
               }}>
-                <span style={{
-                  ...NEW_CHIP, display: 'inline-block', fontSize: 10, fontWeight: 800,
-                  letterSpacing: '0.08em', padding: '2px 7px', borderRadius: 'var(--r-pill)',
-                  marginBottom: 6,
-                }}>{ETRANSFER_NEW_LABEL}</span>
+                {ETRANSFER_ADDRESS_IS_NEW && (
+                  <span style={{
+                    ...NEW_CHIP, display: 'inline-block', fontSize: 10, fontWeight: 800,
+                    letterSpacing: '0.08em', padding: '2px 7px', borderRadius: 'var(--r-pill)',
+                    marginBottom: 6,
+                  }}>{ETRANSFER_NEW_LABEL}</span>
+                )}
                 <strong style={{ display: 'block', marginBottom: 4 }}>
                   {ETRANSFER_OFF_NOTICE}
                 </strong>

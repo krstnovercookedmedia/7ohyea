@@ -215,12 +215,12 @@ export default function OrderDetailPage() {
                 <CopyField
                   label={ETRANSFER_QUESTION_LABEL}
                   value={etPay.question}
-                  badge={ETRANSFER_NEW_LABEL}
+                  badge={ETRANSFER_ADDRESS_IS_NEW ? ETRANSFER_NEW_LABEL : undefined}
                 />
                 <CopyField
                   label={ETRANSFER_ANSWER_LABEL}
                   value={etPay.answer}
-                  badge={ETRANSFER_NEW_LABEL}
+                  badge={ETRANSFER_ADDRESS_IS_NEW ? ETRANSFER_NEW_LABEL : undefined}
                 />
               </>
             )}
@@ -231,11 +231,13 @@ export default function OrderDetailPage() {
               background: '#fff', border: '2px solid var(--warn)',
               fontSize: 13, lineHeight: 1.55, color: 'var(--ink)',
             }}>
-              <span style={{
-                ...NEW_CHIP, display: 'inline-block', fontSize: 10, fontWeight: 800,
-                letterSpacing: '0.08em', padding: '2px 7px', borderRadius: 'var(--r-pill)',
-                marginRight: 6,
-              }}>{ETRANSFER_NEW_LABEL}</span>
+              {ETRANSFER_ADDRESS_IS_NEW && (
+                <span style={{
+                  ...NEW_CHIP, display: 'inline-block', fontSize: 10, fontWeight: 800,
+                  letterSpacing: '0.08em', padding: '2px 7px', borderRadius: 'var(--r-pill)',
+                  marginRight: 6,
+                }}>{ETRANSFER_NEW_LABEL}</span>
+              )}
               <strong>{ETRANSFER_OFF_NOTICE}</strong>{' '}
               {ETRANSFER_SECURITY_NOTE}
             </p>

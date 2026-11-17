@@ -206,3 +206,23 @@ describe('it cannot quietly become permanent', () => {
     expect(ETRANSFER_NEW_LABEL.length).toBeLessThanOrEqual(6);
   });
 });
+
+describe('every "NEW" tag obeys the one switch', () => {
+  // 🔴 Retiring the badge on 2026-11-14 found four question/answer tags and two
+  // callout chips that ignored ETRANSFER_ADDRESS_IS_NEW — flipping it would have
+  // left them up for ever. Each use of the label must sit within a short window
+  // after the switch, so the next one cannot be added ungated.
+  for (const rel of ['app/cart/page.tsx', 'app/account/orders/[id]/page.tsx']) {
+    it(`${rel}: no ungated NEW tag`, () => {
+      const src = noComments(read(rel)).replace(/^import .*$/gm, '');
+      expect(src.match(/ETRANSFER_NEW_LABEL/g)?.length ?? 0, 'no NEW tag found at all — did the parse break?')
+        .toBeGreaterThan(0);
+      // Remove every gated use; whatever is left was rendered ungated.
+      const rest = src
+        .replace(/ETRANSFER_ADDRESS_IS_NEW \? ETRANSFER_NEW_LABEL : undefined/g, '')
+        .replace(/\{ETRANSFER_ADDRESS_IS_NEW && \([\s\S]*?\n\s*\)\}/g, '');
+      const at = rest.indexOf('ETRANSFER_NEW_LABEL');
+      expect(at, `ungated NEW tag near: ${rest.slice(at - 120, at + 30)}`).toBe(-1);
+    });
+  }
+});

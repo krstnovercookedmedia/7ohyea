@@ -56,9 +56,10 @@ describe('the yellow e-Transfer banner', () => {
     expect(BANNER).not.toMatch(/<button|onClick|localStorage|sessionStorage/);
   });
 
-  it('sits directly below the red notice, inside the sticky wrapper', () => {
+  it('is NOT on the site any more (removed 2026-11-14) — the checkout boxes stay', () => {
     const w = noComments(read('src/components/ClientWrapper.tsx'));
-    expect(w).toMatch(/<div className="site-top">\s*<SiteNotice \/>\s*(\{\}\s*)?<EtransferBanner \/>\s*<Header \/>/);
+    expect(w).not.toMatch(/EtransferBanner/);
+    expect(w).toMatch(/<div className="site-top">\s*<SiteNotice \/>\s*(\{\}\s*)?<Header \/>/);
   });
 
   it('checkout shows the box above the payment options and again above Place order for e-Transfer', () => {

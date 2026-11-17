@@ -31,7 +31,8 @@
 // for a permanently-red pipeline.
 
 /** Flip to `false` to retire the badge. That is the whole switch. */
-export const ETRANSFER_ADDRESS_IS_NEW = true;
+// Retired 2026-11-14 (owner): the change has been live three weeks.
+export const ETRANSFER_ADDRESS_IS_NEW = false;
 
 /**
  * The day the e-Transfer details last changed — read only by the test, never

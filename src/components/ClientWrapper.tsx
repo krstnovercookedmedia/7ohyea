@@ -10,7 +10,6 @@ import CatalogSync from './CatalogSync';
 import FavoritesSync from './FavoritesSync';
 import BottomNav from './BottomNav';
 import SiteNotice from './SiteNotice';
-import EtransferBanner from './EtransferBanner';
 import { captureAttribution } from '@/lib/attribution';
 
 export default function ClientWrapper({ children }: { children: React.ReactNode }) {
@@ -58,8 +57,9 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
           A wrapper needs no arithmetic: they move as one block. */}
       <div className="site-top">
         <SiteNotice />
-        {/* Yellow e-Transfer bar — one switch in `etransferBanner.ts`. */}
-        <EtransferBanner />
+        {/* The yellow e-Transfer bar (`EtransferBanner.tsx`) was taken off the
+            site 2026-11-14, no longer needed. The checkout boxes stay. To bring
+            it back: re-import it and render it here, between the two. */}
         <Header />
       </div>
       <main className="main-content">
