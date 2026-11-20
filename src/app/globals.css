@@ -1882,6 +1882,19 @@ body::after {
 .overview-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: start; }
 @media (max-width: 760px) { .overview-grid { grid-template-columns: 1fr; } }
 
+/* Reports → the three peer breakdowns (source · payment method · location).
+   🔴 Deliberately NOT `.overview-grid`, which is `1.4fr 1fr` and is SHARED with
+   the Overview tab: a third card there orphans one onto its own row at the wide
+   track, and widening the shared class to fit would move Overview's cards too.
+   These three are peers, so they get equal tracks of their own.
+   ⚠️ `minmax(0, 1fr)`, never a bare `1fr` — a bare one is `minmax(auto, 1fr)`
+   and will not shrink below the card's min-content width, which is how
+   `.shop-grid`, `.grid-cart-layout` and `.grid-2col-product` each painted past
+   the edge of the screen. The bars inside these cards make that reachable. */
+.report-breaks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1024px) { .report-breaks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .report-breaks { grid-template-columns: minmax(0, 1fr); } }
+
 /* Admin sidebar layout */
 .admin-shell { display: flex; min-height: 100vh; background: var(--paper-2); }
 .admin-side { width: 224px; flex-shrink: 0; background: var(--forest-darker); color: var(--paper); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 14px 14px; }

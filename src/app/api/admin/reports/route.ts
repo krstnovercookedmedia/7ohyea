@@ -6,9 +6,10 @@ import { reportError } from '@/lib/report';
 import { dbToProduct } from '@/lib/productsServer';
 import { productSales, type SalesOrder } from '@/lib/productSales';
 import { fetchAllRows } from '@/lib/pagedRows';
+import { paymentMethodChip } from '@/lib/paymentMethod';
 
 type Item = { id: string; qty: number; pack?: number };
-type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; email?: string | null; address?: { province?: string; city?: string } };
+type Order = { items: Item[]; subtotal: number; shipping: number; total: number; created_at: string; source?: string; email?: string | null; payment_method?: string | null; address?: { province?: string; city?: string } };
 
 // 🔴 Buckets by the STORE's day, not a UTC one. Every getUTC* here meant an
 // order placed at 6pm Pacific was charted on the FOLLOWING day — and the same
@@ -84,7 +85,7 @@ export async function GET(req: NextRequest) {
     // and the longer the range the wronger the number — the opposite of what
     // anyone would expect from a date picker.
     fetchAllRows<Order>((from, to) => sb.from('orders')
-      .select('items, subtotal, shipping, total, created_at, source, email, address', { count: 'exact' })
+      .select('items, subtotal, shipping, total, created_at, source, email, payment_method, address', { count: 'exact' })
       .eq('payment_status', 'paid').gte('created_at', fetchSince.toISOString())
       .range(from, to)),
     // 🔴 `select('*')` with NO `active` filter, deliberately. The product
@@ -172,6 +173,27 @@ export async function GET(req: NextRequest) {
   const bySource = breakdown(o => o.source || 'direct');
   const byPlace = breakdown(o => o.address?.province || 'Unknown');
 
+  // 🔴 How much came in on each payment method (Andrew, 2026-11-20: "we need to
+  // add the ability to see how much was spent on credit card / and how much was
+  // e transfer").
+  //
+  // 🔑 **These are PAID orders only** — the fetch above is `.eq('payment_status',
+  // 'paid')` — so this answers "how much money actually arrived by each route",
+  // not "how much was ordered". That is the question asked, and it is also the
+  // only honest reading: this store places every order `pending` and marks it
+  // paid when the money lands, so an unpaid card order is a Square tab somebody
+  // closed, not revenue. ⚠️ It therefore will NOT reconcile against /admin →
+  // Overview's "Pending payment", which is deliberately the opposite set.
+  //
+  // ⚠️ Labelled through `paymentMethodChip`, never a second map here. The
+  // Orders table already renders these three names and two copies would
+  // eventually disagree about whether it is "e-Transfer" or "E-transfer" — the
+  // `trackingUrl()` failure, and the reason `paymentMethodColor` delegates too.
+  // It also prints an unrecognised method rather than filing it under Card, so
+  // a legacy `stripe` row shows up as its own line instead of silently
+  // inflating the one method nobody checks.
+  const byMethod = breakdown(o => paymentMethodChip(o.payment_method).label);
+
   // 🔴 Seeded from the CATALOGUE, so a product that sold nothing is a visible
   // zero row rather than an absent one — which is the only way this answers
   // "which SKUs should I drop?" as well as "what is selling?". See
@@ -193,7 +215,7 @@ export async function GET(req: NextRequest) {
   const rangeTotal = inRange.reduce((acc, o) => { acc.revenue += Number(o.total || 0); acc.profit += profitOf(o); acc.orders += 1; return acc; }, { revenue: 0, profit: 0, orders: 0 });
 
   return NextResponse.json({
-    period, costsSet, series, bySource, byPlace, byProduct, rangeTotal,
+    period, costsSet, series, bySource, byPlace, byMethod, byProduct, rangeTotal,
     custom: !!(fromParam && toParam),
     today: sum(startToday), week: sum(startWeek), month: sum(startMonth),
   });

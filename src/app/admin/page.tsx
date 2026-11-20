@@ -1101,7 +1101,7 @@ function Collapsible({ title, subtitle, badge, defaultOpen, children }: { title:
 interface ReportBucket { key: string; label: string; revenue: number; profit: number; orders: number; }
 interface ReportTotals { revenue: number; profit: number; orders: number; }
 interface ReportBreak { name: string; revenue: number; profit: number; orders: number; }
-interface ReportData { period: string; costsSet: boolean; custom: boolean; series: ReportBucket[]; bySource: ReportBreak[]; byPlace: ReportBreak[]; byProduct: ProductSalesRow[]; rangeTotal: ReportTotals; today: ReportTotals; week: ReportTotals; month: ReportTotals; }
+interface ReportData { period: string; costsSet: boolean; custom: boolean; series: ReportBucket[]; bySource: ReportBreak[]; byPlace: ReportBreak[]; byMethod: ReportBreak[]; byProduct: ProductSalesRow[]; rangeTotal: ReportTotals; today: ReportTotals; week: ReportTotals; month: ReportTotals; }
 
 function ReportsSection() {
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
@@ -1125,7 +1125,7 @@ function ReportsSection() {
       .then(r => r.json())
       .then(d => {
         if (d.error) return;
-        setData({ ...d, series: d.series ?? [], bySource: d.bySource ?? [], byPlace: d.byPlace ?? [], byProduct: d.byProduct ?? [] });
+        setData({ ...d, series: d.series ?? [], bySource: d.bySource ?? [], byPlace: d.byPlace ?? [], byMethod: d.byMethod ?? [], byProduct: d.byProduct ?? [] });
       })
       .catch(() => {}).finally(() => setLoading(false));
   }, [period, from, to]);
@@ -1150,6 +1150,11 @@ function ReportsSection() {
     lines.push('');
     lines.push(['By location', 'Revenue', 'Profit', 'Orders'].join(','));
     for (const r of data.byPlace) lines.push([esc(r.name), num(r.revenue), num(r.profit), r.orders].join(','));
+    lines.push('');
+    // Paid orders only, like every figure in this export — so this is money
+    // that arrived by each route, not what was ordered on it.
+    lines.push(['By payment method', 'Revenue', 'Profit', 'Orders'].join(','));
+    for (const r of data.byMethod) lines.push([esc(r.name), num(r.revenue), num(r.profit), r.orders].join(','));
     lines.push('');
     // ⚠️ Units carry their own label per row and are NOT totalled — a column
     // adding tablets to grams is a number about nothing. Zero rows are exported
@@ -1260,10 +1265,13 @@ function ReportsSection() {
       {/* By product — the breakdown Kyle asked for. */}
       {data && <ProductSalesCard rows={data.byProduct} sort={prodSort} setSort={setProdSort} money={money} />}
 
-      {/* Breakdowns: by source + by location */}
+      {/* Breakdowns: source · payment method · location. `.report-breaks`, not
+          `.overview-grid` — see globals.css for why the shared class can't take
+          a third card. */}
       {data && (
-        <div className="overview-grid" style={{ marginTop: 16 }}>
+        <div className="report-breaks" style={{ marginTop: 16 }}>
           <BreakdownCard title="By source" caption="How buyers arrived" rows={data.bySource} money={money} />
+          <BreakdownCard title="By payment method" caption="Money received — paid orders only" rows={data.byMethod} money={money} preserveCase />
           <BreakdownCard title="By location" caption="Province" rows={data.byPlace} money={money} />
         </div>
       )}
@@ -1384,7 +1392,16 @@ function ProductSalesCard({ rows, sort, setSort, money }: {
   );
 }
 
-function BreakdownCard({ title, caption, rows, money }: { title: string; caption: string; rows: ReportBreak[]; money: (n: number) => string }) {
+/**
+ * ⚠️ `preserveCase` exists for ONE reason and must default off. The row name is
+ * `textTransform: capitalize`, which is right for By source — those are raw
+ * keys (`direct` → `Direct`) — and WRONG for By payment method, where the label
+ * already arrives display-cased from `paymentMethodChip`. Capitalised, the
+ * shared map renders "E-Transfer" here while /admin → Orders renders
+ * "e-Transfer" from the same string, which is the two-surfaces-disagree failure
+ * that map exists to prevent. Found by rendering the card, not by reading it.
+ */
+function BreakdownCard({ title, caption, rows, money, preserveCase = false }: { title: string; caption: string; rows: ReportBreak[]; money: (n: number) => string; preserveCase?: boolean }) {
   const max = Math.max(1, ...rows.map(r => r.revenue));
   return (
     <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -1396,7 +1413,7 @@ function BreakdownCard({ title, caption, rows, money }: { title: string; caption
       {rows.map(r => (
         <div key={r.name} style={{ padding: '11px 20px', borderTop: '1px solid var(--line-2)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 13, marginBottom: 6 }}>
-            <span style={{ fontWeight: 600, textTransform: 'capitalize', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+            <span style={{ fontWeight: 600, textTransform: preserveCase ? 'none' : 'capitalize', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
             <span style={{ flexShrink: 0, color: 'var(--ink-3)', fontSize: 12 }}>
               <strong style={{ color: 'var(--ink)' }}>{money(r.revenue)}</strong> · <span style={{ color: '#1f9d55' }}>{money(r.profit)}</span> · {r.orders}
             </span>
