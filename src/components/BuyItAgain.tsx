@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useCart } from '@/lib/cart';
-import { PRODUCTS } from '@/lib/products';
+import { PRODUCTS, unitPrice } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import AnimateIn from './AnimateIn';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
@@ -14,12 +14,34 @@ import { fetchWithTimeout } from '@/lib/fetchTimeout';
 type OrderItem = { id: string; qty: number; pack?: number };
 
 // Shown only to signed-in customers who have ordered before: their previously
-// purchased products, with one-tap add-to-cart plus a whole-last-order reorder.
+// purchased products, plus a whole-last-order reorder.
+//
+// 🔴 THE TILES ARE BROWSE-ONLY. There is no add-to-cart here, and that is the
+// same rule `ProductCard` has carried since 2026-09-06 — this component is a
+// SECOND product grid with its own markup, and it was never swept when the
+// first one was. The bug that survived here is the one that rule exists to
+// prevent, reported live by Kyle on 2026-11-24 against `ORD-MWTR4W9P`:
+//
+//   `add(id)` called `addItem(id)` with no pack, and `addItem`'s pack
+//   DEFAULTS TO 1. On a tablet that is one tablet and merely presumptuous. On
+//   a powder `pack` is TENTHS OF A GRAM, so it silently added 0.1 g — and
+//   `powder-7oh-81` does not sell 0.1 g at all: its ladder is
+//   {5,10,20,30,50,100} and its own copy reads "Sold by weight · from 0.5 g".
+//   So the line was a size the product does not offer, priced by
+//   `packPrice`'s `qty × price` fallback, from a button whose figure was the
+//   per-0.1 g rate.
+//
+// Every product here is sold by a size chosen on its own page, so a tile can
+// only ever add a quantity the customer never picked at a price that is not
+// the one beside the button. **Do not reinstate an add button without a pack
+// picker beside it** — the same sentence `ProductCard` carries.
+//
+// ⚠️ `reorderLast` is NOT the same thing and stays: it replays stored order
+// lines, which carry their own `pack`, so it reorders what was really bought.
 export default function BuyItAgain() {
   const router = useRouter();
   const [ids, setIds] = useState<string[]>([]);
   const [lastItems, setLastItems] = useState<OrderItem[]>([]);
-  const [added, setAdded] = useState<Record<string, boolean>>({});
   const [reordering, setReordering] = useState(false);
   const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
   const addItem = useCart(s => s.addItem);
@@ -65,12 +87,6 @@ export default function BuyItAgain() {
   if (ids.length === 0) return null;
   const products = ids.map(id => catalog.find(p => p.id === id)).filter(Boolean) as typeof catalog;
 
-  const add = (id: string) => {
-    addItem(id);
-    setAdded(a => ({ ...a, [id]: true }));
-    setTimeout(() => setAdded(a => ({ ...a, [id]: false })), 1600);
-  };
-
   return (
     <section className="wrap" style={{ paddingTop: 48, paddingBottom: 10 }}>
       <AnimateIn>
@@ -100,11 +116,24 @@ export default function BuyItAgain() {
                     : <div className="ph-mark"><span>7OH</span></div>}
                 </div>
                 <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, marginBottom: 4, minHeight: 36 }}>{p.name}</div>
-                <div style={{ fontWeight: 700, fontFamily: 'var(--display)', fontSize: 15 }}>${p.price.toFixed(2)}</div>
+                {/* `unitPrice`, never `p.price` — a percentage sale prices the
+                    whole product down, and the raw column is the pre-sale
+                    figure, so the tile would advertise a price the buy screen
+                    does not honour. Same reason `ProductCard` reads it. */}
+                <div style={{ fontWeight: 700, fontFamily: 'var(--display)', fontSize: 15 }}>${unitPrice(p).toFixed(2)}</div>
               </Link>
-              <button className="btn btn-sm" style={{ marginTop: 'auto', background: added[p.id] ? 'var(--forest-deep)' : 'var(--forest)', color: '#fff', fontWeight: 700 }} onClick={() => add(p.id)}>
-                {added[p.id] ? '✓ Added' : 'Add to cart'}
-              </button>
+              {/* Browse-only, like `ProductCard` — see the note at the top of
+                  this file. It names the product, because "View details"
+                  repeated down a grid of near-identical tablets says nothing
+                  about which one. */}
+              <Link
+                href={`/product/${p.id}`}
+                className="btn btn-sm"
+                style={{ marginTop: 'auto', background: 'var(--forest)', color: '#fff', fontWeight: 700, textAlign: 'center', textDecoration: 'none' }}
+                aria-label={`View details for ${p.name}`}
+              >
+                View details
+              </Link>
             </div>
           </AnimateIn>
         ))}
