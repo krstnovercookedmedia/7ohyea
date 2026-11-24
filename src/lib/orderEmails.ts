@@ -37,6 +37,7 @@ export interface PlacedOrder {
     province?: string | null; postal?: string | null;
   } | null;
   payment_method?: string | null;
+  payment_status?: string | null;
   notes?: string | null;
 }
 
@@ -68,6 +69,44 @@ export async function orderPlacedEmail(
   const itemsTable = orderItemsHtml(orderLines((o.items || []) as OrderLineItem[], catalog));
   const addressLine = [o.address?.street, o.address?.unit, o.address?.city, o.address?.province, o.address?.postal]
     .filter(Boolean).join(', ');
+
+  // 🔴 A PAID ORDER IS NEVER ASKED TO PAY, and this runs BEFORE the method
+  // branch because once the money has arrived the method no longer decides a
+  // next step — there isn't one.
+  //
+  // This was live and wrong. `/api/admin/order-email` rebuilds this email from
+  // the order row and already selects `payment_status` for a different check,
+  // but nothing here read it — so pressing Resend on an order that was ALREADY
+  // PAID sent the customer a "Pay $X by card →" button, or an e-Transfer
+  // address and security question, for money the store had received. The one
+  // moment somebody presses Resend is usually when a customer is confused, so
+  // it answered confusion by asking them to pay twice.
+  //
+  // ⚠️ Hand-built rather than a new admin-editable template key. A template
+  // needs a `email_templates` row, every migration here is applied by hand, and
+  // a receipt that stays inert until somebody remembers one gets reported as
+  // broken. The unpaid paths below are untouched.
+  //
+  // 🔑 This is also the receipt a charged-at-checkout card order will need —
+  // the one Kyle asked for, and portable to whichever processor is settled on,
+  // since it says nothing about how the money arrived.
+  if (String(o.payment_status || '').toLowerCase() === 'paid') {
+    return {
+      subject: `Payment received: ${orderNumber}`,
+      html: emailWrapper(`
+        <h2 style="margin:0 0 6px;font-size:22px;color:#111">Payment received</h2>
+        <p style="margin:0 0 24px;color:#6b7280">Thanks ${escapeHtml(String(o.name || ''))} — your payment has landed and your order is confirmed. Nothing further is needed from you.</p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${itemsTable}</table>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Paid</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total} CAD</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
+          ${notes ? `<tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Your note</td><td style="padding:4px 0;text-align:right;color:#374151">${escapeHtml(notes)}</td></tr>` : ''}
+        </table>
+        <p style="margin:0;font-size:13px;color:#9ca3af">We'll email tracking as soon as it ships, usually within 1–2 business days. Questions? Reply to this email.</p>
+      `),
+    };
+  }
 
   if (o.payment_method === 'etransfer') {
     // 🔴 Read HERE rather than taken as an argument, so no call site can forget
