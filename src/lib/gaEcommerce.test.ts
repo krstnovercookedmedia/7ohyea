@@ -161,8 +161,27 @@ describe('🔴 only on a TRANSITION', () => {
   it('the orders PATCH sends it, and reads the ids off cookies — never the body', () => {
     const route = noComments(read('src/app/api/orders/route.ts'));
     expect(route).toMatch(/gaEventFor\(prev,/);
-    expect(route).toMatch(/sendGaPurchase\(/);
+    // ⚠️ REWRITTEN in the change that moved the paid transition into
+    // `applyPaidOrder`, so a card charged at checkout does the same three
+    // things. The PURCHASE send lives there now; the REFUND send stays here,
+    // because leaving paid is not a paid transition. The property — a purchase
+    // is sent, and only on a real transition — is unchanged and still checked,
+    // one level down.
+    expect(route).toMatch(/applyPaidOrder\(/);
+    expect(route).not.toMatch(/sendGaPurchase\(/);
     expect(route).toMatch(/sendGaRefund\(/);
+    // ⚠️ NOT `noComments` here. Its first pattern strips JSX `{/* … */}`
+    // blocks, and `\s*` matches newlines — so against a plain .ts file whose
+    // first object-type member carries a `/** … */` doc comment it matches
+    // from that `{` all the way to the next `*/ }`, swallowing 5 KB of real
+    // code and silently passing every absence check. Measured: 6,698 bytes
+    // down to 1,762. A stripper for JSX must not be pointed at a lib file.
+    const paid = read('src/lib/orderPaid.ts')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(paid).toMatch(/sendGaPurchase\(/);
+    // 🔴 Still behind the transition gate. Without it, re-saving a paid order
+    // counts the revenue again — and `sendGaPurchase` will happily send twice.
+    expect(paid).toMatch(/gaEventFor\([\s\S]{0,40}?\)\s*===\s*'purchase'/);
     expect(route).toMatch(/req\.cookies\.get\('_ga'\)/);
     expect(route).not.toMatch(/body\.ga_client_id|body\.ga_session_id/);
     // ⚠️ Never in the INSERT: an unapplied migration would 500 every checkout.

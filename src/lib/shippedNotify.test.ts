@@ -116,15 +116,31 @@ describe('the orders PATCH uses it', () => {
     expect(route.slice(at, at + 700)).toMatch(/shipping\.shipped\.email_unsent/);
   });
 
-  it('⚠️ the shipped send is NOT inside the payment email’s catch', () => {
+  it('⚠️ a failing payment email cannot take the shipped one with it', () => {
     // They shared one bare `catch {}`, so a throw while sending the
     // payment-received notice skipped the shipped email entirely.
-    const paid = route.indexOf("kind: 'payment_received'");
+    //
+    // ⚠️ REWRITTEN in the change that moved the payment-received send into
+    // `applyPaidOrder` — this used to require both sends in this file with a
+    // `catch {}` between them, i.e. it pinned the MECHANISM. The property is
+    // unchanged and is now stronger: the paid work is behind its own call
+    // which swallows its own failures, and the shipped send has its own catch.
+    const paid = route.indexOf('applyPaidOrder(');
     const shipped = route.indexOf('shouldSendShipped(');
-    expect(paid).toBeGreaterThan(-1);
+    expect(paid, 'the PATCH no longer routes the paid transition').toBeGreaterThan(-1);
     expect(shipped).toBeGreaterThan(paid);
-    // A `} catch {}` closes the first block before the second one opens.
-    expect(route.slice(paid, shipped)).toMatch(/catch\s*\{\s*\}/);
+    // The shipped send is wrapped on its own, so nothing above can skip it.
+    expect(route.slice(shipped)).toMatch(/catch\s*\(e\)\s*\{/);
+    // And `applyPaidOrder` swallows its own failures, so it cannot escape into
+    // this handler and skip the shipped email.
+    // ⚠️ Asserted on CODE, never on a comment — a stripper removes the comment
+    // and the check then passes against a deleted guard.
+    const paidSrc = readFileSync(
+      join(process.cwd(), 'src/lib/orderPaid.ts'), 'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(paidSrc).toMatch(/reportError\('loyalty\.award'/);
+    // Each of the three steps is wrapped on its own.
+    expect((paidSrc.match(/catch/g) || []).length).toBeGreaterThanOrEqual(3);
   });
 });
 

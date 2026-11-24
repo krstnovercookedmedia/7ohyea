@@ -6,13 +6,13 @@ import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml, emailWrapper, adminEmails, escapeHtml } from '@/lib/email';
-import { renderEmail } from '@/lib/emailTemplates';
 import { requirePerm, clientIp } from '@/lib/admin-auth';
 import { normalizeEmail } from '@/lib/coupons';
 import { markCartConverted } from '@/lib/abandonedCart';
 import { getProducts } from '@/lib/productsServer';
+import { applyPaidOrder, type PaidOrderRow } from '@/lib/orderPaid';
 import { SITE } from '@/config/site';
-import { awardOrderPoints, reverseOrderPoints, getPointsBalance, getLoyaltyConfig } from '@/lib/loyalty';
+import { reverseOrderPoints, getLoyaltyConfig } from '@/lib/loyalty';
 import { reportError } from '@/lib/report';
 import { statusEffects } from '@/lib/orderStatus';
 import { partitionDeletable, MAX_DELETE, type DeletableOrder } from '@/lib/orderDelete';
@@ -24,7 +24,7 @@ import { shouldSendShipped, type ShippedState } from '@/lib/shippedNotify';
 import { absoluteUrl } from '@/lib/seo';
 import { orderPlacedEmail } from '@/lib/orderEmails';
 import { fetchAllRows } from '@/lib/pagedRows';
-import { gaClientIdFromCookie, gaSessionIdFromCookie, gaSessionCookieName, gaEventFor, sendGaPurchase, sendGaRefund, type PaidOrder } from '@/lib/gaPurchase';
+import { gaClientIdFromCookie, gaSessionIdFromCookie, gaSessionCookieName, gaEventFor, sendGaRefund, type PaidOrder } from '@/lib/gaPurchase';
 import { gaMeasurementId } from '@/lib/analytics';
 
 /**
@@ -686,27 +686,15 @@ export async function PATCH(req: NextRequest) {
     // Idempotent, so re-saving an already-paid order won't double-award. If the
     // order is later refunded or cancelled, reverse the ledger so the customer
     // keeps neither the points they earned nor the ones they redeemed.
-    let pointsEmailBlock = '';
+    // 🔴 Through `applyPaidOrder`, NOT inline, and that is what lets a card
+    // charged at checkout do the same three things. It awards the points,
+    // sends GA4's `purchase` on a real transition, and sends the
+    // payment-received receipt — one implementation, so a payment route cannot
+    // write `payment_status` to the table and silently skip all three. That is
+    // the `/api/admin/shipping` direct-write bug, which cost the shipped email
+    // on the one path a real parcel takes. See orderPaid.ts.
     if (payment_status === 'paid' && data) {
-      try {
-        await awardOrderPoints(supabase, data);
-        const uid = (data as { user_id?: string | null }).user_id;
-        if (uid) {
-          const cfg = await getLoyaltyConfig(supabase);
-          if (cfg.enabled) {
-            const { data: earnRow } = await supabase
-              .from('loyalty_points').select('points').eq('order_id', id).eq('type', 'earn').maybeSingle();
-            const earned = Number(earnRow?.points) || 0;
-            const balance = await getPointsBalance(supabase, uid);
-            if (earned > 0 || balance > 0) {
-              pointsEmailBlock = `<div style="background:#f4f2f3;border-radius:8px;padding:14px 18px;margin:0 0 20px">
-                <p style="margin:0;font-size:14px;color:#df413f;font-weight:700">${earned > 0 ? `You earned ${earned} loyalty point${earned === 1 ? '' : 's'}` : 'Loyalty points'}</p>
-                <p style="margin:4px 0 0;font-size:13px;color:#374151">Balance: <strong>${balance} point${balance === 1 ? '' : 's'}</strong>, worth <strong>$${(balance * cfg.redeemRate).toFixed(2)}</strong> off a future order.</p>
-              </div>`;
-            }
-          }
-        }
-      } catch (e) { await reportError('loyalty.award', e, { detail: { orderId: id } }); }
+      await applyPaidOrder(supabase, id, data as PaidOrderRow, prev);
     }
     // Cancelling used to do neither of these. The trigger was
     // `payment_status === 'cancelled'`, but the admin panel cancels an order by
@@ -729,32 +717,23 @@ export async function PATCH(req: NextRequest) {
     // `refund`, or GA would go on counting revenue that was given back. Only on
     // a transition, so re-saving a paid order cannot count it twice. Awaited
     // and bounded; it never throws. See gaPurchase.ts.
+    // ⚠️ The `purchase` half moved into `applyPaidOrder` above, which uses this
+    // same `gaEventFor` gate — re-saving a paid order still counts nothing.
+    // The refund half stays HERE, because leaving paid is not a paid
+    // transition and has nothing to do with receipts or points.
     if (data) {
-      const gaEvent = gaEventFor(prev, { payment_status, fulfillment_status });
-      if (gaEvent === 'purchase') {
-        try { await sendGaPurchase(data as PaidOrder, await getProducts()); } catch { /* analytics never fails a PATCH */ }
-      } else if (gaEvent === 'refund') {
+      if (gaEventFor(prev, { payment_status, fulfillment_status }) === 'refund') {
         try { await sendGaRefund(data as PaidOrder); } catch { /* analytics never fails a PATCH */ }
       }
     }
 
     // Customer status emails (best-effort — never block the update).
     // Hoisted out of the try below so both sends read the same updated row.
+    // ⚠️ The payment-received email moved into `applyPaidOrder` too, so that it
+    // travels with the points block it carries — the two were always one
+    // thought and a payment route needs both. It reports its own failures now,
+    // where this call site ignored `sendEmail`'s return entirely.
     const o = data as { email?: string; order_number?: string; total?: number; carrier?: string; tracking_number?: string | null };
-    try {
-      if (payment_status === 'paid' && o?.email) {
-        const paid = await renderEmail('payment_received', {
-          orderNumber: o.order_number || '',
-          total: Number(o.total || 0).toFixed(2),
-        });
-        // Slip the points summary in just before the email's closing tag.
-        const html = pointsEmailBlock && paid.html.includes('</body>')
-          ? paid.html.replace('</body>', `${pointsEmailBlock}</body>`)
-          : paid.html + pointsEmailBlock;
-        await sendEmail(o.email, paid.subject, html, undefined, { kind: 'payment_received', orderNumber: o.order_number });
-      }
-
-    } catch {}
 
     // 🔴 Its OWN try/catch, outside the one above, and that is a fix rather
     // than tidying. Both emails used to sit in one bare `catch {}`, so a throw
