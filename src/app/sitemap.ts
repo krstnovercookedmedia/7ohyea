@@ -21,6 +21,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: BASE, priority: 1.0, changeFrequency: 'weekly' as const, lastModified: now },
     { url: `${BASE}/shop`, priority: 0.9, changeFrequency: 'weekly' as const, lastModified: now },
+    // Category landing pages (2026-11-25 sprint) — see categoryPages.ts.
+    { url: `${BASE}/7oh-tablets`, priority: 0.85, changeFrequency: 'weekly' as const, lastModified: now },
+    { url: `${BASE}/mgm-15`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: now },
     { url: `${BASE}/about`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: now },
     { url: `${BASE}/learn`, priority: 0.8, changeFrequency: 'monthly' as const, lastModified: now },
     { url: `${BASE}/blog`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: now },

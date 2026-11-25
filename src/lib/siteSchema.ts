@@ -175,3 +175,56 @@ export function shopCollectionSchema(products: { id: string; name: string }[]): 
       : {}),
   };
 }
+
+/**
+ * A category landing page (`/7oh-tablets`, `/mgm-15`): CollectionPage +
+ * ItemList + BreadcrumbList in one graph (2026-11-25 sprint).
+ *
+ * Same rules as `shopCollectionSchema` above, for the same reasons: entries are
+ * `url` + `name` and NO offer (the product page is the one file that may
+ * declare a `Product`), the list comes from the live catalogue, and an empty
+ * list is omitted rather than published as "this range is empty".
+ */
+export function categoryCollectionSchema(
+  slug: string,
+  name: string,
+  products: { id: string; name: string }[],
+): Record<string, unknown> {
+  const url = absoluteUrl(`/${slug}`);
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${url}#collection`,
+        url,
+        name,
+        isPartOf: { '@id': SITE_ID },
+        breadcrumb: { '@id': `${url}#breadcrumb` },
+        ...(products.length
+          ? {
+              mainEntity: {
+                '@type': 'ItemList',
+                numberOfItems: products.length,
+                itemListElement: products.map((p, i) => ({
+                  '@type': 'ListItem',
+                  position: i + 1,
+                  name: p.name,
+                  url: absoluteUrl(`/product/${p.id}`),
+                })),
+              },
+            }
+          : {}),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${url}#breadcrumb`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+          { '@type': 'ListItem', position: 2, name: 'Shop', item: absoluteUrl('/shop') },
+          { '@type': 'ListItem', position: 3, name, item: url },
+        ],
+      },
+    ],
+  };
+}

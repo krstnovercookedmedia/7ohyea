@@ -114,7 +114,8 @@ describe('against the real map', () => {
     const d = findRedirectDrift(PRODUCTS.map(p => p.id), ALL_REDIRECTS, []);
     expect(d.dead).toEqual([]);
     // And it genuinely looked at the product redirects rather than at nothing.
-    expect(d.checked).toBeGreaterThanOrEqual(10);
+    // 9 since 2026-11-25: the lemon tablet's Wix URL now points at /shop.
+    expect(d.checked).toBeGreaterThanOrEqual(9);
   });
 
   it('every retired id is still a real product', () => {

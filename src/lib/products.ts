@@ -146,14 +146,21 @@ export const PRODUCTS: Product[] = [
     serving: 'Not for human consumption',
   },
   {
+    // 🔴 The id says grape; the product sold under it has been PINEAPPLE since
+    // the owner renamed it in /admin (ids are fixed after creation). This
+    // fallback still said Grape, and because the product page is a client
+    // component seeded from this list, the server-rendered H1 read "Grape" under
+    // a "Pineapple" <title> — the mismatch the 2026-11-25 sprint audit found.
+    // Kept in step with the live row, image included.
     id: 'grape-15', batch: '7OH-2501-GR',
-    name: '15 mg 7OH Tablet - Grape',
+    img: 'https://gqyvpfdxczvzevughqkx.supabase.co/storage/v1/object/public/product-images/grape-15-4948fbef9e.webp',
+    name: '15 mg 7OH Tablet - Pineapple',
     sub: 'Lowest strength',
     cat: 'tab7oh', strength: 's15', tone: 't3',
     price: 3, count: 'Single tablet · 15 mg 7OH',
     mg: '15 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 0, reviews: 0,
-    blurb: 'A calibrated 15 mg 7-hydroxymitragynine reference tablet in a Grape profile. Research-grade and lab-tested for consistent, reproducible alkaloid content batch to batch.',
+    blurb: 'A 15 mg 7-hydroxymitragynine tablet in a Pineapple profile, pressed in British Columbia from third-party lab-tested powder.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
@@ -276,7 +283,7 @@ export const PRODUCTS: Product[] = [
     id: 'cherry-30', img: '/products/cherry-30.webp', batch: 'MGM-2505-CH',
     name: '30 mg MGM-15 Tablet - Cherry',
     sub: 'Higher concentration',
-    cat: 'mgm', strength: 's30', tone: 't6',
+    featured: true, cat: 'mgm', strength: 's30', tone: 't6',
     price: 9, compareAt: 10, count: 'Single tablet · 30 mg MGM-15',
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 6,
@@ -492,7 +499,7 @@ export const PRODUCTS: Product[] = [
     id: 'lemon-mit-100', img: '/products/lemon-mit-100.webp', batch: 'MIT-2501-LM',
     name: '100 mg Mitragynine Tablet - Lemon',
     sub: 'Mitragynine reference',
-    featured: true, cat: 'mit', strength: 'pure', tone: 't4',
+    cat: 'mit', strength: 'pure', tone: 't4',
     price: 2.4, compareAt: 3.5, count: 'Single tablet · 100 mg mitragynine',
     mg: '100 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.7, reviews: 16,
@@ -593,7 +600,10 @@ export const EDU = {
 // that lives in code, which is the same force behind `RETIRED_PRODUCT_IDS`.
 // ⚠️ So do not read this slot as a preference. It holds whichever 50 mg tablet
 // is on sale, and the test is what notices when that stops being true.
-export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'orange-50', 'lemon-mit-100'];
+// ⚠️ `lemon-mit-100` swapped for `cherry-30` 2026-11-25 when the lemon tablet
+// was found switched off — the fourth slot is the one mitragynine/MGM product
+// line on sale, not a merchandising preference.
+export const FEATURED_IDS = ['berry-cherry-15', 'blue-razz-30', 'cherry-30', 'orange-50'];
 
 /**
  * How many products Top Picks shows.

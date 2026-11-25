@@ -19,9 +19,14 @@ export const metadata: Metadata = {
   // them back; a title that names only tablets sends anyone searching for
   // powder somewhere else, which is the exact failure the original note
   // described in the other direction.
-  title: 'Buy 7OH in Canada | Shop Tablets & Powder',
+  // ⚠️ Changed 2026-11-25 (sprint brief). "Buy 7OH Canada" now lives on the
+  // home page alone; the brief's "| Lab-Tested" suffix was dropped because it
+  // would assert testing of the tablets, which is false.
+  title: 'Shop 7OH Tablets & Powder in Canada',
+  // No testing claim here: the shop also lists SR17018 and pseudoindoxyl
+  // products, and nobody has confirmed those powders are tested.
   description:
-    'Buy 7OH in Canada. Research-grade 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, plus full-spectrum blends, mitragynine and loose powder sold by the gram.',
+    'Browse 7OH tablets in 15, 30, 50 and 80 mg, MGM-15, mitragynine and powder by the gram. Pressed and packed in BC. Ships Canada-wide. Research use only.',
   alternates: { canonical: '/shop' },
   openGraph: {
     title: 'Buy 7OH in Canada — Shop Tablets & Powder | 7OHYEA',

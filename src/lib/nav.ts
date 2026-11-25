@@ -34,6 +34,11 @@ export const NAV_LINKS: NavLink[] = [
  * see RETIRED_ROUTES in redirects.ts.
  */
 export const MORE_LINKS: NavLink[] = [
+  // Category landing pages (2026-11-25 sprint). First, because on a phone this
+  // sheet is the only menu, and "where are the 7OH tablets" is its most likely
+  // question.
+  { href: '/7oh-tablets', label: '7OH Tablets' },
+  { href: '/mgm-15', label: 'MGM-15' },
   { href: '/reviews', label: 'Customer Reviews' },
   { href: '/legality', label: 'Is 7OH Legal?' },
   { href: '/wholesale', label: 'Wholesale' },

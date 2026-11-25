@@ -61,7 +61,7 @@ begin
     -- the worst a stale list here can do is seed three instead of four.
     update public.products
        set featured = true
-     where id in ('berry-cherry-15', 'blue-razz-30', 'orange-50', 'lemon-mit-100')
+     where id in ('berry-cherry-15', 'blue-razz-30', 'cherry-30', 'orange-50')
        and active = true;
     raise notice 'featured column created and seeded';
   else

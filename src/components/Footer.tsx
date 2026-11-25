@@ -147,7 +147,8 @@ export default function Footer() {
                   doing any work. */}
               {[
                 { href: '/shop', label: 'All Products' },
-                { href: '/shop', label: '7OH Tablets' },
+                { href: '/7oh-tablets', label: '7OH Tablets' },
+                { href: '/mgm-15', label: 'MGM-15' },
                 { href: '/wholesale', label: 'Wholesale' },
                 { href: '/shipping', label: 'Shipping & Returns' },
               ].map(({ href, label }) => (

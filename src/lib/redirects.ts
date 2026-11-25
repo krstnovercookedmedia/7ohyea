@@ -123,6 +123,14 @@ export const RETIRED_PRODUCT_IDS = [
   'wild-berry-50',
   'fruit-punch-50',
   'fullspectrum-lemonade-15',
+  // 🔴 Added 2026-11-25. Switched off in /admin (it is absent from the live
+  // catalogue, not merely at stock 0), while its Wix URL — 186 impressions, 26
+  // clicks, the best-performing mitragynine page — was still 308ing straight
+  // into "Product not found". Found by the sprint audit, not by the cron.
+  // ⏭️ If it is only SOLD OUT, the better answer is `active = true` with stock
+  // 0: the page then stays live showing "Out of stock" with OutOfStock schema,
+  // and this line and its redirect move back.
+  'lemon-mit-100',
 ] as const;
 
 /*
@@ -191,7 +199,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // for Blue Raspberry got a grid to search again.
   { source: '/product-page/buy-7oh-canada-30mg-blue-raspberry-tablet', destination: '/product/blue-razz-30', permanent: true },   // 1700 impr, 37 clicks
   { source: '/product-page/buy-7oh-canada-15mg-tablet-berry-cherry-tablet', destination: '/product/berry-cherry-15', permanent: true }, // 926 impr
-  { source: '/product-page/buy-100mg-mitragynine-lemon-kratom-extract-tablet-canada', destination: '/product/lemon-mit-100', permanent: true }, // 186 impr, 26 clicks
+  { source: '/product-page/buy-100mg-mitragynine-lemon-kratom-extract-tablet-canada', destination: '/shop', permanent: true }, // 186 impr, 26 clicks · switched off by 2026-11-25, see RETIRED_PRODUCT_IDS
   { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/shop', permanent: true },  // 82 impr · retired again 2026-10-11, see RETIRED_PRODUCT_IDS
   { source: '/product-page/80mg-7oh-tablet-spearmint', destination: '/product/spearmint-80', permanent: true },                   // 42 impr
   { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/shop', permanent: true },                            // 39 impr · retired 2026-10-13, see RETIRED_PRODUCT_IDS
@@ -285,6 +293,10 @@ export const EXACT_REDIRECTS: Redirect[] = [
   // A typo variant of an article that DOES exist (/post/mgm-15-vs-7oh, 1410
   // impressions), so it goes to the real thing rather than the index.
   { source: '/post/mgm-15-vs-7-oh', destination: '/blog/mgm-15-vs-7oh', permanent: true },
+  // A second spelling of the same article, found 404ing by the 2026-11-25
+  // sprint audit: the `/post/:slug` pattern below sent it to
+  // `/blog/mgm15-vs-7oh`, which does not exist.
+  { source: '/post/mgm15-vs-7oh', destination: '/blog/mgm-15-vs-7oh', permanent: true },
   // Never imported. `mitragynine-vs-7-hydroxymitragynine` looked like the
   // closest match on title alone — but the old article's content cannot be read
   // from here, and pointing a ranking URL at an article that turns out to answer

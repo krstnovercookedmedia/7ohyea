@@ -33,26 +33,19 @@ export const metadata: Metadata = {
   // "Shop … — 7OHYEA" and says which page it is. `default` is not templated, so
   // whatever it carries is the whole string.
   //
-  // 🔴 **Set verbatim by the owner, 2026-09-22.** It reads as two head terms
-  // and NO brand — deliberately, and it is the reason `default` is not
-  // templated. "Buy MGM 15 Canada" is the second term: `cherry-30` is a live
-  // MGM-15 product with its own `/shop` category, so the claim is true and the
-  // page can answer the query. 34 characters, well inside where Google
-  // truncates. **Don't "restore" `| 7OHYEA` to match the other pages** — that
-  // spends part of the site's most valuable line on a word with no search
-  // demand behind it yet, which is the state this title was changed away from
-  // in the first place.
-  //
-  // ⚠️ The casing is the owner's too (`7oh`, `MGM 15` — the site writes `7OH`
-  // and `MGM-15` everywhere else). Google matches case- and hyphen-
-  // insensitively, so this is how the result LOOKS, not what it ranks for.
-  title: { default: 'Buy 7oh Canada | Buy MGM 15 Canada', template: '%s — 7OHYEA' },
-  // ⚠️ This said "Lab-tested … tablets. Independently verified purity." until
-  // 2026-09-22 — the claim the 2026-09-06 sweep removed from ~50 places. It
-  // survived because the guard requires "lab-tested" within 30 characters of
-  // "tablets" and here they sat 60 apart, so the pattern read past it. Only the
-  // POWDERS are tested; see "WHERE THE TESTING ACTUALLY HAPPENS" in CLAUDE.md.
-  description: 'Buy 7OH in Canada — 7-hydroxymitragynine tablets in 15 mg, 30 mg and 50 mg, pressed in British Columbia from third-party tested powders. Ships Canada-wide.',
+  // 🔴 **Changed 2026-11-25 for the 30/60/90 sprint, from the owner's
+  // 2026-09-22 verbatim "Buy 7oh Canada | Buy MGM 15 Canada".** The MGM-15 head
+  // term moved to its own landing page (`/mgm-15`), which can actually rank for
+  // it — a home page cannot answer two queries at once. The sprint brief's
+  // wording was "Lab-Tested 7-OH Tablets"; that claim is FALSE of the tablets
+  // (only the powders are tested — "WHERE THE TESTING ACTUALLY HAPPENS" in
+  // CLAUDE.md), so "Made in BC" carries the trust half instead. `default` is not
+  // templated, so the brand is written out here. 49 characters.
+  title: { default: 'Buy 7OH Canada | 7-OH Tablets Made in BC | 7OHYEA', template: '%s — 7OHYEA' },
+  // ⚠️ "lab-tested" is attached to the POWDER here, never to "tablets" — the
+  // distinction testingCopy.test.ts guards. "COA on request" because nothing is
+  // posted; every product page offers it by email. 162 characters.
+  description: '7-hydroxymitragynine research tablets in 15, 30 and 50 mg, pressed in BC from third-party lab-tested powder. COA on request. Ships Canada-wide. Research use only.',
   keywords: ['buy 7OH Canada', '7-hydroxymitragynine', '7OH', 'research grade', 'third-party tested powder', 'kratom alkaloid', 'British Columbia', 'Canada'],
   authors: [{ name: '7OHYEA' }],
   creator: '7OHYEA',
