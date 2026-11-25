@@ -175,6 +175,25 @@ export const welcomeSchema = z.object({
   name: shortText(120).optional(),
 });
 
+/**
+ * Paying for an order by card through Square.
+ *
+ * 🔴 **THERE IS NO AMOUNT HERE, DELIBERATELY.** The figure charged is read
+ * from the order row on the server. A body-supplied amount would let a
+ * crafted request pay a dollar for a $400 basket — the same rule the subtotal
+ * and the parcel's `unit` already follow.
+ *
+ * ⚠️ `idempotencyKey` comes from the CLIENT and must be reused across a retry
+ * of the same attempt, which is what makes a dropped connection safe. A new
+ * attempt (a second card after a decline) is a new key. Square caps it at 45
+ * characters; a UUID is 36.
+ */
+export const squarePaySchema = z.object({
+  orderNumber: z.string().trim().min(3).max(40),
+  sourceId: z.string().trim().min(1).max(1024),
+  idempotencyKey: z.string().trim().min(8).max(45),
+});
+
 export const abandonedCartSchema = z.object({
   email,
   items: z.array(orderLine).max(50).optional(),

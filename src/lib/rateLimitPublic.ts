@@ -65,6 +65,12 @@ export const LIMITS = {
   review:   { key: 'review',   max: 5,  windowMs: 60 * 60_000, message: 'Too many reviews submitted. Please try again later.' },
   chat:     { key: 'chat',     max: 30, windowMs: 10 * 60_000, message: 'You are sending messages very quickly. Please slow down.' },
   discount: { key: 'discount', max: 15, windowMs: 10 * 60_000, message: 'Too many code attempts. Please wait a few minutes.' },
+  // 🔴 A public endpoint that charges a card is the classic CARD-TESTING
+  // target: someone runs stolen numbers through it to find which still work,
+  // and every attempt costs the store a gateway fee and reputational damage
+  // with Square. A real customer needs one or two tries — a declined card
+  // then a different one — so the budget is tight on purpose.
+  squarePay:{ key: 'squarePay',max: 8,  windowMs: 15 * 60_000, message: 'Too many payment attempts. Please wait a few minutes or contact us.' },
   order:    { key: 'order',    max: 10, windowMs: 15 * 60_000, message: 'Too many orders from this connection. Please contact us if this is a mistake.' },
   // Generous, because it fires on every address keystroke that completes a
   // postal code and a real shopper legitimately re-quotes while editing. The
