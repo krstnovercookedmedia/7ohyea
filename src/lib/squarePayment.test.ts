@@ -320,7 +320,12 @@ describe('server-only', () => {
         const p = join(dir, name);
         if (statSync(p).isDirectory()) { walk(p); continue; }
         if (!/\.tsx?$/.test(name) || /\.test\.tsx?$/.test(name)) continue;
-        if (readFileSync(p, 'utf8').includes('SQUARE_ACCESS_TOKEN')) hits.push(p.replace(src, 'src'));
+        // ⚠️ Comment-stripped. `squareClient.ts` NAMES the variable in a doc
+        // comment in order to say it must never read it, and matching raw
+        // text reports that explanation as the bug — noComments() again.
+        const code = readFileSync(p, 'utf8')
+          .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        if (code.includes('SQUARE_ACCESS_TOKEN')) hits.push(p.replace(src, 'src'));
       }
     };
     walk(src);
