@@ -28,6 +28,7 @@ import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
+import SquareCardForm, { type SquareCardHandle } from '@/components/SquareCardForm';
 import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import { ETRANSFER_BANNER_ENABLED, ETRANSFER_BANNER_LEAD, etransferBannerText } from '@/lib/etransferBanner';
@@ -141,6 +142,10 @@ interface EtransferOrder {
   /** Whether the checkout newsletter box was ticked. Absent on an order saved
    *  before this existed — which is NOT the same as false: see PostOrderInvite. */
   subscribed?: boolean;
+  /** The card was charged at checkout. Absent on every order placed before
+   *  Square went native, and on every e-Transfer and crypto order — which is
+   *  why the pay panels below check it rather than assuming. */
+  paid?: boolean;
 }
 
 function StepBar({ step }: { step: 'cart' | 'checkout' }) {
@@ -331,6 +336,13 @@ export default function CartPage() {
   // — and to a screen reader that IS a name error.
   const [formError, setFormError] = useState('');
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
+  // 🔴 TRUE ONLY IF THE CARD FIELDS ACTUALLY MOUNTED. Everything about the
+  // native card flow hangs off this one flag, and it is set by the form
+  // itself rather than from config — so with no credentials, or with sandbox
+  // credentials on the live storefront, the form renders null, this stays
+  // false, and checkout behaves byte-for-byte as it did before Square.
+  const [cardReady, setCardReady] = useState(false);
+  const cardRef = useRef<SquareCardHandle>(null);
   // 🔴 The e-Transfer security question/answer, editable in /admin → Emails.
   // Fetched on MOUNT rather than when the pay panel appears: the panel renders
   // after the order POST returns, so this has normally landed and the fields
@@ -1028,6 +1040,48 @@ export default function CartPage() {
         if (expressMode) clearBuyNow(); else clearCart();
         try { localStorage.removeItem('7oh_ref'); } catch {}
         const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod, subscribed: form.subscribe === true };
+
+        // 🔴 THE CARD IS CHARGED AFTER THE ORDER EXISTS, never before.
+        // A charge with no order behind it is money taken that nothing can
+        // ship and nothing can refund automatically; an order with no charge
+        // is just an unpaid order the customer can still pay by link. So the
+        // order is placed first and this is the second step.
+        //
+        // ⚠️ EVERY failure here leaves `order.paid` false and falls through to
+        // the existing pay-by-link panel. A card that declines, a token that
+        // will not mint, Square unreachable — the customer still has a real
+        // order and a way to pay for it. Nothing in this block may throw.
+        if (form.paymentMethod === 'card' && cardReady) {
+          try {
+            const cardToken = await cardRef.current?.tokenize();
+            if (cardToken) {
+              const payRes = await fetch('/api/square/pay', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  orderNumber: order.orderNumber,
+                  sourceId: cardToken,
+                  // 🔴 Minted HERE, once, and reused if this exact request is
+                  // retried. Generated inside the route it would be fresh on
+                  // every attempt, which is the double-charge safeguard gone.
+                  idempotencyKey: crypto.randomUUID(),
+                }),
+              });
+              const payData = await payRes.json().catch(() => ({}));
+              if (payRes.ok && payData?.ok) {
+                order.paid = true;
+              } else if (payData?.error) {
+                // Shown on the confirmation screen beside the fallback, so the
+                // customer knows why they are being asked to pay another way.
+                setFormError(payData.error);
+              }
+            }
+            // A null token means the form already told them which field is
+            // wrong; nothing to add here.
+          } catch {
+            // Network or parse. The order stands; the link still works.
+          }
+        }
         // Persist so the payment instructions survive leaving/returning.
         try {
           localStorage.setItem('7oh_last_order', JSON.stringify(order));
@@ -1050,9 +1104,14 @@ export default function CartPage() {
   if (etransferOrder) {
     const isPreview = etransferOrder.orderNumber === 'ORD-PREVIEW';
     const showAll = isPreview || !etransferOrder.method;
-    const showCard = showAll || etransferOrder.method === 'card';
-    const showEtransfer = showAll || etransferOrder.method === 'etransfer';
-    const showCrypto = showAll || etransferOrder.method === 'crypto';
+    // 🔴 A PAID ORDER IS NEVER SHOWN A WAY TO PAY. `paid` is set only when
+    // Square answered COMPLETED for this order, so an e-Transfer order, a
+    // crypto order, a declined card and every order placed before Square went
+    // native all still get their instructions exactly as before.
+    const alreadyPaid = etransferOrder.paid === true;
+    const showCard = !alreadyPaid && (showAll || etransferOrder.method === 'card');
+    const showEtransfer = !alreadyPaid && (showAll || etransferOrder.method === 'etransfer');
+    const showCrypto = !alreadyPaid && (showAll || etransferOrder.method === 'crypto');
     return (
       <div className="rise">
         <div className="wrap" style={{ padding: '64px 32px', maxWidth: 640 }}>
@@ -1062,11 +1121,15 @@ export default function CartPage() {
                 <path d="M20 6L9 17l-5-5"/>
               </svg>
             </div>
-            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>{showAll ? 'Order confirmed. Choose how to pay' : 'Order confirmed'}</h1>
+            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>{alreadyPaid ? 'Payment received' : showAll ? 'Order confirmed. Choose how to pay' : 'Order confirmed'}</h1>
             <p style={{ fontSize: 15, color: 'var(--ink-3)' }}>
               {etransferOrder.orderNumber} · Confirmation sent to {etransferOrder.email}
             </p>
-            {!showAll && (
+            {alreadyPaid ? (
+              <p style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 6 }}>
+                Your card has been charged and your order is confirmed. Nothing further is needed — we&rsquo;ll email tracking as soon as it ships.
+              </p>
+            ) : !showAll && (
               <p style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 6 }}>Complete your payment below to finish.</p>
             )}
           </div>
@@ -1917,9 +1980,27 @@ export default function CartPage() {
                       {liveRates.length === 0 && <>Shipping times are estimates, not guaranteed. </>}
                       Orders placed before <strong>2:00 PM PT</strong> on a business day ship the same day; times shown are business days and don&apos;t include weekends or holidays. There&apos;s no delivery on weekends, so weekend orders are processed and shipped the next business day.
                     </p>
-                    {(form.paymentMethod === 'card' || form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') && (
+                    {/* 🔴 NOT shown when the card is charged here. It tells
+                        the customer their order waits for a payment they must
+                        go and send — true for e-Transfer and crypto, and the
+                        opposite of the truth once the card is taken at
+                        checkout. Gated on `cardReady`, which is the form
+                        having actually mounted, so it reappears by itself
+                        whenever the native flow is unavailable. */}
+                    {((form.paymentMethod === 'card' && !cardReady) || form.paymentMethod === 'etransfer' || form.paymentMethod === 'crypto') && (
                       <p style={{ margin: '8px 0 0', fontWeight: 600, color: 'var(--warn)' }}>
                         Please don&apos;t place an order unless you&apos;re able to send payment right away. Your order won&apos;t be processed until we receive it.
+                      </p>
+                    )}
+                    {/* The card fields themselves. Renders null unless Square
+                        is configured AND allowed on this host, so on the live
+                        storefront today this is nothing at all. */}
+                    {form.paymentMethod === 'card' && (
+                      <SquareCardForm ref={cardRef} onReady={setCardReady} />
+                    )}
+                    {form.paymentMethod === 'card' && cardReady && (
+                      <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--ink-3)' }}>
+                        Your card is charged when you place the order. Nothing further to do afterwards.
                       </p>
                     )}
                     {(form.paymentMethod === 'card' || form.paymentMethod === 'debit') && (

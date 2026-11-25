@@ -1,0 +1,128 @@
+// Wiring the card form into the cart.
+//
+// 🔴 THE RULE THIS PINS: with Square unconfigured — or with sandbox
+// credentials on the live storefront — checkout must behave exactly as it did
+// before any of this existed. The whole native flow hangs off `cardReady`,
+// which the FORM sets when its fields actually mount, so there is one switch
+// and it cannot be true while the form is absent.
+//
+// ⚠️ Static. The cart is a 2,000-line client component and this project has no
+// DOM test setup. The browser check is `scratchpad/shoot-checkout.js`, and the
+// real proof is a tokenize against Square's sandbox on a preview deploy.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const raw = readFileSync(join(process.cwd(), 'src/app/cart/page.tsx'), 'utf8');
+// ⚠️ Comment-stripped: this file's own prose quotes most of what is checked
+// for, including the sentence the card flow removes.
+const src = raw
+  .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, '')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/^\s*\/\/.*$/gm, '');
+
+describe('🔴 one switch, set by the form itself', () => {
+  it('cardReady starts false and is set by the form', () => {
+    // Derived from config instead, it could be true while the form rendered
+    // null — and the cart would wait for a token that never comes.
+    expect(src).toMatch(/const \[cardReady, setCardReady\] = useState\(false\)/);
+    expect(src).toMatch(/<SquareCardForm ref=\{cardRef\} onReady=\{setCardReady\} \/>/);
+  });
+
+  it('the cart never reads Square config to decide', () => {
+    // One source of truth. Two would eventually disagree about whether a card
+    // can be taken, and the one that matters is whichever the charge reads.
+    expect(src).not.toMatch(/squareFormAllowed|squareClientConfig|NEXT_PUBLIC_SQUARE/);
+  });
+
+  it('🔴 never imports the server half', () => {
+    expect(src).not.toMatch(/squarePayment|SQUARE_ACCESS_TOKEN/);
+  });
+});
+
+describe('🔴 the charge happens AFTER the order exists', () => {
+  it('is inside the branch where the order came back', () => {
+    // A charge with no order behind it is money taken that nothing can ship.
+    const orderOk = src.indexOf('if (data.order) {');
+    const charge = src.indexOf("fetch('/api/square/pay'");
+    expect(orderOk).toBeGreaterThan(-1);
+    expect(charge).toBeGreaterThan(orderOk);
+  });
+
+  it('sends the order number and the token, and NO amount', () => {
+    const body = src.slice(src.indexOf("fetch('/api/square/pay'"), src.indexOf("fetch('/api/square/pay'") + 700);
+    expect(body).toMatch(/orderNumber: order\.orderNumber/);
+    expect(body).toMatch(/sourceId: cardToken/);
+    expect(body).not.toMatch(/total|amount|price/i);
+  });
+
+  it('🔴 mints the idempotency key in the browser, once per attempt', () => {
+    // Generated inside the route it would be fresh on every retry, which is
+    // the double-charge safeguard gone.
+    expect(src).toMatch(/idempotencyKey: crypto\.randomUUID\(\)/);
+  });
+
+  it('🔴 is gated on BOTH the method and the form being ready', () => {
+    expect(src).toMatch(/form\.paymentMethod === 'card' && cardReady/);
+  });
+});
+
+describe('🔴 every failure falls back to the existing flow', () => {
+  it('the charge cannot throw out of checkout', () => {
+    const block = src.slice(src.indexOf("if (form.paymentMethod === 'card' && cardReady)"));
+    expect(block.slice(0, 1800)).toMatch(/try \{/);
+    expect(block.slice(0, 1800)).toMatch(/catch \{/);
+  });
+
+  it('paid is set ONLY when the route said ok', () => {
+    // Anything less and a declined card shows a confirmation screen with no
+    // way to pay, for an order nobody has been paid for.
+    expect(src).toMatch(/if \(payRes\.ok && payData\?\.ok\) \{\s*order\.paid = true;/);
+  });
+
+  it('a declined card still reaches the pay-by-link panel', () => {
+    // `paid` stays false, so showCard is true and the existing panel renders.
+    expect(src).toMatch(/const alreadyPaid = etransferOrder\.paid === true;/);
+    expect(src).toMatch(/const showCard = !alreadyPaid &&/);
+  });
+});
+
+describe('🔴 a paid order is never shown a way to pay', () => {
+  it('all three panels are suppressed', () => {
+    for (const re of [/const showCard = !alreadyPaid &&/, /const showEtransfer = !alreadyPaid &&/, /const showCrypto = !alreadyPaid &&/]) {
+      expect(src).toMatch(re);
+    }
+  });
+
+  it('and the heading says so', () => {
+    expect(src).toMatch(/alreadyPaid \? 'Payment received'/);
+  });
+
+  it('⚠️ keyed on `paid === true`, never on the method', () => {
+    // An e-Transfer order, a crypto order, a declined card and every order
+    // placed before Square went native all still get their instructions.
+    expect(src).toMatch(/etransferOrder\.paid === true/);
+    expect(src).not.toMatch(/alreadyPaid = .*method === 'card'/);
+  });
+});
+
+describe('🔴 copy that would become false', () => {
+  it('the pay-later warning is dropped for a card charged here', () => {
+    // "Your order won't be processed until we receive it" is the opposite of
+    // the truth once the card is taken at checkout — and it reappears by
+    // itself whenever the native flow is unavailable.
+    expect(src).toMatch(/\(form\.paymentMethod === 'card' && !cardReady\) \|\| form\.paymentMethod === 'etransfer'/);
+  });
+
+  it('e-Transfer and crypto keep it', () => {
+    const i = src.indexOf("Please don&apos;t place an order");
+    expect(i).toBeGreaterThan(-1);
+    const gate = src.slice(Math.max(0, i - 300), i);
+    expect(gate).toMatch(/'etransfer'/);
+    expect(gate).toMatch(/'crypto'/);
+  });
+
+  it('and says what DOES happen instead', () => {
+    expect(src).toMatch(/Your card is charged when you place the order/);
+  });
+});
