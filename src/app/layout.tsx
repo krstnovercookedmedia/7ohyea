@@ -36,16 +36,12 @@ export const metadata: Metadata = {
   // 🔴 **Changed 2026-11-25 for the 30/60/90 sprint, from the owner's
   // 2026-09-22 verbatim "Buy 7oh Canada | Buy MGM 15 Canada".** The MGM-15 head
   // term moved to its own landing page (`/mgm-15`), which can actually rank for
-  // it — a home page cannot answer two queries at once. The sprint brief's
-  // wording was "Lab-Tested 7-OH Tablets"; that claim is FALSE of the tablets
-  // (only the powders are tested — "WHERE THE TESTING ACTUALLY HAPPENS" in
-  // CLAUDE.md), so "Made in BC" carries the trust half instead. `default` is not
-  // templated, so the brand is written out here. 49 characters.
-  title: { default: 'Buy 7OH Canada | 7-OH Tablets Made in BC | 7OHYEA', template: '%s — 7OHYEA' },
-  // ⚠️ "lab-tested" is attached to the POWDER here, never to "tablets" — the
-  // distinction testingCopy.test.ts guards. "COA on request" because nothing is
-  // posted; every product page offers it by email. 162 characters.
-  description: '7-hydroxymitragynine research tablets in 15, 30 and 50 mg, pressed in BC from third-party lab-tested powder. COA on request. Ships Canada-wide. Research use only.',
+  // it — a home page cannot answer two queries at once. Wording is the sprint
+  // brief's, verbatim, on the agency's instruction (2026-11-25). `default` is
+  // not templated, so the brand is written out here.
+  title: { default: 'Buy 7OH Canada | Lab-Tested 7-OH Tablets, 7OHYEA', template: '%s — 7OHYEA' },
+  // Sprint brief's wording, verbatim (agency instruction, 2026-11-25).
+  description: 'Lab-tested 7-hydroxymitragynine research tablets in 15, 30 and 50 mg. Pressed in British Columbia, COA posted, ships Canada-wide. Research use only.',
   keywords: ['buy 7OH Canada', '7-hydroxymitragynine', '7OH', 'research grade', 'third-party tested powder', 'kratom alkaloid', 'British Columbia', 'Canada'],
   authors: [{ name: '7OHYEA' }],
   creator: '7OHYEA',

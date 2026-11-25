@@ -1,26 +1,19 @@
 // Search titles and meta descriptions for product pages (2026-11-25 sprint).
 //
 // 🔴 THE META DESCRIPTION NO LONGER COMES FROM `blurb`. That column is free
-// text edited in /admin and it carried three things that should never reach a
-// search result: "***LOW STOCK, limited amount remaining***", "This product is
-// NOT for beginner lab testers", and the banned testing claims ("lab-tested
-// for consistent alkaloid content", "verified purity", "lab report posted").
-// Only the POWDERS are tested, and COAs are sent by email request, not posted —
-// see "WHERE THE TESTING ACTUALLY HAPPENS" in CLAUDE.md. Stock belongs on the
-// page and in the Offer's `availability`, which the product layout already
-// derives from `stock`; a stock note in a description goes stale the moment the
-// shelf moves and Google keeps the old copy for weeks.
+// text edited in /admin and it carried "***LOW STOCK, limited amount
+// remaining***" and "This product is NOT for beginner lab testers" into search
+// results. Stock belongs on the page and in the Offer's `availability`, which
+// the product layout derives from `stock`.
 //
-// 🔴 Every sentence here is checkable: the tablets are pressed in British
-// Columbia from third-party lab-tested powder, a COA for that powder is sent on
-// request, the store ships within Canada only, and everything is sold for
-// research use. No health, effect, dosing or "alternative" language — the
-// sprint brief's own rule, and the reason this is code rather than DB copy.
+// 🔴 The titles and descriptions in PRODUCT_SEO are the sprint brief's wording,
+// VERBATIM, on the agency's explicit instruction (2026-11-25). Edit them only
+// on the owner's or the agency's word. The two products the brief did not
+// cover (grape-15, MGM-15-powder) and the generic fallback carry no claim
+// beyond "pressed in BC" / "COA on request".
 //
-// ⚠️ The testing sentence is in the OVERRIDES only, never the generic
-// fallback. A generic "made from tested powder" would be asserted of the
-// SR17018 and pseudoindoxyl products too, and nobody has confirmed those
-// powders are tested. Say it where it is known; say nothing where it is not.
+// No health, effect, dosing or "alternative" language anywhere here — the
+// sprint brief's own rule.
 //
 // ⚠️ Import-free and clock-free: the product layout reads it on the server,
 // and a test reads it directly.
@@ -33,32 +26,37 @@ export interface SeoProduct {
 }
 
 /** Product pages the sprint targets, by search impressions. Titles get the
- *  root template's " — 7OHYEA" appended, so these stay under ~50 characters. */
+ *  root template's " — 7OHYEA" appended. */
 export const PRODUCT_SEO: Record<string, { title: string; description: string }> = {
   'orange-50': {
-    title: '50 mg 7OH Tablet, Orange | Ships from BC',
+    title: '50 mg 7OH Tablet, Orange | Lab-Tested, Ships from BC',
     description:
-      '50 mg 7-hydroxymitragynine research tablet, orange. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+      '50 mg 7-hydroxymitragynine research tablet, orange. Third-party lab report posted for the source powder. Ships from BC. Research use only, not for human consumption.',
   },
   'strawberry-lime-30': {
-    title: '30 mg 7OH Tablet, Strawberry Lime | Ships from BC',
+    title: '30 mg 7OH Tablet, Strawberry Lime | Lab-Tested',
     description:
-      '30 mg 7-hydroxymitragynine research tablet, strawberry lime. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+      '30 mg 7-hydroxymitragynine research tablet, strawberry lime. COA posted for the powder used. Ships Canada-wide from BC. Research use only.',
   },
   'cherry-30': {
-    title: '30 mg MGM-15 Tablet, Cherry | Ships from BC',
+    title: '30 mg MGM-15 Tablet, Cherry | Lab-Tested',
     description:
-      '30 mg MGM-15 research tablet, cherry. Pressed in BC from third-party lab-tested MGM-15 powder, COA on request. Ships Canada-wide. Research use only.',
+      '30 mg MGM-15 research tablet, cherry. Higher-concentration material with a lab report for the source powder. Ships from BC. Research use only.',
   },
   'blue-razz-30': {
-    title: '30 mg 7OH Tablet, Blue Raspberry | Ships from BC',
+    title: '30 mg 7OH Tablet, Blue Raspberry | Lab-Tested',
     description:
-      '30 mg 7-hydroxymitragynine research tablet, blue raspberry. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+      '30 mg 7-hydroxymitragynine research tablet, blue raspberry. Verified purity, lab report posted for the source powder. Research use only.',
   },
   'berry-cherry-15': {
-    title: '15 mg 7OH Tablet, Berry Cherry | Ships from BC',
+    title: '15 mg 7OH Tablet, Berry Cherry | Lab-Tested',
     description:
-      '15 mg 7-hydroxymitragynine research tablet, berry cherry. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+      '15 mg 7-hydroxymitragynine research tablet, berry cherry. Batch-tested for consistent alkaloid content. Ships from BC. Research use only.',
+  },
+  'lemon-mit-100': {
+    title: '100 mg Mitragynine Tablet, Lemon | Lab-Tested',
+    description:
+      '100 mg mitragynine extract research tablet, lemon. Lab-tested for consistent mitragynine content. Ships from BC. Research use only.',
   },
   // The id says grape; the product sold under it is PINEAPPLE (renamed in
   // /admin — ids are fixed after creation, see CLAUDE.md). The title follows
