@@ -173,6 +173,39 @@ describe('failures the customer sees', () => {
   });
 });
 
+describe('🔴 sandbox credentials cannot charge on the live storefront', () => {
+  // The FORM guard in squareClient.ts is a hint — the application id is
+  // NEXT_PUBLIC and ships in the bundle, so anyone can mint a sandbox token
+  // with it. Sandbox answers COMPLETED and takes no money, so without this
+  // server-side check a crafted POST gets an order marked paid, points
+  // awarded and a receipt sent, for free.
+  it('refuses, before any charge', () => {
+    const i = route.indexOf("cfg.environment !== 'production'");
+    expect(i, 'no sandbox-on-live guard in the route').toBeGreaterThan(-1);
+    expect(i).toBeLessThan(route.indexOf('createSquarePayment('));
+    expect(route.slice(i, i + 400)).toMatch(/LIVE_HOSTS\.includes\(host\)/);
+    expect(route.slice(i, i + 600)).toMatch(/503/);
+  });
+
+  it('reads the host from the REQUEST, never the body', () => {
+    // A body-supplied host would let the caller declare itself a preview.
+    expect(route).toMatch(/req\.headers\.get\('host'\)/);
+    const destructure = /const \{([^}]*)\} = parsed\.data;/.exec(route)!;
+    expect(destructure[1]).not.toMatch(/host|origin|env/i);
+  });
+
+  it('strips a port, so 7ohyea.ca:443 does not slip through', () => {
+    const i = route.indexOf("req.headers.get('host')");
+    expect(route.slice(i, i + 120)).toMatch(/split\(':'\)\[0\]/);
+  });
+
+  it('ALERTS — it can only mean a misconfiguration or an attempt', () => {
+    const i = route.indexOf("reportError('square.sandbox_on_live'");
+    expect(i).toBeGreaterThan(-1);
+    expect(route.slice(i, i + 300)).not.toMatch(/alert:\s*false/);
+  });
+});
+
 describe('it is safe to expose publicly', () => {
   it('🔴 rate limited on its own budget', () => {
     expect(route).toMatch(/enforce\(req,\s*LIMITS\.squarePay\)/);

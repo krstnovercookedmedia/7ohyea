@@ -30,6 +30,7 @@ import { applyPaidOrder, type PaidOrderRow } from '@/lib/orderPaid';
 import {
   squareConfig, createSquarePayment, toCents, isCustomerFixable,
 } from '@/lib/squarePayment';
+import { LIVE_HOSTS } from '@/lib/squareClient';
 
 // A card-network call sits inside this request. The platform default is 10s,
 // and `SQUARE_TIMEOUT_MS` alone is 15 — overrun kills the function AFTER the
@@ -60,6 +61,25 @@ export async function POST(req: NextRequest) {
     void reportError('square.not_configured', 'card payment attempted with no Square credentials', {
       detail: { missing: cfg.missing, order: orderNumber },
       alert: false,
+    });
+    return NextResponse.json(
+      { error: 'Card payments are not available right now. Please pay by e-Transfer.' },
+      { status: 503 },
+    );
+  }
+
+  // 🔴 SANDBOX CREDENTIALS MUST NEVER CHARGE ON THE LIVE STOREFRONT, and this
+  // is the half that actually matters. `squareClient.ts` stops the card FORM
+  // rendering, but a form is a hint: `NEXT_PUBLIC_SQUARE_APPLICATION_ID` ships
+  // in the browser bundle by design, so anyone could initialise Square's
+  // sandbox SDK with that public id, mint a test token and POST it here.
+  // Sandbox answers COMPLETED and takes no money — so without this check the
+  // order is marked paid, points awarded and a receipt sent, for free, on a
+  // crafted request. The guard has to be server-side, on this route.
+  const host = (req.headers.get('host') || '').toLowerCase().split(':')[0];
+  if (cfg.environment !== 'production' && LIVE_HOSTS.includes(host)) {
+    void reportError('square.sandbox_on_live', 'sandbox credentials reached the live storefront', {
+      detail: { host, order: orderNumber },
     });
     return NextResponse.json(
       { error: 'Card payments are not available right now. Please pay by e-Transfer.' },
