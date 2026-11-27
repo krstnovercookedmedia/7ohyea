@@ -70,7 +70,16 @@ export function squareConfig(): SquareConfig {
   // variable must not start taking real money against real cards; the failure
   // of erring the other way is silent and expensive, and only a sandbox
   // application id works against the sandbox host anyway.
-  const raw = (process.env.SQUARE_ENVIRONMENT || '').trim().toLowerCase();
+  //
+  // 🔴 ONE VARIABLE, shared with the browser half. It was briefly two —
+  // SQUARE_ENVIRONMENT here and NEXT_PUBLIC_SQUARE_ENVIRONMENT there — which
+  // means one value with two places to get it wrong, on the single highest
+  // stakes configuration change this feature has: setting the server to
+  // production and forgetting the client would leave the card form refusing
+  // to render while this route happily took real money. A NEXT_PUBLIC
+  // variable is readable on the server too, and the environment is not a
+  // secret, so there is no reason for a second one. The trackingUrl() rule.
+  const raw = (process.env.NEXT_PUBLIC_SQUARE_ENVIRONMENT || '').trim().toLowerCase();
   const environment: SquareEnvironment = raw === 'production' ? 'production' : 'sandbox';
 
   const missing = [

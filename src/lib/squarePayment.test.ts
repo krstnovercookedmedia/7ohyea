@@ -23,7 +23,7 @@ const ENV_KEYS = [
   'NEXT_PUBLIC_SQUARE_APPLICATION_ID',
   'NEXT_PUBLIC_SQUARE_LOCATION_ID',
   'SQUARE_ACCESS_TOKEN',
-  'SQUARE_ENVIRONMENT',
+  'NEXT_PUBLIC_SQUARE_ENVIRONMENT',
 ];
 const saved: Record<string, string | undefined> = {};
 
@@ -41,7 +41,7 @@ const configure = (over: Record<string, string> = {}) => {
   process.env.NEXT_PUBLIC_SQUARE_APPLICATION_ID = over.app ?? 'sq0idp-app';
   process.env.NEXT_PUBLIC_SQUARE_LOCATION_ID = over.loc ?? 'L123';
   process.env.SQUARE_ACCESS_TOKEN = over.token ?? 'EAAA-token';
-  if (over.env) process.env.SQUARE_ENVIRONMENT = over.env;
+  if (over.env) process.env.NEXT_PUBLIC_SQUARE_ENVIRONMENT = over.env;
 };
 
 const CHARGE = {
@@ -107,6 +107,36 @@ describe('the environment', () => {
     expect(squareApiBase('sandbox')).toBe('https://connect.squareupsandbox.com');
     expect(squareApiBase('production')).toBe('https://connect.squareup.com');
     expect(squareApiBase('sandbox')).not.toBe(squareApiBase('production'));
+  });
+});
+
+describe('🔴 ONE environment variable, shared with the browser', () => {
+  it('the server reads the NEXT_PUBLIC one', () => {
+    // Two variables mean one value with two places to get it wrong, on the
+    // highest-stakes change this feature has. Server on production + client
+    // left on sandbox = the form refuses to render while this route takes
+    // real money.
+    configure();
+    process.env.NEXT_PUBLIC_SQUARE_ENVIRONMENT = 'production';
+    expect(squareConfig().environment).toBe('production');
+  });
+
+  it('and there is no second one anywhere in src', () => {
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) { walk(p); continue; }
+        // ⚠️ Test files excluded — this one carries the pattern as a literal
+        // and would match itself, reporting the guard as the bug.
+        if (!/\.tsx?$/.test(name) || /\.test\.tsx?$/.test(name)) continue;
+        const code = readFileSync(p, 'utf8')
+          .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        if (/(?<!NEXT_PUBLIC_)SQUARE_ENVIRONMENT/.test(code)) hits.push(p);
+      }
+    };
+    walk(join(process.cwd(), 'src'));
+    expect(hits).toEqual([]);
   });
 });
 
