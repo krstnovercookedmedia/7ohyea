@@ -19,9 +19,11 @@ export const metadata: Metadata = {
   // them back; a title that names only tablets sends anyone searching for
   // powder somewhere else, which is the exact failure the original note
   // described in the other direction.
-  title: 'Buy 7OH in Canada | Shop Tablets & Powder',
+  // ⚠️ Changed 2026-11-25 to the sprint brief's wording, verbatim, on the
+  // agency's instruction. "Buy 7OH Canada" now lives on the home page alone.
+  title: 'Shop 7OH Tablets & Powder Canada | Lab-Tested',
   description:
-    'Buy 7OH in Canada. Research-grade 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, plus full-spectrum blends, mitragynine and loose powder sold by the gram.',
+    'Browse lab-tested 7OH tablets (15, 30, 50 mg), MGM-15, mitragynine and powder. Third-party COAs, ships from BC. Research use only.',
   alternates: { canonical: '/shop' },
   openGraph: {
     title: 'Buy 7OH in Canada — Shop Tablets & Powder | 7OHYEA',

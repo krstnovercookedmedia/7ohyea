@@ -235,6 +235,14 @@ export default function ShopPage() {
             </div>
           )}
         </ErrorBoundary>
+
+        {/* Category landing pages (2026-11-25 sprint). BELOW the grid on
+            purpose: /shop's first product card was fought down to 421px on a
+            phone, and a row above it would spend that. Crawlers follow it
+            wherever it sits. */}
+        <p style={{ marginTop: 28, fontSize: 14.5, color: 'var(--ink-3)' }}>
+          Shop by range: <Link href="/7oh-tablets">7OH tablets</Link> · <Link href="/mgm-15">MGM-15</Link>
+        </p>
       </section>
 
       {/* Email capture, straight after the grid (owner, 2026-09-06 — the same

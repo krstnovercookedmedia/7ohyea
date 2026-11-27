@@ -2,7 +2,34 @@ import { getProductById } from '@/lib/productsServer';
 import type { Metadata } from 'next';
 import { absoluteImageUrl, absoluteUrl, OG_IMAGE } from '@/lib/seo';
 import { getReviewAggregate } from '@/lib/reviewsServer';
-import { unitPrice } from '@/lib/products';
+import { unitPrice, PRODUCTS } from '@/lib/products';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { productSeoTitle, productSeoDescription } from '@/lib/productSeo';
+import { landingForCategory } from '@/lib/categoryPages';
+
+/**
+ * 🔴 A PRODUCT THE STORE DOES NOT SERVE GETS A REAL ANSWER, NOT A 200.
+ *
+ * These pages used to render "Product not found" with HTTP 200 — a soft 404
+ * that keeps a dead URL in Google's index, spending crawl and ranking on a page
+ * that says nothing. Now:
+ *  • an id the store KNOWS (it is in the bundled catalogue — i.e. a product
+ *    that existed and was switched off) → 308 to its category landing page, so
+ *    the ranking it earned lands somewhere relevant;
+ *  • an id nobody has ever sold → a genuine 404.
+ *
+ * 🔑 Decided from the LIVE catalogue on every request, never a hand list. The
+ * moment a product is switched back on in /admin, `getProductById` finds it and
+ * the page renders again — no code to remember to change, which is the drift
+ * `RETIRED_PRODUCT_IDS` has suffered in both directions. ⚠️ An outage does not
+ * trip this: `getProducts()` falls back to the bundled catalogue, which still
+ * contains every one of these ids.
+ */
+function goneProduct(id: string): never {
+  const known = PRODUCTS.find(p => p.id === id);
+  if (known) permanentRedirect(landingForCategory(known.cat));
+  notFound();
+}
 
 // Module scope, not per render: react-hooks flags reading the clock inside a
 // render body even in a server component. Computed once when the module loads,
@@ -29,7 +56,7 @@ const PRICE_VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const p = await getProductById(id);
-  if (!p) return { title: 'Product not found' };
+  if (!p) goneProduct(id);
 
   const image = absoluteImageUrl(p.img);
   // ⚠️ The fallback said "Lab-tested and shipped from British Columbia" until
@@ -38,11 +65,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // a template literal with the product name between the two words the guard
   // looks for. Only the powders are tested. It also fires for eleven products
   // whose `blurb` is empty, so it was the description Google had for them.
-  const description = p.blurb || `${p.name} — made in British Columbia from third-party tested powders, shipped Canada-wide.`;
+  // 🔴 Never `blurb` — see productSeo.ts for what that column was leaking into
+  // search results.
+  const description = productSeoDescription(p);
   const url = absoluteUrl(`/product/${p.id}`);
 
   return {
-    title: p.name,
+    title: productSeoTitle(p),
     description,
     // Products are reachable from /shop and the city pages; a canonical keeps
     // those from competing with each other in search.
@@ -89,7 +118,7 @@ export default async function ProductLayout(
 ) {
   const { id } = await params;
   const p = await getProductById(id);
-  if (!p) return <>{children}</>;
+  if (!p) goneProduct(id);
 
   const image = absoluteImageUrl(p.img);
   const reviews = await getReviewAggregate(p.id);
@@ -99,7 +128,10 @@ export default async function ProductLayout(
     '@context': 'https://schema.org/',
     '@type': 'Product',
     name: p.name,
-    description: p.blurb || undefined,
+    // The same checked sentence as the meta description. `blurb` carried
+    // testing claims that are false of the tablets, straight into structured
+    // data Google reads as the seller's own statement.
+    description: productSeoDescription(p),
     ...(image ? { image } : {}),
     brand: { '@type': 'Brand', name: '7OHYEA' },
     sku: p.id,

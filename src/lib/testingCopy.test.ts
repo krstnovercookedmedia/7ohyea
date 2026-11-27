@@ -58,6 +58,28 @@ function walk(dir: string, out: string[] = []): string[] {
 const strip = (s: string) =>
   s.replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
+// 🔴 SPRINT-BRIEF EXCEPTION (2026-11-25). The 30/60/90 sprint brief supplied
+// these titles and meta descriptions, and the agency instructed that they ship
+// VERBATIM after being told they conflict with the owner's record above (only
+// the POWDERS are tested; COAs are sent by email, not posted). So the exact
+// strings are allowed and nothing else is: they are removed from a file before
+// the sweep reads it, so a new sentence making the same claim — anywhere,
+// including beside these — still fails. Re-word one and it stops matching here
+// and the guard bites again, which is intended: changing them is a decision.
+const SPRINT_BRIEF_COPY = [
+  'Buy 7OH Canada | Lab-Tested 7-OH Tablets, 7OHYEA',
+  'Lab-tested 7-hydroxymitragynine research tablets in 15, 30 and 50 mg. Pressed in British Columbia, COA posted, ships Canada-wide. Research use only.',
+  'Shop 7OH Tablets & Powder Canada | Lab-Tested',
+  'Browse lab-tested 7OH tablets (15, 30, 50 mg), MGM-15, mitragynine and powder. Third-party COAs, ships from BC. Research use only.',
+  '50 mg 7-hydroxymitragynine research tablet, orange. Third-party lab report posted for the source powder. Ships from BC. Research use only, not for human consumption.',
+  '30 mg 7-hydroxymitragynine research tablet, strawberry lime. COA posted for the powder used. Ships Canada-wide from BC. Research use only.',
+  '30 mg MGM-15 research tablet, cherry. Higher-concentration material with a lab report for the source powder. Ships from BC. Research use only.',
+  '30 mg 7-hydroxymitragynine research tablet, blue raspberry. Verified purity, lab report posted for the source powder. Research use only.',
+  '15 mg 7-hydroxymitragynine research tablet, berry cherry. Batch-tested for consistent alkaloid content. Ships from BC. Research use only.',
+  '100 mg mitragynine extract research tablet, lemon. Lab-tested for consistent mitragynine content. Ships from BC. Research use only.',
+];
+const unbrief = (s: string) => SPRINT_BRIEF_COPY.reduce((acc, t) => acc.split(t).join(''), s);
+
 const FILES = walk(join(process.cwd(), 'src'))
   // The imported Wix blog posts are third-party editorial about the compound in
   // general, not this store's process claims, and they are stored in the
@@ -71,7 +93,7 @@ const FILES = walk(join(process.cwd(), 'src'))
   // webhook into a row, and the claims it carries are patterns to match, not
   // sentences anyone reads. Its own coverage is in `blogIngest.test.ts`.
   .filter(f => !/\/blogIngest\.(ts|test\.ts)$/.test(f))
-  .map(f => ({ f: f.replace(process.cwd() + '/', ''), src: strip(readFileSync(f, 'utf8')) }));
+  .map(f => ({ f: f.replace(process.cwd() + '/', ''), src: unbrief(strip(readFileSync(f, 'utf8'))) }));
 
 const offenders = (re: RegExp) =>
   FILES.filter(({ src }) => re.test(src)).map(({ f }) => f);
