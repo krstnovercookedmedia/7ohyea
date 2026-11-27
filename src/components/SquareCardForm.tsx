@@ -26,8 +26,19 @@ import { squareClientConfig, squareSdkUrl, squareFormAllowed } from '@/lib/squar
 import { isCanadianPostal, normalizePostal } from '@/lib/postal';
 
 export type SquareCardHandle = {
-  /** The single-use token, or null with `error` already shown to the user. */
-  tokenize: () => Promise<string | null>;
+  /**
+   * The single-use token, with the reason beside it when there isn't one.
+   *
+   * 🔴 **The reason is RETURNED, not just displayed.** Square names the field
+   * it rejected — "Enter a valid expiration date" — and this component shows
+   * that on the checkout screen. But a failed tokenize means the order has
+   * already been placed, so that screen is replaced a moment later by the
+   * confirmation one and the message goes with it. ORD-MWZBK2VJ is exactly
+   * that: the customer was told only "your card details could not be read",
+   * which names nothing they can act on, and neither the server nor
+   * `error_log` had any idea which field it was.
+   */
+  tokenize: () => Promise<{ token: string | null; error: string | null }>;
 };
 
 type SquareCard = {
@@ -200,22 +211,29 @@ export default function SquareCardForm({
       setError(null);
       const card = cardRef.current;
       if (!card) {
-        setError('The card form is not ready yet. Please wait a moment and try again.');
-        return null;
+        const msg = 'The card form is not ready yet. Please wait a moment and try again.';
+        setError(msg);
+        return { token: null, error: msg };
       }
       try {
         const res = await card.tokenize();
-        if (res.status === 'OK' && res.token) return res.token;
+        if (res.status === 'OK' && res.token) return { token: res.token, error: null };
         // 🔴 Square's own field errors, shown as they are — they name the
         // field ("Enter a valid expiration date"), which a generic "check
         // your card details" cannot, on the one screen where a customer has
         // to work out what is wrong before they will try again.
+        //
+        // ⚠️ `status` is carried when there is no message, because a refusal
+        // with an empty `errors` array is otherwise indistinguishable here
+        // from one we simply failed to read.
         const first = res.errors?.find(e => e.message)?.message;
-        setError(first || 'Please check your card details and try again.');
-        return null;
+        const msg = first || `Please check your card details and try again. (${res.status || 'no status'})`;
+        setError(msg);
+        return { token: null, error: msg };
       } catch {
-        setError("We couldn't read that card. Please try again.");
-        return null;
+        const msg = "We couldn't read that card. Please try again.";
+        setError(msg);
+        return { token: null, error: msg };
       }
     },
   }), []);

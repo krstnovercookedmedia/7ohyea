@@ -164,14 +164,27 @@ describe('🔴 a declined card SAYS SO on the screen that replaces checkout', ()
     // only evidence. Three skip paths, plus the unparseable response.
     const block = chargeBlock();
     expect(block).toMatch(/reportCardSkip\('form-not-ready'/);
-    expect(block).toMatch(/reportCardSkip\('no-token'/);
     expect(block).toMatch(/reportCardSkip\('threw'/);
+    // ⚠️ Rewritten in the change that made it false: it required the literal
+    // `reportCardSkip('no-token'`, i.e. it pinned the spelling — and the
+    // reason Square gave had to be appended to it. The property is unchanged
+    // and is now stronger, since the row has to carry that reason.
+    expect(block).toMatch(/reportCardSkip\(`no-token: \$\{why\}`/);
     // and the scope is one the public route actually accepts, or every one of
     // these is dropped on the floor with nothing failing
     const route = readFileSync(join(process.cwd(), 'src/app/api/report/route.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(route).toMatch(/ALLOWED_SCOPES = new Set\(\[[^\]]*'card'/);
     expect(src).toMatch(/kind: 'card'/);
+  });
+
+  it("🔴 a rejected card repeats Square's OWN reason", () => {
+    // "Your card details could not be read" names nothing the customer can
+    // act on. Square says which field; the form shows it on the screen that
+    // is being replaced, so the confirmation has to say it again.
+    const block = chargeBlock();
+    expect(block).toMatch(/const why = tok\?\.error \|\|/);
+    expect(block).toMatch(/order\.payError = `\$\{why\}/);
   });
 
   it('⚠️ reporting can never break the confirmation', () => {

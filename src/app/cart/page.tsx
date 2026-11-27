@@ -1100,12 +1100,18 @@ export default function CartPage() {
           void reportCardSkip('form-not-ready', order.orderNumber);
         } else if (form.paymentMethod === 'card') {
           try {
-            const cardToken = await cardRef.current?.tokenize();
+            const tok = await cardRef.current?.tokenize();
+            const cardToken = tok?.token;
             if (!cardToken) {
-              // The form named the bad field on the checkout screen — which is
-              // the screen being replaced right now, so it is said again here.
-              order.payError = 'Your card details could not be read, so your card has not been charged.';
-              void reportCardSkip('no-token', order.orderNumber);
+              // 🔴 Square's OWN reason, which names the field it rejected.
+              // The form shows it on the checkout screen — the screen being
+              // replaced right now — so it has to be repeated here or the
+              // customer is told only that something was unreadable, which
+              // names nothing they can fix. It is reported for the same
+              // reason: without it the row says "no-token" and no more.
+              const why = tok?.error || 'Your card details could not be read.';
+              order.payError = `${why} Your card has not been charged.`;
+              void reportCardSkip(`no-token: ${why}`, order.orderNumber);
             }
             if (cardToken) {
               const payRes = await fetch('/api/square/pay', {

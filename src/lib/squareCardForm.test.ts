@@ -95,12 +95,36 @@ describe('what the customer sees when it goes wrong', () => {
     expect(src).toMatch(/e-Transfer/);
   });
 
-  it('tokenize answers null rather than throwing', () => {
+  it('tokenize answers a value rather than throwing', () => {
     // The caller has already placed the order; an exception here would be a
     // crash on a customer mid-purchase.
-    const tok = src.slice(src.indexOf('async tokenize()'));
-    expect(tok.slice(0, 900)).toMatch(/return null;/);
-    expect(tok.slice(0, 900)).toMatch(/catch \{/);
+    //
+    // ⚠️ Rewritten in the change that made it false: it required `return
+    // null;`, i.e. it pinned the SHAPE of the answer, and the shape had to
+    // grow a reason. The property — every path answers, none throws — is
+    // unchanged and still checked.
+    const tok = src.slice(src.indexOf('async tokenize()'), src.indexOf('}), []);'));
+    expect(tok.length).toBeGreaterThan(300);
+    expect(tok).toMatch(/catch \{/);
+    // three exits, all returning rather than throwing
+    expect((tok.match(/return \{ token:/g) || []).length).toBeGreaterThanOrEqual(3);
+    expect(tok).not.toMatch(/throw /);
+  });
+
+  it('🔴 and hands back WHY, not just null', () => {
+    // Square names the field it rejected. The component shows that on the
+    // checkout screen — which a failed tokenize causes to be replaced a
+    // moment later — so the caller needs it too, or the customer is told
+    // only that something was unreadable. ORD-MWZBK2VJ was exactly that.
+    const tok = src.slice(src.indexOf('async tokenize()'), src.indexOf('}), []);'));
+    expect(tok).toMatch(/error: msg/);
+    expect(tok).toMatch(/res\.errors\?\.find\(e => e\.message\)\?\.message/);
+    // A refusal carrying no message still says something distinguishable.
+    // ⚠️ `/res\.status/` alone SURVIVED this mutation — it is satisfied by the
+    // `res.status === 'OK'` success test three lines above, which is a
+    // different statement about a different branch. Anchored on the fallback
+    // itself instead.
+    expect(tok).toMatch(/res\.status \|\| 'no status'/);
   });
 });
 
