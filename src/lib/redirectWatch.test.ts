@@ -114,8 +114,14 @@ describe('against the real map', () => {
     const d = findRedirectDrift(PRODUCTS.map(p => p.id), ALL_REDIRECTS, []);
     expect(d.dead).toEqual([]);
     // And it genuinely looked at the product redirects rather than at nothing.
-    // 9 since 2026-11-25: the lemon tablet's Wix URL now points at /shop.
-    expect(d.checked).toBeGreaterThanOrEqual(9);
+    //
+    // ⚠️ A TRIPWIRE, not a target, and it only ever moves DOWN as products
+    // retire: 9 on 2026-11-25 when the lemon tablet's URL went to /shop, 8 on
+    // 2026-11-27 when the full-spectrum mint tablet's did. Lowering it is
+    // correct when a redirect was deliberately repointed and wrong if the
+    // count fell on its own — which is the case this exists to catch, since a
+    // parse that matched nothing would also report zero.
+    expect(d.checked).toBeGreaterThanOrEqual(8);
   });
 
   it('every retired id is still a real product', () => {

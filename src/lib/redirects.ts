@@ -131,6 +131,26 @@ export const RETIRED_PRODUCT_IDS = [
   // 0: the page then stays live showing "Out of stock" with OutOfStock schema,
   // and this line and its redirect move back.
   'lemon-mit-100',
+  // 🔴 Added 2026-11-27, read DIRECTLY FROM THE DATABASE rather than inferred
+  // — the Supabase connector reached this project for the first time since
+  // 2026-08-15, and a full outer join of `products.active` against this list
+  // is what found them. `fullspectrum-mint-15` is the costly one: its Wix URL
+  // (35 impressions) was still pointing at `/product/fullspectrum-mint-15`,
+  // which is a dead page, so the ranking was being spent on nothing.
+  //
+  // 🔑 `/api/cron/redirect-watch` HAD been reporting it: `seo.redirect.drift`,
+  // **27 occurrences**, first seen 2026-10-12, still firing at 15:00 today.
+  // The detector worked perfectly for six weeks and nobody acted on the mail.
+  // That is worth more than the fix — a check whose alert goes unread is the
+  // same as no check, and this file's own standing rule about a
+  // permanently-red pipeline applies to an inbox too.
+  'fullspectrum-mint-15',
+  // These two are off in the database and were simply unlisted. They cost
+  // nothing today — both their Wix URLs already point at `/shop` — but the
+  // value of this list is that it is TRUE, since it is what the next person
+  // adding a redirect for a powder reads.
+  'powder-7oh-fullspectrum-65',
+  'powder-mit-fullspectrum-43',
 ] as const;
 
 /*
@@ -203,7 +223,7 @@ export const EXACT_REDIRECTS: Redirect[] = [
   { source: '/product-page/30mg-7oh-tablet-ice-berry', destination: '/shop', permanent: true },  // 82 impr · retired again 2026-10-11, see RETIRED_PRODUCT_IDS
   { source: '/product-page/80mg-7oh-tablet-spearmint', destination: '/product/spearmint-80', permanent: true },                   // 42 impr
   { source: '/product-page/15mg-7oh-tablet-mojito-mint-lime', destination: '/shop', permanent: true },                            // 39 impr · retired 2026-10-13, see RETIRED_PRODUCT_IDS
-  { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/product/fullspectrum-mint-15', permanent: true }, // 35 impr
+  { source: '/product-page/15mg-7oh-40mg-mitragynine-full-spectrum-tablet-mint', destination: '/shop', permanent: true }, // 35 impr · retired, see RETIRED_PRODUCT_IDS
   { source: '/product-page/50mg-7oh-tablet-wild-berry', destination: '/shop', permanent: true },                                  // indexed, no impressions yet · retired 2026-10-13
   // 🔴 Found by crawling the old site's sitemaps (2026-09-04), NOT by the Search
   // Console exports — it has earned no impressions, so it never appeared in the
