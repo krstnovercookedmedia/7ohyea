@@ -23,7 +23,6 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { squareClientConfig, squareSdkUrl, squareFormAllowed } from '@/lib/squareClient';
-import { isCanadianPostal, normalizePostal } from '@/lib/postal';
 
 export type SquareCardHandle = {
   /**
@@ -45,8 +44,6 @@ type SquareCard = {
   attach: (el: HTMLElement | string) => Promise<void>;
   tokenize: () => Promise<{ status: string; token?: string; errors?: { message?: string }[] }>;
   destroy: () => Promise<void>;
-  /** Optional: absent on older SDK builds, hence every call is guarded. */
-  configure?: (opts: { postalCode?: string }) => Promise<void>;
 };
 type SquarePayments = { card: (opts?: unknown) => Promise<SquareCard> };
 type SquareSdk = { payments: (appId: string, locationId: string) => SquarePayments };
@@ -81,36 +78,41 @@ function loadSdk(sandbox: boolean): Promise<SquareSdk> {
 }
 
 /**
- * 🔴 **The postal code field CANNOT be hidden, so it is PREFILLED instead.**
+ * 🔴 **THE POSTAL FIELD IS NEVER PREFILLED. It was, for one afternoon, and it
+ * BROKE CHECKOUT — read this before doing it again.**
  *
- * Square decides whether to show it from the card's issuing country, and for a
- * Canadian card it is required — it is what the bank matches for AVS. There is
- * no supported option that removes it, and the one that looks like it
- * (`postalCode: false`) belongs to the retired SqPaymentForm and causes
- * declines in exactly the countries this store sells to. So the field stays;
- * what we can do is stop the customer typing a value they entered one field
- * higher up.
+ * It cannot be hidden either: Square decides whether to show it from the
+ * card's ISSUING COUNTRY, and for a Canadian card it is required for AVS.
+ * `postalCode: false` belongs to the retired SqPaymentForm and causes declines
+ * in exactly the countries this store sells to. So the field stays, and the
+ * obvious kindness — filling it from the shipping address one field up — is
+ * the trap.
  *
- * ⚠️ **Only a COMPLETE code is ever sent.** Pushing "V9T" in mid-keystroke
- * puts Square's own field into its error state — a red box on the CARD while
- * the customer is still typing their ADDRESS, which reads as their card being
- * refused. `isCanadianPostal` is the same completeness test the quoting effect
- * uses, so the two cannot disagree about when an address is finished.
+ * 🔑 **The field's FORMAT follows the card, not the address.** A US-issued
+ * card turns it into a numeric **ZIP**, which will not take letters — so a
+ * Canadian postal code pushed into it is rejected, `tokenize()` returns no
+ * token, and the charge never leaves the browser. ORD-MWZBK2VJ was exactly
+ * that: the customer reached the confirmation screen having been told only
+ * that their card "could not be read".
  *
- * ⚠️ Sent **normalised** (`V9T5V3`). A UK merchant reported a postcode mangled
- * by the field's own validation when passed with its separator, and the
- * compact form is what carrier APIs already receive from `normalizePostal`.
+ * ⚠️ **It is NOT only a sandbox artifact.** Square's test cards are
+ * US-issued, which is how it was found — but a real customer shipping to
+ * Canada on a US card hits the identical wall, and for them it is an order
+ * that cannot be paid for.
+ *
+ * 🔑 **Which way to be wrong:** no prefill costs six keystrokes; a wrong
+ * prefill costs the whole sale, silently, for the subset of customers whose
+ * card country differs from their address. Nothing on our side can know the
+ * issuing country — Square detects it from the card number, after the fact —
+ * so there is no version of this that is safe to re-add.
  */
 export default function SquareCardForm({
   ref,
   onReady,
-  postalCode,
 }: {
   ref?: Ref<SquareCardHandle>;
   /** Told once the fields are usable, so the parent can enable its button. */
   onReady?: (ready: boolean) => void;
-  /** The shipping postal code as typed. Incomplete values are ignored. */
-  postalCode?: string;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<SquareCard | null>(null);
@@ -126,17 +128,6 @@ export default function SquareCardForm({
     setAllowed(squareFormAllowed(squareClientConfig(), window.location.host));
   }, []);
 
-  // '' until the address is actually finished — see the note on the component.
-  const completePostal = isCanadianPostal(postalCode) ? normalizePostal(String(postalCode)) : '';
-
-  // 🔴 A REF, not a dependency. The fields take about a second to mount, and
-  // re-attaching them on a keystroke would tear out whatever the customer had
-  // already typed into the card number. So the attach effect reads the postal
-  // code without depending on it; the effect below keeps the mounted field in
-  // step. Kept current in an effect that is DECLARED FIRST, so it has already
-  // run by the time the attach effect reads it on mount.
-  const postalRef = useRef('');
-  useEffect(() => { postalRef.current = completePostal; }, [completePostal]);
 
   useEffect(() => {
     if (allowed !== true) return;
@@ -149,10 +140,6 @@ export default function SquareCardForm({
         if (!live) return;
         const payments = sdk.payments(cfg.applicationId, cfg.locationId);
         const card = await payments.card({
-          // Supplied at creation as well as by the effect below, so a customer
-          // who filled the address before choosing Card never sees the field
-          // blank and then fill itself.
-          ...(postalRef.current ? { postalCode: postalRef.current } : {}),
           style: {
             // 16px or larger, or iOS zooms the whole page on focus — on a
             // checkout where ~99% of traffic is a phone.
@@ -192,19 +179,6 @@ export default function SquareCardForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed]);
 
-  // Keeps the mounted field in step when the customer edits their address
-  // after the card fields have loaded — the ordinary order on a phone, where
-  // the payment method is chosen before the form is finished.
-  //
-  // ⚠️ Every failure is swallowed. `configure` is absent on older SDK builds
-  // and rejects on a value it dislikes, and neither may break a card form that
-  // is otherwise working: the worst case is the customer types six characters.
-  useEffect(() => {
-    if (status !== 'ready' || !completePostal) return;
-    const card = cardRef.current;
-    if (!card?.configure) return;
-    void card.configure({ postalCode: completePostal }).catch(() => {});
-  }, [status, completePostal]);
 
   useImperativeHandle(ref, () => ({
     async tokenize() {

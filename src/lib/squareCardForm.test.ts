@@ -144,53 +144,46 @@ describe('details that only bite on a real phone', () => {
   });
 });
 
-describe('🔴 the postal code is prefilled, never hidden', () => {
-  it('⚠️ only a COMPLETE code is ever sent', () => {
-    // Pushing "V9T" mid-keystroke puts Square's own field into its error
-    // state — a red box on the CARD while they are typing their ADDRESS,
-    // which reads as the card being refused. Same completeness test the
-    // quoting effect uses, so the two cannot disagree.
-    expect(src).toMatch(/isCanadianPostal\(postalCode\) \? normalizePostal\(/);
-    expect(src).toMatch(/: '';/);
+describe('🔴 the postal field is NEVER prefilled or hidden', () => {
+  // ⚠️ This block asserted the OPPOSITE for one afternoon, and the behaviour
+  // it pinned broke checkout. Rewritten in the change that removed it, per
+  // the standing rule — a test asserting removed behaviour goes red and then
+  // goes unread, and here it would have read as an instruction to put the
+  // prefill back.
+  //
+  // 🔑 Square decides that field's FORMAT from the card's ISSUING COUNTRY. A
+  // US-issued card makes it a numeric ZIP, which will not take letters, so a
+  // Canadian postal code pushed into it is rejected and `tokenize()` returns
+  // no token — the charge never leaves the browser. ORD-MWZBK2VJ was exactly
+  // that. Not a sandbox artifact: a real customer shipping to Canada on a US
+  // card hits the same wall, and cannot pay at all.
+
+  it('🔴 nothing is ever pushed into the postal field', () => {
+    expect(src).not.toMatch(/postalCode:/);
+    expect(src).not.toMatch(/\.configure\(/);
   });
 
-  it('and sent normalised', () => {
-    // The compact form is what carrier APIs already receive; a separator has
-    // been reported as mangled by the field's own validation.
-    expect(src).toMatch(/normalizePostal\(String\(postalCode\)\)/);
+  it('🔴 and the component takes no postal code at all', () => {
+    // A prop that is accepted and ignored is the shape this project has
+    // already been bitten by; the only safe version is not having one.
+    expect(src).not.toMatch(/postalCode\??:/);
+    expect(src).not.toMatch(/isCanadianPostal|normalizePostal/);
   });
 
-  it('🔴 is NOT a dependency of the attach effect', () => {
-    // The fields take about a second to mount. Re-attaching on a keystroke
-    // tears out whatever they had already typed into the card number — so the
-    // attach effect reads it through a ref, and its deps stay [allowed].
+  it('🔴 never tries to turn the field off either', () => {
+    // `postalCode: false` belongs to the retired SqPaymentForm and causes
+    // declines in CA/US/UK — the countries this store sells to.
+    expect(src).not.toMatch(/postalCode: false/);
+  });
+
+  it('⚠️ the attach effect still depends on [allowed] alone', () => {
+    // Unchanged by the removal, and the reason it mattered still holds: the
+    // fields take about a second to mount, and re-attaching tears out
+    // whatever was already typed into the card number.
     const after = src.slice(src.indexOf('card.attach(boxRef.current)'));
     const deps = /\}, (\[[^\]]*\])\);/.exec(after);
     expect(deps, 'no dependency array found after attach').toBeTruthy();
     expect(deps![1]).toBe('[allowed]');
-  });
-
-  it('supplies it at card creation as well as after', () => {
-    // Without the first, somebody who filled the address before choosing Card
-    // watches the field sit blank and then fill itself.
-    const create = src.slice(src.indexOf('payments.card({'), src.indexOf('style: {'));
-    expect(create).toMatch(/postalCode: postalRef\.current/);
-    expect(src).toMatch(/card\.configure\(\{ postalCode: completePostal \}\)/);
-  });
-
-  it('⚠️ every configure failure is swallowed', () => {
-    // `configure` is absent on older SDK builds and rejects on a value it
-    // dislikes. Neither may break a card form that is otherwise working: the
-    // worst case is the customer types six characters.
-    const eff = src.slice(src.indexOf('if (!card?.configure) return;'));
-    expect(eff.slice(0, 200)).toMatch(/\.catch\(\(\) => \{\}\)/);
-    expect(src).toMatch(/configure\?:/); // optional on the type, so TS agrees
-  });
-
-  it('🔴 never tries to turn the field off', () => {
-    // `postalCode: false` belongs to the retired SqPaymentForm and causes
-    // declines in CA/US/UK — the countries this store sells to.
-    expect(src).not.toMatch(/postalCode: false/);
   });
 });
 

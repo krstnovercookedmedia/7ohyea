@@ -2095,7 +2095,7 @@ export default function CartPage() {
                         is configured AND allowed on this host, so on the live
                         storefront today this is nothing at all. */}
                     {form.paymentMethod === 'card' && (
-                      <SquareCardForm ref={cardRef} onReady={setCardReady} postalCode={form.postal} />
+                      <SquareCardForm ref={cardRef} onReady={setCardReady} />
                     )}
                     {form.paymentMethod === 'card' && cardReady && (
                       <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--ink-3)' }}>

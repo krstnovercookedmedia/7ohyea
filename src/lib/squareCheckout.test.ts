@@ -54,12 +54,14 @@ describe('🔴 one switch, set by the form itself', () => {
     expect(tag).toMatch(/onReady=\{setCardReady\}/);
   });
 
-  it('⚠️ hands the form the postal code the customer already typed', () => {
-    // Square will not let the postal field be hidden, so the only thing left
-    // is not making them type it twice. Dropped, nothing fails and nobody
-    // notices — they just key six more characters on a phone.
+  it('🔴 does NOT hand the form a postal code', () => {
+    // ⚠️ Asserted the opposite for one afternoon. Square formats that field
+    // from the CARD'S issuing country, so a US card makes it a numeric ZIP
+    // and a Canadian postal code pushed in is rejected — tokenize returns no
+    // token and the charge never leaves the browser (ORD-MWZBK2VJ). Six
+    // keystrokes saved against a sale that cannot complete.
     const tag = src.slice(src.indexOf('<SquareCardForm'), src.indexOf('<SquareCardForm') + 200);
-    expect(tag).toMatch(/postalCode=\{form\.postal\}/);
+    expect(tag).not.toMatch(/postalCode/);
   });
 
   it('the cart never reads Square config to decide', () => {
