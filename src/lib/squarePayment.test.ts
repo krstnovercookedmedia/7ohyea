@@ -236,6 +236,24 @@ describe('the request it sends', () => {
     expect(body).not.toHaveProperty('buyer_email_address');
   });
 
+  it('🔴 and NO CALLER supplies one either', () => {
+    // The test above pins the BUILDER; this pins the guarantee. A future edit
+    // adding `buyerEmail: order.email` in the route would pass every other
+    // assertion in this file and silently hand Square an address to email —
+    // which is the entire requirement ("Square emails the customer nothing,
+    // the store sends its own branded receipt") undone, with nothing failing
+    // and no screen anywhere showing it. The customer would simply receive
+    // two receipts, one of them Square's.
+    const files = ['src/app/api/square/pay/route.ts', 'src/app/cart/page.tsx'];
+    for (const f of files) {
+      const code = readFileSync(join(process.cwd(), f), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
+      expect(code, `${f} must not supply a buyer email to Square`).not.toMatch(/buyerEmail/);
+      expect(code, `${f} must not supply a buyer email to Square`).not.toMatch(/buyer_email_address/);
+    }
+  });
+
   it('🔴 refuses without an idempotency key rather than minting one', async () => {
     // A key generated inside the call is fresh on every retry, which turns the
     // one safeguard against a double charge into decoration.
