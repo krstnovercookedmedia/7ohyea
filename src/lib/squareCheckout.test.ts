@@ -21,6 +21,25 @@ const src = raw
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^\s*\/\/.*$/gm, '');
 
+/**
+ * The whole card-charge block, from its own first line to the persist that
+ * follows it.
+ *
+ * ⚠️ Anchored on CODE at both ends. The obvious end marker is the comment
+ * above the persist — and `src` has had its comments stripped, so that anchor
+ * is -1 and `slice` silently hands back the last character of the file. Every
+ * assertion then passes against anything. That is the eleventh time in this
+ * project a check has been written against prose that is not there; it
+ * self-checks its own size for the same reason.
+ */
+function chargeBlock(): string {
+  const start = src.indexOf("if (form.paymentMethod === 'card' && !cardReady)");
+  const end = src.indexOf("localStorage.setItem('7oh_last_order'", start);
+  expect(start, 'the card charge block moved').toBeGreaterThan(-1);
+  expect(end, 'the persist after the charge block moved').toBeGreaterThan(start);
+  return src.slice(start, end);
+}
+
 describe('🔴 one switch, set by the form itself', () => {
   it('cardReady starts false and is set by the form', () => {
     // Derived from config instead, it could be true while the form rendered
@@ -83,9 +102,14 @@ describe('🔴 the charge happens AFTER the order exists', () => {
 
 describe('🔴 every failure falls back to the existing flow', () => {
   it('the charge cannot throw out of checkout', () => {
-    const block = src.slice(src.indexOf("if (form.paymentMethod === 'card' && cardReady)"));
-    expect(block.slice(0, 1800)).toMatch(/try \{/);
-    expect(block.slice(0, 1800)).toMatch(/catch \{/);
+    // ⚠️ Rewritten in the change that made it false: it anchored on the old
+    // gate `card && cardReady`, i.e. it pinned the spelling of the very
+    // condition that had to change — and `indexOf` answering -1 made it slice
+    // the last character of the file and pass against anything. The property
+    // is unchanged and now checked on the real block.
+    const block = chargeBlock();
+    expect(block).toMatch(/try \{/);
+    expect(block).toMatch(/catch \{/);
   });
 
   it('paid is set ONLY when the route said ok', () => {
@@ -111,11 +135,56 @@ describe('🔴 a declined card SAYS SO on the screen that replaces checkout', ()
   // claimed it was "shown on the confirmation screen"; it was not. That is a
   // note asserting behaviour the code does not have, for the fifth time.
 
+  it('🔴 THE INVARIANT: no card exit is silent', () => {
+    // The rule, not a list of cases — a per-case check only covers the ones
+    // somebody remembered, and the forgotten one is the one that costs a
+    // round of diagnosis. ORD-MWZB1K99 was exactly that: the gate was
+    // `card && cardReady`, so "the form never loaded" was not a case the code
+    // had at all, and the order was indistinguishable from an e-Transfer one.
+    //
+    // Every branch under `paymentMethod === 'card'` must assign payError or
+    // set paid. Counted rather than enumerated so a NEW branch has to join.
+    const block = chargeBlock();
+    expect(block.length).toBeGreaterThan(400);
+    expect(block.length).toBeLessThan(3000);
+
+    // Four ways the charge does not happen, each with its own wording.
+    const assigns = block.match(/order\.payError = /g) || [];
+    expect(assigns.length).toBeGreaterThanOrEqual(4);
+
+    // and the one way it does
+    expect(block).toMatch(/order\.paid = true;/);
+
+    // 🔴 No bare `catch {}` — a swallowed throw is the silent exit returning.
+    expect(block).not.toMatch(/catch \{\s*\}/);
+  });
+
+  it('🔴 a skip that never reaches the server is REPORTED', () => {
+    // No request means no log and no error_log row, so the browser holds the
+    // only evidence. Three skip paths, plus the unparseable response.
+    const block = chargeBlock();
+    expect(block).toMatch(/reportCardSkip\('form-not-ready'/);
+    expect(block).toMatch(/reportCardSkip\('no-token'/);
+    expect(block).toMatch(/reportCardSkip\('threw'/);
+    // and the scope is one the public route actually accepts, or every one of
+    // these is dropped on the floor with nothing failing
+    const route = readFileSync(join(process.cwd(), 'src/app/api/report/route.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(route).toMatch(/ALLOWED_SCOPES = new Set\(\[[^\]]*'card'/);
+    expect(src).toMatch(/kind: 'card'/);
+  });
+
+  it('⚠️ reporting can never break the confirmation', () => {
+    const fn = src.slice(src.indexOf('function reportCardSkip'));
+    expect(fn.slice(0, 700)).toMatch(/try \{/);
+    expect(fn.slice(0, 700)).toMatch(/\.catch\(\(\) => \{\}\)/);
+    expect(fn.slice(0, 700)).not.toMatch(/await /);
+  });
+
   it('🔴 the reason is carried on the ORDER, not in formError', () => {
     // Only the order survives the screen change and the reload.
-    const charge = src.slice(src.indexOf("fetch('/api/square/pay'"));
-    const block = charge.slice(0, 1400);
-    expect(block).toMatch(/order\.payError = String\(payData\.error\)/);
+    const block = chargeBlock();
+    expect(block).toMatch(/order\.payError = String\(payData\?\.error/);
     expect(block).not.toMatch(/setFormError\(payData/);
   });
 

@@ -160,6 +160,31 @@ interface EtransferOrder {
   payError?: string;
 }
 
+/**
+ * 🔴 A card charge that is skipped BEFORE `/api/square/pay` leaves no trace on
+ * the server at all — no request, no log, no `error_log` row — so the browser
+ * holds the only evidence it ever happened.
+ *
+ * That cost a round of diagnosis on ORD-MWZB1K99: the order looked identical
+ * to one placed by e-Transfer, and the only way to tell the two apart was that
+ * Vercel's runtime logs were empty. Same argument the `auth-reset` scope on
+ * `/api/report` already makes for the password-reset mail.
+ *
+ * ⚠️ Best-effort and unawaited: this runs while the customer is being shown
+ * their confirmation, and a reporting failure must never delay or break that.
+ */
+function reportCardSkip(reason: string, orderNumber: string) {
+  try {
+    void fetch('/api/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // `kind` is forced into the `client.*` namespace by the route, so this
+      // cannot forge a report that looks like it came from a server path.
+      body: JSON.stringify({ kind: 'card', message: `card charge skipped: ${reason}`, path: `order ${orderNumber}` }),
+    }).catch(() => {});
+  } catch {}
+}
+
 function StepBar({ step }: { step: 'cart' | 'checkout' }) {
   const steps = ['Cart', 'Shipping & Payment'];
   const current = step === 'cart' ? 0 : 1;
@@ -1063,9 +1088,25 @@ export default function CartPage() {
         // the existing pay-by-link panel. A card that declines, a token that
         // will not mint, Square unreachable — the customer still has a real
         // order and a way to pay for it. Nothing in this block may throw.
-        if (form.paymentMethod === 'card' && cardReady) {
+        // 🔴 EVERY exit from this block must leave `payError` set, or the card
+        // is silently skipped and the customer reads "Order confirmed ·
+        // Complete your payment below" as though that were the plan. Two of
+        // these reached a real test (ORD-MWZB1K99) and produced no row
+        // anywhere, server-side or client-side: the gate used to be
+        // `card && cardReady`, so a form that never became ready was simply
+        // not a case the code had.
+        if (form.paymentMethod === 'card' && !cardReady) {
+          order.payError = 'The card form did not load, so your card has not been charged.';
+          void reportCardSkip('form-not-ready', order.orderNumber);
+        } else if (form.paymentMethod === 'card') {
           try {
             const cardToken = await cardRef.current?.tokenize();
+            if (!cardToken) {
+              // The form named the bad field on the checkout screen — which is
+              // the screen being replaced right now, so it is said again here.
+              order.payError = 'Your card details could not be read, so your card has not been charged.';
+              void reportCardSkip('no-token', order.orderNumber);
+            }
             if (cardToken) {
               const payRes = await fetch('/api/square/pay', {
                 method: 'POST',
@@ -1082,18 +1123,25 @@ export default function CartPage() {
               const payData = await payRes.json().catch(() => ({}));
               if (payRes.ok && payData?.ok) {
                 order.paid = true;
-              } else if (payData?.error) {
+              } else {
                 // 🔴 On the ORDER, not in `formError`. This screen is about to
                 // be replaced by the confirmation one, which never renders
                 // that state — so a decline written there is set and never
                 // seen. Carried here it survives the swap and the reload.
-                order.payError = String(payData.error);
+                //
+                // ⚠️ The fallback is NOT optional. A response that is neither
+                // ok nor carrying `error` — a 500 page, an HTML error from the
+                // edge, a body that failed to parse — would otherwise be the
+                // one shape that still says nothing at all.
+                order.payError = String(payData?.error || 'Your card could not be charged.');
+                if (!payData?.error) void reportCardSkip(`bad-response-${payRes.status}`, order.orderNumber);
               }
             }
-            // A null token means the form already told them which field is
-            // wrong; nothing to add here.
           } catch {
-            // Network or parse. The order stands; the link still works.
+            // Network or parse. The order stands and the link still works —
+            // but the customer typed a card, so they are told it was not used.
+            order.payError = 'We could not reach the card processor, so your card has not been charged.';
+            void reportCardSkip('threw', order.orderNumber);
           }
         }
         // Persist so the payment instructions survive leaving/returning.

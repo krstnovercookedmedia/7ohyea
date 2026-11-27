@@ -22,7 +22,14 @@ const LOCKOUT_MS  = 10 * 60 * 1000;
 // send. Supabase sends that mail, not us, so it never reaches reportError on the
 // server — the browser holds the only evidence, and without a scope here it had
 // nowhere to put it. See account/forgot-password.
-const ALLOWED_SCOPES = new Set(['render', 'global', 'auth-reset']);
+//
+// `card` is the same shape again: a Square charge abandoned in the browser —
+// the form never became ready, the card could not be tokenized, the request
+// threw — never reaches `/api/square/pay`, so the server has no request, no
+// log and no row. The order then looks exactly like one placed by e-Transfer.
+// ORD-MWZB1K99 cost a round of diagnosis to that, and the only clue was an
+// empty runtime log.
+const ALLOWED_SCOPES = new Set(['render', 'global', 'auth-reset', 'card']);
 
 export async function POST(req: NextRequest) {
   const noContent = new NextResponse(null, { status: 204 });
