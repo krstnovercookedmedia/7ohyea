@@ -248,6 +248,75 @@ describe('🔴 a declined card SAYS SO on the screen that replaces checkout', ()
   });
 });
 
+describe('🔴 a fixable card keeps them on checkout', () => {
+  // Kristine, twice: "if the card is declined it should not proceed on place
+  // order. Or order confirmed." Carrying a declined card to the confirmation
+  // screen reads as the purchase having gone through, and it puts the card
+  // form — the only thing that can correct a mistyped expiry — on the screen
+  // they have just left.
+
+  it('🔴 returns BEFORE the confirmation screen is shown', () => {
+    const block = chargeBlock();
+    const after = src.slice(src.indexOf('if (retryableCard)'));
+    expect(block.length).toBeGreaterThan(0);
+    expect(after.slice(0, 300)).toMatch(/return;/);
+    // and the return is above both the clear and the screen change
+    const ret = src.indexOf('if (retryableCard)');
+    expect(ret).toBeGreaterThan(-1);
+    expect(src.indexOf('setEtransferOrder(order);', ret)).toBeGreaterThan(ret);
+    expect(src.indexOf('if (expressMode) clearBuyNow(); else clearCart();', ret)).toBeGreaterThan(ret);
+  });
+
+  it('🔴 a retry REUSES the order rather than placing a second', () => {
+    // Without this, every attempt at a typo'd expiry date is another order in
+    // /admin that somebody has to work out is a duplicate.
+    expect(src).toMatch(/const held = placedRef\.current && placedRef\.current\.total === total \? placedRef\.current : null;/);
+    expect(src).toMatch(/const res = held \? null : await fetch\('\/api\/orders'/);
+  });
+
+  it('⚠️ and a changed basket is NOT reused', () => {
+    // The cart is still editable behind this screen; a held order whose total
+    // has moved describes a different purchase, and reusing it would charge
+    // the old amount for the new basket.
+    expect(src).toMatch(/placedRef\.current\.total === total/);
+  });
+
+  it('🔴 the one-time effects do not fire again on a retry', () => {
+    // One purchase counted twice in the funnel, and a second newsletter
+    // signup event, for one order.
+    const guard = src.slice(src.indexOf('if (!held) {'), src.indexOf('if (!held) {') + 600);
+    expect(guard).toMatch(/funnel\.purchase\(/);
+    expect(guard).toMatch(/markSubscribed\(\)/);
+  });
+
+  it('⚠️ only a refusal the CUSTOMER can fix holds them', () => {
+    // Square unreachable or misconfigured is not mended by retrying a card,
+    // and holding them there would be a checkout they cannot finish. The
+    // ROUTE decides, via its own isCustomerFixable — deciding again here
+    // would be a second copy of that list, free to disagree.
+    expect(src).toMatch(/retryableCard = payData\?\.declined === true;/);
+    // a form that will never mount is not retryable either
+    expect(src).toMatch(/retryableCard = cardStatus === 'loading';/);
+  });
+
+  it('🔴 there is a way OUT of the retry', () => {
+    // Their bank may simply keep saying no. The order exists and is payable,
+    // so they can take it to the other methods without a second order.
+    expect(src).toMatch(/Pay another way instead/);
+    const btn = src.slice(src.indexOf('Pay another way instead') - 1600, src.indexOf('Pay another way instead'));
+    expect(btn).toMatch(/holdOrder\(null\)/);
+    expect(btn).toMatch(/setEtransferOrder\(order\)/);
+  });
+
+  it('🔴 the button is driven by STATE, not the ref', () => {
+    // A ref change renders nothing, so the way out would never appear.
+    expect(src).toMatch(/\{heldOrder && \(/);
+    // and both are written together, or the two disagree
+    expect(src).toMatch(/const holdOrder = \(v: \{ orderNumber: string; total: number \} \| null\) => \{/);
+    expect(src).not.toMatch(/placedRef\.current = \{/);
+  });
+});
+
 describe('🔴 a paid order is never shown a way to pay', () => {
   it('all three panels are suppressed', () => {
     for (const re of [/const showCard = !alreadyPaid &&/, /const showEtransfer = !alreadyPaid &&/, /const showCrypto = !alreadyPaid &&/]) {

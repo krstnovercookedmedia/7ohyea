@@ -372,6 +372,34 @@ export default function CartPage() {
   // rendered under the Full name input and marked a perfectly good name invalid
   // — and to a screen reader that IS a name error.
   const [formError, setFormError] = useState('');
+
+  /**
+   * 🔴 An order that is PLACED but whose card was refused, held so the customer
+   * can fix the card without the store creating a second order.
+   *
+   * A declined card used to carry them straight to the confirmation screen,
+   * which reads as the purchase having gone through and leaves fixing a typo'd
+   * expiry date impossible. They stay on checkout now — and the moment that is
+   * true, pressing Place order again must NOT place another order. This is what
+   * stops it.
+   *
+   * ⚠️ `total` is kept with it, and a mismatch discards it. The cart is still
+   * editable behind this screen, so a held order whose basket has since changed
+   * describes a different purchase; re-placing is correct then, and reusing it
+   * would charge the old amount for the new basket.
+   *
+   * ⚠️ A ref AND state, set together. The ref is what `handleCheckout` reads,
+   * because a second click can land before React has re-rendered and a stale
+   * closure there would place a duplicate order — the one thing this exists to
+   * prevent. The state is only so the "pay another way" button can appear: a
+   * ref change renders nothing.
+   */
+  const placedRef = useRef<{ orderNumber: string; total: number } | null>(null);
+  const [heldOrder, setHeldOrder] = useState<{ orderNumber: string; total: number } | null>(null);
+  const holdOrder = (v: { orderNumber: string; total: number } | null) => {
+    placedRef.current = v;
+    setHeldOrder(v);
+  };
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
   // 🔴 TRUE ONLY IF THE CARD FIELDS ACTUALLY MOUNTED. Everything about the
   // native card flow hangs off this one flag, and it is set by the form
@@ -1019,9 +1047,17 @@ export default function CartPage() {
     try {
       const { data: { session: coSession } } = await supabase.auth.getSession();
       const token = coSession?.access_token;
+
+      // 🔴 A card that was refused left a real, placed order behind. Retrying
+      // reuses it rather than placing a second one for the same basket —
+      // without this, every attempt at a mistyped expiry date is another order
+      // in /admin that somebody has to work out is a duplicate.
+      const held = placedRef.current && placedRef.current.total === total ? placedRef.current : null;
+      if (!held) holdOrder(null);
+
       // Every method places the order first, then pays — card via the Square
       // link, e-Transfer / crypto per their on-screen instructions.
-      const res = await fetch('/api/orders', {
+      const res = held ? null : await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1065,22 +1101,26 @@ export default function CartPage() {
           token,
         }),
       });
-      const data = await res.json();
+      const data = held
+        ? { order: { order_number: held.orderNumber } }
+        : await res!.json();
       if (data.order) {
         // Conversion event. Every method places the order here and pays after,
         // so this — not a processor redirect — is the point the funnel converts.
         // It previously fired only on the Stripe success page, so it stopped
         // firing at all when Stripe went and the funnel lost its final step.
-        funnel.purchase(data.order.order_number, total);
-        // The checkout box joined the list server-side with the order; count it
-        // here, where it is known to have succeeded (the order exists), and
-        // remember it on this device so the popup and the post-order invite do
-        // not ask again.
-        if (form.subscribe === true) { markSubscribed(); signups.newsletter('checkout'); }
-        // Express purchases clear only their own line. Calling clearCart() here
-        // would delete a basket the customer built and did not just pay for.
-        if (expressMode) clearBuyNow(); else clearCart();
-        try { localStorage.removeItem('7oh_ref'); } catch {}
+        // ⚠️ Once per ORDER, not once per attempt. A retry after a declined
+        // card reuses the order above, and firing these again would count one
+        // purchase twice in the funnel.
+        if (!held) {
+          funnel.purchase(data.order.order_number, total);
+          // The checkout box joined the list server-side with the order; count
+          // it here, where it is known to have succeeded (the order exists),
+          // and remember it on this device so the popup and the post-order
+          // invite do not ask again.
+          if (form.subscribe === true) { markSubscribed(); signups.newsletter('checkout'); }
+          try { localStorage.removeItem('7oh_ref'); } catch {}
+        }
         const order: EtransferOrder = { orderNumber: data.order.order_number, total, email: form.email, method: form.paymentMethod, subscribed: form.subscribe === true };
 
         // 🔴 THE CARD IS CHARGED AFTER THE ORDER EXISTS, never before.
@@ -1100,6 +1140,8 @@ export default function CartPage() {
         // anywhere, server-side or client-side: the gate used to be
         // `card && cardReady`, so a form that never became ready was simply
         // not a case the code had.
+        // Set by the paths a customer can act on, and read after the block.
+        let retryableCard = false;
         if (form.paymentMethod === 'card' && cardStatus === 'unavailable') {
           // Square is not offered on this host at all. Behave exactly as the
           // checkout did before any of this existed: the order is placed and
@@ -1107,7 +1149,14 @@ export default function CartPage() {
           // about a card form would be describing something that was never on
           // the page.
         } else if (form.paymentMethod === 'card' && !cardReady) {
-          order.payError = 'The card form did not load, so your card has not been charged.';
+          // ⚠️ `loading` is retryable and `failed` is not: waiting a moment
+          // fixes the first, and nothing the customer does fixes the second —
+          // holding them on a form that will never mount is worse than a
+          // pay-by-link panel that works.
+          retryableCard = cardStatus === 'loading';
+          order.payError = retryableCard
+            ? 'The card form is still loading. Give it a moment and try again.'
+            : 'The card form did not load, so your card has not been charged.';
           void reportCardSkip('form-not-ready', order.orderNumber);
         } else if (form.paymentMethod === 'card') {
           try {
@@ -1121,6 +1170,9 @@ export default function CartPage() {
               // names nothing they can fix. It is reported for the same
               // reason: without it the row says "no-token" and no more.
               const why = tok?.error || 'Your card details could not be read.';
+              // Square named the field. Staying is what makes that useful:
+              // the field is still on screen to be corrected.
+              retryableCard = true;
               order.payError = `${why} Your card has not been charged.`;
               void reportCardSkip(`no-token: ${why}`, order.orderNumber);
             }
@@ -1150,6 +1202,11 @@ export default function CartPage() {
                 // ok nor carrying `error` — a 500 page, an HTML error from the
                 // edge, a body that failed to parse — would otherwise be the
                 // one shape that still says nothing at all.
+                // 🔴 The ROUTE decides, via `isCustomerFixable` — a declined
+                // card, a wrong CVV, insufficient funds. Deciding again here
+                // would be a second copy of that list, free to disagree with
+                // the one the server actually applies.
+                retryableCard = payData?.declined === true;
                 order.payError = String(payData?.error || 'Your card could not be charged.');
                 if (!payData?.error) void reportCardSkip(`bad-response-${payRes.status}`, order.orderNumber);
               }
@@ -1161,6 +1218,32 @@ export default function CartPage() {
             void reportCardSkip('threw', order.orderNumber);
           }
         }
+        // 🔴 A CARD THE CUSTOMER CAN FIX KEEPS THEM ON CHECKOUT.
+        //
+        // Carrying a declined card to the confirmation screen reads as the
+        // purchase having gone through, and it puts the card form — the one
+        // thing that could correct a mistyped expiry date — on the screen
+        // they have just left. So a refusal they can act on stays put: the
+        // reason is shown beside the button they pressed, the fields are
+        // still there, and Place order tries again against the SAME order.
+        //
+        // ⚠️ Only a fixable refusal. `declined` is the route's own
+        // `isCustomerFixable` — a wrong CVV, an expired card, insufficient
+        // funds. Square being unreachable or misconfigured is not something
+        // retrying the card mends, so those fall through and the customer
+        // gets a real order with a pay-by-link panel instead of a loop.
+        if (retryableCard) {
+          holdOrder({ orderNumber: order.orderNumber, total });
+          setFormError(order.payError || 'Your card was declined.');
+          return;
+        }
+
+        // From here the customer leaves checkout, so the basket goes.
+        // ⚠️ Express purchases clear only their own line — clearCart() would
+        // delete a basket they built and did not just pay for.
+        holdOrder(null);
+        if (expressMode) clearBuyNow(); else clearCart();
+
         // Persist so the payment instructions survive leaving/returning.
         try {
           localStorage.setItem('7oh_last_order', JSON.stringify(order));
@@ -2176,6 +2259,42 @@ export default function CartPage() {
                       screen on a phone. */}
                   {formError && (
                     <p role="alert" style={{ marginTop: 12, fontSize: 13, color: 'var(--warn)', padding: '10px 14px', background: 'var(--warn-bg)', borderRadius: 'var(--r-sm)' }}>{formError}</p>
+                  )}
+
+                  {/*
+                    🔴 THE WAY OUT. Holding somebody on a card that keeps being
+                    refused is a checkout they cannot finish — their bank may
+                    simply be saying no, and the order already exists and is
+                    payable. This hands them the e-Transfer and crypto panels
+                    for the order they have already placed, without charging
+                    anything or placing a second one.
+                  */}
+                  {heldOrder && (
+                    <button
+                      className="btn btn-ghost"
+                      style={{ marginTop: 10, width: '100%', fontSize: 13.5 }}
+                      onClick={() => {
+                        const held = heldOrder;
+                        if (!held) return;
+                        holdOrder(null);
+                        if (expressMode) clearBuyNow(); else clearCart();
+                        const order: EtransferOrder = {
+                          orderNumber: held.orderNumber,
+                          total: held.total,
+                          email: form.email,
+                          method: form.paymentMethod,
+                          subscribed: form.subscribe === true,
+                          payError: formError || undefined,
+                        };
+                        try {
+                          localStorage.setItem('7oh_last_order', JSON.stringify(order));
+                          window.history.replaceState(null, '', `/cart?order=${encodeURIComponent(order.orderNumber)}`);
+                        } catch {}
+                        setEtransferOrder(order);
+                      }}
+                    >
+                      Pay another way instead — your order is saved
+                    </button>
                   )}
 
                   {form.paymentMethod === 'etransfer' && etDetailsBox && <div style={{ marginTop: 16 }}>{etDetailsBox}</div>}
