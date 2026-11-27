@@ -25,7 +25,12 @@ describe('🔴 it shows nothing it should not', () => {
   it('🔴 reads the host AFTER mount, never during render', () => {
     // `window.location` in the render path is a hydration mismatch — the
     // blogView.ts trap. Until it is known the component renders a placeholder.
-    expect(src).toMatch(/useEffect\(\(\) => \{\s*setAllowed\(squareFormAllowed\(squareClientConfig\(\), window\.location\.host\)\);/);
+    // ⚠️ Rewritten in the change that made it false: it required the host read
+    // and `setAllowed` on one line, i.e. it pinned the statement's shape, and
+    // the effect had to grow an `onStatus` call beside it. The property — the
+    // host is read inside an effect, never during render — is unchanged.
+    expect(src).toMatch(/squareFormAllowed\(squareClientConfig\(\), window\.location\.host\)/);
+    expect(src).toMatch(/setAllowed\(ok\)/);
     expect(src).toMatch(/if \(allowed === null\) return/);
     // 🔴 The INITIAL value must be a literal null, not derived from the
     // environment. A mutation moving the host read into the useState
@@ -35,6 +40,28 @@ describe('🔴 it shows nothing it should not', () => {
     // and no bare window read outside an effect or a handler
     const render = src.slice(src.indexOf('if (allowed === null)'));
     expect(render).not.toMatch(/window\./);
+  });
+});
+
+describe('🔴 "switched off here" is not "the form broke"', () => {
+  // This cost real customers. On the live storefront the form renders
+  // nothing while the credentials are sandbox, so "ready" is false there
+  // forever — and a parent holding only a boolean told every card customer
+  // on 7ohyea.ca that the card form had failed to load (ORD-MWZBPEEY).
+
+  it('🔴 unavailable is ANNOUNCED, not just rendered as null', () => {
+    expect(src).toMatch(/if \(!ok\) onStatus\?\.\('unavailable'\)/);
+  });
+
+  it('and the other two states are distinct', () => {
+    expect(src).toMatch(/onStatus\?\.\('ready'\)/);
+    expect(src).toMatch(/onStatus\?\.\('failed'\)/);
+  });
+
+  it('🔴 the callback cannot be a boolean again', () => {
+    // A boolean is precisely what could not express the difference.
+    expect(src).toMatch(/onStatus\?: \(s: SquareFormStatus\) => void/);
+    expect(src).not.toMatch(/onReady/);
   });
 });
 

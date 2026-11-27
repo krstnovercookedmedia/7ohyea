@@ -33,7 +33,11 @@ const src = raw
  * self-checks its own size for the same reason.
  */
 function chargeBlock(): string {
-  const start = src.indexOf("if (form.paymentMethod === 'card' && !cardReady)");
+  // ⚠️ Anchored on the FIRST branch. It used to anchor on `!cardReady`, which
+  // stopped being first the moment the `unavailable` arm was added above it —
+  // so the block silently began one branch late and a check written about
+  // that arm found nothing.
+  const start = src.indexOf("if (form.paymentMethod === 'card' && cardStatus === 'unavailable')");
   const end = src.indexOf("localStorage.setItem('7oh_last_order'", start);
   expect(start, 'the card charge block moved').toBeGreaterThan(-1);
   expect(end, 'the persist after the charge block moved').toBeGreaterThan(start);
@@ -44,14 +48,36 @@ describe('🔴 one switch, set by the form itself', () => {
   it('cardReady starts false and is set by the form', () => {
     // Derived from config instead, it could be true while the form rendered
     // null — and the cart would wait for a token that never comes.
-    expect(src).toMatch(/const \[cardReady, setCardReady\] = useState\(false\)/);
-    // ⚠️ The PROPS, not the whole tag. This assertion pinned the element's
-    // exact spelling and went red the moment `postalCode` was added beside
-    // them — a test pinning the mechanism rather than the property. What has
-    // to stay true is that the form is handed the ref and sets the flag.
+    // ⚠️ The PROPS, not the whole tag — this pinned the element's exact
+    // spelling and has now gone red twice for props added beside them.
+    //
+    // ⚠️ And the flag is DERIVED from a status, not stored as a boolean:
+    // "Square is switched off on this host" and "the form broke" are both
+    // "not ready", and telling the first group their card form failed
+    // reached live customers.
+    expect(src).toMatch(/useState<SquareFormStatus>\('loading'\)/);
+    expect(src).toMatch(/const cardReady = cardStatus === 'ready';/);
     const tag = src.slice(src.indexOf('<SquareCardForm'), src.indexOf('<SquareCardForm') + 200);
     expect(tag).toMatch(/ref=\{cardRef\}/);
-    expect(tag).toMatch(/onReady=\{setCardReady\}/);
+    expect(tag).toMatch(/onStatus=\{setCardStatus\}/);
+  });
+
+  it('🔴 an unavailable form says NOTHING about a card form', () => {
+    // The live storefront has no Square form at all. Before this branch the
+    // `!cardReady` message fired there, telling every card customer the form
+    // had failed to load — on a page that never had one.
+    const block = chargeBlock();
+    expect(block).toMatch(/cardStatus === 'unavailable'/);
+    const idx = block.indexOf("cardStatus === 'unavailable'");
+    const arm = block.slice(idx, block.indexOf('} else', idx));
+    expect(arm).not.toMatch(/payError/);
+    expect(arm).not.toMatch(/reportCardSkip/);
+  });
+
+  it("🔴 a declined order is not headed 'Order confirmed'", () => {
+    // It is a contradiction, and the obvious reading — that the payment went
+    // through — is the wrong one.
+    expect(src).toMatch(/etransferOrder\.payError \? 'Payment needed'/);
   });
 
   it('🔴 does NOT hand the form a postal code', () => {

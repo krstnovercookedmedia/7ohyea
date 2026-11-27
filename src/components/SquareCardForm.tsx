@@ -24,6 +24,17 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { squareClientConfig, squareSdkUrl, squareFormAllowed } from '@/lib/squareClient';
 
+/**
+ * 🔴 **`unavailable` is NOT `failed`, and conflating them reached customers.**
+ *
+ * On the live storefront the form deliberately renders nothing while the
+ * credentials are sandbox — so `ready` is false there permanently, and a
+ * parent that only knows "not ready" tells every card customer that the card
+ * form did not load. It did not fail; it was never meant to be there.
+ * ORD-MWZBPEEY got that message on 7ohyea.ca.
+ */
+export type SquareFormStatus = 'unavailable' | 'loading' | 'ready' | 'failed';
+
 export type SquareCardHandle = {
   /**
    * The single-use token, with the reason beside it when there isn't one.
@@ -108,11 +119,15 @@ function loadSdk(sandbox: boolean): Promise<SquareSdk> {
  */
 export default function SquareCardForm({
   ref,
-  onReady,
+  onStatus,
 }: {
   ref?: Ref<SquareCardHandle>;
-  /** Told once the fields are usable, so the parent can enable its button. */
-  onReady?: (ready: boolean) => void;
+  /**
+   * Every state change, so the parent can tell "Square is switched off here"
+   * from "the form broke". A boolean could not, and that difference reached
+   * live customers — see SquareFormStatus.
+   */
+  onStatus?: (s: SquareFormStatus) => void;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<SquareCard | null>(null);
@@ -125,7 +140,14 @@ export default function SquareCardForm({
   // component renders its own placeholder, not the form.
   const [allowed, setAllowed] = useState<boolean | null>(null);
   useEffect(() => {
-    setAllowed(squareFormAllowed(squareClientConfig(), window.location.host));
+    const ok = squareFormAllowed(squareClientConfig(), window.location.host);
+    setAllowed(ok);
+    // 🔴 Announced, not merely rendered as null. The parent otherwise sees
+    // "not ready" and cannot tell that from a form that broke — which is how
+    // every card customer on the live storefront was told the card form had
+    // failed to load while Square was simply switched off there.
+    if (!ok) onStatus?.('unavailable');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
@@ -160,11 +182,11 @@ export default function SquareCardForm({
         if (!live) { await card.destroy().catch(() => {}); return; }
         cardRef.current = card;
         setStatus('ready');
-        onReady?.(true);
+        onStatus?.('ready');
       } catch {
         if (!live) return;
         setStatus('failed');
-        onReady?.(false);
+        onStatus?.('failed');
       }
     })();
 

@@ -28,7 +28,7 @@ import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
-import SquareCardForm, { type SquareCardHandle } from '@/components/SquareCardForm';
+import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
 import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import { ETRANSFER_BANNER_ENABLED, ETRANSFER_BANNER_LEAD, etransferBannerText } from '@/lib/etransferBanner';
@@ -378,7 +378,12 @@ export default function CartPage() {
   // itself rather than from config — so with no credentials, or with sandbox
   // credentials on the live storefront, the form renders null, this stays
   // false, and checkout behaves byte-for-byte as it did before Square.
-  const [cardReady, setCardReady] = useState(false);
+  // 🔴 A STATUS, not a boolean. `unavailable` (Square switched off for this
+  // host) and `failed` (the form broke) look identical as "not ready", and
+  // telling the first group their card form failed reached real customers on
+  // 7ohyea.ca — see SquareFormStatus.
+  const [cardStatus, setCardStatus] = useState<SquareFormStatus>('loading');
+  const cardReady = cardStatus === 'ready';
   const cardRef = useRef<SquareCardHandle>(null);
   // 🔴 The e-Transfer security question/answer, editable in /admin → Emails.
   // Fetched on MOUNT rather than when the pay panel appears: the panel renders
@@ -1095,7 +1100,13 @@ export default function CartPage() {
         // anywhere, server-side or client-side: the gate used to be
         // `card && cardReady`, so a form that never became ready was simply
         // not a case the code had.
-        if (form.paymentMethod === 'card' && !cardReady) {
+        if (form.paymentMethod === 'card' && cardStatus === 'unavailable') {
+          // Square is not offered on this host at all. Behave exactly as the
+          // checkout did before any of this existed: the order is placed and
+          // the existing pay-by-link panel takes it from here. Saying anything
+          // about a card form would be describing something that was never on
+          // the page.
+        } else if (form.paymentMethod === 'card' && !cardReady) {
           order.payError = 'The card form did not load, so your card has not been charged.';
           void reportCardSkip('form-not-ready', order.orderNumber);
         } else if (form.paymentMethod === 'card') {
@@ -1189,13 +1200,33 @@ export default function CartPage() {
                 <path d="M20 6L9 17l-5-5"/>
               </svg>
             </div>
-            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>{alreadyPaid ? 'Payment received' : showAll ? 'Order confirmed. Choose how to pay' : 'Order confirmed'}</h1>
+            {/*
+              🔴 "Order confirmed" over a declined card is a contradiction the
+              customer has to resolve themselves, and the obvious resolution —
+              that the payment went through — is the wrong one. The order IS
+              placed (it has to be: the charge needs something to reference),
+              but what the screen leads with has to be the thing that did not
+              happen.
+            */}
+            <h1 className="display" style={{ fontSize: 32, marginBottom: 10 }}>{
+              alreadyPaid ? 'Payment received'
+                : etransferOrder.payError ? 'Payment needed'
+                : showAll ? 'Order confirmed. Choose how to pay'
+                : 'Order confirmed'
+            }</h1>
             <p style={{ fontSize: 15, color: 'var(--ink-3)' }}>
               {etransferOrder.orderNumber} · Confirmation sent to {etransferOrder.email}
             </p>
             {alreadyPaid ? (
               <p style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 6 }}>
                 Your card has been charged and your order is confirmed. Nothing further is needed — we&rsquo;ll email tracking as soon as it ships.
+              </p>
+            ) : etransferOrder.payError ? (
+              // Deliberately NOT a second copy of the reason — that is in the
+              // panel below, and saying it twice 100px apart is the trap the
+              // Ship modal already recorded.
+              <p style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 6 }}>
+                Your order is saved. It ships once payment reaches us.
               </p>
             ) : !showAll && (
               <p style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 6 }}>Complete your payment below to finish.</p>
@@ -2095,7 +2126,7 @@ export default function CartPage() {
                         is configured AND allowed on this host, so on the live
                         storefront today this is nothing at all. */}
                     {form.paymentMethod === 'card' && (
-                      <SquareCardForm ref={cardRef} onReady={setCardReady} />
+                      <SquareCardForm ref={cardRef} onStatus={setCardStatus} />
                     )}
                     {form.paymentMethod === 'card' && cardReady && (
                       <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--ink-3)' }}>
