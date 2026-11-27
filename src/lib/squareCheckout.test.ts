@@ -26,7 +26,21 @@ describe('🔴 one switch, set by the form itself', () => {
     // Derived from config instead, it could be true while the form rendered
     // null — and the cart would wait for a token that never comes.
     expect(src).toMatch(/const \[cardReady, setCardReady\] = useState\(false\)/);
-    expect(src).toMatch(/<SquareCardForm ref=\{cardRef\} onReady=\{setCardReady\} \/>/);
+    // ⚠️ The PROPS, not the whole tag. This assertion pinned the element's
+    // exact spelling and went red the moment `postalCode` was added beside
+    // them — a test pinning the mechanism rather than the property. What has
+    // to stay true is that the form is handed the ref and sets the flag.
+    const tag = src.slice(src.indexOf('<SquareCardForm'), src.indexOf('<SquareCardForm') + 200);
+    expect(tag).toMatch(/ref=\{cardRef\}/);
+    expect(tag).toMatch(/onReady=\{setCardReady\}/);
+  });
+
+  it('⚠️ hands the form the postal code the customer already typed', () => {
+    // Square will not let the postal field be hidden, so the only thing left
+    // is not making them type it twice. Dropped, nothing fails and nobody
+    // notices — they just key six more characters on a phone.
+    const tag = src.slice(src.indexOf('<SquareCardForm'), src.indexOf('<SquareCardForm') + 200);
+    expect(tag).toMatch(/postalCode=\{form\.postal\}/);
   });
 
   it('the cart never reads Square config to decide', () => {

@@ -120,6 +120,56 @@ describe('details that only bite on a real phone', () => {
   });
 });
 
+describe('🔴 the postal code is prefilled, never hidden', () => {
+  it('⚠️ only a COMPLETE code is ever sent', () => {
+    // Pushing "V9T" mid-keystroke puts Square's own field into its error
+    // state — a red box on the CARD while they are typing their ADDRESS,
+    // which reads as the card being refused. Same completeness test the
+    // quoting effect uses, so the two cannot disagree.
+    expect(src).toMatch(/isCanadianPostal\(postalCode\) \? normalizePostal\(/);
+    expect(src).toMatch(/: '';/);
+  });
+
+  it('and sent normalised', () => {
+    // The compact form is what carrier APIs already receive; a separator has
+    // been reported as mangled by the field's own validation.
+    expect(src).toMatch(/normalizePostal\(String\(postalCode\)\)/);
+  });
+
+  it('🔴 is NOT a dependency of the attach effect', () => {
+    // The fields take about a second to mount. Re-attaching on a keystroke
+    // tears out whatever they had already typed into the card number — so the
+    // attach effect reads it through a ref, and its deps stay [allowed].
+    const after = src.slice(src.indexOf('card.attach(boxRef.current)'));
+    const deps = /\}, (\[[^\]]*\])\);/.exec(after);
+    expect(deps, 'no dependency array found after attach').toBeTruthy();
+    expect(deps![1]).toBe('[allowed]');
+  });
+
+  it('supplies it at card creation as well as after', () => {
+    // Without the first, somebody who filled the address before choosing Card
+    // watches the field sit blank and then fill itself.
+    const create = src.slice(src.indexOf('payments.card({'), src.indexOf('style: {'));
+    expect(create).toMatch(/postalCode: postalRef\.current/);
+    expect(src).toMatch(/card\.configure\(\{ postalCode: completePostal \}\)/);
+  });
+
+  it('⚠️ every configure failure is swallowed', () => {
+    // `configure` is absent on older SDK builds and rejects on a value it
+    // dislikes. Neither may break a card form that is otherwise working: the
+    // worst case is the customer types six characters.
+    const eff = src.slice(src.indexOf('if (!card?.configure) return;'));
+    expect(eff.slice(0, 200)).toMatch(/\.catch\(\(\) => \{\}\)/);
+    expect(src).toMatch(/configure\?:/); // optional on the type, so TS agrees
+  });
+
+  it('🔴 never tries to turn the field off', () => {
+    // `postalCode: false` belongs to the retired SqPaymentForm and causes
+    // declines in CA/US/UK — the countries this store sells to.
+    expect(src).not.toMatch(/postalCode: false/);
+  });
+});
+
 describe('🔴 no secret reaches this component', () => {
   it('it imports only the browser half', () => {
     expect(src).toMatch(/from '@\/lib\/squareClient'/);
