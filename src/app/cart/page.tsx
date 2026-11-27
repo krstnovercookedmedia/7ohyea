@@ -161,6 +161,18 @@ interface EtransferOrder {
 }
 
 /**
+ * A placed order being held while the customer fixes a refused card.
+ *
+ * 🔴 `sig` is what makes reuse SAFE. Keyed on the total alone, an order placed
+ * before the customer corrected a typo'd email address would be reused — the
+ * screen showing the new address while the row, the receipt and the admin kept
+ * the old one. Anything that changes what the order IS invalidates the hold,
+ * and a fresh order is placed instead; the abandoned one is an ordinary unpaid
+ * order.
+ */
+type Held = { orderNumber: string; total: number; sig: string };
+
+/**
  * 🔴 A card charge that is skipped BEFORE `/api/square/pay` leaves no trace on
  * the server at all — no request, no log, no `error_log` row — so the browser
  * holds the only evidence it ever happened.
@@ -394,12 +406,13 @@ export default function CartPage() {
    * prevent. The state is only so the "pay another way" button can appear: a
    * ref change renders nothing.
    */
-  const placedRef = useRef<{ orderNumber: string; total: number } | null>(null);
-  const [heldOrder, setHeldOrder] = useState<{ orderNumber: string; total: number } | null>(null);
-  const holdOrder = (v: { orderNumber: string; total: number } | null) => {
+  const placedRef = useRef<Held | null>(null);
+  const [heldOrder, setHeldOrder] = useState<Held | null>(null);
+  const holdOrder = (v: Held | null) => {
     placedRef.current = v;
     setHeldOrder(v);
   };
+
   const [etransferOrder, setEtransferOrder] = useState<EtransferOrder | null>(null);
   // 🔴 TRUE ONLY IF THE CARD FIELDS ACTUALLY MOUNTED. Everything about the
   // native card flow hangs off this one flag, and it is set by the form
@@ -894,6 +907,30 @@ export default function CartPage() {
   // that costs trust, which is why tax was already withheld here.
   const shippingCharged = step === 'checkout' ? shipping : 0;
   const total = subtotal + shippingCharged - discount - pointsDiscount + tax;
+  // Everything that decides what was ordered and how it is to be paid. The
+  // ADDRESS is deliberately in it: a corrected street or postcode changes the
+  // shipping quote and the tax, so reusing the old order would charge the old
+  // figures for the new address.
+  const checkoutSig = [
+    total.toFixed(2),
+    form.paymentMethod,
+    form.email.trim().toLowerCase(),
+    form.name.trim(),
+    form.address.trim(),
+    form.unit.trim(),
+    form.city.trim(),
+    form.province,
+    form.postal.trim().toUpperCase(),
+    form.phone.trim(),
+  ].join('|');
+
+  // 🔴 Cleared the moment any of that changes, and not only checked inside
+  // handleCheckout — the "pay another way" button reads the hold too, and
+  // left stale it would hand the customer the OLD total while clearing a
+  // basket they have since added to.
+  useEffect(() => {
+    if (placedRef.current && placedRef.current.sig !== checkoutSig) holdOrder(null);
+  }, [checkoutSig]);
 
   const [pointsError, setPointsError] = useState('');
   const applyPoints = () => {
@@ -1052,7 +1089,7 @@ export default function CartPage() {
       // reuses it rather than placing a second one for the same basket —
       // without this, every attempt at a mistyped expiry date is another order
       // in /admin that somebody has to work out is a duplicate.
-      const held = placedRef.current && placedRef.current.total === total ? placedRef.current : null;
+      const held = placedRef.current && placedRef.current.sig === checkoutSig ? placedRef.current : null;
       if (!held) holdOrder(null);
 
       // Every method places the order first, then pays — card via the Square
@@ -1233,7 +1270,7 @@ export default function CartPage() {
         // retrying the card mends, so those fall through and the customer
         // gets a real order with a pay-by-link panel instead of a loop.
         if (retryableCard) {
-          holdOrder({ orderNumber: order.orderNumber, total });
+          holdOrder({ orderNumber: order.orderNumber, total, sig: checkoutSig });
           setFormError(order.payError || 'Your card was declined.');
           return;
         }
@@ -2282,7 +2319,13 @@ export default function CartPage() {
                           orderNumber: held.orderNumber,
                           total: held.total,
                           email: form.email,
-                          method: form.paymentMethod,
+                          // 🔴 UNSET, never the card again. `method` is what
+                          // picks which panel renders, so carrying 'card'
+                          // through showed this customer the card panel alone
+                          // — the one method that has just refused them — on
+                          // the button that promises the others. Unset means
+                          // "choose how to pay", which is the offer being made.
+                          method: undefined,
                           subscribed: form.subscribe === true,
                           payError: formError || undefined,
                         };

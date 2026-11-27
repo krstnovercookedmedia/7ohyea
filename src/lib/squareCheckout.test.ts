@@ -270,15 +270,41 @@ describe('🔴 a fixable card keeps them on checkout', () => {
   it('🔴 a retry REUSES the order rather than placing a second', () => {
     // Without this, every attempt at a typo'd expiry date is another order in
     // /admin that somebody has to work out is a duplicate.
-    expect(src).toMatch(/const held = placedRef\.current && placedRef\.current\.total === total \? placedRef\.current : null;/);
+    expect(src).toMatch(/const held = placedRef\.current && placedRef\.current\.sig === checkoutSig \? placedRef\.current : null;/);
     expect(src).toMatch(/const res = held \? null : await fetch\('\/api\/orders'/);
   });
 
-  it('⚠️ and a changed basket is NOT reused', () => {
-    // The cart is still editable behind this screen; a held order whose total
-    // has moved describes a different purchase, and reusing it would charge
-    // the old amount for the new basket.
-    expect(src).toMatch(/placedRef\.current\.total === total/);
+  it('🔴 and ANY change to the order discards the hold, not just the total', () => {
+    // ⚠️ Keyed on `total` alone until a review caught it: an email corrected
+    // after a decline was silently discarded — the screen showing the new
+    // address while the row, the receipt and the admin kept the old one — and
+    // switching to e-Transfer reused the CARD order, so the database said
+    // card while the customer was shown transfer instructions.
+    const sig = src.slice(src.indexOf('const checkoutSig = ['), src.indexOf("].join('|');"));
+    expect(sig).toMatch(/total\.toFixed\(2\)/);
+    expect(sig).toMatch(/form\.paymentMethod/);
+    expect(sig).toMatch(/form\.email/);
+    // the address decides the shipping quote and the tax
+    for (const f of ['address', 'city', 'province', 'postal']) {
+      expect(sig, `${f} must invalidate the hold`).toMatch(new RegExp(`form\\.${f}`));
+    }
+  });
+
+  it('🔴 and the hold is CLEARED, not merely ignored', () => {
+    // handleCheckout compares, but the "pay another way" button reads the
+    // hold directly — left stale it hands the customer the OLD total and
+    // clears a basket they have since added to.
+    expect(src).toMatch(/if \(placedRef\.current && placedRef\.current\.sig !== checkoutSig\) holdOrder\(null\);/);
+    expect(src).toMatch(/\}, \[checkoutSig\]\);/);
+  });
+
+  it('🔴 the way out offers ALL methods, not the card again', () => {
+    // `method` picks which panel renders. Carrying 'card' through showed the
+    // customer the card panel alone — the one method that had just refused
+    // them — on the button promising the others.
+    const btn = src.slice(src.indexOf('Pay another way instead') - 1800, src.indexOf('Pay another way instead'));
+    expect(btn).toMatch(/method: undefined/);
+    expect(btn).not.toMatch(/method: form\.paymentMethod/);
   });
 
   it('🔴 the one-time effects do not fire again on a retry', () => {
@@ -312,8 +338,13 @@ describe('🔴 a fixable card keeps them on checkout', () => {
     // A ref change renders nothing, so the way out would never appear.
     expect(src).toMatch(/\{heldOrder && \(/);
     // and both are written together, or the two disagree
-    expect(src).toMatch(/const holdOrder = \(v: \{ orderNumber: string; total: number \} \| null\) => \{/);
+    // ⚠️ Rewritten in the change that made it false: it pinned the helper's
+    // parameter spelling, which moved when the hold grew a signature. The
+    // property — both are written through ONE helper, so they cannot
+    // disagree — is unchanged and still checked.
+    expect(src).toMatch(/const holdOrder = \(v: Held \| null\) => \{\s*placedRef\.current = v;\s*setHeldOrder\(v\);/);
     expect(src).not.toMatch(/placedRef\.current = \{/);
+    expect(src).not.toMatch(/setHeldOrder\(\{/);
   });
 });
 

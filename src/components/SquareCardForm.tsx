@@ -155,6 +155,12 @@ export default function SquareCardForm({
     if (allowed !== true) return;
     let live = true;
     const cfg = squareClientConfig();
+    // 🔴 Announced on every mount. The parent keeps the LAST status it was
+    // told, and `failed` is terminal — so switching payment method away and
+    // back gave a fresh, working form while the cart still believed the old
+    // one had broken, and refused to charge with "the card form did not
+    // load". A remount has to reset that.
+    onStatus?.('loading');
 
     (async () => {
       try {

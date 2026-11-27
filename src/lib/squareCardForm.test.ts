@@ -53,9 +53,18 @@ describe('🔴 "switched off here" is not "the form broke"', () => {
     expect(src).toMatch(/if \(!ok\) onStatus\?\.\('unavailable'\)/);
   });
 
-  it('and the other two states are distinct', () => {
+  it('and the other states are distinct', () => {
     expect(src).toMatch(/onStatus\?\.\('ready'\)/);
     expect(src).toMatch(/onStatus\?\.\('failed'\)/);
+  });
+
+  it("🔴 'loading' is announced on every MOUNT", () => {
+    // The parent keeps the last status it was told, and `failed` is terminal
+    // — so switching payment method away and back gave a fresh, working form
+    // while the cart still believed the old one had broken and refused to
+    // charge. Caught by review, not by any assertion here.
+    const eff = src.slice(src.indexOf('if (allowed !== true) return;'));
+    expect(eff.slice(0, 500)).toMatch(/onStatus\?\.\('loading'\)/);
   });
 
   it('🔴 the callback cannot be a boolean again', () => {
