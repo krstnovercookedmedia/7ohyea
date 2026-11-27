@@ -146,6 +146,18 @@ interface EtransferOrder {
    *  Square went native, and on every e-Transfer and crypto order — which is
    *  why the pay panels below check it rather than assuming. */
   paid?: boolean;
+  /**
+   * 🔴 Why the card was not charged, in the customer's own terms.
+   *
+   * The confirmation screen is a DIFFERENT screen from the one carrying
+   * `formError`, so a decline written there is set and never rendered — which
+   * is exactly what happened: somebody whose card was refused read "Order
+   * confirmed · Complete your payment below" with nothing saying their card
+   * had been declined, and the obvious reading is that the card form is
+   * broken. It rides on the order so it survives the screen change, and the
+   * reload below.
+   */
+  payError?: string;
 }
 
 function StepBar({ step }: { step: 'cart' | 'checkout' }) {
@@ -1071,9 +1083,11 @@ export default function CartPage() {
               if (payRes.ok && payData?.ok) {
                 order.paid = true;
               } else if (payData?.error) {
-                // Shown on the confirmation screen beside the fallback, so the
-                // customer knows why they are being asked to pay another way.
-                setFormError(payData.error);
+                // 🔴 On the ORDER, not in `formError`. This screen is about to
+                // be replaced by the confirmation one, which never renders
+                // that state — so a decline written there is set and never
+                // seen. Carried here it survives the swap and the reload.
+                order.payError = String(payData.error);
               }
             }
             // A null token means the form already told them which field is
@@ -1133,6 +1147,37 @@ export default function CartPage() {
               <p style={{ fontSize: 14, color: 'var(--ink-3)', marginTop: 6 }}>Complete your payment below to finish.</p>
             )}
           </div>
+
+          {/*
+            🔴 The card was tried and refused. Without this the screen reads
+            "Order confirmed · Complete your payment below" with nothing saying
+            why the card they just typed did not work — which reads as the card
+            form being broken, not as their bank declining.
+
+            ⚠️ It says the order is SAFE in the same breath. "Declined" on its
+            own invites them to start again, and a second order is worse than
+            an unpaid one.
+          */}
+          {!alreadyPaid && etransferOrder.payError && (
+            <div
+              role="alert"
+              style={{
+                background: 'var(--forest-tint)',
+                border: '1px solid var(--forest)',
+                borderRadius: 12,
+                padding: '14px 16px',
+                marginBottom: 16,
+              }}
+            >
+              <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--forest-text)' }}>
+                {etransferOrder.payError}
+              </p>
+              <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--ink-3)' }}>
+                Your order is saved and nothing has been charged. Pay with one of the options below
+                to finish it — there is no need to order again.
+              </p>
+            </div>
+          )}
 
           {/* Pay by card (branded redirect hides the processor origin) */}
           {showCard && (

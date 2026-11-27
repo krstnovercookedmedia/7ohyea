@@ -101,6 +101,43 @@ describe('🔴 every failure falls back to the existing flow', () => {
   });
 });
 
+describe('🔴 a declined card SAYS SO on the screen that replaces checkout', () => {
+  // The bug this pins, found on the first real decline against Square
+  // (GENERIC_DECLINE, ORD-MWZA0AQ4): the message was captured into
+  // `formError` — which renders beside the Place order button, on the screen
+  // that has just been replaced. So it was set and never seen, and the
+  // customer read "Order confirmed · Complete your payment below" with no
+  // hint that the card they had just typed was refused. A comment above it
+  // claimed it was "shown on the confirmation screen"; it was not. That is a
+  // note asserting behaviour the code does not have, for the fifth time.
+
+  it('🔴 the reason is carried on the ORDER, not in formError', () => {
+    // Only the order survives the screen change and the reload.
+    const charge = src.slice(src.indexOf("fetch('/api/square/pay'"));
+    const block = charge.slice(0, 1400);
+    expect(block).toMatch(/order\.payError = String\(payData\.error\)/);
+    expect(block).not.toMatch(/setFormError\(payData/);
+  });
+
+  it('and the confirmation screen renders it', () => {
+    // Captured and never displayed is the whole defect; a test that only
+    // checked it was captured would have passed throughout.
+    expect(src).toMatch(/etransferOrder\.payError &&/);
+    expect(src).toMatch(/\{etransferOrder\.payError\}/);
+  });
+
+  it('⚠️ never beside a paid order', () => {
+    expect(src).toMatch(/!alreadyPaid && etransferOrder\.payError/);
+  });
+
+  it('⚠️ says the order is safe, so nobody orders twice', () => {
+    // "Declined" alone invites a second attempt, and a duplicate order is
+    // worse than an unpaid one.
+    const panel = src.slice(src.indexOf('etransferOrder.payError &&'));
+    expect(panel.slice(0, 1200)).toMatch(/no need to order again/);
+  });
+});
+
 describe('🔴 a paid order is never shown a way to pay', () => {
   it('all three panels are suppressed', () => {
     for (const re of [/const showCard = !alreadyPaid &&/, /const showEtransfer = !alreadyPaid &&/, /const showCrypto = !alreadyPaid &&/]) {
