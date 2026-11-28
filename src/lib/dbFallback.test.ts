@@ -55,7 +55,9 @@ describe('the blog routes honour a deliberately empty table', () => {
 
   it('the listing API falls back on error, not on emptiness', () => {
     const src = read('src/app/api/blog/route.ts');
-    expect(src).toContain('rowsOrFallback(data?.map(dbToPost), error, STATIC_POSTS)');
+    // The map may be followed by a filter for removed articles (blogRemoved.ts);
+    // what matters is that the fallback is keyed on `error`, not on length.
+    expect(src).toMatch(/rowsOrFallback\(data\?\.map\(dbToPost\)(\.filter\([^)]*\)\))?, error, STATIC_POSTS\)/);
     // `!data?.length` is the exact expression that made deletion a no-op.
     expect(src).not.toContain('!data?.length');
   });

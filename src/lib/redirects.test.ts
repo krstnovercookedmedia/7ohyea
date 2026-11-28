@@ -292,7 +292,8 @@ describe('exact blog post mappings', () => {
     // Renaming one silently breaks the outage fallback.
     const ids = shippedPostIds();
     expect([...ids].sort()).toEqual(
-      ['kratom-sleep', 'read-coa', 'start-low', 'storage', 'tolerance', 'what-is-7oh'],
+      // 'read-coa' was removed 2026-11-28 with the COA guide (blogRemoved.ts).
+      ['kratom-sleep', 'start-low', 'storage', 'tolerance', 'what-is-7oh'],
     );
   });
 

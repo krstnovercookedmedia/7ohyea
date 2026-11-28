@@ -434,6 +434,14 @@ export const RETIRED_ROUTES: Redirect[] = [
   // lives (it syncs per-account, not per-browser). The query string selects
   // that tab, so the redirect lands on the list rather than on Orders.
   { source: '/favorites', destination: '/account?tab=saved', permanent: true },
+
+  // The COA guide articles were removed (owner, 2026-11-28 — see
+  // blogRemoved.ts). Their URLs are indexed, so they land on the blog index
+  // instead of a 404. The /post/ one is the old Wix URL, which the pattern rule
+  // below would otherwise send to the removed article first.
+  { source: '/blog/how-to-read-coa', destination: '/blog', permanent: true },
+  { source: '/blog/read-coa', destination: '/blog', permanent: true },
+  { source: '/post/how-to-read-coa', destination: '/blog', permanent: true },
 ];
 
 export const ALL_REDIRECTS: Redirect[] = [...EXACT_REDIRECTS, ...RETIRED_ROUTES, ...PATTERN_REDIRECTS];
