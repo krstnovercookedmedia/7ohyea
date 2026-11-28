@@ -10,9 +10,12 @@ import { reportError } from './report';
 // address is not: a second account still has to ship somewhere, and the parcel
 // has to reach the same door.
 //
-// It applies to EVERY code with a per-person limit, using that same limit
-// (`per_account_limit`, default 1). "One per customer" now means one per
-// account, per inbox AND per delivery address.
+// It applies ONLY to codes ticked "One-time use per account" in /admin
+// (`login_required`), using that same limit (`per_account_limit`, default 1).
+// For those, "one per customer" now means one per account, per inbox AND per
+// delivery address. An UNTICKED code is saved with per_account_limit NULL and
+// is meant to be reusable — limiting it per address would refuse a returning
+// customer on a code the owner set up to be used again (caught in review).
 //
 // What counts as the same address — `addressKey()`:
 // - postal code with spacing/hyphen/case removed (`V9T 5V3` = `v9t5v3`),
