@@ -6015,6 +6015,59 @@ interface DiscountCode {
 
 const BLANK_CODE: Partial<DiscountCode> = { code: '', type: 'percent', value: 10, active: true, max_uses: null, starts_at: null, expires_at: null, login_required: true, per_account_limit: 1, product_ids: [], min_order: null, max_discount: null, exclude_sale: false };
 
+/**
+ * The Black Friday banner's on/off switch (2026-11-28). The banner sits under
+ * the red notice on every page; switching it off here hides it within about a
+ * minute, no deploy. `null` = the setting could not be read, so no toggle is
+ * offered (a guessed state saved back would flip it over a blip).
+ */
+function SaleBannerCard() {
+  const [on, setOn] = useState<boolean | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    aFetch('/api/admin/sale-banner').then(r => (r.ok ? r.json() : { enabled: null }))
+      .then(d => setOn(typeof d.enabled === 'boolean' ? d.enabled : null))
+      .catch(() => setOn(null));
+  }, []);
+  if (on === undefined) return null;
+  const toggle = async () => {
+    if (typeof on !== 'boolean') return;
+    const next = !on;
+    if (!next && !confirm('Hide the Black Friday banner from the whole site?')) return;
+    setBusy(true); setMsg('');
+    try {
+      // aFetch does not throw on a 4xx: a switch showing "Off" while the server
+      // refused the write is a banner still on every page.
+      const r = await aFetch('/api/admin/sale-banner', { method: 'PATCH', body: JSON.stringify({ enabled: next }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) { setOn(next); setMsg(next ? 'Switched on' : 'Switched off — gone from the site within a minute'); }
+      else setMsg(d.error || `Could not save (HTTP ${r.status})`);
+    } catch { setMsg('Could not reach the server'); }
+    setBusy(false);
+  };
+  return (
+    <div className="card" style={{
+      padding: '12px 16px', marginBottom: 20, display: 'flex', alignItems: 'center',
+      justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+      background: on === false ? 'var(--paper-2)' : undefined,
+    }}>
+      <div style={{ fontSize: 13.5, color: 'var(--ink-2)' }}>
+        <strong>Black Friday banner</strong>{' — '}
+        {on === null ? "couldn't read the setting — reload to try again."
+          : on ? 'On: showing under the red notice on every page.'
+          : 'Off: hidden from the site.'}
+        {msg && <span style={{ marginLeft: 8, color: 'var(--ink-3)' }}>{msg}</span>}
+      </div>
+      {on !== null && (
+        <button className={'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-primary')} disabled={busy} onClick={toggle}>
+          {busy ? 'Saving…' : on ? 'Turn off' : 'Turn on'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function PromotionsSection() {
   const [codes, setCodes] = useState<DiscountCode[]>([]);
   // For the product picker. Read from /api/products so a product added through
@@ -6204,6 +6257,8 @@ function PromotionsSection() {
           {!showForm && <button className="btn btn-primary btn-sm" onClick={startNewCode}>+ New code</button>}
         </div>
       </div>
+
+      <SaleBannerCard />
 
       {showForm && (
         <div className="card" style={{ padding: 24, marginBottom: 24 }}>

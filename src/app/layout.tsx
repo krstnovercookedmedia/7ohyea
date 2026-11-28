@@ -7,6 +7,7 @@ import RecoveryRedirect from '@/components/RecoveryRedirect';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import { SITE } from '@/config/site';
 import { NOTICE_KEY } from '@/lib/siteNotice';
+import { SALE_BANNER_PREPAINT } from '@/lib/saleBanner';
 import { googleVerificationToken } from '@/lib/analytics';
 import { siteGraph } from '@/lib/siteSchema';
 
@@ -175,6 +176,9 @@ export default function RootLayout({
             __html: `try{if(localStorage.getItem(${JSON.stringify(NOTICE_KEY)})==='1')document.documentElement.setAttribute('data-notice-done','1')}catch(e){}`,
           }}
         />
+        {/* Same again for the Black Friday bar: dismissed, or switched off in
+            /admin (cached by SaleBanner). Keys come from saleBanner.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: SALE_BANNER_PREPAINT }} />
       </head>
       <body>
         {/* 🔴 OUTSIDE ClientWrapper and above everything, because a recovery
