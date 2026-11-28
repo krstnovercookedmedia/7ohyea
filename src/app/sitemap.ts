@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { isRemovedBlogSlug } from '@/lib/blogRemoved';
 import { createServiceClient } from '@/lib/supabase';
 import { PRODUCTS } from '@/lib/products';
 import { CITY_SLUGS } from '@/lib/cities';
@@ -8,7 +9,7 @@ import { STATIC_LASTMOD } from '@/lib/sitemapDates';
 const BASE = 'https://7ohyea.ca';
 
 const STATIC_BLOG_SLUGS = [
-  'what-is-7oh', 'start-low', 'read-coa', 'kratom-sleep', 'tolerance', 'storage',
+  'what-is-7oh', 'start-low', 'kratom-sleep', 'tolerance', 'storage',
 ];
 
 // force-dynamic: the product/blog-post queries below go through Supabase's own
@@ -92,7 +93,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Noindexed articles stay live but are not listed — a sitemap entry for a
   // page that says `noindex` is a contradiction Search Console reports.
-  const blogPages: MetadataRoute.Sitemap = blogSlugs.filter(slug => !isNoindexBlogSlug(slug)).map(slug => ({
+  const blogPages: MetadataRoute.Sitemap = blogSlugs.filter(slug => !isNoindexBlogSlug(slug) && !isRemovedBlogSlug(slug)).map(slug => ({
     url: `${BASE}/blog/${slug}`,
     priority: 0.7,
     changeFrequency: 'monthly' as const,

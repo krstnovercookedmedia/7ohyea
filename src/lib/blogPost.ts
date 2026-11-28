@@ -1,3 +1,4 @@
+import { isRemovedBlogSlug } from '@/lib/blogRemoved';
 import { cache } from 'react';
 import { createServiceClient } from './supabase';
 
@@ -52,6 +53,7 @@ function toPost(r: any): BlogPost {
  * deleted posts on the site.
  */
 export const getPost = cache(async (slug: string): Promise<BlogPost | null> => {
+  if (isRemovedBlogSlug(slug)) return null;
   try {
     const sb = createServiceClient();
     const { data } = await sb
@@ -84,7 +86,7 @@ export const getPublishedPostsResult = cache(async (): Promise<{ posts: BlogPost
       .eq('published', true)
       .order('sort_order');
     if (error || !data) return { posts: [], ok: false };
-    return { posts: data.map(toPost), ok: true };
+    return { posts: data.map(toPost).filter(p => !isRemovedBlogSlug(p.id)), ok: true };
   } catch {
     return { posts: [], ok: false };
   }

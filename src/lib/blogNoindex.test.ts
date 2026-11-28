@@ -44,7 +44,7 @@ describe('blog noindex list (owner-approved 2026-11-28 brief)', () => {
   it('the sitemap filters blog posts through the same list', () => {
     const src = noComments(read('src/app/sitemap.ts'));
     expect(src).toMatch(/from '@\/lib\/blogNoindex'/);
-    expect(src).toMatch(/blogSlugs\.filter\(slug => !isNoindexBlogSlug\(slug\)\)/);
+    expect(src).toMatch(/blogSlugs\.filter\(slug => !isNoindexBlogSlug\(slug\)( && !isRemovedBlogSlug\(slug\))?\)/);
     // No second hand-written copy of any slug.
     for (const s of BRIEF) expect(src).not.toContain(s);
   });

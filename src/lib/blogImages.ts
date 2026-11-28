@@ -27,7 +27,6 @@ import { canRenderImage } from './upload';
 export const BLOG_IMAGES: Record<string, string> = {
   'what-is-7oh':  '/photos/car-red-pouch.webp',
   'start-low':    '/photos/resting-blue-raspberry.webp',
-  'read-coa':     '/photos/grass-blue-raspberry.webp',
   'kratom-sleep': '/photos/car-green-pouch.webp',
   'tolerance':    '/products/strawberry-lime-30-pile.webp',
   'storage':      '/products/powder-7oh-93.webp',
