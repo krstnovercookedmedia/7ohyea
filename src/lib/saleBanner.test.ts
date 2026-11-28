@@ -8,10 +8,10 @@ import {
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('Black Friday sale banner', () => {
-  it('carries the owner-approved wording and no signup offer', () => {
-    expect(SALE_BANNER.text).toBe('Black Friday sale on now. Join our email list to hear about it first.');
+  it('carries the owner-approved wording', () => {
+    // Owner-approved 2026-11-28 (one-time Black Friday exception, see bfWelcome.ts).
+    expect(SALE_BANNER.text).toBe('Black Friday sale on now. Join our email list for 15% off.');
     expect(SALE_BANNER.cta).toBe('Subscribe');
-    expect(SALE_BANNER.text).not.toMatch(/%\s*off|\bcode\b|discount|free/i);
   });
 
   it('absent setting means on; explicit off values mean off', () => {

@@ -6,6 +6,7 @@ import { sendEmail, emailWrapper, signUnsubscribeToken } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import { reportError } from '@/lib/report';
 import { SUBSCRIBE_SUBJECT, subscribeWelcomeHtml } from '@/lib/subscribeEmail';
+import { BF_SUBJECT, BF_WELCOME, bfWelcomeWindowOpen, codeRowLive, withBfBlock } from '@/lib/bfWelcome';
 
 export async function POST(req: NextRequest) {
   const limited = await enforce(req, LIMITS.subscribe);
@@ -52,7 +53,27 @@ export async function POST(req: NextRequest) {
   // silently never happens — the trap the shipped email was fixed for.
   try {
     const unsub = `${absoluteUrl('/api/unsubscribe')}?e=${encodeURIComponent(email)}&t=${signUnsubscribeToken(email)}`;
-    const ok = await sendEmail(email, SUBSCRIBE_SUBJECT, emailWrapper(subscribeWelcomeHtml(unsub)), undefined, { kind: 'subscribe_welcome' });
+    // Black Friday 2026 (owner's one-time exception, see bfWelcome.ts): inside
+    // the window, and only if BF15 is actually redeemable, the welcome carries
+    // the code. Anything else sends the normal welcome.
+    let subject: string = SUBSCRIBE_SUBJECT;
+    let body = subscribeWelcomeHtml(unsub);
+    const now = Date.now();
+    if (bfWelcomeWindowOpen(now)) {
+      const { data: code, error: codeErr } = await createServiceClient()
+        .from('discount_codes').select('active, starts_at, expires_at, max_uses, uses_count')
+        .eq('code', BF_WELCOME.code).maybeSingle();
+      if (!codeErr && codeRowLive(code, now)) {
+        subject = BF_SUBJECT;
+        body = withBfBlock(body);
+      } else {
+        // Alerts: a missing or switched-off BF15 means every signup this week
+        // misses the promised code, and only the owner can create it.
+        void reportError('subscribe.bf15.unavailable',
+          codeErr ? codeErr.message : `${BF_WELCOME.code} is not live in /admin → Promotions; welcome sent without it`);
+      }
+    }
+    const ok = await sendEmail(email, subject, emailWrapper(body), undefined, { kind: 'subscribe_welcome' });
     // sendEmail returns false, it does not throw. `alert: false` because
     // sendEmail already records its own `email.rejected` row and alerting twice
     // on one outage is noise — what this row adds is WHICH flow is affected,
