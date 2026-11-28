@@ -52,7 +52,7 @@ export function bfWelcomeBlock(): string {
         <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#df413f;font-weight:700">Black Friday</p>
         <p style="margin:0 0 8px;font-size:16px;line-height:1.5;color:#111827">Thanks for joining. Here's <strong>${BF_WELCOME.percent}% off</strong> everything in the shop:</p>
         <p style="margin:0 0 8px;font-size:26px;font-weight:800;letter-spacing:0.08em;color:#111827;font-family:ui-monospace,Menlo,Consolas,monospace">${BF_WELCOME.code}</p>
-        <p style="margin:0;font-size:13px;color:#6b7280">Enter it at checkout. Valid through ${BF_WELCOME.endsLabel}.</p>
+        <p style="margin:0;font-size:13px;color:#6b7280">Create a free account (or sign in) at checkout, then enter it. One use per customer. Valid through ${BF_WELCOME.endsLabel}.</p>
       </div>`;
 }
 

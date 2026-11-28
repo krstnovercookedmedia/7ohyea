@@ -3,6 +3,7 @@ import { packPrice, packTierLabel } from './products';
 import { packSoldOut } from './packStock';
 import type { Product } from './products';
 import { validateDiscount } from './coupons';
+import { couponAddressRefusal } from './couponAddress';
 import { welcomeCodeRefusal } from './welcomeOffer';
 import { resolveUserId, quoteRedemption } from './loyalty';
 import { calcTax } from './tax';
@@ -29,7 +30,7 @@ import type { OrderLine } from './stock';
 
 export interface CheckoutRequest {
   items?: OrderLine[];
-  address?: { province?: string; street?: string; city?: string; postal?: string };
+  address?: { province?: string; street?: string; city?: string; postal?: string; unit?: string };
   /** Shipping amount the browser claims; only honoured if it matches a real rate. */
   shipping?: unknown;
   /** Carrier + service the shopper picked, e.g. "Canada Post · Expedited Parcel". A
@@ -177,6 +178,10 @@ export async function priceOrder(
   if (discountResult?.valid) {
     const refusal = await welcomeCodeRefusal(sb, discountResult.code, input.email);
     if (refusal) return { ok: false, error: refusal };
+    // One use per shipping address, on top of per account/email. Refused with
+    // a message for the same reason as above. See couponAddress.ts.
+    const atAddress = await couponAddressRefusal(sb, discountResult.code, input.address, discountResult.perAccountLimit ?? 1);
+    if (atAddress) return { ok: false, error: atAddress };
   }
   const discount = discountResult?.valid ? discountResult : null;
   const discountAmount = discount?.savings || 0;
