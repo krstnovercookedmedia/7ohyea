@@ -64,7 +64,7 @@ describe('site_content has no generic editor', () => {
       // key (the abandoned-cart on/off switch) and nothing else.
       // ETRANSFER_KEYS: /api/admin/payment-info writes exactly the three
       // etransfer_* rows, through `etransferRows()`, and nothing else.
-      const constrained = /CHAT_KEYS|settingsToRows|LOYALTY_KEYS|ABANDONED_CART_EMAIL_KEY|ETRANSFER_KEYS/.test(src);
+      const constrained = /CHAT_KEYS|settingsToRows|LOYALTY_KEYS|ABANDONED_CART_EMAIL_KEY|ETRANSFER_KEYS|SALE_BANNER_SETTING_KEY/.test(src);
       if (!constrained) offenders.push(`api/admin/${name.name}/route.ts`);
     }
     expect(offenders, `These write site_content without constraining the key:\n${offenders.join('\n')}`)

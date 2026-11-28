@@ -81,7 +81,8 @@ export default function Footer() {
             long footer where nobody reaches it. Capped width so the field does
             not stretch to 1200px on a desktop. */}
         <div className="footer-signup">
-          <NewsletterInline placement="footer" tone="dark" />
+          {/* id="subscribe": the Black Friday bar's Subscribe button scrolls here. */}
+          <div id="subscribe"><NewsletterInline placement="footer" tone="dark" /></div>
         </div>
 
         <div className="grid-footer">
