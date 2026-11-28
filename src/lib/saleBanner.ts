@@ -19,15 +19,20 @@
 // first page view afterwards. Flip `enabled` too at the next deploy to remove
 // even that.
 //
-// ⚠️ NO discount, code or offer for signing up — the owner's rule for every
-// signup surface. The sale is mentioned; joining the list buys nothing but news.
+// ⚠️ Signing up normally buys nothing but news. The 15% here is the owner's
+// one-time Black Friday exception (2026-11-28), backed by the BF15 welcome
+// email in bfWelcome.ts.
 //
 // ⚠️ Import-free: layout.tsx interpolates the keys into a pre-paint script.
 
 export const SALE_BANNER = {
   /** The hard switch. False = gone from every page at the next deploy. */
   enabled: true,
-  text: 'Black Friday sale on now. Join our email list to hear about it first.',
+  // Owner, 2026-11-28: changed from "…to hear about it first." once the BF15
+  // welcome code was approved (bfWelcome.ts, through Dec 5). ⚠️ Switch the
+  // banner OFF in /admin → Promotions when the code ends, or this line keeps
+  // promising 15% off.
+  text: 'Black Friday sale on now. Join our email list for 15% off.',
   cta: 'Subscribe',
 } as const;
 

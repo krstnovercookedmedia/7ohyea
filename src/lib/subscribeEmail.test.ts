@@ -102,7 +102,9 @@ describe('the route', () => {
     // response returns — the trap the shipped email was fixed for. Anchored on
     // the assignment, not just the call text: `const ok = false && await
     // sendEmail(...)` keeps the call and breaks the check.
-    expect(ROUTE).toMatch(/const ok = await sendEmail\(email, SUBSCRIBE_SUBJECT/);
+    // Rewritten 2026-11-28: the subject is now a variable (Black Friday week).
+    expect(ROUTE).toMatch(/const ok = await sendEmail\(email, subject, emailWrapper\(body\)/);
+    expect(ROUTE).toMatch(/let subject: string = SUBSCRIBE_SUBJECT;/);
   });
 
   it('🔴 checks sendEmail\'s RETURN, which is false rather than a throw', () => {
@@ -122,7 +124,9 @@ describe('the route', () => {
     // subscribeWelcomeHtml renders no address of its own — emailWrapper's
     // footer does, from BUSINESS_ADDRESS. Sent unwrapped, the message would
     // have an opt-out and no address.
-    expect(ROUTE).toMatch(/emailWrapper\(subscribeWelcomeHtml\(unsub\)\)/);
+    // The body is built in a variable (Black Friday block, bfWelcome.ts), then wrapped.
+    expect(ROUTE).toMatch(/let body = subscribeWelcomeHtml\(unsub\);/);
+    expect(ROUTE).toMatch(/emailWrapper\(body\)/);
   });
 
   it('signs the unsubscribe link rather than passing a bare address', () => {
