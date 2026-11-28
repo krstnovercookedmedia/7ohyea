@@ -147,7 +147,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Are lab results available?",
-        "a": "Yes. The powders our tablets are pressed from are third-party tested, and the certificate of analysis for that material is available on request from any product page."
+        "a": "Yes. The powders our tablets are pressed from are third-party tested, and the certificate of analysis for that material is shown on each product page."
       },
       {
         "q": "Is this the same as kratom?",
