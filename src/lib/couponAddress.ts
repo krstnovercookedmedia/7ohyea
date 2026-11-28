@@ -106,7 +106,7 @@ export async function couponAddressRefusal(
         .range(from, to),
     );
     if (read.error || read.truncated) {
-      void reportError('coupon.address.lookup', read.error || 'orders read truncated', { alert: false, detail: { code: clean } });
+      await reportError('coupon.address.lookup', read.error || 'orders read truncated', { alert: false, detail: { code: clean } });
       return null;
     }
     if (priorUsesAtAddress(read.rows, address) >= Math.max(1, limit)) {
@@ -114,7 +114,7 @@ export async function couponAddressRefusal(
     }
     return null;
   } catch (e) {
-    void reportError('coupon.address.lookup', e, { alert: false, detail: { code: clean } });
+    await reportError('coupon.address.lookup', e, { alert: false, detail: { code: clean } });
     return null;
   }
 }
