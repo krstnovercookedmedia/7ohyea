@@ -34,9 +34,10 @@ describe('the welcome email', () => {
     for (const re of [/new flavours/i, /restock/i, /COA updates/i]) expect(html).toMatch(re);
   });
 
-  it('links to the shop and the COA guide, absolutely', () => {
+  it('links to the shop absolutely, and no longer to the COA guide', () => {
     expect(html).toContain('href="https://7ohyea.ca/shop"');
-    expect(html).toContain('href="https://7ohyea.ca/blog/how-to-read-coa"');
+    // Removed 2026-11-28 (owner): the COA is in every product's carousel.
+    expect(html).not.toMatch(/how-to-read-coa|guide to reading a COA/i);
   });
 
   it('keeps the research-use line and says they can leave at any time', () => {
