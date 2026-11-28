@@ -42,7 +42,8 @@ export async function validateDiscount(
   productIds?: string[];
   /** The part of the subtotal it actually applied to. */
   eligible?: number;
-  /** Uses allowed per person — and, at checkout, per shipping address (couponAddress.ts). */
+  /** Uses allowed per person — and, at checkout, per shipping address (couponAddress.ts).
+   *  Undefined for a reusable code ("One-time use per account" unticked). */
   perAccountLimit?: number;
 }> {
   if (!code) return { valid: false, savings: 0 };
@@ -120,6 +121,10 @@ export async function validateDiscount(
   return {
     valid: true, id: data.id, code: data.code, type: data.type, value: data.value,
     savings, productIds, eligible,
-    perAccountLimit: Number(data.per_account_limit ?? 1) || 1,
+    // Only for a code ticked "One-time use per account" in /admin
+    // (login_required). An unticked code is saved with per_account_limit NULL
+    // and is meant to be REUSABLE, so it reports no limit and the per-address
+    // check (couponAddress.ts) leaves it alone.
+    perAccountLimit: data.login_required !== false ? (Number(data.per_account_limit ?? 1) || 1) : undefined,
   };
 }

@@ -81,18 +81,20 @@ describe('wiring', () => {
   const root = join(__dirname, '..', '..');
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-  it('checkout refuses through it, after the code validates', () => {
+  it('checkout refuses through it, after the code validates, only for a limited code', () => {
     const src = strip(readFileSync(join(root, 'src/lib/checkout.ts'), 'utf8'));
     const valid = src.indexOf('if (discountResult?.valid) {');
-    const call = src.indexOf('couponAddressRefusal(sb, discountResult.code, input.address, discountResult.perAccountLimit');
+    const gate = src.indexOf('if (discountResult.perAccountLimit != null) {');
+    const call = src.indexOf('couponAddressRefusal(sb, discountResult.code, input.address, discountResult.perAccountLimit)');
     expect(valid).toBeGreaterThan(-1);
-    expect(call).toBeGreaterThan(valid);
+    expect(gate).toBeGreaterThan(valid);
+    expect(call).toBeGreaterThan(gate);
     expect(src.slice(call, call + 300)).toMatch(/if \(atAddress\) return \{ ok: false, error: atAddress \}/);
   });
 
-  it('validateDiscount reports the per-person limit it enforces', () => {
-    const src = readFileSync(join(root, 'src/lib/coupons.ts'), 'utf8');
-    expect(src).toMatch(/perAccountLimit: Number\(data\.per_account_limit \?\? 1\) \|\| 1/);
+  it('a reusable code ("One-time use per account" unticked) reports NO limit', () => {
+    const src = strip(readFileSync(join(root, 'src/lib/coupons.ts'), 'utf8'));
+    expect(src).toMatch(/perAccountLimit: data\.login_required !== false \? \(Number\(data\.per_account_limit \?\? 1\) \|\| 1\) : undefined/);
   });
 });
 

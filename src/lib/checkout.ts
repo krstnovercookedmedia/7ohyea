@@ -180,8 +180,10 @@ export async function priceOrder(
     if (refusal) return { ok: false, error: refusal };
     // One use per shipping address, on top of per account/email. Refused with
     // a message for the same reason as above. See couponAddress.ts.
-    const atAddress = await couponAddressRefusal(sb, discountResult.code, input.address, discountResult.perAccountLimit ?? 1);
-    if (atAddress) return { ok: false, error: atAddress };
+    if (discountResult.perAccountLimit != null) {
+      const atAddress = await couponAddressRefusal(sb, discountResult.code, input.address, discountResult.perAccountLimit);
+      if (atAddress) return { ok: false, error: atAddress };
+    }
   }
   const discount = discountResult?.valid ? discountResult : null;
   const discountAmount = discount?.savings || 0;
