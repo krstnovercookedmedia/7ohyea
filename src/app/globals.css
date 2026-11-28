@@ -2844,3 +2844,38 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
   .et-banner { min-height: 74px; padding: 14px 24px; }
   .et-banner-text { font-size: 18px; }
 }
+
+/* ── The Black Friday signup bar (`SaleBanner.tsx`, 2026-11-28) ───────────────
+   Directly under the red notice, inside `.site-top`, so it stays pinned with it.
+   Near-black ground so it reads as a second, different message rather than a
+   continuation of the red bar. White text on #1f1f1f is ~16:1.
+   Hidden before paint for anyone who dismissed it or when /admin switched it
+   off — `display: none`, never visibility, or it reserves its height. */
+html[data-sale-done="1"] .sale-banner { display: none !important; }
+.sale-banner {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 9px 14px 9px 18px;
+  background: #1f1f1f; color: #fff;
+}
+.sale-banner-text {
+  flex: 1 1 auto; margin: 0; text-align: center;
+  font-size: 13.5px; line-height: 1.35; font-weight: 600;
+}
+.sale-banner-cta {
+  display: inline-block; margin-left: 4px; padding: 3px 12px;
+  border-radius: 999px; background: #fff; color: #1f1f1f;
+  font-weight: 800; text-decoration: none; white-space: nowrap;
+}
+.sale-banner-cta:hover { background: #ffd23f; }
+.sale-banner-cta:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
+.sale-banner-x {
+  flex: 0 0 auto; width: 32px; height: 32px; margin: -4px -6px -4px 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff;
+  font-size: 20px; line-height: 1;
+}
+.sale-banner-x:hover { background: rgba(255, 255, 255, .28); }
+.sale-banner-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (min-width: 769px) {
+  .sale-banner-text { flex: 0 1 auto; font-size: 14.5px; }
+}
