@@ -26,8 +26,7 @@ export default function SevenOhTabletsPage() {
           Our 7OH tablets are pressed at a local facility in British Columbia, to our own
           formulation, from 7-hydroxymitragynine powder that is third-party lab-tested before
           it is pressed. Pick a strength (15, 30, 50 or 80 mg) and a profile; each
-          product page lists its pack sizes and prices, and a certificate of analysis for the
-          source powder is available by email on request.
+          product page lists its pack sizes and prices.
         </p>
         <p style={{ margin: 0 }}>
           Everything here is sold for research and analytical use only, not for human

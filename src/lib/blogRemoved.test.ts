@@ -50,8 +50,8 @@ describe('removed blog articles', () => {
   });
 });
 
-describe('city pages carry no "on request" COA wording', () => {
-  it('cities.ts never says a certificate is available on request', () => {
-    expect(read('src/lib/cities.ts')).not.toMatch(/\brequest\b/i);
+describe('city and category pages carry no "on request" COA wording', () => {
+  it.each(['src/lib/cities.ts', 'src/app/7oh-tablets/page.tsx'])('%s never says a certificate is available on request', f => {
+    expect(read(f)).not.toMatch(/\brequest\b/i);
   });
 });
