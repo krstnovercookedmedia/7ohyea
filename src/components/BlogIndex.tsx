@@ -10,6 +10,7 @@ import { blogCategories, categoriesAreUseful, ALL_CATS } from '@/lib/blogCats';
 import { sortPosts, BLOG_SORTS, type BlogSort } from '@/lib/blogSort';
 import { BLOG_VIEWS, readBlogView, writeBlogView, type BlogView } from '@/lib/blogView';
 import { POSTS_PER_PAGE, clampPage, pageCount, pageHref, pageNumbers, pageSlice } from '@/lib/blogPaging';
+import { subscribeToNewsletter } from '@/lib/newsletterClient';
 
 export type Post = { id: string; title: string; cat: string; read: string; date: string; tone: string; excerpt: string; featured?: boolean; img?: string };
 
@@ -70,6 +71,7 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
   const [nlEmail, setNlEmail] = useState('');
   const [nlDone, setNlDone] = useState(false);
   const [nlLoading, setNlLoading] = useState(false);
+  const [nlError, setNlError] = useState('');
 
   useEffect(() => {
     const stored = readBlogView();
@@ -119,10 +121,13 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
     e.preventDefault();
     if (!nlEmail.trim()) return;
     setNlLoading(true);
-    try {
-      await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: nlEmail }) });
-    } catch {}
-    setNlDone(true);
+    setNlError('');
+    // The shared signup path (2026-11-28): it reads the response, so a failed
+    // save is reported instead of showing the tick regardless (which this box
+    // used to do), and it fires the GA4 signup event like every other form.
+    const r = await subscribeToNewsletter(nlEmail, 'blog');
+    if (r.ok) setNlDone(true);
+    else setNlError(r.error);
     setNlLoading(false);
   };
 
@@ -169,12 +174,12 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
           </AnimateIn>
           <AnimateIn delay={1}>
             <h1 className="display" style={{ fontSize: 'clamp(34px,4.2vw,52px)', lineHeight: 1.04, margin: '16px 0 0', maxWidth: 720 }}>
-              Notes on the leaf, and using it well.
+              Notes on 7OH, kratom alkaloids and lab work.
             </h1>
           </AnimateIn>
           <AnimateIn delay={2}>
             <p style={{ fontSize: 17, lineHeight: 1.6, color: 'var(--ink-3)', maxWidth: 560, marginTop: 16 }}>
-              Plain-spoken writing about kratom and 7OH: the science, the responsible-use practices, and the transparency the category usually skips.
+              Plain-spoken writing about kratom and 7OH: the science, lab handling and storage, testing and sourcing, and the transparency the category usually skips.
             </p>
           </AnimateIn>
         </div>
@@ -404,8 +409,10 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
         <AnimateIn>
         <div className="card blog-newsletter" style={{ padding: '38px 40px', background: 'var(--forest)', color: 'var(--paper)', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
           <div style={{ maxWidth: 440 }}>
-            <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>Responsible-use notes, occasionally.</h3>
-            <p style={{ fontSize: 14.5, color: '#c7ccd4', lineHeight: 1.55 }}>New drops and the occasional well-researched note. No spam.</p>
+            {/* Owner, 2026-11-28: "Responsible-use notes" read as dosing advice. */}
+            <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>New flavours, restocks and COA updates.</h3>
+            <p style={{ fontSize: 14.5, color: '#c7ccd4', lineHeight: 1.55 }}>One email when there&apos;s something new. Unsubscribe any time.</p>
+            {nlError && <p role="alert" style={{ fontSize: 13.5, color: '#fff', fontWeight: 600, marginTop: 8 }}>{nlError}</p>}
           </div>
           {nlDone ? (
             <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-soft)' }}>You&apos;re subscribed. Thanks!</p>

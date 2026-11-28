@@ -88,7 +88,7 @@ Read these before summarising anything about how the products are made or tested
 
 ${line('/', 'Home — the range, dispatch cutoff and how the tablets are made.')}
 ${line('/shop', 'Every product, filterable by category and strength.')}
-${line('/learn', 'Handling, purity, tolerance and responsible-use principles. Framed for laboratory use, not as a dosing protocol.')}
+${line('/learn', 'Handling, purity, laboratory-use principles and lab results. Framed for laboratory use only.')}
 ${line('/legality', "The legal position of 7-hydroxymitragynine in Canada, in the site's own words.")}
 ${line('/shipping', 'Dispatch cutoff, BC origin, carriers and what is on the parcel.')}
 ${line('/reviews', 'Customer reviews, every one from a real submitted row.')}
