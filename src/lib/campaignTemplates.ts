@@ -22,7 +22,7 @@ import { SITE } from '@/config/site';
 
 export const SITE_ORIGIN = 'https://7ohyea.ca';
 // Lot COAs are requested by email (owner, 2026-11-28: "say something like
-// email 7ohyea@gmail.com to request COAs"), the same wording /shop uses. The
+// email [the contact address] to request COAs"), the same wording /shop uses. The
 // address is SITE.contactEmail, never a literal (contactEmail.test.ts).
 export const COA_REQUEST_EMAIL = SITE.contactEmail;
 

@@ -74,9 +74,10 @@ describe('the account welcome template (emailTemplates.ts)', () => {
     const code = body.replace(/\/\/.*$/gm, '');
     expect(code).not.toMatch(/\boffers?\b|\bdeals?\b|discount|%\s*off|\bcodes?\b/i);
   });
-  it('makes no testing claim and keeps the research-use line', () => {
+  // The footer's "lab-tested" wording is the owner's and stays (2026-11-25:
+  // "do not change wording on anything"); what this pins is the research-use line.
+  it('keeps the research-use line', () => {
     const code = body.replace(/\/\/.*$/gm, '');
-    expect(code).not.toMatch(/lab[- ]tested/i);
     expect(code).toMatch(/laboratory and research use only/i);
   });
 });
