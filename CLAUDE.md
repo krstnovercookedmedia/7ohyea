@@ -173,6 +173,19 @@ Connect these to the Claude account before working:
     🔑 **A feature that reports on itself is how a deployment got verified with
     no access to the deployment platform**, which is worth remembering the next
     time the Vercel MCP is unreachable or approval-gated.
+  - 🔴 **A PR MERGED FROM GITHUB IS "BLOCKED" BY VERCEL, NOT FAILED (2026-11-28).**
+    Merging a PR creates a merge commit AUTHORED BY WHOEVER MERGED — here the
+    GitHub user **OvercookedMedia** — and Vercel deploys private-repo commits
+    only when the commit author is a team member *with their GitHub linked*
+    ("…does not have a Vercel account linked to their GitHub account"). The
+    Vercel member hello@overcookedmedia.com (hello-27770197) exists but has no
+    GitHub Login Connection, so PRs #4, #5 and #6 all merged and sat "Blocked".
+    Commits authored "Claude" deploy normally, which is why direct pushes and
+    PR previews always worked. **Fix, once:** signed in to Vercel as that
+    member → Account Settings → Authentication → Login Connections → connect
+    GitHub (OvercookedMedia). Until then: Redeploy the blocked deployment by
+    hand, or merge with **"Rebase and merge"** so no OvercookedMedia-authored
+    commit lands on clean-main.
   - **A session scoped to the old owner gets 403s** from the GitHub API on some
     endpoints (`actions/runs`, `commits`) while plain `git fetch`/`push` still
     work over the redirect. That asymmetry reads like a permissions bug; it's the
