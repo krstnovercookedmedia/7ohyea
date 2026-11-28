@@ -865,6 +865,13 @@ export default function ProductPage() {
                       product has a mapped source — a powder linking to itself
                       would be a loop, which coaSourceFor() already refuses. */}
                 </p>
+                {/* The COA guide, ahead of the per-powder links so their comment
+                    below stays attached to the block it describes. */}
+                <p style={{ fontSize: 12.5, marginBottom: 10 }}>
+                  <Link href={COA_GUIDE_HREF} className="coa-guide-link" style={{ color: 'var(--forest)', fontWeight: 600 }}>
+                    View the COA guide →
+                  </Link>
+                </p>
                 {/* 🔴 Names each powder and links to it (Kyle, 2026-09-06). The
                     sentence above already says the results belong to the input
                     material; without these, that is a claim the reader has no
@@ -873,11 +880,6 @@ export default function ProductPage() {
                     is made from are one click away.
                     One line per certificate: the full-spectrum tablets have two,
                     and running them into a sentence would bury the second. */}
-                <p style={{ fontSize: 12.5, marginBottom: 10 }}>
-                  <Link href={COA_GUIDE_HREF} className="coa-guide-link" style={{ color: 'var(--forest)', fontWeight: 600 }}>
-                    View the COA guide →
-                  </Link>
-                </p>
                 {coaSources.length > 0 && (
                   <div style={{ marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {coaSources.map(src => (

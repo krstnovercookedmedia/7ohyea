@@ -16,13 +16,15 @@
 //   its own optional code field if the owner ever decides otherwise.
 // - No effect, dose or health wording — research-use-only positioning.
 //
-// ⚠️ Import-free: the admin panel is a client component and renders this.
+// ⚠️ Client-safe: the admin panel renders this. Its one import is the
+// import-free site config.
+import { SITE } from '@/config/site';
 
 export const SITE_ORIGIN = 'https://7ohyea.ca';
-// The COA guide is the default target for "Lot COA" — the owner swaps in the
-// lot's own certificate link where one exists. Same page the product page and
-// /shop already point at for COAs.
-export const COA_GUIDE_URL = `${SITE_ORIGIN}/blog/how-to-read-coa`;
+// Lot COAs are requested by email (owner, 2026-11-28: "say something like
+// email 7ohyea@gmail.com to request COAs"), the same wording /shop uses. The
+// address is SITE.contactEmail, never a literal (contactEmail.test.ts).
+export const COA_REQUEST_EMAIL = SITE.contactEmail;
 
 export interface CampaignTemplate {
   key: 'new-product' | 'back-in-stock' | 'retired';
@@ -39,7 +41,7 @@ const LINK = 'color:#df413f;font-weight:600';
 function productNote(lead: string): string {
   return `<p style="${P}">${lead}</p>
 <p style="${P}"><a href="${SITE_ORIGIN}/product/[PRODUCT ID]" style="${LINK}">${SITE_ORIGIN}/product/[PRODUCT ID]</a></p>
-<p style="${P}">Lot COA: <a href="${COA_GUIDE_URL}" style="${LINK}">${COA_GUIDE_URL}</a></p>`;
+<p style="${P}">Lot COA: email <a href="mailto:${COA_REQUEST_EMAIL}?subject=COA%20request" style="${LINK}">${COA_REQUEST_EMAIL}</a> to request it.</p>`;
 }
 
 export const CAMPAIGN_TEMPLATES: readonly CampaignTemplate[] = [
@@ -71,4 +73,18 @@ export const CAMPAIGN_TEMPLATES: readonly CampaignTemplate[] = [
 /** Every [PLACEHOLDER] still present in a string — what the owner has yet to edit. */
 export function unfilledPlaceholders(s: string): string[] {
   return Array.from(new Set(String(s || '').match(/\[[A-Z][A-Z ]*\]/g) || []));
+}
+
+/**
+ * Would applying a template throw away something the owner wrote? True when
+ * the form holds text that is not simply an untouched template — the admin
+ * then asks with confirm() before replacing it. Kept here (pure) rather than
+ * inline in the panel so the one property that protects unsaved work is
+ * tested directly: an inline version could be reduced to `false` and every
+ * wiring assertion would still pass.
+ */
+export function templateWouldOverwrite(subject: string, body: string): boolean {
+  const s = String(subject ?? ''), b = String(body ?? '');
+  if (!s.trim() && !b.trim()) return false;
+  return !CAMPAIGN_TEMPLATES.some(t => t.subject === s && t.body === b);
 }

@@ -12,8 +12,8 @@
 // ⚠️ It goes stale by design: when a page's copy changes, move its date in the
 // same commit. A date a little old is honest; a fresh timestamp is not.
 export const STATIC_LASTMOD = {
-  '/': '2026-10-08',
-  '/shop': '2026-11-25',
+  '/': '2026-11-28',
+  '/shop': '2026-11-28',
   '/7oh-tablets': '2026-11-25',
   '/mgm-15': '2026-11-25',
   '/about': '2026-10-12',

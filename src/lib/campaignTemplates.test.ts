@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CAMPAIGN_TEMPLATES, COA_GUIDE_URL, unfilledPlaceholders } from './campaignTemplates';
+import { SITE } from '@/config/site';
+import { CAMPAIGN_TEMPLATES, COA_REQUEST_EMAIL, unfilledPlaceholders, templateWouldOverwrite } from './campaignTemplates';
 import { campaignHtml } from './campaign';
 import { restockEmailHtml } from './restockAlert';
 
@@ -32,9 +33,9 @@ describe('campaign templates', () => {
   it('product notes link the product page and the lot COA, defaulting to the guide', () => {
     for (const t of CAMPAIGN_TEMPLATES.filter(x => x.key !== 'retired')) {
       expect(t.body).toContain('https://7ohyea.ca/product/[PRODUCT ID]');
-      expect(t.body).toMatch(/Lot COA: <a href="https:\/\/7ohyea\.ca\/blog\/how-to-read-coa"/);
+      expect(t.body).toContain(`Lot COA: email <a href="mailto:${COA_REQUEST_EMAIL}`);
     }
-    expect(COA_GUIDE_URL).toBe('https://7ohyea.ca/blog/how-to-read-coa');
+    expect(COA_REQUEST_EMAIL).toBe(SITE.contactEmail);
   });
 
   it('the retired note names a closest match and links it', () => {
@@ -45,7 +46,7 @@ describe('campaign templates', () => {
 
   it('every link is absolute — a relative href in an email resolves against nothing', () => {
     for (const t of CAMPAIGN_TEMPLATES) {
-      for (const m of t.body.matchAll(/href="([^"]*)"/g)) expect(m[1]).toMatch(/^https:\/\//);
+      for (const m of t.body.matchAll(/href="([^"]*)"/g)) expect(m[1]).toMatch(/^(https:\/\/|mailto:)/);
     }
   });
 
@@ -63,9 +64,23 @@ describe('campaign templates', () => {
     expect(unfilledPlaceholders('Lime 30 is now in the shop.')).toEqual([]);
   });
 
-  it('is import-free (the admin panel is a client component)', () => {
+  it('a typed draft is protected; an empty form or an untouched template is not', () => {
+    expect(templateWouldOverwrite('', '')).toBe(false);
+    expect(templateWouldOverwrite('  ', '\n')).toBe(false);
+    for (const t of CAMPAIGN_TEMPLATES) expect(templateWouldOverwrite(t.subject, t.body)).toBe(false);
+    expect(templateWouldOverwrite('My own subject', '')).toBe(true);
+    expect(templateWouldOverwrite('', '<p>my draft</p>')).toBe(true);
+    // A template the owner has started filling in is their work now.
+    const t = CAMPAIGN_TEMPLATES[0];
+    expect(templateWouldOverwrite(t.subject.replace('[PRODUCT NAME]', 'Grape 15'), t.body)).toBe(true);
+    // Mixing one template's subject with another's body is not "untouched".
+    expect(templateWouldOverwrite(CAMPAIGN_TEMPLATES[0].subject, CAMPAIGN_TEMPLATES[1].body)).toBe(true);
+  });
+
+  it('imports only the import-free site config (the admin panel is a client component)', () => {
     const src = readFileSync(join(__dirname, 'campaignTemplates.ts'), 'utf8');
-    expect(src).not.toMatch(/^\s*import\s/m);
+    const imports = src.match(/^\s*import\s.*$/gm) || [];
+    expect(imports.every(l => /from '@\/config\/site'/.test(l))).toBe(true);
   });
 });
 
@@ -83,7 +98,7 @@ describe('admin Campaigns wiring', () => {
 
   it('asks before replacing a typed draft', () => {
     const fn = section.slice(section.indexOf('const applyTemplate'), section.indexOf('const send = async'));
-    expect(fn).toMatch(/if \(typed && !confirm\(/);
+    expect(fn).toMatch(/if \(templateWouldOverwrite\(subject, body\) && !confirm\(/);
   });
 
   it('refuses a real send while a placeholder is left', () => {

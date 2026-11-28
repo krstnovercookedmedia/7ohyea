@@ -40,6 +40,10 @@ export function restockSubject(productName: string): string {
   return `Back in stock: ${productName}`;
 }
 
+// The page every COA link on the site already points at (owner-approved
+// 2026-11-28 brief). Absolute because it is rendered in an email.
+const COA_GUIDE_URL = 'https://7ohyea.ca/blog/how-to-read-coa';
+
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -51,10 +55,6 @@ function esc(s: string): string {
  * out again between the send and the click, and "plenty left" would be a claim
  * the store cannot see from here.
  */
-// The page every COA link on the site already points at (owner-approved
-// 2026-11-28 brief). Absolute because it is rendered in an email.
-const COA_GUIDE_URL = 'https://7ohyea.ca/blog/how-to-read-coa';
-
 export function restockEmailHtml(productName: string, productUrl: string): string {
   const name = esc(productName);
   const url = esc(productUrl);

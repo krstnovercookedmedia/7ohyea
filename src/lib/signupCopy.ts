@@ -16,10 +16,8 @@
  * Read it in each place before changing it: it is a checkbox label, a field
  * label above "Join", and (via `SIGNUP_INVITE`) a question on the order screen.
  *
- * ⚠️ "flavours" collides with storeCopy.test.ts's 2026-08-28 ban on the word
- * anywhere in src. The 2026-11-28 brief is later and names this exact phrase,
- * so the intended resolution is a narrow exemption for the phrase "new
- * flavours" there (strip it before matching) — not a reworded promise.
+ * ⚠️ storeCopy.test.ts bans that word anywhere in src (2026-08-28) and exempts
+ * exactly the phrase used here, which the 2026-11-28 brief approved.
  *
  * ⚠️ No deal, no discount, no code, no `% off`, no figure, no timing, no "first
  * order". `signupGrowth.test.ts` and `checkoutOptIn.test.ts` fail on each.

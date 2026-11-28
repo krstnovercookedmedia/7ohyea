@@ -31,9 +31,8 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
   // 🔴 Owner-approved 2026-11-28 brief: an account is not sold with an offer.
   // This row promised "member-only offers" (and a newsletter the customer never
   // opted into — creating an account is not CASL consent to marketing), so it
-  // now names an account feature instead. The footer also said "lab-tested
-  // 7-hydroxymitragynine", which reads as a claim about the tablets; only the
-  // powders are tested (see testingCopy.test.ts). ⚠️ A copy saved in /admin →
+  // now names an account feature instead. The footer's wording is unchanged
+  // (owner, 2026-11-25: do not change the testing wording). ⚠️ A copy saved in /admin →
   // Emails overrides this default and must be checked by hand.
   welcome: {
     label: 'Welcome',
@@ -59,7 +58,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
         <a href="{{shopUrl}}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Browse the catalog →</a>
       </div>
       <p style="margin:22px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
-        Research-grade materials, shipped from British Columbia. Products are for laboratory and research use only, not for human consumption. Questions? Just reply to this email.
+        Research-grade, lab-tested 7-hydroxymitragynine, shipped from beautiful BC. Products are for laboratory and research use only, not for human consumption. Questions? Just reply to this email.
       </p>`,
   },
 

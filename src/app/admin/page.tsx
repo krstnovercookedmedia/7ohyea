@@ -63,7 +63,7 @@ import { shipModalEnterAction, isPlainEnter, focusConsumesEnter, type ShipEnterA
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, needsShippingConfirm, labelRefundNote, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
-import { CAMPAIGN_TEMPLATES, unfilledPlaceholders, type CampaignTemplate } from '@/lib/campaignTemplates';
+import { CAMPAIGN_TEMPLATES, unfilledPlaceholders, templateWouldOverwrite, type CampaignTemplate } from '@/lib/campaignTemplates';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -8107,9 +8107,7 @@ function CampaignsSection() {
   // no undo. An empty form, or one still holding an untouched template, is
   // replaced silently, so switching templates costs no click.
   const applyTemplate = (t: CampaignTemplate) => {
-    const untouched = CAMPAIGN_TEMPLATES.some(x => x.subject === subject && x.body === body);
-    const typed = (subject.trim() || body.trim()) && !untouched;
-    if (typed && !confirm(`Replace the subject and body you have written with the "${t.label}" template?`)) return;
+    if (templateWouldOverwrite(subject, body) && !confirm(`Replace the subject and body you have written with the "${t.label}" template?`)) return;
     setSubject(t.subject); setBody(t.body); setResult(''); setTestResult('');
   };
 
