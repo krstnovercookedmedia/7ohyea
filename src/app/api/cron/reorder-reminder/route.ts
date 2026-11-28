@@ -7,13 +7,12 @@ import { absoluteUrl } from '@/lib/seo';
 import { reportError } from '@/lib/report';
 import { fetchAllRows } from '@/lib/pagedRows';
 import { CAMPAIGN_SEND_GAP_MS } from '@/lib/campaign';
-import { suppressedAmong, SUPPRESSION_MIGRATION } from '@/lib/emailSuppression';
+import { suppressedAmong } from '@/lib/emailSuppression';
 import {
   REORDER_MAX_PER_RUN, ensureUnsubscribe, readSince, selectReorderReminders, type ReorderOrderRow,
 } from '@/lib/reorderReminder';
 
-// Paced sends; the platform default (10s) would kill a run mid-list after some
-// customers were emailed and before their orders were stamped.
+// Paced sends; the platform default (10s) would kill a run mid-list.
 export const maxDuration = 60;
 const BUDGET_MS = 45_000;
 
@@ -21,17 +20,24 @@ const BUDGET_MS = 45_000;
  * Daily: one "time to restock?" email per subscribed customer whose most
  * recent order arrived REORDER_REMINDER_DAYS ago. Rules in `reorderReminder.ts`.
  *
- * 🔴 It REFUSES (500) rather than sending in three cases, each of which would
- * otherwise mail the wrong people:
- * - `orders.reorder_reminded_at` missing (migration not applied) — no dedup
- *   means the same customer is emailed EVERY DAY for the whole window;
- * - any read failing or truncated (orders, subscribers) — a partial picture of
- *   orders mistakes an older order for the most recent one;
- * - the suppression list unreadable for a reason other than not existing.
+ * 🔴 DEDUP IS READ FROM `email_log`, NOT A COLUMN ON `orders` (2026-11-28).
+ * It used to stamp `orders.reorder_reminded_at`, which needs a migration the
+ * owner could not run (no Supabase access). `sendEmail` already writes one
+ * `email_log` row per accepted send, carrying the kind and the order number,
+ * so "has this order been reminded?" is answered by a row that exists anyway.
+ * The log keeps 180 days (prune_email_log), far longer than the 75-day read
+ * window, so a reminder can never age out of the log and be sent again.
  *
- * 🔴 `reorder_reminded_at` is stamped per order IMMEDIATELY after its send
- * succeeds, never in a batch at the end — a killed run must leave the sent
- * ones marked, or tomorrow emails them again (the restock-alerts rule).
+ * 🔴 It REFUSES (500) rather than sending when anything it depends on cannot
+ * be read — orders, subscribers, the email log, or the suppression list for a
+ * reason other than not existing. A missing log in particular means no dedup,
+ * i.e. the same customer emailed EVERY DAY for the whole window.
+ *
+ * 🔴 After EVERY accepted send it reads the log row back, and stops the run if
+ * it is not there. `sendEmail` swallows a failed log write by design (logging
+ * must never break mail), which is exactly the case where tomorrow would send
+ * it again. The restock-alerts rule: mark each one as it goes, never in a
+ * batch at the end.
  */
 export async function GET(req: NextRequest) {
   if (!cronAuthorized(req, { requireSecret: true })) {
@@ -42,20 +48,19 @@ export async function GET(req: NextRequest) {
   const sb = createServiceClient();
 
   // PAGED — a plain select is silently capped at 1000 rows (pagedRows.ts).
-  // Naming `reorder_reminded_at` is also the migration check: PostgREST
-  // refuses a select naming an unknown column.
+  // `reorder_reminded_at` is deliberately NOT named: it may not exist (the
+  // migration is optional now), and PostgREST refuses a select naming an
+  // unknown column.
   const ordersRead = await fetchAllRows<ReorderOrderRow>(
     (from, to) => sb.from('orders')
-      .select('id, order_number, email, created_at, fulfillment_status, payment_status, delivery_status, delivery_checked_at, reorder_reminded_at', { count: 'exact' })
+      .select('id, order_number, email, created_at, fulfillment_status, payment_status, delivery_status, delivery_checked_at', { count: 'exact' })
       .gte('created_at', readSince(started))
       .order('created_at', { ascending: true })
       .range(from, to),
   );
   if (ordersRead.error) {
-    const missing = /reorder_reminded_at/.test(ordersRead.error);
-    const hint = missing ? ` — apply ${SUPPRESSION_MIGRATION}` : '';
-    await reportError('cron.reorder-reminder.read', `${ordersRead.error}${hint}`);
-    return NextResponse.json({ error: `Could not read orders${hint}; nothing sent.` }, { status: 500 });
+    await reportError('cron.reorder-reminder.read', ordersRead.error);
+    return NextResponse.json({ error: 'Could not read orders; nothing sent.' }, { status: 500 });
   }
   if (ordersRead.truncated) {
     await reportError('cron.reorder-reminder.read', 'orders read was truncated; refusing to guess the most recent order');
@@ -71,9 +76,26 @@ export async function GET(req: NextRequest) {
   }
   const subscribed = new Set(subsRead.rows.map(r => String(r.email || '').trim().toLowerCase()).filter(Boolean));
 
+  // Which orders have already been reminded, from the email log. Same window
+  // as the orders read: a reminder is sent at most MAX_AGE days after an
+  // order, so one sent for any order in that window is in this range too.
+  const logRead = await fetchAllRows<{ order_number: string | null }>(
+    (from, to) => sb.from('email_log')
+      .select('order_number', { count: 'exact' })
+      .eq('kind', 'reorder_reminder')
+      .eq('status', 'sent')
+      .gte('created_at', readSince(started))
+      .range(from, to),
+  );
+  if (logRead.error || logRead.truncated) {
+    await reportError('cron.reorder-reminder.log', logRead.error || 'email_log read truncated');
+    return NextResponse.json({ error: 'Could not read the email log, so cannot tell who was already reminded; nothing sent.' }, { status: 500 });
+  }
+  const reminded = new Set(logRead.rows.map(r => r.order_number).filter((n): n is string => !!n));
+
   // Narrow to subscribed addresses first, so the suppression check asks about
   // the people who could actually be mailed.
-  const pre = selectReorderReminders(ordersRead.rows, { subscribed, suppressed: new Set(), now: started });
+  const pre = selectReorderReminders(ordersRead.rows, { subscribed, suppressed: new Set(), reminded, now: started });
   if (!pre.length) return NextResponse.json({ ok: true, eligible: 0, sent: 0 });
 
   const supp = await suppressedAmong(pre.map(c => c.email), sb);
@@ -82,7 +104,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Could not read the suppression list; nothing sent.' }, { status: 500 });
   }
   const due = selectReorderReminders(ordersRead.rows, {
-    subscribed, suppressed: supp.suppressed, now: started, limit: REORDER_MAX_PER_RUN,
+    subscribed, suppressed: supp.suppressed, reminded, now: started, limit: REORDER_MAX_PER_RUN,
   });
 
   const accountUrl = absoluteUrl('/account');
@@ -96,16 +118,20 @@ export async function GET(req: NextRequest) {
     });
     if (ok) {
       sent++;
-      const { error: stampErr } = await sb.from('orders')
-        .update({ reorder_reminded_at: new Date().toISOString() }).eq('id', c.orderId);
-      if (stampErr) {
-        // The mail went; without the stamp tomorrow sends it again. Stop the
-        // run rather than compound that for everyone after this one.
-        await reportError('cron.reorder-reminder.stamp', stampErr.message, { detail: { order: c.orderNumber } });
+      // Read the log row back: it is the only record that this order was
+      // reminded. Missing means tomorrow sends it again, so stop the run
+      // rather than compound that for everyone after this one.
+      const { count, error: logErr } = await sb.from('email_log')
+        .select('id', { count: 'exact', head: true })
+        .eq('kind', 'reorder_reminder').eq('status', 'sent').eq('order_number', c.orderNumber as string);
+      if (logErr || !count) {
+        await reportError('cron.reorder-reminder.unlogged',
+          `reorder reminder sent but not found in email_log${logErr ? `: ${logErr.message}` : ''}`,
+          { detail: { order: c.orderNumber } });
         break;
       }
     } else {
-      // Not stamped, so tomorrow retries it — the usual cause is the
+      // Not logged as sent, so tomorrow retries it — the usual cause is the
       // provider's rate limit, not the address.
       failed++;
     }

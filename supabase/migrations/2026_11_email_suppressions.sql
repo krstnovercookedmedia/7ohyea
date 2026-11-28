@@ -18,10 +18,11 @@
 --    only way in. A list of people who asked to be left alone must never be
 --    readable from a browser.
 --
--- 2. orders.reorder_reminded_at — stamped after the reorder-reminder email for
---    that order has been accepted by the provider. /api/cron/reorder-reminder
---    REFUSES to run without it rather than sending with no dedup, which would
---    email the same customer every day.
+-- 2. orders.reorder_reminded_at — OPTIONAL since 2026-11-28. The reorder
+--    reminder now dedups from email_log (the row sendEmail writes for every
+--    accepted send), so it runs whether or not this column exists. Kept so a
+--    replay of this file is unchanged; selectReorderReminders still honours it
+--    if anything ever populates it.
 
 create table if not exists public.email_suppressions (
   email      text primary key,

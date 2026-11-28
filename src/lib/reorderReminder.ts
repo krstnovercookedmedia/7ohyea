@@ -119,7 +119,9 @@ export function latestOrderByEmail(orders: ReorderOrderRow[]): Map<string, Reord
  *   already come back),
  * - it shipped (`fulfilled`) and was not refunded,
  * - its delivery moment is ≥ REORDER_REMINDER_DAYS and ≤ MAX_AGE_DAYS ago,
- * - that order has not been reminded already (`reorder_reminded_at` null),
+ * - that order has not been reminded already — its order number is not in
+ *   `reminded`, the set of order numbers `email_log` holds a sent
+ *   `reorder_reminder` for (see the cron for why the log, not a column),
  * - the address is in `subscribers` NOW (CASL express consent) and is not
  *   suppressed.
  *
@@ -127,9 +129,9 @@ export function latestOrderByEmail(orders: ReorderOrderRow[]): Map<string, Reord
  */
 export function selectReorderReminders(
   orders: ReorderOrderRow[],
-  opts: { subscribed: Set<string>; suppressed: Set<string>; now: number; limit?: number },
+  opts: { subscribed: Set<string>; suppressed: Set<string>; reminded: Set<string>; now: number; limit?: number },
 ): ReorderCandidate[] {
-  const { subscribed, suppressed, now } = opts;
+  const { subscribed, suppressed, reminded, now } = opts;
   const minAge = REORDER_REMINDER_DAYS * DAY_MS;
   const maxAge = REORDER_REMINDER_MAX_AGE_DAYS * DAY_MS;
   const out: ReorderCandidate[] = [];
@@ -137,6 +139,9 @@ export function selectReorderReminders(
     if (o.fulfillment_status !== 'fulfilled') continue;
     if (o.payment_status === 'refunded') continue;
     if (o.reorder_reminded_at) continue;
+    // No order number means nothing to dedup on, so nothing proves tomorrow
+    // won't send it again. Skipped rather than risked.
+    if (!o.order_number || reminded.has(o.order_number)) continue;
     if (!subscribed.has(email) || suppressed.has(email)) continue;
     const anchor = deliveryAnchor(o);
     if (!Number.isFinite(anchor)) continue;

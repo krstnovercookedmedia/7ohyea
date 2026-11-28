@@ -20,8 +20,8 @@ function order(p: Partial<ReorderOrderRow> & { id: string }): ReorderOrderRow {
   };
 }
 const SUBS = new Set(['a@example.com', 'b@example.com']);
-const pick = (orders: ReorderOrderRow[], o: { subscribed?: Set<string>; suppressed?: Set<string> } = {}) =>
-  selectReorderReminders(orders, { subscribed: o.subscribed ?? SUBS, suppressed: o.suppressed ?? new Set(), now: NOW });
+const pick = (orders: ReorderOrderRow[], o: { subscribed?: Set<string>; suppressed?: Set<string>; reminded?: Set<string> } = {}) =>
+  selectReorderReminders(orders, { subscribed: o.subscribed ?? SUBS, suppressed: o.suppressed ?? new Set(), reminded: o.reminded ?? new Set(), now: NOW });
 
 describe('the 21-day boundary and the window', () => {
   it('is 21 days, as briefed', () => expect(REORDER_REMINDER_DAYS).toBe(21));
@@ -58,15 +58,23 @@ describe('who is eligible', () => {
     expect(pick([order({ id: '1' })], { suppressed: new Set(['a@example.com']) })).toHaveLength(0);
   });
 
-  it('already reminded for that order → no second one', () => {
+  it('already reminded for that order (per the email log) → no second one', () => {
+    expect(pick([order({ id: '1' })], { reminded: new Set(['ORD-1']) })).toHaveLength(0);
+    // A reminder logged for a DIFFERENT order does not block this one.
+    expect(pick([order({ id: '1' })], { reminded: new Set(['ORD-2']) })).toHaveLength(1);
+    // The optional column still counts if it is ever populated.
     expect(pick([order({ id: '1', reorder_reminded_at: ago(1) })])).toHaveLength(0);
+  });
+
+  it('an order with no order number is skipped — nothing to dedup on', () => {
+    expect(pick([order({ id: '1', order_number: null })])).toHaveLength(0);
   });
 
   it('only the MOST RECENT order counts — a newer order means they already came back', () => {
     const old = order({ id: '1', created_at: ago(30) });
     expect(pick([old, order({ id: '2', created_at: ago(3), fulfillment_status: 'unfulfilled', payment_status: 'pending' })])).toHaveLength(0);
     // …and a reminded older order does not block a newer eligible one.
-    const r = pick([order({ id: '1', created_at: ago(40), reorder_reminded_at: ago(15) }), order({ id: '2', created_at: ago(22) })]);
+    const r = pick([order({ id: '1', created_at: ago(40) }), order({ id: '2', created_at: ago(22) })], { reminded: new Set(['ORD-1']) });
     expect(r.map(c => c.orderId)).toEqual(['2']);
   });
 
@@ -87,7 +95,7 @@ describe('who is eligible', () => {
   it('honours the per-run cap', () => {
     const many = Array.from({ length: REORDER_MAX_PER_RUN + 5 }, (_, i) => order({ id: String(i), email: `u${i}@example.com` }));
     const subs = new Set(many.map(o => o.email as string));
-    expect(selectReorderReminders(many, { subscribed: subs, suppressed: new Set(), now: NOW, limit: REORDER_MAX_PER_RUN })).toHaveLength(REORDER_MAX_PER_RUN);
+    expect(selectReorderReminders(many, { subscribed: subs, suppressed: new Set(), reminded: new Set(), now: NOW, limit: REORDER_MAX_PER_RUN })).toHaveLength(REORDER_MAX_PER_RUN);
   });
 });
 
@@ -131,22 +139,44 @@ describe('the cron', () => {
     expect(e!.schedule.startsWith('0 ')).toBe(false);
   });
 
-  it('reads paged, selects the dedup column, checks suppression, stamps after a send', () => {
+  // 🔴 Rewritten 2026-11-28 in the change that moved dedup off
+  // `orders.reorder_reminded_at` (a migration the owner could not run) onto the
+  // `email_log` rows sendEmail already writes. The property is unchanged:
+  // nobody is reminded twice for one order.
+  it('needs NO migration: never names reorder_reminded_at in a select or an update', () => {
+    expect(src).not.toMatch(/reorder_reminded_at/);
+  });
+
+  it('reads paged, dedups from the email log, checks suppression', () => {
     expect(src).toContain('cronAuthorized(req, { requireSecret: true })');
     expect(src).toMatch(/fetchAllRows<ReorderOrderRow>/);
-    expect(src).toMatch(/reorder_reminded_at/);
+    const log = src.indexOf("sb.from('email_log')");
+    expect(log).toBeGreaterThan(-1);
+    const logBlock = src.slice(log, src.indexOf('.range(from, to)', log));
+    expect(logBlock).toMatch(/\.eq\('kind', 'reorder_reminder'\)/);
+    expect(logBlock).toMatch(/\.eq\('status', 'sent'\)/);
+    expect(logBlock).toMatch(/\.gte\('created_at', readSince\(started\)\)/);
+    // Both selection passes are given the reminded set.
+    expect((src.match(/selectReorderReminders\([^;]*reminded/g) || []).length).toBe(2);
     expect(src).toContain('suppressedAmong(');
     expect(src).toContain("kind: 'reorder_reminder'");
-    const send = src.indexOf('await sendEmail(');
-    const stamp = src.indexOf("update({ reorder_reminded_at");
-    expect(send).toBeGreaterThan(-1);
-    expect(stamp).toBeGreaterThan(send);
     expect(src).toContain('ensureUnsubscribe(html, unsubscribeUrl)');
+  });
+
+  it('reads the log row back after every send and STOPS the run if it is missing', () => {
+    const send = src.indexOf('await sendEmail(');
+    const check = src.indexOf("sb.from('email_log')", send);
+    expect(send).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(send);
+    const after = src.slice(check, src.indexOf('} else {', check));
+    expect(after).toMatch(/\.eq\('order_number', c\.orderNumber/);
+    expect(after).toMatch(/if \(logErr \|\| !count\)[\s\S]*?break;/);
   });
 
   it('REFUSES (500) on a failed or truncated read instead of sending', () => {
     expect(src).toMatch(/ordersRead\.error[\s\S]{0,400}status: 500/);
     expect(src).toMatch(/ordersRead\.truncated[\s\S]{0,300}status: 500/);
+    expect(src).toMatch(/logRead\.error \|\| logRead\.truncated[\s\S]{0,400}status: 500/);
     expect(src).toMatch(/supp\.error[\s\S]{0,300}status: 500/);
   });
 });
