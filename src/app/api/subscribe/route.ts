@@ -6,6 +6,7 @@ import { sendEmail, emailWrapper, signUnsubscribeToken } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import { reportError } from '@/lib/report';
 import { SUBSCRIBE_SUBJECT, subscribeWelcomeHtml } from '@/lib/subscribeEmail';
+import { clearSuppression } from '@/lib/emailSuppression';
 
 export async function POST(req: NextRequest) {
   const limited = await enforce(req, LIMITS.subscribe);
@@ -28,6 +29,16 @@ export async function POST(req: NextRequest) {
   let stored = false;
   try {
     const sb = createServiceClient();
+    // 🔴 A SUPPRESSED address that subscribes AGAIN is giving FRESH EXPRESS
+    // CONSENT — the person typed their own address into the form, which is the
+    // one act CASL treats as consent — so the suppression is cleared and they
+    // are subscribed. (This form and the post-order "Yes, add me", which posts
+    // here, are the same rule; so is the checkout box in /api/orders.) An admin
+    // import is NOT consent from that person and skips them instead.
+    // ⚠️ Anyone could already type a stranger's address here; that is
+    // unchanged, and the welcome mail it triggers carries the one-click
+    // unsubscribe that puts the suppression straight back.
+    await clearSuppression(email, sb);
     const { error } = await sb
       .from('subscribers')
       .upsert({ email, subscribed_at: new Date().toISOString() }, { onConflict: 'email' });

@@ -1,0 +1,33 @@
+// 🔴 A REAL last-modified date per static page, never the request time.
+// These used to share one `new Date()` taken per request, so every page
+// claimed to have changed at the moment the sitemap was fetched — a claim
+// Google learns to ignore, taking the honest dates on products and posts down
+// with it.
+//
+// Each value is the git commit date (`git log -1 --format=%cs -- <file>`) of
+// the page's source file, HARD-CODED because there is no git history on Vercel
+// at runtime. City pages take the later of the shared template and
+// `src/lib/cities.ts`; /7oh-tablets and /mgm-15 the later of their page and
+// `src/lib/categoryPages.ts`.
+// ⚠️ It goes stale by design: when a page's copy changes, move its date in the
+// same commit. A date a little old is honest; a fresh timestamp is not.
+export const STATIC_LASTMOD = {
+  '/': '2026-10-08',
+  '/shop': '2026-11-25',
+  '/7oh-tablets': '2026-11-25',
+  '/mgm-15': '2026-11-25',
+  '/about': '2026-10-12',
+  '/learn': '2026-10-08',
+  '/blog': '2026-10-08',
+  '/legality': '2026-11-25',
+  '/reviews': '2026-10-08',
+  '/contact': '2026-10-08',
+  '/shipping': '2026-10-08',
+  '/terms': '2026-10-08',
+  '/privacy': '2026-10-23',
+  '/wholesale': '2026-10-08',
+  '/partner': '2026-10-08',
+  cities: '2026-10-08',
+} as const;
+
+export type StaticLastmodKey = keyof typeof STATIC_LASTMOD;

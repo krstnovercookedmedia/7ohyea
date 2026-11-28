@@ -13,6 +13,7 @@ import ShippingCountdown from '@/components/ShippingCountdown';
 // and Strength menus from them and `gaEcommerce` sends `item_category` from
 // them, so the taxonomy is still load-bearing, just not on this page.
 import { PRODUCTS } from '@/lib/products';
+import { SITE } from '@/config/site';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { ecommerce } from '@/lib/gaEcommerce';
@@ -264,7 +265,7 @@ export default function ShopPage() {
           </AnimateIn>
           <AnimateIn delay={1}>
           <h2 className="display" style={{ fontSize: 36, marginBottom: 20, lineHeight: 1.1 }}>
-            7OH Tablets for Clinical Research in Canada
+            7OH Tablets for Laboratory Research in Canada
           </h2>
           <p style={{ fontSize: 16, lineHeight: 1.72, color: 'var(--ink-2)', marginBottom: 40 }}>
             Buy 7OH tablets here in Canada for your controlled studies. Check our official lab supply catalog above. Our Canadian 7OH products are not intended for human consumption. Developed for analytical research only.
@@ -331,29 +332,37 @@ export default function ShopPage() {
             </div>
 
             <div>
+              {/* 🔴 Rewritten to the owner-approved 2026-11-28 brief. The old
+                  paragraphs named opioid receptors, analgesic, sedative,
+                  mood-influencing and pain-relieving effects, and gave a
+                  "dosage guide" — health and dosing claims a research-use-only
+                  store may not make, even framed as "researched for". Do not
+                  reintroduce effects language here: what we can state is what
+                  is in the material, not what it does. Headings were renamed
+                  away from "Dosage Guide" / "Effects" for the same reason; the
+                  URL slugs are untouched. */}
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>What is 7OH?</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                7-hydroxymitragynine (7OH) is a naturally occurring alkaloid found in the leaves of <em>Mitragyna speciosa</em>, better known as Kratom. It is one of the most-studied compounds derived from Kratom, researched for its potential effects on opioid receptors in the brain. 7OH is widely studied for its analgesic properties, as well as its potential mood-influencing and sedative effects. It has not been approved for human consumption or medical use. Our 7OH is supplied strictly for research purposes, intended for use in controlled laboratory environments where scientists and professionals can conduct experiments to understand its potential applications.
+                7-hydroxymitragynine (7OH) is an alkaloid found in the leaves of <em>Mitragyna speciosa</em> (kratom). Our 7OH is supplied for analytical and laboratory work only. It is not approved for human consumption or medical use, and it is not a drug, supplement or medical device.
               </p>
             </div>
 
-
             <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Dosage Guide Canada</h3>
-              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', marginBottom: 16 }}>
-                While our 7OH product is not for human consumption, the appropriate dosage for laboratory use depends on the type of experiments being conducted and the specific protocol. Always ensure that you follow standard safety protocols when handling research chemicals, including use of protective equipment, proper ventilation, and adherence to your institution&apos;s health and safety guidelines. Key factors to consider:
-              </p>
-              <ul style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <li><strong style={{ color: 'var(--ink)' }}>Purity of the compound</strong>: higher purity 7OH leads to more predictable and consistent results in experiments.</li>
-                <li><strong style={{ color: 'var(--ink)' }}>Type of research</strong>: different study designs may require different quantities of the chemical.</li>
-                <li><strong style={{ color: 'var(--ink)' }}>Safety guidelines</strong>: always follow your institution&apos;s handling procedures.</li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>7OH Effects Canada</h3>
+              {/* ⚠️ There is no dedicated COA page route in this app. Owner, 2026-11-28:
+                  say to email the contact address to request COAs instead. The
+                  address comes from SITE.contactEmail (never a literal — see
+                  contactEmail.test.ts). Previously "COA page" linked to the how-to-read-a-COA
+                  article, the nearest real page, rather than to a 404. */}
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Handling and laboratory use</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                7OH is known for its analgesic and sedative effects, and research has suggested that it may interact with opioid receptors in the brain. However, the full range of 7OH effects remains under study. These effects are only relevant in controlled research environments and are not an indication of safety for human consumption. Researchers use 7OH to gain deeper insights into its possible interactions with the body, its pain-relieving properties, and its potential to influence various neurological pathways.
+                Quantities depend on the analytical method and your institution&apos;s protocol. Follow your institution&apos;s handling and safety procedures, including protective equipment and ventilation. Each tablet is pressed to a set recipe, so lot-to-lot results are consistent. To request lot COAs, email <a href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent('COA request')}`} style={{ color: 'var(--forest-deep)', fontWeight: 600 }}>{SITE.contactEmail}</a>.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Testing and verification</h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
+                We do not make claims about effects. What we can show is what is in the material: third-party lab results for alkaloid content and purity on every powder lot, and calibrated tablet strengths of 15, 30, 50, 80 and 100 mg. For the numbers, email <a href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent('COA request')}`} style={{ color: 'var(--forest-deep)', fontWeight: 600 }}>{SITE.contactEmail}</a> to request the lot COAs.
               </p>
             </div>
 

@@ -1,0 +1,100 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { NOINDEX_BLOG_SLUGS, isNoindexBlogSlug } from './blogNoindex';
+import { STATIC_LASTMOD } from './sitemapDates';
+
+const root = join(__dirname, '..', '..');
+const read = (p: string) => readFileSync(join(root, p), 'utf8');
+// Comments name the old `new Date()` and the old list; strip them so the
+// prose explaining a bug is not read as the bug (the noComments() rule).
+const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/.*$/gm, '');
+
+const BRIEF = [
+  'hazardous-materials-shipping-canada', 'temperature-controlled-shipping-canada',
+  'remote-lab-shipping-canada', 'shipping-documentation-canada',
+  'dissolution-apparatus-selection', 'assay-recovery-7oh', '7oh-handling-procedures',
+  'standardiser-protocole-laboratoire', 'recuperation-echantillon-chimique',
+  'repetabilite-reproductibilite-laboratoire', 'erreur-dilution-analytique',
+  'validation-methode-analytique', 'contamination-etalon-analytique',
+];
+const KEEP_INDEXED = [
+  'how-to-store-7oh-tablets', 'analytical-use-only-alkaloids',
+  'laboratory-detection-methods-for-7-hydroxymitragynine-in-canada',
+];
+
+describe('blog noindex list (owner-approved 2026-11-28 brief)', () => {
+  it('is exactly the thirteen slugs the brief names', () => {
+    expect([...NOINDEX_BLOG_SLUGS].sort()).toEqual([...BRIEF].sort());
+    for (const s of BRIEF) expect(isNoindexBlogSlug(s)).toBe(true);
+  });
+
+  it('never noindexes the three articles the brief keeps', () => {
+    for (const s of KEEP_INDEXED) expect(isNoindexBlogSlug(s)).toBe(false);
+  });
+
+  it('the article metadata reads the shared list and sets index:false, follow:true', () => {
+    const src = noComments(read('src/app/blog/[slug]/layout.tsx'));
+    expect(src).toMatch(/from '@\/lib\/blogNoindex'/);
+    expect(src).toMatch(/isNoindexBlogSlug\(slug\)\s*\?\s*\{\s*robots:\s*\{\s*index:\s*false,\s*follow:\s*true\s*\}\s*\}/);
+    // The canonical stays — the page is unlisted, not moved.
+    expect(src).toMatch(/alternates:\s*\{\s*canonical:\s*url\s*\}/);
+  });
+
+  it('the sitemap filters blog posts through the same list', () => {
+    const src = noComments(read('src/app/sitemap.ts'));
+    expect(src).toMatch(/from '@\/lib\/blogNoindex'/);
+    expect(src).toMatch(/blogSlugs\.filter\(slug => !isNoindexBlogSlug\(slug\)\)/);
+    // No second hand-written copy of any slug.
+    for (const s of BRIEF) expect(src).not.toContain(s);
+  });
+});
+
+describe('sitemap static lastmod', () => {
+  const src = noComments(read('src/app/sitemap.ts'));
+
+  it('no static or city page uses a build/request timestamp', () => {
+    expect(src).not.toMatch(/\bconst now\s*=\s*new Date\(\)/);
+    expect(src).not.toMatch(/lastModified:\s*now\b/);
+    const staticBlock = src.slice(src.indexOf('const staticPages'), src.indexOf('];', src.indexOf('const staticPages')));
+    expect(staticBlock.length).toBeGreaterThan(200);
+    expect(staticBlock).not.toMatch(/new Date\(/);
+    const cityBlock = src.slice(src.indexOf('const cityPages'), src.indexOf('}));', src.indexOf('const cityPages')));
+    expect(cityBlock).toMatch(/STATIC_LASTMOD\.cities/);
+    expect(cityBlock).not.toMatch(/new Date\(/);
+  });
+
+  it('every static url has its own entry in STATIC_LASTMOD', () => {
+    const paths = [...src.matchAll(/url: `\$\{BASE\}(\/[a-z0-9-]+)`, [^\n]*lastModified: STATIC_LASTMOD\['([^']+)'\]/g)];
+    expect(paths.length).toBeGreaterThanOrEqual(14);
+    for (const [, url, key] of paths) expect(key).toBe(url);
+    expect(src).toMatch(/url: BASE, [^\n]*lastModified: STATIC_LASTMOD\['\/'\]/);
+  });
+
+  it('every date is a real past ISO calendar date', () => {
+    for (const [k, v] of Object.entries(STATIC_LASTMOD)) {
+      expect(v, k).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const d = new Date(`${v}T00:00:00Z`);
+      expect(Number.isNaN(d.getTime()), k).toBe(false);
+      expect(d.toISOString().slice(0, 10), k).toBe(v);
+      expect(d.getTime(), k).toBeLessThanOrEqual(Date.now());
+    }
+  });
+});
+
+describe('2026_11_coa_post_wording.sql', () => {
+  const sql = read('supabase/migrations/2026_11_coa_post_wording.sql');
+  it('targets only how-to-read-coa and replaces both phrases', () => {
+    expect(sql).toMatch(/where id = 'how-to-read-coa'/);
+    expect(sql).toContain("replace(body, 'relaxation-associated strains', 'earthy, herbal profiles')");
+    expect(sql).toContain("'citrusy, mood-lifting profiles', 'citrusy profiles'");
+  });
+  it('reports the row count and refuses to commit a partial fix', () => {
+    expect(sql).toMatch(/get diagnostics changed = row_count/);
+    expect(sql).toMatch(/raise notice/i);
+    expect(sql).toMatch(/raise exception/i);
+  });
+  it('carries no -- comments (it is pasted into the Supabase editor)', () => {
+    expect(sql).not.toMatch(/^\s*--/m);
+  });
+});

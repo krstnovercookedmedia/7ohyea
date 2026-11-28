@@ -23,6 +23,7 @@ import { carrierNote } from '@/lib/shipServices';
 import { isCanadianPostal, provinceMismatch } from '@/lib/postal';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
 import DiscreetPackaging from '@/components/DiscreetPackaging';
+import CartRating from '@/components/CartRating';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
@@ -2584,6 +2585,9 @@ export default function CartPage() {
               <span>{step === 'checkout' ? 'Total' : 'Total before shipping & tax'}</span>
               <span className="display">${total.toFixed(2)} CAD</span>
             </div>
+            {/* Store rating, cart step only — read from the same set /reviews
+                shows (see storeRating.ts); renders nothing until it loads. */}
+            {step === 'cart' && <CartRating />}
             {pointsToEarn > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 12.5, color: 'var(--forest)', fontWeight: 600 }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>

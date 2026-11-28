@@ -6,6 +6,7 @@ import { AUDIT_CAMPAIGN_TEST } from '@/lib/auditScope';
 import { sendEmail, emailWrapper, signUnsubscribeToken, businessAddress } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import { fetchAllRows } from '@/lib/pagedRows';
+import { filterSuppressed, suppressedAmong } from '@/lib/emailSuppression';
 import {
   RECIPIENT_STATUSES, failureReasons, neverQueued, type RecipientRow,
 } from '@/lib/campaignDelivery';
@@ -522,9 +523,19 @@ export async function POST(req: NextRequest) {
   if (all.error) {
     return NextResponse.json({ error: `Couldn't read the subscriber list: ${all.error}` }, { status: 500 });
   }
-  const emails = Array.from(new Set(
+  const listed = Array.from(new Set(
     all.rows.map((s) => (s.email as string || '').trim().toLowerCase()).filter(Boolean),
   ));
+  // 🔴 Never queue an address on the suppression list. An unsubscribe deletes
+  // the subscriber row too, so this normally removes nobody — it is the
+  // backstop for a row that came back some other way. A failed read REFUSES:
+  // a campaign cannot be recalled, and the people it would wrongly reach are
+  // the ones who asked not to be.
+  const supp = await filterSuppressed(listed, sb);
+  if (supp.error) {
+    return NextResponse.json({ error: `Couldn't check the unsubscribe list, so nothing was sent: ${supp.error}` }, { status: 500 });
+  }
+  const emails = supp.allowed;
   if (emails.length === 0) return NextResponse.json({ error: 'No subscribers to send to' }, { status: 400 });
   // Hitting the ceiling is stated, not silent — the whole point of this change.
   if (all.truncated) {
@@ -603,8 +614,27 @@ async function drain(sb: Supa, campaign: CampaignRow): Promise<NextResponse> {
     }
     if (!batch || batch.length === 0) break;
 
+    // 🔴 Re-checked at SEND time, per slice. A large campaign drains over an
+    // hour or more, and somebody who unsubscribes from an earlier email in that
+    // window must not be mailed by the rest of this one. A suppressed row is
+    // closed as `failed` with a reason that says why, so it is never retried
+    // into a send. A failed read stops the slice — sending blind is the one
+    // outcome this guard exists to prevent.
+    const supp = await suppressedAmong((batch as { email: string }[]).map(r => r.email), sb);
+    if (supp.error) {
+      void reportError('campaign.suppression', supp.error, { detail: { campaignId: campaign.id } });
+      break;
+    }
+
     for (const row of batch as { id: string; email: string; attempts: number }[]) {
       if (Date.now() - started >= CAMPAIGN_BUDGET_MS) break;
+
+      if (supp.suppressed.has(row.email.trim().toLowerCase())) {
+        await sb.from('campaign_recipients')
+          .update({ status: 'failed', error: 'unsubscribed (suppression list)' })
+          .eq('id', row.id);
+        continue;
+      }
 
       // absoluteUrl, not `NEXT_PUBLIC_SITE_URL || ''`. That fallback produced a
       // RELATIVE unsubscribe link — `/api/unsubscribe?e=…` — in an email, where

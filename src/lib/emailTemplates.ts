@@ -16,7 +16,8 @@ export type TemplateKey =
   | 'shipped'
   | 'abandoned_cart'
   | 'password_reset'
-  | 'member_invite';
+  | 'member_invite'
+  | 'reorder_reminder';
 
 export interface TemplateMeta {
   label: string;
@@ -27,6 +28,13 @@ export interface TemplateMeta {
 }
 
 export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
+  // 🔴 Owner-approved 2026-11-28 brief: an account is not sold with an offer.
+  // This row promised "member-only offers" (and a newsletter the customer never
+  // opted into — creating an account is not CASL consent to marketing), so it
+  // now names an account feature instead. The footer also said "lab-tested
+  // 7-hydroxymitragynine", which reads as a claim about the tablets; only the
+  // powders are tested (see testingCopy.test.ts). ⚠️ A copy saved in /admin →
+  // Emails overrides this default and must be checked by hand.
   welcome: {
     label: 'Welcome',
     description: 'Sent right after a customer creates an account.',
@@ -45,13 +53,13 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
         <tr><td style="padding:7px 0;font-size:14.5px;color:#374151">📦 &nbsp;Track your orders and shipping</td></tr>
         <tr><td style="padding:7px 0;font-size:14.5px;color:#374151">🔁 &nbsp;Reorder your favourites in one tap</td></tr>
         <tr><td style="padding:7px 0;font-size:14.5px;color:#374151">📍 &nbsp;Save addresses for faster checkout</td></tr>
-        <tr><td style="padding:7px 0;font-size:14.5px;color:#374151">✉️ &nbsp;Get new-batch alerts and member-only offers</td></tr>
+        <tr><td style="padding:7px 0;font-size:14.5px;color:#374151">❤️ &nbsp;Save products to come back to</td></tr>
       </table>
       <div style="text-align:center;margin:6px 0 4px">
         <a href="{{shopUrl}}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Browse the catalog →</a>
       </div>
       <p style="margin:22px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
-        Research-grade, lab-tested 7-hydroxymitragynine, shipped from beautiful BC. Products are for laboratory and research use only, not for human consumption. Questions? Just reply to this email.
+        Research-grade materials, shipped from British Columbia. Products are for laboratory and research use only, not for human consumption. Questions? Just reply to this email.
       </p>`,
   },
 
@@ -208,6 +216,36 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
       <p style="margin:0 0 8px;font-size:13px;color:#6b7280">If the button does not work, copy this address into your browser:</p>
       <p style="margin:0 0 22px;font-size:12px;color:#374151;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace">{{link}}</p>
       <p style="margin:0;font-size:13px;color:#6b7280;line-height:1.6"><strong style="color:#374151">This link expires after {{expiry}}.</strong> If it has, use <a href="https://7ohyea.ca/account/forgot-password" style="color:${RED}">Forgot password</a> on the site and we will send a fresh one — your account is there waiting either way.</p>`,
+  },
+
+  // ── Reorder reminder (item 7c, owner-approved 2026-11-28 brief) ───────────
+  // Sent by /api/cron/reorder-reminder REORDER_REMINDER_DAYS after the last
+  // order arrived, ONLY to addresses on the subscriber list and not suppressed
+  // — it is a commercial message, so CASL express consent applies.
+  // 🔴 No discount, no code, no usage / dose / effect wording: the brief rules
+  // all of it out, and a "restock" email is exactly where it would creep in.
+  // 🔴 `{{unsubscribeUrl}}` is the signed one-click link. The cron re-adds it if
+  // an /admin edit removes it (`ensureUnsubscribe`), but keep it in the body.
+  reorder_reminder: {
+    label: 'Reorder reminder',
+    description: 'Sent by the daily cron a few weeks after a subscribed customer\'s last order arrived.',
+    placeholders: [
+      { key: 'accountUrl', desc: 'Link to their account, where past orders can be reordered' },
+      { key: 'unsubscribeUrl', desc: 'Signed one-click unsubscribe link (required)' },
+    ],
+    subject: 'Time to restock?',
+    body: `
+      <p style="margin:0 0 6px;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#df413f;font-weight:700">Time to restock?</p>
+      <h1 style="margin:0 0 12px;font-size:23px;color:#111">Ready when you are</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#374151">
+        It's been a few weeks since your last order. Same recipe, same lot testing.
+      </p>
+      <div style="text-align:center;margin:6px 0 4px">
+        <a href="{{accountUrl}}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:999px">Reorder from your account →</a>
+      </div>
+      <p style="margin:22px 0 0;font-size:12px;color:#9ca3af;line-height:1.5">
+        You're getting this because you subscribed to 7OHYEA emails. <a href="{{unsubscribeUrl}}" style="color:#9ca3af;text-decoration:underline">Unsubscribe</a>. Products are for laboratory and research use only, not for human consumption.
+      </p>`,
   },
 };
 

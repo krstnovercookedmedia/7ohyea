@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { absoluteUrl, absoluteImageUrl, OG_IMAGE } from '@/lib/seo';
 import { getPost } from '@/lib/blogPost';
 import { blogImage } from '@/lib/blogImages';
+import { isNoindexBlogSlug } from '@/lib/blogNoindex';
 
 // Every article is a database row, so the metadata has to be read from one.
 //
@@ -34,6 +35,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     // Missing entirely before. Without it the /post/ redirect hands Google a
     // page that never says which URL it wants credited.
     alternates: { canonical: url },
+    // Live but unlisted (owner-approved 2026-11-28 brief). The canonical stays:
+    // the page still says which URL it is, it just asks not to be listed.
+    // `follow: true` keeps its internal links counting. The same list drops it
+    // from sitemap.ts — see blogNoindex.ts.
+    ...(isNoindexBlogSlug(slug) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       // og:title is NOT templated, so it carries the brand on purpose.
       title: `${post.title} — 7OHYEA`,

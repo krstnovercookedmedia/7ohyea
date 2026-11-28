@@ -217,14 +217,17 @@ export default function HomePage() {
   // re-derived here, because the undefined/false distinction is exactly the
   // kind that gets flattened at a call site.
   const featured = featuredProducts(catalog);
-  const [headline, setHeadline] = useState('7OH tablets for\nclinical research.');
+  // 🔴 The H1 is a CODE constant now, and `site_content.home_headline` is
+  // deliberately NOT read (owner-approved 2026-11-28 brief). It used to be
+  // fetched from /api/content and would silently override this string — the
+  // standing site_content trap (free shipping, the Standard/Express menu, the
+  // chat auto-reply address all outlived the code in those rows). A stale row
+  // would have kept "clinical research" on the page's only H1 after this edit
+  // shipped, with nothing in a diff to show it. Change it here, and leave the
+  // row inert (or delete it). '\n' splits the display after "Canada." — the
+  // second line renders in the italic style below.
+  const headline = 'Buy 7OH and MGM-15 tablets in Canada.\nLab-tested, pressed in BC.';
   const [testimonials, setTestimonials] = useState<{ q: string; name: string; role: string }[]>([]);
-
-  useEffect(() => {
-    fetch('/api/content').then(r => r.json()).then(d => {
-      if (d.content?.home_headline) setHeadline(d.content.home_headline);
-    }).catch(() => {});
-  }, []);
 
   useEffect(() => {
     fetch('/api/reviews?featured=true&limit=3')
@@ -297,9 +300,9 @@ export default function HomePage() {
                   🔑 One element, one mount point. The phone-only version of this
                   change needed a second copy of the sentence in the hero for
                   desktop; going the whole way removes that duplicate along with
-                  it, which is the better shape — the text is admin-editable
-                  (`home_headline`), so a second copy could have drifted from the
-                  database rather than from a commit.
+                  it, which is the better shape — a second copy drifts. (The text
+                  was admin-editable via `home_headline` until the 2026-11-28
+                  brief; it is a code constant now.)
                   History: the hero headline was `clamp(2.1rem, 6.2vw, 5.4rem)`,
                   an 86px line at 1440px that pushed the first product below the
                   fold on desktop on its own. It was sized down on 2026-09-06 and
@@ -497,9 +500,9 @@ export default function HomePage() {
           competing with Top Picks above it.
           ⚠️ ONE element, ONE mount point, at both breakpoints. The phone-only
           version of this needed a second copy of the sentence in the hero for
-          desktop to keep showing it; that copy is gone. Keep it that way —
-          `home_headline` is admin-editable, so a duplicate would drift from the
-          database rather than from a commit. */}
+          desktop to keep showing it; that copy is gone. Keep it that way — a
+          duplicate drifts. (`home_headline` is no longer read at all since the
+          2026-11-28 brief; see the `headline` constant above.) */}
       <AnimateIn className="home-h1">
         <section className="wrap" style={{ padding: '0 32px 30px' }}>
           <h1 className="display home-h1-below">

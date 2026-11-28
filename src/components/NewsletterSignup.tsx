@@ -10,8 +10,8 @@ import { subscribeToNewsletter } from '@/lib/newsletterClient';
  * It lived inside `page.tsx` as a local function until 2026-09-06, when the
  * owner asked for the same box after the products on the catalogue page. Copied
  * rather than shared, the two would have drifted the moment one headline was
- * edited — and this panel's whole point is a specific promise ("Get promos &
- * discounts"), which is exactly the sort of wording somebody tunes on one page
+ * edited — and this panel's whole point is a specific promise ("New flavours &
+ * restocks"), which is exactly the sort of wording somebody tunes on one page
  * and forgets on the other.
  *
  * ⚠️ `spacing` is the only thing the two callers differ on, and it is not a
@@ -58,17 +58,16 @@ export default function NewsletterSignup({ spacing = 'inline', placement = 'home
             padding has to come down with the viewport. An inline style outranks
             a media query, so padding written here could not be touched. */}
         <div className="nl-copy">
-          {/* 🔴 Says what you get, in the words the client used: "make the header
-              clear like Get promos/discounts, that's all people care about".
-              "Stay in the loop" is a description of the mechanism — signing up
-              for a mailing list — not of the benefit, and nobody wants the
-              mechanism. The paragraph is shorter for the same reason: it listed
-              four things ("new drops, product news, exclusive offers, important
-              announcements") of which one is the actual draw. */}
-          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>Subscribers only</span>
-          <h2 className="display" style={{ fontSize: 30, margin: '14px 0 10px', maxWidth: 420 }}>Get promos &amp; discounts</h2>
+          {/* 🔴 OWNER-APPROVED 2026-11-28 BRIEF: no offer for signing up, anywhere.
+              This panel said "Subscribers only / Get promos & discounts /
+              Discount codes, restock alerts and new drops" — a discount as the
+              reason to join, which is now banned. It says what the list
+              actually sends instead: new flavours, restocks and COA updates,
+              the same three things the welcome email names. */}
+          <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>The 7OHYEA list</span>
+          <h2 className="display" style={{ fontSize: 30, margin: '14px 0 10px', maxWidth: 420 }}>New flavours &amp; restocks</h2>
           <p style={{ fontSize: 15.5, lineHeight: 1.6, opacity: .82, maxWidth: 440, marginBottom: 22 }}>
-            Discount codes, restock alerts and new drops, straight to your inbox.
+            New flavours, restocks and COA updates, straight to your inbox.
           </p>
           {done ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 600 }}>

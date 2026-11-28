@@ -63,6 +63,7 @@ import { shipModalEnterAction, isPlainEnter, focusConsumesEnter, type ShipEnterA
 import { cleanSoldOutPacks } from '@/lib/packStock';
 import { canDeleteOrder, needsShippingConfirm, labelRefundNote, shippingRef } from '@/lib/orderDelete';
 import { TEST_SEND_MAX_PER_HOUR } from '@/lib/campaign';
+import { CAMPAIGN_TEMPLATES, unfilledPlaceholders, type CampaignTemplate } from '@/lib/campaignTemplates';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -8101,8 +8102,25 @@ function CampaignsSection() {
     load();
   };
 
+  // Pre-fill from a template. 🔴 A draft the owner has typed is never
+  // overwritten without asking — the textarea holds unsaved work and there is
+  // no undo. An empty form, or one still holding an untouched template, is
+  // replaced silently, so switching templates costs no click.
+  const applyTemplate = (t: CampaignTemplate) => {
+    const untouched = CAMPAIGN_TEMPLATES.some(x => x.subject === subject && x.body === body);
+    const typed = (subject.trim() || body.trim()) && !untouched;
+    if (typed && !confirm(`Replace the subject and body you have written with the "${t.label}" template?`)) return;
+    setSubject(t.subject); setBody(t.body); setResult(''); setTestResult('');
+  };
+
   const send = async () => {
     if (!subject.trim() || !body.trim()) { setResult('Add a subject and body first.'); return; }
+    // A template's [PRODUCT NAME] going to the whole list is the one way the
+    // templates could embarrass the store, so the real send refuses while any
+    // placeholder is left. A test send is still allowed — it is how the owner
+    // previews the template.
+    const unfilled = unfilledPlaceholders(subject + ' ' + body);
+    if (unfilled.length) { setResult(`Fill in ${unfilled.join(', ')} before sending.`); return; }
     // 🔴 States the DURATION and that the tab has to stay open. Sends are
     // paced under the provider's per-second limit, so a big list takes a long
     // time and nothing else on this screen hints that. Someone expecting it to
@@ -8210,6 +8228,16 @@ function CampaignsSection() {
         </div>
       )}
       <div className="card" style={{ padding: '20px 24px', marginBottom: 22 }}>
+        {/* Quiet buttons, not a menu: three short notes, each one click. The
+            [BRACKETED] parts are for the owner to replace before sending; the
+            unsubscribe link, mailing address and research-use line are added
+            to every campaign automatically, so the templates do not repeat them. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-2)' }}>Start from a template:</span>
+          {CAMPAIGN_TEMPLATES.map(t => (
+            <button key={t.key} type="button" className="btn btn-ghost btn-sm" onClick={() => applyTemplate(t)} disabled={sending || testing}>{t.label}</button>
+          ))}
+        </div>
         <label style={eLabel}>Subject</label>
         <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="New batch just dropped — 15% off this week" style={eInput} />
         <label style={{ ...eLabel, marginTop: 12 }}>Body (HTML allowed)</label>

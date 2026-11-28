@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { isMarkedSubscribed, subscribeToNewsletter } from '@/lib/newsletterClient';
-import { SIGNUP_BENEFIT, SIGNUP_DONE } from '@/lib/signupCopy';
+import { SIGNUP_DONE, SIGNUP_INVITE } from '@/lib/signupCopy';
 
 /**
  * The invite on the order-placed screen, for buyers who left the checkout box
@@ -55,7 +55,10 @@ export default function PostOrderInvite({ email, subscribed }: { email: string; 
         <p className="nl-inline-done" role="status" style={{ color: 'var(--ink)' }}>✓ {SIGNUP_DONE}</p>
       ) : (
         <>
-          <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>{SIGNUP_BENEFIT}?</p>
+          {/* SIGNUP_INVITE, not `{SIGNUP_BENEFIT}?`: the benefit line is first
+              person ("Email me about…") because it labels a tickbox, and with a
+              "?" glued on it read as the customer asking the shop. */}
+          <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>{SIGNUP_INVITE}</p>
           <p style={{ fontSize: 13.5, color: 'var(--ink-3)', lineHeight: 1.5, marginBottom: 12 }}>
             One click adds <strong style={{ color: 'var(--ink)', overflowWrap: 'anywhere' }}>{email}</strong> to our list.
             Unsubscribe from any email in one click.

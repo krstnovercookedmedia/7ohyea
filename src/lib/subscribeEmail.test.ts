@@ -20,19 +20,28 @@ describe('the welcome email', () => {
     expect(html).toMatch(/>Unsubscribe</);
   });
 
-  it('🔴 promises NO welcome discount', () => {
-    // The panel says "Discount codes, restock alerts and new drops" — codes in
-    // future sends, not one on signup. Inventing a code here would be a promise
-    // the owner never made and a cost she never agreed to, in the one message a
-    // new subscriber is guaranteed to open.
-    expect(html).not.toMatch(/\d+\s*%\s*(off|discount)/i);
-    expect(html).not.toMatch(/\buse code\b/i);
-    expect(html).not.toMatch(/welcome (code|discount|offer)/i);
+  it('🔴 promises NO discount, code, deal or offer', () => {
+    // Owner-approved 2026-11-28 brief: signing up is not sold with an offer.
+    // This email used to promise "discount codes" in future sends — and a
+    // test here REQUIRED that phrase. Both replaced in the same change.
+    expect(html).not.toMatch(/\d+\s*%\s*(off|discount)|%\s*off/i);
+    expect(html).not.toMatch(/discount|\bdeals?\b|\bpromos?\b|\boffers?\b/i);
+    expect(html).not.toMatch(/\bcodes?\b/i);
     expect(html).not.toMatch(/first order/i);
   });
 
   it('restates what they actually signed up for', () => {
-    for (const re of [/discount codes/i, /restock/i]) expect(html).toMatch(re);
+    for (const re of [/new flavours/i, /restock/i, /COA updates/i]) expect(html).toMatch(re);
+  });
+
+  it('links to the shop and the COA guide, absolutely', () => {
+    expect(html).toContain('href="https://7ohyea.ca/shop"');
+    expect(html).toContain('href="https://7ohyea.ca/blog/how-to-read-coa"');
+  });
+
+  it('keeps the research-use line and says they can leave at any time', () => {
+    expect(html).toMatch(/For laboratory and research use only/);
+    expect(html).toMatch(/unsubscribe at any time/i);
   });
 
   it('makes no claim about testing', () => {
@@ -50,6 +59,25 @@ describe('the welcome email', () => {
 
   it('🔴 stays import-free so the copy is testable on its own', () => {
     expect(src('src/lib/subscribeEmail.ts')).not.toMatch(/^\s*import\s/m);
+  });
+});
+
+describe('the account welcome template (emailTemplates.ts)', () => {
+  // Owner-approved 2026-11-28 brief. It promised "member-only offers" to
+  // everybody who made an account — an offer for signing up, and marketing to
+  // someone who never opted in. Sliced to the `welcome` entry alone.
+  const t = src('src/lib/emailTemplates.ts');
+  const at = t.indexOf('  welcome: {');
+  const body = t.slice(at, t.indexOf('  order_confirmation: {', at));
+  it('found the entry', () => { expect(at).toBeGreaterThan(-1); expect(body.length).toBeGreaterThan(200); });
+  it('promises no offer, deal, discount or code', () => {
+    const code = body.replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/\boffers?\b|\bdeals?\b|discount|%\s*off|\bcodes?\b/i);
+  });
+  it('makes no testing claim and keeps the research-use line', () => {
+    const code = body.replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/lab[- ]tested/i);
+    expect(code).toMatch(/laboratory and research use only/i);
   });
 });
 
