@@ -42,6 +42,8 @@ export async function validateDiscount(
   productIds?: string[];
   /** The part of the subtotal it actually applied to. */
   eligible?: number;
+  /** Uses allowed per person — and, at checkout, per shipping address (couponAddress.ts). */
+  perAccountLimit?: number;
 }> {
   if (!code) return { valid: false, savings: 0 };
 
@@ -118,5 +120,6 @@ export async function validateDiscount(
   return {
     valid: true, id: data.id, code: data.code, type: data.type, value: data.value,
     savings, productIds, eligible,
+    perAccountLimit: Number(data.per_account_limit ?? 1) || 1,
   };
 }
