@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SIGNUP_BENEFIT, SIGNUP_FINE_PRINT, SIGNUP_DONE } from './signupCopy';
+import { SIGNUP_BENEFIT, SIGNUP_FINE_PRINT, SIGNUP_DONE, SIGNUP_INVITE } from './signupCopy';
 import { subscribeToNewsletter } from './newsletterClient';
 import { gaEvent, signups } from './track';
 import { restockEmailHtml, isPending, RESTOCK_MAX_ATTEMPTS, RESTOCK_COPY } from './restockAlert';
@@ -30,14 +30,44 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 // ── 1. The words ────────────────────────────────────────────────────────────
 describe('signup copy', () => {
+  // 🔴 Owner-approved 2026-11-28 brief: NO offer for signing up — no deal, no
+  // discount, no code, no `% off`. The previous wording ("Get subscriber-only
+  // deals + restock alerts") was pinned here as REQUIRED; that assertion is
+  // replaced by its opposite in the same change, per the standing rule.
+  const OFFER = /\bdeals?\b|discount|%\s*off|\bcodes?\b|\bpromos?\b|\boffers?\b|\bsave\s+\$?\d|\bfree\b/i;
+
+  it('promises no deal, discount, code or offer for signing up', () => {
+    for (const t of [SIGNUP_BENEFIT, SIGNUP_INVITE, SIGNUP_FINE_PRINT, SIGNUP_DONE]) {
+      expect(t, t).not.toMatch(OFFER);
+    }
+    // What it DOES say: the owner's own wording for the checkbox.
+    expect(SIGNUP_BENEFIT).toBe('Email me about new flavours and restocks');
+    expect(SIGNUP_INVITE).toMatch(/new flavours/i);
+    expect(SIGNUP_INVITE).toMatch(/restock/i);
+    expect(SIGNUP_INVITE.trim().endsWith('?')).toBe(true);
+  });
+
+  it('the post-order invite asks its own question, not the tickbox label with a "?" glued on', () => {
+    const src = noComments(read('components/PostOrderInvite.tsx'));
+    expect(src).toMatch(/\{SIGNUP_INVITE\}/);
+    expect(src).not.toMatch(/\{SIGNUP_BENEFIT\}\?/);
+  });
+
+  it('the home/shop panel sells no discount either', () => {
+    const src = noComments(read('components/NewsletterSignup.tsx'));
+    // Visible text only: JSX text nodes and string literals, which is where a
+    // promise would be typed. className/style values contain none of these words.
+    expect(src).not.toMatch(OFFER);
+    expect(src).toMatch(/New flavours, restocks and COA updates/);
+  });
+
   it('sells the benefit and promises no figure, no timing, no first-order discount', () => {
-    for (const t of [SIGNUP_BENEFIT, SIGNUP_FINE_PRINT, SIGNUP_DONE]) {
+    for (const t of [SIGNUP_BENEFIT, SIGNUP_INVITE, SIGNUP_FINE_PRINT, SIGNUP_DONE]) {
       expect(t).not.toMatch(/%|\$\d|first order|use code/i);
       // The owner DECLINED "Get sales 24h early" as a promise every sale would
       // have to keep. Pinned so it does not come back as a tidy-up.
       expect(t).not.toMatch(/\b\d+\s*h(ours?)?\b|early access|before anyone/i);
     }
-    expect(SIGNUP_BENEFIT).toMatch(/deals/i);
     expect(SIGNUP_FINE_PRINT).toMatch(/unsubscribe/i);
   });
 

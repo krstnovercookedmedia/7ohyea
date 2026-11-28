@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
+import { filterSuppressed } from '@/lib/emailSuppression';
 import { requirePerm } from '@/lib/admin-auth';
 import { sendSubscriberDigest } from '@/lib/subscriberDigest';
 import { EMAIL_SHAPE, MAX_EMAIL_LENGTH, IMPORT_CHUNK } from '@/lib/subscriberImport';
@@ -92,7 +93,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: `Too many at once — send up to ${IMPORT_CHUNK} per request.` }, { status: 400 });
   }
 
-  const emails = [...new Set(
+  let emails = [...new Set(
     asSent.map(e => e.trim().toLowerCase())
       .filter(e => e.length <= MAX_EMAIL_LENGTH && EMAIL_SHAPE.test(e)),
   )];
@@ -101,6 +102,23 @@ export async function PUT(req: NextRequest) {
 
   const sb = createServiceClient();
   const now = new Date().toISOString();
+
+  // 🔴 SKIP anyone on the suppression list. They unsubscribed, and an import
+  // is the owner's paste of an old document — not consent from that person.
+  // Re-pasting the same customer list is the ordinary way this screen is used,
+  // so without this every import silently re-subscribed everyone who had said
+  // no. Counted and returned (`suppressed`), never dropped in silence.
+  // A failed read REFUSES: importing blind could re-add exactly those people.
+  // (A missing table reads as "nobody suppressed" inside the helper.)
+  const supp = await filterSuppressed(emails, sb);
+  if (supp.error) {
+    return NextResponse.json({ error: `Couldn't check the unsubscribe list, so nothing was added: ${supp.error}` }, { status: 500 });
+  }
+  const suppressed = supp.skipped.length;
+  emails = supp.allowed;
+  if (!emails.length) {
+    return NextResponse.json({ ok: true, added: 0, existing: 0, rejected, suppressed, needsMigration: false });
+  }
 
   /**
    * 🔴 `ignoreDuplicates`, NOT a plain upsert, and this is the whole reason the
@@ -150,6 +168,8 @@ export async function PUT(req: NextRequest) {
     // this feature gets used, and "added 0" on its own reads as a failure.
     existing: emails.length - added,
     rejected,
+    // Addresses on the suppression list, skipped (see above).
+    suppressed,
     needsMigration,
   });
 }

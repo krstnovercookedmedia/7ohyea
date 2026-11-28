@@ -85,6 +85,8 @@ describe('the checkout form', () => {
       expect(text).not.toMatch(/%\s*off/i);
       expect(text).not.toMatch(/use code/i);
       expect(text).not.toMatch(/first order/i);
+      // Owner-approved 2026-11-28 brief: no offer of any kind for opting in.
+      expect(text).not.toMatch(/\bdeals?\b|discount|\bcodes?\b|\bpromos?\b|\boffers?\b/i);
     }
     // And it states the way out, which is what makes the ask fair.
     expect(SIGNUP_FINE_PRINT).toMatch(/unsubscribe/i);

@@ -31,6 +31,14 @@ import { railVars, RAIL_COLUMNS } from '@/lib/productRail';
 
 const MAX_QTY = 20;
 
+// The COA guide (owner-approved 2026-11-28 brief, item 4). Product blurbs say a
+// lab report is available for the source powder, but there are no per-lot COA
+// PDFs in this repo to link to — the guide is the one page that explains what
+// the certificate shows and how to read it. One constant so the two links on
+// this page (under the blurb, and in the Lab report tab) cannot drift apart.
+// Not exported: Next rejects non-route named exports from a page.tsx.
+const COA_GUIDE_HREF = '/blog/how-to-read-coa';
+
 interface Review {
   id: string;
   images?: string[];
@@ -598,7 +606,17 @@ export default function ProductPage() {
               )}
             </div>
 
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--ink-2)', marginBottom: 24 }}>{p.blurb}</p>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--ink-2)', marginBottom: 12 }}>{p.blurb}</p>
+            {/* Directly under the blurb, which is where the "lab report
+                available for the source powder" sentence lives — and outside
+                the tabs, so it is in the server HTML whichever tab is open.
+                The blurb's own margin was split (24 → 12 + 12) so the spacing
+                to what follows is unchanged. */}
+            <p style={{ fontSize: 13.5, marginBottom: 24 }}>
+              <Link href={COA_GUIDE_HREF} className="coa-guide-link" style={{ color: 'var(--forest-text)', fontWeight: 600 }}>
+                How to read our COAs →
+              </Link>
+            </p>
 
             {/* 🔴 The three-panel spec strip that sat here — "7OH / tablet",
                 "Purity", "Count" — was REMOVED (owner's instruction,
@@ -846,6 +864,13 @@ export default function ProductPage() {
                       is made from are one click away. Rendered only when the
                       product has a mapped source — a powder linking to itself
                       would be a loop, which coaSourceFor() already refuses. */}
+                </p>
+                {/* The COA guide, ahead of the per-powder links so their comment
+                    below stays attached to the block it describes. */}
+                <p style={{ fontSize: 12.5, marginBottom: 10 }}>
+                  <Link href={COA_GUIDE_HREF} className="coa-guide-link" style={{ color: 'var(--forest)', fontWeight: 600 }}>
+                    View the COA guide →
+                  </Link>
                 </p>
                 {/* 🔴 Names each powder and links to it (Kyle, 2026-09-06). The
                     sentence above already says the results belong to the input

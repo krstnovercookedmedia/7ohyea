@@ -26,6 +26,11 @@ const SAMPLE: Record<string, string> = {
   // base to resolve against and the link is dead on arrival.
   shopUrl: absoluteUrl('/shop'),
   cartUrl: absoluteUrl('/cart'),
+  // Reorder reminder. The unsubscribe sample carries NO token, so a test click
+  // lands on "we couldn't process that request" — true of a sample, and it
+  // explains itself, where a fake token would fail like the real thing failing.
+  accountUrl: absoluteUrl('/account'),
+  unsubscribeUrl: absoluteUrl('/api/unsubscribe'),
   // ⚠️ A PACK line and a powder line, not two singles. A preview built from
   // single tablets is the one shape that cannot show whether the pack wording
   // is right — which is exactly the bug a customer reported on a real receipt

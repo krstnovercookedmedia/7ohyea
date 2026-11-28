@@ -65,7 +65,11 @@ describe('no "flavoured" in customer-facing copy', () => {
   it('has no other occurrence anywhere in src', () => {
     const offenders = walk(SRC)
       .filter(f => !f.endsWith('storeCopy.test.ts') && !f.endsWith(path.join('lib', 'redirects.ts')))
-      .filter(f => /flavou?r/i.test(readFileSync(f, 'utf8')))
+      // 🔑 Owner-approved 2026-11-28: the signup wording is "new flavours and
+      // restocks" (checkbox, welcome email, newsletter copy). That phrase is
+      // allowed and nothing else is — it is removed before matching, so
+      // "flavoured", "flavour profile" etc. still fail anywhere in src.
+      .filter(f => /flavou?r/i.test(readFileSync(f, 'utf8').replace(/\bnew flavou?rs\b/gi, '')))
       .map(f => path.relative(process.cwd(), f));
     expect(offenders).toEqual([]);
   });

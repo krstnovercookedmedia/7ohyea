@@ -300,7 +300,7 @@ export const PRODUCTS: Product[] = [
     price: 9, compareAt: 10, count: 'Single tablet · 50 mg 7OH',
     mg: '50 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 47,
-    blurb: 'A 50 mg 7OH reference tablet in an Orange profile. Calibrated for protocols that require a larger, consistent reference dose.',
+    blurb: 'A 50 mg 7OH reference tablet in an Orange profile. Calibrated for protocols that require a larger, consistent reference strength.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
@@ -550,7 +550,7 @@ export const EDU = {
     { t: 'Follow institutional protocols', d: "Quantities and procedures depend on your study design. Always follow your institution's safety and handling guidelines." },
     { t: 'Use protective equipment',    d: "Standard PPE, proper ventilation, and your lab's health and safety procedures apply when handling any research chemical." },
     { t: 'Know the legal status',       d: "7OH is not listed under Canada's Controlled Drugs and Substances Act, but laws vary by province and change over time. Confirm the rules where you are." },
-    { t: 'Effects remain under study',  d: "7OH's full range of effects is still being investigated. Findings are relevant only in controlled research, not as evidence of safety for consumption." },
+    { t: 'No claims about effects',     d: "We make no claims about effects. Our materials are supplied for analytical work, and nothing here is evidence of safety for consumption." },
   ],
   alkaloids: [
     // 🔴 MGM-15 and SR17018 are listed SEPARATELY, not folded in beside 7OH

@@ -26,6 +26,7 @@ import { orderPlacedEmail } from '@/lib/orderEmails';
 import { fetchAllRows } from '@/lib/pagedRows';
 import { gaClientIdFromCookie, gaSessionIdFromCookie, gaSessionCookieName, gaEventFor, sendGaRefund, type PaidOrder } from '@/lib/gaPurchase';
 import { gaMeasurementId } from '@/lib/analytics';
+import { clearSuppression } from '@/lib/emailSuppression';
 
 /**
  * How many orders the Orders tab will hold at once.
@@ -416,6 +417,10 @@ export async function POST(req: NextRequest) {
     if (body.subscribe === true && body.email) {
       try {
         const subEmail = String(body.email).trim().toLowerCase();
+        // Ticking the box is fresh express consent from this person, so a past
+        // unsubscribe is cleared — same rule as the subscribe form (see
+        // emailSuppression.ts). Never throws.
+        await clearSuppression(subEmail, supabase);
         const { error: subErr } = await supabase.from('subscribers').upsert(
           { email: subEmail, subscribed_at: new Date().toISOString(), source: 'checkout' },
           { onConflict: 'email', ignoreDuplicates: true },

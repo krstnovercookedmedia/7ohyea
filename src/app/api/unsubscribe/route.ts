@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { verifyUnsubscribeToken } from '@/lib/email';
+import { suppress } from '@/lib/emailSuppression';
 
 // One-click unsubscribe from campaign emails. Removes the address from the
 // subscriber list and shows a simple confirmation page. Requires the signed
@@ -17,6 +18,12 @@ export async function GET(req: NextRequest) {
       await sb.from('subscribers').delete().eq('email', email.trim().toLowerCase());
       ok = true;
     } catch { ok = false; }
+    // 🔴 ALSO remember the "no" (`email_suppressions`), so the admin bulk import
+    // and every other path that ADDS addresses skips this person from now on.
+    // AFTER the delete and in its own guard: the delete is the unsubscribe, and
+    // a missing table or a failed insert must never stop it. `suppress()` never
+    // throws and reports its own failures.
+    if (ok) await suppress(email, 'unsubscribe');
   }
   const msg = ok
     ? "You've been unsubscribed. You won't receive any more marketing emails from 7OHYEA."

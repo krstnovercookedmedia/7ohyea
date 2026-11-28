@@ -40,6 +40,10 @@ export function restockSubject(productName: string): string {
   return `Back in stock: ${productName}`;
 }
 
+// The page every COA link on the site already points at (owner-approved
+// 2026-11-28 brief). Absolute because it is rendered in an email.
+const COA_GUIDE_URL = 'https://7ohyea.ca/blog/how-to-read-coa';
+
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -61,6 +65,9 @@ export function restockEmailHtml(productName: string, productUrl: string): strin
       </p>
       <p style="margin:0 0 20px">
         <a href="${url}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:8px">View ${name} &rarr;</a>
+      </p>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#374151">
+        COA guide: <a href="${COA_GUIDE_URL}" style="color:#df413f;font-weight:600">${COA_GUIDE_URL}</a>
       </p>
       <p style="margin:0;padding-top:18px;border-top:1px solid #e5e7eb;font-size:11.5px;color:#9ca3af;line-height:1.5">
         This is the one email you asked for on our product page. You have not been added to any mailing list.
