@@ -112,8 +112,11 @@ describe('admin Campaigns wiring', () => {
 });
 
 describe('restock alert email', () => {
-  it('links the COA guide', () => {
+  // The COA guide link was removed (owner, 2026-11-28): the COA is in every
+  // product's image carousel, which this email's button already leads to.
+  it('no longer links the COA guide', () => {
     const html = restockEmailHtml('Lime 30', 'https://7ohyea.ca/product/lime-30');
-    expect(html).toMatch(/COA guide: <a href="https:\/\/7ohyea\.ca\/blog\/how-to-read-coa"/);
+    expect(html).not.toMatch(/how-to-read-coa|COA guide/i);
+    expect(html).toContain('href="https://7ohyea.ca/product/lime-30"');
   });
 });

@@ -12,7 +12,7 @@
 // what the forms now say: new flavours, restocks and COA updates. Plain and
 // short — this is a confirmation, not a campaign.
 //
-// ⚠️ "COA updates" and the COA guide link say nothing about WHAT is tested —
+// ⚠️ "COA updates" says nothing about WHAT is tested —
 // that is testingCopy.test.ts's territory (only the powders are), and a
 // marketing email is exactly where the tablet claim kept reappearing.
 //
@@ -46,9 +46,6 @@ export function subscribeWelcomeHtml(unsubUrl: string): string {
       </p>
       <p style="margin:0 0 20px">
         <a href="https://7ohyea.ca/shop" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 30px;border-radius:8px">Browse the shop &rarr;</a>
-      </p>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#374151">
-        New to certificates of analysis? <a href="https://7ohyea.ca/blog/how-to-read-coa" style="color:#df413f;font-weight:600">Read our guide to reading a COA</a>.
       </p>
       <p style="margin:0;padding-top:18px;border-top:1px solid #e5e7eb;font-size:11.5px;color:#9ca3af;line-height:1.5">
         You're receiving this because you subscribed at 7ohyea.ca.

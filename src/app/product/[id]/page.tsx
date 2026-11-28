@@ -25,19 +25,15 @@ import { pageSlice } from '@/lib/reviewPaging';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
-import { SITE } from '@/config/site';
 import { TAX_NOTE } from '@/lib/tax';
 import { railVars, RAIL_COLUMNS } from '@/lib/productRail';
 
 const MAX_QTY = 20;
 
-// The COA guide (owner-approved 2026-11-28 brief, item 4). Product blurbs say a
-// lab report is available for the source powder, but there are no per-lot COA
-// PDFs in this repo to link to — the guide is the one page that explains what
-// the certificate shows and how to read it. One constant so the two links on
-// this page (under the blurb, and in the Lab report tab) cannot drift apart.
-// Not exported: Next rejects non-route named exports from a page.tsx.
-const COA_GUIDE_HREF = '/blog/how-to-read-coa';
+// 🔴 No "How to read our COAs" / "View the COA guide" links and no "Request
+// PDF" button on this page (owner, 2026-11-28): the COA itself is already in
+// every product's image carousel, so both were pointing people away from the
+// document they were looking at. Guarded by coaGuideLink.test.ts.
 
 interface Review {
   id: string;
@@ -606,17 +602,7 @@ export default function ProductPage() {
               )}
             </div>
 
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--ink-2)', marginBottom: 12 }}>{p.blurb}</p>
-            {/* Directly under the blurb, which is where the "lab report
-                available for the source powder" sentence lives — and outside
-                the tabs, so it is in the server HTML whichever tab is open.
-                The blurb's own margin was split (24 → 12 + 12) so the spacing
-                to what follows is unchanged. */}
-            <p style={{ fontSize: 13.5, marginBottom: 24 }}>
-              <Link href={COA_GUIDE_HREF} className="coa-guide-link" style={{ color: 'var(--forest-text)', fontWeight: 600 }}>
-                How to read our COAs →
-              </Link>
-            </p>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--ink-2)', marginBottom: 24 }}>{p.blurb}</p>
 
             {/* 🔴 The three-panel spec strip that sat here — "7OH / tablet",
                 "Purity", "Count" — was REMOVED (owner's instruction,
@@ -849,9 +835,8 @@ export default function ProductPage() {
                     outright rather than reworded — there is no honest version of
                     it, because nothing weighs the tablets.
                     See the note at the top of src/app/page.tsx. */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <div style={{ marginBottom: 6 }}>
                   <span style={{ fontSize: 14, fontWeight: 600 }}>Certificate of Analysis · input powder, lot #{p.batch}</span>
-                  <a href={`mailto:${SITE.contactEmail}?subject=COA Request`} className="btn btn-ghost btn-sm" title="Request the full COA PDF by email">Request PDF</a>
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 14, lineHeight: 1.55 }}>
                   These are the lab results for the powder this product is pressed from, tested
@@ -864,13 +849,6 @@ export default function ProductPage() {
                       is made from are one click away. Rendered only when the
                       product has a mapped source — a powder linking to itself
                       would be a loop, which coaSourceFor() already refuses. */}
-                </p>
-                {/* The COA guide, ahead of the per-powder links so their comment
-                    below stays attached to the block it describes. */}
-                <p style={{ fontSize: 12.5, marginBottom: 10 }}>
-                  <Link href={COA_GUIDE_HREF} className="coa-guide-link" style={{ color: 'var(--forest)', fontWeight: 600 }}>
-                    View the COA guide →
-                  </Link>
                 </p>
                 {/* 🔴 Names each powder and links to it (Kyle, 2026-09-06). The
                     sentence above already says the results belong to the input
@@ -891,7 +869,7 @@ export default function ProductPage() {
                   </div>
                 )}
                 {[
-                  ['7-hydroxymitragynine', p.mg + ' per tablet, as formulated'],
+                  ['Active ingredient', p.mg + ' per tablet, as formulated'],
                   ['Purity of the input powder', p.purity],
                   ['Heavy metals', 'Below limit'],
                   // 🔴 'Salmonella / E. coli — Not detected' was REMOVED here
@@ -912,7 +890,7 @@ export default function ProductPage() {
                     </span>
                   </div>
                 ))}
-                <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 12 }}>The powder is tested by an ISO-17025 accredited independent lab. Full chromatography report in the PDF.</p>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 12 }}>The powder is tested by an ISO-17025 accredited independent lab.</p>
               </div>
             )}
             {tab === 'dosing' && (

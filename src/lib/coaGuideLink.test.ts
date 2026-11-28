@@ -1,38 +1,60 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Item 4 of the owner-approved 2026-11-28 brief: every product page links to the
-// COA guide. Static, because page.tsx is a client component and this project
-// has no DOM test setup.
+// 🔴 Owner, 2026-11-28: remove "Request PDF", the "How to read our COAs" /
+// "View the COA guide" links, and label the first lab-report row "Active
+// ingredient" instead of naming the compound. The COA is already in every
+// product's image carousel, so these pointed people away from it.
+//
+// This file used to ASSERT the guide links existed; it was rewritten in the
+// same change that removed them, so it now guards that they stay gone. The
+// blog article itself (/blog/how-to-read-coa) is untouched — only the links
+// to it from the storefront and emails are removed.
 const root = join(__dirname, '..', '..');
-const src = readFileSync(join(root, 'src/app/product/[id]/page.tsx'), 'utf8');
-const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+const read = (f: string) => strip(readFileSync(join(root, f), 'utf8'));
+const product = read('src/app/product/[id]/page.tsx');
 
-describe('product page COA guide link', () => {
-  it('points at the guide that exists as a blog route', () => {
-    expect(code).toMatch(/const COA_GUIDE_HREF = '\/blog\/how-to-read-coa';/);
-    expect(existsSync(join(root, 'src/app/blog/[slug]/page.tsx'))).toBe(true);
+const SURFACES = [
+  'src/app/product/[id]/page.tsx',
+  'src/app/7oh-tablets/page.tsx',
+  'src/app/mgm-15/page.tsx',
+  'src/app/shop/page.tsx',
+  'src/app/learn/page.tsx',
+  'src/lib/restockAlert.ts',
+  'src/lib/subscribeEmail.ts',
+  'src/lib/campaignTemplates.ts',
+  'src/lib/emailTemplates.ts',
+];
+
+describe('COA guide links and Request PDF are gone', () => {
+  it.each(SURFACES)('%s links to no COA guide', f => {
+    const code = read(f);
+    expect(code).not.toMatch(/how-to-read-coa/);
+    expect(code).not.toMatch(/COA guide|read our COAs|guide to reading a COA|COA checklist/i);
   });
 
-  it('is rendered as a real link in two places, both through the constant', () => {
-    const links = code.match(/<Link href=\{COA_GUIDE_HREF\}[^>]*>\s*[^<]*COA[^<]*<\/Link>/g) || [];
-    expect(links.length).toBe(2);
+  it.each(SURFACES)('%s offers no "Request PDF"', f => {
+    expect(read(f)).not.toMatch(/Request PDF|COA PDF|in the PDF/i);
   });
 
-  it('sits right under the blurb, outside the tabs (so it is in the server HTML)', () => {
-    const blurb = code.indexOf('{p.blurb}</p>');
-    const link = code.indexOf('<Link href={COA_GUIDE_HREF}', blurb);
-    expect(blurb).toBeGreaterThan(-1);
-    expect(link).toBeGreaterThan(blurb);
-    // Nothing else (in particular no tab gate) between the blurb and the link.
-    expect(code.slice(blurb, link)).not.toMatch(/tab ===/);
+  it('the product page has no COA guide constant left', () => {
+    expect(product).not.toMatch(/COA_GUIDE/);
   });
+});
 
-  it('is also inside the Lab report tab', () => {
-    const lab = code.indexOf("tab === 'lab' && (");
-    const next = code.indexOf('tab ===', lab + 10);
+describe('lab report row label', () => {
+  it('reads "Active ingredient", not the compound name', () => {
+    const lab = product.indexOf("tab === 'lab' && (");
     expect(lab).toBeGreaterThan(-1);
-    expect(code.slice(lab, next === -1 ? undefined : next)).toContain('href={COA_GUIDE_HREF}');
+    const block = product.slice(lab, product.indexOf('.map(([k, val])', lab));
+    expect(block).toMatch(/\['Active ingredient', p\.mg \+ ' per tablet, as formulated'\]/);
+    expect(block).not.toMatch(/\['7-hydroxymitragynine'/);
+  });
+
+  it('keeps the other rows', () => {
+    expect(product).toMatch(/\['Purity of the input powder', p\.purity\]/);
+    expect(product).toMatch(/\['Heavy metals', 'Below limit'\]/);
   });
 });
