@@ -148,6 +148,21 @@ export type SquareChargeInput = {
    * depend on that being true.
    */
   buyerEmail?: string;
+  /**
+   * Square's 3-D Secure verification token, minted in the browser by
+   * `payments.verifyBuyer()`.
+   *
+   * 🔴 **Its presence is what moves liability for a fraudulent chargeback
+   * from the seller to the card issuer** — which is the entire reason it
+   * exists, and why it is worth threading through four files for a field
+   * that is sometimes absent.
+   *
+   * ⚠️ **Absent is NORMAL, not a fault.** Square returns nothing when it
+   * judged the card needed no challenge, the ordinary case for Canadian
+   * domestic cards. The charge proceeds either way; without it, liability
+   * simply stays where it sat before this existed.
+   */
+  verificationToken?: string;
 };
 
 export type SquareChargeResult =
@@ -191,6 +206,13 @@ export async function createSquarePayment(input: SquareChargeInput): Promise<Squ
     autocomplete: true,
   };
   if (input.buyerEmail) body.buyer_email_address = input.buyerEmail;
+  // 🔴 `verification_token` — snake_case, matching the REST API. Square's own
+  // server SDK spells the property `verificationToken` and serialises it to
+  // this, so the camelCase form is what a reader half-remembers and it would
+  // be IGNORED here: Square accepts the request, charges the card, and the
+  // liability shift silently never happens. Confirmed against the published
+  // serializer rather than recalled.
+  if (input.verificationToken) body.verification_token = input.verificationToken;
 
   let res: Response;
   try {

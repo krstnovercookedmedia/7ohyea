@@ -30,6 +30,7 @@ import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
 import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
+import { billingContactFor, verifyAmount } from '@/lib/squareBilling';
 import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import { ETRANSFER_BANNER_ENABLED, ETRANSFER_BANNER_LEAD, etransferBannerText } from '@/lib/etransferBanner';
@@ -1198,8 +1199,23 @@ export default function CartPage() {
           void reportCardSkip('form-not-ready', order.orderNumber);
         } else if (form.paymentMethod === 'card') {
           try {
-            const tok = await cardRef.current?.tokenize();
+            // 🔴 The verification details go IN, or `verifyBuyer` is never
+            // called and the liability shift silently never happens. The
+            // component reports a missing argument rather than shrugging,
+            // because a verification step that stopped running looks exactly
+            // like one that is working until somebody has a chargeback.
+            const tok = await cardRef.current?.tokenize({
+              amount: verifyAmount(total),
+              currencyCode: 'CAD',
+              billingContact: billingContactFor(form),
+            });
             const cardToken = tok?.token;
+            // ⚠️ Reported, never shown and never blocking. A card that could
+            // not be verified is still charged — see runVerify — so this row
+            // is the only trace that the protection did not apply.
+            if (tok?.verifyError) {
+              void reportCardSkip(`verify: ${tok.verifyError}`, order.orderNumber);
+            }
             if (!cardToken) {
               // 🔴 Square's OWN reason, which names the field it rejected.
               // The form shows it on the checkout screen — the screen being
@@ -1225,6 +1241,12 @@ export default function CartPage() {
                   // retried. Generated inside the route it would be fresh on
                   // every attempt, which is the double-charge safeguard gone.
                   idempotencyKey: crypto.randomUUID(),
+                  // ⚠️ `undefined` when Square judged no challenge was needed,
+                  // which is the ordinary case — `JSON.stringify` drops the
+                  // key entirely and the schema treats it as optional. Sending
+                  // `null` instead would fail validation and 400 the majority
+                  // of honest card payments.
+                  verificationToken: tok?.verificationToken || undefined,
                 }),
               });
               const payData = await payRes.json().catch(() => ({}));

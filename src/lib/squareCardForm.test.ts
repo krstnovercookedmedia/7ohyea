@@ -139,7 +139,13 @@ describe('what the customer sees when it goes wrong', () => {
     // null;`, i.e. it pinned the SHAPE of the answer, and the shape had to
     // grow a reason. The property — every path answers, none throws — is
     // unchanged and still checked.
-    const tok = src.slice(src.indexOf('async tokenize()'), src.indexOf('}), []);'));
+    // ⚠️ Anchored on `async tokenize(`, NOT `async tokenize()`. The literal
+    // empty parens went stale the moment the signature took a verification
+    // argument, and `indexOf` answering -1 makes `slice` return the whole
+    // tail of the file — or, here, an empty string that matches nothing and
+    // fails against perfectly correct code. Name the function, not its
+    // argument list.
+    const tok = src.slice(src.indexOf('async tokenize('), src.indexOf('}), []);'));
     expect(tok.length).toBeGreaterThan(300);
     expect(tok).toMatch(/catch \{/);
     // three exits, all returning rather than throwing
@@ -152,7 +158,10 @@ describe('what the customer sees when it goes wrong', () => {
     // checkout screen — which a failed tokenize causes to be replaced a
     // moment later — so the caller needs it too, or the customer is told
     // only that something was unreadable. ORD-MWZBK2VJ was exactly that.
-    const tok = src.slice(src.indexOf('async tokenize()'), src.indexOf('}), []);'));
+    const tok = src.slice(src.indexOf('async tokenize('), src.indexOf('}), []);'));
+    // Self-check: a slice that found nothing passes every absence assertion
+    // and fails every presence one, which reads as a defect in the component.
+    expect(tok.length).toBeGreaterThan(300);
     expect(tok).toMatch(/error: msg/);
     expect(tok).toMatch(/res\.errors\?\.find\(e => e\.message\)\?\.message/);
     // A refusal carrying no message still says something distinguishable.

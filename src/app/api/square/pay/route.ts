@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = await parseBody(req, squarePaySchema);
   if (!parsed.ok) return parsed.response;
-  const { orderNumber, sourceId, idempotencyKey } = parsed.data;
+  const { orderNumber, sourceId, idempotencyKey, verificationToken } = parsed.data;
 
   const cfg = squareConfig();
   if (!cfg.configured) {
@@ -140,6 +140,13 @@ export async function POST(req: NextRequest) {
     currency: 'CAD',
     orderNumber,
     idempotencyKey,
+    // 🔴 Taken from the body, and that is safe here in a way the AMOUNT is
+    // not: a verification token is minted by Square, verified by Square, and
+    // only ever ADDS protection. A forged or absent one buys nothing — the
+    // charge proceeds exactly as it does today, with liability unshifted.
+    // Compare the amount two lines up, which is read from the order row
+    // precisely because the body cannot be trusted with it.
+    verificationToken,
     // ⚠️ No buyer email, deliberately — Square emails the customer nothing and
     // the store sends its own branded receipt. See squarePayment.ts.
   });

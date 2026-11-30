@@ -192,6 +192,16 @@ export const squarePaySchema = z.object({
   orderNumber: z.string().trim().min(3).max(40),
   sourceId: z.string().trim().min(1).max(1024),
   idempotencyKey: z.string().trim().min(8).max(45),
+  /**
+   * Square's 3-D Secure verification token, from `payments.verifyBuyer()`.
+   *
+   * 🔴 **OPTIONAL, and it has to be.** Square returns no token when it judged
+   * the card needed no challenge, which is the ordinary outcome for most
+   * Canadian cards — so requiring it here would 400 the majority of honest
+   * card payments. Its absence is normal; its presence is a bonus that moves
+   * chargeback liability to the issuer.
+   */
+  verificationToken: z.string().trim().min(1).max(4096).optional(),
 });
 
 export const abandonedCartSchema = z.object({
