@@ -41,19 +41,67 @@ function fingerprintOf(scope: string, message: string): string {
   return `${scope}:${normalized}`.slice(0, 200);
 }
 
+// The durable write is a network call, so it is bounded: a reporter that hangs
+// would hold every `await reportError(...)` caller with it.
+const RECORD_TIMEOUT_MS = 5000;
+
+/**
+ * Whether the durable record can be attempted at all. Pure, so it is testable
+ * without touching the network.
+ *
+ * 🔴 Without real credentials `createServiceClient()` falls back to
+ * `placeholder.supabase.co`, and the write becomes a doomed request to a host
+ * that does not exist. Under Vitest that request outlives the test that caused
+ * it: ~140 call sites are fire-and-forget (`void reportError(...)`), so the
+ * failure's console line lands after the worker has started closing and CI
+ * fails with `EnvironmentTeardownError: Closing rpc while "onUserConsoleLog"
+ * was pending` — with every test green. Worse, a test that has stubbed
+ * `fetch` hands ITS fake response to supabase-js, which then throws
+ * `Cannot read properties of undefined (reading 'get')` on the missing headers
+ * and can pollute that test's own fetch-call assertions. Unit tests never get
+ * the network write, even if the shell happens to export real credentials.
+ */
+export function canRecordRemotely(env: Record<string, string | undefined> = process.env): boolean {
+  if (env.VITEST || env.NODE_ENV === 'test') return false;
+  return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+// Reports still in flight. `void reportError(...)` is deliberate at the call
+// sites (a report must never delay checkout), so this is the one place that can
+// say whether background reporting has finished.
+const inflight = new Set<Promise<void>>();
+
+/** Resolve once every report started so far has settled. Never rejects. */
+export async function flushReports(): Promise<void> {
+  while (inflight.size) await Promise.allSettled([...inflight]);
+}
+
 /**
  * Record a swallowed failure and alert if it's new (or newly recurring).
  * Always safe to await; always resolves.
  */
-export async function reportError(scope: string, err: unknown, opts: ReportOptions = {}): Promise<void> {
+export function reportError(scope: string, err: unknown, opts: ReportOptions = {}): Promise<void> {
+  const p = record(scope, err, opts);
+  inflight.add(p);
+  void p.finally(() => inflight.delete(p));
+  return p;
+}
+
+async function record(scope: string, err: unknown, opts: ReportOptions): Promise<void> {
   const message = messageOf(err);
 
   // Always keep the console line — it's what shows up in `vercel logs` while
   // you're actively debugging, and it survives even if the DB write fails.
+  // Synchronous on purpose: it is emitted inside the caller's own tick.
   console.error(`[${scope}] ${message}`, opts.detail ?? '');
+
+  // No credentials (local dev, CI, unit tests): the console line is the record.
+  if (!canRecordRemotely()) return;
 
   try {
     const sb = createServiceClient();
+    // A mocked or half-initialised client must not turn into a TypeError here.
+    if (typeof sb?.rpc !== 'function') return;
 
     let detail: string | null = null;
     try {
@@ -67,7 +115,7 @@ export async function reportError(scope: string, err: unknown, opts: ReportOptio
       p_message:      message,
       p_detail:       detail,
       p_notify_after: NOTIFY_AFTER,
-    });
+    }).abortSignal(AbortSignal.timeout(RECORD_TIMEOUT_MS));
     if (error) throw new Error(error.message);
 
     const row = Array.isArray(data) ? data[0] : data;

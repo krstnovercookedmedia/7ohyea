@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { FLAT_RATE_FALLBACK } from './shippingRates';
 import { priceOrder } from './checkout';
+import { flushReports } from './report';
 import type { Product } from './products';
 
 // End-to-end tests for the checkout pricing pipeline: items in, money out.
@@ -303,5 +304,24 @@ describe('priceOrder', () => {
     const r = await priceOrder(fakeSb(), { items: [{ id: 'powder', qty: 2 }], address: BC }, CATALOG);
     if (!r.ok) throw new Error('expected ok');
     expect(r.quote.subtotal).toBe(100);
+  });
+
+  it('the flat-rate fallback report leaves no network request or pending work behind', async () => {
+    // Regression: every test here passed and CI still exited 1 with
+    // `EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was
+    // pending`. The fallback fires `void reportError('shipping.flat', ...)`,
+    // which used to send a real request to placeholder.supabase.co that
+    // outlived the test and logged its failure during worker teardown.
+    const fetchSpy = vi.fn(async () => { throw new Error('no network in unit tests'); });
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const r = await priceOrder(fakeSb(), { items: [{ id: 'tab-a', qty: 1 }], address: BC }, CATALOG);
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.quote.shipping).toBe(FLAT_SHIP);
+      await flushReports();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
