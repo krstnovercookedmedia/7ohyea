@@ -38,6 +38,30 @@ export interface PlacedOrder {
   } | null;
   payment_method?: string | null;
   payment_status?: string | null;
+  /**
+   * The card is being charged on our own checkout page, so this email must
+   * NOT ask for payment.
+   *
+   * 🔴 **This existed as a live double-payment hazard.** The order is created
+   * before the charge is attempted, so this email went out seconds ahead of
+   * the money moving — carrying a "Pay $X by card →" button to Square's
+   * hosted invoice page. A customer who had ALREADY been charged could open
+   * it, tap through and pay the same order a second time, with the right
+   * amount sitting in front of them and nothing anywhere stopping it.
+   * Reported from a real test order (ORD-MX43GYR5, 2026-12-01), which landed
+   * both this and "Payment received" within seconds of each other.
+   *
+   * ⚠️ **Scoped to CARD, and e-Transfer and crypto must never adopt it.**
+   * There the two emails are genuinely sequential — instructions first, then
+   * confirmation hours or days later — and the first is still true when the
+   * second arrives. Only the card path sends an instruction that is false on
+   * arrival.
+   *
+   * ⚠️ **False is the SAFE default.** Unset, a card order gets the pay-by-link
+   * block exactly as before, which is what a store with no card charging — or
+   * one whose charge failed — still needs.
+   */
+  card_on_page?: boolean | null;
   notes?: string | null;
 }
 
@@ -150,7 +174,25 @@ export async function orderPlacedEmail(
   // was the outlier, and the whole point of SITE_URL being a constant in
   // seo.ts is that no call site gets to invent its own answer.
   const payUrl = absoluteUrl('/pay');
-  const payBlock = o.payment_method === 'card'
+
+  // 🔴 A CARD CHARGED ON OUR OWN PAGE IS NEVER SENT A PAY BUTTON. See
+  // `card_on_page` above: this email leaves before the charge is attempted, so
+  // a link here is an invitation to pay an order that is about to be — or has
+  // already been — paid, on a hosted page that would happily take the money a
+  // second time.
+  //
+  // ⚠️ It promises a receipt rather than claiming the payment succeeded,
+  // because at the moment this is written NOBODY KNOWS. The charge is still
+  // in flight; saying "payment confirmed" here would be the same class of
+  // false statement in the other direction, and a declined card would then
+  // have been told its order was paid for.
+  const cardOnPage = o.payment_method === 'card' && o.card_on_page === true;
+  const payBlock = cardOnPage
+    ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
+             <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Your card payment is being confirmed</p>
+             <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">You entered your card at checkout, so there is nothing further to do. We'll email your receipt in a moment. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
+           </div>`
+    : o.payment_method === 'card'
     ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
              <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
@@ -165,7 +207,7 @@ export async function orderPlacedEmail(
     subject: `Order received: ${orderNumber}`,
     html: emailWrapper(`
         <h2 style="margin:0 0 6px;font-size:22px;color:#111">We received your order</h2>
-        <p style="margin:0 0 24px;color:#6b7280">Hi ${escapeHtml(String(o.name || ''))}, your order is placed. Complete your payment to confirm it.</p>
+        <p style="margin:0 0 24px;color:#6b7280">Hi ${escapeHtml(String(o.name || ''))}, your order is placed.${cardOnPage ? '' : ' Complete your payment to confirm it.'}</p>
         <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${itemsTable}</table>
         <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>

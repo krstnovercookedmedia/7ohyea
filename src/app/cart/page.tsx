@@ -1137,6 +1137,12 @@ export default function CartPage() {
           // an invisible input.
           referral_code: (programOn && referralCode.trim()) || undefined,
           payment_method: form.paymentMethod,
+          // 🔴 Tells the confirmation email NOT to carry a "Pay by card"
+          // button, because this browser is about to charge the card itself.
+          // Gated on `cardReady` — the form having actually mounted — which is
+          // the one thing only the client knows. Any other state falls through
+          // to the pay-by-link panel, and that customer still needs the link.
+          card_on_page: form.paymentMethod === 'card' && cardReady,
           token,
         }),
       });

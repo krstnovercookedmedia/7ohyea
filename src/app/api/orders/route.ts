@@ -23,6 +23,7 @@ import { sendShippedEmail } from '@/lib/shippedEmail';
 import { shouldSendShipped, type ShippedState } from '@/lib/shippedNotify';
 import { absoluteUrl } from '@/lib/seo';
 import { orderPlacedEmail } from '@/lib/orderEmails';
+import { squareConfig } from '@/lib/squarePayment';
 import { fetchAllRows } from '@/lib/pagedRows';
 import { gaClientIdFromCookie, gaSessionIdFromCookie, gaSessionCookieName, gaEventFor, sendGaRefund, type PaidOrder } from '@/lib/gaPurchase';
 import { gaMeasurementId } from '@/lib/analytics';
@@ -458,6 +459,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Whether the browser is charging this card itself, rather than sending
+    // the customer to the hosted payment link. `squareConfig().configured` is
+    // the server's own check, so the client's claim can only ever be narrowed
+    // by it, never widened.
+    const cardOnPage = paymentMethod === 'card'
+      && (body as { card_on_page?: unknown }).card_on_page === true
+      && squareConfig().configured;
+
     // 🔴 Built from ONE implementation, shared with the admin's Resend button
     // (`orderEmails.ts`). It used to be inline here and built from `body`, so
     // resending needed a second copy — and a second copy of an order email is
@@ -473,6 +482,22 @@ export async function POST(req: NextRequest) {
       subtotal, shipping, tax: taxAmount, total,
       address: { ...body.address, postal },
       payment_method: paymentMethod,
+      // 🔴 Suppresses the "Pay by card" button, because the browser is about
+      // to charge this card on our own page and the money may already have
+      // moved by the time this email is read. See `card_on_page`.
+      //
+      // 🔑 **Taken from the client, then CHECKED against the server's own
+      // config.** The cart is the only thing that knows its card form really
+      // mounted — a server-side guess would be wrong whenever the form failed
+      // to load, and would strand that customer with no way to pay. But the
+      // flag only has effect where charging is genuinely possible, so a
+      // crafted request cannot use it to blank somebody's payment
+      // instructions on a store that takes cards by link.
+      //
+      // ⚠️ Read defensively rather than added to the schema: it changes only
+      // email wording, and a malformed value must never 400 a real sale. Same
+      // rule as `attribution` and the quote-drift figures.
+      card_on_page: cardOnPage,
       notes,
     }, catalog);
     // 🔴 The RESULT is checked. `sendEmail` returns false rather than throwing,
