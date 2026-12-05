@@ -173,7 +173,14 @@ export async function orderPlacedEmail(
   // Every other fallback in the codebase names the real domain; this one
   // was the outlier, and the whole point of SITE_URL being a constant in
   // seo.ts is that no call site gets to invent its own answer.
-  const payUrl = absoluteUrl('/pay');
+  //
+  // 🔴 **IT CARRIES THE ORDER NUMBER.** Without it this button is a standing
+  // invitation to pay again: the email lives in the inbox for ever, and the
+  // shared hosted page takes whatever amount is typed with nothing anywhere
+  // checking whether this order has already been settled. With it, `/pay`
+  // looks the order up, sends an already-paid customer to a page that says so,
+  // and otherwise mints a link with the amount already filled in.
+  const payUrl = absoluteUrl(`/pay?order=${encodeURIComponent(orderNumber)}`);
 
   // 🔴 A CARD CHARGED ON OUR OWN PAGE IS NEVER SENT A PAY BUTTON. See
   // `card_on_page` above: this email leaves before the charge is attempted, so
@@ -195,7 +202,7 @@ export async function orderPlacedEmail(
     : o.payment_method === 'card'
     ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
-             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
+             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total} CAD</strong> on our secure card page. If it asks you to enter an amount, enter <strong>$${total}</strong>. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
              <a href="${payUrl}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total} by card →</a>
            </div>`
     : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">

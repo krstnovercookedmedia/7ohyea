@@ -70,7 +70,13 @@ describe('the site origin is decided in one place', () => {
     // is unchanged and moved with the code, which is why the assertion moved in
     // the same change rather than being deleted.
     const code = strip(readFileSync(join(SRC, 'lib', 'orderEmails.ts'), 'utf8'));
-    expect(code).toContain("absoluteUrl('/pay')");
+    //
+    // ⚠️ Matched on the CALL, not the exact argument, since 2026-12-05: the
+    // path now carries the order number so `/pay` can tell an already-paid
+    // customer apart from one who still owes. The property — the origin comes
+    // from `absoluteUrl` and no call site invents its own fallback — is
+    // unchanged, and the order number is pinned on its own line below.
+    expect(code).toMatch(/absoluteUrl\(`\/pay\?order=\$\{encodeURIComponent\(orderNumber\)\}`\)/);
     expect(code).not.toMatch(/NEXT_PUBLIC_SITE_URL\s*\|\|/);
     // And the route it came out of must not grow its own copy back.
     const route = strip(readFileSync(join(SRC, 'app', 'api', 'orders', 'route.ts'), 'utf8'));

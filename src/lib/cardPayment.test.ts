@@ -109,13 +109,41 @@ describe('the Pay button', () => {
     // memory. True, and irrelevant with no field to paste it into; the amount is
     // now the only value keyed in by hand.
     expect(code(button)).toMatch(/writeText\(amount\.toFixed\(2\)\)/);
-    expect(code(button)).not.toMatch(/orderNumber/);
+    // ⚠️ Narrowed to the CLIPBOARD in the change that gave this component an
+    // `orderNumber` prop (2026-12-05), per the standing rule that a test
+    // asserting removed behaviour is rewritten rather than left to go red and
+    // then unread. It used to ban the string anywhere in the file, which was a
+    // fair proxy while the order number had no legitimate use here at all; the
+    // property it was for — the customer is never asked to carry the reference
+    // onto Square's page, because there is nowhere to put it — is unchanged
+    // and is checked harder below.
+    expect(code(button)).not.toMatch(/writeText\([^)]*orderNumber/);
   });
 
-  it('takes no orderNumber prop, and is not passed one', () => {
-    // A prop still being threaded through would be the field growing back.
-    expect(code(button)).not.toMatch(/orderNumber\s*[:}]/);
-    expect(code(cart)).toMatch(/<PayByCardButton amount=\{[^}]+\}\s*\/>/);
+  it('🔴 the order number is in the URL and NOWHERE a customer is asked to type it', () => {
+    // The prop exists so `/pay` can look the order up — check it is already
+    // paid, and mint a link with the amount filled in. It must not come back
+    // as a value on screen: Square's hosted page still has no note field, so
+    // an instruction to enter it is one the customer cannot follow, which
+    // reads as our own screen being broken.
+    expect(code(button)).toMatch(/\/pay\?order=\$\{encodeURIComponent\(orderNumber\)\}/);
+    expect(code(button)).not.toMatch(/<CopyField[^>]*orderNumber/);
+    expect(code(button)).not.toMatch(/note|memo|reference/i);
+    // Threaded from the cart, or the link carries no order and the whole
+    // already-paid check is switched off with nothing failing.
+    expect(code(cart)).toMatch(/<PayByCardButton amount=\{[^}]+\}\s+orderNumber=\{[^}]+\}\s*\/>/);
+  });
+
+  it('🔴 builds the pay URL ONCE, for all three routes out of the component', () => {
+    // `window.open`, the same-tab fallback and the real `href` must agree.
+    // Three copies is the `trackingUrl()` failure on the control whose entire
+    // job is reaching the payment page, and the copy that drifts is the one
+    // used least — the no-JS anchor nobody tests by hand.
+    const c = code(button);
+    expect(c.match(/\/pay\?order=/g)?.length ?? 0).toBe(1);
+    expect(c).toMatch(/window\.open\(href, '_blank'\)/);
+    expect(c).toMatch(/window\.location\.href = href;/);
+    expect(c).toMatch(/href=\{href\}/);
   });
 
   it('copies unformatted digits, for a number field', () => {
@@ -131,7 +159,11 @@ describe('the Pay button', () => {
     // amount is still lost off screen when an in-app browser reuses the view, so
     // window.open stays explicit — called synchronously, without 'noopener', and
     // with the same-tab navigation reached only when the open was refused.
-    expect(code(button)).toMatch(/window\.open\('\/pay', '_blank'\)/);
+    // ⚠️ Reads the shared `href` since 2026-12-05 — it used to pin the literal
+    // `'/pay'`, i.e. it pinned the SPELLING. The property (the open is
+    // explicit, synchronous and the only thing that happens on success) is
+    // unchanged and still checked.
+    expect(code(button)).toMatch(/window\.open\(href, '_blank'\)/);
     expect(code(button)).not.toMatch(/noopener'\s*\)/);
     expect(code(button)).toMatch(/if \(!opened\) window\.location\.href/);
     // The copy must stay AFTER the open and unawaited, or the popup blocker

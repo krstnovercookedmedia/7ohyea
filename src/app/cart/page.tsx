@@ -1465,7 +1465,7 @@ export default function CartPage() {
                   a real payment turns into a chargeback. */}
               <span>The same name appears on your <strong>card statement</strong>, not 7OHYEA.</span>
             </div>
-            <PayByCardButton amount={etransferOrder.total} />
+            <PayByCardButton amount={etransferOrder.total} orderNumber={etransferOrder.orderNumber} />
           </div>
           )}
 

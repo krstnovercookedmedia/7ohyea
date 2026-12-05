@@ -494,13 +494,24 @@ re-propose rendering text as a picture to hide it from search.**
 - **Card:** the order is placed first, then the customer pays via a **Square**
   hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)
   or the fallback Square link. Card statement shows **"Ember Peaks Inc."**
-  - **Known gap, no fix available yet:** the hosted link takes a customer-entered
+  - ✅ **THE PER-ORDER LINK IS BUILT — see "Per-order Square payment links"
+    below (2026-12-05).** Everything in the paragraph that follows was true for
+    months and is kept because it is the reasoning the whole area rests on; what
+    changed is only that the blocker went away. **`/pay?order=ORD-XXXX` now
+    mints a link of that order's own, with the amount fixed and the order
+    number riding on the payment.**
+  - ~~**Known gap, no fix available yet:**~~ the hosted link takes a customer-entered
     amount and carries **no order reference**, so underpayment isn't validated and
     reconciliation is manual guesswork (two orders with the same total are
     indistinguishable). e-Transfer and crypto both carry the order number; card
     doesn't. The proper fix is a per-order link via Square's Payment Links API —
-    **blocked: there's no Square API access for this project.** Don't re-file it as
-    a code task until that exists. Partial mitigation **done**: the `/admin`
+    ~~**blocked: there's no Square API access for this project.**~~
+    🔑 **That stopped being true the day `SQUARE_ACCESS_TOKEN` was set for the
+    card SDK, and nothing noticed for two weeks** — the SDK was then switched
+    off by changing `NEXT_PUBLIC_SQUARE_ENVIRONMENT` alone, so the token stayed.
+    **A "blocked on access we don't have" note goes stale the moment that
+    access is granted for an unrelated reason; re-check the blocker before
+    repeating it.** Partial mitigation **done**: the `/admin`
     Overview "Pending payment" card now shows the summed dollar value of pending
     orders (`pendingValue` from `/api/admin/overview`), so a Square deposit can be
     matched against a total.
@@ -510,12 +521,178 @@ re-propose rendering text as a picture to hide it from search.**
     buttons" above for the client's wording and the guard. **Do not re-file
     "have the customer put the order number in the note" as work**: it has now
     been both built and withdrawn, and the blocker is Square's page, not our
-    copy. What remains genuinely blocked is the per-order Square link.
-    ⚠️ **So card reconciliation is by NAME**, and that is the client's accepted
-    trade rather than an oversight — the cardholder name has matched the order
-    name every time so far. The residual gap is a card in someone else's name
-    (a gift, a spouse's card) landing on a total shared with another pending
-    order. `/admin` → Overview's summed "Pending payment" is the tool for it.
+    copy. ~~What remains genuinely blocked is the per-order Square link.~~
+    ⚠️ **The removal still stands and must not be re-proposed.** The per-order
+    link carries the reference on `payment_note`, which is a field **the API
+    fills in**, not one the customer is shown or asked to type — Square's
+    hosted page still has no note box, so an instruction to use one is still an
+    instruction nobody can follow. `cardPayment.test.ts` still pins it.
+    ⚠️ ~~**So card reconciliation is by NAME**~~ — true until 2026-12-05, and
+    the client's accepted trade rather than an oversight; the cardholder name
+    had matched the order name every time. The residual gap it left was a card
+    in someone else's name (a gift, a spouse's card) landing on a total shared
+    with another pending order. **That gap is closed for any order paid through
+    a per-order link**: the payment carries `ORD-XXXX` in Square's own ledger.
+    `/admin` → Overview's summed "Pending payment" is still the tool for
+    anything paid through the shared link, which is every order before this and
+    every fallback after it.
+### 🔴 Per-order Square payment links, and the sweep that reconciles them (2026-12-05)
+`squarePaymentLink.ts` · `squarePaymentLookup.ts` · `squareSettle.ts` ·
+`/pay` · `/pay/paid` · `/api/cron/square-payments`. **Built and NOT deployed —
+held for Andrew's go-ahead.**
+
+Three faults, one cause: the shared `square.link` page takes the money at
+Square and tells us **nothing**.
+1. **A customer-entered amount with no reference.** A wrong figure is an
+   underpayment to chase, and two orders at the same total are
+   indistinguishable in Square's ledger.
+2. **Every card order stayed `pending` for ever** — no receipt, no loyalty
+   points, no GA4 `purchase`, never off the admin's pending list. The only
+   reconciliation was a human reading Square's dashboard by name and amount.
+3. **So the confirmation email went on inviting a customer who had already paid
+   to pay again**, at the right amount, with nothing anywhere checking. That is
+   the report that started this.
+
+- 🔴 **`payment_note` IS THE WHOLE MECHANISM.** Square's own type says the note
+  is added "to the resulting `Payment`", so `ListPayments` can be matched back
+  to an order exactly instead of guessed at by name and total. Confirmed
+  against the published types, not recalled — Square's docs are blocked by this
+  sandbox's egress proxy, so read the npm `square` package's types.
+  ⚠️ **It is a field the API fills in, NOT one the customer is shown.** The
+  hosted page still has no note box, so the 2026-09-09 removal of "put your
+  order number in the note" stands and must not be re-proposed.
+- 🔴 **NOTHING IN THE REQUEST NAMES THIS STOREFRONT.** Two fields are left out
+  and must stay out: **`checkout_options.redirect_url`**, the one field that
+  would write `7ohyea.ca` into Square's records on every order — without it
+  Square shows its own confirmation page, which is what the shared link already
+  does, so nothing is lost — and **product names**, so the line item reads
+  `Order ORD-XXXXXX` and never what is in the box. Mutation-verified.
+  ⚠️ This is a decision about what is **volunteered**, not concealment: the
+  account, the volume and the token are Square's already. It is not licence to
+  misrepresent the merchant — the mirror-site proposal was declined.
+- 🔴 **The idempotency key is DERIVED from the order — the OPPOSITE of the rule
+  for a charge.** `squarePayment.ts` refuses an order-derived key because it
+  would silently deduplicate a deliberate second CHARGE. Here the dedup is the
+  feature: one order, one link, for ever, so re-opening the email, reloading
+  `/pay` or retrying after a dropped connection all land on the same page
+  instead of minting links Square stores by the dozen.
+- 🔴 **POLLING, NOT A WEBHOOK, and the reason is not technical.** A webhook
+  means registering `7ohyea.ca` in Square's dashboard for them to call — a
+  permanent explicit record of this storefront against the account, the one
+  thing the owner asked to avoid while the category question is unresolved.
+  Polling is outbound only, on a token Square already issued.
+  ⚠️ The cost is lag, and it is **not on the customer's path**: `/pay` asks
+  Square directly at the moment of a click, so nobody can be shown a payment
+  form for an order they have already settled however stale the sweep is. What
+  waits on the sweep is the receipt and the admin's list — bounded at 10 min.
+- 🔴 **`/pay` FALLS THROUGH TO THE SHARED LINK ON EVERY FAILURE.** A missing
+  order, an unreachable database, an unconfigured Square, a refused link: all
+  end at the redirect the store has used for months, so a bug here can cost a
+  per-order link and never a sale. `?order=` is **optional** — every email sent
+  before this links here without one and keeps working unchanged.
+  ⚠️ Pinned that the try block contains no `throw` at all. The catch is the
+  backstop, not the design: a throw still reaches the shared link, which is why
+  it survived the first mutation run, but it does so via a `pay.unhandled` row
+  that says nothing about which step gave up.
+- 🔴 **AN ORDER WITH A PAYMENT AT SQUARE IS NEVER OFFERED A FORM AGAIN** —
+  including when settling it went wrong on our side. Putting a form in front of
+  that customer takes the money a second time, which is fault 3.
+- 🔴 **The amount is checked in `squareSettle.ts`, which is the ONE place both
+  callers go through.** A per-order link fixes the price so a mismatch should
+  be impossible — which is exactly why it must not pass silently. Marking the
+  order paid would ship goods against money that never fully arrived.
+  `square.link.amount_mismatch` **alerts**; the order stays pending; `/pay`
+  sends them to `/pay/paid?review=1`, which says a payment was received and is
+  being checked rather than "nothing more to do".
+  ⚠️ **Compared in CENTS.** The total is a float in Postgres and Square's
+  amount is an integer, so comparing dollars refuses `52.76 !== 52.7600000001`.
+- 🔴 **It routes the transition through `applyPaidOrder`, never a direct
+  write** — the `/api/admin/shipping` bug exactly, where a direct table update
+  ran no application code and the shipped email silently never went. Here it
+  would be a paid order with no receipt, no points and no GA4. The update is
+  conditional on `payment_status = 'pending'`, which is the only thing stopping
+  it running twice when the sweep and a `/pay` click land together; zero rows
+  means the other one won, which is a success.
+  ⚠️ `square_payment_id` is written in its **own statement** — PostgREST fails
+  a whole update over one unknown column, so folding it in would mean that
+  until `2026_11_order_square_payment.sql` is applied the payment fails to mark
+  its own order paid.
+- ⚠️ **The ORDER window (30 days) must stay longer than the PAYMENT window
+  (48 h).** A payment landing today may belong to an order placed three weeks
+  ago; the other way round it sits plainly in the list, unmatched for ever. The
+  payment window is deliberately ~288× the 10-minute interval, so a missed run,
+  a deploy or an outage costs nothing.
+- ⚠️ **`listRecentPayments` follows the cursor and reports `truncated`.**
+  Taking the first page and stopping is the Supabase 1000-row cap in a new
+  place: identical to "there were no more payments", and the ones dropped are
+  real customers whose orders then stay unpaid. A truncated sweep **reports**.
+- ⚠️ **Only `COMPLETED` is money.** `APPROVED` is an uncaptured authorisation —
+  real-looking, and not funds.
+- ⚠️ **A failed order read is a 500, never a healthy zero** (`dbFallback.ts`),
+  and settles run **sequentially** because each sends a receipt into Resend's
+  two-a-second limit.
+- ⚠️ **`PayByCardButton` builds the URL ONCE** for all three routes out of it
+  (`window.open`, the same-tab fallback, the real `href`). Three copies is the
+  `trackingUrl()` failure on the control whose whole job is reaching the
+  payment page, and the one that drifts is the no-JS anchor nobody tests.
+- ⏭️ **Still blocked, and worth stating:** Square's own receipt email cannot be
+  switched off for a payment link, so a card customer gets two receipts — ours
+  and Square's, the latter naming "Ember Peaks Inc." and pinning the Nanaimo
+  address on a map. That is a Square account setting nobody has, and the
+  documented workaround is the Web Payments SDK, which is switched off.
+- 🔴 **DEPLOY STEP: `NEXT_PUBLIC_SQUARE_ENVIRONMENT` must read `production`, or
+  this whole feature is INERT — and it needed a second variable to make that
+  safe.** That one flag was doing two jobs. It decides whether the on-page SDK
+  card form may render *and* it points `squareApiBase()` at sandbox or
+  production. It was set to `sandbox` on 2026-12-01 to switch the form off —
+  which also sends every **server-side** Square call here, the per-order link
+  and the sweep alike, to `connect.squareupsandbox.com` with a production
+  token: **401 on every call, every time, falling back to the shared link and
+  settling nothing.** Nothing would look broken; `/pay` is built to fail that
+  way on purpose.
+  🔑 **So the form moved onto `NEXT_PUBLIC_SQUARE_CARD_FORM`**
+  (`squareClient.ts`), leaving the environment free to say which Square the
+  server talks to. **Default OFF**, read as an **allow-list** of affirmatives
+  (`on`/`true`/`1`/`yes`) rather than `!== 'off'` — so an unset variable, a
+  typo and a pasted newline all give the state that was asked for, and nobody
+  has to remember a step to stay safe.
+  ⚠️ **Checked on EVERY host, previews included**, and named ahead of the
+  sandbox reason in `squareFormBlockedReason()`: with the form off the
+  environment is legitimately `production`, so "sandbox credentials" would
+  send somebody to change the wrong variable and break the link to fix a form
+  that is off on purpose.
+  ⚠️ **The sandbox rule is UNCHANGED and still the thing that matters most** —
+  a sandbox form on the live storefront takes no money and still answers
+  `COMPLETED`. The switch is an extra precondition, never a replacement.
+  Pinned by `squareClient.test.ts` (**five mutations verified**, including the
+  default flipped to on, the guard dropped, the reason order swapped, the
+  switch scoped to live hosts only, and the server half branching on it).
+  ⚠️ **Three existing assertions were rewritten in the same change that made
+  them false**, per the standing rule: their fixtures predate the switch, so
+  they now set it. The property — sandbox never reaches the live storefront —
+  is unchanged and still checked.
+- Pinned by **`squareLink.test.ts`** (41 tests, **35 mutations verified**),
+  plus rewrites in `cardPayment.test.ts` and `siteUrl.test.ts`.
+  ⚠️ **Three existing assertions were rewritten in the same change that made
+  them false**, per the standing rule. Two pinned a SPELLING —
+  `window.open('/pay', …)` and `absoluteUrl('/pay')` — and one, *"takes no
+  orderNumber prop"*, banned the string anywhere in `PayByCardButton`, which
+  was a fair proxy only while the order number had no legitimate use there. All
+  three properties are unchanged and are checked harder.
+  ⚠️ **Three of my own anchors failed first**, the standing lesson again: a
+  window ending at `applyPaidOrder` contained the very string it banned, and
+  two `indexOf` ordering checks were reading the **import block** at the top of
+  the file rather than the handler. *Slice to the boundary you mean.*
+  🔑 **An eslint `no-unused-vars` warning found a real hole here.** `lookupSrc`
+  was read and never used, because the server-only guard checked **the cart
+  alone** — the one client component somebody remembered, when the file that
+  eventually imports one of these is by definition the one nobody thought of.
+  It sweeps every `'use client'` file now, the shape `squareClient.test.ts`
+  already used for `squarePayment.ts`, and separately asserts all three modules
+  reach the token through `squareConfig()` rather than reading
+  `SQUARE_ACCESS_TOKEN` themselves. **Read an unused-variable warning in a test
+  file as an assertion that was meant to exist**, not as lint noise.
+
 - **e-Transfer:** to **`support@emberpeaks.ca`**, changed 2026-10-25 (client),
   the same day the account came OFF auto-deposit. ⚠️ With auto-deposit off,
   Interac emails this address a link to accept each transfer, and on

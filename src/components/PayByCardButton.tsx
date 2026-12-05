@@ -45,9 +45,19 @@ import { useEffect, useState } from 'react';
 /** Webviews that are known to swallow target="_blank". */
 const IN_APP = /\b(FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|Snapchat|Pinterest|LinkedInApp|WhatsApp|GSA)\b|; wv\)/i;
 
-export default function PayByCardButton({ amount }: { amount: number }) {
+export default function PayByCardButton({ amount, orderNumber }: { amount: number; orderNumber?: string }) {
   const [copied, setCopied] = useState(false);
   const [inApp, setInApp] = useState(false);
+
+  // 🔴 ONE expression, read by all three routes out of this component — the
+  // `window.open`, the same-tab fallback and the real `href`. Three copies is
+  // the `trackingUrl()` failure on a control whose whole job is to reach the
+  // payment page, and the one that would drift is whichever is used least.
+  //
+  // `?order=` is what lets `/pay` check whether this order is already paid and
+  // mint a link with the amount already filled in. It is OPTIONAL: without it
+  // the route behaves exactly as it has for months.
+  const href = orderNumber ? `/pay?order=${encodeURIComponent(orderNumber)}` : '/pay';
 
   // After mount only — the user agent is not available during server rendering,
   // and branching on it in the markup would be a hydration mismatch.
@@ -61,7 +71,7 @@ export default function PayByCardButton({ amount }: { amount: number }) {
     // Synchronous, and without 'noopener' — see the note above.
     let opened: Window | null = null;
     try {
-      opened = window.open('/pay', '_blank');
+      opened = window.open(href, '_blank');
       if (opened) opened.opener = null;
     } catch {
       opened = null;
@@ -79,7 +89,7 @@ export default function PayByCardButton({ amount }: { amount: number }) {
 
     // Only when the new tab was actually refused. Doing both would navigate away
     // from the details as well as opening them, which is the bug this exists for.
-    if (!opened) window.location.href = '/pay';
+    if (!opened) window.location.href = href;
   };
 
   return (
@@ -88,7 +98,7 @@ export default function PayByCardButton({ amount }: { amount: number }) {
           "open in new tab", and a crawler all keep working, and it degrades to a
           plain navigation if JavaScript hasn't loaded yet. */}
       <a
-        href="/pay"
+        href={href}
         target="_blank"
         rel="noopener noreferrer"
         onClick={pay}
