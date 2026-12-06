@@ -7,7 +7,7 @@ import AnimateIn from '@/components/AnimateIn';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'About Us: Lab-Tested 7-Hydroxymitragynine in Canada',
+  title: 'About Us: Research Tablets Pressed in BC',
   description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Third-party tested material, transparent, and built for reproducible analytical work.',
   // The second of the two pages that had no canonical. `/about` is also the
   // destination of a Wix redirect (`/about-7oh`), so it is reachable by two

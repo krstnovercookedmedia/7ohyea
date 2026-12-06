@@ -33,7 +33,7 @@ export const PRODUCT_SEO: Record<string, { title: string; description: string }>
     // with the brand, description over 160 and off-topic).
     title: '50 mg 7OH Tablet, Orange | Ships from BC',
     description:
-      '50 mg 7-hydroxymitragynine research tablet, orange. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+      '50 mg 7-hydroxymitragynine research tablet, orange. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   'strawberry-lime-30': {
     title: '30 mg 7OH Tablet, Strawberry Lime | Lab-Tested',
@@ -73,12 +73,12 @@ export const PRODUCT_SEO: Record<string, { title: string; description: string }>
   'spearmint-80': {
     title: '80 mg 7OH Tablet, Spearmint | Ships from BC',
     description:
-      '80 mg 7-hydroxymitragynine research tablet, spearmint. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+      '80 mg 7-hydroxymitragynine research tablet, spearmint. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   'powder-7oh-81': {
     title: '81% Pure 7-Hydroxymitragynine (7OH) Powder',
     description:
-      '81% pure 7-hydroxymitragynine powder, sold by weight for lab work. Third-party lab-tested, COA on request. Ships Canada-wide from BC. Research use only.',
+      '81% pure 7-hydroxymitragynine powder, sold by weight for lab work. Third-party lab-tested. Ships Canada-wide from BC. Research use only.',
   },
   'MGM-15-powder': {
     title: '98% Pure MGM-15 Powder | Ships from BC',
