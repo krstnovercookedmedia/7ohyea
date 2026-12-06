@@ -31,7 +31,8 @@ describe('the welcome email', () => {
   });
 
   it('restates what they actually signed up for', () => {
-    for (const re of [/new flavours/i, /restock/i, /COA updates/i]) expect(html).toMatch(re);
+    for (const re of [/new flavours/i, /restock/i]) expect(html).toMatch(re);
+    expect(html).not.toMatch(/COA/);
   });
 
   it('links to the shop absolutely, and no longer to the COA guide', () => {

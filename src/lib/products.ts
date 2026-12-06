@@ -288,7 +288,7 @@ export const PRODUCTS: Product[] = [
     mg: '30 mg', purity: 'Lab-tested', form: 'Pressed tablet',
     rating: 4.8, reviews: 6,
     badge: 'New',
-    blurb: 'A 30 mg MGM-15 reference tablet in a Cherry profile. A higher-concentration material than the 7OH tablets, with a lab report available for the source powder.',
+    blurb: 'A 30 mg MGM-15 reference tablet in a Cherry profile. A higher-concentration material than the 7OH tablets.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
   },
@@ -382,7 +382,7 @@ export const PRODUCTS: Product[] = [
     price: 13, count: 'Sold by weight · from 0.5 g',
     mg: 'By weight', purity: '93% pure', form: 'Loose powder',
     rating: 0, reviews: 0,
-    blurb: 'Research-grade 7-hydroxymitragynine powder testing at roughly 93% purity across two samples (90.2-96.5% 7OH content). Lab reports available on request.',
+    blurb: 'Research-grade 7-hydroxymitragynine powder testing at roughly 93% purity across two samples (90.2-96.5% 7OH content).',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
     // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
@@ -397,7 +397,7 @@ export const PRODUCTS: Product[] = [
     price: 12, count: 'Sold by weight · from 0.1 g',
     mg: 'By weight', purity: '90% pure', form: 'Loose powder',
     rating: 0, reviews: 0,
-    blurb: 'Research-grade 7-hydroxymitragynine powder at 90% purity. Similar in appearance to the 93% but an entirely separate batch, with its own lab report.',
+    blurb: 'Research-grade 7-hydroxymitragynine powder at 90% purity. Similar in appearance to the 93% but an entirely separate batch.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
     // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
@@ -412,7 +412,7 @@ export const PRODUCTS: Product[] = [
     price: 11, count: 'Sold by weight · from 0.5 g',
     mg: 'By weight', purity: '83% pure', form: 'Loose powder',
     rating: 0, reviews: 0,
-    blurb: 'Research-grade 7-hydroxymitragynine powder at 83% purity. Lab reports available on request.',
+    blurb: 'Research-grade 7-hydroxymitragynine powder at 83% purity.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
     // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
@@ -458,7 +458,7 @@ export const PRODUCTS: Product[] = [
     price: 2.7, count: 'Sold by weight · from 0.5 g',
     mg: 'By weight', purity: '95% pure', form: 'Loose powder',
     rating: 0, reviews: 0,
-    blurb: 'Mitragynine powder at 95% purity with 99% total alkaloid content. Lab report available on request. Not a beginner product — an accurate analytical balance is required to work with it.',
+    blurb: 'Mitragynine powder at 95% purity with 99% total alkaloid content. Not a beginner product — an accurate analytical balance is required to work with it.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
     // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.
@@ -473,7 +473,7 @@ export const PRODUCTS: Product[] = [
     price: 1.35, count: 'Sold by weight · from 0.5 g',
     mg: 'By weight', purity: '43.5% pure', form: 'Loose powder',
     rating: 0, reviews: 0,
-    blurb: 'Mitragynine powder at 43.5% purity with 85.9% total alkaloid content, blended from three separate batches. Lab reports available on request.',
+    blurb: 'Mitragynine powder at 43.5% purity with 85.9% total alkaloid content, blended from three separate batches.',
     use: 'Analytical & research use only',
     serving: 'Not for human consumption',
     // Ladder keyed in TENTHS of a gram — see `unit`. 5 is 0.5 g, 100 is 10 g.

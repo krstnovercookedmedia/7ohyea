@@ -125,7 +125,6 @@ const REASSURANCE = [
 // Slim moving trust banner — small, subtle motion that signals an established brand.
 const MARQUEE = [
   'Third-party tested powders',
-  'Certificate of analysis available',
   'Calibrated 15 / 30 / 50 / 80 / 100 mg',
   'Shipped discreetly from BC',
   // The client asked for a tax line on the banner. It is here AND on the

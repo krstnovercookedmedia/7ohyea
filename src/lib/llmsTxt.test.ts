@@ -72,12 +72,9 @@ describe('what /llms.txt is allowed to say', () => {
     expect(CODE).toMatch(/\*\*powders\*\* are third-party lab-tested/i);
   });
 
-  // 🔑 The audit's draft claimed this outright. Every product page offers a COA
-  // by email request; none is published.
-  it('🔴 says a COA covers the POWDER, and that the site hosts none', () => {
-    expect(CODE).toMatch(/covers the \*\*powder a batch was pressed from\*\*/i);
-    expect(CODE).toMatch(/by email request/i);
-    expect(CODE).toMatch(/the site hosts none/i);
+  // Owner, 2026-12-06: no COA talk anywhere on the site, llms.txt included.
+  it('🔴 says nothing about COAs', () => {
+    expect(CODE).not.toMatch(/\bCOA|certificate of analysis/i);
   });
 
   // No page may name a shipping price — nothing can know whether a live rate or

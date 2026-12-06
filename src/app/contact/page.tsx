@@ -99,7 +99,7 @@ export default function ContactPage() {
                     <FormField label="Name" placeholder="Your name" value={f.name} onChange={v => setK('name', v)} />
                     <FormField label="Email" placeholder="you@email.com" value={f.email} onChange={v => { setK('email', v); setEmailError(''); }} type="email" error={emailError} />
                   </div>
-                  <FormField label="Subject" placeholder="Order #, lab report, getting started…" value={f.subject} onChange={v => setK('subject', v)} />
+                  <FormField label="Subject" placeholder="Order #, product question, getting started…" value={f.subject} onChange={v => setK('subject', v)} />
                   <label style={{ display: 'block' }}>
                     <span style={{ fontSize: 12.5, color: 'var(--ink-3)', display: 'block', marginBottom: 5 }}>Message</span>
                     <textarea rows={5} placeholder="How can we help?" value={f.message} onChange={e => setK('message', e.target.value)}

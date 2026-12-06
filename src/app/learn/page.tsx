@@ -3,60 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import AnimateIn from '@/components/AnimateIn';
-import { EDU, FAQ, PRODUCTS, coaSourcesFor } from '@/lib/products';
-import { SITE } from '@/config/site';
+import { EDU, FAQ } from '@/lib/products';
 
 const SECTIONS = [
   { id: 'dosing', label: 'Handling' },
   { id: 'rules', label: 'Laboratory Use' },
   { id: 'alkaloids', label: "What's Inside" },
-  { id: 'labs', label: 'Lab Results' },
   { id: 'faq', label: 'FAQ' },
 ];
-
-/**
- * The COA links for a row — one per certificate that covers the product.
- *
- * 🔴 The certificate belongs to the POWDER a product is pressed from, not to
- * the finished tablet — see the note at the top of src/app/page.tsx. So these
- * open that powder's Lab report rather than asking for a certificate that does
- * not describe the tablet.
- *
- * ⚠️ A full-spectrum tablet carries TWO materials and therefore two
- * certificates, so this returns a list rather than one href. A single link on a
- * two-compound tablet covers half of what is in it — a quieter version of the
- * same problem as claiming the tablet itself was tested.
- *
- * Falls back to one email request when a product has no mapped source. That is
- * the honest outcome, not a broken one: pointing at a certificate for material
- * a product is not made from would be worse than asking someone to write in.
- */
-function coaLinks(id?: string): { href: string; label: string; title: string }[] {
-  const sources = id ? coaSourcesFor(id) : [];
-  if (!sources.length) {
-    return [{
-      href: `mailto:${SITE.contactEmail}?subject=COA Request`,
-      label: 'COA',
-      title: 'Request COA by email',
-    }];
-  }
-  // Labelled by compound only when there is more than one — two buttons both
-  // reading "COA" would be a coin flip, and one reading "COA · 7OH" on a
-  // single-compound tablet is noise.
-  const byId = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
-  return sources.map(src => ({
-    href: `/product/${src}#lab`,
-    label: sources.length > 1 ? `COA · ${compoundOf(src)}` : 'COA',
-    title: `Lab report for the ${byId[src]?.name ?? src} it is pressed from`,
-  }));
-}
-
-/** Short compound label for a powder id, for the two-certificate case. */
-function compoundOf(id: string): string {
-  if (id.includes('sr17018')) return 'SR17018';
-  if (id.includes('mit')) return 'MIT';
-  return '7OH';
-}
 
 export default function LearnPage() {
   const [openFaq, setOpenFaq] = useState<number>(-1);
@@ -75,7 +29,7 @@ export default function LearnPage() {
                 What 7OH is, and how to handle it safely.
               </h1>
               <p style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.6, flexShrink: 0 }}>
-                The powders we press from are third-party tested. This page covers handling, alkaloid profiles, and our COA archive.
+                The powders we press from are third-party tested. This page covers handling, alkaloid profiles and laboratory use.
               </p>
             </div>
           </AnimateIn>
@@ -212,87 +166,11 @@ export default function LearnPage() {
           </div>
         </section>
 
-        {/* LABS */}
-        <section id="sec-labs" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
-          <AnimateIn>
-            <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · Lab Results</span>
-              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
-                The input material, on the record.
-              </h2>
-            </div>
-            {/* 🔴 Was "Every batch, on the record" over "The number on your
-                packaging always matches a report here." Both described a
-                finished-tablet test that does not happen — see the note at the
-                top of src/app/page.tsx. These reports are for the powder each
-                product is pressed from. */}
-            <p style={{ fontSize: 16, color: 'var(--ink-3)', maxWidth: 560, marginBottom: 32, lineHeight: 1.6 }}>
-              These are the lab reports for the powders our tablets are pressed from, tested before
-              production. The tablets themselves are not separately tested.
-            </p>
-          </AnimateIn>
-          <div className="hide-mobile" style={{ overflowX: 'auto', borderRadius: 'var(--r)', border: '1px solid var(--line)' }}>
-            <div style={{ minWidth: 540 }}>
-              <div style={{
-                display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr 1fr .8fr',
-                padding: '14px 22px', background: 'var(--paper-2)',
-                fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-4)',
-              }}>
-                <span>Batch</span><span>Product</span><span>Purity</span><span>Metals</span><span>Microbial</span><span></span>
-              </div>
-              {EDU.coa.map((row, i) => (
-                <div key={i} style={{
-                  display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr 1fr .8fr',
-                  padding: '18px 22px', borderTop: '1px solid var(--line-2)', fontSize: 14, alignItems: 'center',
-                  background: 'var(--card)',
-                }}>
-                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)' }}>#{row.batch}</span>
-                  <span style={{ color: 'var(--ink-2)' }}>{row.product}</span>
-                  <span style={{ fontWeight: 600 }}>{row.mit}</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.metals}
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--forest)', display: 'inline-block', flexShrink: 0 }} />{row.micro}
-                  </span>
-                  <span style={{ justifySelf: 'end', display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {coaLinks(row.id).map(l => (
-                      <a key={l.href} href={l.href} className="btn btn-ghost btn-sm" title={l.title}>{l.label}</a>
-                    ))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Mobile: stacked cards instead of the wide, scrolling table */}
-          <div className="coa-cards">
-            {EDU.coa.map((row, i) => (
-              <div key={i} className="coa-card">
-                <div className="coa-card-top">
-                  <span className="mono" style={{ fontWeight: 700, color: 'var(--forest)', fontSize: 14 }}>#{row.batch}</span>
-                  <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-                    {coaLinks(row.id).map(l => (
-                      <a key={l.href} href={l.href} className="btn btn-ghost btn-sm" title={l.title}>{l.label}</a>
-                    ))}
-                  </span>
-                </div>
-                <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', marginBottom: 12 }}>{row.product}</div>
-                <div className="coa-card-facts">
-                  <div><span className="coa-k">Purity</span><span className="coa-v">{row.mit}</span></div>
-                  <div><span className="coa-k">Metals</span><span className="coa-v"><span className="coa-dot" />{row.metals}</span></div>
-                  <div><span className="coa-k">Microbial</span><span className="coa-v"><span className="coa-dot" />{row.micro}</span></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* FAQ */}
         <section id="sec-faq" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>05 · FAQ</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · FAQ</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 Honest answers.
               </h2>

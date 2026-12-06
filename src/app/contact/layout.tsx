@@ -12,12 +12,12 @@ import { OG_IMAGE } from '@/lib/seo';
 export const metadata: Metadata = {
   title: 'Contact Us: Orders, Shipping & Products',
   description:
-    "Questions about an order, a lab report, or getting started with research-grade 7OH? Send us a message and we'll reply within one business day.",
+    "Questions about an order, a product, or getting started with research-grade 7OH? Send us a message and we'll reply within one business day.",
   alternates: { canonical: '/contact' },
   openGraph: {
     title: 'Contact 7OHYEA',
     description:
-      "Questions about an order, a lab report, or getting started with research-grade 7OH? Send us a message and we'll reply within one business day.",
+      "Questions about an order, a product, or getting started with research-grade 7OH? Send us a message and we'll reply within one business day.",
     url: '/contact',
     type: 'website',
     // Next REPLACES the root layout's openGraph rather than merging it, so a

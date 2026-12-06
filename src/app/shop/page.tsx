@@ -13,7 +13,6 @@ import ShippingCountdown from '@/components/ShippingCountdown';
 // and Strength menus from them and `gaEcommerce` sends `item_category` from
 // them, so the taxonomy is still load-bearing, just not on this page.
 import { PRODUCTS } from '@/lib/products';
-import { SITE } from '@/config/site';
 import type { Product } from '@/lib/products';
 import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { ecommerce } from '@/lib/gaEcommerce';
@@ -138,7 +137,7 @@ export default function ShopPage() {
                   The trust claim is the half that was never about the
                   controls, so it stays at every width. */}
               <p className="shop-hero-lede" style={{ fontSize: 14.5, color: 'var(--ink-3)', maxWidth: 280, lineHeight: 1.55 }}>
-                Every item links to its certificate of analysis.
+                Pressed in BC from third-party tested powder.
               </p>
             </div>
           </AnimateIn>
@@ -322,9 +321,8 @@ export default function ShopPage() {
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>How the material is verified</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
                 The 7OH, MGM-15 and mitragynine powders are tested by an independent ISO
-                17025-accredited lab before any tablet is pressed, and the certificate of analysis for
-                that material is linked from each product page. It states the alkaloid content and
-                purity of the powder, heavy-metal limits and a microbial screen. Tablets are then made
+                17025-accredited lab for alkaloid content, purity, heavy metals and microbes before
+                any tablet is pressed. Tablets are then made
                 from it to our own formulation and specifications, at a local facility in British
                 Columbia — the pressed tablets are not separately tested. Nothing is repackaged from an
                 unknown source. This product is not for human consumption.
@@ -348,21 +346,18 @@ export default function ShopPage() {
             </div>
 
             <div>
-              {/* ⚠️ There is no dedicated COA page route in this app. Owner, 2026-11-28:
-                  say to email the contact address to request COAs instead. The
-                  address comes from SITE.contactEmail (never a literal — see
-                  contactEmail.test.ts). Previously "COA page" linked to the how-to-read-a-COA
-                  article, the nearest real page, rather than to a 404. */}
+              {/* No COA wording here (owner, 2026-12-06): the COA image is on
+                  every product page and the site does not talk about COAs. */}
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Handling and laboratory use</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                Quantities depend on the analytical method and your institution&apos;s protocol. Follow your institution&apos;s handling and safety procedures, including protective equipment and ventilation. Each tablet is pressed to a set recipe, so lot-to-lot results are consistent. To request lot COAs, email <a href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent('COA request')}`} style={{ color: 'var(--forest-deep)', fontWeight: 600 }}>{SITE.contactEmail}</a>.
+                Quantities depend on the analytical method and your institution&apos;s protocol. Follow your institution&apos;s handling and safety procedures, including protective equipment and ventilation. Each tablet is pressed to a set recipe, so lot-to-lot results are consistent.
               </p>
             </div>
 
             <div>
               <h3 className="display" style={{ fontSize: 22, marginBottom: 14 }}>Testing and verification</h3>
               <p style={{ fontSize: 15.5, lineHeight: 1.72, color: 'var(--ink-2)' }}>
-                We do not make claims about effects. What we can show is what is in the material: third-party lab results for alkaloid content and purity on every powder lot, and calibrated tablet strengths of 15, 30, 50, 80 and 100 mg. For the numbers, email <a href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent('COA request')}`} style={{ color: 'var(--forest-deep)', fontWeight: 600 }}>{SITE.contactEmail}</a> to request the lot COAs.
+                We do not make claims about effects. What we can state is what is in the material: every powder lot is third-party tested for alkaloid content and purity, and tablets come in calibrated strengths of 15, 30, 50, 80 and 100 mg.
               </p>
             </div>
 

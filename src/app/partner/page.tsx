@@ -5,7 +5,7 @@ import Link from 'next/link';
 
 const TRACKS = [
   { t: 'Wholesale', d: 'Licensed retailers and labs ordering at volume. Tiered pricing, batch documentation, and priority restock.' },
-  { t: 'Practitioners', d: 'Naturopaths, harm-reduction orgs, and clinics who want a vetted, tested source to refer to, with full COA access.' },
+  { t: 'Practitioners', d: 'Naturopaths, harm-reduction orgs, and clinics who want a vetted, tested source to refer to.' },
   { t: 'Educators', d: 'Writers and researchers who share lab, handling and sourcing information. We support content with data and lab access, not per-sale bounties.' },
 ];
 

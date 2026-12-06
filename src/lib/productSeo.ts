@@ -38,17 +38,17 @@ export const PRODUCT_SEO: Record<string, { title: string; description: string }>
   'strawberry-lime-30': {
     title: '30 mg 7OH Tablet, Strawberry Lime | Lab-Tested',
     description:
-      '30 mg 7-hydroxymitragynine research tablet, strawberry lime. COA posted for the powder used. Ships Canada-wide from BC. Research use only.',
+      '30 mg 7-hydroxymitragynine research tablet, strawberry lime. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   'cherry-30': {
     title: '30 mg MGM-15 Tablet, Cherry | Lab-Tested',
     description:
-      '30 mg MGM-15 research tablet, cherry. Higher-concentration material with a lab report for the source powder. Ships from BC. Research use only.',
+      '30 mg MGM-15 research tablet, cherry. Higher-concentration material, pressed from third-party lab-tested powder. Ships from BC. Research use only.',
   },
   'blue-razz-30': {
     title: '30 mg 7OH Tablet, Blue Raspberry | Lab-Tested',
     description:
-      '30 mg 7-hydroxymitragynine research tablet, blue raspberry. Verified purity, lab report posted for the source powder. Research use only.',
+      '30 mg 7-hydroxymitragynine research tablet, blue raspberry. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   'berry-cherry-15': {
     title: '15 mg 7OH Tablet, Berry Cherry | Lab-Tested',
@@ -66,7 +66,7 @@ export const PRODUCT_SEO: Record<string, { title: string; description: string }>
   'grape-15': {
     title: '15 mg 7OH Tablet, Pineapple | Ships from BC',
     description:
-      '15 mg 7-hydroxymitragynine research tablet, pineapple. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+      '15 mg 7-hydroxymitragynine research tablet, pineapple. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   // Added 2026-12-06 (Babylovegrowth Site health): the bare product names were
   // too short as search titles.
@@ -83,7 +83,7 @@ export const PRODUCT_SEO: Record<string, { title: string; description: string }>
   'MGM-15-powder': {
     title: '98% Pure MGM-15 Powder | Ships from BC',
     description:
-      '98% pure MGM-15 powder, sold by weight for lab and analytical work. Third-party lab-tested, COA on request. Ships Canada-wide from BC. Research use only.',
+      '98% pure MGM-15 powder, sold by weight for lab and analytical work. Third-party lab-tested. Ships Canada-wide from BC. Research use only.',
   },
 };
 

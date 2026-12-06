@@ -62,12 +62,12 @@ export default function NewsletterSignup({ spacing = 'inline', placement = 'home
               This panel said "Subscribers only / Get promos & discounts /
               Discount codes, restock alerts and new drops" — a discount as the
               reason to join, which is now banned. It says what the list
-              actually sends instead: new flavours, restocks and COA updates,
+              actually sends instead: new flavours and restocks,
               the same three things the welcome email names. */}
           <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>The 7OHYEA list</span>
           <h2 className="display" style={{ fontSize: 30, margin: '14px 0 10px', maxWidth: 420 }}>New flavours &amp; restocks</h2>
           <p style={{ fontSize: 15.5, lineHeight: 1.6, opacity: .82, maxWidth: 440, marginBottom: 22 }}>
-            New flavours, restocks and COA updates, straight to your inbox.
+            New flavours and restocks, straight to your inbox.
           </p>
           {done ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 600 }}>

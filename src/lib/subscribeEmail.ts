@@ -9,7 +9,7 @@
 // 🔴 NO OFFER OF ANY KIND (owner-approved 2026-11-28 brief). It used to say
 // the list carried "discount codes"; signing up is no longer sold with a deal,
 // a code or a `% off`, here or on any form. What it says instead is exactly
-// what the forms now say: new flavours, restocks and COA updates. Plain and
+// what the forms now say: new flavours and restocks. Plain and
 // short — this is a confirmation, not a campaign.
 //
 // ⚠️ "COA updates" says nothing about WHAT is tested —
@@ -38,7 +38,7 @@ export function subscribeWelcomeHtml(unsubUrl: string): string {
   return `
       <h1 style="margin:0 0 14px;font-size:21px;font-weight:700;color:#111827">You're on the list</h1>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#374151">
-        Thanks for subscribing to 7OHYEA. We'll email you about new flavours, restocks and COA updates.
+        Thanks for subscribing to 7OHYEA. We'll email you about new flavours and restocks.
         Nothing else, and we don't pass your address to anyone.
       </p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#374151">
