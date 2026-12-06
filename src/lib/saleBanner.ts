@@ -27,7 +27,9 @@
 
 export const SALE_BANNER = {
   /** The hard switch. False = gone from every page at the next deploy. */
-  enabled: true,
+  // OFF 2026-12-06: Black Friday ended Dec 5 (owner: "it was supposed to stop
+  // on dec 5"). The BF15 welcome email already stops on its own at endsAt.
+  enabled: false,
   // Owner, 2026-11-28: changed from "…to hear about it first." once the BF15
   // welcome code was approved (bfWelcome.ts, through Dec 5). ⚠️ Switch the
   // banner OFF in /admin → Promotions when the code ends, or this line keeps
