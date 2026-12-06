@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   // agency's instruction. "Buy 7OH Canada" now lives on the home page alone.
   title: 'Shop 7OH Tablets & Powder Canada | Lab-Tested',
   description:
-    'Browse lab-tested 7OH tablets (15, 30, 50 mg), MGM-15, mitragynine and powder. Third-party COAs, ships from BC. Research use only.',
+    'Browse 7OH tablets (15, 30, 50 mg), MGM-15, mitragynine and powder. Third-party tested powders, ships from BC. Research use only.',
   alternates: { canonical: '/shop' },
   openGraph: {
     title: 'Buy 7OH in Canada — Shop Tablets & Powder | 7OHYEA',

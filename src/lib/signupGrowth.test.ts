@@ -58,7 +58,8 @@ describe('signup copy', () => {
     // Visible text only: JSX text nodes and string literals, which is where a
     // promise would be typed. className/style values contain none of these words.
     expect(src).not.toMatch(OFFER);
-    expect(src).toMatch(/New flavours, restocks and COA updates/);
+    expect(src).toMatch(/New flavours and restocks/);
+    expect(src).not.toMatch(/COA/);
   });
 
   it('sells the benefit and promises no figure, no timing, no first-order discount', () => {

@@ -31,7 +31,7 @@ export const CATEGORY_PAGES: CategoryPage[] = [
     // second page carrying it splits the signal rather than adding to it.
     title: '7OH Tablets Canada | 15, 30, 50 & 80 mg',
     description:
-      '7-hydroxymitragynine research tablets in 15, 30, 50 and 80 mg, pressed in British Columbia from third-party lab-tested powder. Ships Canada-wide. Research use only.',
+      'Shop 7-hydroxymitragynine research tablets in 15, 30, 50 and 80 mg strengths. Lab-tested powder, pressed in BC; ships Canada-wide. Research use only.',
     h1: '7OH tablets',
     crumb: '7OH tablets',
   },

@@ -7,7 +7,7 @@ import AnimateIn from '@/components/AnimateIn';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'About Us',
+  title: 'About Us: Research Tablets Pressed in BC',
   description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Third-party tested material, transparent, and built for reproducible analytical work.',
   // The second of the two pages that had no canonical. `/about` is also the
   // destination of a Wix redirect (`/about-7oh`), so it is reachable by two
@@ -111,7 +111,7 @@ export default async function AboutPage() {
                   of compression across a face for it. next/image serves AVIF
                   from either source, so a visitor downloads the same bytes. */}
               <div className="about-photo">
-                <Image src="/photos/about.jpg" alt="" fill sizes="(max-width: 768px) 100vw, 30vw"
+                <Image src="/photos/about.jpg" alt="Woman at a kitchen counter beside a 7OHYEA pouch, a mug and a bowl of berries" fill sizes="(max-width: 768px) 100vw, 30vw"
                   style={{ objectFit: 'cover' }} />
               </div>
             </div>

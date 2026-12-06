@@ -10,7 +10,7 @@ import { OG_IMAGE } from '@/lib/seo';
 // one does carry it.
 
 export const metadata: Metadata = {
-  title: 'Partner Program',
+  title: 'Partner Program for Wholesalers & Practitioners',
   description:
     "Apply to partner with 7OHYEA. Every application is reviewed individually. No per-sale bounties, required disclosure, and no health claims.",
   alternates: { canonical: '/partner' },

@@ -23,8 +23,8 @@ export default function MgmFifteenPage() {
         <p style={{ marginBottom: 14 }}>
           MGM-15 is a semi-synthetic derivative of 7-hydroxymitragynine. We carry it as
           pressed tablets and as high-purity powder sold by weight. The MGM-15 powder goes to
-          a third-party lab for testing first, everything is pressed and packed in British
-          Columbia, and a certificate of analysis is available by email from each product page.
+          a third-party lab for testing first, and everything is pressed and packed in British
+          Columbia.
         </p>
         <p style={{ margin: 0 }}>
           Everything here is sold for research and analytical use only, not for human

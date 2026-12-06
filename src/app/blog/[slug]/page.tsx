@@ -80,7 +80,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         {/* Decorative — the headline and excerpt above carry the meaning. priority
             because it is the largest element above the fold on an article. */}
         <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 'var(--r-lg)', overflow: 'hidden', marginBottom: 36 }}>
-          <Image src={blogImage(post.id, post.img)} alt="" fill priority sizes="(max-width: 800px) 100vw, 760px" style={{ objectFit: 'cover' }} />
+          <Image src={blogImage(post.id, post.img)} alt={post.title} fill priority sizes="(max-width: 800px) 100vw, 760px" style={{ objectFit: 'cover' }} />
         </div>
       </div>
 
@@ -114,7 +114,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                   they did in JavaScript what one CSS rule already does. */}
               <article className="card card-hover" style={{ overflow: 'hidden', cursor: 'pointer' }}>
                 <div style={{ position: 'relative', aspectRatio: '3/2', overflow: 'hidden' }}>
-                  <Image src={blogImage(p.id, p.img)} alt="" fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
+                  <Image src={blogImage(p.id, p.img)} alt={p.title} fill sizes="(max-width: 700px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '18px 18px 20px' }}>
                   {showCats && <span className="tag tag-lab" style={{ marginBottom: 10, display: 'inline-flex' }}>{p.cat}</span>}

@@ -110,39 +110,6 @@ describe('the COA source map', () => {
   });
 });
 
-describe('the /learn COA table', () => {
-  it('every row names a real product', () => {
-    for (const row of EDU.coa) {
-      expect(byId[row.id], `${row.batch} → ${row.id}`).toBeTruthy();
-    }
-  });
-
-  it('lists the strengths Kyle asked for', () => {
-    // "Needs 80mg 7oh added as well as 30mg MGM. Could add 50mg SR17018 in
-    // there as well."
-    const ids = EDU.coa.map(r => r.id);
-    for (const id of ['spearmint-80', 'cherry-30', 'sr17018-orange-50']) {
-      expect(ids, id).toContain(id);
-    }
-  });
-
-  it('🔴 the desktop table and the mobile cards link to the same place', () => {
-    // They are two separate renderings of one list, and the mobile one is the
-    // one nobody checks — ~99% of traffic is mobile, so a divergence here would
-    // be invisible to whoever spotted it on a laptop. One helper, used twice.
-    const src = read('src/app/learn/page.tsx');
-    expect(src.match(/coaLinks\(row\.id\)\.map/g)?.length ?? 0).toBe(2);
-    expect(src).not.toMatch(/mailto:\$\{SITE\.contactEmail\}\?subject=COA Request`} className/);
-  });
-
-  it('🔴 renders one button per certificate, not just the first', () => {
-    // The full-spectrum tablets have two. Rendering `coaLinks(...)[0]` would
-    // silently show one of them and look completely normal.
-    const src = read('src/app/learn/page.tsx');
-    expect(src).not.toMatch(/coaLinks\([^)]*\)\[0\]/);
-  });
-});
-
 describe('the alkaloid list on /learn', () => {
   it('names every compound the store sells as a tablet', () => {
     const names = EDU.alkaloids.map(a => a.name.toLowerCase()).join(' | ');

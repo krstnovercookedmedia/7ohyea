@@ -62,12 +62,12 @@ export default function NewsletterSignup({ spacing = 'inline', placement = 'home
               This panel said "Subscribers only / Get promos & discounts /
               Discount codes, restock alerts and new drops" — a discount as the
               reason to join, which is now banned. It says what the list
-              actually sends instead: new flavours, restocks and COA updates,
+              actually sends instead: new flavours and restocks,
               the same three things the welcome email names. */}
           <span className="mono" style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--sage-soft)' }}>The 7OHYEA list</span>
           <h2 className="display" style={{ fontSize: 30, margin: '14px 0 10px', maxWidth: 420 }}>New flavours &amp; restocks</h2>
           <p style={{ fontSize: 15.5, lineHeight: 1.6, opacity: .82, maxWidth: 440, marginBottom: 22 }}>
-            New flavours, restocks and COA updates, straight to your inbox.
+            New flavours and restocks, straight to your inbox.
           </p>
           {done ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 600 }}>
@@ -110,7 +110,7 @@ export default function NewsletterSignup({ spacing = 'inline', placement = 'home
               it claimed 0px up to 900px while .hide-mobile only hid the column
               below 768px, so between those two widths the photo was on screen and
               the browser had been told to fetch the smallest file there was. */}
-          <Image src="/photos/newsletter-bc.webp" alt="" fill sizes="(max-width: 768px) 100vw, 42vw"
+          <Image src="/photos/newsletter-bc.webp" alt="7OHYEA pouch on a mossy rock with BC mountains and forest behind" fill sizes="(max-width: 768px) 100vw, 42vw"
             style={{ objectFit: 'cover' }} />
           {/* Ties the photo to the red panel so the join reads as one card — but
               only just at the seam, now 6%.

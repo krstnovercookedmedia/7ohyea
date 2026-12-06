@@ -410,7 +410,7 @@ export default function BlogIndex({ posts, loadFailed, initialPage = 1 }: { post
         <div className="card blog-newsletter" style={{ padding: '38px 40px', background: 'var(--forest)', color: 'var(--paper)', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
           <div style={{ maxWidth: 440 }}>
             {/* Owner, 2026-11-28: "Responsible-use notes" read as dosing advice. */}
-            <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>New flavours, restocks and COA updates.</h3>
+            <h3 className="display" style={{ fontSize: 24, marginBottom: 8 }}>New flavours and restocks.</h3>
             <p style={{ fontSize: 14.5, color: '#c7ccd4', lineHeight: 1.55 }}>One email when there&apos;s something new. Unsubscribe any time.</p>
             {nlError && <p role="alert" style={{ fontSize: 13.5, color: '#fff', fontWeight: 600, marginTop: 8 }}>{nlError}</p>}
           </div>

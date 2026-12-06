@@ -11,7 +11,8 @@ export interface HeroSlide {
 
 // Auto-rotating hero background: crossfades through `slides`, pauses for
 // prefers-reduced-motion, and (optionally) shows small tap-to-jump dots.
-// Purely decorative photos get alt="" so screen readers skip them; the dots
+// Each slide renders its own `alt` (2026-12-06: was hardcoded alt="", which
+// Babylovegrowth Site health flagged as missing alt text on the home page). The dots
 // stay real, focusable buttons.
 export default function HeroCarousel({
   slides,
@@ -48,7 +49,7 @@ export default function HeroCarousel({
         <Image
           key={s.src}
           src={s.src}
-          alt=""
+          alt={s.alt}
           fill
           priority={i === 0}
           quality={90}

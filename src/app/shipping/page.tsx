@@ -6,14 +6,14 @@ import { OG_IMAGE } from '@/lib/seo';
 
 // Bare title: the root layout appends ' — 7OHYEA' via its template.
 export const metadata: Metadata = {
-  title: 'Shipping & Returns in Canada',
+  title: 'Canada Shipping & Returns: Tracked, 30-Day Returns',
   description:
-    "Tracked shipping across Canada, calculated from your address at checkout and dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
+    "Tracked shipping across Canada from British Columbia. Order by 2 PM PT on business days for same-day dispatch. Unopened items returnable within 30 days.",
   alternates: { canonical: '/shipping' },
   openGraph: {
     title: 'Shipping & Returns — 7OHYEA',
     description:
-      "Tracked shipping across Canada, calculated from your address at checkout and dispatched from British Columbia. Order by 2:00 PM PT for same-day dispatch. Unopened items returnable within 30 days; damaged orders replaced.",
+      "Tracked shipping across Canada from British Columbia. Order by 2 PM PT on business days for same-day dispatch. Unopened items returnable within 30 days.",
     url: '/shipping',
     type: 'website',
     // Next REPLACES the root layout's openGraph rather than merging it, so a

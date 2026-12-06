@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SITE } from '@/config/site';
-import { CAMPAIGN_TEMPLATES, COA_REQUEST_EMAIL, unfilledPlaceholders, templateWouldOverwrite } from './campaignTemplates';
+import { CAMPAIGN_TEMPLATES, unfilledPlaceholders, templateWouldOverwrite } from './campaignTemplates';
 import { campaignHtml } from './campaign';
 import { restockEmailHtml } from './restockAlert';
 
@@ -30,12 +29,11 @@ describe('campaign templates', () => {
     expect(unfilledPlaceholders(all(t))).toContain('[PRODUCT NAME]');
   });
 
-  it('product notes link the product page and the lot COA, defaulting to the guide', () => {
+  it('product notes link the product page and carry no COA wording', () => {
     for (const t of CAMPAIGN_TEMPLATES.filter(x => x.key !== 'retired')) {
       expect(t.body).toContain('https://7ohyea.ca/product/[PRODUCT ID]');
-      expect(t.body).toContain(`Lot COA: email <a href="mailto:${COA_REQUEST_EMAIL}`);
+      expect(t.body).not.toMatch(/\bCOA/);
     }
-    expect(COA_REQUEST_EMAIL).toBe(SITE.contactEmail);
   });
 
   it('the retired note names a closest match and links it', () => {

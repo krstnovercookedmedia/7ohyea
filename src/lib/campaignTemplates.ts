@@ -16,15 +16,11 @@
 //   its own optional code field if the owner ever decides otherwise.
 // - No effect, dose or health wording — research-use-only positioning.
 //
-// ⚠️ Client-safe: the admin panel renders this. Its one import is the
-// import-free site config.
-import { SITE } from '@/config/site';
+// ⚠️ Client-safe: the admin panel renders this. Import-free.
 
 export const SITE_ORIGIN = 'https://7ohyea.ca';
-// Lot COAs are requested by email (owner, 2026-11-28: "say something like
-// email [the contact address] to request COAs"), the same wording /shop uses. The
-// address is SITE.contactEmail, never a literal (contactEmail.test.ts).
-export const COA_REQUEST_EMAIL = SITE.contactEmail;
+// No COA wording in campaign emails (owner, 2026-12-06: no COA talk anywhere
+// on the site; the COA image is already on every product page).
 
 export interface CampaignTemplate {
   key: 'new-product' | 'back-in-stock' | 'retired';
@@ -37,11 +33,10 @@ export interface CampaignTemplate {
 const P = 'margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151';
 const LINK = 'color:#df413f;font-weight:600';
 
-/** One product line + the lot COA line. Shared so the two notes cannot drift. */
+/** One product line + its link. Shared so the two notes cannot drift. */
 function productNote(lead: string): string {
   return `<p style="${P}">${lead}</p>
-<p style="${P}"><a href="${SITE_ORIGIN}/product/[PRODUCT ID]" style="${LINK}">${SITE_ORIGIN}/product/[PRODUCT ID]</a></p>
-<p style="${P}">Lot COA: email <a href="mailto:${COA_REQUEST_EMAIL}?subject=COA%20request" style="${LINK}">${COA_REQUEST_EMAIL}</a> to request it.</p>`;
+<p style="${P}"><a href="${SITE_ORIGIN}/product/[PRODUCT ID]" style="${LINK}">${SITE_ORIGIN}/product/[PRODUCT ID]</a></p>`;
 }
 
 export const CAMPAIGN_TEMPLATES: readonly CampaignTemplate[] = [

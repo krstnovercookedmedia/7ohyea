@@ -134,7 +134,22 @@ describe('article metadata comes from the row, not a hardcoded list', () => {
     // carries the brand deliberately — the two are correctly different here,
     // which is why both are asserted rather than just the absence of one.
     const src = code(LAYOUT);
-    expect(src).toMatch(/title: post\.title,/);
+    // Bare, through the search-title override map (blogSeoTitle.ts), which
+    // falls back to the article title and never adds the brand.
+    expect(src).toMatch(/title: blogSeoTitle\(slug, post\.title\),/);
     expect(src).toMatch(/title: `\$\{post\.title\} — 7OHYEA`/);
+  });
+});
+
+describe('blog search-title overrides', () => {
+  it('stay bare and land at 45-60 characters once the template adds the brand', async () => {
+    const { BLOG_SEO_TITLES, blogSeoTitle } = await import('./blogSeoTitle');
+    for (const t of Object.values(BLOG_SEO_TITLES)) {
+      expect(t).not.toMatch(/7OHYEA/);
+      const full = `${t} — 7OHYEA`;
+      expect(full.length).toBeGreaterThanOrEqual(45);
+      expect(full.length).toBeLessThanOrEqual(60);
+    }
+    expect(blogSeoTitle('some-other-post', 'Original title')).toBe('Original title');
   });
 });
