@@ -10,7 +10,7 @@ import { OG_IMAGE } from '@/lib/seo';
 // one does carry it.
 
 export const metadata: Metadata = {
-  title: 'Contact Us',
+  title: 'Contact Us: Orders, Products & Lab Reports',
   description:
     "Questions about an order, a lab report, or getting started with research-grade 7OH? Send us a message and we'll reply within one business day.",
   alternates: { canonical: '/contact' },

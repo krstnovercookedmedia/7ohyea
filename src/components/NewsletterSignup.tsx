@@ -110,7 +110,7 @@ export default function NewsletterSignup({ spacing = 'inline', placement = 'home
               it claimed 0px up to 900px while .hide-mobile only hid the column
               below 768px, so between those two widths the photo was on screen and
               the browser had been told to fetch the smallest file there was. */}
-          <Image src="/photos/newsletter-bc.webp" alt="" fill sizes="(max-width: 768px) 100vw, 42vw"
+          <Image src="/photos/newsletter-bc.webp" alt="7OHYEA pouch on a mossy rock with BC mountains and forest behind" fill sizes="(max-width: 768px) 100vw, 42vw"
             style={{ objectFit: 'cover' }} />
           {/* Ties the photo to the red panel so the join reads as one card — but
               only just at the seam, now 6%.

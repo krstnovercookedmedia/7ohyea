@@ -75,7 +75,7 @@ const HERO_BG = SITE.bannerImage
 // for the same reason — it was the hero until 2026-08-17 and is the fastest way
 // back if this photo is ever pulled.
 const HERO_SLIDES = [
-  { src: '/banner.jpg', alt: '', objectPosition: '75% 38%' },
+  { src: '/banner.jpg', alt: 'Woman in a car holding a pouch of 7OHYEA botanical blend', objectPosition: '75% 38%' },
 ];
 
 // Same photo, positioned for the narrow 4:5 portrait frame mobile uses instead
@@ -90,9 +90,9 @@ const HERO_SLIDES = [
 // the pouch with a little air on the right.
 // The Y is irrelevant here for the same reason — the full height is shown.
 //
-// The `alt` here is not rendered — HeroCarousel hardcodes alt="" because the
-// photo sits behind the headline as decoration, and the headline carries the
-// meaning. Kept as documentation of what the image shows, not as markup.
+// HeroCarousel renders this `alt` (since 2026-12-06). It used to hardcode
+// alt="" because the photo sits behind the headline as decoration, but
+// Babylovegrowth Site health flagged the empty alt, so it now describes the photo.
 const HERO_SLIDES_MOBILE = [
   { src: '/banner.jpg', alt: 'Woman in a car holding a pouch of 7OHYEA botanical blend', objectPosition: '96% 50%' },
 ];

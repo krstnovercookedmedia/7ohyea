@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   // not templated, so the brand is written out here.
   title: { default: 'Buy 7OH Canada | Lab-Tested 7-OH Tablets, 7OHYEA', template: '%s — 7OHYEA' },
   // Sprint brief's wording, verbatim (agency instruction, 2026-11-25).
-  description: 'Lab-tested 7-hydroxymitragynine research tablets in 15, 30 and 50 mg. Pressed in British Columbia, COA posted, ships Canada-wide. Research use only.',
+  description: 'Shop 7OH and MGM-15 research tablets in calibrated strengths. Powders are third-party tested; shipped from BC across Canada. Not for human consumption.',
   keywords: ['buy 7OH Canada', '7-hydroxymitragynine', '7OH', 'research grade', 'third-party tested powder', 'kratom alkaloid', 'British Columbia', 'Canada'],
   authors: [{ name: '7OHYEA' }],
   creator: '7OHYEA',

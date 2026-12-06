@@ -4,7 +4,7 @@ import { OG_IMAGE } from '@/lib/seo';
 
 // Bare title: the root layout appends ' — 7OHYEA' via its template.
 export const metadata: Metadata = {
-  title: 'Terms & Conditions',
+  title: 'Terms & Conditions for Research Product Orders',
   description:
     "Terms for ordering from 7OHYEA, including research-use-only conditions, age requirements, no medical claims, and Canadian delivery.",
   alternates: { canonical: '/terms' },

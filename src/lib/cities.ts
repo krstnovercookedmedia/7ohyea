@@ -159,7 +159,7 @@ export const CITIES: CityContent[] = [
     "slug": "edmonton",
     "name": "Edmonton",
     "province": "AB",
-    "metaTitle": "Buy 7OH Tablets in Edmonton | Tested Material, Ships Fast",
+    "metaTitle": "7OH Tablets Edmonton | Tested Material, Ships Fast",
     "metaDescription": "Order premium 7OH tablets in Edmonton. Pure 7-hydroxymitragynine, pressed from tested material, domestic shipping. Alberta's trusted source.",
     "h1": "Buy 7OH Tablets in Edmonton",
     "intro": "Edmonton's reliable source for 7OH tablets pressed from tested powders. Shipped from within Canada, no customs hassles. Get premium 7-hydroxymitragynine delivered across Edmonton, St. Albert, Sherwood Park, and Spruce Grove.",

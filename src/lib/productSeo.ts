@@ -29,9 +29,11 @@ export interface SeoProduct {
  *  root template's " — 7OHYEA" appended. */
 export const PRODUCT_SEO: Record<string, { title: string; description: string }> = {
   'orange-50': {
-    title: '50 mg 7OH Tablet, Orange | Lab-Tested, Ships from BC',
+    // Shortened 2026-12-06 (Babylovegrowth Site health: title over 60 chars
+    // with the brand, description over 160 and off-topic).
+    title: '50 mg 7OH Tablet, Orange | Ships from BC',
     description:
-      '50 mg 7-hydroxymitragynine research tablet, orange. Third-party lab report posted for the source powder. Ships from BC. Research use only, not for human consumption.',
+      '50 mg 7-hydroxymitragynine research tablet, orange. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
   },
   'strawberry-lime-30': {
     title: '30 mg 7OH Tablet, Strawberry Lime | Lab-Tested',
@@ -65,6 +67,18 @@ export const PRODUCT_SEO: Record<string, { title: string; description: string }>
     title: '15 mg 7OH Tablet, Pineapple | Ships from BC',
     description:
       '15 mg 7-hydroxymitragynine research tablet, pineapple. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+  },
+  // Added 2026-12-06 (Babylovegrowth Site health): the bare product names were
+  // too short as search titles.
+  'spearmint-80': {
+    title: '80 mg 7OH Tablet, Spearmint | Ships from BC',
+    description:
+      '80 mg 7-hydroxymitragynine research tablet, spearmint. Pressed in BC from third-party lab-tested powder, COA on request. Ships Canada-wide. Research use only.',
+  },
+  'powder-7oh-81': {
+    title: '81% Pure 7-Hydroxymitragynine (7OH) Powder',
+    description:
+      '81% pure 7-hydroxymitragynine powder, sold by weight for lab work. Third-party lab-tested, COA on request. Ships Canada-wide from BC. Research use only.',
   },
   'MGM-15-powder': {
     title: '98% Pure MGM-15 Powder | Ships from BC',
