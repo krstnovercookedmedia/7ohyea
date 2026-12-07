@@ -186,6 +186,21 @@ Connect these to the Claude account before working:
     GitHub (OvercookedMedia). Until then: Redeploy the blocked deployment by
     hand, or merge with **"Rebase and merge"** so no OvercookedMedia-authored
     commit lands on clean-main.
+    ⚠️ **Corrected 2026-12-07 — the member is not hello@.** The team's
+    members are 7ohyea@gmail.com (owner), kristine@overcookedmedia.com (GitHub
+    `krstnovercookedmedia` linked), **a.fisher93416@gmail.com** (accepted) and
+    hello@overcookedmedia.com, whose invitation was **never accepted** (still
+    pending), so it cannot hold a login connection. The GitHub account
+    OvercookedMedia carries BOTH the a.fisher and hello@ addresses (seen on its
+    Settings → Emails page), so the fix that works today is to connect GitHub
+    (OvercookedMedia) on the **a.fisher** Vercel login. Done 2026-12-07; whether
+    a plain **Merge** now deploys is what the PR that edited this paragraph
+    tested — if you can read this and it is not recorded below, check the PR's
+    merge commit status (`gh api repos/{owner}/{repo}/commits/{sha}/status`
+    reads Vercel's result: "Deployment has completed" vs blocked).
+    🔑 This session's Vercel connector is signed in as a.fisher (a plain member
+    that sees NO projects), so `list_deployments` is 403; the commit status
+    above is the way to read a deployment's outcome from here.
   - **A session scoped to the old owner gets 403s** from the GitHub API on some
     endpoints (`actions/runs`, `commits`) while plain `git fetch`/`push` still
     work over the redirect. That asymmetry reads like a permissions bug; it's the
