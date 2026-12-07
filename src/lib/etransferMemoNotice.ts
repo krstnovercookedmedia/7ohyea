@@ -1,7 +1,8 @@
 // The yellow "keep the brand out of your e-Transfer" box (owner, 2026-12-07).
 //
-// Shown on the checkout step when e-Transfer is selected AND on the payment
-// panel after the order is placed, because the customer sets up the transfer
+// Shown at the TOP of the checkout step's payment block (with the yellow details
+// box, and ONCE: the details box is no longer repeated below the picker) when
+// e-Transfer is selected, AND on the payment panel after the order is placed, because the customer sets up the transfer
 // in their banking app from that second screen.
 //
 // 🔴 It says only what is TRUE and what the shop actually needs: leave the memo
@@ -15,6 +16,6 @@
 export const ETRANSFER_MEMO_LEAD = 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE MEMO.';
 
 export const ETRANSFER_MEMO_BODY =
-  'LEAVE THE MEMO EMPTY. Save the contact in your banking app as "Kai", the account owner. ' +
-  'Your bank may show the registered account name instead; that is fine. ' +
+  'LEAVE THE MEMO EMPTY. SAVE THE CONTACT IN YOUR BANKING APP AS "KAI", THE ACCOUNT OWNER. ' +
+  'YOUR BANK MAY SHOW THE REGISTERED ACCOUNT NAME INSTEAD; THAT IS FINE. ' +
   'ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED.';
