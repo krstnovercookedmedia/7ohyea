@@ -27,6 +27,7 @@ import CartRating from '@/components/CartRating';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
+import { ETRANSFER_MEMO_LEAD, ETRANSFER_MEMO_BODY } from '@/lib/etransferMemoNotice';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
 import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
@@ -448,6 +449,18 @@ export default function CartPage() {
       {etransferBannerText(etPay, SITE.etransferEmail)}
     </div>
   ) : null;
+  // The yellow "keep 7OH out of the name and memo" box. Same look as the
+  // details box above; always shown with e-Transfer, not gated on autodeposit.
+  const etMemoBox = (
+    <div role="note" style={{
+      padding: '14px 16px', background: '#ffd23f', color: '#1a1400',
+      border: '2px solid #1a1400', borderRadius: 'var(--r-sm)',
+      fontSize: 15, lineHeight: 1.45, fontWeight: 600, overflowWrap: 'anywhere',
+    }}>
+      <strong style={{ fontWeight: 900 }}>{ETRANSFER_MEMO_LEAD}</strong>{' '}
+      {ETRANSFER_MEMO_BODY}
+    </div>
+  );
   // USD/CAD for the crypto screen's converted amount. `null` while unknown,
   // which is also the permanent state when /api/fx cannot answer — the crypto
   // block then asks the customer to convert the total themselves, exactly as it
@@ -1473,6 +1486,7 @@ export default function CartPage() {
           <div className="card" style={{ padding: 28, background: 'var(--forest)', color: '#fff', border: 'none', marginBottom: 20 }}>
             <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'rgba(255,255,255,.7)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>{showAll ? 'Option 2 · No fees' : 'Interac e-Transfer'}</span>
             <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Pay by Interac e-Transfer</h2>
+            <div style={{ marginBottom: 16 }}>{etMemoBox}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {/* 🔴 The badge is the only thing on any screen telling a repeat
                   customer the address moved — they tap a saved payee rather
@@ -2370,6 +2384,7 @@ export default function CartPage() {
                   )}
 
                   {form.paymentMethod === 'etransfer' && etDetailsBox && <div style={{ marginTop: 16 }}>{etDetailsBox}</div>}
+                  {form.paymentMethod === 'etransfer' && <div style={{ marginTop: 16 }}>{etMemoBox}</div>}
 
                   <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
                     <button className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={() => setStep('cart')}>← Back</button>
