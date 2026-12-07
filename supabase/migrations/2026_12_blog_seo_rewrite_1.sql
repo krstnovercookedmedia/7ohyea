@@ -6,7 +6,7 @@ begin
 
   update public.blog_posts
      set title = 'Can You Buy 7OH in Canada? (Updated December 2026)',
-         excerpt = 'Yes. 7-OH is not listed under Canada&rsquo;s Controlled Drugs and Substances Act as of our last check, and it can be ordered online for laboratory use. What to check first.',
+         excerpt = 'Yes. 7-OH is not listed under Canada’s Controlled Drugs and Substances Act as of our last check, and it can be ordered online for laboratory use. What to check first.',
          read_time = '4 min',
          body = '<h2>The short answer</h2>
 <p><strong>Yes.</strong> As of our last check, 7-hydroxymitragynine (7-OH) is not listed in the schedules of Canada&rsquo;s Controlled Drugs and Substances Act (CDSA), and Canadian suppliers sell it online for laboratory and analytical use. That is not the same as approval: Health Canada has not authorised any kratom-containing product for sale for human use.</p>
