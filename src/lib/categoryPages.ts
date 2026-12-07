@@ -1,4 +1,5 @@
-// Category landing pages: /7oh-tablets and /mgm-15 (2026-11-25 sprint).
+// Category landing pages: /7oh-tablets and /mgm-15 (2026-11-25 sprint), and
+// /sr-17018 (2026-12-08).
 //
 // 🔑 WHY PAGES, NOT /shop FILTERS. /shop's category and strength filters live
 // in component state and read no query parameter, so there is no filtered URL
@@ -43,6 +44,21 @@ export const CATEGORY_PAGES: CategoryPage[] = [
       'MGM-15 research tablets and powder, pressed and packed in British Columbia from third-party lab-tested MGM-15. Ships Canada-wide. Research use only.',
     h1: 'MGM-15',
     crumb: 'MGM-15',
+  },
+  {
+    // Added 2026-12-08: "sr-17018" / "sr17018" / "sr17" together run ~850
+    // searches a month in Canada, 7ohlabs.ca ranks 11–20 on them with a
+    // category page, and this store had only the two product pages.
+    // ⚠️ No testing claim here: the third-party testing this site describes is
+    // of the 7OH, MGM-15 and mitragynine powders (see CLAUDE.md, "WHERE THE
+    // TESTING ACTUALLY HAPPENS"). "99% pure" is the products' own listed purity.
+    slug: 'sr-17018',
+    cats: ['sr17018'],
+    title: 'SR-17018 Canada | SR17018 Tablets & Powder',
+    description:
+      'SR-17018 (SR17018) research tablets and 99% pure powder sold by weight, shipped Canada-wide from British Columbia. A distinct compound from 7-OH. Research use only.',
+    h1: 'SR-17018',
+    crumb: 'SR-17018',
   },
 ];
 

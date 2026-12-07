@@ -39,6 +39,7 @@ export const MORE_LINKS: NavLink[] = [
   // question.
   { href: '/7oh-tablets', label: '7OH Tablets' },
   { href: '/mgm-15', label: 'MGM-15' },
+  { href: '/sr-17018', label: 'SR-17018' },
   { href: '/reviews', label: 'Customer Reviews' },
   { href: '/legality', label: 'Is 7OH Legal?' },
   { href: '/wholesale', label: 'Wholesale' },

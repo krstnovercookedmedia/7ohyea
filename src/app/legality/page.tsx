@@ -22,8 +22,8 @@ import { absoluteUrl } from '@/lib/seo';
 // structured data cannot say something the page does not (the rule that keeps
 // rich results from being pulled).
 
-const LAST_UPDATED = 'December 8, 2026';
-const LAST_UPDATED_ISO = '2026-12-08';
+const LAST_UPDATED = 'December 7, 2026';
+const LAST_UPDATED_ISO = '2026-12-07';
 
 export const metadata: Metadata = {
   // "7OH" in the title, "7-OH" in the H1: searchers type both, and the

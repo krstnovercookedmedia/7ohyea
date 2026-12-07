@@ -150,6 +150,7 @@ export default function Footer() {
                 { href: '/shop', label: 'All Products' },
                 { href: '/7oh-tablets', label: '7OH Tablets' },
                 { href: '/mgm-15', label: 'MGM-15' },
+                { href: '/sr-17018', label: 'SR-17018' },
                 { href: '/wholesale', label: 'Wholesale' },
                 { href: '/shipping', label: 'Shipping & Returns' },
               ].map(({ href, label }) => (
