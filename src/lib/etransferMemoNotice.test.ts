@@ -21,14 +21,30 @@ describe('e-Transfer memo notice', () => {
   it('is import-free', () => {
     expect(mod).not.toMatch(/^\s*import\s/m);
   });
-  it('renders ONCE at the top of the checkout step, beside the details box, and on the payment panel', () => {
+  it('renders ONCE at the top of the checkout step, under the details box, and on the payment panel', () => {
     expect(cart.match(/\{etDetailsBox\}/g)?.length).toBe(1);
-    expect(cart).toMatch(/\{etDetailsBox && <div[^>]*>\{etDetailsBox\}<\/div>\}\s*\{form\.paymentMethod === 'etransfer' && <div[^>]*>\{etMemoBox\}/);
-    expect(cart.match(/\{etMemoBox\}/g)?.length).toBe(2);
-    expect(cart).toMatch(/Pay by Interac e-Transfer<\/h2>\s*<div[^>]*>\{etMemoBox\}/);
+    expect(cart).toMatch(/\{etDetailsBox && <div[^>]*>\{etDetailsBox\}<\/div>\}\s*\{form\.paymentMethod === 'etransfer' && <div[^>]*>\{renderEtMemoBox\(false, true\)\}/);
+    expect(cart.match(/renderEtMemoBox\(/g)?.length).toBe(2); // exactly 2 call sites
+    expect(cart).toMatch(/Pay by Interac e-Transfer<\/h2>\s*<div[^>]*>\{renderEtMemoBox\(true, false\)\}/);
+  });
+  it('is RED at checkout (not the details box yellow) and white-on-red-card after ordering', () => {
+    const def = cart.slice(cart.indexOf('const renderEtMemoBox'), cart.indexOf('const etAckMissing'));
+    expect(def).toMatch(/onRed \? '#fff' : '#bf2220'/);
+    expect(def).not.toMatch(/#ffd23f/);
+    expect(def).toMatch(/<svg/);
+  });
+  it('holds Place order until the box is ticked, in the button AND in handleCheckout', () => {
+    expect(cart).toMatch(/const \[etAck, setEtAck\] = useState\(false\)/);
+    expect(cart).toMatch(/checked=\{etAck\}/);
+    expect(cart).toMatch(/const etAckMissing = form\.paymentMethod === 'etransfer' && !etAck;/);
+    expect(cart).toMatch(/disabled=\{submitting \|\| quotePending \|\| etAckMissing\}/);
+    const hc = cart.slice(cart.indexOf('const handleCheckout'));
+    const guard = hc.indexOf('if (etAckMissing)');
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(hc.indexOf('setSubmitting(true)'));
   });
   it('is not gated on the autodeposit switch', () => {
-    const def = cart.slice(cart.indexOf('const etMemoBox'), cart.indexOf('const etMemoBox') + 120);
+    const def = cart.slice(cart.indexOf('const renderEtMemoBox'), cart.indexOf('const etAckMissing'));
     expect(def).not.toMatch(/autodeposit|ETRANSFER_BANNER_ENABLED/);
   });
 });
