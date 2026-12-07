@@ -33,6 +33,49 @@ export const NOINDEX_BLOG_SLUGS: readonly string[] = [
   'erreur-dilution-analytique',
   'validation-methode-analytique',
   'contamination-etalon-analytique',
+  // 🔴 Every remaining FRENCH-language article (owner, 2026-12-08: "hide the
+  // french ones"). 36 BabyLoveGrowth-generated posts that drew almost no
+  // clicks in Sep–Dec 2026 (the best, chromatographie-phase-inverse, 429
+  // impressions and 0 clicks) while diluting what the site is about. The
+  // service was cancelled the same day; the English posts are being
+  // rewritten instead. Same terms as above: live at their URLs, noindex,
+  // follow, out of the sitemap.
+  'rendement-extraction-alcaloides',
+  'resoudre-defaut-homogeneite-lot',
+  'securite-etalon-alcaloide',
+  'methode-des-ajouts-doses',
+  'comprimes-de-mitragynine-recherche',
+  'approvisionnement-etalons-laboratoire',
+  'livraison-discrete-7oh-canada',
+  'analyse-7-hydroxymitragynine',
+  'signal-analytique-faible',
+  'solvant-mitragynine',
+  'conditionnement-7oh-laboratoire',
+  'resultats-test-lot-chimique',
+  'humidite-poudre-laboratoire',
+  'livraison-rapide-7oh-canada',
+  'standard-analytique-indisponible',
+  'dosage-des-alcaloides',
+  'materiaux-reference-certifies',
+  'conformite-achat-chimique-canada',
+  'poudre-mitragynine-analytique',
+  'etalon-interne-chromatographie',
+  'chromatographie-phase-inverse',
+  'quantite-standard-necessaire',
+  '7oh-produit-canadien',
+  'certificat-analyse-7oh',
+  '7oh-qualite-laboratoire',
+  'conversion-concentration-molaire',
+  'concentration-massique-definition',
+  'reference-pour-etude-kratom',
+  'poudre-7oh-laboratoire',
+  'pic-chromatographique-deforme',
+  'choisir-format-dosage-recherche',
+  'preuve-test-laboratoire-tiers',
+  'matiere-premiere-mitragynine',
+  'valider-dosage-7oh',
+  'erreur-de-pesee-poudre',
+  'commande-7oh-laboratoire',
 ];
 
 const NOINDEX = new Set(NOINDEX_BLOG_SLUGS);

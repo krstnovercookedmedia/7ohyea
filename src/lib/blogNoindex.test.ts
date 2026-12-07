@@ -18,15 +18,56 @@ const BRIEF = [
   'repetabilite-reproductibilite-laboratoire', 'erreur-dilution-analytique',
   'validation-methode-analytique', 'contamination-etalon-analytique',
 ];
+// The French-language posts, hidden on the owner's word 2026-12-08.
+const FRENCH = [
+  'rendement-extraction-alcaloides',
+  'resoudre-defaut-homogeneite-lot',
+  'securite-etalon-alcaloide',
+  'methode-des-ajouts-doses',
+  'comprimes-de-mitragynine-recherche',
+  'approvisionnement-etalons-laboratoire',
+  'livraison-discrete-7oh-canada',
+  'analyse-7-hydroxymitragynine',
+  'signal-analytique-faible',
+  'solvant-mitragynine',
+  'conditionnement-7oh-laboratoire',
+  'resultats-test-lot-chimique',
+  'humidite-poudre-laboratoire',
+  'livraison-rapide-7oh-canada',
+  'standard-analytique-indisponible',
+  'dosage-des-alcaloides',
+  'materiaux-reference-certifies',
+  'conformite-achat-chimique-canada',
+  'poudre-mitragynine-analytique',
+  'etalon-interne-chromatographie',
+  'chromatographie-phase-inverse',
+  'quantite-standard-necessaire',
+  '7oh-produit-canadien',
+  'certificat-analyse-7oh',
+  '7oh-qualite-laboratoire',
+  'conversion-concentration-molaire',
+  'concentration-massique-definition',
+  'reference-pour-etude-kratom',
+  'poudre-7oh-laboratoire',
+  'pic-chromatographique-deforme',
+  'choisir-format-dosage-recherche',
+  'preuve-test-laboratoire-tiers',
+  'matiere-premiere-mitragynine',
+  'valider-dosage-7oh',
+  'erreur-de-pesee-poudre',
+  'commande-7oh-laboratoire',
+];
 const KEEP_INDEXED = [
   'how-to-store-7oh-tablets', 'analytical-use-only-alkaloids',
   'laboratory-detection-methods-for-7-hydroxymitragynine-in-canada',
 ];
 
 describe('blog noindex list (owner-approved 2026-11-28 brief)', () => {
-  it('is exactly the thirteen slugs the brief names', () => {
-    expect([...NOINDEX_BLOG_SLUGS].sort()).toEqual([...BRIEF].sort());
-    for (const s of BRIEF) expect(isNoindexBlogSlug(s)).toBe(true);
+  it('is exactly the thirteen slugs the brief names, plus the French posts', () => {
+    expect([...NOINDEX_BLOG_SLUGS].sort()).toEqual([...BRIEF, ...FRENCH].sort());
+    for (const s of [...BRIEF, ...FRENCH]) expect(isNoindexBlogSlug(s)).toBe(true);
+    // The French list must not swallow an English post the brief keeps.
+    for (const s of KEEP_INDEXED) expect(FRENCH).not.toContain(s);
   });
 
   it('never noindexes the three articles the brief keeps', () => {
