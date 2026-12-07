@@ -19,7 +19,7 @@ export const STATIC_LASTMOD = {
   '/about': '2026-10-12',
   '/learn': '2026-10-08',
   '/blog': '2026-10-08',
-  '/legality': '2026-11-25',
+  '/legality': '2026-12-07',
   '/reviews': '2026-10-08',
   '/contact': '2026-10-08',
   '/shipping': '2026-10-08',
@@ -27,7 +27,7 @@ export const STATIC_LASTMOD = {
   '/privacy': '2026-10-23',
   '/wholesale': '2026-10-08',
   '/partner': '2026-10-08',
-  cities: '2026-10-08',
+  cities: '2026-12-07',
 } as const;
 
 export type StaticLastmodKey = keyof typeof STATIC_LASTMOD;

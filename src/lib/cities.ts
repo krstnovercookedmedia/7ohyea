@@ -31,7 +31,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Toronto?",
-        "a": "Yes. 7-hydroxymitragynine is legal to purchase and possess in Canada, including Ontario and Toronto."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Toronto as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you offer local pickup in Toronto?",
@@ -51,7 +51,7 @@ export const CITIES: CityContent[] = [
     "metaDescription": "Premium 7OH tablets shipped fast to Vancouver & the Lower Mainland. Tested material, no customs. Order from Canada's trusted 7OH source.",
     "h1": "Buy 7OH Tablets in Vancouver",
     "intro": "Vancouver's go-to source for premium 7OH tablets. We ship directly across the Lower Mainland, from downtown Vancouver to Burnaby, Richmond, and beyond. No customs, no delays, just pure 7-hydroxymitragynine, pressed from tested material delivered to your door.",
-    "body": "7OHYea serves hundreds of customers across British Columbia, with Vancouver being our largest West Coast market. Our tablets are manufactured and shipped within Canada, eliminating the border headaches that plague international kratom vendors. Every tablet is pressed from third-party tested powder. Our 30mg tablets are the gold standard for consistent 7OH strength, and a cleaner reference material than raw kratom powder. Vancouver orders ship with full tracking and typically arrive within 2-3 business days. We know BC customers value transparency, which is why we source only pharmaceutical-grade 7-hydroxymitragynine. Shipping is calculated at checkout across all of BC. We ship Monday to Friday, and our Canadian support team is available to answer any questions about products or your order status.",
+    "body": "7OHYea serves hundreds of customers across British Columbia, with Vancouver being our largest West Coast market. Our tablets are manufactured and shipped within Canada, eliminating the border headaches that plague international kratom vendors. Every tablet is pressed from third-party tested powder. Our 30mg tablets are the gold standard for consistent 7OH strength, and a cleaner reference material than raw kratom powder. Vancouver orders ship with full tracking and typically arrive within 2-3 business days. We know BC customers value transparency, which is why the 7OH powder our tablets are pressed from goes to a third-party lab for testing first. Shipping is calculated at checkout across all of BC. We ship Monday to Friday, and our Canadian support team is available to answer any questions about products or your order status.",
     "faq": [
       {
         "q": "How long does shipping take to Vancouver?",
@@ -59,7 +59,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in British Columbia?",
-        "a": "Yes. 7-hydroxymitragynine is legal to purchase and possess throughout Canada, including BC."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in British Columbia as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you ship to other BC cities?",
@@ -87,7 +87,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Quebec?",
-        "a": "Yes. 7-hydroxymitragynine is legal across all Canadian provinces, including Quebec."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Quebec as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you ship to other Quebec cities?",
@@ -115,7 +115,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Alberta?",
-        "a": "Yes. 7-hydroxymitragynine is fully legal in all Canadian provinces including Alberta."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Alberta as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you also ship to Edmonton?",
@@ -167,7 +167,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Edmonton?",
-        "a": "Yes. 7-hydroxymitragynine is legal throughout Canada, including Alberta."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Edmonton as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "How should I store my tablets?",
@@ -195,7 +195,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Manitoba?",
-        "a": "Yes. 7-hydroxymitragynine is legal to buy and possess across all of Canada."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Manitoba as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "What is 7OH used for?",
@@ -223,7 +223,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is this legal in Ontario?",
-        "a": "Yes, 7-hydroxymitragynine is legal throughout Ontario and all of Canada."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Ontario as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you ship to Burlington and surrounding areas?",
@@ -283,7 +283,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Nova Scotia?",
-        "a": "Yes. 7-hydroxymitragynine is legal across all Canadian provinces and territories."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Nova Scotia as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "What if my package is lost?",
@@ -307,7 +307,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Ontario?",
-        "a": "Yes, fully legal across Ontario and all of Canada."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Ontario as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you offer student discounts?",
@@ -335,7 +335,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in BC?",
-        "a": "Yes, 7-hydroxymitragynine is fully legal in British Columbia and across Canada."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in BC as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you ship to other island communities?",
@@ -391,7 +391,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "Is 7OH legal in Quebec?",
-        "a": "Yes, 7-hydroxymitragynine is legal throughout Canada, including all of Quebec."
+        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Quebec as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
       },
       {
         "q": "Do you have French customer support?",

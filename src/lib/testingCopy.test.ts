@@ -195,7 +195,9 @@ describe('testing claims describe the powder, never the tablet', () => {
     // produced that certification, and it turns a research-use product into a
     // regulated medical one. It was in the Toronto page's body copy, found only
     // because this sweep read every sentence about how the tablets are made.
-    expect(offenders(/pharmaceutical (grade|standards?)/i)).toEqual([]);
+    // `[\s-]`, not a space: "pharmaceutical-grade" sat in the Vancouver page
+    // past this guard until 2026-12-08.
+    expect(offenders(/pharmaceutical[\s-](grade|standards?)/i)).toEqual([]);
     expect(offenders(/\bGMP\b/)).toEqual([]);
     expect(offenders(/Health Canada[- ]approved/i)).toEqual([]);
   });

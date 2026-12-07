@@ -22,13 +22,17 @@ import { absoluteUrl } from '@/lib/seo';
 // structured data cannot say something the page does not (the rule that keeps
 // rich results from being pulled).
 
-const LAST_UPDATED = 'November 25, 2026';
-const LAST_UPDATED_ISO = '2026-11-25';
+const LAST_UPDATED = 'December 8, 2026';
+const LAST_UPDATED_ISO = '2026-12-08';
 
 export const metadata: Metadata = {
-  title: 'Is 7-OH Legal in Canada? (Updated Nov 2026)',
+  // "7OH" in the title, "7-OH" in the H1: searchers type both, and the
+  // un-hyphenated form is the one with the volume ("is 7oh legal in canada").
+  // The description leads with the answer — the page had a 1.2% click rate at
+  // position ~7 (GSC, Sep–Dec 2026) with a description that only described.
+  title: 'Is 7OH Legal in Canada? Canadian Status (Dec 2026)',
   description:
-    'Where 7-OH stands under Canadian law, what the US DEA’s 2026 scheduling notices mean for Canada, and why we ship within Canada only. Updated November 2026.',
+    'Short answer: 7-OH is not listed under Canada’s Controlled Drugs and Substances Act as of December 2026. What that means, buying 7OH in Canada, and why US rules do not apply here.',
   alternates: { canonical: '/legality' },
 };
 
@@ -37,8 +41,8 @@ const TIMELINE = '/blog/7oh-ban-status-usa-canada-november-2026';
 const SOURCES = {
   cdsa: { label: 'Controlled Drugs and Substances Act (Justice Laws)', href: 'https://laws-lois.justice.gc.ca/eng/acts/c-38.8/' },
   hc: { label: 'Health Canada: kratom health risks', href: 'https://www.canada.ca/en/health-canada/topics/buying-using-drug-health-products-safely/kratom-health-risks.html' },
-  fr7oh: { label: 'Federal Register, Oct 14, 2026: 7-OH and mitragynine pseudoindoxyl above a threshold', href: 'https://www.federalregister.gov/documents/2026/10/14/2026-20943/schedules-of-controlled-substances-temporary-placement-of-7--hydroxymitragynine-and-mitragynine' },
-  doj: { label: 'US Department of Justice: updates on emergency scheduling of 7-OH', href: 'https://www.justice.gov/opa/pr/department-justice-announces-updates-emergency-scheduling-actions-7-oh-and-related-opioid' },
+  dojDec: { label: 'US Department of Justice, Dec 4, 2026: temporary Schedule I controls for enhanced 7-OH', href: 'https://www.justice.gov/opa/pr/doj-hhs-announce-temporary-schedule-i-controls-enhanced-7-oh-and-related-opioids' },
+  frDec: { label: 'Federal Register document 2026-24914 (publication date Dec 9, 2026)', href: 'https://www.federalregister.gov/public-inspection/2026-24914/schedules-of-controlled-substances-temporary-placement-of-7-hydroxymitragynine-and-mitragynine' },
   frMgm: { label: 'Federal Register, Aug 26, 2026: MGPI, MGM-15 and MGM-16 in Schedule I', href: 'https://www.federalregister.gov/documents/2026/08/26/2026-17429/schedules-of-controlled-substances-temporary-placement-of-mitragynine-pseudoindoxyl-mgm-15-and' },
 };
 
@@ -51,9 +55,17 @@ const FAQS: Faq[] = [
     sources: ['cdsa', 'hc'],
   },
   {
+    // Its own question because it is its own search ("can you buy 7oh in
+    // canada", ~650 impressions a quarter), and the answer is about how we
+    // sell, which this page can state without going past its sources.
+    q: 'Can you buy 7OH in Canada?',
+    a: "Yes. As of our last check 7-OH is not listed under the CDSA, and Canadian suppliers, including us, sell it online for laboratory and research use. We ship from British Columbia to Canadian addresses only, and you must be 19 or older to order.",
+    sources: ['cdsa'],
+  },
+  {
     q: 'Is 7-OH being banned?',
-    a: "In Canada, no change to 7-OH's status has been announced as of our last check. In the US, a Drug Enforcement Administration (DEA) notice published October 14, 2026 proposes temporary Schedule I control of 7-OH above 1 mg per gram in solid products or 1 mg per mL in liquids, or where the ratio of mitragynine to 7-OH is under 100 to 1. As of reporting on November 23, 2026, that order had not been published. Separately, MGM-15, MGM-16 and mitragynine pseudoindoxyl (MGPI) were placed in US Schedule I on August 26, 2026.",
-    sources: ['fr7oh', 'doj', 'frMgm'],
+    a: "In Canada, no. No change to 7-OH's status under the CDSA has been announced as of our last check. The news you may have seen is American, and US law does not apply in Canada: in the US, the Drug Enforcement Administration (DEA) issued a temporary order on December 4, 2026 that places 7-OH and mitragynine pseudoindoxyl (MGPI) in Schedule I when a product contains more than 1 mg per gram (solids) or 1 mg per mL (liquids), or contains less than 100 times as much mitragynine as 7-OH. The order is filed for publication in the Federal Register on December 9, 2026. A second order keeps MGM-15 and MGM-16 in US Schedule I, where they have been since August 26, 2026.",
+    sources: ['cdsa', 'dojDec', 'frDec', 'frMgm'],
     timeline: true,
   },
   {
@@ -101,9 +113,12 @@ export default function LegalityPage() {
         Last updated: <time dateTime={LAST_UPDATED_ISO}>{LAST_UPDATED}</time>
       </p>
       <p style={{ fontSize: 16.5, lineHeight: 1.7, color: 'var(--ink-2)', marginBottom: 40 }}>
-        The short version: 7-OH is not listed under Canada&apos;s CDSA as of our last check, we sell
-        it for laboratory and research use only, and we ship within Canada only. For the full
-        US and Canadian timeline, read <Link href={TIMELINE}>Is 7-OH being banned?</Link>
+        <strong>The short answer: 7OH (7-hydroxymitragynine) is not a controlled substance in
+        Canada as of our last check.</strong> It is not listed under Canada&apos;s Controlled Drugs
+        and Substances Act, it can be ordered in Canada for laboratory and research use, and we ship
+        within Canada only. US rules, including the DEA&apos;s December 2026 order, are US law and do
+        not change Canadian law. For the full timeline, read{' '}
+        <Link href={TIMELINE}>Is 7-OH being banned?</Link>
       </p>
 
       <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 18 }}>Frequently asked questions</h2>

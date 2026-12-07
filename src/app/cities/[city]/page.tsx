@@ -163,6 +163,12 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
           </div>
         </AnimateIn>
         <CityFaqAccordion items={c.faq} />
+        {/* Every city FAQ answers "is it legal here?" in a sentence; the
+            sourced, dated answer lives on /legality, and these fifteen pages
+            were not linking to it (2026-12-08). */}
+        <p style={{ textAlign: 'center', fontSize: 15, marginTop: 24, color: 'var(--ink-2)' }}>
+          Is 7OH legal in Canada? <Link href="/legality" style={{ fontWeight: 600 }}>Read the full answer, with sources →</Link>
+        </p>
       </section>
 
       {/* WE SHIP ACROSS CANADA */}
