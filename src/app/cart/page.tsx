@@ -27,7 +27,7 @@ import CartRating from '@/components/CartRating';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
-import { ETRANSFER_MEMO_LEAD, ETRANSFER_MEMO_BODY, ETRANSFER_MEMO_ACK_LABEL, ETRANSFER_MEMO_ACK_ERROR, ETRANSFER_MEMO_ACK_BUTTON } from '@/lib/etransferMemoNotice';
+import { ETRANSFER_MEMO_LEAD, etransferMemoBody, ETRANSFER_MEMO_ACK_LABEL, ETRANSFER_MEMO_ACK_ERROR, ETRANSFER_MEMO_ACK_BUTTON } from '@/lib/etransferMemoNotice';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
 import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
@@ -326,6 +326,9 @@ function RemovedNotice({ n }: { n: number }) {
   );
 }
 
+/** What customers save the e-Transfer contact as (upper case, like the rest of the notice). */
+const ET_CONTACT_NAME = 'EMBER PEAKS';
+
 export default function CartPage() {
   const {
     items: cartItems, buyNow, removeItem, setQty, clearCart, clearBuyNow, totalFor,
@@ -470,7 +473,7 @@ export default function CartPage() {
         </svg>
         <span>
           <strong style={{ fontWeight: 900 }}>{ETRANSFER_MEMO_LEAD}</strong>{' '}
-          {ETRANSFER_MEMO_BODY}
+          {etransferMemoBody(ET_CONTACT_NAME)}
         </span>
       </div>
       {withTick && (

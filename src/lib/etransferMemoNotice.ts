@@ -15,10 +15,16 @@
 
 export const ETRANSFER_MEMO_LEAD = 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE MEMO.';
 
-export const ETRANSFER_MEMO_BODY =
-  'LEAVE THE MEMO EMPTY. SAVE THE CONTACT IN YOUR BANKING APP AS "KAI", THE ACCOUNT OWNER. ' +
-  'YOUR BANK MAY SHOW THE REGISTERED ACCOUNT NAME INSTEAD; THAT IS FINE. ' +
-  'ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED.';
+// 🔴 The contact name is a PARAMETER, supplied by the cart page: the billing
+// company's name is allowed only in app/cart and lib/orderEmails.ts
+// (billingName.test.ts), so it cannot be written in this module.
+export function etransferMemoBody(contactName: string): string {
+  return (
+    'LEAVE THE MEMO EMPTY. SAVE THE CONTACT IN YOUR BANKING APP AS "' + contactName + '". ' +
+    'YOUR BANK MAY SHOW THE REGISTERED ACCOUNT NAME INSTEAD; THAT IS FINE. ' +
+    'ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED.'
+  );
+}
 
 /** The tickbox at checkout. Place order stays held until it is ticked. */
 export const ETRANSFER_MEMO_ACK_LABEL =

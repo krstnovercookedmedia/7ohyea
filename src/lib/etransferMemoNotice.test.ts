@@ -1,22 +1,28 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ETRANSFER_MEMO_LEAD, ETRANSFER_MEMO_BODY } from './etransferMemoNotice';
+import { ETRANSFER_MEMO_LEAD, etransferMemoBody } from './etransferMemoNotice';
 
 const cart = readFileSync('src/app/cart/page.tsx', 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const mod = readFileSync('src/lib/etransferMemoNotice.ts', 'utf8')
   .replace(/^\s*\/\/.*$/gm, '');
 
+const BODY = etransferMemoBody('EMBER PEAKS');
+
 describe('e-Transfer memo notice', () => {
   it('says the rule in capitals', () => {
     expect(ETRANSFER_MEMO_LEAD).toBe('DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE MEMO.');
-    expect(ETRANSFER_MEMO_BODY).toMatch(/LEAVE THE MEMO EMPTY/);
-    expect(ETRANSFER_MEMO_BODY).toMatch(/ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED/);
-    expect(ETRANSFER_MEMO_BODY).toMatch(/"KAI"/);
-    expect(ETRANSFER_MEMO_BODY).toBe(ETRANSFER_MEMO_BODY.toUpperCase());
+    expect(BODY).toMatch(/LEAVE THE MEMO EMPTY/);
+    expect(BODY).toMatch(/ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED/);
+    expect(BODY).toMatch(/"EMBER PEAKS"/);
+    expect(BODY).toBe(BODY.toUpperCase());
+  });
+  it('the cart passes the contact name (the company name may live only there)', () => {
+    expect(cart).toMatch(/const ET_CONTACT_NAME = 'EMBER PEAKS'/);
+    expect(cart).toMatch(/etransferMemoBody\(ET_CONTACT_NAME\)/);
   });
   it('never tells anyone to describe the payment as another business', () => {
-    expect(ETRANSFER_MEMO_LEAD + ETRANSFER_MEMO_BODY).not.toMatch(/pressure|detail|car wash|washing/i);
+    expect(ETRANSFER_MEMO_LEAD + BODY).not.toMatch(/pressure|detail|car wash|washing/i);
   });
   it('is import-free', () => {
     expect(mod).not.toMatch(/^\s*import\s/m);
