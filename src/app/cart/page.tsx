@@ -27,7 +27,7 @@ import CartRating from '@/components/CartRating';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
-import { ETRANSFER_MEMO_LEAD, ETRANSFER_MEMO_BODY } from '@/lib/etransferMemoNotice';
+import { ETRANSFER_MEMO_LEAD, etransferMemoBody, ETRANSFER_MEMO_ACK_LABEL, ETRANSFER_MEMO_ACK_ERROR, ETRANSFER_MEMO_ACK_BUTTON } from '@/lib/etransferMemoNotice';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
 import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
@@ -326,6 +326,9 @@ function RemovedNotice({ n }: { n: number }) {
   );
 }
 
+/** What customers save the e-Transfer contact as (upper case, like the rest of the notice). */
+const ET_CONTACT_NAME = 'EMBER PEAKS';
+
 export default function CartPage() {
   const {
     items: cartItems, buyNow, removeItem, setQty, clearCart, clearBuyNow, totalFor,
@@ -449,16 +452,45 @@ export default function CartPage() {
       {etransferBannerText(etPay, SITE.etransferEmail)}
     </div>
   ) : null;
-  // The yellow "keep 7OH out of the name and memo" box. Same look as the
-  // details box above; always shown with e-Transfer, not gated on autodeposit.
-  const etMemoBox = (
+  // 🔴 The memo rule, made impossible to confuse with the yellow details box
+  // above it (owner, 2026-12-07): solid RED, larger type, a warning icon, a
+  // gap, and — at checkout — a tickbox that holds Place order until it is
+  // ticked. `onRed` is the payment panel after ordering, which sits on a red
+  // card, so there it is white with red type instead (red on red would vanish).
+  const [etAck, setEtAck] = useState(false);
+  const renderEtMemoBox = (onRed: boolean, withTick: boolean) => (
     <div role="note" style={{
-      padding: '14px 16px', background: '#ffd23f', color: '#1a1400',
-      border: '2px solid #1a1400', borderRadius: 'var(--r-sm)',
-      fontSize: 15, lineHeight: 1.45, fontWeight: 600, overflowWrap: 'anywhere',
+      padding: '16px 18px',
+      background: onRed ? '#fff' : '#bf2220',
+      color: onRed ? '#bf2220' : '#fff',
+      border: onRed ? '4px solid #1a1400' : '4px solid #1a1400',
+      borderRadius: 'var(--r-sm)',
+      fontSize: 17, lineHeight: 1.45, fontWeight: 800, overflowWrap: 'anywhere',
     }}>
-      <strong style={{ fontWeight: 900 }}>{ETRANSFER_MEMO_LEAD}</strong>{' '}
-      {ETRANSFER_MEMO_BODY}
+      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+          <path d="M12 2L2 20h20L12 2z"/><path d="M12 9v5M12 17h.01"/>
+        </svg>
+        <span>
+          <strong style={{ fontWeight: 900 }}>{ETRANSFER_MEMO_LEAD}</strong>{' '}
+          {etransferMemoBody(ET_CONTACT_NAME)}
+        </span>
+      </div>
+      {withTick && (
+        <label style={{
+          display: 'flex', gap: 12, alignItems: 'flex-start', marginTop: 14, padding: '12px 14px',
+          background: '#fff', color: '#1a1400', borderRadius: 'var(--r-sm)', cursor: 'pointer',
+          fontSize: 15, lineHeight: 1.4, fontWeight: 800,
+        }}>
+          <input
+            type="checkbox"
+            checked={etAck}
+            onChange={e => setEtAck(e.target.checked)}
+            style={{ width: 24, height: 24, flexShrink: 0, accentColor: '#bf2220', marginTop: 1 }}
+          />
+          <span>{ETRANSFER_MEMO_ACK_LABEL}</span>
+        </label>
+      )}
     </div>
   );
   // USD/CAD for the crypto screen's converted amount. `null` while unknown,
@@ -507,6 +539,7 @@ export default function CartPage() {
     subscribe: false,
     paymentMethod: 'card',
   });
+  const etAckMissing = form.paymentMethod === 'etransfer' && !etAck;
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -1085,6 +1118,10 @@ export default function CartPage() {
       setFormError('One moment — we are getting the shipping price for this address.');
       return;
     }
+    if (etAckMissing) {
+      setFormError(ETRANSFER_MEMO_ACK_ERROR);
+      return;
+    }
     if (!validate()) {
       // The invalid fields are above, and on a phone the button is often the
       // only thing on screen — without this, pressing it appears to do nothing.
@@ -1486,7 +1523,7 @@ export default function CartPage() {
           <div className="card" style={{ padding: 28, background: 'var(--forest)', color: '#fff', border: 'none', marginBottom: 20 }}>
             <span className="mono" style={{ fontSize: 11, letterSpacing: '.08em', color: 'rgba(255,255,255,.7)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: 10 }}>{showAll ? 'Option 2 · No fees' : 'Interac e-Transfer'}</span>
             <h2 style={{ fontSize: 18, marginBottom: 16, color: '#fff' }}>Pay by Interac e-Transfer</h2>
-            <div style={{ marginBottom: 16 }}>{etMemoBox}</div>
+            <div style={{ marginBottom: 16 }}>{renderEtMemoBox(true, false)}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {/* 🔴 The badge is the only thing on any screen telling a repeat
                   customer the address moved — they tap a saved payee rather
@@ -2181,7 +2218,7 @@ export default function CartPage() {
                     Payment method
                   </h2>
                   {etDetailsBox && <div style={{ marginBottom: 16 }}>{etDetailsBox}</div>}
-                  {form.paymentMethod === 'etransfer' && <div style={{ marginBottom: 16 }}>{etMemoBox}</div>}
+                  {form.paymentMethod === 'etransfer' && <div style={{ marginBottom: 20, marginTop: 20 }}>{renderEtMemoBox(false, true)}</div>}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {([
                       { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex. Pay securely after ordering', Icon: IconCard },
@@ -2396,9 +2433,9 @@ export default function CartPage() {
                       className="btn btn-primary"
                       style={{ flex: 1 }}
                       onClick={handleCheckout}
-                      disabled={submitting || quotePending}
+                      disabled={submitting || quotePending || etAckMissing}
                     >
-                      {submitting ? 'Processing…' : quotePending ? 'Checking shipping…' : 'Place order'}
+                      {submitting ? 'Processing…' : quotePending ? 'Checking shipping…' : etAckMissing ? ETRANSFER_MEMO_ACK_BUTTON : 'Place order'}
                     </button>
                   </div>
                 </div>

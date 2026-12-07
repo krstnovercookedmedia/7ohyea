@@ -182,7 +182,7 @@ describe('the Place order button waits for the quote', () => {
 
   it('🔴 disables Place order while a quote is pending', () => {
     const btn = code.slice(code.indexOf('onClick={handleCheckout}'));
-    expect(btn.slice(0, btn.indexOf('</button>'))).toMatch(/disabled=\{submitting \|\| quotePending\}/);
+    expect(btn.slice(0, btn.indexOf('</button>'))).toMatch(/disabled=\{submitting \|\| quotePending(?: \|\| etAckMissing)?\}/);
   });
 
   it('🔴 and says so, rather than looking broken', () => {

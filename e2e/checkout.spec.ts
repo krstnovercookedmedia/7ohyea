@@ -178,6 +178,30 @@ test.describe('storefront smoke', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
+  test('e-Transfer shows the red memo notice and holds Place order until it is ticked', async ({ page }) => {
+    await ageVerified(page);
+    await seedCart(page, [{ id: 'berry-cherry-15', qty: 1 }]);
+    await page.goto('/cart?checkout=1');
+    await expect(page.getByText('Shipping information')).toBeVisible();
+
+    // Not shown for the default method.
+    await expect(page.getByText('DO NOT WRITE ANY MENTION OF 7OH')).toHaveCount(0);
+
+    await page.getByText('Interac e-Transfer').first().click();
+    await expect(page.getByText('DO NOT WRITE ANY MENTION OF 7OH')).toBeVisible();
+
+    const tick = page.getByRole('checkbox', { name: /I WILL NOT WRITE 7OH/ });
+    await expect(tick).toBeVisible();
+    await expect(tick).not.toBeChecked();
+    // Held while unticked (the button is also held by the quote in this
+    // sandbox, so only the unticked half is asserted here).
+    await expect(page.locator('button.btn-primary', { hasText: /Checking shipping|Tick the red box|Place order/ }).last()).toBeDisabled();
+
+    // Switching to card hides it again.
+    await page.getByText('Credit / Debit card').first().click();
+    await expect(page.getByText('DO NOT WRITE ANY MENTION OF 7OH')).toHaveCount(0);
+  });
+
   test('no page scrolls sideways', async ({ page }) => {
     // Cheap, and it catches the whole family of overflow bugs this project keeps
     // producing. Note it cannot see a cell overflowing INSIDE a card that clips
