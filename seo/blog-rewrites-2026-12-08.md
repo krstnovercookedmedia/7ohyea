@@ -201,7 +201,8 @@ body box, find `/category/buy-7oh-canada-products` and replace it with `/shop`:
 
 ## Still outstanding — not done, awaiting your go-ahead
 
-**64 posts claim a certificate of analysis ships with every batch** (for example
+The certificate claim is now handled separately and in full: see
+`seo/apply-blog-coa-fix-2026-12-08.js`, which corrects it in 125 posts.
 "Every batch ships with a lot-specific COA"). Per the project rules this is false
 twice over: finished tablets are not tested after pressing, and certificates are
 available by email request rather than shipped. The true wording is that the 7OH,
