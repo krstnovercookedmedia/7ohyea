@@ -100,3 +100,77 @@ export function shippoCarrierSlug(carrier: unknown): string | null {
   };
   return map[c] ?? null;
 }
+
+/**
+ * Freightcom's shipment record, reduced to the one word that says where the
+ * parcel is, plus what was actually in the payload when that fails.
+ *
+ * 🔴 **The payload is nested under `shipment`, and reading the ROOT is what
+ * broke tracking for every ClickShip parcel ever booked.** `trackShipment` read
+ * `body.status` and `body.state`, neither of which exists at that level — so
+ * `raw` was always `''`, `normalizeTrackingStatus('')` answered `unknown`, and
+ * **2,449 Purolator and UPS parcels** sat at `unknown`, re-checked daily, for
+ * the life of the integration. Nothing failed: the request was a 200 and the
+ * row was written, so the only symptom was a status that never moved.
+ * 🔑 `clickshipBuy()`'s booking poll had the shape right the whole time
+ * (`pd.shipment.labels`), 150 lines up in the same file, reading the SAME
+ * endpoint. **The answer was already in the response** — the third time this
+ * integration has paid for that lesson, after the 4x6 label size and the
+ * `Walmart`/`Amazon` card nicknames.
+ *
+ * 🔑 **The field INSIDE `shipment` is still not known**, and this does not
+ * pretend otherwise: it hunts the plausible spellings and, when none matches,
+ * hands back `keys` — what the record actually contained. That is the
+ * `shipping.clickship.labelshape` pattern, which is how "what does Freightcom
+ * call this?" got answered last time: by recording one real response, not by
+ * guessing a second set of names. Nothing in this sandbox can reach Freightcom.
+ *
+ * ⚠️ **`done: true` is deliberately NOT read as a status.** It means the
+ * BOOKING finished, not that the parcel moved. Mapping it to `booked` — as the
+ * version this replaces did — normalises to `pre_transit` and would write a
+ * plausible-looking status over every parcel, **including the delivered and the
+ * returned ones**. A returned parcel reading `pre_transit` never fires
+ * `shipping.delivery.problem`, which is the one alert this whole path feeds and
+ * the only thing that catches a parcel needing a refund or a re-ship. An honest
+ * `unknown` is visible and gets re-checked; a confident wrong answer is neither.
+ */
+export function clickshipTrackStatus(body: unknown): { raw: string; keys: string[] } {
+  const obj = (v: unknown): Record<string, unknown> | null =>
+    v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+  const root = obj(body) ?? {};
+  // The record, or the root if Freightcom ever answers flat. Falling back
+  // rather than requiring `shipment` means a future shape change costs the
+  // hunt, never the whole read.
+  const rec = obj(root.shipment) ?? root;
+
+  const text = (v: unknown): string =>
+    typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
+
+  // Ordered by how likely each is to be the real one; the first non-empty wins.
+  const NAMES = ['status', 'state', 'shipment_status', 'tracking_status', 'current_status', 'delivery_status'];
+  // A status that arrives as an object rather than a word.
+  const INNER = ['name', 'status', 'state', 'code', 'value', 'description', 'current', 'label'];
+
+  for (const n of NAMES) {
+    const direct = text(rec[n]);
+    if (direct) return { raw: direct, keys: [] };
+    const nested = obj(rec[n]);
+    if (nested) {
+      for (const k of INNER) {
+        const v = text(nested[k]);
+        if (v) return { raw: v, keys: [] };
+      }
+    }
+  }
+
+  // Nothing matched. Report what was there — including one level into any
+  // status-shaped object — so the next real run names the vocabulary instead of
+  // prompting another guess.
+  const keys = Object.keys(rec).slice(0, 25);
+  for (const n of NAMES) {
+    const nested = obj(rec[n]);
+    if (nested) keys.push(...Object.keys(nested).slice(0, 10).map((k) => `${n}.${k}`));
+  }
+  return { raw: '', keys: keys.slice(0, 35) };
+}

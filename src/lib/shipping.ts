@@ -6,7 +6,7 @@ import { SITE } from '../config/site';
 import { isCanadianPostal, normalizePostal } from './postal';
 import { isPoBox, PO_BOX_CARRIERS } from './poBox';
 import { isShippingDay } from './shippingHolidays';
-import { normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
+import { clickshipTrackStatus, normalizeTrackingStatus, shippoCarrierSlug, type TrackingStatus } from './trackingStatus';
 import { verifyQuote } from './quoteToken';
 // ── Shipping labels: Shippo + ClickShip ──────────────────────────────────────
 // One place that talks to the shipping services. Both are OFF until their API
@@ -2567,15 +2567,31 @@ export async function trackShipment(opts: {
         });
         return none(`ClickShip returned HTTP ${res.status}.`);
       }
-      // Read defensively: nothing here has seen Freightcom's real tracking
-      // vocabulary, and the field it lives under is not certain either. An
-      // unrecognised word maps to 'unknown' rather than being guessed at, and
-      // `detail` keeps whatever came back so it is visible on screen.
-      const st = body.status as Record<string, unknown> | string | undefined;
-      const raw = typeof st === 'string'
-        ? st
-        : String((st?.name ?? st?.status ?? st?.state ?? (st?.done === true ? 'booked' : '')) || body.state || '');
-      return { status: normalizeTrackingStatus(raw), detail: raw, error: null };
+      // 🔴 The record is nested under `shipment` — reading the root is what
+      // left every ClickShip parcel at 'unknown' for the life of this
+      // integration. See `clickshipTrackStatus`, which owns that and explains
+      // why `done: true` is not read as a status.
+      const { raw, keys } = clickshipTrackStatus(body);
+      const status = normalizeTrackingStatus(raw);
+
+      // 🔑 The one row that can name Freightcom's vocabulary, since nothing
+      // here can reach them. It fires ONLY when the record could not be read
+      // at all — not on a word we simply do not recognise, and not on a
+      // healthy answer — because a row written on every successful check is
+      // what put `shipping.clickship.labelshape` at 125 occurrences on a
+      // screen headed "failures the store recovered from silently".
+      //
+      // ⚠️ `alert: false`: with the parse wrong this would be every parcel on
+      // every run, and an hourly mail that cannot be acted on until somebody
+      // reads `keys` is the permanently-red pipeline. The row IS the signal;
+      // `keys` is what makes it actionable.
+      if (!raw) {
+        void reportError('shipping.clickship.trackshape', 'the shipment record carried no status this could read', {
+          detail: { shipment: txn, keys, body: JSON.stringify(body).slice(0, 400) },
+          alert: false,
+        });
+      }
+      return { status, detail: raw, error: null };
     } catch (e) {
       return none(`Could not reach ClickShip: ${e instanceof Error ? e.message : 'unknown error'}`);
     }

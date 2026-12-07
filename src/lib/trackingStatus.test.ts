@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
-  normalizeTrackingStatus, shippoCarrierSlug, isFinalStatus, TRACKING_LABELS,
+  normalizeTrackingStatus, shippoCarrierSlug, isFinalStatus, TRACKING_LABELS, clickshipTrackStatus,
   type TrackingStatus,
 } from './trackingStatus';
 
@@ -202,5 +202,87 @@ describe('delivery status in the orders list', () => {
   it('shows nothing at all until a check has happened', () => {
     // "Not checked yet" on every row is noise; the cron fills it in.
     expect(code).toContain("o.fulfillment_status === 'fulfilled' && o.delivery_status");
+  });
+});
+
+describe('clickshipTrackStatus — the record is nested under `shipment`', () => {
+  const ship = readFileSync('src/lib/shipping.ts', 'utf8');
+  // Comments here name every field and scope these checks look for.
+  const noComments = (s: string) =>
+    s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('reads a status nested under `shipment`, which is the whole bug', () => {
+    // The version this replaces read body.status / body.state at the ROOT, so
+    // `raw` was always '' and every ClickShip parcel answered 'unknown'.
+    expect(clickshipTrackStatus({ shipment: { status: 'in_transit' } }).raw).toBe('in_transit');
+    expect(normalizeTrackingStatus(clickshipTrackStatus({ shipment: { status: 'in_transit' } }).raw)).toBe('transit');
+    expect(normalizeTrackingStatus(clickshipTrackStatus({ shipment: { status: 'delivered' } }).raw)).toBe('delivered');
+  });
+
+  it('still reads a flat record, so a shape change costs the hunt and not the read', () => {
+    expect(clickshipTrackStatus({ status: 'delivered' }).raw).toBe('delivered');
+  });
+
+  it('reads a status that arrives as an object', () => {
+    expect(clickshipTrackStatus({ shipment: { status: { name: 'Delivered' } } }).raw).toBe('Delivered');
+    expect(clickshipTrackStatus({ shipment: { status: { code: 'RETURNED' } } }).raw).toBe('RETURNED');
+    expect(clickshipTrackStatus({ shipment: { state: 'picked_up' } }).raw).toBe('picked_up');
+  });
+
+  it('🔴 never reads `done` as a status', () => {
+    // `done: true` means the BOOKING finished, not that the parcel moved. The
+    // old version mapped it to 'booked' → 'pre_transit', which would write a
+    // plausible status over every parcel including the RETURNED ones — and a
+    // returned parcel reading pre_transit never fires
+    // shipping.delivery.problem, the one alert this path feeds.
+    const got = clickshipTrackStatus({ shipment: { done: true, labels: [] } });
+    expect(got.raw).toBe('');
+    expect(normalizeTrackingStatus(got.raw)).toBe('unknown');
+  });
+
+  it('hands back the keys it saw when nothing matched, so the next run names the vocabulary', () => {
+    const got = clickshipTrackStatus({ shipment: { done: true, carrier_name: 'Purolator', foo: 1 } });
+    expect(got.raw).toBe('');
+    expect(got.keys).toEqual(expect.arrayContaining(['done', 'carrier_name', 'foo']));
+  });
+
+  it('reports one level into a status-shaped object it could not read', () => {
+    const got = clickshipTrackStatus({ shipment: { status: { weird_field: 'x' } } });
+    expect(got.raw).toBe('');
+    expect(got.keys).toEqual(expect.arrayContaining(['status.weird_field']));
+  });
+
+  it('survives junk without throwing', () => {
+    for (const v of [null, undefined, '', 0, [], { shipment: null }, { shipment: [] }]) {
+      expect(() => clickshipTrackStatus(v)).not.toThrow();
+      expect(clickshipTrackStatus(v).raw).toBe('');
+    }
+  });
+
+  it('is what trackShipment uses — a second parser here would drift', () => {
+    const code = noComments(ship);
+    expect(code).toMatch(/clickshipTrackStatus\(body\)/);
+    // The root reads that caused this must not come back.
+    expect(code).not.toMatch(/body\.state/);
+    expect(code).not.toMatch(/st\?\.\w+\s*\?\?/);
+  });
+
+  it('reports an unreadable record, and only then', () => {
+    const code = noComments(ship);
+    const at = code.indexOf('clickshipTrackStatus(body)');
+    expect(at).toBeGreaterThan(-1);
+    const win = code.slice(at, at + 900);
+    // Gated on an empty raw — not on the normalised status, which is 'unknown'
+    // for a word we simply do not recognise as well as for a record we could
+    // not read, and the two need different fixes.
+    // ⚠️ Anchored on the BRANCH, never on the call's text: `void 0 &&
+    // reportError(…)` leaves every character of the call in place and a
+    // `toContain` passes against it. Mutation-verified — that spelling
+    // survived. Same correction shippedEmail.test.ts and orderIp.test.ts
+    // already carry.
+    expect(win).toMatch(/if \(!raw\) \{\s*void reportError\('shipping\.clickship\.trackshape'/);
+    expect(win).toMatch(/detail: \{[^}]*\bkeys\b/);
+    // alert:false — with the parse wrong this is every parcel on every run.
+    expect(win).toMatch(/alert:\s*false/);
   });
 });
