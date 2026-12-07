@@ -66,10 +66,9 @@ describe('the yellow e-Transfer banner', () => {
     expect(w).toMatch(/<div className="site-top">\s*<SiteNotice \/>\s*(\{\}\s*)?(<SaleBanner \/>\s*)?(\{\}\s*)?<Header \/>/);
   });
 
-  it('checkout shows the box above the payment options and again above Place order for e-Transfer', () => {
+  it('checkout shows the box ONCE, above the payment options (owner, 2026-12-07: not repeated below)', () => {
     const uses = CART.match(/\{etDetailsBox\}/g) || [];
-    expect(uses.length).toBe(2);
-    expect(CART).toMatch(/form\.paymentMethod === 'etransfer' && etDetailsBox/);
+    expect(uses.length).toBe(1);
     expect(CART).toMatch(/etransferBannerText\(etPay, SITE\.etransferEmail\)/);
     const h2 = CART.indexOf('Payment method\n');
     const first = CART.indexOf('{etDetailsBox}');
@@ -77,8 +76,6 @@ describe('the yellow e-Transfer banner', () => {
     expect(h2).toBeGreaterThan(-1);
     expect(first).toBeGreaterThan(h2);
     expect(first).toBeLessThan(options);
-    const second = CART.lastIndexOf('{etDetailsBox}');
-    expect(second).toBeLessThan(CART.indexOf("'Place order'"));
   });
 
   it('the placeholder and the bar share one min-height rule', () => {

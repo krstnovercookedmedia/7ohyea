@@ -2181,6 +2181,7 @@ export default function CartPage() {
                     Payment method
                   </h2>
                   {etDetailsBox && <div style={{ marginBottom: 16 }}>{etDetailsBox}</div>}
+                  {form.paymentMethod === 'etransfer' && <div style={{ marginBottom: 16 }}>{etMemoBox}</div>}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {([
                       { id: 'card' as PaymentMethod, label: 'Credit / Debit card', sub: 'Visa, Mastercard, Amex. Pay securely after ordering', Icon: IconCard },
@@ -2383,8 +2384,6 @@ export default function CartPage() {
                     </button>
                   )}
 
-                  {form.paymentMethod === 'etransfer' && etDetailsBox && <div style={{ marginTop: 16 }}>{etDetailsBox}</div>}
-                  {form.paymentMethod === 'etransfer' && <div style={{ marginTop: 16 }}>{etMemoBox}</div>}
 
                   <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
                     <button className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={() => setStep('cart')}>← Back</button>
