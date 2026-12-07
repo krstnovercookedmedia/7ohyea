@@ -90,6 +90,7 @@ ${line('/shop', 'Every product, filterable by category and strength.')}
 ${line('/learn', 'Handling, purity and laboratory-use principles. Framed for laboratory use only.')}
 ${line('/legality', "The legal position of 7-hydroxymitragynine in Canada, in the site's own words.")}
 ${line('/shipping', 'Dispatch cutoff, BC origin, carriers and what is on the parcel.')}
+${line('/7oh-near-me', 'Online-only, no walk-in store: how delivery works across Canada, with links to every city page.')}
 ${line('/reviews', 'Customer reviews, every one from a real submitted row.')}
 ${line('/blog', 'Long-form articles on 7OH, mitragynine and related compounds.')}
 ${line('/about', `Who ${SITE.brandName} is.`)}

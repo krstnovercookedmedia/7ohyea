@@ -186,6 +186,9 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
             ))}
           </div>
           <Link href="/shop" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Shop the catalog →</Link>
+          <p style={{ fontSize: 14, margin: '18px 0 0' }}>
+            <Link href="/7oh-near-me" style={{ color: '#fff', textDecoration: 'underline' }}>Not in one of these cities? 7OH near me, anywhere in Canada</Link>
+          </p>
         </div>
       </section>
     </div>
