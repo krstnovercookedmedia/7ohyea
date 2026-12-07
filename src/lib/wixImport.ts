@@ -398,6 +398,38 @@ function renderAttrs(tag: string, raw: string): string | null {
 }
 
 /**
+ * 🔴 Text between tags is ESCAPED, and that is the whole XSS boundary.
+ *
+ * `TAG` cannot match a tag carrying an ODD NUMBER OF QUOTES — its `"[^"]*"`
+ * alternative needs a closing quote and `[^>"']` cannot consume one — so
+ * `<img src="x" onerror=… title="` is not a tag to this walk, it is text. Both
+ * `src.slice` calls emitted that text RAW, so it reached the article's
+ * `dangerouslySetInnerHTML` verbatim: the dangling attribute closed against the
+ * next quoted attribute on the page (`class="wrap"` on the sibling div), the
+ * already-parsed `onerror` survived, `src="x"` 404'd and the handler fired.
+ * Confirmed executing in real Chromium, 2026-12-07.
+ *
+ * 🔑 The property is *no `<` reaches the output that this function did not
+ * write itself*, which is why escaping one character is the entire fix rather
+ * than a patch on one regex. Widening `TAG` only moves the boundary to the next
+ * shape it cannot parse; a parser this walk is not.
+ *
+ * ⚠️ Only `<` is escaped, and the other two are deliberate, not an oversight:
+ *   `&` — the input is HTML and is full of real entities (`&nbsp;`, `&#8217;`,
+ *         `&amp;`). Escaping it renders `&amp;nbsp;` as visible text in all 39
+ *         imported articles.
+ *   `>` — cannot open anything. A bare `>` is text to every parser, and leaving
+ *         it keeps `wrapTables` / `wrapOrphanText` / `tidy` matching the tags
+ *         they are written against.
+ */
+function escapeText(text: string): string {
+  return text.replace(/</g, '&lt;');
+}
+
+/** A `<` that was about to open an element — prose like `a < b` is not this. */
+const TAG_SHAPED = /<[a-zA-Z/]/;
+
+/**
  * Rewrite arbitrary HTML to the tag set the article body styles.
  *
  * Unknown tags are unwrapped — their children survive. That is the whole point:
@@ -418,8 +450,16 @@ export function sanitizeBody(html: string): { html: string; warnings: string[] }
   let last = 0;
   const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
 
+  const text = (run: string) => {
+    // A tag-shaped `<` surviving to here is a tag TAG could not parse, which is
+    // the only way the escape above is load-bearing. Worth a warning: it is
+    // inert now, but it renders as visible markup in the middle of an article.
+    if (TAG_SHAPED.test(run)) warnings.add('malformed-tag');
+    out += escapeText(run);
+  };
+
   for (const m of src.matchAll(TAG)) {
-    out += src.slice(last, m.index);
+    text(src.slice(last, m.index));
     last = m.index + m[0].length;
 
     const closing = m[1] === '/';
@@ -464,7 +504,7 @@ export function sanitizeBody(html: string): { html: string; warnings: string[] }
     out += `<${mapped}${attrs}>`;
     if (m[4] !== '/') stack.push({ name, kept: mapped });
   }
-  out += src.slice(last);
+  text(src.slice(last));
   for (let i = stack.length - 1; i >= 0; i--) if (stack[i].kept) out += `</${stack[i].kept}>`;
 
   return { html: wrapTables(wrapOrphanText(tidy(out))), warnings: [...warnings] };

@@ -48,6 +48,20 @@ function failOnPageErrors(page: Page) {
     // build with no remote assets configured; a React crash is not.
     const t = m.text();
     if (/favicon|Failed to load resource/i.test(t)) return;
+    // 🔴 Vercel Web Analytics does not exist under `next start`, and
+    // `X-Content-Type-Options: nosniff` is what makes its absence audible.
+    // `<Analytics/>` injects a tag for `/_vercel/insights/script.js`, a route
+    // the Vercel edge serves and this server does not — so the 404 comes back
+    // as `text/plain` and nosniff correctly refuses to execute it. Measured off
+    // the live edge 2026-12-07: production serves that file as
+    // `application/javascript; charset=utf-8`, so it loads there and this can
+    // only ever fire locally.
+    //
+    // ⚠️ Scoped to that ONE path AND the MIME-type reason, deliberately. A
+    // nosniff refusal of any script of OUR OWN is a real fault — it would mean
+    // a chunk being served with the wrong type — and must still fail this
+    // suite. Do not widen this to `/Refused to execute/`.
+    if (t.includes('/_vercel/insights/') && /MIME type/i.test(t)) return;
     errors.push(`console: ${t}`);
   });
   return errors;

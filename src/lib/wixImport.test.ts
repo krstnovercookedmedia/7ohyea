@@ -491,3 +491,101 @@ describe('toSql', () => {
     expect(one).toContain("'A beginner''s week'");
   });
 });
+
+// ---------------------------------------------------------------------------
+// 🔴 Stored XSS: a tag TAG cannot parse is TEXT, and text must be escaped
+// ---------------------------------------------------------------------------
+describe('sanitizeBody escapes text it did not write itself', () => {
+  // The walk's TAG regex cannot match a tag carrying an ODD NUMBER OF QUOTES.
+  // Such a tag is therefore text to it — and both `src.slice` calls used to
+  // emit that text RAW, so it reached `dangerouslySetInnerHTML` verbatim. The
+  // dangling attribute closed against the next quoted attribute on the page,
+  // the already-parsed handler survived, and it fired. Verified executing in
+  // real Chromium before the fix, and refusing to after.
+  const ODD_QUOTE = '<img src="x" onerror=alert(1) title="';
+
+  /** Would a browser find an element with an inline event handler in here? */
+  const hasLiveHandler = (html: string) => /<[a-zA-Z][^>]*\son[a-z]+\s*=/i.test(html);
+
+  it('renders the odd-quote payload inert', () => {
+    const { html } = sanitizeBody(ODD_QUOTE);
+    expect(hasLiveHandler(html)).toBe(false);
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;img');
+  });
+
+  it('escapes it in the TAIL as well as between tags', () => {
+    // Two separate `src.slice` calls, and the tail is the one a test that only
+    // ever puts the payload first would never reach.
+    const { html } = sanitizeBody(`<p>Real paragraph.</p>${ODD_QUOTE}`);
+    expect(hasLiveHandler(html)).toBe(false);
+    expect(html).toContain('Real paragraph.');
+    expect(html).toContain('&lt;img');
+  });
+
+  it.each([
+    ['single quotes', "<img src='x' onerror=alert(1) title='"],
+    ['one bare quote', '<img onerror=alert(1) "'],
+    ['svg onload', '<svg onload=alert(1) title="'],
+    ['anchor handler', '<a href="x" onmouseover=alert(1) title="'],
+  ])('neutralises %s', (_name, payload) => {
+    expect(hasLiveHandler(sanitizeBody(payload).html)).toBe(false);
+  });
+
+  it('reports a malformed tag rather than swallowing it', () => {
+    // Inert, but it renders as visible markup mid-article, and the ingest route
+    // is the only thing that could ever tell anybody.
+    expect(sanitizeBody(ODD_QUOTE).warnings).toContain('malformed-tag');
+  });
+
+  it('does NOT warn about ordinary prose containing a less-than', () => {
+    // `a < b` is not a tag anybody wrote. Warning on it would make the signal
+    // worthless on a site that sells things measured in milligrams.
+    const { html, warnings } = sanitizeBody('<p>true when a < b holds</p>');
+    expect(warnings).not.toContain('malformed-tag');
+    expect(html).toContain('a &lt; b');
+  });
+
+  // ⚠️ The other two characters are deliberately NOT escaped. Both of these
+  // fail loudly if somebody "completes" the escape later.
+  it('leaves real entities alone — & is not escaped', () => {
+    // 39 imported articles are full of these. Escaping `&` renders the literal
+    // text `&amp;nbsp;` to every reader.
+    const { html } = sanitizeBody('<p>Tom&#8217;s &amp; Jerry&nbsp;here</p>');
+    expect(html).toContain('&#8217;');
+    expect(html).toContain('&amp;');
+    expect(html).toContain('&nbsp;');
+    expect(html).not.toContain('&amp;amp;');
+    expect(html).not.toContain('&amp;nbsp;');
+  });
+
+  it('still unwraps, keeps tables, and strips handlers from tags it CAN parse', () => {
+    // The escape must not be mistaken for the whole defence: these are the
+    // paths that were already correct and have to stay that way.
+    expect(sanitizeBody('<div><span><span>Real text</span></span></div>').html)
+      .toBe('<p>Real text</p>');
+    expect(sanitizeBody('<table><tr><td>a</td></tr></table>').html)
+      .toContain('<div class="table-scroll">');
+    expect(sanitizeBody('<img src="x" onerror="alert(1)">').html)
+      .toBe('<img src="x">');
+    expect(sanitizeBody('<script>alert(1)</script>').html).toBe('');
+  });
+
+  it('leaves no raw < in the output of a hostile body at all', () => {
+    // The property, stated directly: every `<` in the output was written by
+    // this function. Widening TAG only moves the boundary; this is the rule.
+    const hostile = [
+      ODD_QUOTE,
+      '<p>ok</p>',
+      '<iframe src="javascript:alert(1)" title="',
+      '<a href="javascript:alert(1)">t</a>',
+      '<" onload=alert(1)>',
+    ].join('');
+    const { html } = sanitizeBody(hostile);
+    for (const m of html.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9]*)/g)) {
+      expect(['p', 'div', 'table', 'a', 'img', 'br', 'strong', 'em', 'h2', 'h3'])
+        .toContain(m[1].toLowerCase());
+    }
+    expect(hasLiveHandler(html)).toBe(false);
+  });
+});

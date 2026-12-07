@@ -6873,6 +6873,87 @@ request from being the wrong operation.
   property (whatever the copy returns is what lands on the row) is unchanged
   and still checked.
 
+## 🔴 STORED XSS: the sanitiser emitted what it could not PARSE (2026-12-07)
+Found by a security audit, **confirmed executing in real Chromium**, now fixed.
+`sanitizeBody` in `wixImport.ts` walks `TAG`, a regex, and for everything
+between matches it did `out += src.slice(…)` — **raw**. The article body renders
+through `dangerouslySetInnerHTML` at `blog/[slug]/page.tsx:90`.
+🔑 **`TAG` cannot match a tag containing an ODD NUMBER OF QUOTES.** Its
+attribute part is `(?:"[^"]*"|'[^']*'|[^>"'])*?` — the quoted alternatives each
+need a *closing* quote, and `[^>"']` cannot consume one. So
+`<img src="x" onerror=alert(1) title=">` matches nothing, falls to the raw
+`slice`, and reaches the page verbatim. **The tag allow-list, the attribute
+allow-list, `DROP` and `safeHref` are all irrelevant on that path — none of them
+ran.** Verified before the fix: `handlers executed: [ 'EXECUTED on …' ]`.
+🔴 **It was REACHABLE with no login.** `/api/blog/ingest` sanitises and
+**auto-publishes** (see the section below — that is a deliberate decision), so
+the sanitiser was the only thing standing between a webhook payload and script
+on the storefront's own origin, under its own cookies.
+- **The fix is `escapeText`, and the property is stated rather than patched**:
+  *no `<` reaches the output that this function did not write itself*. Both
+  `src.slice` sites — the between-matches one **and the tail** — go through a
+  `text()` closure. Patching `TAG` would be an arms race with a regex; escaping
+  what it could not parse ends the class.
+- ⚠️ **ONLY `<` is escaped. Not `&`, not `>`, and both omissions are
+  deliberate.** The 39 imported articles are full of `&nbsp;` / `&#8217;` /
+  `&amp;`, so escaping `&` renders `&amp;nbsp;` as visible text in every one of
+  them. And `>` cannot open anything, while leaving it keeps `wrapTables`,
+  `wrapOrphanText` and `tidy` matching the output they are written against.
+- ⚠️ A tag-shaped `<` surviving to `text()` warns **`malformed-tag`**. It is
+  inert now, but it renders as visible markup mid-article, so somebody should
+  see it. Prose like `a < b` does **not** warn.
+- 🔴 **A CSP CANNOT CLOSE THIS, and the headers added the same day do not.**
+  `script-src` carries `'unsafe-inline'`, which permits inline **event
+  handlers** as well as inline `<script>` — so an injected `onerror=` runs
+  regardless. Dropping `'unsafe-inline'` needs a per-request nonce, which takes
+  ~130 prerendered pages dynamic. **`escapeText` is the fix; do not read the CSP
+  as a second layer under it.**
+- ⚠️ **It protects FUTURE ingests and `/admin` saves only.** Stored articles are
+  not reprocessed. The sandbox cannot read this database, so whether any stored
+  row carries a malformed tag is unchecked.
+- Pinned by `wixImport.test.ts` (9 new tests, 81→91, **five mutations
+  verified**), including the odd-quote payload inert, the **tail** slice on its
+  own, entities surviving (`&amp;` must not become `&amp;amp;`), and a
+  whole-output property check that every `<` names an allow-listed tag.
+  ⚠️ One mutation "survived" until the substitution was re-applied with an
+  anchor assertion — the shell escaping was wrong and **the mutant never
+  landed**. *Check the mutant applied before believing a survivor.*
+
+## 🔴 Security headers: there were NONE (2026-12-07)
+Measured off the live edge, not inferred: `/robots.txt` and `/admin` carried
+only Vercel's own `strict-transport-security`. **No CSP, no `X-Frame-Options`,
+no `nosniff`, no `Referrer-Policy`, no `Permissions-Policy`** — so `/admin`'s
+login was framable by any site. All five are now set on `/:path*` in
+`next.config.ts`.
+- 🔴 **`frame-src 'self' blob:` is LOAD-BEARING and its loss is silent.**
+  `labelPrint.ts` fetches the carrier PDF through our own proxy, makes a Blob
+  and points a hidden iframe at the `blob:` URL — which is the whole reason the
+  admin session token never goes in a query string. Drop `blob:` and the label
+  is still **bought**; only printing stops, with nothing on screen saying why.
+  Verified in a browser that `frame-ancestors 'none'` does not block it.
+- ⚠️ **`connect-src` / `img-src` must keep `*.supabase.co`** — the browser talks
+  to Supabase directly for auth, so losing it breaks sign-in for every customer.
+- 🔑 **The guard's regexes are bounded to each directive's own STRING LITERAL
+  (`[^"]`), never `[^;]`.** The directives are separate array entries and the
+  `;` exists only in `.join("; ")` — so `frame-src [^;]*blob:` runs on into
+  `worker-src 'self' blob:` and **passes with `blob:` gone from frame-src**.
+  Mutation-verified: that spelling survived; `"frame-src[^"]*blob:"` catches it.
+  *Slice to the boundary you mean*, in a CSP as everywhere else.
+- ⚠️ **The `/_next/static` `X-Robots-Tag: noindex` rule must survive.** A
+  catch-all header block is exactly the edit that displaces it, and it is the
+  only thing keeping the client chunk — which inlines `SITE.etransferEmail` —
+  out of a search index. Pinned, along with the standing ban on closing it with
+  a robots.txt `Disallow: /_next/`.
+- 🔴 **`nosniff` made an existing 404 AUDIBLE and broke the e2e suite.**
+  `next start` has no `/_vercel/insights/script.js` and serves its 404 as
+  `text/plain`; with nosniff the browser refuses it and `failOnPageErrors` sees
+  a console error. **Production is fine** — measured off the live edge, which
+  serves it as `application/javascript; charset=utf-8`. Filtered in
+  `checkout.spec.ts`, scoped to that one path **and** the MIME-type reason:
+  a nosniff refusal of a script of OUR OWN is a real fault. **Do not widen it
+  to `/Refused to execute/`.**
+- Pinned by `securityHeaders.test.ts` (9 tests, **eleven mutations verified**).
+
 ## 🔴 EVERY ingested article PUBLISHES ITSELF — nothing holds one (2026-09-28)
 Owner, of the writing tool: *"it used to auto publish them but now I have to
 click publish on the admin panel"* → **"1. Published itself"**; then, of the
