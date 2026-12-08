@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { REMOVED_BLOG_SLUGS, isRemovedBlogSlug } from './blogRemoved';
+import { REMOVED_BLOG_SLUGS, FRENCH_BLOG_SLUGS, isRemovedBlogSlug } from './blogRemoved';
 import { RETIRED_ROUTES, ALL_REDIRECTS } from './redirects';
 
 // Owner, 2026-11-28: the COA guide article is removed from the blog entirely.
@@ -11,7 +11,7 @@ const read = (f: string) => strip(readFileSync(join(root, f), 'utf8'));
 
 describe('removed blog articles', () => {
   it('covers the COA guide and its built-in copy', () => {
-    expect([...REMOVED_BLOG_SLUGS].sort()).toEqual(['how-to-read-coa', 'read-coa']);
+    expect(REMOVED_BLOG_SLUGS).toEqual(expect.arrayContaining(['how-to-read-coa', 'read-coa']));
     expect(isRemovedBlogSlug('how-to-read-coa')).toBe(true);
     expect(isRemovedBlogSlug('storage')).toBe(false);
   });
@@ -40,6 +40,21 @@ describe('removed blog articles', () => {
       const first = ALL_REDIRECTS.findIndex(x => x.source === src);
       const pattern = ALL_REDIRECTS.findIndex(x => x.source === '/post/:slug');
       expect(first).toBeLessThan(pattern);
+    }
+  });
+
+  it('all 43 French posts are removed, redirected and deleted', () => {
+    expect(FRENCH_BLOG_SLUGS).toHaveLength(43);
+    expect(new Set(FRENCH_BLOG_SLUGS).size).toBe(43);
+    const sql = readFileSync(join(root, 'supabase/migrations/2026_12_remove_french_blog_posts.sql'), 'utf8');
+    const pattern = ALL_REDIRECTS.findIndex(x => x.source === '/post/:slug');
+    for (const slug of FRENCH_BLOG_SLUGS) {
+      expect(isRemovedBlogSlug(slug)).toBe(true);
+      expect(sql).toContain(`'${slug}'`);
+      for (const src of [`/blog/${slug}`, `/post/${slug}`]) {
+        expect(RETIRED_ROUTES.find(x => x.source === src)?.destination).toBe('/blog');
+        expect(ALL_REDIRECTS.findIndex(x => x.source === src)).toBeLessThan(pattern);
+      }
     }
   });
 
