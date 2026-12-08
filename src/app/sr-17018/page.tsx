@@ -31,7 +31,9 @@ export default function SrSeventeenPage() {
         </p>
         <p style={{ margin: 0 }}>
           Everything here is sold for research and analytical use only, not for human
-          consumption, and ships within Canada only. Looking for 7-OH instead? See{' '}
+          consumption, and ships within Canada only. For what it is and what the published
+          research reports, read the <Link href="/blog/sr-17018">SR-17018 reference page</Link>.
+          Looking for 7-OH instead? See{' '}
           <Link href="/7oh-tablets">7OH tablets</Link> or <Link href="/mgm-15">MGM-15</Link>.
         </p>
       </>}
