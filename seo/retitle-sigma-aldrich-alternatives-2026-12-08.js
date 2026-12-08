@@ -23,7 +23,7 @@ const NEW = { title: 'Sigma-Aldrich Alternatives in Canada: 4 Suppliers Compared
   const res = await fetch('/api/admin/blog', { headers: { 'x-admin-key': key } });
   if (!res.ok) return console.error('GET /api/admin/blog failed:', res.status);
   const { posts } = await res.json();
-  const post = posts.find(p => p.slug === SLUG);
+  const post = posts.find(p => (p.slug ?? p.id) === SLUG);
   if (!post) return console.error('No such post live.');
   if (post.title === NEW.title && post.excerpt === NEW.excerpt) return console.log('Already applied.');
   if (post.title !== OLD_TITLE) return console.error('Title edited since this was built; live:', post.title);

@@ -56,7 +56,7 @@ const REWRITE = {"mgm-15": {"h": "19cb551cf0d5b247", "b": "<p>MGM-15 is <strong>
   const res = await fetch('/api/admin/blog', { headers: { 'x-admin-key': key } });
   if (!res.ok) return console.error('GET /api/admin/blog failed:', res.status);
   const { posts } = await res.json();
-  const bySlug = Object.fromEntries(posts.map(p => [p.slug, p]));
+  const bySlug = Object.fromEntries(posts.map(p => [p.slug ?? p.id, p]));
 
   const todo = [], skip = [];
   for (const [slug, ent] of Object.entries(REWRITE)) {
