@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isRemovedBlogSlug } from '@/lib/blogRemoved';
+import { isHiddenFromBlogList } from '@/lib/blogNoindex';
 import { createServiceClient } from '@/lib/supabase';
 import { rowsOrFallback } from '@/lib/dbFallback';
 
@@ -44,7 +45,11 @@ export async function GET() {
     // An empty table is an answer, not a failure. This used to fall back on
     // `!data?.length`, so deleting every post in /admin left the built-in six
     // on the site with no way to remove them — see dbFallback.ts.
-    const posts = rowsOrFallback(data?.map(dbToPost).filter(p => !isRemovedBlogSlug(p.id)), error, STATIC_POSTS);
+    const rows = rowsOrFallback(data?.map(dbToPost).filter(p => !isRemovedBlogSlug(p.id)), error, STATIC_POSTS);
+    // The French articles stay live at their own URLs but are off the list
+    // (blogNoindex.ts). Applied AFTER the fallback so a fallback result keeps its
+    // identity for the `source` check below.
+    const posts = rows === STATIC_POSTS ? rows : rows.filter(p => !isHiddenFromBlogList(p.id));
     // Identity, not a length check: rowsOrFallback returns the fallback array
     // itself, and an empty result from the database is 'db', not 'static'.
     return NextResponse.json({ posts, source: posts === STATIC_POSTS ? 'static' : 'db' });

@@ -1,4 +1,5 @@
 import { isRemovedBlogSlug } from '@/lib/blogRemoved';
+import { isHiddenFromBlogList } from '@/lib/blogNoindex';
 import { cache } from 'react';
 import { createServiceClient } from './supabase';
 
@@ -86,7 +87,7 @@ export const getPublishedPostsResult = cache(async (): Promise<{ posts: BlogPost
       .eq('published', true)
       .order('sort_order');
     if (error || !data) return { posts: [], ok: false };
-    return { posts: data.map(toPost).filter(p => !isRemovedBlogSlug(p.id)), ok: true };
+    return { posts: data.map(toPost).filter(p => !isRemovedBlogSlug(p.id)).filter(p => !isHiddenFromBlogList(p.id)), ok: true };
   } catch {
     return { posts: [], ok: false };
   }

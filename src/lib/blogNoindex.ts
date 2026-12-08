@@ -83,3 +83,30 @@ const NOINDEX = new Set(NOINDEX_BLOG_SLUGS);
 export function isNoindexBlogSlug(slug: string): boolean {
   return NOINDEX.has(slug);
 }
+
+// 🔴 The French-language articles are also kept OFF THE BLOG LIST (owner,
+// 2026-12-08, after the noindex change alone left them visible: "the french
+// blogs are still there"). Noindex hides a page from Google, not from a
+// visitor scrolling /blog. They stay live at their own URLs, so nothing is
+// deleted and a bookmarked link still lands on a real page.
+//
+// Derived from the list above rather than copied, so the two cannot drift:
+// the NOINDEX list is the English brief entries below plus every French post.
+// A NEW English entry added to NOINDEX_BLOG_SLUGS must be added here too, or
+// it is hidden from the list as if it were French — blogNoindex.test.ts pins
+// the English ones so that mistake fails loudly.
+const ENGLISH_NOINDEX_BLOG_SLUGS: readonly string[] = [
+  'hazardous-materials-shipping-canada',
+  'temperature-controlled-shipping-canada',
+  'remote-lab-shipping-canada',
+  'shipping-documentation-canada',
+  'dissolution-apparatus-selection',
+  'assay-recovery-7oh',
+  '7oh-handling-procedures',
+];
+export const FRENCH_BLOG_SLUGS: readonly string[] =
+  NOINDEX_BLOG_SLUGS.filter(slug => !ENGLISH_NOINDEX_BLOG_SLUGS.includes(slug));
+
+export function isHiddenFromBlogList(slug: string): boolean {
+  return FRENCH_BLOG_SLUGS.includes(slug);
+}

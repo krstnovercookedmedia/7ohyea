@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NOINDEX_BLOG_SLUGS, isNoindexBlogSlug } from './blogNoindex';
+import { NOINDEX_BLOG_SLUGS, isNoindexBlogSlug, FRENCH_BLOG_SLUGS, isHiddenFromBlogList } from './blogNoindex';
 import { STATIC_LASTMOD } from './sitemapDates';
 
 const root = join(__dirname, '..', '..');
@@ -17,6 +17,11 @@ const BRIEF = [
   'standardiser-protocole-laboratoire', 'recuperation-echantillon-chimique',
   'repetabilite-reproductibilite-laboratoire', 'erreur-dilution-analytique',
   'validation-methode-analytique', 'contamination-etalon-analytique',
+];
+const ENGLISH_BRIEF = [
+  'hazardous-materials-shipping-canada', 'temperature-controlled-shipping-canada',
+  'remote-lab-shipping-canada', 'shipping-documentation-canada',
+  'dissolution-apparatus-selection', 'assay-recovery-7oh', '7oh-handling-procedures',
 ];
 // The French-language posts, hidden on the owner's word 2026-12-08.
 const FRENCH = [
@@ -137,5 +142,21 @@ describe('2026_11_coa_post_wording.sql', () => {
   });
   it('carries no -- comments (it is pasted into the Supabase editor)', () => {
     expect(sql).not.toMatch(/^\s*--/m);
+  });
+});
+
+describe('French posts are off the blog list, not just out of the index (owner 2026-12-08)', () => {
+  const FRENCH_FROM_BRIEF = BRIEF.filter(s => !ENGLISH_BRIEF.includes(s));
+  it('hides every French post: the 6 from the brief plus the 36 added later', () => {
+    expect([...FRENCH_BLOG_SLUGS].sort()).toEqual([...FRENCH_FROM_BRIEF, ...FRENCH].sort());
+    for (const s of [...FRENCH_FROM_BRIEF, ...FRENCH]) expect(isHiddenFromBlogList(s)).toBe(true);
+  });
+  it('keeps the English posts on the list, including the noindexed ones', () => {
+    for (const s of [...ENGLISH_BRIEF, ...KEEP_INDEXED]) expect(isHiddenFromBlogList(s)).toBe(false);
+  });
+  it('is applied on both list paths, and not on the single-article path', () => {
+    expect(noComments(read('src/lib/blogPost.ts'))).toMatch(/isHiddenFromBlogList\(p\.id\)/);
+    expect(noComments(read('src/app/api/blog/route.ts'))).toMatch(/isHiddenFromBlogList\(p\.id\)/);
+    expect(noComments(read('src/app/api/blog/[slug]/route.ts'))).not.toMatch(/isHiddenFromBlogList/);
   });
 });

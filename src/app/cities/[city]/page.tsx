@@ -6,7 +6,7 @@ import AnimateIn from '@/components/AnimateIn';
 import CityFaqAccordion from '@/components/CityFaq';
 import { FEATURED_IDS } from '@/lib/products';
 import { getProducts } from '@/lib/productsServer';
-import { CITIES, CITY_SLUGS, getCity } from '@/lib/cities';
+import { CITIES, CITY_SLUGS, getCity, type CityContent } from '@/lib/cities';
 import { railVars } from '@/lib/productRail';
 import { OG_IMAGE } from '@/lib/seo';
 
@@ -43,7 +43,11 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
 
   const allProducts = await getProducts();
   const featured = allProducts.filter(p => FEATURED_IDS.includes(p.id));
-  const others = CITIES.filter(x => x.slug !== c.slug).slice(0, 4);
+  // Nearest cities first when the entry names them (Toronto, Vancouver); a page
+  // that does not gets the first four others, as before.
+  const others: CityContent[] = c.nearby
+    ? c.nearby.map(slug => getCity(slug)).filter((x): x is CityContent => !!x)
+    : CITIES.filter(x => x.slug !== c.slug).slice(0, 4);
   // (`url` lived here only for the Product schema's Offer. `generateMetadata`
   //  builds its own for the canonical.)
 
