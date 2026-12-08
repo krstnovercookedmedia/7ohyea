@@ -39,9 +39,9 @@ export const CATEGORY_PAGES: CategoryPage[] = [
   {
     slug: 'mgm-15',
     cats: ['mgm'],
-    title: 'MGM-15 Canada | Tablets & Powder',
+    title: 'MGM-15 Canada | Research Tablets',
     description:
-      'MGM-15 research tablets and powder, pressed and packed in British Columbia from third-party lab-tested MGM-15. Ships Canada-wide. Research use only.',
+      'MGM-15 research tablets, pressed and packed in British Columbia. Ships Canada-wide. Research use only.',
     h1: 'MGM-15',
     crumb: 'MGM-15',
   },
