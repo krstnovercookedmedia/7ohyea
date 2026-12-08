@@ -210,3 +210,53 @@ MGM-15 and mitragynine **powders** are third-party lab-tested before tablets are
 pressed in British Columbia, and a certificate for the powder used is available by
 email request.
 
+## US-targeted posts — rewritten (2026-12-07)
+
+Four posts addressed the reader as a US lab and walked them through ordering.
+Every other post that mentions US rules explains them as context for a Canadian
+reader; those are correct and were left alone.
+
+Run `seo/apply-us-rewrites-2026-12-07.js` the same way as the COA script: paste
+into the browser console on `/admin`, dry run, then re-paste with `APPLY = true`.
+
+| slug | what changed |
+|---|---|
+| `mgm-15` | Rewritten whole. Was *"MGM-15 for U.S. Labs"* with three U.S. headings and an ordering section that told a US buyer to confirm US shipping eligibility — the store ships Canada only. Now *"MGM-15 in Canada: Potency, Legal Status and Lab Sourcing"*. Also corrects the regulatory status (Schedule I by temporary order since Aug 26 2026, not a July "notice of intent"), the false per-batch COA claim, and the purity list (93/90/83/81/65, not "83 and 93"). |
+| `dissolution-testing-tablets` | US compliance section retargeted to Health Canada and the CDSA; "shipping to U.S. labs" and customs-into-the-US copy removed; three false per-lot COA claims corrected; the invented "COA packet" removed (the owner took that flow off the site on 2026-11-28). New excerpt. |
+| `vendor-qualification-checklist` | Two U.S.-buyer sections and the 28-row appendix retargeted: PIPEDA and Quebec Law 25 for privacy, OSFI B-10/B-13 for third-party risk, SEMA and JVCFOA for sanctions, FINTRAC for beneficial ownership, CFPOA for anti-bribery. US, EU and UK regimes kept only where a vendor touches those markets. |
+| `analytical-balance-calibration` | NVLAP and A2LA replaced with the Standards Council of Canada and NRC's CLAS; traceability to NRC as the national metrology institute; `[your state]` → `[your province]`. |
+
+**Why these four and not the other ~100 that mention the US.** The test is
+whether the post assumes the *reader* is American or solicits a US order, not
+whether it names the DEA. `7oh-ban-status-usa-canada-november-2026` says
+plainly *"US scheduling does not apply here. We do not ship to the US."* —
+that is the copy working as intended.
+
+**Keyword basis.** Google Search Console, 90 days: the site's organic footprint
+is `7oh canada`, `buy 7oh canada`, `mgm-15 vs 7oh`, `mgm 15 canada`, city terms
+and `is 7oh legal in canada` — Canadian commercial and local intent, with no
+lab-method queries at all. `mgm 15` is the growth cluster (260/mo average, 880
+in October, +878% year on year) and `/blog/mgm-15-vs-7oh` is already the third
+most-seen page on the site at 17,468 impressions. `/blog/mgm-15` had **230**.
+The rewrite points it at the head term and its buying variants (`mgm 15 canada`,
+`buy mgm-15`, `mgm 15 tablets`, `mgm-15 potency`, `what's mgm 15`) and leaves
+the comparison intent to `mgm-15-vs-7oh`, so the two do not compete.
+
+`vendor-qualification-checklist` was corrected but not retargeted: its keyword
+is 10 searches a month in Canada and the post is off-topic for this store.
+Fixing the false regulatory framing is worth it; chasing the ranking is not.
+
+### Two extra fixes folded into the COA script
+- `/blog/how-to-read-coa` does not exist. It was linked from `mgm-15-vs-7oh`,
+  the site's third most-seen page. Repointed at `7-hydroxymitragynine-purity-levels`.
+- `mgm-15-vs-7oh` now links to `/blog/mgm-15`, passing equity to the retargeted page.
+
+`mgm-15` and `dissolution-testing-tablets` were **removed from the COA script**
+(123 posts now, was 125) because the rewrite replaces them wholesale and already
+carries their certificate corrections. Two scripts editing one post would hand
+the owner conflicting instructions.
+
+### Still open
+- `vendor-qualification-checklist` carries two dofollow links to `riskwatch.com`,
+  a vendor-risk SaaS. Not a correctness bug, but it is link equity going to a
+  competitor for that topic.
