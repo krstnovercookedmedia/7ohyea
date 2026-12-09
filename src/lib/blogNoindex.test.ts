@@ -61,6 +61,8 @@ const FRENCH = [
   'valider-dosage-7oh',
   'erreur-de-pesee-poudre',
   'commande-7oh-laboratoire',
+  'commande-mitragynine-laboratoire',
+  'gestion-stock-etalons',
 ];
 const KEEP_INDEXED = [
   'how-to-store-7oh-tablets', 'analytical-use-only-alkaloids',
@@ -147,7 +149,7 @@ describe('2026_11_coa_post_wording.sql', () => {
 
 describe('French posts are off the blog list, not just out of the index (owner 2026-12-08)', () => {
   const FRENCH_FROM_BRIEF = BRIEF.filter(s => !ENGLISH_BRIEF.includes(s));
-  it('hides every French post: the 6 from the brief plus the 36 added later', () => {
+  it('hides every French post: the 6 from the brief plus the 38 added later', () => {
     expect([...FRENCH_BLOG_SLUGS].sort()).toEqual([...FRENCH_FROM_BRIEF, ...FRENCH].sort());
     for (const s of [...FRENCH_FROM_BRIEF, ...FRENCH]) expect(isHiddenFromBlogList(s)).toBe(true);
   });

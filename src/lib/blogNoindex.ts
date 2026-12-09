@@ -76,6 +76,8 @@ export const NOINDEX_BLOG_SLUGS: readonly string[] = [
   'valider-dosage-7oh',
   'erreur-de-pesee-poudre',
   'commande-7oh-laboratoire',
+  'commande-mitragynine-laboratoire',
+  'gestion-stock-etalons',
 ];
 
 const NOINDEX = new Set(NOINDEX_BLOG_SLUGS);
