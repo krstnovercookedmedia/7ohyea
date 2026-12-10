@@ -27,6 +27,7 @@ import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
 import { TAX_NOTE } from '@/lib/tax';
 import { railVars, RAIL_COLUMNS } from '@/lib/productRail';
+import { useProductSeed } from '@/components/ProductSeed';
 
 const MAX_QTY = 20;
 
@@ -59,7 +60,13 @@ interface ReviewsData {
 export default function ProductPage() {
   const params = useParams();
   const id = params.id as string;
-  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  // The layout has already resolved THIS product from the live catalogue. Seed with
+  // it so a product added in /admin (absent from the bundled PRODUCTS) renders as
+  // itself on the first paint instead of as products[0] until /api/products lands.
+  const seed = useProductSeed();
+  const [products, setProducts] = useState<Product[]>(() =>
+    !seed ? PRODUCTS
+      : PRODUCTS.some(x => x.id === seed.id) ? PRODUCTS.map(x => (x.id === seed.id ? seed : x)) : [...PRODUCTS, seed]);
   useEffect(() => {
     fetchWithTimeout('/api/products')
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })

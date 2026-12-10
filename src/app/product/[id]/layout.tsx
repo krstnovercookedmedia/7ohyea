@@ -6,6 +6,7 @@ import { unitPrice, PRODUCTS } from '@/lib/products';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { productSeoTitle, productSeoDescription } from '@/lib/productSeo';
 import { landingForCategory } from '@/lib/categoryPages';
+import { ProductSeedProvider } from '@/components/ProductSeed';
 
 /**
  * 🔴 A PRODUCT THE STORE DOES NOT SERVE GETS A REAL ANSWER, NOT A 200.
@@ -163,7 +164,7 @@ export default async function ProductLayout(
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      {children}
+      <ProductSeedProvider product={p}>{children}</ProductSeedProvider>
     </>
   );
 }
