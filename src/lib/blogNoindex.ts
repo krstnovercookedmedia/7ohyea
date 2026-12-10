@@ -33,6 +33,10 @@ export const NOINDEX_BLOG_SLUGS: readonly string[] = [
   'erreur-dilution-analytique',
   'validation-methode-analytique',
   'contamination-etalon-analytique',
+  // Owner, 2026-12-11: Google crawled it Oct 6 and chose not to index it
+  // ("Crawled - currently not indexed"), and it is the same generic
+  // lab-procedure theme as the brief's entries above. Same terms.
+  'forced-degradation-studies',
   // 🔴 Every remaining FRENCH-language article (owner, 2026-12-08: "hide the
   // french ones"). 36 BabyLoveGrowth-generated posts that drew almost no
   // clicks in Sep–Dec 2026 (the best, chromatographie-phase-inverse, 429
@@ -105,6 +109,7 @@ const ENGLISH_NOINDEX_BLOG_SLUGS: readonly string[] = [
   'dissolution-apparatus-selection',
   'assay-recovery-7oh',
   '7oh-handling-procedures',
+  'forced-degradation-studies',
 ];
 export const FRENCH_BLOG_SLUGS: readonly string[] =
   NOINDEX_BLOG_SLUGS.filter(slug => !ENGLISH_NOINDEX_BLOG_SLUGS.includes(slug));
