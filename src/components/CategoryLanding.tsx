@@ -10,9 +10,11 @@ import type { CategoryPage } from '@/lib/categoryPages';
  * reason these exist at all, since /shop's filters are client state with no
  * URL of their own. See categoryPages.ts.
  */
-export default async function CategoryLanding({ page, intro }: { page: CategoryPage; intro: React.ReactNode }) {
+export interface LandingFaq { q: string; a: string }
+
+export default async function CategoryLanding({ page, intro, faqs }: { page: CategoryPage; intro: React.ReactNode; faqs?: LandingFaq[] }) {
   const all = await getProducts();
-  const products = all.filter(p => page.cats.includes(p.cat));
+  const products = all.filter(p => (page.include ? page.include(p) : page.cats.includes(p.cat)));
   const jsonLd = categoryCollectionSchema(page.slug, page.crumb, products.map(p => ({ id: p.id, name: p.name })));
 
   return (
@@ -41,6 +43,26 @@ export default async function CategoryLanding({ page, intro }: { page: CategoryP
       <div style={{ marginTop: 40 }}>
         <Link href="/shop" className="btn btn-ghost">View all products →</Link>
       </div>
+
+      {faqs && faqs.length > 0 && (
+        <section style={{ maxWidth: 760, marginTop: 56 }}>
+          {/* ⚠️ The FAQPage schema above is built from this SAME array. */}
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: faqs.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+          }) }} />
+          <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 18 }}>Frequently asked questions</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            {faqs.map(f => (
+              <section key={f.q}>
+                <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 7 }}>{f.q}</h3>
+                <p style={{ fontSize: 15.5, lineHeight: 1.7, color: 'var(--ink-2)', margin: 0 }}>{f.a}</p>
+              </section>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

@@ -27,6 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/shop`, priority: 0.9, changeFrequency: 'weekly' as const, lastModified: STATIC_LASTMOD['/shop'] },
     // Category landing pages (2026-11-25 sprint) — see categoryPages.ts.
     { url: `${BASE}/7oh-tablets`, priority: 0.85, changeFrequency: 'weekly' as const, lastModified: STATIC_LASTMOD['/7oh-tablets'] },
+    { url: `${BASE}/7oh-powder`, priority: 0.85, changeFrequency: 'weekly' as const, lastModified: STATIC_LASTMOD['/7oh-powder'] },
     { url: `${BASE}/mgm-15`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: STATIC_LASTMOD['/mgm-15'] },
     { url: `${BASE}/sr-17018`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: STATIC_LASTMOD['/sr-17018'] },
     // "7oh near me" landing page and hub for the city pages (2026-12-08).

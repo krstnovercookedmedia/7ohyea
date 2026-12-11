@@ -18,6 +18,14 @@ export interface CategoryPage {
   slug: string;
   /** `products.cat` values that belong on the page. */
   cats: string[];
+  /**
+   * Narrower membership, when `cat` alone is too coarse: the `powder` category
+   * also holds the SR-17018 powder, which does not belong on a 7OH page. When
+   * set it REPLACES the `cats` test on the page. A page that sets it should
+   * leave `cats` empty, so `landingForCategory` (which only reads `cats`) never
+   * sends a retired SR-17018 powder to a 7OH page.
+   */
+  include?: (p: { id: string; cat: string }) => boolean;
   title: string;
   description: string;
   h1: string;
@@ -37,11 +45,25 @@ export const CATEGORY_PAGES: CategoryPage[] = [
     crumb: '7OH tablets',
   },
   {
+    // Added 2026-12-11. "7oh powder" (~110 searches a month in Canada) had no
+    // page: this store ranked #6 with /shop while 7ohlabs.ca ranked #4 with a
+    // dedicated powder category. Membership is "a 7OH powder" by id, NOT
+    // cat === 'powder': that category also holds the SR-17018 powder.
+    slug: '7oh-powder',
+    cats: [],
+    include: p => p.cat === 'powder' && p.id.startsWith('powder-7oh'),
+    title: '7OH Powder Canada | Lab-Tested 7-Hydroxymitragynine',
+    description:
+      '7-hydroxymitragynine (7OH) research powder sold by weight from 0.5 g. Third-party tested powder, packed in BC; ships Canada-wide. Research use only.',
+    h1: '7OH powder',
+    crumb: '7OH powder',
+  },
+  {
     slug: 'mgm-15',
     cats: ['mgm'],
-    title: 'MGM-15 Canada | Tablets & Powder',
+    title: 'MGM-15 Canada | MGM15 Tablets & Powder',
     description:
-      'MGM-15 research tablets and 98% pure powder, packed in British Columbia. Ships Canada-wide. Research use only.',
+      'MGM-15 (MGM15, dihydro-7-hydroxymitragynine) research tablets and 98% pure powder, packed in British Columbia. Ships Canada-wide. Research use only.',
     h1: 'MGM-15',
     crumb: 'MGM-15',
   },

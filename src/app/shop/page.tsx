@@ -241,7 +241,7 @@ export default function ShopPage() {
             phone, and a row above it would spend that. Crawlers follow it
             wherever it sits. */}
         <p style={{ marginTop: 28, fontSize: 14.5, color: 'var(--ink-3)' }}>
-          Shop by range: <Link href="/7oh-tablets">7OH tablets</Link> · <Link href="/mgm-15">MGM-15</Link> · <Link href="/sr-17018">SR-17018</Link>
+          Shop by range: <Link href="/7oh-tablets">7OH tablets</Link> · <Link href="/7oh-powder">7OH powder</Link> · <Link href="/mgm-15">MGM-15</Link> · <Link href="/sr-17018">SR-17018</Link>
         </p>
       </section>
 

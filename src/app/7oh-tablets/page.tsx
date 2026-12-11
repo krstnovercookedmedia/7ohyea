@@ -32,7 +32,8 @@ export default function SevenOhTabletsPage() {
           Everything here is sold for research and analytical use only, not for human
           consumption, and ships within Canada from BC in plain packaging. New to the
           formats? Read our guide to <Link href="/blog/7oh-tablet-dosages">choosing a tablet
-          strength for lab work</Link>.
+          strength for lab work</Link>, or see our <Link href="/7oh-powder">7OH powder</Link>,
+          sold by weight.
         </p>
       </>}
     />

@@ -38,6 +38,7 @@ export const MORE_LINKS: NavLink[] = [
   // sheet is the only menu, and "where are the 7OH tablets" is its most likely
   // question.
   { href: '/7oh-tablets', label: '7OH Tablets' },
+  { href: '/7oh-powder', label: '7OH Powder' },
   { href: '/mgm-15', label: 'MGM-15' },
   { href: '/sr-17018', label: 'SR-17018' },
   { href: '/reviews', label: 'Customer Reviews' },
