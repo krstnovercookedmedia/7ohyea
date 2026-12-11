@@ -13,7 +13,62 @@
 //
 // `read-coa` is the built-in fallback copy of the same article.
 // Import-free: read by server routes and by the client blog index.
-export const REMOVED_BLOG_SLUGS: readonly string[] = ['how-to-read-coa', 'read-coa'];
+//
+// The 43 FRENCH-language posts were removed 2026-12-08 (owner: "remove all 43
+// French posts") — the store is English-only and they were auto-published by
+// the writing tool. Hiding them does not stop new ones arriving via
+// /api/blog/ingest.
+export const FRENCH_BLOG_SLUGS: readonly string[] = [
+  '7oh-produit-canadien',
+  '7oh-qualite-laboratoire',
+  'analyse-7-hydroxymitragynine',
+  'approvisionnement-etalons-laboratoire',
+  'certificat-analyse-7oh',
+  'choisir-format-dosage-recherche',
+  'chromatographie-phase-inverse',
+  'commande-7oh-laboratoire',
+  'comprimes-de-mitragynine-recherche',
+  'concentration-massique-definition',
+  'conditionnement-7oh-laboratoire',
+  'conformite-achat-chimique-canada',
+  'contamination-etalon-analytique',
+  'conversion-concentration-molaire',
+  'dosage-des-alcaloides',
+  'erreur-de-pesee-poudre',
+  'erreur-dilution-analytique',
+  'etalon-interne-chromatographie',
+  'gestion-stock-etalons',
+  'humidite-poudre-laboratoire',
+  'livraison-discrete-7oh-canada',
+  'livraison-rapide-7oh-canada',
+  'materiaux-reference-certifies',
+  'matiere-premiere-mitragynine',
+  'methode-des-ajouts-doses',
+  'pic-chromatographique-deforme',
+  'poudre-7oh-laboratoire',
+  'poudre-mitragynine-analytique',
+  'preuve-test-laboratoire-tiers',
+  'quantite-standard-necessaire',
+  'recuperation-echantillon-chimique',
+  'reference-pour-etude-kratom',
+  'rendement-extraction-alcaloides',
+  'repetabilite-reproductibilite-laboratoire',
+  'resoudre-defaut-homogeneite-lot',
+  'resultats-test-lot-chimique',
+  'securite-etalon-alcaloide',
+  'signal-analytique-faible',
+  'solvant-mitragynine',
+  'standard-analytique-indisponible',
+  'standardiser-protocole-laboratoire',
+  'validation-methode-analytique',
+  'valider-dosage-7oh',
+];
+
+export const REMOVED_BLOG_SLUGS: readonly string[] = [
+  'how-to-read-coa',
+  'read-coa',
+  ...FRENCH_BLOG_SLUGS,
+];
 
 export function isRemovedBlogSlug(slug: string): boolean {
   return REMOVED_BLOG_SLUGS.includes(slug);
