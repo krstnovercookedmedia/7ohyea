@@ -1,0 +1,15 @@
+query,intent,monthly_volume_ca_est,target_url,status,position_desktop,position_mobile,last_checked
+7-oh canada,buy,1600,/shop,live,1,1,2026-12-10
+7-oh near me,local-buy,260,/7oh-near-me,live,1,9,2026-12-10
+7oh near me,local-buy,260,/7oh-near-me,live (city page outranks hub),3,3,2026-12-10
+mgm 15,info/buy,260,/blog/mgm-15-vs-7oh,live,5,4,2026-12-10
+is 7oh legal in canada,info,170,/legality,live,2,5,2026-12-10
+7oh labs,brand-rival,170,/,live,1,12,2026-12-10
+buy 7oh canada,buy,140,/,live,1,1,2026-12-10
+7-oh canada where to buy,buy,140,/cities/london,live,2,2,2026-12-10
+can you buy 7oh in canada,info/buy,110,/blog/can-you-order-7oh-online-in-canada-right-now-a-2026-legal-and-safety-guide,live (rewrite not pasted),5,3,2026-12-10
+7-oh yeah,brand,90,/,live,1,1,2026-12-10
+7-oh labs,brand-rival,70,/,live,16,5,2026-12-10
+buy 7 oh canada,buy,70,/,live,1,1,2026-12-10
+sr17018 canada,buy,32,/sr-17018,live,2,,2026-12-10
+sr-17018,info,320,/blog/sr-17018,gap (SERP is Wikipedia/PubMed/news; owner decision),>20,,2026-12-10

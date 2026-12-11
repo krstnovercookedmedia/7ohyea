@@ -1,0 +1,4 @@
+- 2026-12-11 Linked /7oh-near-me from home page and all 15 city pages (cde4f97) https://7ohyea.ca/7oh-near-me
+- 2026-12-10 Mint Berry product page renders the right product on first paint (0de8845) https://7ohyea.ca/product/25mg-full-spec-mitragynine-mint-berry
+- 2026-12-08 Added /7oh-near-me (085a53b)
+- 2026-12-12 Setup: seo/ state files created; health check run (no code change)
