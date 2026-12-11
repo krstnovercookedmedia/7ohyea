@@ -121,6 +121,9 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
               <Link href="/shop" className="btn btn-primary btn-lg">Shop 7OH tablets</Link>
               <Link href="/learn" className="btn btn-ghost btn-lg" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.28)' }}>About our 7OH</Link>
             </div>
+            <p style={{ marginTop: 20, fontSize: 15, color: 'var(--sage-soft)' }}>
+              Searching for 7OH near me? <Link href="/7oh-near-me" style={{ color: '#fff', fontWeight: 600, textDecoration: 'underline' }}>See delivery to {c.name} and across Canada</Link>
+            </p>
           </AnimateIn>
         </div>
       </section>

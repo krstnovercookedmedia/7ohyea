@@ -631,6 +631,9 @@ export default function HomePage() {
             <p style={{ fontSize: 15.5, color: 'var(--ink-3)', maxWidth: 560, margin: '0 auto', lineHeight: 1.6 }}>
               Fast tracked delivery from our Canadian facility to your city. No customs, no delays.
             </p>
+            <p style={{ fontSize: 15.5, margin: '14px auto 0' }}>
+              <Link href="/7oh-near-me" style={{ fontWeight: 700, textDecoration: 'underline' }}>Looking for 7OH near me? See how delivery works →</Link>
+            </p>
           </div>
         </AnimateIn>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10, maxWidth: 900, margin: '0 auto 22px' }}>
