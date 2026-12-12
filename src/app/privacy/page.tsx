@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'How 7OHYEA collects, uses, and protects your personal information.',
+  description: 'How 7OHYEA collects, uses, and protects your personal information when you browse, order, or contact us.',
   // Found by the sitemap sweep in `canonicalCoverage.test.ts`, not by the
   // external crawl that prompted the other two — this page was listed for
   // indexing and stated no canonical, and nobody had looked.

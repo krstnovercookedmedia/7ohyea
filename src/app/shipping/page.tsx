@@ -111,7 +111,7 @@ export default function ShippingPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
           {SHIPPING_FACTS.map((s, i) => (
             <div key={i} className="card" style={{ padding: 26 }}>
-              <h3 style={{ fontSize: 18, marginBottom: 6 }}>{s.t}</h3>
+              <h2 style={{ fontSize: 18, marginBottom: 6 }}>{s.t}</h2>
               <p style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 14 }}>{s.d}</p>
               <span className="tag tag-lab">{s.p}</span>
             </div>
@@ -128,7 +128,7 @@ export default function ShippingPage() {
         <div>
           {SHIPPING_FAQS.map((f, i) => (
             <div key={i} style={{ borderBottom: '1px solid var(--line)', padding: '20px 0' }}>
-              <h3 style={{ fontSize: 17, marginBottom: 8 }}>{f.q}</h3>
+              <h2 style={{ fontSize: 17, marginBottom: 8 }}>{f.q}</h2>
               <p style={{ fontSize: 14.5, color: 'var(--ink-2)', lineHeight: 1.6, maxWidth: 640 }}>{f.a}</p>
             </div>
           ))}

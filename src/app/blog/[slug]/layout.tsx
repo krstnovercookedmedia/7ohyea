@@ -3,7 +3,7 @@ import { absoluteUrl, absoluteImageUrl, OG_IMAGE } from '@/lib/seo';
 import { getPost } from '@/lib/blogPost';
 import { blogImage } from '@/lib/blogImages';
 import { isNoindexBlogSlug } from '@/lib/blogNoindex';
-import { blogSeoTitle } from '@/lib/blogSeoTitle';
+import { blogSeoTitle, blogSeoDescription } from '@/lib/blogSeoTitle';
 
 // Every article is a database row, so the metadata has to be read from one.
 //
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const url = absoluteUrl(`/blog/${slug}`);
   return {
     title: blogSeoTitle(slug, post.title),
-    description: post.excerpt,
+    description: blogSeoDescription(post.excerpt),
     // Missing entirely before. Without it the /post/ redirect hands Google a
     // page that never says which URL it wants credited.
     alternates: { canonical: url },

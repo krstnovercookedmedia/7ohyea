@@ -32,7 +32,7 @@ export default async function CategoryLanding({ page, intro, faqs }: { page: Cat
 
       {products.length ? (
         <div className="shop-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 22 }}>
-          {products.map(p => <ProductCard key={p.id} p={p} href={`/product/${p.id}`} />)}
+          {products.map(p => <ProductCard key={p.id} p={p} href={`/product/${p.id}`} headingLevel="h2" />)}
         </div>
       ) : (
         <p style={{ fontSize: 15.5, color: 'var(--ink-2)' }}>

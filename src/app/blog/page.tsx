@@ -39,13 +39,16 @@ export async function generateMetadata({ searchParams }: Search): Promise<Metada
   // Bare title: the root layout appends ' — 7OHYEA' via its template.
   const title = page > 1 ? `Blog (page ${page})` : 'Blog';
 
+  // Unique per page: the same description on all 12 listing pages was flagged as duplicate.
+  const description = page > 1 ? `${DESCRIPTION} Page ${page}.` : DESCRIPTION;
+
   return {
     title,
-    description: DESCRIPTION,
+    description,
     alternates: { canonical: url },
     // `images` is required here: Next replaces the root layout's openGraph
     // wholesale rather than merging it, so omitting it shares with no card.
-    openGraph: { title: `${title} — 7OHYEA`, description: DESCRIPTION, url, type: 'website', images: [OG_IMAGE] },
+    openGraph: { title: `${title} — 7OHYEA`, description, url, type: 'website', images: [OG_IMAGE] },
   };
 }
 

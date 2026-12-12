@@ -86,7 +86,7 @@ export default function PartnerPage() {
           {TRACKS.map((t, i) => (
             <div key={i} className="card" style={{ padding: 28 }}>
               <span className="mono" style={{ fontSize: 13, color: 'var(--forest)', fontWeight: 700 }}>{String(i + 1).padStart(2, '0')}</span>
-              <h3 style={{ fontSize: 19, margin: '8px 0 8px' }}>{t.t}</h3>
+              <h2 style={{ fontSize: 19, margin: '8px 0 8px' }}>{t.t}</h2>
               <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55 }}>{t.d}</p>
             </div>
           ))}
@@ -95,7 +95,7 @@ export default function PartnerPage() {
 
       <section className="wrap" style={{ padding: '44px 32px 0' }}>
         <div className="card" style={{ padding: 32, background: 'var(--sage-tint)', border: 'none' }}>
-          <h3 className="display" style={{ fontSize: 22, marginBottom: 16 }}>How we keep it responsible</h3>
+          <h2 className="display" style={{ fontSize: 22, marginBottom: 16 }}>How we keep it responsible</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {PRINCIPLES.map((p, i) => (
               <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>

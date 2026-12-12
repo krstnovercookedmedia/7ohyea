@@ -101,7 +101,7 @@ export default function WholesalePage() {
         <div className="grid-2col-pos">
           {PERKS.map((p, i) => (
             <div key={i} className="card" style={{ padding: 26, borderTop: '3px solid var(--forest)' }}>
-              <h3 style={{ fontSize: 18, marginBottom: 8 }}>{p.t}</h3>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>{p.t}</h2>
               <p style={{ fontSize: 14, color: 'var(--ink-3)', lineHeight: 1.55 }}>{p.d}</p>
             </div>
           ))}

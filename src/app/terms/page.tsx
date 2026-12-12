@@ -62,7 +62,7 @@ export default function TermsPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           {SECTIONS.map((s, i) => (
             <div key={i}>
-              <h3 style={{ fontSize: 18, marginBottom: 8 }}>{s.h}</h3>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>{s.h}</h2>
               <p style={{ fontSize: 14.5, color: 'var(--ink-2)', lineHeight: 1.65 }}>{s.b}</p>
             </div>
           ))}

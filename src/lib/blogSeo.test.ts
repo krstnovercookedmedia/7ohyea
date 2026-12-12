@@ -93,7 +93,7 @@ describe('the blog index is server-rendered and has its own metadata', () => {
     const src = read(INDEX);
     expect(src).toContain('export async function generateMetadata');
     expect(src).toMatch(/title = page > 1 \? `Blog \(page \$\{page\}\)` : 'Blog'/);
-    expect(src).toContain('description: DESCRIPTION');
+    expect(src).toContain('description,');
     expect(src).toContain('absoluteUrl(pageHref(page))');
     expect(src).toContain('canonical: url');
   });

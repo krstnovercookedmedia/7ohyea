@@ -1056,7 +1056,7 @@ export default function ProductPage() {
                 )}
 
                 <div style={{ borderTop: '1px solid var(--line)', paddingTop: 22 }}>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Leave a review</h3>
+                  <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Leave a review</h2>
                   {/* What a review is worth. Two versions, because the advice
                       differs: a signed-in customer just needs to write one,
                       while a guest earns nothing at all — loyalty is

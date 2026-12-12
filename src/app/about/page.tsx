@@ -124,7 +124,7 @@ export default async function AboutPage() {
           {VALUES.map((v, i) => (
             <AnimateIn key={i} delay={(i % 4 + 1) as 1 | 2 | 3 | 4}>
               <div className="card card-hover" style={{ padding: 24, borderTop: '3px solid var(--forest)', height: '100%' }}>
-                <h3 style={{ fontSize: 17, marginBottom: 8 }}>{v.t}</h3>
+                <h2 style={{ fontSize: 17, marginBottom: 8 }}>{v.t}</h2>
                 <p style={{ fontSize: 13.5, color: 'var(--ink-3)', lineHeight: 1.5 }}>{v.d}</p>
               </div>
             </AnimateIn>
