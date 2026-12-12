@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 // lives here — same arrangement as /shop and /product/[id].
 export const metadata = {
   title: 'Customer reviews',
-  description: 'Published reviews from 7OHYEA customers, with our replies.',
+  description: 'Published reviews from 7OHYEA customers on our research materials, with our replies to each one.',
   alternates: { canonical: '/reviews' },
 };
 

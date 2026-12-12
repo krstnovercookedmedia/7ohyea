@@ -126,7 +126,7 @@ export default function Footer() {
 
           {/* Shop */}
           <div>
-            <h4 style={{
+            <h2 style={{
               fontFamily: 'var(--mono)',
               fontSize: 11,
               letterSpacing: '0.12em',
@@ -135,7 +135,7 @@ export default function Footer() {
               marginBottom: 18,
             }}>
               Shop
-            </h4>
+            </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {/* ⚠️ "7OH Tablets" pointed at `/shop?cat=tab7oh` until
                   2026-11-17. That parameter never did anything — /shop reads no
@@ -174,7 +174,7 @@ export default function Footer() {
 
           {/* Learn */}
           <div>
-            <h4 style={{
+            <h2 style={{
               fontFamily: 'var(--mono)',
               fontSize: 11,
               letterSpacing: '0.12em',
@@ -183,7 +183,7 @@ export default function Footer() {
               marginBottom: 18,
             }}>
               Learn
-            </h4>
+            </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
                 { href: '/learn', label: 'Handling & Purity' },
@@ -211,7 +211,7 @@ export default function Footer() {
 
           {/* Company */}
           <div>
-            <h4 style={{
+            <h2 style={{
               fontFamily: 'var(--mono)',
               fontSize: 11,
               letterSpacing: '0.12em',
@@ -220,7 +220,7 @@ export default function Footer() {
               marginBottom: 18,
             }}>
               Company
-            </h4>
+            </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
                 { href: '/contact', label: 'Contact' },

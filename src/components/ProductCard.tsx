@@ -12,6 +12,8 @@ import type { Product } from '@/lib/products';
 interface ProductCardProps {
   p: Product;
   href: string;
+  /** h3 by default (cards sit under a section h2). Pass h2 where the grid follows the page h1 directly. */
+  headingLevel?: 'h2' | 'h3';
 }
 
 // Real product colors matched to actual tablet/powder photos
@@ -41,7 +43,8 @@ const FILL_TILE: React.CSSProperties = { objectFit: 'cover' };
 // Square tiles keep the shop grid uniform regardless of each photo's crop.
 const TILE_ASPECT = '1 / 1';
 
-export default function ProductCard({ p, href }: ProductCardProps) {
+export default function ProductCard({ p, href, headingLevel = 'h3' }: ProductCardProps) {
+  const Heading = headingLevel;
   // White tile to match the product photos themselves (shot on white).
   const fg = (PRODUCT_COLORS[p.id] ?? { fg: 'var(--platinum)' }).fg;
   const colors = { bg: '#ffffff', fg };
@@ -149,7 +152,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
 
         {/* Info — name, price, rating, then the single View details button */}
         <div style={{ padding: '18px 18px 20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{
+          <Heading style={{
             fontSize: 15.5,
             fontWeight: 700,
             lineHeight: 1.25,
@@ -159,7 +162,7 @@ export default function ProductCard({ p, href }: ProductCardProps) {
             <Link href={href} style={{ color: 'var(--ink)', textDecoration: 'none' }}>
               {p.name}
             </Link>
-          </h3>
+          </Heading>
           {/* 🔴 `p.sub` — "Lowest strength", "Mid strength" — is GONE from the
               card (owner's instruction, 2026-09-06). It restated the product
               name: "15 mg 7OH Tablet - Berry Cherry" already says 15 mg, so a

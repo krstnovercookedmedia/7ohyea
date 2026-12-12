@@ -93,7 +93,7 @@ export default function ContactPage() {
               </div>
             ) : (
               <>
-                <h3 style={{ fontSize: 19, marginBottom: 18 }}>Send us a message</h3>
+                <h2 style={{ fontSize: 19, marginBottom: 18 }}>Send us a message</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div className="grid-form-2col">
                     <FormField label="Name" placeholder="Your name" value={f.name} onChange={v => setK('name', v)} />
@@ -123,14 +123,14 @@ export default function ContactPage() {
             {CONTACT_BLOCKS.map((b, i) => (
               <AnimateIn key={i} delay={(i + 1) as 1 | 2 | 3}>
                 <div className="card card-hover" style={{ padding: 22 }}>
-                  <h4 style={{ fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>{b.h}</h4>
+                  <h3 style={{ fontSize: 12.5, fontFamily: 'var(--mono)', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>{b.h}</h3>
                   {b.lines.map((l, j) => <div key={j} style={{ fontSize: 15, color: 'var(--ink-2)', marginBottom: 3 }}>{l}</div>)}
                 </div>
               </AnimateIn>
             ))}
             <AnimateIn delay={4}>
               <div className="card" style={{ padding: 22, background: 'var(--forest-darker)', color: 'var(--paper)', border: 'none' }}>
-                <h4 style={{ fontSize: 15, marginBottom: 6 }}>Research use only</h4>
+                <h3 style={{ fontSize: 15, marginBottom: 6 }}>Research use only</h3>
                 <p style={{ fontSize: 13.5, color: '#c7ccd4', lineHeight: 1.55, marginBottom: 10 }}>
                   Our products are supplied strictly for laboratory and analytical research, and are not intended for human consumption. Always follow local regulations and your lab&apos;s safety protocols.
                 </p>
