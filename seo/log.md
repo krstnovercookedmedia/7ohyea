@@ -1,3 +1,4 @@
+- 2026-12-13 Sweep follow-up on branch seo-sweep-2026-12-13 (not pushed): /shop title+meta, 6 broken city descriptions, Toronto, /reviews title, /legality trim, /learn Before-you-order + FAQPage, new /tablets-vs-powder and /compare-7oh-suppliers, lemon-mit-100 now linked. Blog edits in seo/apply-blog-seo-sweep-2026-12-13.js (owner paste).
 - 2026-12-11 Linked /7oh-near-me from home page and all 15 city pages (cde4f97) https://7ohyea.ca/7oh-near-me
 - 2026-12-10 Mint Berry product page renders the right product on first paint (0de8845) https://7ohyea.ca/product/25mg-full-spec-mitragynine-mint-berry
 - 2026-12-08 Added /7oh-near-me (085a53b)

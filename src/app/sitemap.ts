@@ -32,6 +32,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/sr-17018`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: STATIC_LASTMOD['/sr-17018'] },
     // "7oh near me" landing page and hub for the city pages (2026-12-08).
     { url: `${BASE}/7oh-near-me`, priority: 0.85, changeFrequency: 'monthly' as const, lastModified: STATIC_LASTMOD['/7oh-near-me'] },
+    // Guides added 2026-12-13 (AI-visibility prompts on format and sourcing).
+    { url: `${BASE}/tablets-vs-powder`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: STATIC_LASTMOD['/tablets-vs-powder'] },
+    { url: `${BASE}/compare-7oh-suppliers`, priority: 0.6, changeFrequency: 'monthly' as const, lastModified: STATIC_LASTMOD['/compare-7oh-suppliers'] },
     { url: `${BASE}/about`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: STATIC_LASTMOD['/about'] },
     { url: `${BASE}/learn`, priority: 0.8, changeFrequency: 'monthly' as const, lastModified: STATIC_LASTMOD['/learn'] },
     { url: `${BASE}/blog`, priority: 0.8, changeFrequency: 'weekly' as const, lastModified: STATIC_LASTMOD['/blog'] },

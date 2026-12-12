@@ -9,7 +9,31 @@ const SECTIONS = [
   { id: 'dosing', label: 'Handling' },
   { id: 'rules', label: 'Laboratory Use' },
   { id: 'alkaloids', label: "What's Inside" },
+  { id: 'order', label: 'Before You Order' },
   { id: 'faq', label: 'FAQ' },
+];
+
+
+// "Before you order" — added 2026-12-13. Every line below restates a fact that
+// is already on /shipping, /7oh-powder, /legality or the product pages; nothing
+// here is new information. ⚠️ Testing claims follow the owner's record: the
+// POWDER is sent to a third-party lab, the pressed tablets are not separately
+// tested, and the powder's COA is sent by email on request (no per-batch COA).
+// No prices, no stock, no delivery promise beyond the posted cutoff.
+const BEFORE_YOU_ORDER = [
+  { t: 'Ships within Canada', d: 'Orders ship tracked from British Columbia to Canadian addresses only. Shipping stays domestic, so there is no customs wait, no border fee and no USD exchange.' },
+  { t: 'Tablets or powder', d: 'Tablets come in 15, 30, 50 and 80 mg and are pressed in British Columbia from third-party tested powder. Powder is sold by weight from 0.5 g.' },
+  { t: 'What is tested', d: 'The powder is sent to a third-party lab. The tablets are pressed from that powder and are not tested separately. The powder\'s certificate of analysis is available by email on request.' },
+  { t: 'Compare like with like', d: 'A powder price is for a weight and a tablet price is for one tablet, so check the weight or count next to a price before comparing.' },
+  { t: 'Shipping and returns', d: 'Order by 2 PM PT on a business day for same-day dispatch. Your shipping cost is calculated from your address at checkout. Unopened items can be returned within 30 days.' },
+  { t: 'Who can order', d: 'Customers must be 19 or older. Everything is sold for laboratory and research use only, not for human consumption.' },
+];
+
+const ORDER_FAQS = [
+  { q: 'What should I check before ordering 7-OH in Canada?', a: 'Check that the seller ships within Canada, what the listed testing covers (powder or finished tablet), whether a price is per weight or per tablet, the dispatch cutoff and the return terms. Our legality page links the official sources for where 7-OH stands in Canada.' },
+  { q: 'Do you ship across Canada?', a: 'Yes. Orders ship tracked from British Columbia to addresses across Canada. We do not ship outside Canada.' },
+  { q: 'Is the powder lab-tested?', a: 'The powder is sent to a third-party lab for testing. You can ask us for its certificate of analysis by email. We do not ship a batch-specific certificate with every order, and the pressed tablets are not tested separately.' },
+  { q: 'Can I return an order?', a: 'Unopened items can be returned within 30 days. Our shipping page has the details.' },
 ];
 
 export default function LearnPage() {
@@ -166,11 +190,49 @@ export default function LearnPage() {
           </div>
         </section>
 
+        {/* BEFORE YOU ORDER */}
+        <section id="sec-order" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
+          {/* ⚠️ The FAQPage schema is built from the SAME ORDER_FAQS array rendered below. */}
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: ORDER_FAQS.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+          }) }} />
+          <AnimateIn>
+            <div style={{ marginBottom: 36 }}>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · Before You Order</span>
+              <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                What to check before you order.
+              </h2>
+            </div>
+          </AnimateIn>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, marginBottom: 40 }}>
+            {BEFORE_YOU_ORDER.map(c => (
+              <div key={c.t} className="card" style={{ padding: 22 }}>
+                <h3 style={{ fontSize: 16.5, fontWeight: 700, marginBottom: 8 }}>{c.t}</h3>
+                <p style={{ fontSize: 14.5, color: 'var(--ink-3)', lineHeight: 1.65, margin: 0 }}>{c.d}</p>
+              </div>
+            ))}
+          </div>
+          <div style={{ maxWidth: 720, display: 'flex', flexDirection: 'column', gap: 22 }}>
+            {ORDER_FAQS.map(f => (
+              <div key={f.q}>
+                <h3 style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>{f.q}</h3>
+                <p style={{ fontSize: 15, color: 'var(--ink-2)', lineHeight: 1.7, margin: 0 }}>{f.a}</p>
+              </div>
+            ))}
+          </div>
+          <p style={{ fontSize: 15, color: 'var(--ink-2)', lineHeight: 1.7, marginTop: 24, maxWidth: 720 }}>
+            More detail: <Link href="/shipping">shipping and returns</Link>, <Link href="/legality">legality in Canada</Link>,{' '}
+            <Link href="/tablets-vs-powder">tablets vs powder</Link> and <Link href="/compare-7oh-suppliers">what to compare in a supplier</Link>.
+          </p>
+        </section>
+
         {/* FAQ */}
         <section id="sec-faq" style={{ scrollMarginTop: 130, marginBottom: 80 }}>
           <AnimateIn>
             <div style={{ marginBottom: 36 }}>
-              <span className="eyebrow" style={{ marginBottom: 12 }}>04 · FAQ</span>
+              <span className="eyebrow" style={{ marginBottom: 12 }}>05 · FAQ</span>
               <h2 className="display" style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, letterSpacing: '-0.025em' }}>
                 Honest answers.
               </h2>

@@ -189,6 +189,8 @@ export default function Footer() {
                 { href: '/learn', label: 'Handling & Purity' },
                 { href: '/legality', label: 'Is 7OH Legal?' },
                 { href: '/7oh-near-me', label: '7OH Near Me' },
+                { href: '/tablets-vs-powder', label: 'Tablets vs Powder' },
+                { href: '/compare-7oh-suppliers', label: 'Compare Suppliers' },
                 { href: '/reviews', label: 'Customer Reviews' },
                 { href: '/learn#sec-faq', label: 'Legal Status' },
                 { href: '/blog', label: 'Blog' },

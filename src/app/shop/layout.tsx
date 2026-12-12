@@ -21,9 +21,14 @@ export const metadata: Metadata = {
   // described in the other direction.
   // ⚠️ Changed 2026-11-25 to the sprint brief's wording, verbatim, on the
   // agency's instruction. "Buy 7OH Canada" now lives on the home page alone.
-  title: 'Shop 7OH Tablets & Powder Canada | Lab-Tested',
+  // ⚠️ 2026-12-13: the owner approved replacing the sprint-brief title above.
+  // /shop's click share collapsed (about 2,480 impressions a week in the
+  // 28 days to 12-09, 687 in 12-06..12-12) while /cities/london took "7oh canada".
+  // The new title answers the buying query directly and drops "Lab-Tested",
+  // which the testing-claims guard polices (see testingCopy.test.ts).
+  title: 'Where to Buy 7OH in Canada | Tablets & Powder',
   description:
-    'Browse 7OH tablets (15, 30, 50 mg), MGM-15, mitragynine and powder. Third-party tested powders, ships from BC. Research use only.',
+    'Shop 7OH, MGM-15 and mitragynine tablets and powders. Third-party tested powders, tracked shipping across Canada from BC. Research use only.',
   alternates: { canonical: '/shop' },
   openGraph: {
     title: 'Buy 7OH in Canada — Shop Tablets & Powder | 7OHYEA',

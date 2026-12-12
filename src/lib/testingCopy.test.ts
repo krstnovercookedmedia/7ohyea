@@ -69,7 +69,6 @@ const strip = (s: string) =>
 const SPRINT_BRIEF_COPY = [
   'Buy 7OH Canada | Lab-Tested 7-OH Tablets, 7OHYEA',
   'Lab-tested 7-hydroxymitragynine research tablets in 15, 30 and 50 mg. Pressed in British Columbia, COA posted, ships Canada-wide. Research use only.',
-  'Shop 7OH Tablets & Powder Canada | Lab-Tested',
   'Browse lab-tested 7OH tablets (15, 30, 50 mg), MGM-15, mitragynine and powder. Third-party COAs, ships from BC. Research use only.',
   '50 mg 7-hydroxymitragynine research tablet, orange. Third-party lab report posted for the source powder. Ships from BC. Research use only, not for human consumption.',
   '30 mg 7-hydroxymitragynine research tablet, strawberry lime. COA posted for the powder used. Ships Canada-wide from BC. Research use only.',

@@ -91,6 +91,8 @@ ${line('/learn', 'Handling, purity and laboratory-use principles. Framed for lab
 ${line('/legality', "The legal position of 7-hydroxymitragynine in Canada, in the site's own words.")}
 ${line('/shipping', 'Dispatch cutoff, BC origin, carriers and what is on the parcel.')}
 ${line('/7oh-near-me', 'Online-only, no walk-in store: how delivery works across Canada, with links to every city page.')}
+${line('/tablets-vs-powder', 'How the tablet and powder formats differ: how each is sold, what is tested, and how to compare prices.')}
+${line('/compare-7oh-suppliers', 'A checklist of questions to ask any Canadian 7OH supplier, with how 7OHYEA answers each.')}
 ${line('/reviews', 'Customer reviews, every one from a real submitted row.')}
 ${line('/blog', 'Long-form articles on 7OH, mitragynine and related compounds.')}
 ${line('/about', `Who ${SITE.brandName} is.`)}
