@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const DESCRIPTION =
-  'Plain-spoken writing about kratom and 7OH: the science, lab handling and storage, testing and sourcing, and the transparency the category usually skips.';
+  'Plain-spoken writing about kratom and 7OH: the science, lab handling and storage, testing and sourcing, and the transparency the category skips.';
 
 /**
  * Per-page metadata, so each page of the listing describes itself.
