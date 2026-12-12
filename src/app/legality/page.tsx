@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   // position ~7 (GSC, Sep–Dec 2026) with a description that only described.
   title: 'Is 7OH Legal in Canada? Canadian Status (Dec 2026)',
   description:
-    'Short answer: 7-OH is not listed under Canada’s Controlled Drugs and Substances Act as of December 2026. What that means, buying 7OH in Canada, and why US rules do not apply here.',
+    'Short answer: 7-OH is not listed under Canada’s Controlled Drugs and Substances Act as of December 2026. What that means and why US rules do not apply here.',
   alternates: { canonical: '/legality' },
 };
 

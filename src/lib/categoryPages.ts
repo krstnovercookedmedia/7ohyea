@@ -78,7 +78,7 @@ export const CATEGORY_PAGES: CategoryPage[] = [
     cats: ['sr17018'],
     title: 'SR-17018 Canada | SR17018 Tablets & Powder',
     description:
-      'SR-17018 (SR17018) research tablets and 99% pure powder sold by weight, shipped Canada-wide from British Columbia. A distinct compound from 7-OH. Research use only.',
+      'SR-17018 (SR17018) research tablets and 99% pure powder sold by weight, shipped Canada-wide from British Columbia. Distinct from 7-OH. Research use only.',
     h1: 'SR-17018',
     crumb: 'SR-17018',
   },
