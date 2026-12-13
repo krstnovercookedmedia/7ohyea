@@ -24,7 +24,7 @@ export const CITIES: CityContent[] = [
     "metaTitle": "7OH in Toronto | Order Online, Ships from BC",
     "metaDescription": "Order 7OH tablets for delivery to Toronto and the GTA. Order by 2 PM PT on a business day for same-day dispatch from BC. Research use only.",
     "h1": "Buy 7OH Tablets in Toronto",
-    "intro": "Toronto's largest selection of 7OH tablets pressed from tested powders, shipped directly to your door. Whether you're in the downtown core, North York, Scarborough, or Etobicoke, we deliver premium 7-hydroxymitragynine tablets with same-day processing on orders placed before 2 PM PT.",
+    "intro": "7OH tablets for Toronto, pressed from third-party lab-tested powder, shipped directly to your door. Whether you're in the downtown core, North York, Scarborough, or Etobicoke, we deliver premium 7-hydroxymitragynine tablets with same-day processing on orders placed before 2 PM PT.",
     "body": "7OHYea is Canada's trusted source for pure 7OH tablets. The powders our tablets are pressed from are third-party lab tested for potency and purity, so you know what the material is. No fillers, no guesswork. We ship from within Canada, which means no customs delays, no seized packages, and no surprise duties. Toronto customers typically receive orders within 1-2 business days via tracked shipping. Our 30mg tablets are pressed to a precise strength for consistency, so results are reliable from lot to lot. Unlike overseas vendors, we're a Canadian-owned operation with local customer support. Have questions about shipping or product selection? We're here to help, and we understand Canadian regulations. We process and ship Monday to Friday from our Canadian facility, with full tracking provided on every order. Orders are packed and dispatched from British Columbia Monday to Friday, so the same-day cut-off is 2 PM Pacific, which is 5 PM Eastern. Parcels travel by Purolator Express with tracking, and the shipping cost is calculated at checkout from your postal code and shown before you pay.",
     "faq": [
       {
@@ -41,7 +41,7 @@ export const CITIES: CityContent[] = [
       },
       {
         "q": "What's the difference between 7OH and kratom?",
-        "a": "7OH (7-hydroxymitragynine) is the primary active alkaloid in kratom, isolated and concentrated into precise tablet form for consistent strength from tablet to tablet."
+        "a": "7OH (7-hydroxymitragynine) is a minor alkaloid found in trace amounts in kratom leaf. Our tablets are pressed from isolated 7OH at a defined strength, so the content is consistent from tablet to tablet."
       },
       {
         "q": "Which areas around Toronto do you deliver to?",
@@ -58,15 +58,15 @@ export const CITIES: CityContent[] = [
     "slug": "vancouver",
     "name": "Vancouver",
     "province": "BC",
-    "metaTitle": "Buy 7OH Tablets in Vancouver | Lab-Tested",
-    "metaDescription": "Premium 7OH tablets shipped fast to Vancouver & the Lower Mainland. Tested material, no customs. Order from Canada's trusted 7OH source.",
+    "metaTitle": "7OH in Vancouver | Ships from BC, Research Use Only",
+    "metaDescription": "7OH tablets for Vancouver and the Lower Mainland, dispatched from British Columbia by Purolator Express. No customs. Research use only.",
     "h1": "Buy 7OH Tablets in Vancouver",
-    "intro": "Vancouver's go-to source for premium 7OH tablets. We ship directly across the Lower Mainland, from downtown Vancouver to Burnaby, Richmond, and beyond. No customs, no delays, just pure 7-hydroxymitragynine, pressed from tested material delivered to your door.",
-    "body": "7OHYea serves hundreds of customers across British Columbia, with Vancouver being our largest West Coast market. Our tablets are manufactured and shipped within Canada, eliminating the border headaches that plague international kratom vendors. Every tablet is pressed from third-party tested powder. Our 30mg tablets are the gold standard for consistent 7OH strength, and a cleaner reference material than raw kratom powder. Vancouver orders ship with full tracking and typically arrive within 2-3 business days. We know BC customers value transparency, which is why the 7OH powder our tablets are pressed from goes to a third-party lab for testing first. Shipping is calculated at checkout across all of BC. We ship Monday to Friday, and our Canadian support team is available to answer any questions about products or your order status. Orders are packed and dispatched from British Columbia Monday to Friday, with a 2 PM Pacific cut-off for same-day dispatch. Parcels travel by Purolator Express with tracking, and the shipping cost is calculated at checkout from your postal code and shown before you pay.",
+    "intro": "7OH tablets for Vancouver, Burnaby, Richmond and the rest of the Lower Mainland. They are pressed in British Columbia from third-party lab-tested powder and dispatched from BC, so your parcel stays in the province and never goes through customs.",
+    "body": "7OHYEA is based in British Columbia, so Vancouver and Lower Mainland orders ship from within the province. There is no customs, no duty and no border delay. The 7OH powder our tablets are pressed from goes to a third-party lab for purity and alkaloid testing first. Orders are packed and dispatched Monday to Friday, with a 2 PM Pacific cut-off for same-day dispatch. Parcels travel by Purolator Express with tracking, and the shipping cost is calculated at checkout from your postal code and shown before you pay. Everything we sell is for laboratory and analytical use only, to buyers 19 or older. Not in Vancouver? The same dispatch applies to Surrey, Victoria and every other BC address.",
     "faq": [
       {
         "q": "How long does shipping take to Vancouver?",
-        "a": "Vancouver and Lower Mainland orders typically arrive in 2-3 business days with full tracking."
+        "a": "Orders ship from British Columbia by Purolator Express with tracking, usually in 1 to 2 business days. Orders placed before 2 PM PT ship the same day."
       },
       {
         "q": "Is 7OH legal in British Columbia?",
