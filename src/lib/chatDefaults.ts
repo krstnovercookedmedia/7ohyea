@@ -42,7 +42,7 @@ export const DEFAULT_FAQS: ChatFaq[] = [
   // widget promised Monday dispatch on the Friday before Labour Day while the
   // countdown on the same screen said "closed Labour Day" — the site
   // contradicting itself, which is worse than either answer alone.
-  { q: 'Shipping times?', a: 'We ship from within Canada (BC). Orders placed before 2:00 PM PT on a business day are dispatched the same day. There is no weekend or statutory-holiday dispatch, so a Friday-afternoon, weekend or holiday order goes out on the next business day. Most addresses get the parcel within 2–4 business days after that, often faster in BC. Tracking is emailed once it ships.' },
+  { q: 'Shipping times?', a: 'We ship from within Canada (BC). Orders placed before 2:00 PM PT on a business day are dispatched the same day. There is no weekend or statutory-holiday dispatch, so a Friday-afternoon, weekend or holiday order goes out on the next business day. Most addresses get the parcel within 1–2 business days after that. Tracking is emailed once it ships.' },
   { q: 'Shipping cost?', a: 'Shipping is calculated from your delivery address at checkout, and the exact amount is shown in your order summary before you pay. Everything ships tracked from within Canada.' },
   { q: 'Payment methods?', a: 'We accept Interac e-Transfer, credit or debit card (Visa, Mastercard, Amex) and crypto (USDC). You choose at checkout, and the payment details appear on the screen after you place your order — for e-Transfer, add your order number (ORD-…) as the reference.' },
   { q: 'Returns & damaged orders', a: "Because these are research materials, opened items can't be returned. Unopened items in original packaging can be returned within 30 days (less shipping). If an order arrives damaged or incorrect, contact us within 7 days and we'll replace it." },
@@ -51,7 +51,7 @@ export const DEFAULT_FAQS: ChatFaq[] = [
 ];
 
 export const DEFAULT_CANNED: ChatCanned[] = [
-  { label: 'Shipping', text: 'We ship from within Canada (BC). Orders placed before 2:00 PM PT on a business day are dispatched the same day; weekend and statutory-holiday orders go out on the next business day. Most addresses get the parcel within 2–4 business days after that. Tracking is emailed once it ships.' },
+  { label: 'Shipping', text: 'We ship from within Canada (BC). Orders placed before 2:00 PM PT on a business day are dispatched the same day; weekend and statutory-holiday orders go out on the next business day. Most addresses get the parcel within 1–2 business days after that. Tracking is emailed once it ships.' },
   { label: 'Shipping cost', text: 'Shipping is worked out from your delivery address at checkout, and the exact amount is shown in your order summary before you pay.' },
   { label: 'Payment', text: 'We accept Interac e-Transfer, card (Visa, Mastercard, Amex) and crypto (USDC) — you pick at checkout and the details show on the payment screen after you order. For e-Transfer, please add your order number (ORD-…) as the reference/message.' },
   { label: 'Returns', text: "Opened research materials can't be returned. Unopened items in original packaging can be returned within 30 days (less shipping). Damaged or incorrect orders are replaced. Just contact us within 7 days." },

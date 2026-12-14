@@ -47,7 +47,7 @@ const FAQS: LandingFaq[] = [
   },
   {
     q: 'How fast does 7OH powder ship?',
-    a: 'Orders placed before the dispatch cutoff on a business day go out the same day, tracked, in plain packaging, and most Canadian addresses receive them within 2 to 4 business days. Those are carrier estimates, not guarantees. Our shipping page has the cutoff time and details.',
+    a: 'Orders placed before the dispatch cutoff on a business day go out the same day, tracked, in plain packaging, and most Canadian addresses receive them within 1 to 2 business days. Those are carrier estimates, not guarantees. Our shipping page has the cutoff time and details.',
   },
 ];
 

@@ -44,7 +44,7 @@ export default function CheckoutSuccessPage() {
             {[
               { n: '01', t: 'Order processing', d: 'We batch and verify your items within 1 business day.' },
               { n: '02', t: 'Shipped from BC', d: 'Discreet packaging, tracking number emailed to you.' },
-              { n: '03', t: 'Delivery', d: 'Canada-wide · 2–4 business days standard.' },
+              { n: '03', t: 'Delivery', d: 'Canada-wide · 1–2 business days.' },
             ].map(step => (
               <div key={step.n} style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
                 <span className="mono" style={{ fontSize: 13, fontWeight: 700, color: 'var(--forest)', minWidth: 28 }}>{step.n}</span>

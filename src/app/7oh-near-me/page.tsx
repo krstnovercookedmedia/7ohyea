@@ -42,7 +42,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'How fast will my order arrive?',
-    a: `Orders placed before ${SITE.shipping.cutoffLabel} on a business day are dispatched the same day; after that they go out the next business day. There is no dispatch on Saturday or Sunday. Most Canadian addresses then receive the parcel within 2–4 business days, and British Columbia is often faster. Those are carrier estimates, not guarantees, and tracking is emailed as soon as the label is created.`,
+    a: `Orders placed before ${SITE.shipping.cutoffLabel} on a business day are dispatched the same day; after that they go out the next business day. There is no dispatch on Saturday or Sunday. Most Canadian addresses then receive the parcel within 1–2 business days. Those are carrier estimates, not guarantees, and tracking is emailed as soon as the label is created.`,
   },
   {
     q: 'Can I pick up my order locally?',
@@ -91,7 +91,7 @@ export default async function SevenOhNearMePage() {
           <strong>There is no 7OHYEA store to walk into. We are online only, and we ship to your
           door from British Columbia.</strong> Order before {SITE.shipping.cutoffLabel} on a business
           day and your order is dispatched the same day. Most Canadian addresses receive it within
-          2–4 business days, tracked, in plain packaging.
+          1–2 business days, tracked, in plain packaging.
         </p>
         <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--ink-2)', marginBottom: 32 }}>
           Our 7OH tablets are pressed in British Columbia from 7OH powder that goes to a
