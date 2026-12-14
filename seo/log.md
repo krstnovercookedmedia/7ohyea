@@ -3,3 +3,4 @@
 - 2026-12-10 Mint Berry product page renders the right product on first paint (0de8845) https://7ohyea.ca/product/25mg-full-spec-mitragynine-mint-berry
 - 2026-12-08 Added /7oh-near-me (085a53b)
 - 2026-12-12 Setup: seo/ state files created; health check run (no code change)
+- 2026-12-15 Applied blog edits directly in Supabase (5 posts: custom-7oh-dosage, mgm-15-vs-7oh, buy-7oh-in-canada guide excerpt, 7oh-vs-7-hydroxymitragynine excerpt, can-you-order-7oh rewrite). Backup: table blog_posts_backup_2026_12_15. Skipped the 12-13 end-of-post MGM buy block (duplicate of the 12-14 one).
