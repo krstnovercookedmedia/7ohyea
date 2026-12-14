@@ -94,7 +94,14 @@ describe('money goes to the payment address', () => {
     // ⚠️ The closing anchor is CODE, not the comment that reads as the obvious
     // divider — `noComments()` strips it, so anchoring there failed against
     // perfectly correct source. Anchor on something that survives the strip.
-    const block = between(emails, "payment_method === 'etransfer'", 'const payUrl', 1200);
+    //
+    // ⚠️ Re-anchored 2026-12-14: it closed on `const payUrl`, which the pay
+    // link's removal deleted, so it failed against correct source — the second
+    // time this one assertion has been broken by its own anchor rather than by
+    // the property it checks. `const cardOnPage` is the next declaration and
+    // is load-bearing in its own right (`cardOnPageEmail.test.ts` pins its
+    // exact spelling), so it cannot quietly vanish the same way.
+    const block = between(emails, "payment_method === 'etransfer'", 'const cardOnPage', 1200);
     expect(block).toMatch(/etransferEmail:\s*SITE\.etransferEmail/);
   });
 });

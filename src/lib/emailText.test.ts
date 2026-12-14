@@ -13,9 +13,16 @@ const src = (p: string) => strip(readFileSync(join(__dirname, p), 'utf8'));
 
 describe('htmlToText', () => {
   it('🔴 keeps a link TARGET, not just its words', () => {
-    // The order-received email's only route to paying is its "Pay by card"
-    // button. A text part reducing that to two words leaves a customer reading
-    // this version with no way to pay at all.
+    // A text part that reduces a link to its words leaves a customer reading
+    // that version unable to act on it — the shipped email's tracking link,
+    // the auth templates' reset link, an unsubscribe.
+    //
+    // ⚠️ This comment named the order-received email's "Pay by card" button
+    // until 2026-12-14, when that link was removed at the owner's instruction
+    // (see `orderEmails.ts`). The INPUT here is synthetic and the rule is
+    // general, so the test is unchanged — only the example it cited had
+    // stopped being true, which is exactly the sort of stale justification
+    // that gets a live guard deleted by a later reader.
     expect(htmlToText('<p><a href="https://7ohyea.ca/pay" style="color:#fff">Pay by card</a></p>'))
       .toBe('Pay by card (https://7ohyea.ca/pay)');
   });

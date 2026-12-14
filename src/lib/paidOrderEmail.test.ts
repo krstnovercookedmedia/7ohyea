@@ -22,6 +22,22 @@ import { join } from 'node:path';
 import { orderPlacedEmail } from './orderEmails';
 import { PRODUCTS } from './products';
 
+/**
+ * The card instruction block ALONE.
+ *
+ * 🔴 A whole-email match for the amount is satisfied by the summary table's
+ * own "Total $X CAD" row, so an assertion written that way passes while the
+ * instructions have lost the figure entirely — caught by mutation on
+ * 2026-12-14, the day the pay link was removed and the amount became the one
+ * value the customer carries to the payment page by hand.
+ */
+export function cardBlock(html: string): string {
+  const at = html.indexOf('Complete your card payment');
+  if (at === -1) return '';
+  const end = html.indexOf('</div>', at);
+  return html.slice(at, end === -1 ? undefined : end);
+}
+
 const base = {
   order_number: 'ORD-TEST123',
   name: 'Jane Doe',
@@ -82,16 +98,22 @@ describe('a paid order gets a receipt, not a bill', () => {
 });
 
 describe('an unpaid order is untouched', () => {
-  it('🔴 a pending card order still gets its pay button', async () => {
-    // The whole point of the original email. If this ever goes quiet, every
-    // card customer is left with no way to pay from their inbox.
+  it('🔴 a pending card order still gets its payment instructions', async () => {
+    // The whole point of the original email. If this block ever goes quiet,
+    // every card customer is left with nothing in their inbox telling them
+    // the order is unpaid or what it costs.
+    //
+    // ⚠️ Rewritten 2026-12-14 in the change that removed the pay LINK, per the
+    // standing rule. It read `/Pay \$/` and `/\/pay/`, i.e. it pinned the
+    // button. The property — an unpaid order is still told how to pay, and
+    // for how much — is unchanged and still checked here.
     const { subject, html } = await orderPlacedEmail(
       { ...base, payment_method: 'card', payment_status: 'pending' },
       PRODUCTS,
     );
     expect(subject).toMatch(/Order received/i);
-    expect(html).toMatch(/Pay \$/);
-    expect(html).toMatch(/\/pay/);
+    expect(html).toMatch(/Complete your card payment/);
+    expect(cardBlock(html)).toMatch(/\$53\.76 CAD/);
   });
 
   it('a card order with NO status is treated as unpaid', async () => {
@@ -102,7 +124,8 @@ describe('an unpaid order is untouched', () => {
       PRODUCTS,
     );
     expect(subject).toMatch(/Order received/i);
-    expect(html).toMatch(/Pay \$/);
+    expect(html).toMatch(/Complete your card payment/);
+    expect(cardBlock(html)).toMatch(/\$53\.76 CAD/);
   });
 
   it('a pending crypto order still gets its wallet instructions', async () => {

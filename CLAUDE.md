@@ -509,6 +509,40 @@ re-propose rendering text as a picture to hide it from search.**
 - **Card:** the order is placed first, then the customer pays via a **Square**
   hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)
   or the fallback Square link. Card statement shows **"Ember Peaks Inc."**
+  - 🔴 **THE ORDER EMAIL CARRIES NO PAYMENT LINK — owner's instruction
+    2026-12-14, reaffirmed after the cost was put to them.** It rendered a
+    `Pay $X by card →` button to `absoluteUrl('/pay')`; the block now names the
+    amount and the statement name, says the link is on the order screen, and
+    offers a reply. **Measured, so this is not re-filed as an oversight:** card
+    is **63% of orders** (800 of 1,267 in the 30 days to 2026-12-14, ~27/day) at
+    a **98.4%** pay rate, and that button was the **only** route to paying once
+    the customer left `/cart` — `/account/orders/[id]`'s pay-later panel is
+    **e-Transfer only**, and most card buyers are guests with no order page at
+    all. The 13 pending card orders in that window are exactly who it was for.
+    🔑 **It was never about hiding anything from the processor and must not be
+    re-argued that way.** The button pointed at `https://7ohyea.ca/pay` — our
+    own domain, which redirects — so no processor URL has ever appeared in this
+    email, in the HTML or in the text part. Verified by rendering a real card
+    order: **zero `href`s**.
+    ⚠️ Pinned **in the direction it was decided** by `siteUrl.test.ts`, on the
+    source *and* on the rendered HTML — a link assembled at run time is
+    invisible to a source check. **Six mutations verified.** The launch-day
+    guard it replaced (no hand-rolled `NEXT_PUBLIC_SITE_URL ||` origin) is
+    unchanged and still sweeps every file.
+    ⚠️ **The amount assertion must be sliced to the card block.** A whole-email
+    match is satisfied by the summary table's own "Total $X CAD" row, so the
+    instructions can lose the figure and pass — caught by mutation, and it
+    matters more now that the amount is the one value a customer carries to the
+    payment page by hand. `cardBlock()` in `paidOrderEmail.test.ts`.
+    ⚠️ **Four tests were rewritten in the same change** that made them false,
+    per the standing rule, plus one re-anchored: `etransferAddress.test.ts`
+    closed its e-Transfer slice on `const payUrl`, which this deleted, so it
+    failed against correct source — the second time that one assertion has been
+    broken by its own anchor rather than by the property it checks.
+    ⏭️ **If it ever needs a route back that is not a direct payment link**, the
+    shape is a **guest order page behind a signed link** — keeps a way to pay,
+    gives card the pay-later screen e-Transfer already has, and the email points
+    at the order rather than at payment.
   - **Known gap, no fix available yet:** the hosted link takes a customer-entered
     amount and carries **no order reference**, so underpayment isn't validated and
     reconciliation is manual guesswork (two orders with the same total are

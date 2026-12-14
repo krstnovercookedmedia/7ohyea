@@ -1,7 +1,6 @@
 import { orderItemsHtml, emailWrapper, escapeHtml } from './email';
 import { renderEmail } from './emailTemplates';
 import { orderLines, type OrderLineItem } from './orderLine';
-import { absoluteUrl } from './seo';
 import { SITE } from '@/config/site';
 import { getEtransferPayment } from './etransferPaymentServer';
 import { createServiceClient } from './supabase';
@@ -164,16 +163,34 @@ export async function orderPlacedEmail(
   }
 
   // Card / crypto: an order-received email with the matching next step.
-  // 🔴 `absoluteUrl()`, never a hand-rolled env read with its own fallback.
-  // This line used to be `process.env.NEXT_PUBLIC_SITE_URL ||
-  // 'https://7ohyea.vercel.app'`, so with the variable unset the "Pay by
-  // card" button in the order email pointed at the preview origin — which
-  // carries Vercel Authentication, so the customer clicking Pay reached a
-  // Vercel LOGIN PAGE and could not pay at all. Found on launch day, live.
-  // Every other fallback in the codebase names the real domain; this one
-  // was the outlier, and the whole point of SITE_URL being a constant in
-  // seo.ts is that no call site gets to invent its own answer.
-  const payUrl = absoluteUrl('/pay');
+  //
+  // 🔴 **THIS EMAIL CARRIES NO PAYMENT LINK — owner's instruction, 2026-12-14,
+  // reaffirmed after the cost below was put to them.** It used to render a
+  // `Pay $X by card →` button to `absoluteUrl('/pay')`.
+  //
+  // ⚠️ **What it costs, measured rather than guessed, so a later reader is not
+  // tempted to "restore" it as an oversight.** Card is **63% of orders** (800
+  // of 1,267 in the 30 days to 2026-12-14, ~27/day) at a 98.4% pay rate, and
+  // this button was the ONLY route to paying once the customer left the
+  // checkout screen: `/account/orders/[id]`'s pay-later panel is e-Transfer
+  // only, and most card buyers check out as guests, so they have no order page
+  // at all. The copy therefore no longer promises a page it cannot reach — it
+  // names the amount, the screen the link is on, and a way back to us.
+  //
+  // 🔑 **The removal is NOT about concealing anything from the processor, and
+  // must not be re-argued on that basis.** The button pointed at
+  // `https://7ohyea.ca/pay` — our own domain, which redirects — so no
+  // processor URL has ever appeared in this email, in the HTML or in the
+  // plain-text part `emailText.ts` derives from it.
+  //
+  // History worth keeping, because the sweep that guards it is still live:
+  // `payUrl` was once `process.env.NEXT_PUBLIC_SITE_URL ||
+  // 'https://7ohyea.vercel.app'`, so with the variable unset the button
+  // pointed at the PREVIEW origin — which carries Vercel Authentication, so a
+  // customer clicking Pay reached a Vercel login page and could not pay at
+  // all. Found live on launch day. `siteUrl.test.ts` still sweeps every file
+  // for that fallback; what it no longer asserts is that this email builds a
+  // pay link, because it does not.
 
   // 🔴 A CARD CHARGED ON OUR OWN PAGE IS NEVER SENT A PAY BUTTON. See
   // `card_on_page` above: this email leaves before the charge is attempted, so
@@ -195,8 +212,7 @@ export async function orderPlacedEmail(
     : o.payment_method === 'card'
     ? `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your card payment</p>
-             <p style="margin:0 0 12px;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total} CAD</strong> on our secure card page, entering your order total as the amount. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
-             <a href="${payUrl}" style="display:inline-block;background:#df413f;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Pay $${total} by card →</a>
+             <p style="margin:0;font-size:13px;color:#374151;line-height:1.55">Pay <strong>$${total} CAD</strong> using the card link on your order screen, entering your order total as the amount. If you have closed it, reply to this email and we will send it to you. Your statement will show <strong>&ldquo;Ember Peaks Inc.&rdquo;</strong></p>
            </div>`
     : `<div style="background:#eaf4ef;border-radius:8px;padding:16px 18px;margin-bottom:24px">
              <p style="margin:0 0 8px;font-size:14px;color:#0f6e47;font-weight:600">Complete your crypto payment</p>

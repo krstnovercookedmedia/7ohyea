@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { orderPlacedEmail } from './orderEmails';
 import { PRODUCTS } from './products';
+import { cardBlock } from './paidOrderEmail.test';
 
 const cart = readFileSync(new URL('../app/cart/page.tsx', import.meta.url), 'utf8');
 const route = readFileSync(new URL('../app/api/orders/route.ts', import.meta.url), 'utf8');
@@ -67,15 +68,26 @@ describe('a card charged on our own page is never asked to pay again', () => {
 });
 
 describe('every other path is untouched', () => {
-  it('🔴 a card order WITHOUT the flag still gets the pay button', async () => {
+  it('🔴 a card order WITHOUT the flag still gets its payment instructions', async () => {
     // False is the safe default: a store with no card charging, or a customer
-    // whose charge failed, still needs the link. This is the mutation that
-    // would strand them.
+    // whose charge failed, still needs telling that the order is unpaid and
+    // what it costs. This is the mutation that would strand them.
+    //
+    // ⚠️ Rewritten 2026-12-14 in the change that removed the pay LINK, per the
+    // standing rule. It read `/Pay \$52\.76 by card/`, i.e. it pinned the
+    // button. The property — the flag's false branch is the one that asks for
+    // payment — is unchanged and still checked.
     const { html } = await orderPlacedEmail(
       { ...base, payment_method: 'card' }, PRODUCTS,
     );
-    expect(html).toMatch(/Pay \$52\.76 by card/);
     expect(html).toMatch(/Complete your card payment/);
+    // 🔴 Scoped to the block, not the whole email: the summary table carries
+    // its own "Total $X CAD" row, which satisfies a whole-email match while
+    // the instructions have lost the figure. Mutation-verified.
+    expect(cardBlock(html)).toMatch(/\$52\.76 CAD/);
+    // And it is still the branch the flag SWITCHES AWAY FROM — the two must
+    // not quietly converge on one wording once the button is gone.
+    expect(html).not.toMatch(/being confirmed/);
   });
 
   it('🔴 the branch STRUCTURALLY cannot fire for anything but card', () => {
