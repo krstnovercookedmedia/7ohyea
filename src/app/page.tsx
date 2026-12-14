@@ -463,7 +463,7 @@ export default function HomePage() {
             <div>
               <h2 className="display" style={{ fontSize: 32 }}>Top Picks</h2>
             </div>
-            <Link href="/shop" className="btn btn-ghost">View all products →</Link>
+            <Link href="/shop" className="btn btn-ghost">Shop 7OH in Canada →</Link>
           </div>
         </AnimateIn>
         {/* `product-rail` + the item count: with fewer products ticked than the

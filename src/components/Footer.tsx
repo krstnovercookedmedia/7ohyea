@@ -147,7 +147,7 @@ export default function Footer() {
                   term this store ranks on, and that is the half that was ever
                   doing any work. */}
               {[
-                { href: '/shop', label: 'All Products' },
+                { href: '/shop', label: 'Buy 7OH in Canada' },
                 { href: '/7oh-tablets', label: '7OH Tablets' },
                 { href: '/7oh-powder', label: '7OH Powder' },
                 { href: '/mgm-15', label: 'MGM-15' },

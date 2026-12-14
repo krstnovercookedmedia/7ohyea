@@ -136,7 +136,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
               <span className="eyebrow" style={{ marginBottom: 12 }}>Fast delivery to {c.name}</span>
               <h2 className="display" style={{ fontSize: 30 }}>Shop our 7OH tablets</h2>
             </div>
-            <Link href="/shop" className="btn btn-ghost">View all products →</Link>
+            <Link href="/shop" className="btn btn-ghost">Buy 7OH online in Canada →</Link>
           </div>
         </AnimateIn>
         {/* Same short-row cap as Top Picks — this rail reads the same
@@ -192,7 +192,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
               </Link>
             ))}
           </div>
-          <Link href="/shop" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Shop the catalog →</Link>
+          <Link href="/shop" className="btn" style={{ background: 'var(--paper)', color: 'var(--forest)', fontWeight: 700 }}>Buy 7OH online in Canada →</Link>
           <p style={{ fontSize: 14, margin: '18px 0 0' }}>
             <Link href="/7oh-near-me" style={{ color: '#fff', textDecoration: 'underline' }}>Not in one of these cities? 7OH near me, anywhere in Canada</Link>
           </p>
