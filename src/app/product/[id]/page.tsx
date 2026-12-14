@@ -16,6 +16,7 @@ import RestockNotify from '@/components/RestockNotify';
 import { PRODUCTS, STRENGTHS, packPrice, packTierLabel, packTiersFor, packCompareAt, packSavingPct, packOffered, productSupportsPacks, smallestPackFor, unitPrice, unitCompareAt, salePercentFor, coaSourcesFor, productAvailable } from '@/lib/products';
 import type { Product } from '@/lib/products';
 import ProductCard from '@/components/ProductCard';
+import { CATEGORY_PAGES } from '@/lib/categoryPages';
 import FavoriteButton from '@/components/FavoriteButton';
 import Stars from '@/components/Stars';
 import ReviewImages from '@/components/ReviewImages';
@@ -196,6 +197,7 @@ export default function ProductPage() {
     } catch {}
   };
 
+  const catPage = CATEGORY_PAGES.find(c => c.cats.includes(p.cat));
   const related = products.filter(x => x.id !== p.id && (x.cat === p.cat || x.strength === p.strength)).slice(0, 3);
 
   // White backdrop to match the product photos themselves (shot on white).
@@ -394,9 +396,18 @@ export default function ProductPage() {
     <div className="rise">
 
       <div className="wrap" style={{ paddingTop: 26, paddingBottom: 20 }}>
-        <Link href="/shop" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 16, marginLeft: -8, padding: '8px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          ← Back to shop
-        </Link>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, marginBottom: 16, marginLeft: -8 }}>
+          <Link href="/shop" style={{ fontSize: 13.5, color: 'var(--ink-3)', padding: '8px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            ← Back to shop
+          </Link>
+          {/* Category landing page (/mgm-15, /7oh-tablets, /sr-17018): a crawlable link from each
+              product to the page that should rank for the category search. */}
+          {catPage && (
+            <Link href={`/${catPage.slug}`} style={{ fontSize: 13.5, color: 'var(--ink-3)', padding: '8px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              All {catPage.crumb} →
+            </Link>
+          )}
+        </div>
 
         <div className="grid-2col-product" style={{ marginTop: 16 }}>
           {/* Gallery */}

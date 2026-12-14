@@ -41,6 +41,10 @@ const FAQS: LandingFaq[] = [
     a: 'Pressed tablets and a 98% pure powder sold by weight from 0.5 g. The tablets are pressed in British Columbia from powder that is sent to a third-party lab for testing. The purity shown on each product page is the figure that testing reported.',
   },
   {
+    q: 'Can I get a certificate of analysis for MGM-15?',
+    a: 'Yes. The certificate of analysis for the MGM-15 powder our tablets are pressed from is available by email request. Contact us with the product you are looking at and we will send it. It covers the powder; the pressed tablets are not tested separately.',
+  },
+  {
     q: 'Do you ship MGM-15 across Canada?',
     a: 'Yes, tracked from British Columbia to any Canadian address, in plain packaging. We ship within Canada only. Everything is sold for laboratory and research use only, to customers 19 or older.',
   },
