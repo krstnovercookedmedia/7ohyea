@@ -29,8 +29,23 @@ export const ETRANSFER_BANNER_LEAD = 'NEW e-Transfer details:';
 /** The whole site-wide bar. No address, no question, no answer. */
 export const ETRANSFER_BANNER_SITEWIDE = 'NEW e-Transfer details — new email address and autodeposit is now OFF, see checkout';
 
-/** The sentence after the lead. `email` is only passed on the checkout step. */
-export function etransferBannerText(p: { question: string; answer: string }, email?: string): string {
+/**
+ * The sentence after the lead. `email` is only passed on the checkout step.
+ *
+ * 🔴 It says the TRUE state of the switch (owner, 2026-12-16: the box must say
+ * auto-deposit is ON). With it ON the bank never asks for a security question,
+ * so the question and answer are offered only as a fallback — showing them is
+ * harmless, hiding them is the silent failure `etransferPayment.ts` describes
+ * if the switch is ever wrong.
+ */
+export function etransferBannerText(
+  p: { question: string; answer: string },
+  email?: string,
+  autodeposit = false,
+): string {
   const send = email ? `send to ${email}. ` : '';
+  if (autodeposit) {
+    return `${send}Autodeposit is ON. If your bank still asks for a security question: ${p.question}. Answer: ${p.answer}.`;
+  }
   return `${send}Autodeposit is OFF. Security question: ${p.question}. Answer: ${p.answer}.`;
 }

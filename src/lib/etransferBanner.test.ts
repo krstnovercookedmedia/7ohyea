@@ -19,7 +19,7 @@ describe('the yellow e-Transfer banner', () => {
   it('is behind one boolean switch', () => {
     expect(typeof ETRANSFER_BANNER_ENABLED).toBe('boolean');
     expect(BANNER).toMatch(/if \(!ETRANSFER_BANNER_ENABLED\) return null/);
-    expect(CART).toMatch(/ETRANSFER_BANNER_ENABLED && payReady && !etPay\.autodeposit/);
+    expect(CART).toMatch(/ETRANSFER_BANNER_ENABLED && payReady \?/);
   });
 
   it('reads as the owner wrote it, with the values from the setting', () => {
@@ -28,6 +28,14 @@ describe('the yellow e-Transfer banner', () => {
     expect(t).toBe('Autodeposit is OFF. Security question: password. Answer: embers.');
     expect(etransferBannerText({ question: 'q', answer: 'a' }, 'x@example.com'))
       .toBe('send to x@example.com. Autodeposit is OFF. Security question: q. Answer: a.');
+  });
+
+  it('🔴 the yellow box says auto-deposit is ON when it is, and keeps the password as a fallback', () => {
+    const on = etransferBannerText({ question: 'password', answer: 'embers' }, 'x@example.com', true);
+    expect(on).toContain('Autodeposit is ON');
+    expect(on).not.toContain('Autodeposit is OFF');
+    expect(on).toContain('Answer: embers');
+    expect(etransferBannerText({ question: 'password', answer: 'embers' }, 'x@example.com', false)).toContain('Autodeposit is OFF');
   });
 
   it('🔴 the site-wide bar says only that autodeposit is off — no address, no password', () => {
@@ -69,7 +77,7 @@ describe('the yellow e-Transfer banner', () => {
   it('checkout shows the box ONCE, above the payment options (owner, 2026-12-07: not repeated below)', () => {
     const uses = CART.match(/\{etDetailsBox\}/g) || [];
     expect(uses.length).toBe(1);
-    expect(CART).toMatch(/etransferBannerText\(etPay, SITE\.etransferEmail\)/);
+    expect(CART).toMatch(/etransferBannerText\(etPay, SITE\.etransferEmail, etPay\.autodeposit\)/);
     const h2 = CART.indexOf('Payment method\n');
     const first = CART.indexOf('{etDetailsBox}');
     const options = CART.indexOf("label: 'Credit / Debit card'");

@@ -442,14 +442,14 @@ export default function CartPage() {
   // The yellow "NEW e-Transfer details" box on the checkout step — the same
   // message as the site-wide bar, plus the address, which only this noindex
   // route may print. One switch: `ETRANSFER_BANNER_ENABLED`.
-  const etDetailsBox = ETRANSFER_BANNER_ENABLED && payReady && !etPay.autodeposit ? (
+  const etDetailsBox = ETRANSFER_BANNER_ENABLED && payReady ? (
     <div role="note" style={{
       padding: '14px 16px', background: '#ffd23f', color: '#1a1400',
       border: '2px solid #1a1400', borderRadius: 'var(--r-sm)',
       fontSize: 15, lineHeight: 1.45, fontWeight: 600, overflowWrap: 'anywhere',
     }}>
       <strong style={{ fontWeight: 900 }}>{ETRANSFER_BANNER_LEAD}</strong>{' '}
-      {etransferBannerText(etPay, SITE.etransferEmail)}
+      {etransferBannerText(etPay, SITE.etransferEmail, etPay.autodeposit)}
     </div>
   ) : null;
   // 🔴 The memo rule, made impossible to confuse with the yellow details box
