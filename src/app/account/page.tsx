@@ -233,7 +233,11 @@ function OrdersSection({ user }: { user: User }) {
               {order.payment_status === 'pending' && order.payment_method === 'etransfer' && (
                 <p style={{ fontSize: 12.5, color: 'var(--warn)', flex: 1 }}>
                   Send e-Transfer to <strong>{SITE.etransferEmail}</strong>, ref <strong>{order.order_number}</strong>
-                  {payReady && !etPay.autodeposit && (
+                  {/* 🔴 Not gated on the autodeposit switch: an address
+                      without the password is half an instruction, and which
+                      half is missing must not depend on a claim about
+                      somebody else's bank. See `etransferPayment.ts`. */}
+                  {payReady && (
                     <> — {ETRANSFER_QUESTION_LABEL.toLowerCase()} <strong>{etPay.question}</strong>,
                     {' '}answer <strong>{etPay.answer}</strong></>
                   )}

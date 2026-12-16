@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ETRANSFER_MEMO_LEAD, etransferMemoBody } from './etransferMemoNotice';
+import { ETRANSFER_MEMO_LEAD, ETRANSFER_MEMO_ACK_LABEL, etransferMemoBody } from './etransferMemoNotice';
 
 const cart = readFileSync('src/app/cart/page.tsx', 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -11,11 +11,30 @@ const BODY = etransferMemoBody('EMBER PEAKS');
 
 describe('e-Transfer memo notice', () => {
   it('says the rule in capitals', () => {
-    expect(ETRANSFER_MEMO_LEAD).toBe('DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE MEMO.');
+    // ⚠️ Rewritten 2026-12-16, in the change that made it false: Kyle asked for
+    // "CONTACT NAME" rather than the ambiguous "THE NAME". The property — the
+    // box names both fields the brand must stay out of — is unchanged.
+    expect(ETRANSFER_MEMO_LEAD).toBe('DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE CONTACT NAME OR IN THE MEMO.');
     expect(BODY).toMatch(/LEAVE THE MEMO EMPTY/);
     expect(BODY).toMatch(/ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED/);
     expect(BODY).toMatch(/"EMBER PEAKS"/);
     expect(BODY).toBe(BODY.toUpperCase());
+  });
+
+  it('🔴 the box and its own tickbox name the SAME field', () => {
+    // Kyle asked for "contact name" in the lead and then, separately, in the
+    // tick label — which is the tell that a half-applied edit is the likely
+    // mistake here. The box saying CONTACT NAME above a checkbox the customer
+    // must tick saying only "THE NAME" is worse than either wording alone:
+    // the thing they actively agree to is the vaguer one.
+    for (const [what, s] of [['lead', ETRANSFER_MEMO_LEAD], ['tick label', ETRANSFER_MEMO_ACK_LABEL]] as const) {
+      expect(s, `the ${what} does not name the CONTACT NAME field`).toMatch(/\bCONTACT NAME\b/);
+      // ⚠️ Anchored on "7OHYEA IN THE NAME", not a bare /THE NAME/ — the
+      // corrected strings contain "CONTACT NAME", so a loose pattern fails
+      // against correct code.
+      expect(s, `the ${what} still carries the ambiguous wording`).not.toMatch(/7OHYEA IN THE NAME\b/);
+      expect(s, `the ${what} stopped naming the memo`).toMatch(/\bMEMO\b/);
+    }
   });
   it('the cart passes the contact name (the company name may live only there)', () => {
     expect(cart).toMatch(/const ET_CONTACT_NAME = 'EMBER PEAKS'/);

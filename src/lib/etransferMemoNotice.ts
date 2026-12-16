@@ -13,7 +13,15 @@
 //
 // ⚠️ Import-free: /cart is a client component and reads it.
 
-export const ETRANSFER_MEMO_LEAD = 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE MEMO.';
+// 🔴 It says CONTACT NAME, not "the name" (Kyle, 2026-12-16: *"add in 'contact
+// name' into 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE CONTACT
+// NAME…'"*). "The name" is ambiguous in a banking app — the sender's own name,
+// the account name, the payee — and the one field this is actually about is
+// labelled "contact name" on the screen the customer is looking at. A rule
+// nobody can locate is a rule nobody follows.
+// ⚠️ The tick label below must move with it. The box and its own checkbox
+// disagreeing about which field is meant is worse than either wording alone.
+export const ETRANSFER_MEMO_LEAD = 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE CONTACT NAME OR IN THE MEMO.';
 
 // 🔴 The contact name is a PARAMETER, supplied by the cart page: the billing
 // company's name is allowed only in app/cart and lib/orderEmails.ts
@@ -28,7 +36,7 @@ export function etransferMemoBody(contactName: string): string {
 
 /** The tickbox at checkout. Place order stays held until it is ticked. */
 export const ETRANSFER_MEMO_ACK_LABEL =
-  'I WILL NOT WRITE 7OH OR 7OHYEA IN THE NAME OR THE MEMO, AND I WILL LEAVE THE MEMO EMPTY.';
+  'I WILL NOT WRITE 7OH OR 7OHYEA IN THE CONTACT NAME OR THE MEMO, AND I WILL LEAVE THE MEMO EMPTY.';
 
 /** Shown if Place order is somehow pressed unticked (stray Enter, double click). */
 export const ETRANSFER_MEMO_ACK_ERROR =

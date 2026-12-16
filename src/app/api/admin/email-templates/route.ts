@@ -8,6 +8,7 @@ import { RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
 import { absoluteUrl } from '@/lib/seo';
 import { ABANDONED_CART_EMAIL_KEY, abandonedCartEnabledFrom, abandonedCartValue } from '@/lib/abandonedCartSetting';
 import { getEtransferPayment } from '@/lib/etransferPaymentServer';
+import { etransferNoticeFor, ETRANSFER_SECURITY_NOTE } from '@/lib/etransferPayment';
 
 const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
 
@@ -67,7 +68,15 @@ const SAMPLE: Record<string, string> = {
  */
 async function sampleValues(): Promise<Record<string, string>> {
   const pay = await getEtransferPayment(createServiceClient());
-  return { ...SAMPLE, etransferQuestion: pay.question, etransferAnswer: pay.answer };
+  // ⚠️ The notice follows the SAME live setting, for the same reason. Previewed
+  // from a hardcoded sentence, the owner would proof-read one mode while
+  // customers were sent the other.
+  return {
+    ...SAMPLE,
+    etransferQuestion: pay.question,
+    etransferAnswer: pay.answer,
+    etransferNotice: `${etransferNoticeFor(pay)} ${ETRANSFER_SECURITY_NOTE}`,
+  };
 }
 
 export async function GET(req: NextRequest) {

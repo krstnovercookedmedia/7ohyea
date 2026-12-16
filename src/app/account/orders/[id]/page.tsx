@@ -12,7 +12,7 @@ import { fetchWithTimeout } from '@/lib/fetchTimeout';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
-import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
+import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, etransferNoticeFor } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import OrderItemThumb from '@/components/OrderItemThumb';
 import { FULFILLED_LABEL, UNFULFILLED_LABEL, FULFILLED_NOTE, FULFILLED_NOTE_NO_TRACKING, fulfilledVia } from '@/lib/fulfilmentCopy';
@@ -210,7 +210,7 @@ export default function OrderDetailPage() {
                 having read anything at checkout, and the address sitting here
                 without the password is half an instruction somebody will act
                 on. See `etransferPayment.ts`. */}
-            {payReady && !etPay.autodeposit && (
+            {payReady && (
               <>
                 <CopyField
                   label={ETRANSFER_QUESTION_LABEL}
@@ -225,7 +225,7 @@ export default function OrderDetailPage() {
               </>
             )}
           </div>
-          {payReady && !etPay.autodeposit && (
+          {payReady && (
             <p style={{
               marginTop: 12, padding: '10px 12px', borderRadius: 'var(--r-sm)',
               background: '#fff', border: '2px solid var(--warn)',
@@ -238,7 +238,9 @@ export default function OrderDetailPage() {
                   marginRight: 6,
                 }}>{ETRANSFER_NEW_LABEL}</span>
               )}
-              <strong>{ETRANSFER_OFF_NOTICE}</strong>{' '}
+              {/* 🔴 The switch chooses the sentence, never whether the two
+                  fields above render. See `etransferPayment.ts`. */}
+              <strong>{etransferNoticeFor(etPay)}</strong>{' '}
               {ETRANSFER_SECURITY_NOTE}
             </p>
           )}

@@ -4,6 +4,7 @@ import { orderLines, type OrderLineItem } from './orderLine';
 import { absoluteUrl } from './seo';
 import { SITE } from '@/config/site';
 import { getEtransferPayment } from './etransferPaymentServer';
+import { etransferNoticeFor, ETRANSFER_SECURITY_NOTE } from './etransferPayment';
 import { createServiceClient } from './supabase';
 import type { Product } from './products';
 
@@ -150,16 +151,23 @@ export async function orderPlacedEmail(
       total,
       addressLine,
       etransferEmail: SITE.etransferEmail,
-      // 🔴 The account came off autodeposit on 2026-10-25, so Interac requires
-      // the sender to set a security question. Supplied even while autodeposit
-      // is ON: an unfilled `{{…}}` placeholder renders as literal braces in a
-      // customer's inbox, and the template is admin-editable, so the row and
-      // the code can disagree about which placeholders exist.
+      // 🔴 Supplied in BOTH modes, like every other surface. Interac requires a
+      // security question whenever the recipient is not on autodeposit, and
+      // nothing on this side can tell whether a given sender's bank will ask —
+      // so the receipt always carries one. An unfilled `{{…}}` would also
+      // render as literal braces in a customer's inbox, and the template is
+      // admin-editable, so the row and the code can disagree about which
+      // placeholders exist.
       // 🔑 This is the ONE surface that is never stale — it is rendered on the
       // server from whatever is stored at send time, with no fallback path to
       // go wrong. See `etransferPaymentServer.ts`.
       etransferQuestion: pay.question,
       etransferAnswer: pay.answer,
+      // 🔴 Built from the LIVE setting, not baked into the template. The
+      // template is admin-editable and `renderEmail()` prefers the saved copy
+      // for ever, so a sentence hardcoded there would go on asserting one mode
+      // after the switch moved — in the one place a customer cannot refresh.
+      etransferNotice: `${etransferNoticeFor(pay)} ${ETRANSFER_SECURITY_NOTE}`,
     });
   }
 

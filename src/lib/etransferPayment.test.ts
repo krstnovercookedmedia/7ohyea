@@ -6,6 +6,9 @@ import {
   ETRANSFER_SECURITY_ANSWER,
   ETRANSFER_SECURITY_NOTE,
   ETRANSFER_OFF_NOTICE,
+  ETRANSFER_PAYEE_NAME,
+  etransferAutoNotice,
+  etransferNoticeFor,
 } from './etransferPayment';
 
 /**
@@ -202,6 +205,69 @@ describe('🔴 nowhere asks for the money without giving the password', () => {
     }
   });
 
+  it('🔴 NO surface hides the password behind the autodeposit switch', () => {
+    // 🔑 THE PROPERTY THAT REPLACED "autodeposit is off". The password used to
+    // render only while the switch was false, so flipping it — a judgement
+    // about somebody else's bank, taken from a chat message — stripped the
+    // password off four screens at once. One of those two mistakes costs the
+    // customer a field they are never shown; the other costs them the order.
+    //
+    // ⚠️ **Sliced to the gate that controls THIS FIELD, not to the file.** A
+    // whole-file ban on `!x.autodeposit` fails against correct code: the
+    // checkout step's yellow announcement box is gated that way and is SAFE,
+    // because it hides the address and the password together — the invariant
+    // is "never the address without the password", and showing neither does
+    // not break it. Anchoring on the file caught that box and reported a
+    // working screen as a fault. Same boundary technique as the `payReady`
+    // test below, which exists for the mirror-image reason.
+    for (const f of ['../app/cart/page.tsx', '../app/account/orders/[id]/page.tsx']) {
+      const src = body(f);
+      const at = src.indexOf('label={ETRANSFER_QUESTION_LABEL}');
+      expect(at, `${f} no longer renders the security question`).toBeGreaterThan(-1);
+      const prev = src.lastIndexOf('/>', at);
+      expect(src.slice(prev, at), `${f} shows the e-Transfer password only while autodeposit is off`)
+        .not.toMatch(/autodeposit/);
+    }
+    // `/account`'s one-liner has no CopyField to anchor on; its gate is the
+    // conditional immediately before the rendered value.
+    const acct = body('../app/account/page.tsx');
+    const q = acct.indexOf('{etPay.question}');
+    expect(q, '/account no longer renders the security question').toBeGreaterThan(-1);
+    expect(acct.slice(Math.max(0, q - 300), q), '/account shows the password only while autodeposit is off')
+      .not.toMatch(/autodeposit/);
+    // The receipt is built unconditionally too — it is the one surface with no
+    // fallback path, so a mode-gated placeholder would send literal braces.
+    const emails = body('./orderEmails.ts');
+    expect(emails, 'the receipt supplies the password only in one mode')
+      .not.toMatch(/autodeposit\s*(\?|&&)[\s\S]{0,200}etransferQuestion/);
+  });
+
+  it('🔴 the payee name is rendered on no page a crawler reaches', () => {
+    // Kyle, 2026-10-09, about this same account: *"we also need to make sure
+    // that search engines can't find that email address and associate it with
+    // my site… I gotta protect my new business account this time."* A numbered
+    // company is a search term like any other. Mirrors the password's own
+    // allow-list below, and `billingName.test.ts`'s for the entity.
+    const root = new URL('../', import.meta.url);
+    const walk = (dir: URL): string[] => {
+      const out: string[] = [];
+      for (const name of readdirSync(dir)) {
+        const child = new URL(`${name}${statSync(new URL(name, dir)).isDirectory() ? '/' : ''}`, dir);
+        if (statSync(child).isDirectory()) out.push(...walk(child));
+        else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(child.pathname);
+      }
+      return out;
+    };
+    const offenders = walk(root).filter(p => {
+      const rel = p.slice(p.indexOf('/src/') + 5);
+      if (rel.startsWith('lib/') || rel.startsWith('app/api/')) return false;
+      if (rel.startsWith('app/cart/') || rel.startsWith('app/account/')) return false;
+      return /ETRANSFER_PAYEE_NAME/.test(noImports(noComments(readFileSync(p, 'utf8'))))
+        || readFileSync(p, 'utf8').includes(ETRANSFER_PAYEE_NAME);
+    });
+    expect(offenders, 'the e-Transfer payee is named on a page customers can reach without ordering').toEqual([]);
+  });
+
   it('🔴 the order email TEMPLATE carries both placeholders, and the sender fills them', () => {
     // Two halves that fail differently. A template without the placeholders
     // sends a complete-looking email with no password; a sender that does not
@@ -217,6 +283,26 @@ describe('🔴 nowhere asks for the money without giving the password', () => {
     const sender = body('./orderEmails.ts');
     expect(sender).toMatch(/etransferQuestion:\s*(ETRANSFER_SECURITY_QUESTION|\w+\.question)/);
     expect(sender).toMatch(/etransferAnswer:\s*(ETRANSFER_SECURITY_ANSWER|\w+\.answer)/);
+
+    // 🔴 THE LEAD SENTENCE IS THE SAME SHAPE AND FAILS WORSE. Dropped from
+    // either end, `fill()` substitutes the empty string — so the receipt keeps
+    // its `<strong></strong>` and the customer is told nothing at all about the
+    // payee or the security question, with the email still looking complete.
+    // Three mutations survived until this was written: the sender omitting it,
+    // the template losing the placeholder, and the key left undeclared.
+    expect(tpl, 'the receipt template no longer carries the lead sentence')
+      .toMatch(/\{\{etransferNotice\}\}/);
+    expect(sender, 'the receipt does not supply the lead sentence — it renders blank')
+      .toMatch(/etransferNotice:\s*`\$\{etransferNoticeFor\(\w+\)\}/);
+    // Declared, or the admin editor cannot offer it and a later edit of the
+    // template silently drops a placeholder nobody knew existed.
+    expect(tpl, 'etransferNotice is not declared in the template placeholders')
+      .toMatch(/key:\s*'etransferNotice'/);
+    // ⚠️ And the /admin PREVIEW supplies it too. A preview rendering an empty
+    // string is how the owner proof-reads a receipt that reads fine on screen
+    // and reaches customers missing its one instruction.
+    expect(body('../app/api/admin/email-templates/route.ts'), 'the admin preview leaves the lead sentence blank')
+      .toMatch(/etransferNotice:\s*`\$\{etransferNoticeFor\(\w+\)\}/);
   });
 
   it('🔴 the order email reads the LIVE values, never the compiled-in defaults', () => {
@@ -275,11 +361,53 @@ describe('the module itself', () => {
     expect(src).not.toMatch(/Date\.now|new Date\(/);
   });
 
-  it('⚠️ autodeposit is off, which is what every surface branches on', () => {
-    // Stated as a test so that turning it back on is a deliberate act with a
-    // failing build behind it, rather than a quiet edit. If autodeposit is
-    // ever restored, this expectation and the copy change together.
-    expect(ETRANSFER_AUTODEPOSIT).toBe(false);
+  /*
+   * ⚠️ **Rewritten on 2026-12-16, in the change that made it false** — the
+   * standing rule. It used to read `expect(ETRANSFER_AUTODEPOSIT).toBe(false)`
+   * and was justified as making a flip "a deliberate act with a failing build
+   * behind it". Kyle put the account back on autodeposit, so that expectation
+   * is now a test asserting a fact about somebody else's bank that this repo
+   * cannot check — and the fix for it is to edit one character, which is not a
+   * review of anything.
+   *
+   * 🔑 **The property worth pinning was never the value of the boolean. It is
+   * that flipping it cannot take the password off the screen**, which is the
+   * part that costs a customer their money. That is asserted below, on every
+   * surface, and it holds in both modes.
+   */
+  it('⚠️ the switch is a wording choice, and is declared as a plain boolean', () => {
+    expect(typeof ETRANSFER_AUTODEPOSIT).toBe('boolean');
+    const src = noComments(read('./etransferPayment.ts'));
+    // No clock, no env read, no import — somebody flips it, exactly like
+    // `ETRANSFER_ADDRESS_IS_NEW`. (The clock and import rules are their own
+    // tests above; this is the env half.)
+    expect(src).not.toMatch(/process\.env/);
+  });
+
+  it('🔴 the payee name is stated, and is neither the brand nor the billing entity', () => {
+    // Kyle, 2026-12-16: the customer's bank shows a numbered company, and an
+    // unrecognised payee at the moment of paying is how a cautious person
+    // abandons the transfer. Naming it is the whole mitigation.
+    expect(ETRANSFER_PAYEE_NAME.trim()).toBe(ETRANSFER_PAYEE_NAME);
+    expect(ETRANSFER_PAYEE_NAME.length).toBeGreaterThan(6);
+    expect(ETRANSFER_PAYEE_NAME).not.toMatch(/7oh|ember\s*peaks/i);
+  });
+
+  it('🔴 the autodeposit lead never says a security question is unnecessary', () => {
+    // The one sentence this module exists to keep deleted, in the one mode
+    // that would make it tempting to write again.
+    const lead = etransferAutoNotice(ETRANSFER_PAYEE_NAME);
+    expect(lead).toContain(ETRANSFER_PAYEE_NAME);
+    expect(lead).not.toMatch(/no security question|not needed|isn't needed|is not required|won't be asked|will not be asked/i);
+    // It has to tell them what to do if the expectation does not hold —
+    // autodeposit registration is per sender/recipient pair and nothing here
+    // can tell whether a given bank will ask.
+    expect(lead).toMatch(/if your bank asks/i);
+  });
+
+  it('🔴 one builder produces the lead for every surface', () => {
+    expect(etransferNoticeFor({ autodeposit: true })).toBe(etransferAutoNotice(ETRANSFER_PAYEE_NAME));
+    expect(etransferNoticeFor({ autodeposit: false })).toBe(ETRANSFER_OFF_NOTICE);
   });
 
   it('⚠️ the shared note tells the customer the consequence', () => {
@@ -330,9 +458,24 @@ describe('the NEW autodeposit-off notice', () => {
     expect(ETRANSFER_OFF_NOTICE).not.toContain(ETRANSFER_SECURITY_QUESTION);
     expect(ETRANSFER_OFF_NOTICE).not.toContain(ETRANSFER_SECURITY_ANSWER);
   });
-  it('is rendered on both payment screens', () => {
+  /*
+   * ⚠️ **Rewritten on 2026-12-16, in the change that made it false.** It
+   * required the literal `{ETRANSFER_OFF_NOTICE}` in both files, i.e. it
+   * **pinned the mechanism** — and the mechanism had to move, because the lead
+   * sentence now depends on which mode the account is in and both modes have
+   * to reach both screens. The property is unchanged: whichever sentence
+   * applies is rendered on both payment screens, from the one builder.
+   */
+  it('is rendered on both payment screens, through the shared builder', () => {
     for (const f of ['src/app/cart/page.tsx', 'src/app/account/orders/[id]/page.tsx']) {
-      expect(readFileSync(f, 'utf8')).toMatch(/\{ETRANSFER_OFF_NOTICE\}/);
+      const src = noComments(readFileSync(f, 'utf8'));
+      expect(src, `${f} no longer renders the e-Transfer lead sentence`)
+        .toMatch(/\{etransferNoticeFor\(\w+\)\}/);
+      // 🔴 And it must not have grown a second copy of the choice. Two
+      // branches deciding this independently is how one screen ends up
+      // telling a customer to set a password the other says is unnecessary.
+      expect(src, `${f} chooses the lead sentence itself instead of using the builder`)
+        .not.toMatch(/autodeposit\s*\?[\s\S]{0,120}ETRANSFER_OFF_NOTICE/);
     }
   });
 });

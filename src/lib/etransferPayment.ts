@@ -1,37 +1,45 @@
-// 🔴 AUTODEPOSIT IS OFF, SO THE CUSTOMER MUST SET A SECURITY QUESTION — AND IF
-// WE DO NOT TELL THEM WHICH ONE, THE MONEY CANNOT BE CLAIMED.
+// 🔴 THE PASSWORD IS SHOWN ON EVERY PAYMENT SURFACE, IN BOTH MODES. THE
+// AUTODEPOSIT SWITCH DECIDES ONLY HOW IT IS FRAMED, NEVER WHETHER IT APPEARS.
 //
-// Kyle, 7OHYea chat 2026-10-22 (relayed by Andrew), switching the store's
-// e-Transfers off autodeposit: *"Let's just change it today on the site and
-// I'll take the auto deposit off"*. The reason is volume — too much landing at
-// once on autodeposit — plus *"This bank account is not letting me etransfer
-// out now so ya this has to be done."*
-//
-// 🔑 **What the two modes actually do, because the failure is asymmetric.**
+// 🔑 **The failure is asymmetric, and that asymmetry is the whole design.**
 // With autodeposit ON, Interac never asks the sender for a security question:
 // the transfer deposits itself. With it OFF, Interac *requires* one, and the
 // recipient has to answer it to claim the money. So:
 //
-//   · autodeposit on  + we show a password  → the bank never asks for it. The
-//     customer is mildly confused and the money still arrives. Harmless.
-//   · autodeposit off + we show nothing     → the customer invents their own
-//     question, nobody here can answer it, and the transfer expires back to
-//     them ~30 days later. The order sits unpaid, and NOTHING on our side
+//   · we show a password the bank never asks for → the customer ignores a
+//     field that never appears, and the money still arrives. Harmless.
+//   · we show nothing and the bank asks          → the customer invents their
+//     own question, nobody here can answer it, and the transfer expires back
+//     to them ~30 days later. The order sits unpaid, and NOTHING on our side
 //     fails: no error, no row, no screen. From the store it is simply an order
 //     that was never paid.
 //
-// ⚠️ **That asymmetry decides the order of operations.** The site has to say
-// this BEFORE Kyle flips autodeposit off, never after — which is what he asked
-// for in his own words (*"Let me know when that's done and I'll take the auto
-// deposit off"*). Shipping this early is free; shipping it late is not.
+// 🔴 **One of those costs nothing and the other costs the sale, so the fields
+// are UNCONDITIONAL.** They used to be gated on `!autodeposit`, which meant
+// flipping the switch stripped the password off every screen in one move — and
+// the switch is a judgement about somebody else's bank, made from a chat
+// message, which nothing here can verify. Gating the *wording* on it is safe
+// because the worst case is a sentence that reads oddly; gating the *values* on
+// it is not, because the worst case is a customer who cannot pay.
 //
-// 🔴 **The ANSWER MUST MATCH KYLE'S BANK BYTE FOR BYTE.** It is the one value
+// History: Kyle took the account off autodeposit 2026-10-22 (volume, plus
+// *"This bank account is not letting me etransfer out now"*) and put it back on
+// 2026-12-16 — *"I've set etransfers to auto deposit again"*, asking that the
+// site say it should auto-deposit to the registered payee *"If it's not, make
+// the password 'embers'"*. That sentence is why both are on screen together.
+//
+// 🔴 **THE ANSWER MUST MATCH KYLE'S BANK BYTE FOR BYTE.** It is the one value
 // here that nothing in this repo can verify — the real copy lives in his
 // banking app, and if the two differ every e-Transfer is unclaimable in exactly
-// the silent way described above. Confirmed as `ember` on 2026-10-25. His chat
-// had floated `embers` and *"at least 6 characters"*; the shorter spelling is
-// the one that was confirmed, so it is the one here. **Re-confirm against his
-// screen before changing it, never from a chat message.**
+// the silent way described above. **Re-confirm against his screen before
+// changing it, never from a chat message.**
+// ⚠️ A comment here used to claim `ember` (no s) was confirmed on 2026-10-25
+// and that `embers` had been rejected. **The comment was wrong, not the
+// value**: `embers` is what this file has always held, what `/api/payment-info`
+// has served in production throughout, and what 456 of 459 e-Transfer orders
+// were paid against in the 30 days to 2026-12-14. Kyle restated `embers` on
+// 2026-12-16. Measured, then corrected — do not "restore" the shorter spelling
+// on the strength of that note.
 //
 // ⚠️ **Import-free**, because three client components and the order email all
 // read it. Same rule as `shippingRates.ts` / `fx.ts` / `etransferNotice.ts`.
@@ -39,15 +47,18 @@
 /**
  * Is the receiving account on Interac autodeposit?
  *
- * 🔴 **This one boolean is what every surface branches on.** It is here, rather
- * than each screen deciding for itself, because the dangerous state is a
- * *partial* rollout: one screen saying "no security question needed" while
- * another gives a password is worse than either alone, since the customer
- * follows whichever they read first. `etransferPayment.test.ts` fails the build
- * if any surface that names the address stops naming the question while this is
- * false.
+ * 🔴 **This boolean chooses WORDING, not whether the password is shown.** It is
+ * here, rather than each screen deciding for itself, because the dangerous
+ * state is a *partial* rollout: one screen saying the transfer deposits itself
+ * while another demands a security question is worse than either alone, since
+ * the customer follows whichever they read first.
+ *
+ * ⚠️ **It is a claim about Kyle's bank that nothing here can check**, which is
+ * exactly why the question and answer no longer hang off it. If it is wrong,
+ * the customer reads a slightly odd sentence and still has the password in
+ * front of them. See the header.
  */
-export const ETRANSFER_AUTODEPOSIT = false;
+export const ETRANSFER_AUTODEPOSIT = true;
 
 /**
  * The security question the customer types into their bank.
@@ -99,6 +110,64 @@ export const ETRANSFER_SECURITY_NOTE =
  */
 export const ETRANSFER_OFF_NOTICE =
   'Autodeposit is now OFF. Please set the security question and answer shown above on your e-Transfer.';
+
+/**
+ * The registered name on the receiving account (Kyle, 2026-12-16: *"I need it
+ * to say 'e-transfer should autodeposit to "1610968 B.C. LTD." now'"*).
+ *
+ * 🔴 **It is NOT the brand and NOT the billing entity** — it is a numbered
+ * company, which is precisely why it has to be said out loud. A customer who
+ * types an address into their banking app and is shown an unfamiliar numbered
+ * company has every reason to stop, and the ones who do not stop send money
+ * they are no longer sure about. Same argument as naming the card vendor twice
+ * on the card screen, and it got sharper rather than milder with autodeposit
+ * back on: the payee is shown while the transfer is being *set up*, before the
+ * money moves, not on a statement weeks later.
+ *
+ * 🔴 **It is as sensitive as the address and is allow-listed the same way.**
+ * Kyle, 2026-10-09, about this account: *"we also need to make sure that search
+ * engines can't find that email address and associate it with my site… I gotta
+ * protect my new business account this time."* A numbered company is a search
+ * term like any other, so `etransferPayment.test.ts` fails the build if this
+ * renders outside `/cart`, `/account`, `app/api` or `lib` — the same allow-list
+ * the password carries, and the same one `billingName.test.ts` applies to the
+ * entity. Every one of those is noindex, robots-disallowed, or not a page.
+ * ⚠️ The bundler inlines this file into a shared client chunk, exactly as it
+ * does `SITE`. That is covered by the existing `X-Robots-Tag: noindex` on
+ * `/_next/static/:path*` in `next.config.ts` — do not weaken it.
+ */
+export const ETRANSFER_PAYEE_NAME = '1610968 B.C. LTD.';
+
+/**
+ * The autodeposit-ON counterpart to `ETRANSFER_OFF_NOTICE`.
+ *
+ * 🔴 **It never says a security question is not needed.** That sentence —
+ * *"No security question needed, as this account is set to auto-deposit"* —
+ * is what this module was created to delete, and it would be just as wrong to
+ * bring back now: Kyle's own instruction was conditional (*"If it's not, make
+ * the password…"*), autodeposit registration is per sender-recipient pair, and
+ * nothing on this side can tell whether a given bank will ask. So it says what
+ * to EXPECT and then what to do if the expectation does not hold.
+ *
+ * ⚠️ It is the LEAD only. Every surface follows it with
+ * `ETRANSFER_SECURITY_NOTE`, so the consequence clause ("we cannot accept the
+ * transfer otherwise") is stated once, in one place, in both modes.
+ */
+export function etransferAutoNotice(payee: string): string {
+  return `This should auto-deposit to ${payee} — that is us. If your bank asks you to set a security question instead, use the question and answer above.`;
+}
+
+/**
+ * The lead sentence for whichever mode the account is in.
+ *
+ * 🔑 **ONE builder for all four surfaces** — `/cart`, the order page, the
+ * account list and the receipt. Two copies of this choice would eventually
+ * disagree about what the customer is being told to do with their own money,
+ * which is the `trackingUrl()` failure on the worst possible value.
+ */
+export function etransferNoticeFor(p: { autodeposit: boolean }): string {
+  return p.autodeposit ? etransferAutoNotice(ETRANSFER_PAYEE_NAME) : ETRANSFER_OFF_NOTICE;
+}
 
 // ───────────────────────────────────────────────────────────────────────────
 // EDITABLE FROM /admin → Emails → "Payment instructions" (added 2026-10-25)

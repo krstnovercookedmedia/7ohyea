@@ -702,6 +702,93 @@ re-propose rendering text as a picture to hide it from search.**
   way.** Every customer who orders sees it and anyone can read the bundle. What
   it buys is that no search engine lists the file.
 
+  #### 🔴 AUTODEPOSIT IS BACK ON, AND THE PASSWORD STAYS ON SCREEN ANYWAY (2026-12-16)
+  Kyle, via Kristine: *"I've set etransfers to auto deposit again"* · *"I need
+  it to say 'e-transfer should autodeposit to "1610968 B.C. LTD." now. If it's
+  not, make the password "embers"'"* · *"in the red box people need to tick
+  off, add in 'contact name' into 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN
+  THE CONTACT NAME…'"*.
+  🔴 **"If it's not" is the whole instruction, and it is why the switch no
+  longer gates the fields.** The question and answer used to render only while
+  `autodeposit` was false, so flipping one boolean stripped the password off
+  **four** screens at once — on the strength of a claim about somebody else's
+  bank, relayed through a chat message, that nothing in this repo can check.
+  The asymmetry recorded below still decides it: a password the bank never asks
+  for costs the customer a field they ignore; a missing one costs them the
+  order, silently. **The switch now chooses WORDING only.**
+  ⚠️ **Verified in a browser against the previous build**, not reasoned about:
+  with autodeposit ON the old code rendered **no question and no answer at
+  all** on the pay panel. That is the gap Kyle's sentence was guarding against.
+  - 🔴 **`ETRANSFER_PAYEE_NAME = '1610968 B.C. LTD.'`** answers a question open
+    since 2026-10-09 (*"Not changed, because it was never answered"*, below).
+    The customer's bank shows a numbered company that is neither the brand nor
+    `Ember Peaks Inc.`, and off auto-deposit it was shown while the transfer
+    was being *set up*. Naming it is the whole mitigation — the card screen's
+    own argument for naming its vendor twice.
+    🔴 **It is as sensitive as the address and carries the SAME allow-list.**
+    Kyle, 2026-10-09: *"we also need to make sure that search engines can't
+    find that email address and associate it with my site… I gotta protect my
+    new business account this time."* A numbered company is a search term like
+    any other, so `etransferPayment.test.ts` fails the build if it renders
+    outside `/cart`, `/account`, `app/api` or `lib`. Mutation-verified by
+    putting it on the home page. The bundler inlines it into a shared client
+    chunk exactly as it does `SITE`; that is already covered by
+    `X-Robots-Tag: noindex` on `/_next/static/:path*`.
+  - 🔴 **`etransferNoticeFor()` is ONE builder for all four surfaces.** Two
+    copies of this choice would eventually disagree about what a customer
+    should do with their own money — `trackingUrl()` on the worst value in the
+    store. Mutation-verified that `/cart` re-deriving it inline fails.
+  - 🔴 **The auto-mode lead may never say a question is unnecessary.** That
+    sentence is what this whole module exists to keep deleted, and auto-mode is
+    the one state that makes it tempting to write again. It says what to expect
+    and then what to do if the expectation does not hold, because autodeposit
+    registration is per sender/recipient pair and nothing here can tell whether
+    a given bank will ask. Pinned.
+  - ⚠️ **The guard banning `/auto-?deposit/i` in prose had to be narrowed**, and
+    the first attempt at the new one **failed against correct code**: a
+    whole-file ban on `!x.autodeposit` flagged the checkout step's yellow
+    announcement box, which is gated that way and is **safe** — it hides the
+    address and the password *together*, and the invariant is "never the
+    address without the password". Sliced to each field's own gate instead.
+    *Slice to the boundary you mean*, again.
+  - 🔴 **The receipt's lead is `{{etransferNotice}}`, supplied server-side from
+    the live setting** — never hardcoded in the template, because
+    `renderEmail()` prefers a saved copy for ever and the sentence would go on
+    asserting one mode after the switch moved, in the one place a customer
+    cannot refresh. **Three mutations survived the first run here**, all the
+    same shape: the sender omitting it, the template losing the placeholder,
+    and the key left undeclared — `fill()` substitutes the empty string, so the
+    receipt keeps its `<strong></strong>` and tells the customer *nothing*
+    while still looking complete. The admin preview supplies it too.
+  - ⚠️ **`ember` vs `embers`: the COMMENT was wrong, not the value.** This file
+    and `etransferPayment.ts` both claimed `ember` was confirmed on 2026-10-25
+    and `embers` rejected. Measured 2026-12-16: `/api/payment-info` serves
+    `{"autodeposit":false,"question":"password","answer":"embers"}` and has
+    throughout — 456 of 459 e-Transfer orders paid in the 30 days to 12-14.
+    Kyle restated `embers`. **Do not "restore" the shorter spelling**, and
+    re-confirm any future change from his banking screen, never from chat.
+  - ⚠️ **The red box names the CONTACT NAME field.** "The name" is ambiguous in
+    a banking app — sender, account, payee — and the field this is about is
+    labelled exactly that. The tick label moved with it: the box and its own
+    checkbox disagreeing about which field is meant is worse than either
+    wording alone — and he asked for the two separately, which is the tell
+    that a half-applied edit is the likely mistake. Both are pinned, and the
+    pattern is anchored on `7OHYEA IN THE NAME`: a bare `/THE NAME/` matches
+    the CORRECTED strings and fails against good code.
+  - ⏭️ **The stored row is still `0`.** `ETRANSFER_AUTODEPOSIT` is a *fallback*;
+    the live value is `site_content.etransfer_autodeposit`, flipped at
+    **/admin → Emails → Payment instructions**, no deploy. Until somebody
+    presses it the site shows the OFF wording — which is safe, just not what
+    Kyle asked for. **The drift rule cuts both ways: the constant now says
+    `true`, so leaving the row at `0` is a deliberate disagreement, not a
+    no-op.**
+  - Pinned by `etransferPayment.test.ts` (**fifteen mutations verified**) and
+    `etransferMemoNotice.test.ts`. Browser check:
+    **`scratchpad/verify-etransfer-payee.js`** (38 assertions, both modes ×
+    390/1280), which **stubs `/api/payment-info` per mode** — unstubbed, the
+    sandbox falls back to the compiled defaults and can only ever exercise the
+    one mode that happens to be correct.
+
   #### 🔴 AUTODEPOSIT IS OFF, so there is a SECURITY QUESTION (2026-10-25)
   `src/lib/etransferPayment.ts`. Kyle, relayed by Andrew: *"Let's just change
   it today on the site and I'll take the auto deposit off"* — volume, plus

@@ -32,7 +32,7 @@ import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/e
 import { paymentMethodColor } from '@/lib/paymentMethod';
 import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
 import { billingContactFor, verifyAmount } from '@/lib/squareBilling';
-import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, ETRANSFER_OFF_NOTICE } from '@/lib/etransferPayment';
+import { ETRANSFER_QUESTION_LABEL, ETRANSFER_ANSWER_LABEL, ETRANSFER_SECURITY_NOTE, etransferNoticeFor } from '@/lib/etransferPayment';
 import { useEtransferPayment } from '@/lib/useEtransferPayment';
 import { ETRANSFER_BANNER_ENABLED, ETRANSFER_BANNER_LEAD, etransferBannerText } from '@/lib/etransferBanner';
 import PayByCardButton from '@/components/PayByCardButton';
@@ -1538,12 +1538,17 @@ export default function CartPage() {
               />
               <CopyField label="Amount" value={`$${etransferOrder.total.toFixed(2)} CAD`} tone="dark" />
               <CopyField label="Message / reference" value={etransferOrder.orderNumber} tone="dark" mono />
-              {/* 🔴 The account came off autodeposit on 2026-10-25, so Interac
-                  now REQUIRES the sender to set a security question. If we do
-                  not give them one they invent their own, nobody here can
-                  answer it, and the transfer expires back to them ~30 days
-                  later — with no error, no row and no screen on our side
-                  saying so. See `etransferPayment.ts`.
+              {/* 🔴 SHOWN IN BOTH MODES, deliberately. Interac requires a
+                  security question whenever the recipient is not on
+                  autodeposit; if we do not give the sender one they invent
+                  their own, nobody here can answer it, and the transfer
+                  expires back to them ~30 days later — with no error, no row
+                  and no screen on our side saying so.
+                  These used to be gated on `!etPay.autodeposit`, so one
+                  toggle — a claim about somebody else's bank, made from a
+                  chat message — stripped the password off every screen at
+                  once. A password nobody is asked for costs nothing; a
+                  missing one costs the order. See `etransferPayment.ts`.
                   Badged because this is the change Kyle asked to be
                   unmissable: *"make sure it's very visible so people can't
                   miss the change"*, *"there needs to be a 'NEW' part added"*.
@@ -1552,7 +1557,7 @@ export default function CartPage() {
                   not appear and then CHANGE when the settings land. Late is
                   free; rewriting itself under a customer who has already
                   copied one is not. */}
-              {payReady && !etPay.autodeposit && (
+              {payReady && (
                 <>
                   <CopyField
                     label={ETRANSFER_QUESTION_LABEL}
@@ -1606,7 +1611,7 @@ export default function CartPage() {
                 and the money cannot be claimed. It is the most dangerous
                 sentence this panel has carried, which is why the instruction
                 below is a real callout and not a 12.5px aside at 65% white. */}
-            {payReady && !etPay.autodeposit && (
+            {payReady && (
               <div style={{
                 marginTop: 14, padding: '12px 14px', borderRadius: 'var(--r-sm)',
                 background: '#fff', color: 'var(--ink)',
@@ -1619,8 +1624,14 @@ export default function CartPage() {
                     marginBottom: 6,
                   }}>{ETRANSFER_NEW_LABEL}</span>
                 )}
+                {/* 🔴 The SWITCH chooses the sentence; it no longer chooses
+                    whether the fields above exist. With autodeposit on the
+                    customer is told who the payee is — a numbered company
+                    they have never heard of, which is the moment a cautious
+                    person abandons the transfer — and still has the password
+                    in front of them in case their bank asks anyway. */}
                 <strong style={{ display: 'block', marginBottom: 4 }}>
-                  {ETRANSFER_OFF_NOTICE}
+                  {etransferNoticeFor(etPay)}
                 </strong>
                 {ETRANSFER_SECURITY_NOTE}
               </div>
