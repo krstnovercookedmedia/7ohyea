@@ -13,18 +13,25 @@
 //
 // ⚠️ Import-free: /cart is a client component and reads it.
 
-export const ETRANSFER_MEMO_LEAD = 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE MEMO.';
+// 🔴 Numbered steps in sentence case, NOT one all-caps paragraph (owner,
+// 2026-12-17: "the all caps command is hard to read for people"). The two fields
+// are the two things the customer fills in at their bank, so there is one step
+// per field and the brand is named in each. Kyle asked for "CONTACT NAME" to be
+// said explicitly. Only the heading is capitalised.
+export const ETRANSFER_MEMO_LEAD = 'BEFORE YOU SEND YOUR E-TRANSFER:';
 
 // 🔴 The contact name is a PARAMETER, supplied by the cart page: the billing
 // company's name is allowed only in app/cart and lib/orderEmails.ts
 // (billingName.test.ts), so it cannot be written in this module.
-export function etransferMemoBody(contactName: string): string {
-  return (
-    'LEAVE THE MEMO EMPTY. SAVE THE CONTACT IN YOUR BANKING APP AS "' + contactName + '". ' +
-    'YOUR BANK MAY SHOW THE REGISTERED ACCOUNT NAME INSTEAD; THAT IS FINE. ' +
-    'ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED.'
-  );
+export function etransferMemoSteps(contactName: string): string[] {
+  return [
+    'Save the contact in your banking app as "' + contactName + '". Do not write 7OH or 7OHYEA in the contact name.',
+    'Leave the memo empty. Do not write 7OH or 7OHYEA in the memo.',
+  ];
 }
+
+export const ETRANSFER_MEMO_FOOT =
+  'Your bank may show a different name instead. That is fine. Orders that do not follow these steps will be denied.';
 
 /** The tickbox at checkout. Place order stays held until it is ticked. */
 export const ETRANSFER_MEMO_ACK_LABEL =

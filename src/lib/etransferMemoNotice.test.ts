@@ -1,25 +1,35 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ETRANSFER_MEMO_LEAD, etransferMemoBody } from './etransferMemoNotice';
+import { ETRANSFER_MEMO_LEAD, ETRANSFER_MEMO_FOOT, etransferMemoSteps } from './etransferMemoNotice';
 
 const cart = readFileSync('src/app/cart/page.tsx', 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const mod = readFileSync('src/lib/etransferMemoNotice.ts', 'utf8')
   .replace(/^\s*\/\/.*$/gm, '');
 
-const BODY = etransferMemoBody('EMBER PEAKS');
+const STEPS = etransferMemoSteps('EMBER PEAKS');
+const BODY = STEPS.join(' ') + ' ' + ETRANSFER_MEMO_FOOT;
 
 describe('e-Transfer memo notice', () => {
-  it('says the rule in capitals', () => {
-    expect(ETRANSFER_MEMO_LEAD).toBe('DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE MEMO.');
-    expect(BODY).toMatch(/LEAVE THE MEMO EMPTY/);
-    expect(BODY).toMatch(/ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED/);
-    expect(BODY).toMatch(/"EMBER PEAKS"/);
-    expect(BODY).toBe(BODY.toUpperCase());
+  it('is two numbered steps in sentence case, one per bank field, naming the contact name', () => {
+    expect(ETRANSFER_MEMO_LEAD).toBe('BEFORE YOU SEND YOUR E-TRANSFER:');
+    expect(STEPS).toHaveLength(2);
+    expect(STEPS[0]).toMatch(/contact name/);
+    expect(STEPS[0]).toMatch(/"EMBER PEAKS"/);
+    expect(STEPS[0]).toMatch(/7OH or 7OHYEA/);
+    expect(STEPS[1]).toMatch(/Leave the memo empty/);
+    expect(STEPS[1]).toMatch(/7OH or 7OHYEA/);
+    expect(ETRANSFER_MEMO_FOOT).toMatch(/Orders that do not follow these steps will be denied/);
+    expect(BODY).not.toBe(BODY.toUpperCase()); // readable, not an all-caps wall
+  });
+  it('the cart renders the steps as a real ordered list', () => {
+    expect(cart).toMatch(/<ol[^>]*>\s*\{etransferMemoSteps\(ET_CONTACT_NAME\)\.map/);
+    expect(cart).toMatch(/listStyle: 'decimal'/); // the vendored reset removes list markers
+    expect(cart).toMatch(/\{ETRANSFER_MEMO_FOOT\}/);
   });
   it('the cart passes the contact name (the company name may live only there)', () => {
     expect(cart).toMatch(/const ET_CONTACT_NAME = 'EMBER PEAKS'/);
-    expect(cart).toMatch(/etransferMemoBody\(ET_CONTACT_NAME\)/);
+    expect(cart).toMatch(/etransferMemoSteps\(ET_CONTACT_NAME\)/);
   });
   it('never tells anyone to describe the payment as another business', () => {
     expect(ETRANSFER_MEMO_LEAD + BODY).not.toMatch(/pressure|detail|car wash|washing/i);

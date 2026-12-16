@@ -27,7 +27,7 @@ import CartRating from '@/components/CartRating';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
-import { ETRANSFER_MEMO_LEAD, etransferMemoBody, ETRANSFER_MEMO_ACK_LABEL, ETRANSFER_MEMO_ACK_ERROR, ETRANSFER_MEMO_ACK_BUTTON } from '@/lib/etransferMemoNotice';
+import { ETRANSFER_MEMO_LEAD, etransferMemoSteps, ETRANSFER_MEMO_FOOT, ETRANSFER_MEMO_ACK_LABEL, ETRANSFER_MEMO_ACK_ERROR, ETRANSFER_MEMO_ACK_BUTTON } from '@/lib/etransferMemoNotice';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
 import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
@@ -471,10 +471,13 @@ export default function CartPage() {
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
           <path d="M12 2L2 20h20L12 2z"/><path d="M12 9v5M12 17h.01"/>
         </svg>
-        <span>
-          <strong style={{ fontWeight: 900 }}>{ETRANSFER_MEMO_LEAD}</strong>{' '}
-          {etransferMemoBody(ET_CONTACT_NAME)}
-        </span>
+        <div>
+          <strong style={{ fontWeight: 900, letterSpacing: '0.02em' }}>{ETRANSFER_MEMO_LEAD}</strong>
+          <ol style={{ margin: '8px 0 10px', paddingLeft: 24, listStyle: 'decimal', fontWeight: 800 }}>
+            {etransferMemoSteps(ET_CONTACT_NAME).map(step => <li key={step} style={{ marginBottom: 6 }}>{step}</li>)}
+          </ol>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>{ETRANSFER_MEMO_FOOT}</span>
+        </div>
       </div>
       {withTick && (
         <label style={{
