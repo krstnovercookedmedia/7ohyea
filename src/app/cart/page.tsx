@@ -472,7 +472,7 @@ export default function CartPage() {
           <path d="M12 2L2 20h20L12 2z"/><path d="M12 9v5M12 17h.01"/>
         </svg>
         <div>
-          <strong style={{ fontWeight: 900, letterSpacing: '0.02em' }}>{ETRANSFER_MEMO_LEAD}</strong>
+          <strong style={{ fontWeight: 900 }}>{ETRANSFER_MEMO_LEAD}</strong>
           <ol style={{ margin: '8px 0 10px', paddingLeft: 24, listStyle: 'decimal', fontWeight: 800 }}>
             {etransferMemoSteps(ET_CONTACT_NAME).map(step => <li key={step} style={{ marginBottom: 6 }}>{step}</li>)}
           </ol>

@@ -11,16 +11,11 @@ const STEPS = etransferMemoSteps('EMBER PEAKS');
 const BODY = STEPS.join(' ') + ' ' + ETRANSFER_MEMO_FOOT;
 
 describe('e-Transfer memo notice', () => {
-  it('is two numbered steps in sentence case, one per bank field, naming the contact name', () => {
-    expect(ETRANSFER_MEMO_LEAD).toBe('BEFORE YOU SEND YOUR E-TRANSFER:');
-    expect(STEPS).toHaveLength(2);
-    expect(STEPS[0]).toMatch(/contact name/);
-    expect(STEPS[0]).toMatch(/"EMBER PEAKS"/);
-    expect(STEPS[0]).toMatch(/7OH or 7OHYEA/);
-    expect(STEPS[1]).toMatch(/Leave the memo empty/);
-    expect(STEPS[1]).toMatch(/7OH or 7OHYEA/);
-    expect(ETRANSFER_MEMO_FOOT).toMatch(/Orders that do not follow these steps will be denied/);
-    expect(BODY).not.toBe(BODY.toUpperCase()); // readable, not an all-caps wall
+  it('leads with the rule, then one numbered line per bank field', () => {
+    expect(ETRANSFER_MEMO_LEAD).toBe('DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE CONTACT NAME OR THE MEMO.');
+    expect(STEPS).toEqual(['Contact name: "EMBER PEAKS"', 'Memo: leave it empty']);
+    expect(ETRANSFER_MEMO_FOOT).toMatch(/Orders that do not follow these rules will be denied/);
+    expect(BODY).not.toBe(BODY.toUpperCase());
   });
   it('the cart renders the steps as a real ordered list', () => {
     expect(cart).toMatch(/<ol[^>]*>\s*\{etransferMemoSteps\(ET_CONTACT_NAME\)\.map/);

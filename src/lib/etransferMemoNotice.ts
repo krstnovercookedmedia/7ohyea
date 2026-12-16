@@ -18,20 +18,20 @@
 // are the two things the customer fills in at their bank, so there is one step
 // per field and the brand is named in each. Kyle asked for "CONTACT NAME" to be
 // said explicitly. Only the heading is capitalised.
-export const ETRANSFER_MEMO_LEAD = 'BEFORE YOU SEND YOUR E-TRANSFER:';
+export const ETRANSFER_MEMO_LEAD = 'DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE CONTACT NAME OR THE MEMO.';
 
 // 🔴 The contact name is a PARAMETER, supplied by the cart page: the billing
 // company's name is allowed only in app/cart and lib/orderEmails.ts
 // (billingName.test.ts), so it cannot be written in this module.
 export function etransferMemoSteps(contactName: string): string[] {
   return [
-    'Save the contact in your banking app as "' + contactName + '". Do not write 7OH or 7OHYEA in the contact name.',
-    'Leave the memo empty. Do not write 7OH or 7OHYEA in the memo.',
+    'Contact name: "' + contactName + '"',
+    'Memo: leave it empty',
   ];
 }
 
 export const ETRANSFER_MEMO_FOOT =
-  'Your bank may show a different name instead. That is fine. Orders that do not follow these steps will be denied.';
+  'Your bank may show a different name instead. That is fine. Orders that do not follow these rules will be denied.';
 
 /** The tickbox at checkout. Place order stays held until it is ticked. */
 export const ETRANSFER_MEMO_ACK_LABEL =
