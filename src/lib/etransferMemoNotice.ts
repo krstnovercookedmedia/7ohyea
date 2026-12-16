@@ -30,8 +30,15 @@ export function etransferMemoSteps(contactName: string): string[] {
   ];
 }
 
-export const ETRANSFER_MEMO_FOOT =
-  'Your bank may show a different name instead. That is fine. Orders that do not follow these rules will be denied.';
+// Also takes the company name as a PARAMETER, for the same reason as the steps:
+// billingName.test.ts keeps it out of every file but app/cart and orderEmails.
+export function etransferMemoFoot(displayName: string): string {
+  return (
+    'Your bank may show a different name instead such as an LTD company. ' +
+    'That is fine and payments will still show up as ' + displayName + '. ' +
+    'Orders that do not follow these rules will be denied.'
+  );
+}
 
 /** The tickbox at checkout. Place order stays held until it is ticked. */
 export const ETRANSFER_MEMO_ACK_LABEL =

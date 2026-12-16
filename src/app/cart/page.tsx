@@ -27,7 +27,7 @@ import CartRating from '@/components/CartRating';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/config/site';
 import CopyField from '@/components/CopyField';
-import { ETRANSFER_MEMO_LEAD, etransferMemoSteps, ETRANSFER_MEMO_FOOT, ETRANSFER_MEMO_ACK_LABEL, ETRANSFER_MEMO_ACK_ERROR, ETRANSFER_MEMO_ACK_BUTTON } from '@/lib/etransferMemoNotice';
+import { ETRANSFER_MEMO_LEAD, etransferMemoSteps, etransferMemoFoot, ETRANSFER_MEMO_ACK_LABEL, ETRANSFER_MEMO_ACK_ERROR, ETRANSFER_MEMO_ACK_BUTTON } from '@/lib/etransferMemoNotice';
 import { ETRANSFER_ADDRESS_IS_NEW, ETRANSFER_NEW_LABEL, NEW_CHIP } from '@/lib/etransferNotice';
 import { paymentMethodColor } from '@/lib/paymentMethod';
 import SquareCardForm, { type SquareCardHandle, type SquareFormStatus } from '@/components/SquareCardForm';
@@ -328,6 +328,7 @@ function RemovedNotice({ n }: { n: number }) {
 
 /** What customers save the e-Transfer contact as (upper case, like the rest of the notice). */
 const ET_CONTACT_NAME = 'EMBER PEAKS';
+const ET_DISPLAY_NAME = 'Ember Peaks';
 
 export default function CartPage() {
   const {
@@ -476,7 +477,7 @@ export default function CartPage() {
           <ol style={{ margin: '8px 0 10px', paddingLeft: 24, listStyle: 'decimal', fontWeight: 800 }}>
             {etransferMemoSteps(ET_CONTACT_NAME).map(step => <li key={step} style={{ marginBottom: 6 }}>{step}</li>)}
           </ol>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>{ETRANSFER_MEMO_FOOT}</span>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>{etransferMemoFoot(ET_DISPLAY_NAME)}</span>
         </div>
       </div>
       {withTick && (
