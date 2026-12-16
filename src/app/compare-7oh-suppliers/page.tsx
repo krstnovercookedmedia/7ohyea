@@ -72,9 +72,9 @@ export default function CompareSuppliersPage() {
           h: 'Reading testing claims',
           body: (
             <p style={{ margin: 0 }}>
-              "Lab-tested" can mean the raw powder, a sample, or the finished product. Ask which. On this site the
+              &quot;Lab-tested&quot; can mean the raw powder, a sample, or the finished product. Ask which. On this site the
               testing is of the powder, and our <Link href="/learn">handling and testing page</Link> says so in full.
-              If you want the powder's certificate, email us and we will send it.
+              If you want the powder&apos;s certificate, email us and we will send it.
             </p>
           ),
         },
