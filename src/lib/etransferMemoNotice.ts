@@ -28,7 +28,7 @@ export function etransferMemoBody(contactName: string): string {
 
 /** The tickbox at checkout. Place order stays held until it is ticked. */
 export const ETRANSFER_MEMO_ACK_LABEL =
-  'I WILL NOT WRITE 7OH OR 7OHYEA IN THE NAME OR THE MEMO, AND I WILL LEAVE THE MEMO EMPTY.';
+  'I WILL NOT WRITE 7OH OR 7OHYEA IN THE CONTACT NAME OR THE MEMO, AND I WILL LEAVE THE MEMO EMPTY.';
 
 /** Shown if Place order is somehow pressed unticked (stray Enter, double click). */
 export const ETRANSFER_MEMO_ACK_ERROR =
