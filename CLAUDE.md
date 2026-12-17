@@ -193,11 +193,17 @@ Connect these to the Claude account before working:
     pending), so it cannot hold a login connection. The GitHub account
     OvercookedMedia carries BOTH the a.fisher and hello@ addresses (seen on its
     Settings → Emails page), so the fix that works today is to connect GitHub
-    (OvercookedMedia) on the **a.fisher** Vercel login. Done 2026-12-07; whether
-    a plain **Merge** now deploys is what the PR that edited this paragraph
-    tested — if you can read this and it is not recorded below, check the PR's
-    merge commit status (`gh api repos/{owner}/{repo}/commits/{sha}/status`
-    reads Vercel's result: "Deployment has completed" vs blocked).
+    (OvercookedMedia) on the **a.fisher** Vercel login. Done 2026-12-07.
+    ✅ **TESTED AND WORKING 2026-12-07: a plain Merge deploys.** PRs #12, #13,
+    #14 and #15 were all merged with the ordinary Merge button and each merge
+    commit's status read "Vercel: success - Deployment has completed". So
+    "Rebase and merge" is no longer needed. If a merge ever sits "Blocked"
+    again, read the commit status first
+    (`gh api repos/{owner}/{repo}/commits/{sha}/status`) before assuming the
+    link has broken.
+    ⚠️ **GitHub can answer 405 "not mergeable" for a few seconds after a push**
+    while it works out mergeability (seen on #15). It is not a conflict —
+    wait for CI, then retry the merge.
     🔑 This session's Vercel connector is signed in as a.fisher (a plain member
     that sees NO projects), so `list_deployments` is 403; the commit status
     above is the way to read a deployment's outcome from here.
@@ -373,6 +379,39 @@ prod HTTP endpoints from here. Verify instead via:
   above. Database facts now have to be read by the owner and reported back.
 - **Vercel MCP** `web_fetch_vercel_url` — GET pages / static bundles (read-only).
 Real end-to-end HTTP + email delivery must be confirmed by the owner on a device.
+
+## 🔴 The e-Transfer MEMO NOTICE at checkout (owner, 2026-12-07)
+`src/lib/etransferMemoNotice.ts`, rendered by `renderEtMemoBox` in
+`cart/page.tsx`. The owner wants customers to keep the brand out of their
+e-Transfer: **"DO NOT WRITE ANY MENTION OF 7OH OR 7OHYEA IN THE NAME OR IN THE
+MEMO. LEAVE THE MEMO EMPTY… ORDERS NOT FOLLOWING THIS RULE WILL BE DENIED."**
+- **Where:** a solid **red** box at the TOP of the Payment method block, under
+  the yellow "NEW e-Transfer details" box, only while e-Transfer is selected;
+  and on the post-order payment panel (white with red type there, because that
+  card is red). The yellow details box now appears **ONCE**, at the top — it
+  used to repeat below the picker and the owner asked for that to go
+  (`etransferBanner.test.ts` was rewritten in the same change).
+- 🔴 **Red on purpose, with an icon, large type and a gap**, because the first
+  version was the same yellow as the details box and read as one block of text.
+- 🔴 **A TICKBOX HOLDS PLACE ORDER** (`etAck`, unticked by default, not
+  persisted). Both the button (`etAckMissing`, label "Tick the red box above to
+  continue") and `handleCheckout` refuse — the second for a stray Enter. It only
+  applies to e-Transfer; card and crypto are unchanged.
+- 🔴 **The company name is in `cart/page.tsx` only** (`ET_CONTACT_NAME`, passed
+  to `etransferMemoBody()`), because `billingName.test.ts` forbids it in any
+  other file. The notice tells customers to save the contact as **EMBER PEAKS**.
+  It deliberately does NOT say "the account owner": the payee at the bank is the
+  numbered company `1610968 B.C. LTD.`, so that phrase was not accurate.
+- 🔴 **WHAT WAS REFUSED, and must not be re-added.** The owner asked for the
+  notice to tell customers to make the transfer out to *"pressure wash and car
+  detailing"* (later *"car washing services"*). That instructs customers to give
+  their bank a false purpose for a payment, which this store will not build —
+  planned future services do not change what these payments are for today.
+  `etransferMemoNotice.test.ts` fails if pressure-wash/detailing/car-wash wording
+  appears. Saving the contact under a name (Kai, then Ember Peaks) was accepted
+  because it is a label, not a statement of purpose.
+- Pinned by `etransferMemoNotice.test.ts` and an e2e case in
+  `e2e/checkout.spec.ts` (notice shows, tickbox starts unticked, button held).
 
 ## Payment screen copy buttons
 - `src/components/CopyField.tsx` — label + value + Copy, used by **all three
