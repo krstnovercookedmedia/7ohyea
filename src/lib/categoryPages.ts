@@ -64,7 +64,7 @@ export const CATEGORY_PAGES: CategoryPage[] = [
     title: 'MGM-15 Canada | MGM15 Tablets & Powder',
     description:
       'MGM-15 (MGM15, dihydro-7-hydroxymitragynine) research tablets and 98% pure powder, packed in British Columbia. Ships Canada-wide. Research use only.',
-    h1: 'MGM-15',
+    h1: 'MGM-15 Canada: Tablets & Powder',
     crumb: 'MGM-15',
   },
   {

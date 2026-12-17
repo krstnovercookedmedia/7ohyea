@@ -59,7 +59,7 @@ export default function TabletsVsPowderPage() {
         </p>
         <p style={{ margin: 0 }}>
           Ready to browse? See the <Link href="/7oh-tablets">7OH tablets</Link>, the <Link href="/7oh-powder">7OH powder</Link>,{' '}
-          <Link href="/mgm-15">MGM-15</Link> or the <Link href="/shop">full shop</Link>.
+          <Link href="/mgm-15">MGM-15 Canada</Link> or the <Link href="/shop">full shop</Link>.
         </p>
       </>}
       table={{

@@ -71,7 +71,7 @@ export default function SrSeventeenPage() {
           research reports, read the <Link href="/blog/sr-17018">SR-17018 reference page</Link>.
           Looking for 7-OH instead? See{' '}
           <Link href="/7oh-tablets">7OH tablets</Link>, <Link href="/7oh-powder">7OH powder</Link>{' '}
-          or <Link href="/mgm-15">MGM-15</Link>.
+          or <Link href="/mgm-15">MGM-15 Canada</Link>.
         </p>
       </>}
     />

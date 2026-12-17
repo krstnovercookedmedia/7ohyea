@@ -69,7 +69,7 @@ export default function SevenOhPowderPage() {
           whether you want powder or pressed tablets? Read{' '}
           <Link href="/tablets-vs-powder">tablets vs powder</Link> or{' '}
           <Link href="/blog/7oh-powder-vs-tablets">7OH powder vs tablets</Link>, or see our{' '}
-          <Link href="/7oh-tablets">7OH tablets</Link> and <Link href="/mgm-15">MGM-15</Link>.
+          <Link href="/7oh-tablets">7OH tablets</Link> and <Link href="/mgm-15">MGM-15 Canada</Link>.
           Questions about where 7OH stands in Canada? <Link href="/legality">Read the legality page</Link>.
         </p>
       </>}

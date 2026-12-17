@@ -69,7 +69,8 @@ export default function MgmFifteenPage() {
         </p>
         <p style={{ margin: 0 }}>
           How does it differ from 7-OH, and what does the 2026 US scheduling mean for Canadian
-          labs? Read <Link href="/blog/mgm-15-vs-7oh">MGM-15 vs 7-OH</Link>, check our{' '}
+          labs? Read <Link href="/blog/mgm-15-vs-7oh">MGM-15 vs 7-OH</Link>, see{' '}
+          <Link href="/blog/mgm-15">what MGM-15 is and how Canadian labs source it</Link>, check our{' '}
           <Link href="/legality">legality page</Link>, or see the{' '}
           <Link href="/7oh-tablets">7OH tablets</Link> and <Link href="/7oh-powder">7OH powder</Link>.
         </p>

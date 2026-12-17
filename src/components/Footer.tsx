@@ -150,7 +150,7 @@ export default function Footer() {
                 { href: '/shop', label: 'Buy 7OH in Canada' },
                 { href: '/7oh-tablets', label: '7OH Tablets' },
                 { href: '/7oh-powder', label: '7OH Powder' },
-                { href: '/mgm-15', label: 'MGM-15' },
+                { href: '/mgm-15', label: 'MGM-15 Canada' },
                 { href: '/sr-17018', label: 'SR-17018' },
                 { href: '/wholesale', label: 'Wholesale' },
                 { href: '/shipping', label: 'Shipping & Returns' },
