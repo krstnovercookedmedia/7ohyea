@@ -404,7 +404,7 @@ export default function ProductPage() {
               product to the page that should rank for the category search. */}
           {catPage && (
             <Link href={`/${catPage.slug}`} style={{ fontSize: 13.5, color: 'var(--ink-3)', padding: '8px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              All {catPage.crumb} →
+              All {catPage.crumb} in Canada →
             </Link>
           )}
         </div>
