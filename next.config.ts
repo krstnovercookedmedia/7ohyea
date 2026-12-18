@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { ALL_REDIRECTS, HOST_REDIRECTS } from "./src/lib/redirects";
+import { ALL_REDIRECTS, HOST_REDIRECTS, WWW_DIRECT_REDIRECTS } from "./src/lib/redirects";
 
 const nextConfig: NextConfig = {
   images: {
@@ -28,7 +28,9 @@ const nextConfig: NextConfig = {
   // an alias URL is moved to the right host in one hop rather than being
   // rewritten on the wrong one.
   async redirects() {
-    return [...HOST_REDIRECTS, ...ALL_REDIRECTS];
+    // www path rules first: an old Wix URL on www reaches its page in ONE hop
+    // (see WWW_DIRECT_REDIRECTS); anything they don't cover falls to the host rule.
+    return [...WWW_DIRECT_REDIRECTS, ...HOST_REDIRECTS, ...ALL_REDIRECTS];
   },
   async headers() {
     return [

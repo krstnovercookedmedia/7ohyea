@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ALL_REDIRECTS, EXACT_REDIRECTS, RETIRED_ROUTES, RETIRED_PRODUCT_IDS, PATTERN_REDIRECTS, HOST_REDIRECTS, CANONICAL_HOST } from './redirects';
+import { ALL_REDIRECTS, EXACT_REDIRECTS, RETIRED_ROUTES, RETIRED_PRODUCT_IDS, PATTERN_REDIRECTS, HOST_REDIRECTS, WWW_DIRECT_REDIRECTS, CANONICAL_HOST } from './redirects';
 import { PRODUCTS } from './products';
 import { SITE_URL } from './seo';
 
@@ -389,5 +389,38 @@ describe('no redirect lands on a product that is switched off', () => {
     // cover, and nothing else would notice.
     const ids = new Set(PRODUCTS.map(p => p.id));
     expect(RETIRED_PRODUCT_IDS.filter(id => !ids.has(id))).toEqual([]);
+  });
+});
+
+describe('www reaches its page in one hop', () => {
+  const byKey = (r: { source: string }) => r.source;
+  it('has a www rule for every path rule, in the same order', () => {
+    expect(WWW_DIRECT_REDIRECTS.map(byKey)).toEqual(ALL_REDIRECTS.map(byKey));
+  });
+
+  it('points at an absolute URL on the canonical host, never a path that would hop again', () => {
+    for (const r of WWW_DIRECT_REDIRECTS) {
+      expect(r.has).toEqual([{ type: 'host', value: `www.${CANONICAL_HOST}` }]);
+      expect(new URL(r.destination).host).toBe(CANONICAL_HOST);
+      expect(r.permanent).toBe(true);
+    }
+  });
+
+  it('lands on the same page the apex rule does', () => {
+    for (const [i, r] of WWW_DIRECT_REDIRECTS.entries()) {
+      expect(r.destination).toBe(`${SITE_URL}${ALL_REDIRECTS[i].destination}`);
+    }
+  });
+
+  it('sends the audited Wix URLs straight to their replacements', () => {
+    const find = (src: string) => WWW_DIRECT_REDIRECTS.find(r => r.source === src)?.destination;
+    expect(find('/product-page/buy-30mg-mgm15-tablet-cherry')).toBe(`${SITE_URL}/product/cherry-30`);
+    expect(find('/category/buy-7oh-canada-products')).toBe(`${SITE_URL}/shop`);
+    expect(find('/post/:slug')).toBe(`${SITE_URL}/blog/:slug`);
+  });
+
+  it('is wired into next.config.ts ahead of the generic host rule', () => {
+    const cfg = readFileSync(path.join(__dirname, '..', '..', 'next.config.ts'), 'utf8');
+    expect(cfg).toMatch(/\.\.\.WWW_DIRECT_REDIRECTS,\s*\.\.\.HOST_REDIRECTS,\s*\.\.\.ALL_REDIRECTS/);
   });
 });

@@ -17,13 +17,13 @@ const BRIEF = [
   'standardiser-protocole-laboratoire', 'recuperation-echantillon-chimique',
   'repetabilite-reproductibilite-laboratoire', 'erreur-dilution-analytique',
   'validation-methode-analytique', 'contamination-etalon-analytique',
-  'forced-degradation-studies',
+  'forced-degradation-studies', 'sigma-aldrich-alternatives',
 ];
 const ENGLISH_BRIEF = [
   'hazardous-materials-shipping-canada', 'temperature-controlled-shipping-canada',
   'remote-lab-shipping-canada', 'shipping-documentation-canada',
   'dissolution-apparatus-selection', 'assay-recovery-7oh', '7oh-handling-procedures',
-  'forced-degradation-studies',
+  'forced-degradation-studies', 'sigma-aldrich-alternatives',
 ];
 // The French-language posts, hidden on the owner's word 2026-12-08.
 const FRENCH = [
@@ -72,7 +72,7 @@ const KEEP_INDEXED = [
 ];
 
 describe('blog noindex list (owner-approved 2026-11-28 brief)', () => {
-  it('is exactly the thirteen brief slugs, forced-degradation-studies (2026-12-11), plus the French posts', () => {
+  it('is exactly the thirteen brief slugs, forced-degradation-studies (2026-12-11), sigma-aldrich-alternatives (2026-12-18), plus the French posts', () => {
     expect([...NOINDEX_BLOG_SLUGS].sort()).toEqual([...BRIEF, ...FRENCH].sort());
     for (const s of [...BRIEF, ...FRENCH]) expect(isNoindexBlogSlug(s)).toBe(true);
     // The French list must not swallow an English post the brief keeps.

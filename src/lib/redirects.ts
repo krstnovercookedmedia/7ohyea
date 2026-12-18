@@ -531,3 +531,33 @@ export const RETIRED_ROUTES: Redirect[] = [
 ];
 
 export const ALL_REDIRECTS: Redirect[] = [...EXACT_REDIRECTS, ...RETIRED_ROUTES, ...PATTERN_REDIRECTS];
+
+/**
+ * www.7ohyea.ca → the FINAL page, in one hop.
+ *
+ * 🔴 WHY. HOST_REDIRECTS alone moves `www.7ohyea.ca/post/mgm-15-vs-7oh` to
+ * `7ohyea.ca/post/mgm-15-vs-7oh` (hop 1), where the path rule then sends it to
+ * `/blog/mgm-15-vs-7oh` (hop 2). Measured 2026-12-18: every old Wix URL on `www`
+ * takes two hops, and Search Console (Sep 14 – Dec 14) still lists them as
+ * separate pages — ~200 clicks, ~6,000 impressions. This file's own rule is
+ * "never chain", and the host rule created a chain nobody wrote.
+ *
+ * Each path rule is repeated here for the `www` host only, with an absolute
+ * destination on the canonical host, so the old URL reaches its replacement
+ * directly. It is derived from ALL_REDIRECTS rather than copied, so the two
+ * cannot drift.
+ *
+ * ⚠️ ORDER MATTERS. next.config.ts puts these BEFORE HOST_REDIRECTS (first match
+ * wins). A `www` path that has no rule here still falls through to the generic
+ * host rule, which keeps the path — so nothing that redirected before stops.
+ *
+ * ⚠️ If Vercel has a domain-level www → apex redirect set in the dashboard, it
+ * runs before the app and these never fire. Check the first hop's `Location`
+ * after deploy (see seo/log.md).
+ */
+export const WWW_DIRECT_REDIRECTS: HostRedirect[] = ALL_REDIRECTS.map(r => ({
+  source: r.source,
+  has: [{ type: 'host' as const, value: `www.${CANONICAL_HOST}` }],
+  destination: `${SITE_URL}${r.destination}`,
+  permanent: r.permanent,
+}));

@@ -37,6 +37,10 @@ export const NOINDEX_BLOG_SLUGS: readonly string[] = [
   // ("Crawled - currently not indexed"), and it is the same generic
   // lab-procedure theme as the brief's entries above. Same terms.
   'forced-degradation-studies',
+  // 2026-12-18 audit: a Promega / Repligen / Bayer / PerkinElmer comparison on a
+  // 7-OH store. Indexed and ranking #3.9 for 2,840 impressions in Sep 14 – Dec 14,
+  // 4 clicks, and no buyer in that audience. Same terms as the shipping posts.
+  'sigma-aldrich-alternatives',
   // 🔴 Every remaining FRENCH-language article (owner, 2026-12-08: "hide the
   // french ones"). 36 BabyLoveGrowth-generated posts that drew almost no
   // clicks in Sep–Dec 2026 (the best, chromatographie-phase-inverse, 429
@@ -110,6 +114,7 @@ const ENGLISH_NOINDEX_BLOG_SLUGS: readonly string[] = [
   'assay-recovery-7oh',
   '7oh-handling-procedures',
   'forced-degradation-studies',
+  'sigma-aldrich-alternatives',
 ];
 export const FRENCH_BLOG_SLUGS: readonly string[] =
   NOINDEX_BLOG_SLUGS.filter(slug => !ENGLISH_NOINDEX_BLOG_SLUGS.includes(slug));
