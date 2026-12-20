@@ -86,6 +86,24 @@ export const NOINDEX_BLOG_SLUGS: readonly string[] = [
   'commande-7oh-laboratoire',
   'commande-mitragynine-laboratoire',
   'gestion-stock-etalons',
+  // 🔴 The last eleven French posts, MISSED by the 2026-12-08 sweep above.
+  // Found 2026-12-21: all eleven were still in sitemap.xml, served
+  // `index, follow`, listed on /blog, and confirmed INDEXED in Search Console
+  // (formats-poudre-alcaloides last crawled Dec 17) — the opposite of the
+  // owner's "hide the french ones". Checked against `blog_posts` titles that
+  // day: these eleven plus commande-mitragynine-laboratoire (already above)
+  // are every French-language post in the table.
+  'standardiser-dosage-alcaloides',
+  'conditionnement-mitragynine-analytique',
+  'formats-poudre-alcaloides',
+  'protocole-etude-7oh',
+  'remplacement-lot-etalon',
+  'signal-chromatographique-instable',
+  'ecart-controle-qualite-labo',
+  'purete-7-hydroxymitragynine',
+  'pesee-petite-quantite',
+  'reactif-7-hydroxymitragynine',
+  'choisir-etalon-7oh',
 ];
 
 const NOINDEX = new Set(NOINDEX_BLOG_SLUGS);

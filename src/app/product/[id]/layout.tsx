@@ -1,7 +1,7 @@
-import { getProductById } from '@/lib/productsServer';
+import { getProductById, getProducts } from '@/lib/productsServer';
 import type { Metadata } from 'next';
 import { absoluteImageUrl, absoluteUrl, OG_IMAGE } from '@/lib/seo';
-import { getReviewAggregate } from '@/lib/reviewsServer';
+import { getReviewAggregate, readProductReviews } from '@/lib/reviewsServer';
 import { unitPrice, PRODUCTS } from '@/lib/products';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { productSeoTitle, productSeoDescription } from '@/lib/productSeo';
@@ -118,11 +118,22 @@ export default async function ProductLayout(
   { children, params }: { children: React.ReactNode; params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const p = await getProductById(id);
+  // The whole live catalogue rather than `getProductById`, which reads the same
+  // list and discards it: the page seeds its related rail from it (see
+  // ProductSeed.tsx — the bundled list carries retired products).
+  const catalog = await getProducts();
+  const p = catalog.find(x => x.id === id);
   if (!p) goneProduct(id);
 
   const image = absoluteImageUrl(p.img);
-  const reviews = await getReviewAggregate(p.id);
+  // The list is read beside the aggregate, not derived from it: the aggregate
+  // drives the JSON-LD and must keep coming from getReviewAggregate (the
+  // standing rule above). A failed list read seeds nothing and the page falls
+  // back to fetching, exactly as before.
+  const [reviews, reviewList] = await Promise.all([
+    getReviewAggregate(p.id),
+    readProductReviews(p.id).catch(() => null),
+  ]);
   const inStock = p.stock === undefined || p.stock === null || p.stock > 0;
 
   const jsonLd = {
@@ -164,7 +175,7 @@ export default async function ProductLayout(
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <ProductSeedProvider product={p}>{children}</ProductSeedProvider>
+      <ProductSeedProvider product={p} catalog={catalog} reviews={reviewList}>{children}</ProductSeedProvider>
     </>
   );
 }

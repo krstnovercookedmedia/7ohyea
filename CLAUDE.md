@@ -6535,6 +6535,26 @@ at y=494).
   rule as `aggregateRating` in the JSON-LD.
 - There is **one** rating display, not two. It used to sit beside the title; it
   moved under the image rather than being duplicated there.
+- 🔴 **The reviews and the catalogue are SEEDED FROM THE SERVER (2026-12-21).**
+  The page loaded reviews only in an effect, so the server HTML of every product
+  page said *"No reviews yet. Be the first."* beside JSON-LD giving the real
+  rating (4.9 from 13 on cherry-30), and `/reviews` served *"Loading…"*. Google
+  runs the JavaScript; most AI crawlers do not. The related rail also started
+  from the bundled `PRODUCTS`, so every product page's HTML linked retired
+  products (`mojito-15`, `fullspectrum-mint-15`…) that only redirect.
+  `product/[id]/layout.tsx` now reads the live catalogue and
+  `readProductReviews()` and passes both through `ProductSeedProvider`;
+  `reviews/layout.tsx` (now `force-dynamic`) does the same through
+  `ReviewsSeedProvider`. The client effects still refresh afterwards.
+  ⚠️ **A failed server read seeds `null`, never `[]`** — an empty seed would
+  print "No reviews yet" on a product that has thirteen. `/api/reviews` reads
+  through the same functions in `reviewsServer.ts`, so the first paint and the
+  refresh cannot disagree. Pinned by `reviewSeed.test.ts` (nine mutations
+  verified).
+  ⚠️ **Building here:** Google Fonts is blocked from this sandbox, so `npm run
+  build` fails on `next/font/google` with a clean tree. The change was verified
+  by temporarily swapping the three fonts to `next/font/local` (reverted before
+  commit): full Turbopack build with type-check, then the e2e suite, 20/20.
 - 🔴 **The review reward was unearnable until 2026-08-15.** Approving a review
   awards points only if `reviews.email` resolves to an account
   (`userIdForEmail`), and **the review form never collected an email** — it asks

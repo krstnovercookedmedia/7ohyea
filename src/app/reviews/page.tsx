@@ -8,6 +8,8 @@ import Stars from '@/components/Stars';
 import ReviewImages from '@/components/ReviewImages';
 import ReviewPager from '@/components/ReviewPager';
 import { pageSlice } from '@/lib/reviewPaging';
+import { useReviewsPageSeed } from '@/components/ReviewsSeed';
+import type { StoreReview } from '@/lib/reviewTypes';
 
 // Reviews used to be reachable only from the product they were left on, so a
 // customer had to already be on the right page to find any. This gathers every
@@ -15,19 +17,19 @@ import { pageSlice } from '@/lib/reviewPaging';
 // being most of the reason a page like this is worth reading, since how a seller
 // answers is more informative than the rating itself.
 
-interface Row {
-  id: string; product_id: string; name: string; role?: string | null;
-  rating: number; comment: string; created_at: string;
-  verified?: boolean | null; owner_reply?: string | null; owner_reply_at?: string | null;
-  images?: string[] | null;
-}
+// One definition, shared with /api/reviews and the server seed (reviewTypes.ts).
+type Row = StoreReview;
 
 export default function ReviewsPage() {
-  const [rows, setRows] = useState<Row[] | null>(null);
+  // 🔴 Seeded from the server (2026-12-21) so the first HTML is the reviews,
+  // not "Loading…". Null when the server read failed — the page then loads
+  // exactly as it always has. See ReviewsSeed.tsx.
+  const seed = useReviewsPageSeed();
+  const [rows, setRows] = useState<Row[] | null>(seed.rows);
   // Same shape and same zero-fallback rule as the product page: a failed read
   // must promise nothing rather than a wrong number.
   const [loyalty, setLoyalty] = useState({ on: false, reviewPoints: 0, redeemRate: 0.5 });
-  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  const [catalog, setCatalog] = useState<Product[]>(seed.catalog?.length ? seed.catalog : PRODUCTS);
   // This page collects EVERY approved review across every product, so it is the
   // one that grows without bound — nothing here is scoped to a product the way
   // the product page is. Same five-a-page treatment.

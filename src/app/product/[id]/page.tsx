@@ -28,7 +28,8 @@ import { MAX_REVIEW_IMAGES } from '@/lib/reviewUpload';
 import { validateUpload, ALLOWED_UPLOAD_TYPES } from '@/lib/upload';
 import { TAX_NOTE } from '@/lib/tax';
 import { railVars, RAIL_COLUMNS } from '@/lib/productRail';
-import { useProductSeed } from '@/components/ProductSeed';
+import { useProductSeed, useCatalogSeed, useReviewsSeed } from '@/components/ProductSeed';
+import type { ProductReviews } from '@/lib/reviewTypes';
 
 const MAX_QTY = 20;
 
@@ -37,26 +38,8 @@ const MAX_QTY = 20;
 // every product's image carousel, so both were pointing people away from the
 // document they were looking at. Guarded by coaGuideLink.test.ts.
 
-interface Review {
-  id: string;
-  images?: string[];
-  name: string;
-  role?: string;
-  rating: number;
-  comment: string;
-  created_at: string;
-  verified?: boolean;
-  helpful_count?: number;
-  owner_reply?: string | null;
-  owner_reply_at?: string | null;
-}
-
-interface ReviewsData {
-  reviews: Review[];
-  count: number;
-  avg: number;
-  dist: { star: number; count: number }[];
-}
+// One definition, shared with /api/reviews and the server seed (reviewTypes.ts).
+type ReviewsData = ProductReviews;
 
 export default function ProductPage() {
   const params = useParams();
@@ -65,8 +48,16 @@ export default function ProductPage() {
   // it so a product added in /admin (absent from the bundled PRODUCTS) renders as
   // itself on the first paint instead of as products[0] until /api/products lands.
   const seed = useProductSeed();
+  // 🔴 And seed the WHOLE catalogue from the live one when the server has it
+  // (2026-12-21). The bundled `PRODUCTS` still carries retired products, so
+  // starting from it put `mojito-15`, `fullspectrum-mint-15` and the old
+  // powders in the related rail of every product page's server HTML — links a
+  // crawler follows into redirects. The bundled list remains the fallback for
+  // a failed server read, as before.
+  const catalogSeed = useCatalogSeed();
   const [products, setProducts] = useState<Product[]>(() =>
-    !seed ? PRODUCTS
+    catalogSeed ? catalogSeed
+      : !seed ? PRODUCTS
       : PRODUCTS.some(x => x.id === seed.id) ? PRODUCTS.map(x => (x.id === seed.id ? seed : x)) : [...PRODUCTS, seed]);
   useEffect(() => {
     fetchWithTimeout('/api/products')
@@ -160,7 +151,13 @@ export default function ProductPage() {
   const startBuyNow = useCart(s => s.startBuyNow);
   const router = useRouter();
 
-  const [reviewsData, setReviewsData] = useState<ReviewsData | null>(null);
+  // 🔴 Seeded from the server (2026-12-21), so the first HTML carries the
+  // reviews instead of "No reviews yet. Be the first." beside JSON-LD that
+  // gives the real rating. The effect below still refreshes it. Null when the
+  // server read failed, which renders exactly what this page always rendered
+  // before the fetch landed.
+  const reviewsSeed = useReviewsSeed();
+  const [reviewsData, setReviewsData] = useState<ReviewsData | null>(reviewsSeed);
   const [reviewForm, setReviewForm] = useState({ name: '', role: '', rating: 0, comment: '' });
   const [reviewImages, setReviewImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);

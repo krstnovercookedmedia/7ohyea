@@ -3,7 +3,7 @@ import { sanitizeReviewImages } from '@/lib/reviewUpload';
 import { enforce, LIMITS } from '@/lib/rateLimitPublic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
-import { getAllReviewAggregates } from '@/lib/reviewsServer';
+import { getAllReviewAggregates, readAllApprovedReviews, readProductReviews } from '@/lib/reviewsServer';
 import { getProducts } from '@/lib/productsServer';
 import { sendEmail, escapeHtml, adminEmails, emailWrapper } from '@/lib/email';
 import { reportError } from '@/lib/report';
@@ -57,64 +57,20 @@ export async function GET(req: NextRequest) {
     // gate as the per-product list; owner replies come along so the page can show
     // the store's answers, which are half the reason a reviews page is worth
     // reading at all.
+    //
+    // The query lives in reviewsServer.ts, shared with the /reviews layout that
+    // seeds the page's first HTML. A failed read answers an empty list, as it
+    // always has.
     if (req.nextUrl.searchParams.get('all') === 'true') {
-      const ALL = 'id, product_id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at, images';
-      const r = await supabase
-        .from('reviews')
-        .select(ALL)
-        .eq('approved', true)
-        .order('created_at', { ascending: false })
-        .limit(200);
-      if (r.error) return NextResponse.json({ reviews: [] });
-      return NextResponse.json({ reviews: r.data ?? [] });
+      return NextResponse.json({ reviews: (await readAllApprovedReviews()) ?? [] });
     }
 
     if (!productId) return NextResponse.json({ error: 'product_id required' }, { status: 400 });
 
-    // Try the full field set (Verified / helpful / owner reply). If those
-    // columns aren't migrated yet, fall back to the base fields so live
-    // reviews never break.
-    const EXT = 'id, name, role, rating, comment, created_at, verified, helpful_count, owner_reply, owner_reply_at, images';
-    const BASE = 'id, name, role, rating, comment, created_at';
-    const extRes = await supabase
-      .from('reviews')
-      .select(EXT)
-      .eq('product_id', productId)
-      .eq('approved', true)
-      .order('created_at', { ascending: false });
-    const res = extRes.error
-      ? await supabase
-          .from('reviews')
-          .select(BASE)
-          .eq('product_id', productId)
-          .eq('approved', true)
-          .order('created_at', { ascending: false })
-      : extRes;
-    if (res.error) return NextResponse.json({ error: res.error.message }, { status: 500 });
-
-    // Normalize so the UI always has the fields, migrated or not.
-    const rows = (res.data ?? []) as Array<Record<string, unknown>>;
-    const reviews = rows.map((r) => ({
-      id: r.id as string,
-      name: r.name as string,
-      role: (r.role as string) ?? '',
-      rating: Number(r.rating) || 0,
-      comment: r.comment as string,
-      created_at: r.created_at as string,
-      verified: (r.verified as boolean) ?? true,
-      helpful_count: Number(r.helpful_count) || 0,
-      images: Array.isArray(r.images) ? (r.images as string[]) : [],
-      owner_reply: (r.owner_reply as string | null) ?? null,
-      owner_reply_at: (r.owner_reply_at as string | null) ?? null,
-    }));
-    const count = reviews.length;
-    const avg = count > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / count : 0;
-    const dist = [5, 4, 3, 2, 1].map(star => ({
-      star,
-      count: reviews.filter(r => r.rating === star).length,
-    }));
-
-    return NextResponse.json({ reviews, count, avg: Math.round(avg * 10) / 10, dist });
+    // Same reader the product layout seeds the page with, so the first paint and
+    // this refresh cannot disagree. It throws on a failed read, and the catch
+    // below turns that into the 500 this route has always answered.
+    return NextResponse.json(await readProductReviews(productId));
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });

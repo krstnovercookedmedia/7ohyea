@@ -65,6 +65,18 @@ const FRENCH = [
   'commande-7oh-laboratoire',
   'commande-mitragynine-laboratoire',
   'gestion-stock-etalons',
+  // The eleven the 2026-12-08 sweep missed (found indexed 2026-12-21).
+  'standardiser-dosage-alcaloides',
+  'conditionnement-mitragynine-analytique',
+  'formats-poudre-alcaloides',
+  'protocole-etude-7oh',
+  'remplacement-lot-etalon',
+  'signal-chromatographique-instable',
+  'ecart-controle-qualite-labo',
+  'purete-7-hydroxymitragynine',
+  'pesee-petite-quantite',
+  'reactif-7-hydroxymitragynine',
+  'choisir-etalon-7oh',
 ];
 const KEEP_INDEXED = [
   'how-to-store-7oh-tablets', 'analytical-use-only-alkaloids',
