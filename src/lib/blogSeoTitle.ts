@@ -59,7 +59,7 @@ export const BLOG_SEO_TITLES: Readonly<Record<string, string>> = {
   "isopaynantheine-reference-standard": "Isopaynantheine Reference Standard: MS/MS Limits",
   "kratom-alkaloid-panel-standards": "Kratom Alkaloid Panel Standards Labs Use",
   "kratom-alkaloid-tablet-blends": "Kratom Alkaloid Tablet Blends and the 7-OH Debate",
-  "kratom-panel-cost-canada": "Kratom Panel Costs in Canada: $6.75 to $50",
+  "kratom-panel-cost-canada": "Kratom Panel Costs in Canada: $7 to $45",
   "kratom-research-trends-2026": "Kratom Research Trends in 2026: What to Know",
   "laboratory-detection-methods-for-7-hydroxymitragynine-in-canada": "7-Hydroxymitragynine Detection Methods in Canada",
   "lead-times-7oh-canada": "Lead Times for 7OH in Canada: What Delays Orders",
