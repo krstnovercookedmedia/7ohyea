@@ -304,7 +304,13 @@ describe('the shipped email promises only what has happened', () => {
     expect(body).toMatch(/scans the parcel/i);
     expect(body).toMatch(/normal for the link to show nothing/i);
     // Named from the order, never a literal — the store ships three carriers.
-    expect(body).toMatch(/\$\{carrier \|\| 'the carrier'\}/);
+    // ⚠️ This required the exact text `${carrier || 'the carrier'}` and went
+    // red when the value began being escaped on the way in. It pinned the
+    // SPELLING; the property is that the name is interpolated from the order
+    // and falls back when the order has none. Rewritten in the change that
+    // made it false, per the standing rule — and still checked, because the
+    // `not.toMatch` below is what actually forbids a hardcoded carrier.
+    expect(body).toMatch(/\$\{carrier(Html)? \|\| 'the carrier'\}/);
     expect(body).not.toMatch(/Purolator|Canada Post|UPS/);
   });
 });

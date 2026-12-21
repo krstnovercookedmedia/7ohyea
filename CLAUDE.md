@@ -6989,6 +6989,103 @@ login was framable by any site. All five are now set on `/:path*` in
   to `/Refused to execute/`.**
 - Pinned by `securityHeaders.test.ts` (9 tests, **eleven mutations verified**).
 
+## 🔴 The second security round — six findings (2026-12-21)
+The audit of 2026-12-07 reported these and they were left unfixed pending a
+decision. All six are closed. Each was **re-verified against the live site or
+the current code first** — two were wider than the audit recorded.
+
+### 1. Customer text became MARKUP in every email — `fill()` escaped NOTHING
+`emailTemplates.ts`. The `{{placeholder}}` substitution behind every customer
+email did no escaping at all, and three hand-built blocks interpolated raw
+beside it. The values are the customer's own **name and shipping address**,
+typed at checkout, plus a **carrier and tracking number typed by hand in
+`/admin`** whenever an order is fulfilled without buying a label.
+🔑 **Wider than the audit said.** It named `addressLine` in `orderEmails.ts`;
+the actual hole was one level up, so it covered all eight templates.
+- 🔴 **The TYPE is the guard — `rawHtml()`, not a list of field names.**
+  `fill()` escapes every plain string and the only way to emit markup is to
+  wrap it. A name allow-list is the hand-written list standing next to the
+  code it checks, and adding a name to it silently widens trust. **Forgetting
+  to wrap renders visible tags — ugly, obvious and SAFE. The opposite mistake
+  is now impossible.** Exactly four call sites wrap, and a test fails on a
+  fifth.
+- ⚠️ **`addressLine` is held as PLAIN TEXT and escaped where it enters HTML**,
+  never at construction: it leaves by two doors and escaping it early
+  double-escapes the template path — `Côte-d&amp;#39;Azur` in the one email a
+  customer checks their own address on.
+- ⚠️ **Escaping `&` is correct inside an `href`.** A browser decodes `&amp;`
+  back when following the link, and `emailText.ts` decodes entities for the
+  plain-text part, hrefs included — checked, not assumed.
+- 🔴 **The admin preview had its OWN one-line `fill`** that skipped the
+  escaping, so a test send could render raw what the real send escaped. Both
+  go through the shared one now; a test bans a second copy.
+### 2. `/api/content` served the e-Transfer BANK PASSWORD to anyone
+🔴 **Measured live before deleting**: an unauthenticated 200 carrying
+`etransfer_security_answer`, `etransfer_security_question`, every loyalty rate
+and all page copy. **Nothing in the codebase called it.** `/api/payment-info`
+is the sanctioned route for those three keys, is scoped to them and documents
+why it is public, and `/about` reads `site_content` server-side directly — so
+deleting lost nothing.
+⚠️ The guard is the **rule**, not the one file: no public route may select
+`site_content` unscoped. That table holds the loyalty rates, the chat settings
+and the payment password together, so any unscoped public read leaks all three.
+### 3. `/api/admin/blog` wrote the request body straight into the table
+`.insert(body)` and `.update(fields)` — and `blog_posts.body` renders through
+`dangerouslySetInnerHTML`. `/api/blog/ingest` has sanitised since it was built
+and **this door never did**, so the storefront's protection against stored XSS
+depended on which route an article arrived by. The `blog` permission is
+grantable to staff and is part of the Marketing role.
+- 🔑 **The invariant is "no HTML reaches `blog_posts.body` unsanitised"**, and
+  a test walks every writer to that table rather than checking one route.
+- **Columns are allow-listed** against the panel's own `DbPost`, pinned both
+  ways — a field in one and not the other fails silently in both directions.
+  **`id` is settable on create only**: it is the post's public URL.
+- ⚠️ Sanitising is **idempotent** on stored bodies (pinned), or opening a post
+  in the editor would quietly reformat it — a far quieter bug than the one
+  being fixed.
+### 4. Three public routes returned PostgREST's own message
+`/api/reviews`, `/api/reviews/helpful`, `/api/orders` POST. The database names
+the table, the column and the constraint that refused — a free schema readout
+for anyone probing. They `reportError` now and answer generically; the detail
+is on `/admin/dev` → Errors. **Admin routes keep their messages**: a debugging
+aid for the owner, and worth nothing to someone who already holds a session.
+⚠️ **A refused checkout must still say "Nothing has been charged"** — told only
+that something went wrong, a customer assumes the money left and does not retry.
+### 5. `/api/reviews/helpful` had no rate limit
+Its only friction was a cookie **it sets itself**, so anything not keeping
+cookies was never slowed. Its own bucket, not `review`'s — sharing would let
+tapping *helpful* spend the budget needed to post a review. The cookie stays:
+it stops an honest double-tap, the limit stops a loop.
+### 6. The three comparisons gating /admin used `===`
+The session token's **HMAC signature**, and the owner and developer passwords.
+`===` stops at the first differing byte, so the answer's timing measures how
+much of the secret is right. `verifyPassword` has used `timingSafeEqual` since
+it was written; the sites that actually gate the panel never got it.
+🔑 **`safeEqual` HASHES both sides**, which is not a flourish:
+`timingSafeEqual` throws on a length mismatch, so the obvious
+`a.length === b.length && …` has to short-circuit — and that leaks the length
+of `ADMIN_PASSWORD`. A SHA-256 digest is always 32 bytes.
+⚠️ Remote exploitation is hard and that is **not** the reason to fix it: it is
+three lines, and "hard over today's network" is not a property of the code.
+
+Pinned by `emailEscaping.test.ts` (16), `publicSurface.test.ts` (16) and
+`adminAuthTiming.test.ts` (10) — **thirty mutations verified**.
+🔑 **The strongest check is the rendered email, not a source grep.**
+`emailEscaping.test.ts` renders a real order with a hostile name, address and
+note and reads the output. It catches `fill` reverting, the address reverting,
+*and* the two escapes that were already correct.
+⚠️ **Two of my own guards SURVIVED the first run**, both the standing lessons:
+`/error:\s*\w*[Ee]rror\.message/` **cannot match a dotted path** like
+`cur.error.message`, so pasting that exact line back passed; and *"nothing has
+been charged"* was asserted over the whole file while POST has **two** 500
+exits, so deleting it from one left the other satisfying the match. Both now
+slice to the boundary they mean.
+⚠️ **Two existing tests were rewritten in the change that made them false**,
+per the standing rule — `reviewNotify.test.ts` pinned
+`if (error) return NextResponse.json` and `shippedEmail.test.ts` pinned
+`${carrier || 'the carrier'}`. Both **pinned a spelling**; both properties are
+unchanged and still checked.
+
 ## 🔴 EVERY ingested article PUBLISHES ITSELF — nothing holds one (2026-09-28)
 Owner, of the writing tool: *"it used to auto publish them but now I have to
 click publish on the admin panel"* → **"1. Published itself"**; then, of the

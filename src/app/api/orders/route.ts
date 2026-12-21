@@ -228,7 +228,16 @@ export async function POST(req: NextRequest) {
       // The reservation already happened, so it has to be undone or those units
       // are stranded — invisibly, since nothing else would ever release them.
       await releaseStock(supabase, items);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      // 🔴 Reported, never returned. This is the public checkout: PostgREST's
+      // message names the table, the column and the constraint that refused,
+      // which hands anyone probing it a map of the orders schema. The detail
+      // goes to `error_log` — and it ALERTS, because an order that could not
+      // be written is a sale the store lost and nobody would otherwise hear.
+      await reportError('order.insert', error, { detail: { order: orderNumber } });
+      return NextResponse.json(
+        { error: "We couldn't place your order just now. Nothing has been charged — please try again." },
+        { status: 500 },
+      );
     }
 
     // 🔴 THE INVARIANT: what the cart SHOWED is what the store CHARGED.
@@ -552,8 +561,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ order: data });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    await reportError('order.create', error);
+    return NextResponse.json(
+      { error: "We couldn't place your order just now. Nothing has been charged — please try again." },
+      { status: 500 },
+    );
   }
 }
 

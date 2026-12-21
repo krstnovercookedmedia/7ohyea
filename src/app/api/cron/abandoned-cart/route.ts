@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cronAuthorized, reportMissingCronSecret } from '@/lib/cron';
 import { createServiceClient } from '@/lib/supabase';
 import { sendEmail, orderItemsHtml } from '@/lib/email';
-import { renderEmail } from '@/lib/emailTemplates';
+import { renderEmail, rawHtml } from '@/lib/emailTemplates';
 import { orderLines } from '@/lib/orderLine';
 import { getProducts } from '@/lib/productsServer';
 import { reportError } from '@/lib/report';
@@ -73,7 +73,8 @@ export async function GET(req: NextRequest) {
     if (items.length === 0) continue;
 
     const { subject, html } = await renderEmail('abandoned_cart', {
-      itemsTable: orderItemsHtml(items),
+      // `rawHtml`: markup by design, with each product label escaped inside.
+      itemsTable: rawHtml(orderItemsHtml(items)),
       code: RECOVERY_CODE,
       min: String(RECOVERY_MIN),
       cartUrl: `${siteUrl}/cart`,

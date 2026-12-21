@@ -1,4 +1,4 @@
-import { createHmac, scryptSync, randomBytes, timingSafeEqual } from 'crypto';
+import { createHmac, createHash, scryptSync, randomBytes, timingSafeEqual } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // ADMIN_PASSWORD doubles as the HMAC signing key for admin session tokens. If
@@ -18,6 +18,36 @@ import { ALL_SECTIONS, DEV_SECTIONS, sectionAllowed } from './adminSections';
 
 export interface AdminSession { uid: string; email: string; name: string; perms: string[]; owner: boolean; }
 
+/**
+ * Compare two secrets without leaking, through timing, how much of one is
+ * right.
+ *
+ * 🔴 **`===` on a string stops at the first byte that differs**, so the time it
+ * takes to answer is a measurement of how many leading bytes the attacker got
+ * right. Repeat it and the secret falls out a byte at a time. This file already
+ * knew the technique — `verifyPassword` below has used `timingSafeEqual` since
+ * it was written — and the three comparisons that actually gate the admin panel
+ * were the ones that never got it: the session token's HMAC signature, and the
+ * owner and developer passwords.
+ *
+ * 🔑 **Both sides are HASHED FIRST, which is not a flourish.**
+ * `timingSafeEqual` throws on a length mismatch, so the obvious
+ * `a.length === b.length && timingSafeEqual(a, b)` has to short-circuit — and
+ * that short-circuit leaks the length of `ADMIN_PASSWORD`. A SHA-256 digest is
+ * always 32 bytes, so there is no length to compare and nothing to leak.
+ *
+ * ⚠️ Over the public internet this is a hard attack, and it is not the reason
+ * to fix it: the cost here is three lines, the signature is the only thing
+ * standing between a crafted token and every admin route, and "hard to exploit
+ * remotely" is a property of today's network rather than of the code.
+ */
+function safeEqual(a: string, b: string): boolean {
+  return timingSafeEqual(
+    createHash('sha256').update(a, 'utf8').digest(),
+    createHash('sha256').update(b, 'utf8').digest(),
+  );
+}
+
 function sign(payloadObj: Record<string, unknown>): string {
   const key = secret();
   if (!key) throw new Error('ADMIN_PASSWORD is not set — refusing to sign an admin token');
@@ -33,7 +63,7 @@ function readSigned(token: string): Record<string, unknown> | null {
     if (!b64 || !sig) return null;
     const payload = Buffer.from(b64, 'base64url').toString();
     const expected = createHmac('sha256', key).update(payload).digest('base64url');
-    if (sig !== expected) return null;
+    if (!safeEqual(sig, expected)) return null;
     const data = JSON.parse(payload);
     if (data.exp && Date.now() > data.exp) return null;
     return data;
@@ -68,7 +98,7 @@ function devSecret(): string | null {
 
 export function getSession(key: string | null): AdminSession | null {
   if (!key) return null;
-  if (secret() && key === secret()) {
+  if (secret() && safeEqual(key, secret()!)) {
     return { uid: 'owner', email: 'owner', name: 'Owner', perms: ALL_SECTIONS, owner: true };
   }
   // Checked AFTER the owner, so setting both variables to the same value can
@@ -77,7 +107,7 @@ export function getSession(key: string | null): AdminSession | null {
   // `owner: false` matters: the developer is not a superset of the owner but a
   // disjoint role. It also keeps them out of Users, which is what stops the
   // developer login from being a way to mint owner-level accounts.
-  if (devSecret() && key === devSecret()) {
+  if (devSecret() && safeEqual(key, devSecret()!)) {
     return { uid: 'dev', email: 'developer', name: 'Developer', perms: [...DEV_SECTIONS], owner: false };
   }
   const data = readSigned(key);

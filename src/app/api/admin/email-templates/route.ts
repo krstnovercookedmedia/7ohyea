@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase';
 import { requirePerm } from '@/lib/admin-auth';
 import { sendEmail } from '@/lib/email';
-import { DEFAULT_TEMPLATES, renderEmail, type TemplateKey } from '@/lib/emailTemplates';
+import { DEFAULT_TEMPLATES, renderEmail, fill, rawHtml, type TemplateKey, type EmailVar } from '@/lib/emailTemplates';
 import { SITE } from '@/config/site';
 import { RESET_EXPIRY_TEXT } from '@/lib/passwordReset';
 import { absoluteUrl } from '@/lib/seo';
@@ -15,7 +15,7 @@ const KEYS = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[];
 // ⚠️ The e-Transfer question and answer are NOT in here — they are the two
 // sample values that must be the LIVE ones, so they are merged in per request
 // by `sample()` below.
-const SAMPLE: Record<string, string> = {
+const SAMPLE: Record<string, EmailVar> = {
   firstName: 'Alex', name: 'Alex Chen', orderNumber: 'ORD-DEMO123',
   subtotal: '30.00', shippingAmt: '12.00', taxAmt: '5.04',
   total: '42.00', min: '25', code: 'COMEBACK5',
@@ -36,11 +36,11 @@ const SAMPLE: Record<string, string> = {
   // is right — which is exactly the bug a customer reported on a real receipt
   // 2026-09-14, and which a sample like the old "Berry Cherry × 2" would have
   // gone on hiding.
-  itemsTable: [
+  itemsTable: rawHtml([
     '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">15 mg 7OH Tablet - Berry Cherry — 100-pack</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> · $238.00</td></tr>',
     '<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#374151">81% pure 7OH powder — 1 g</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600;color:#111"> · $97.00</td></tr>',
-  ].join(''),
-  trackingBlock: '<p style="margin:0 0 6px;color:#374151">Tracking number:</p><p style="margin:0;font-family:monospace;font-weight:700;color:#111">1Z-DEMO-123</p>',
+  ].join('')),
+  trackingBlock: rawHtml('<p style="margin:0 0 6px;color:#374151">Tracking number:</p><p style="margin:0;font-family:monospace;font-weight:700;color:#111">1Z-DEMO-123</p>'),
   // 🔴 The two AUTH placeholders need samples or a test send renders the button
   // with an EMPTY href and a blank line where the address should be — an email
   // that looks broken, which is the opposite of what a preview is for. Without
@@ -65,7 +65,7 @@ const SAMPLE: Record<string, string> = {
  * customers were being sent the new one, which is precisely the drift the
  * editable setting exists to remove. One read per preview is nothing.
  */
-async function sampleValues(): Promise<Record<string, string>> {
+async function sampleValues(): Promise<Record<string, EmailVar>> {
   const pay = await getEtransferPayment(createServiceClient());
   return { ...SAMPLE, etransferQuestion: pay.question, etransferAnswer: pay.answer };
 }
@@ -169,12 +169,12 @@ export async function POST(req: NextRequest) {
   }
   const { emailWrapper } = await import('@/lib/email');
   const sample = await sampleValues();
-  const fill = (s: string) => s.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k) => sample[k] ?? '');
+
   // Use the provided draft if given, else the saved/default render.
   let outSubject: string, outHtml: string;
   if (subject && body) {
-    outSubject = fill(subject);
-    outHtml = emailWrapper(fill(body));
+    outSubject = fill(subject, sample);
+    outHtml = emailWrapper(fill(body, sample));
   } else if (key && (KEYS as string[]).includes(key)) {
     const r = await renderEmail(key as TemplateKey, sample);
     outSubject = r.subject; outHtml = r.html;

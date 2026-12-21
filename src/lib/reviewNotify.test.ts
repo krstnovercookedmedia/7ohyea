@@ -67,7 +67,12 @@ describe('a submitted review reaches the shop', () => {
     // never saved — the owner opens /admin and finds nothing, which reads as
     // the panel being broken rather than the insert having failed.
     const post = postFn();
-    const err = post.indexOf('if (error) return NextResponse.json');
+    // ⚠️ Anchored on the GUARD, not on the shape of what it returns. This read
+    // `if (error) return NextResponse.json` and went red the day that branch
+    // grew a body — it pinned the spelling, where the property is only that
+    // the notification comes after the row is known to be stored. Rewritten in
+    // the change that made it false, per the standing rule.
+    const err = post.search(/if\s*\(error\)/);
     const notify = post.indexOf('notifyAdminOfReview');
     expect(err, 'the insert error check moved — re-anchor this').toBeGreaterThan(-1);
     expect(notify).toBeGreaterThan(err);

@@ -63,6 +63,13 @@ export const LIMITS = {
   // hour is somebody harvesting codes.
   welcomeOffer: { key: 'welcomeOffer', max: 3, windowMs: 60 * 60_000, message: 'Too many requests from this connection. Please try again later.' },
   review:   { key: 'review',   max: 5,  windowMs: 60 * 60_000, message: 'Too many reviews submitted. Please try again later.' },
+  // Marking reviews helpful. Its own bucket, NOT `review`'s: a shopper reading
+  // a product page may legitimately tap several, and sharing the budget would
+  // let that spend the allowance they need to actually post a review — the
+  // same reasoning the review-photo upload is kept off `review` for. Generous
+  // for a one-tap control, because the point is to stop a loop inflating a
+  // count, not to stop a reader.
+  helpful:  { key: 'helpful',  max: 40, windowMs: 60 * 60_000, message: 'Too many votes from this connection. Please try again later.' },
   chat:     { key: 'chat',     max: 30, windowMs: 10 * 60_000, message: 'You are sending messages very quickly. Please slow down.' },
   discount: { key: 'discount', max: 15, windowMs: 10 * 60_000, message: 'Too many code attempts. Please wait a few minutes.' },
   // 🔴 A public endpoint that charges a card is the classic CARD-TESTING

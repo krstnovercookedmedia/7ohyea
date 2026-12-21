@@ -49,7 +49,13 @@ export async function GET(req: NextRequest) {
         .eq('featured', true)
         .order('created_at', { ascending: false })
         .limit(6);
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) {
+        // 🔴 Reported, never returned. PostgREST names the table, the column
+        // and the constraint that refused — a free schema readout for anyone
+        // probing a public endpoint. `/admin/dev` → Errors is where it goes.
+        await reportError('reviews.read.featured', error, { alert: false });
+        return NextResponse.json({ error: "Couldn't load reviews just now." }, { status: 500 });
+      }
       return NextResponse.json({ reviews: data ?? [] });
     }
 
@@ -72,8 +78,8 @@ export async function GET(req: NextRequest) {
     // below turns that into the 500 this route has always answered.
     return NextResponse.json(await readProductReviews(productId));
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    await reportError('reviews.read', err, { alert: false });
+    return NextResponse.json({ error: "Couldn't load reviews just now." }, { status: 500 });
   }
 }
 
@@ -119,7 +125,10 @@ export async function POST(req: NextRequest) {
       .select('id')
       .single();
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      await reportError('reviews.insert', error, { detail: { product_id }, alert: false });
+      return NextResponse.json({ error: "Couldn't save your review just now. Please try again." }, { status: 500 });
+    }
 
     await notifyAdminOfReview({
       product_id, name: name.trim(), role: role?.trim() || '', email: email?.trim() || '',
@@ -128,8 +137,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ id: data.id });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    await reportError('reviews.submit', err, { alert: false });
+    return NextResponse.json({ error: "Couldn't save your review just now. Please try again." }, { status: 500 });
   }
 }
 

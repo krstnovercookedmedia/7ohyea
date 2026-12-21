@@ -1,5 +1,5 @@
 import { orderItemsHtml, emailWrapper, escapeHtml } from './email';
-import { renderEmail } from './emailTemplates';
+import { renderEmail, rawHtml } from './emailTemplates';
 import { orderLines, type OrderLineItem } from './orderLine';
 import { absoluteUrl } from './seo';
 import { SITE } from '@/config/site';
@@ -91,8 +91,17 @@ export async function orderPlacedEmail(
   // and three of them in a row looked like the store had charged for
   // something it had not sent. Reported by a real customer 2026-09-14.
   const itemsTable = orderItemsHtml(orderLines((o.items || []) as OrderLineItem[], catalog));
+
+  // 🔴 **Held as PLAIN TEXT and escaped where it enters HTML, never escaped
+  // here.** Every component is typed by the customer at checkout, and this
+  // value leaves by two different doors: the hand-built blocks below, which
+  // escape it at the interpolation, and `renderEmail`, whose `fill()` escapes
+  // every plain string for them. Escaping at construction would double-escape
+  // the template path — an address reading `Côte-d&amp;#39;Azur` in the one
+  // email a customer checks their own address on.
   const addressLine = [o.address?.street, o.address?.unit, o.address?.city, o.address?.province, o.address?.postal]
     .filter(Boolean).join(', ');
+  const addressHtml = escapeHtml(addressLine);
 
   // 🔴 A PAID ORDER IS NEVER ASKED TO PAY, and this runs BEFORE the method
   // branch because once the money has arrived the method no longer decides a
@@ -124,7 +133,7 @@ export async function orderPlacedEmail(
         <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Paid</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total} CAD</td></tr>
-          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressHtml}</td></tr>
           ${notes ? `<tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Your note</td><td style="padding:4px 0;text-align:right;color:#374151">${escapeHtml(notes)}</td></tr>` : ''}
         </table>
         <p style="margin:0;font-size:13px;color:#9ca3af">We'll email tracking as soon as it ships, usually within 1–2 business days. Questions? Reply to this email.</p>
@@ -143,7 +152,9 @@ export async function orderPlacedEmail(
     return renderEmail('order_confirmation', {
       name: o.name ?? '',
       orderNumber,
-      itemsTable,
+      // `rawHtml`, because this one IS markup — built by `orderItemsHtml`,
+      // which escapes each product label itself.
+      itemsTable: rawHtml(itemsTable),
       subtotal: money(o.subtotal),
       shippingAmt: money(o.shipping),
       taxAmt: money(o.tax),
@@ -212,7 +223,7 @@ export async function orderPlacedEmail(
         <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Order number</td><td style="padding:4px 0;text-align:right;font-weight:600;font-family:monospace">${orderNumber}</td></tr>
           <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Total</td><td style="padding:4px 0;text-align:right;font-weight:700;font-size:16px">$${total} CAD</td></tr>
-          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressLine}</td></tr>
+          <tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Ship to</td><td style="padding:4px 0;text-align:right;color:#374151">${addressHtml}</td></tr>
           ${notes ? `<tr><td style="padding:4px 0;color:#6b7280;font-size:14px">Your note</td><td style="padding:4px 0;text-align:right;color:#374151">${escapeHtml(notes)}</td></tr>` : ''}
         </table>
         ${payBlock}

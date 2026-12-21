@@ -1,6 +1,6 @@
 import { createServiceClient } from './supabase';
 import { RED } from '@/config/brand';
-import { emailWrapper } from './email';
+import { emailWrapper, escapeHtml } from './email';
 
 // ── Editable customer emails ────────────────────────────────────────────────
 // Every customer-facing email is defined here as a default (subject + body).
@@ -248,8 +248,46 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, TemplateMeta> = {
   },
 };
 
-function fill(str: string, vars: Record<string, string>): string {
-  return str.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k: string) => (k in vars ? vars[k] : ''));
+/**
+ * A value that is ALREADY HTML and must not be escaped again.
+ *
+ * 🔴 **The type is the guard.** `fill()` escapes every plain string, so the
+ * only way to get raw markup into an email is to say so here, in the one
+ * place a reader is looking at the markup anyway. Forgetting to wrap a
+ * genuinely-HTML value renders it as visible tags — ugly, obvious, and
+ * SAFE. Forgetting the opposite way is impossible, which is the whole point:
+ * an allow-list of placeholder NAMES would be a hand-written list standing
+ * next to the code it checks, and adding a name to it silently widens trust.
+ */
+export interface RawHtml { __html: string }
+export const rawHtml = (html: string): RawHtml => ({ __html: html });
+
+/** What a template placeholder may be given. Plain strings are escaped. */
+export type EmailVar = string | RawHtml;
+
+/**
+ * Substitute `{{placeholders}}`, ESCAPING every plain string value.
+ *
+ * 🔴 **This did no escaping at all, and that was a live HTML-injection hole.**
+ * Every value here comes from somewhere a person types: the customer's own
+ * name and shipping address at checkout, a carrier string and tracking number
+ * entered by hand in `/admin`. They were interpolated raw into an email the
+ * customer then opens. An address line carrying `<` broke the markup of the
+ * receipt at best; at worst it is script in a message sent from the store's
+ * own DKIM-signed domain, which is precisely the trust an email client extends
+ * to us and not to a stranger.
+ *
+ * ⚠️ **Escaping `&` is correct here, including inside an `href`.** A browser
+ * decodes `&amp;` back to `&` when it follows the link, and `emailText.ts`
+ * decodes entities for the plain-text part (hrefs included), so a URL with
+ * query parameters survives both halves of the message intact.
+ */
+export function fill(str: string, vars: Record<string, EmailVar>): string {
+  return str.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k: string) => {
+    if (!(k in vars)) return '';
+    const v = vars[k];
+    return typeof v === 'string' ? escapeHtml(v) : v.__html;
+  });
 }
 
 /**
@@ -259,7 +297,7 @@ function fill(str: string, vars: Record<string, string>): string {
  */
 export async function renderEmail(
   key: TemplateKey,
-  vars: Record<string, string>,
+  vars: Record<string, EmailVar>,
 ): Promise<{ subject: string; html: string }> {
   let subject = DEFAULT_TEMPLATES[key].subject;
   let body = DEFAULT_TEMPLATES[key].body;

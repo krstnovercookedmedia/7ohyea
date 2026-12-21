@@ -218,7 +218,9 @@ export default function HomePage() {
   const featured = featuredProducts(catalog);
   // 🔴 The H1 is a CODE constant now, and `site_content.home_headline` is
   // deliberately NOT read (owner-approved 2026-11-28 brief). It used to be
-  // fetched from /api/content and would silently override this string — the
+  // fetched from `/api/content` — a route since DELETED, because it served
+  // every `site_content` row to anyone who asked, including the e-Transfer
+  // bank security answer — and would silently override this string: the
   // standing site_content trap (free shipping, the Standard/Express menu, the
   // chat auto-reply address all outlived the code in those rows). A stale row
   // would have kept "clinical research" on the page's only H1 after this edit
