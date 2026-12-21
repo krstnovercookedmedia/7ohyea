@@ -4,3 +4,4 @@
 - 2026-12-08 Added /7oh-near-me (085a53b)
 - 2026-12-12 Setup: seo/ state files created; health check run (no code change)
 - 2026-12-15 Applied blog edits directly in Supabase (5 posts: custom-7oh-dosage, mgm-15-vs-7oh, buy-7oh-in-canada guide excerpt, 7oh-vs-7-hydroxymitragynine excerpt, can-you-order-7oh rewrite). Backup: table blog_posts_backup_2026_12_15. Skipped the 12-13 end-of-post MGM buy block (duplicate of the 12-14 one).
+- 2026-12-21 CTR sprint: home and four tablet titles drop 'Lab-Tested' (only powders are tested); MGM-15 hub anchors and H1; /shop description leads with same-day dispatch; /blog/mgm-15 now links to the /mgm-15 hub (Supabase, backup blog_posts_backup_2026_12_21c). Sitewide CTR 'drop' is a mix change, not lost clicks. Re-check /shop, home and /blog/mgm-15 after 2027-01-04.

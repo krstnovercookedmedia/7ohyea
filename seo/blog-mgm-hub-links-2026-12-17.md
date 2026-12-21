@@ -1,4 +1,4 @@
-# /blog/mgm-15: link the post to the /mgm-15 hub (2026-12-17) — NOT YET APPLIED
+# /blog/mgm-15: link the post to the /mgm-15 hub (2026-12-17) — APPLIED 2026-12-21 (backup: blog_posts_backup_2026_12_21c; the href also had to change to /mgm-15)
 
 Why: live Google Canada check 2026-12-17 ("mgm 15 canada"): 7ohlabs.ca #1 and #3 with category hubs,
 our /product/cherry-30 #2, comparison post #6, /blog/mgm-15 #9, the /mgm-15 hub #15.
