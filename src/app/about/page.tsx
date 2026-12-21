@@ -9,18 +9,18 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'About Us: Research Tablets Pressed in BC',
-  description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Third-party tested material, transparent, and built for reproducible analytical work.',
+  description: '7OH research tablets pressed in British Columbia from third-party lab-tested powder, to our own formulation. Shipped Canada-wide. Research use only.',
   // The second of the two pages that had no canonical. `/about` is also the
   // destination of a Wix redirect (`/about-7oh`), so it is reachable by two
   // paths from the index — which is the case a canonical exists to settle.
   alternates: { canonical: '/about' },
   // Next replaces the root openGraph wholesale, so without this block the
   // page shared the home page's og:url (Dec 21 audit). Images are required.
-  openGraph: { title: 'About 7OHYEA — Research Tablets Pressed in BC', description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Third-party tested powders, built for reproducible analytical work.', url: '/about', type: 'website', images: [OG_IMAGE] },
+  openGraph: { title: 'About 7OHYEA — Research Tablets Pressed in BC', description: '7OH research tablets pressed in British Columbia from third-party lab-tested powder, to our own formulation. Shipped Canada-wide. Research use only.', url: '/about', type: 'website', images: [OG_IMAGE] },
 };
 
 const VALUES = [
-  { t: 'Calibrated & consistent', d: 'Produced in Canada with strict quality controls for consistency, in calibrated 15 mg, 30 mg, and 50 mg strengths.' },
+  { t: 'Calibrated & consistent', d: 'Produced in Canada with strict quality controls for consistency, in 15, 30, 50 and 80 mg strengths.' },
   { t: 'Tested before it is pressed', d: 'The powders we press from are third-party lab-tested for purity and alkaloid content before a tablet is made.' },
   { t: 'Fast Canadian shipping', d: 'Every order ships from beautiful BC. No border fees, no US exchange rates, just fast domestic delivery.' },
   { t: 'Transparent & compliant', d: 'Clear handling guidance and a research-only sale model that stays within Canadian regulations.' },
