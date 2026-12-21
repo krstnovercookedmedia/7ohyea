@@ -27,8 +27,9 @@ export const metadata: Metadata = {
   // The new title answers the buying query directly and drops "Lab-Tested",
   // which the testing-claims guard polices (see testingCopy.test.ts).
   title: 'Where to Buy 7OH in Canada | Tablets & Powder',
+  // 2026-12-21 CTR sprint: leads with dispatch time (matches /shipping).
   description:
-    'Shop 7OH, MGM-15 and mitragynine tablets and powders. Third-party tested powders, tracked shipping across Canada from BC. Research use only.',
+    'Shop 7OH, MGM-15 and mitragynine tablets and powders. Order by 2 PM PT for same-day dispatch from BC, tracked across Canada. Research use only.',
   alternates: { canonical: '/shop' },
   openGraph: {
     title: 'Buy 7OH in Canada — Shop Tablets & Powder | 7OHYEA',
