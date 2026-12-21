@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { OG_IMAGE } from '@/lib/seo';
 import { readAllApprovedReviews } from '@/lib/reviewsServer';
 import { getProducts } from '@/lib/productsServer';
 import { ReviewsSeedProvider } from '@/components/ReviewsSeed';
@@ -15,6 +16,9 @@ export const metadata = {
   title: 'Customer Reviews and Our Replies',
   description: 'Published reviews from 7OHYEA customers on our research materials, with our replies to each one.',
   alternates: { canonical: '/reviews' },
+  // Next replaces the root openGraph wholesale, so without this block the
+  // page shared the home page's og:url (Dec 21 audit). Images are required.
+  openGraph: { title: 'Customer Reviews — 7OHYEA', description: 'Published reviews from 7OHYEA customers on our research materials, with our replies to each one.', url: '/reviews', type: 'website', images: [OG_IMAGE] },
 };
 
 // 🔴 Reads the reviews on the server and seeds the page (2026-12-21), so the

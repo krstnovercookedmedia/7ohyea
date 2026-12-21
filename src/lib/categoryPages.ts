@@ -91,6 +91,11 @@ export const categoryPage = (slug: string) => CATEGORY_PAGES.find(c => c.slug ==
  * landing page for its category, or /shop. A category page keeps the search
  * relevance a retired 30 mg tablet earned; /shop is the floor.
  */
+/** The category landing page a product belongs to, if it has one. */
+export function categoryPageFor(cat: string | undefined): CategoryPage | undefined {
+  return CATEGORY_PAGES.find(c => cat && c.cats.includes(cat));
+}
+
 export function landingForCategory(cat: string | undefined): string {
   const page = CATEGORY_PAGES.find(c => cat && c.cats.includes(cat));
   return page ? `/${page.slug}` : '/shop';

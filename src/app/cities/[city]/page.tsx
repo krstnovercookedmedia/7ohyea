@@ -9,6 +9,7 @@ import { getProducts } from '@/lib/productsServer';
 import { CITIES, CITY_SLUGS, getCity, type CityContent } from '@/lib/cities';
 import { railVars } from '@/lib/productRail';
 import { OG_IMAGE } from '@/lib/seo';
+import { breadcrumbSchema } from '@/lib/siteSchema';
 
 const SITE_URL = 'https://7ohyea.ca'; // canonical domain (matches sitemap + metadataBase)
 
@@ -96,6 +97,10 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
   return (
     <div className="rise">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema([
+        { name: 'Home', path: '/' },
+        { name: `7OH in ${c.name}`, path: `/cities/${c.slug}` },
+      ])) }} />
 
       {/* HERO */}
       <section style={{ position: 'relative', background: 'linear-gradient(180deg, #141418 0%, #17171c 60%, #1d1d23 100%)' }}>

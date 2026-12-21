@@ -131,12 +131,12 @@ export default function Footer() {
               fontSize: 11,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: 'rgba(255,255,255,.42)',
+              color: 'rgba(255,255,255,.58)',
               marginBottom: 18,
             }}>
               Shop
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="footer-col">
               {/* ⚠️ "7OH Tablets" pointed at `/shop?cat=tab7oh` until
                   2026-11-17. That parameter never did anything — /shop reads no
                   query parameter and never has, so the link already landed on
@@ -157,7 +157,7 @@ export default function Footer() {
               ].map(({ href, label }) => (
                 // ⚠️ Keyed on the LABEL, not the href: two rows now point at
                 // /shop, and `key={href}` would be a duplicate React key.
-                <Link key={label} href={href} style={{
+                <Link key={label} href={href} className="footer-link" style={{
                   fontSize: 14.5,
                   color: 'rgba(255,255,255,.68)',
                   textDecoration: 'none',
@@ -179,12 +179,12 @@ export default function Footer() {
               fontSize: 11,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: 'rgba(255,255,255,.42)',
+              color: 'rgba(255,255,255,.58)',
               marginBottom: 18,
             }}>
               Learn
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="footer-col">
               {[
                 { href: '/learn', label: 'Handling & Purity' },
                 { href: '/legality', label: 'Is 7OH Legal?' },
@@ -196,7 +196,7 @@ export default function Footer() {
                 { href: '/blog', label: 'Blog' },
                 { href: '/about', label: 'About Us' },
               ].map(({ href, label }) => (
-                <Link key={href} href={href} style={{
+                <Link key={href} href={href} className="footer-link" style={{
                   fontSize: 14.5,
                   color: 'rgba(255,255,255,.68)',
                   textDecoration: 'none',
@@ -218,19 +218,19 @@ export default function Footer() {
               fontSize: 11,
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
-              color: 'rgba(255,255,255,.42)',
+              color: 'rgba(255,255,255,.58)',
               marginBottom: 18,
             }}>
               Company
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="footer-col">
               {[
                 { href: '/contact', label: 'Contact' },
                 { href: '/partner', label: 'Partner Program' },
                 { href: '/terms', label: 'Terms & Conditions' },
                 { href: '/privacy', label: 'Privacy Policy' },
               ].map(({ href, label }) => (
-                <Link key={href} href={href} style={{
+                <Link key={href} href={href} className="footer-link" style={{
                   fontSize: 14.5,
                   color: 'rgba(255,255,255,.68)',
                   textDecoration: 'none',
@@ -262,7 +262,7 @@ export default function Footer() {
           <div>
             <div style={{
               fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em',
-              textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', marginBottom: 10,
+              textTransform: 'uppercase', color: 'rgba(255,255,255,.58)', marginBottom: 10,
             }}>
               We accept
             </div>
@@ -310,7 +310,7 @@ export default function Footer() {
           <div>
             <div style={{
               fontSize: 11, fontFamily: 'var(--mono)', letterSpacing: '0.08em',
-              textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', marginBottom: 10,
+              textTransform: 'uppercase', color: 'rgba(255,255,255,.58)', marginBottom: 10,
               textAlign: 'left',
             }}>
               Community
@@ -318,7 +318,7 @@ export default function Footer() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
               {SOCIALS.map(({ href, label, icon }) => (
                 <a key={label} href={href} target="_blank" rel="noopener noreferrer" title={label}
-                  style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: 'rgba(255,255,255,.68)', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
+                  style={{ display: 'grid', placeItems: 'center', width: 44, height: 44, borderRadius: 8, background: 'rgba(255,255,255,.07)', color: 'rgba(255,255,255,.68)', textDecoration: 'none', transition: 'background .15s, color .15s', flexShrink: 0 }}
                   onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.18)'; (e.currentTarget as HTMLElement).style.color = 'var(--paper)'; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,.68)'; }}
                 >
@@ -341,13 +341,13 @@ export default function Footer() {
           gap: 16,
           flexWrap: 'wrap',
         }}>
-          <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', lineHeight: 1.55, maxWidth: 640 }}>
+          <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.58)', lineHeight: 1.55, maxWidth: 640 }}>
             © 2026 7ohyea · British Columbia, Canada. Products are for laboratory and research use only and are not intended for human consumption, nor to diagnose, treat, cure, or prevent any disease.
           </p>
           <div style={{ display: 'flex', gap: 16 }}>
-            <Link href="/terms" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', textDecoration: 'none' }}>Terms</Link>
-            <Link href="/privacy" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', textDecoration: 'none' }}>Privacy</Link>
-            <Link href="/contact" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.42)', textDecoration: 'none' }}>Contact</Link>
+            <Link href="/terms" className="footer-link-sm" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.58)', textDecoration: 'none' }}>Terms</Link>
+            <Link href="/privacy" className="footer-link-sm" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.58)', textDecoration: 'none' }}>Privacy</Link>
+            <Link href="/contact" className="footer-link-sm" style={{ fontSize: 12.5, color: 'rgba(255,255,255,.58)', textDecoration: 'none' }}>Contact</Link>
           </div>
         </div>
       </div>

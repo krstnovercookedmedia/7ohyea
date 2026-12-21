@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { absoluteUrl } from '@/lib/seo';
+import { absoluteUrl, OG_IMAGE } from '@/lib/seo';
 
 // Owns one audience doubt: "is this legal, and will ordering it cause me
 // problems?" — the first-timer's biggest hesitation.
@@ -34,6 +34,9 @@ export const metadata: Metadata = {
   description:
     'Short answer: 7-OH is not listed under Canada’s Controlled Drugs and Substances Act as of December 2026. What that means and how US rules differ.',
   alternates: { canonical: '/legality' },
+  // Next replaces the root openGraph wholesale, so without this block the
+  // page shared the home page's og:url (Dec 21 audit). Images are required.
+  openGraph: { title: 'Is 7OH Legal in Canada? — 7OHYEA', description: '7-OH is not listed under Canada’s Controlled Drugs and Substances Act as of December 2026. What that means and how US rules differ.', url: '/legality', type: 'website', images: [OG_IMAGE] },
 };
 
 const TIMELINE = '/blog/7oh-ban-status-usa-canada-november-2026';

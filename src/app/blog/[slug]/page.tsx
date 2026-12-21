@@ -6,6 +6,7 @@ import { blogImage } from '@/lib/blogImages';
 import { getPost, getPublishedPosts } from '@/lib/blogPost';
 import { categoriesAreUseful } from '@/lib/blogCats';
 import { absoluteUrl, absoluteImageUrl } from '@/lib/seo';
+import { ORG_ID, breadcrumbSchema } from '@/lib/siteSchema';
 
 // A SERVER component, deliberately.
 //
@@ -55,7 +56,10 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     description: post.excerpt,
     image: absoluteImageUrl(blogImage(post.id, post.img)),
     mainEntityOfPage: { '@type': 'WebPage', '@id': absoluteUrl(`/blog/${post.id}`) },
-    publisher: { '@type': 'Organization', name: '7OHYEA', url: absoluteUrl('/') },
+    // The store writes these, so the author is the organisation itself
+    // (Dec 21 audit). Same @id as the sitewide graph, so it is one entity.
+    author: { '@type': 'Organization', '@id': ORG_ID, name: '7OHYEA', url: absoluteUrl('/') },
+    publisher: { '@type': 'Organization', '@id': ORG_ID, name: '7OHYEA', url: absoluteUrl('/') },
     ...(post.updatedAt ? { dateModified: post.updatedAt } : {}),
   };
 
@@ -63,6 +67,12 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     <div className="rise">
       <script type="application/ld+json" suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: 'Blog', path: '/blog' },
+          { name: post.title, path: `/blog/${post.id}` },
+        ])) }} />
 
       <article className="wrap" style={{ maxWidth: 760, padding: '32px 32px 0' }}>
         <Link href="/blog" style={{ fontSize: 13.5, color: 'var(--ink-3)', marginBottom: 24, display: 'inline-flex', alignItems: 'center', gap: 6 }}>

@@ -66,7 +66,11 @@
   --ink:      #131316;
   --ink-2:    #34343a;
   --ink-3:    #66666e;
-  --ink-4:    #9a9aa2;
+  /* 🔴 Was #9a9aa2, which is 2.68:1 on --paper — the "around 2.7:1" small
+     print the Dec 2026 SEO audit flagged. #707078 is 4.70:1 on --paper, 4.91
+     on white and 4.42 on --paper-2, and still visibly lighter than --ink-3
+     (5.6:1), so the four-step ink ladder keeps its order. */
+  --ink-4:    #707078;
   --line:     #dcdce1;
   --line-2:   #ececee;
 
@@ -2317,17 +2321,26 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
    ⚠️ The negative margins pull it into the bar's padding rather than adding to
    the bar's height; without them a 34px control makes the whole band taller at
    every width, which is height taken off the opening screen of every page. */
+/* 🔴 44px TAP BOX, 34px PAINTED DISC (2026-12-21, from the SEO audit's mobile
+   pass: "36 of 81 tap targets are under 44 px"). The 5px padding plus
+   `background-clip: content-box` paints exactly the disc above, so nothing on
+   screen moved — only the area a thumb can hit grew. The margins are what keep
+   the bar's height and the text's width unchanged: -11px top and bottom is the
+   bar's own 11px padding, and -5px left / -11px right make the box occupy
+   28px of the row, the same 28px the 34px version did (34 − 6), so the
+   two-line budget at 320px is untouched. Measure with measure-notice.js if any
+   of these numbers move. */
 .site-notice-x {
-  flex-shrink: 0; width: 34px; height: 34px; margin: -6px -6px -6px 0;
+  flex-shrink: 0; width: 44px; height: 44px; padding: 5px; margin: -11px -11px -11px -5px;
   display: grid; place-items: center;
-  background: rgba(255, 255, 255, .16); border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, .16); background-clip: content-box; border: 0; cursor: pointer;
   font-size: 24px; line-height: 1; color: #fff;
   border-radius: 999px;
 }
 .site-notice-x:hover { background: rgba(255, 255, 255, .3); }
 /* The default focus ring is invisible against this red. Same reason the admin
    drawer's toggle carries its own. */
-.site-notice-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.site-notice-x:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 /* The side-to-side bounce (client, 2026-09-13: "make it move a bit from side to
    side … like some automation where the text bounces against a wall").
    `alternate` plus `ease-in-out` IS the bounce: it decelerates into each wall
@@ -2591,15 +2604,23 @@ html[data-notice-done="1"] .site-notice { display: none !important; }
 .fav-btn:active { transform: scale(.9); }
 
 .fav-btn-card {
-  position: absolute; top: 8px; right: 8px; z-index: 2;
-  /* 36px, not the icon's 18px: this floats over a tappable card, and a target
-     smaller than ~36px means missed taps land on the product link instead. */
-  width: 36px; height: 36px; border-radius: 99px;
+  position: absolute; top: 4px; right: 4px; z-index: 2;
+  /* 🔴 A 44px tap box around a 36px painted disc (2026-12-21, SEO audit mobile
+     pass). The button itself is the 44px target and is transparent; the disc
+     the eye sees is the ::before, inset 4px, so it sits exactly where the old
+     36px button did (top/right 8px). Not `background-clip`, because the
+     shadow follows the border box and would draw a 44px ring. */
+  width: 44px; height: 44px; border-radius: 99px;
+  background: none;
+}
+.fav-btn-card::before {
+  content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 99px;
   background: rgba(255, 255, 255, .82);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+  transition: background .15s;
 }
-.fav-btn-card:hover { background: #fff; }
+.fav-btn-card:hover::before { background: #fff; }
 
 /* Product page buy row: quantity stepper · Add to cart · Save.
    Three controls in one row is tight at 390px, and the failure is silent —
@@ -2879,3 +2900,25 @@ html[data-sale-done="1"] .sale-banner { display: none !important; }
 @media (min-width: 769px) {
   .sale-banner-text { flex: 0 1 auto; font-size: 14.5px; }
 }
+
+
+/* ── Mobile readability (Dec 2026 SEO audit) ──────────────────────────────── */
+/* FAQ answers are the body paragraphs on the home and city pages. 14.5px on a
+   375px phone is under the 16px the audit asks for; they sit inside closed
+   accordions below the fold, so the size costs no opening-screen height. Kept
+   at 14.5 on desktop, where the line is short enough to read comfortably. */
+.faq-a { font-size: 14.5px; color: var(--ink-3); line-height: 1.65; padding-bottom: 22px; max-width: 640px; }
+/* Footer links were 19px tall at a 12px gap: a 31px pitch, under the 44px
+   touch guideline on the breakpoint that carries ~99% of traffic. On a phone
+   each link becomes its own 44px row and the column gap goes, so the visual
+   rhythm is similar and every row is a full-height target. */
+.footer-col { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 768px) {
+  .faq-a { font-size: 16px; }
+  .footer-col { gap: 0; }
+  .footer-link { display: flex; align-items: center; min-height: 44px; }
+  .footer-link-sm { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* Footer small print and column labels were white at 42% on --forest-darker,
+   about 4.0:1 — under AA for 12.5px type. 58% is about 6:1 and still reads as
+   secondary next to the 68% links. (The alpha lives inline in Footer.tsx.) */

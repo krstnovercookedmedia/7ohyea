@@ -5,7 +5,8 @@ import { getReviewAggregate, readProductReviews } from '@/lib/reviewsServer';
 import { unitPrice, PRODUCTS } from '@/lib/products';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { productSeoTitle, productSeoDescription } from '@/lib/productSeo';
-import { landingForCategory } from '@/lib/categoryPages';
+import { landingForCategory, categoryPageFor } from '@/lib/categoryPages';
+import { breadcrumbSchema, merchantReturnPolicy, type Crumb } from '@/lib/siteSchema';
 import { ProductSeedProvider } from '@/components/ProductSeed';
 
 /**
@@ -169,12 +170,24 @@ export default async function ProductLayout(
       priceValidUntil: PRICE_VALID_UNTIL,
       url: absoluteUrl(`/product/${p.id}`),
       seller: { '@type': 'Organization', name: '7OHYEA' },
+      // The 30-day unopened-returns policy /shipping already publishes.
+      hasMerchantReturnPolicy: merchantReturnPolicy(),
     },
   };
+
+  // Home > Shop > category landing (when the product has one) > product.
+  const landing = categoryPageFor(p.cat);
+  const crumbs: Crumb[] = [
+    { name: 'Home', path: '/' },
+    { name: 'Shop', path: '/shop' },
+    ...(landing ? [{ name: landing.crumb, path: `/${landing.slug}` }] : []),
+    { name: p.name, path: `/product/${p.id}` },
+  ];
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema(crumbs)) }} />
       <ProductSeedProvider product={p} catalog={catalog} reviews={reviewList}>{children}</ProductSeedProvider>
     </>
   );

@@ -95,27 +95,31 @@ export const CITIES: CityContent[] = [
     "slug": "montreal",
     "name": "Montreal",
     "province": "QC",
-    "metaTitle": "Buy 7OH Tablets in Montreal | Livraison Rapide",
-    "metaDescription": "7OH tablets shipped to Montreal from BC. Tracked domestic shipping, no customs. Research use only.",
+    "metaTitle": "Buy 7OH Tablets in Montreal | Ships from BC",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Montreal and Laval. Order by 5 PM Eastern on a business day for same-day dispatch from BC. Tracked. Research use only.",
     "h1": "Buy 7OH Tablets in Montreal",
-    "intro": "Montreal's trusted source for premium 7OH tablets. Fast domestic shipping across Quebec with no customs, no duties, and no delays. Whether you're in the Plateau, NDG, Laval, or the South Shore, we deliver 7-hydroxymitragynine pressed from tested material right to you.",
-    "body": "7OHYea proudly serves the Montreal market with the same premium tablets, pressed from third-party tested powders, trusted by customers across Canada. Our products ship from within the country, so there's zero risk of customs seizure or international shipping complications. Each 30mg tablet is pressed to a precise strength and third-party verified. No fillers, no mystery ingredients. Quebec orders typically arrive within 1-2 business days with full tracking. We ship Monday to Friday anywhere in Quebec. Our website and customer support are available in English. For our francophone customers: all product and handling information is clearly presented, and we're happy to help with any questions about your order.",
+    "intro": "7OH tablets for Montreal, Laval and the South Shore, pressed in British Columbia from third-party lab-tested powder and shipped to your door with tracking. Order by 5 PM Eastern on a business day and it leaves BC the same day.",
+    "body": "Montreal orders ship from our facility in British Columbia, so there are no customs forms, no duties and no border holds on the way to the Plateau, NDG, Rosemont, Verdun or the West Island. Laval, Longueuil and Brossard get the same service. We carry 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, and 81% pure 7OH powder sold by weight. The 7OH powder is sent to a third-party lab for testing before it is pressed into tablets; the pressed tablets are not tested separately. Every tablet is made to our own formulation at a local facility in BC, and nothing is repackaged from an unknown source. We pack and dispatch Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 5 PM in Montreal, so an order placed after work on a weekday usually still goes out that afternoon. Most Quebec orders arrive in 1 to 2 business days by tracked courier. Delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging with nothing on the outside about what is inside. Our website and support are in English; we are glad to help with any question about an order. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How fast is shipping to Montreal?",
-        "a": "Montreal orders typically arrive in 1-2 business days via tracked shipping."
+        "a": "Most Montreal orders arrive in 1 to 2 business days by tracked courier. Orders placed before 5 PM Eastern (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
         "q": "Is 7OH legal in Quebec?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Quebec as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Quebec as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
         "q": "Do you ship to other Quebec cities?",
-        "a": "Yes, we ship to all Quebec addresses including Quebec City, Laval, Gatineau, Sherbrooke, and Trois-Rivières."
+        "a": "Yes, to every Quebec address, including Quebec City, Laval, Gatineau, Sherbrooke and Trois-Rivières, by tracked courier."
       },
       {
-        "q": "What strength are your tablets?",
-        "a": "Each tablet is formulated to 30mg of 7-hydroxymitragynine, pressed from powder that is third-party tested for alkaloid content before production."
+        "q": "What strengths do you carry?",
+        "a": "7OH tablets in 15, 30, 50 and 80 mg, two 7OH and mitragynine pseudoindoxyl combination tablets, and 81% pure 7OH powder sold by weight. Each product page lists its pack sizes and prices."
+      },
+      {
+        "q": "Is the packaging discreet?",
+        "a": "Yes. Orders ship in plain, unmarked packaging with no product information on the outside."
       }
     ]
   },
@@ -124,26 +128,30 @@ export const CITIES: CityContent[] = [
     "name": "Calgary",
     "province": "AB",
     "metaTitle": "Buy 7OH Tablets in Calgary | Fast Alberta Shipping",
-    "metaDescription": "Premium 7OH tablets delivered fast to Calgary. Canadian-owned, tested material, no customs. Alberta's trusted 7-hydroxymitragynine source.",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Calgary. Order by 3 PM Mountain on a business day for same-day dispatch from BC; most arrive in 1 to 2 business days.",
     "h1": "Buy 7OH Tablets in Calgary",
-    "intro": "Calgary's source for premium 7OH tablets. Pressed from tested powders, precisely formulated, and shipped fast from within Canada. Whether you're in the Beltline, Kensington, or anywhere across Calgary, get 7-hydroxymitragynine delivered without the hassle of international orders.",
-    "body": "Albertans know the frustration of ordering from international sources: customs holds, long waits, uncertain quality. 7OHYea eliminates all of that. We're Canadian-owned, ship domestically, and have the powders we press from tested through independent labs. Our 30mg 7OH tablets deliver consistent, reliable results. Each tablet is pressed to a precise strength so you never have to guess potency like you would with raw kratom powder or unverified imports. Calgary orders ship with full tracking and typically arrive within 1-2 business days. We process orders Monday to Friday, and orders placed before 2 PM PT go out the same day. Join hundreds of Alberta customers who've made the switch to 7OH pressed from tested material. Shipping is calculated at checkout, and our Canadian support team is always available to help.",
+    "intro": "7OH tablets for Calgary, pressed in British Columbia from third-party lab-tested powder and shipped with tracking from inside Canada. Order by 3 PM Mountain on a business day and it leaves BC the same day.",
+    "body": "Calgary is a short hop from our facility in British Columbia, and orders ship domestically, so there are no customs forms, duties or border holds. We deliver across the city, from the Beltline, Kensington and Inglewood to Bridgeland, Mission and the suburbs, and on to Airdrie, Cochrane, Okotoks and Chestermere. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder is third-party lab-tested before it is pressed; the tablets are pressed from it at a local facility in BC, to our own formulation, and are not tested separately. Nothing is repackaged from an unknown source. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 3 PM in Calgary. Most Calgary orders arrive in 1 to 2 business days by tracked courier; delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging. You can pay by credit or debit card on a secure payment page, by Interac e-Transfer, or in USDC, all in Canadian dollars. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How long does delivery take to Calgary?",
-        "a": "Calgary orders typically arrive within 1-2 business days via tracked domestic shipping."
+        "a": "Most Calgary orders arrive in 1 to 2 business days by tracked courier. Orders placed before 3 PM Mountain (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
         "q": "Is 7OH legal in Alberta?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Alberta as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Alberta as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
-        "q": "Do you also ship to Edmonton?",
-        "a": "Yes! We ship to all Alberta addresses. Edmonton customers can expect similar delivery times."
+        "q": "Do you also ship to Edmonton and the rest of Alberta?",
+        "a": "Yes, to every Alberta address, including Edmonton, Red Deer, Lethbridge and Medicine Hat, with the same tracked shipping."
       },
       {
         "q": "What payment methods do you accept?",
-        "a": "We accept e-transfer and major payment methods. All transactions are in Canadian dollars."
+        "a": "Credit or debit card (Visa, Mastercard, Amex) on a secure payment page, Interac e-Transfer, and USDC. All prices are in Canadian dollars."
+      },
+      {
+        "q": "What is your return policy?",
+        "a": "Unopened items in their original packaging can be returned within 30 days, less shipping. Opened research materials can't be returned. Damaged or incorrect orders are replaced; contact us within 7 days of delivery."
       }
     ]
   },
@@ -152,22 +160,30 @@ export const CITIES: CityContent[] = [
     "name": "Ottawa",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in Ottawa | Fast Delivery",
-    "metaDescription": "Premium 7OH tablets shipped fast to Ottawa & Gatineau. Tested material, precise 30mg formulation. Canada's trusted 7-hydroxymitragynine source.",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Ottawa and Gatineau. Order by 5 PM Eastern on a business day for same-day dispatch from BC. Tracked. Research use only.",
     "h1": "Buy 7OH Tablets in Ottawa",
-    "intro": "Premium 7OH tablets for Ottawa and the National Capital Region. Fast tracked shipping to Ottawa, Gatineau, Kanata, Orléans, and Barrhaven. Canadian-owned, pressed from third-party tested powders.",
-    "body": "Living in the capital doesn't mean you need to order from overseas. 7OHYea ships premium 7-hydroxymitragynine tablets from within Canada, so there are no customs complications. Our 30mg tablets are the result of rigorous quality control. Independent lab testing on the powder we press from confirms its purity and potency. We're not just another vendor making claims without evidence. Ottawa and Gatineau customers typically receive orders within 1-2 business days, shipped from within Canada. Whether you're in Centretown, the Glebe, or out in Kanata, expect tracked shipping, discrete packaging, and responsive Canadian customer support.",
+    "intro": "7OH tablets for Ottawa, Gatineau and the National Capital Region, pressed in British Columbia from third-party lab-tested powder. Tracked delivery to Kanata, Orléans, Barrhaven and everywhere in between, with same-day dispatch on orders placed by 5 PM Eastern.",
+    "body": "Ottawa orders ship domestically from British Columbia, so there are no customs forms, no duties and no border holds between our facility and your door. We deliver across the National Capital Region: Centretown, the Glebe, Westboro, Vanier, Kanata, Nepean, Barrhaven, Orléans and Manotick on the Ontario side, and Gatineau, Aylmer and Hull on the Quebec side. We carry 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, mitragynine, and 81% pure 7OH powder sold by weight. The 7OH, MGM-15 and mitragynine powders are third-party lab-tested before they are pressed. The tablets are pressed from them at a local facility in BC, to our own formulation, and are not tested separately; nothing is repackaged from an unknown source. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 5 PM in Ottawa, so an order placed on a weekday afternoon usually leaves the same day. Most Ottawa and Gatineau orders arrive in 1 to 2 business days by tracked courier; delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Every parcel travels in plain, unmarked packaging. If your lab needs larger quantities, our wholesale page covers volume orders. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How fast is delivery to Ottawa?",
-        "a": "Ottawa orders typically arrive in 1-2 business days, tracked."
+        "a": "Most Ottawa orders arrive in 1 to 2 business days by tracked courier. Orders placed before 5 PM Eastern (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
+      },
+      {
+        "q": "Is 7OH legal in Ontario?",
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Ontario and Quebec as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
         "q": "Do you ship to Gatineau too?",
-        "a": "Yes, we ship to all Canadian addresses including Gatineau and the entire Quebec side of the NCR."
+        "a": "Yes. We ship to every Canadian address, including Gatineau, Aylmer, Hull and the rest of the Quebec side of the National Capital Region."
       },
       {
-        "q": "Is this the same as kratom?",
-        "a": "7OH is the isolated active alkaloid from kratom, delivered in a precise tablet form. More consistent than raw plant material."
+        "q": "Is 7OH the same as kratom?",
+        "a": "No. 7-hydroxymitragynine is one alkaloid associated with the kratom plant, supplied here as pressed tablets and as powder of a stated purity. Kratom leaf is a plant material containing many alkaloids in varying amounts."
+      },
+      {
+        "q": "Can a lab order larger quantities?",
+        "a": "Yes. Pack sizes go up to large multiples on each product page, and our wholesale page covers volume orders for labs and institutions."
       }
     ]
   },
@@ -175,27 +191,31 @@ export const CITIES: CityContent[] = [
     "slug": "edmonton",
     "name": "Edmonton",
     "province": "AB",
-    "metaTitle": "7OH Tablets Edmonton | Tested Material, Ships Fast",
-    "metaDescription": "Order premium 7OH tablets in Edmonton. Pure 7-hydroxymitragynine, pressed from tested material, domestic shipping. Alberta's trusted source.",
+    "metaTitle": "Buy 7OH Tablets in Edmonton | Ships from BC",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Edmonton and St. Albert. Order by 3 PM Mountain on a business day for same-day dispatch from BC. Research use only.",
     "h1": "Buy 7OH Tablets in Edmonton",
-    "intro": "Edmonton's reliable source for 7OH tablets pressed from tested powders. Shipped from within Canada, no customs hassles. Get premium 7-hydroxymitragynine delivered across Edmonton, St. Albert, Sherwood Park, and Spruce Grove.",
-    "body": "7OHYea has become Edmonton's preferred 7OH supplier because we do things right: independent lab testing, precise strengths, and fast Canadian shipping. No importing from sketchy overseas sources. Our 30mg tablets are pressed to our own formulation and specifications at a facility in British Columbia. You deserve to know what's in the material. Edmonton customers receive orders within 1-2 business days. All shipments include tracking so you can follow your package from our facility to your front door. We serve the entire Edmonton metro area and greater Alberta. Shipping is calculated at checkout, and we're always available if you have questions about products or orders.",
+    "intro": "7OH tablets for Edmonton, St. Albert, Sherwood Park and Spruce Grove, pressed in British Columbia from third-party lab-tested powder and shipped with tracking from inside Canada.",
+    "body": "Edmonton orders ship domestically from our facility in British Columbia, with tracking to your door and no customs, duties or border holds. We deliver across the metro area, from Downtown, Oliver, Strathcona and Whyte Avenue to Mill Woods, Windermere and Clareview, and out to St. Albert, Sherwood Park, Spruce Grove, Leduc and Fort Saskatchewan. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder is sent to a third-party lab for testing before it is pressed. The tablets are pressed from it at a local facility in BC, to our own formulation, and are not tested separately. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 3 PM in Edmonton. Most Edmonton orders arrive in 1 to 2 business days by tracked courier, and you can follow the parcel from our facility to your door. Delivery times are estimates, not a guarantee, and a cold snap can add a day. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging. For storage, keep tablets and powder sealed, cool, dry and out of direct light; our blog has a full storage guide for labs. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "What's the delivery time to Edmonton?",
-        "a": "Edmonton orders typically arrive within 1-2 business days with full tracking."
+        "a": "Most Edmonton orders arrive in 1 to 2 business days by tracked courier. Orders placed before 3 PM Mountain (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
-        "q": "Is 7OH legal in Edmonton?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Edmonton as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "q": "Is 7OH legal in Alberta?",
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Alberta as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
-        "q": "How should I store my tablets?",
-        "a": "Store in a cool, dry place away from direct sunlight. Our tablets have a long shelf life when stored properly."
+        "q": "How should tablets be stored?",
+        "a": "Sealed, in a cool, dry place away from direct light and heat. Our blog's storage guide covers containers, desiccants and temperature for lab stock."
       },
       {
         "q": "Can I order in bulk?",
-        "a": "Yes, we offer bulk pricing. Contact us directly for orders above our standard quantities."
+        "a": "Yes. Larger pack sizes are listed on each product page, and our wholesale page covers volume orders for labs and institutions."
+      },
+      {
+        "q": "Do you ship to the rest of Alberta?",
+        "a": "Yes, to every Alberta address, including Calgary, Red Deer, Grande Prairie and Fort McMurray."
       }
     ]
   },
@@ -203,27 +223,31 @@ export const CITIES: CityContent[] = [
     "slug": "winnipeg",
     "name": "Winnipeg",
     "province": "MB",
-    "metaTitle": "Buy 7OH Tablets in Winnipeg | Lab-Tested",
-    "metaDescription": "7OH tablets shipped to Winnipeg from BC. Tracked domestic shipping, no customs. Research use only.",
+    "metaTitle": "Buy 7OH Tablets in Winnipeg | Ships from BC",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Winnipeg and Manitoba. Order by 4 PM Central on a business day for same-day dispatch from BC. Research use only.",
     "h1": "Buy 7OH Tablets in Winnipeg",
-    "intro": "Winnipeg's source for pure, 7OH tablets pressed from tested powders. Shipped domestically across Manitoba with full tracking. No international shipping risks, no customs, just premium 7-hydroxymitragynine from a trusted Canadian source.",
-    "body": "Manitoba customers shouldn't have to gamble on international vendors. 7OHYea ships from within Canada, guaranteeing your package arrives safely and on time. No border seizures, no uncertain quality. The powder our tablets are pressed from is tested by independent Canadian labs before production. Every 30mg tablet is formulated from material verified for purity and potency. We believe in radical transparency about what's in our products. Winnipeg orders ship with tracked domestic service and typically arrive within 1-2 business days. Located in the center of the country, Manitoba gets reliable delivery times year-round. We serve all of Manitoba: Winnipeg, Brandon, Steinbach, Thompson, and everywhere in between. Shipping is calculated at checkout.",
+    "intro": "7OH tablets for Winnipeg and all of Manitoba, pressed in British Columbia from third-party lab-tested powder and shipped domestically with tracking. Order by 4 PM Central on a business day and it leaves BC the same day.",
+    "body": "Winnipeg orders ship from British Columbia within Canada, so there are no customs forms, duties or border holds on the way. We deliver across the city, from the Exchange District, Osborne Village and St. Boniface to Transcona, St. Vital and Charleswood, and across Manitoba to Brandon, Steinbach, Selkirk, Portage la Prairie and Thompson. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder is sent to a third-party lab for testing before it is pressed. The tablets are then pressed from it at a local facility in BC, to our own formulation, and are not tested separately. Nothing is repackaged from an unknown source. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 4 PM in Winnipeg. Most Winnipeg orders arrive in 1 to 2 business days by tracked courier; northern Manitoba can take longer. Delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Every parcel travels in plain, unmarked packaging with no product information on the outside. You can pay by credit or debit card on a secure payment page, by Interac e-Transfer, or in USDC. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How long does shipping take to Winnipeg?",
-        "a": "Winnipeg orders typically arrive in 1-2 business days with full tracking."
+        "a": "Most Winnipeg orders arrive in 1 to 2 business days by tracked courier. Orders placed before 4 PM Central (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
         "q": "Is 7OH legal in Manitoba?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Manitoba as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Manitoba as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
-        "q": "What is 7OH used for?",
-        "a": "7-hydroxymitragynine is a naturally occurring alkaloid. Customers use it as an alternative to traditional kratom products for its potency and consistency."
+        "q": "What is 7OH?",
+        "a": "7-hydroxymitragynine (7-OH) is an alkaloid associated with the kratom plant and studied in published laboratory research. We supply it as pressed tablets and as powder for laboratory and research use only, and we make no claims about effects."
       },
       {
         "q": "Is your packaging discreet?",
-        "a": "Yes. All orders ship in plain, unmarked packaging with no product information visible on the exterior."
+        "a": "Yes. All orders ship in plain, unmarked packaging with no product information visible on the outside."
+      },
+      {
+        "q": "Do you ship outside Winnipeg?",
+        "a": "Yes, to every Manitoba address, including Brandon, Steinbach, Selkirk, Portage la Prairie and Thompson."
       }
     ]
   },
@@ -231,27 +255,31 @@ export const CITIES: CityContent[] = [
     "slug": "hamilton",
     "name": "Hamilton",
     "province": "ON",
-    "metaTitle": "Buy 7OH Tablets in Hamilton | Fast Ontario Ship",
-    "metaDescription": "7OH tablets shipped to Hamilton, ON from BC. Tracked domestic shipping, no customs. Research use only.",
+    "metaTitle": "Buy 7OH Tablets in Hamilton | Fast Ontario Shipping",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Hamilton and Burlington. Order by 5 PM Eastern on a business day for same-day dispatch from BC. Research use only.",
     "h1": "Buy 7OH Tablets in Hamilton",
-    "intro": "Premium 7OH tablets shipped to Hamilton from within Canada, tracked, usually in 1-2 business days. Pressed from tested powders, precisely formulated, Canadian-owned.",
-    "body": "Hamilton sits in the sweet spot for our shipping network. Orders placed before 2 PM PT ship the same day and usually arrive in 1-2 business days. Every tablet is formulated to 30mg of 7-hydroxymitragynine. The powder it is pressed from is independently tested for purity, potency and contaminants so you can focus on your work rather than worrying about product quality. We serve all of Hamilton and the surrounding area: the Mountain, Dundas, Ancaster, Stoney Creek, Burlington. Same tracked shipping, same product. 7OHYea is building a reputation across Ontario for reliability and transparency. Join the growing Hamilton customer base who trust us for their 7OH supply.",
+    "intro": "7OH tablets for Hamilton, Burlington and the Golden Horseshoe, pressed in British Columbia from third-party lab-tested powder and shipped with tracking from inside Canada. Most orders arrive in 1 to 2 business days.",
+    "body": "Hamilton orders ship domestically from our facility in British Columbia, so there are no customs forms, duties or border holds. We deliver across the city and the surrounding area: the Mountain, Westdale, Locke Street, Stoney Creek, Ancaster, Dundas and Waterdown, and on to Burlington, Grimsby and St. Catharines. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH, MGM-15 and mitragynine powders go to a third-party lab for testing before they are pressed. The tablets are pressed from those powders at a local facility in BC, to our own formulation, and are not tested separately. Nothing is repackaged from an unknown source. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 5 PM in Hamilton, so a weekday order placed in the afternoon usually goes out the same day. Most Hamilton orders arrive in 1 to 2 business days by tracked courier; delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging. Our reviews page collects every published review from customers across Canada, with our replies. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How fast is shipping to Hamilton?",
-        "a": "Hamilton often receives next-day delivery. Most orders arrive within 1-2 business days."
+        "a": "Most Hamilton orders arrive in 1 to 2 business days by tracked courier. Orders placed before 5 PM Eastern (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
-        "q": "Is this legal in Ontario?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Ontario as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "q": "Is 7OH legal in Ontario?",
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Ontario as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
-        "q": "Do you ship to Burlington and surrounding areas?",
-        "a": "Yes, we ship to all Ontario addresses with the same 1-2 business day shipping."
+        "q": "Do you ship to Burlington and Niagara?",
+        "a": "Yes. We ship to every Ontario address, including Burlington, Grimsby, St. Catharines and Niagara Falls, with the same tracked shipping."
       },
       {
-        "q": "How do I know your product is legit?",
-        "a": "The powders we press from are third-party tested for potency, purity and heavy metals. The pressed tablets are not separately tested."
+        "q": "How do I know what's in the tablets?",
+        "a": "The powders we press from are third-party lab-tested before production, and each tablet is pressed to our own formulation at a local facility in BC. The pressed tablets are not tested separately."
+      },
+      {
+        "q": "Is the packaging discreet?",
+        "a": "Yes. Every order ships in plain, unmarked packaging with no product information on the outside."
       }
     ]
   },
@@ -260,22 +288,26 @@ export const CITIES: CityContent[] = [
     "name": "Mississauga",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in Mississauga | Fast Shipping",
-    "metaDescription": "Premium 7OH tablets delivered to Mississauga & the GTA. Tested material, 30mg precise formulation, Canadian-owned. Fast tracked shipping.",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Mississauga, Brampton and Peel. Order by 5 PM Eastern on a business day for same-day dispatch from BC. Research use only.",
     "h1": "Buy 7OH Tablets in Mississauga",
-    "intro": "Mississauga and the GTA's trusted source for premium 7OH tablets. Same-day order processing, fast tracked delivery, and tested input material. Whether you're in Port Credit, Erin Mills, or Streetsville, we deliver.",
-    "body": "As part of the Greater Toronto Area, Orders placed before 2 PM PT ship the same day, and Mississauga deliveries usually arrive in 1-2 business days. 7OHYea's 30mg tablets are the standard Mississauga customers have come to rely on. Consistent strength means consistent results, backed by independent lab verification on every single batch we sell. We serve the entire Peel Region: Mississauga, Brampton, Caledon. Same premium product, same tracked shipping, same Canadian customer support. Stop wondering about product quality from unknown international vendors. Our reviews are real, and our repeat customer rate speaks for itself.",
+    "intro": "7OH tablets for Mississauga, Brampton and the rest of Peel Region, pressed in British Columbia from third-party lab-tested powder. Same-day dispatch on orders placed by 5 PM Eastern on a business day, tracked to your door.",
+    "body": "Mississauga orders ship domestically from British Columbia, with tracking from our facility to your door and no customs, duties or border holds. We deliver across the city, from Port Credit, Erin Mills and Streetsville to Meadowvale, Malton and City Centre, and across Peel Region to Brampton and Caledon, plus Oakville and Milton next door. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder goes to a third-party lab for testing before it is pressed. The tablets are pressed from it at a local facility in BC, to our own formulation, and are not tested separately; nothing is repackaged from an unknown source. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 5 PM in Mississauga. Most Peel Region orders arrive in 1 to 2 business days by tracked courier; delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Every parcel travels in plain, unmarked packaging. Pack sizes run from single units up to large lab quantities, and each product page lists them with prices. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How fast do you deliver to Mississauga?",
-        "a": "Most Mississauga orders arrive next business day. Same-day processing on orders before 2 PM PT."
+        "a": "Most Mississauga orders arrive in 1 to 2 business days by tracked courier. Orders placed before 5 PM Eastern (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
+      },
+      {
+        "q": "Is 7OH legal in Ontario?",
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Ontario as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
         "q": "Do you deliver to Brampton too?",
-        "a": "Yes, we ship to all GTA and Peel Region addresses with the same 1-2 business day shipping."
+        "a": "Yes. We ship to every GTA and Peel Region address, including Brampton, Caledon, Oakville and Milton."
       },
       {
         "q": "How many tablets come in an order?",
-        "a": "We offer multiple pack sizes. Check our shop page for current options and pricing."
+        "a": "You choose. Each product page offers pack sizes from a single tablet up to large lab quantities, with the price for each."
       },
       {
         "q": "Are these for human consumption?",
@@ -288,26 +320,30 @@ export const CITIES: CityContent[] = [
     "name": "Halifax",
     "province": "NS",
     "metaTitle": "Buy 7OH Tablets in Halifax | Atlantic Canada",
-    "metaDescription": "7OH tablets shipped to Halifax and Atlantic Canada from BC. Tracked domestic shipping, no customs. Research use only.",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Halifax and Atlantic Canada. Order by 6 PM Atlantic on a business day for same-day dispatch from BC. Research use only.",
     "h1": "Buy 7OH Tablets in Halifax",
-    "intro": "Halifax and Atlantic Canada's trusted 7OH source. Premium tablets, pressed from tested powders, shipped domestically with full tracking. No customs risk, no international headaches, just pure 7-hydroxymitragynine delivered to the Maritimes.",
-    "body": "Atlantic Canadians have historically been underserved by online vendors. 7OHYea changes that with reliable domestic shipping to Halifax, Dartmouth, and across Nova Scotia. Our 30mg tablets are the same product trusted by customers from coast to coast, pressed from third-party tested powder. Independent testing of that material ensures every tablet meets our standards for purity and potency. Halifax orders ship with full tracking and typically arrive within 1-2 business days. We ship Monday to Friday and provide updates at every shipping milestone. Shipping is calculated at checkout, including to all Maritime provinces. We also serve New Brunswick, PEI, and Newfoundland with the same quality and care.",
+    "intro": "7OH tablets for Halifax, Dartmouth and Atlantic Canada, pressed in British Columbia from third-party lab-tested powder and shipped domestically with tracking. Order by 6 PM Atlantic on a business day and it leaves BC the same day.",
+    "body": "Halifax orders ship from British Columbia within Canada, so there are no customs forms, duties or border holds between our facility and the Maritimes. We deliver across the Halifax Regional Municipality, from the North End, South End and Spring Garden to Dartmouth, Bedford, Clayton Park and Cole Harbour, and across Nova Scotia, New Brunswick, Prince Edward Island and Newfoundland and Labrador. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder is third-party lab-tested before it is pressed. The tablets are pressed from it at a local facility in BC, to our own formulation, and are not tested separately. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 6 PM in Halifax, so most weekday orders go out the day they are placed. Most Halifax orders arrive in 1 to 2 business days by tracked courier, with updates along the way; rural Nova Scotia, PEI and Newfoundland can take longer. Delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging. If an order arrives damaged or incorrect, contact us within 7 days and we will replace it. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How long does shipping take to Halifax?",
-        "a": "Halifax orders typically arrive in 1-2 business days via tracked domestic shipping."
+        "a": "Most Halifax orders arrive in 1 to 2 business days by tracked courier. Orders placed before 6 PM Atlantic (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
-        "q": "Do you ship to other Maritime provinces?",
-        "a": "Yes! We ship to all of New Brunswick, PEI, Nova Scotia, and Newfoundland & Labrador."
+        "q": "Do you ship to other Atlantic provinces?",
+        "a": "Yes, to every address in New Brunswick, Prince Edward Island, Nova Scotia, and Newfoundland and Labrador. Rural and island addresses can take longer."
       },
       {
         "q": "Is 7OH legal in Nova Scotia?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Nova Scotia as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Nova Scotia as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
-        "q": "What if my package is lost?",
-        "a": "All shipments are tracked. If a package is confirmed lost, we reship at no cost."
+        "q": "What if my order arrives damaged?",
+        "a": "Every shipment is tracked. Damaged or incorrect orders are replaced; contact us within 7 days of delivery with your order number."
+      },
+      {
+        "q": "What strengths do you carry?",
+        "a": "7OH tablets in 15, 30, 50 and 80 mg, two 7OH and mitragynine pseudoindoxyl combination tablets, MGM-15, and 81% pure 7OH powder sold by weight."
       }
     ]
   },
@@ -316,26 +352,30 @@ export const CITIES: CityContent[] = [
     "name": "London, ON",
     "province": "ON",
     "metaTitle": "Buy 7OH Tablets in London, Ontario | Fast Shipping",
-    "metaDescription": "Premium 7OH tablets shipped fast to London, ON. Canadian-owned, tested material. 1-2 day Ontario delivery. Shop",
+    "metaDescription": "7OH tablets in 15 to 80 mg for London, Ontario and Southwestern Ontario. Order by 5 PM Eastern on a business day for same-day dispatch from BC.",
     "h1": "Buy 7OH Tablets in London, Ontario",
-    "intro": "London, Ontario's trusted source for premium 7OH tablets. Fast Ontario shipping, tested input material, and consistent 30mg formulation. Serving London, Woodstock, St. Thomas, and all of Southwestern Ontario.",
-    "body": "Southwestern Ontario doesn't get left behind with 7OHYea. London customers enjoy the same fast Ontario shipping as the GTA, with most orders arriving in 1-2 business days. Our 30mg tablets are pressed from third-party lab tested powder. Whether you're a student at Western, a working professional, or anyone looking for reliable 7OH, we deliver quality you can trust. All orders ship tracked, with same-day processing on orders placed before 2 PM PT. Shipping across Ontario is calculated at checkout. We serve the entire London CMA and surrounding communities. Same product that's trusted across Canada, same Canadian customer support, delivered right to your Southwestern Ontario address.",
+    "intro": "7OH tablets for London, Ontario and Southwestern Ontario, pressed in British Columbia from third-party lab-tested powder and shipped with tracking. Serving London, Woodstock, St. Thomas and the communities around them.",
+    "body": "London orders ship domestically from our facility in British Columbia, so there are no customs forms, duties or border holds. We deliver across the city, from Downtown, Old North and Wortley Village to Masonville, Byron and the Western and Fanshawe areas, and across Southwestern Ontario to St. Thomas, Woodstock, Strathroy, Sarnia and Windsor. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder goes to a third-party lab for testing before it is pressed. The tablets are pressed from it at a local facility in BC, to our own formulation, and are not tested separately; nothing is repackaged from an unknown source. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 5 PM in London. Most London orders arrive in 1 to 2 business days by tracked courier; delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How fast is shipping to London, ON?",
-        "a": "London orders typically arrive in 1-2 business days via tracked Ontario shipping."
+        "a": "Most London orders arrive in 1 to 2 business days by tracked courier. Orders placed before 5 PM Eastern (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
         "q": "Is 7OH legal in Ontario?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Ontario as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Ontario as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
-        "q": "Do you offer student discounts?",
-        "a": "We offer competitive pricing. Shipping is calculated from your address at checkout and shown before you pay. Check our site for current promotions."
+        "q": "Do you ship to the rest of Southwestern Ontario?",
+        "a": "Yes, to every Ontario address, including St. Thomas, Woodstock, Strathroy, Sarnia, Chatham and Windsor."
       },
       {
-        "q": "How is this different from what I'd find at a head shop?",
-        "a": "The material our tablets are pressed from is independently lab-tested. Tablets are made to our own formulation and specifications at a facility in BC, and nothing is repackaged from an unknown source."
+        "q": "How is this different from a head shop product?",
+        "a": "The powders our tablets are pressed from are third-party lab-tested before production, and the tablets are made to our own formulation at a local facility in BC. Nothing is repackaged from an unknown source."
+      },
+      {
+        "q": "Is the packaging discreet?",
+        "a": "Yes. Orders ship in plain, unmarked packaging with no product information on the outside."
       }
     ]
   },
@@ -344,26 +384,30 @@ export const CITIES: CityContent[] = [
     "name": "Victoria",
     "province": "BC",
     "metaTitle": "Buy 7OH Tablets in Victoria, BC | Island Delivery",
-    "metaDescription": "Premium 7OH tablets shipped to Victoria & Vancouver Island. Canadian source, tested material. No customs, fast domestic delivery.",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Victoria and Vancouver Island, shipped from inside BC. Order by 2 PM on a business day for same-day dispatch. Research use only.",
     "h1": "Buy 7OH Tablets in Victoria",
-    "intro": "Victoria and Vancouver Island's source for premium 7OH tablets. Pressed from tested powders, shipped domestically, delivered to your door. No ferry-related delays with our reliable BC shipping network.",
-    "body": "Island living shouldn't mean limited access to quality products. 7OHYea ships to Victoria and all of Vancouver Island with tracked domestic delivery, typically arriving within 1-2 business days. Victoria has one of BC's most quality-conscious communities, and our customers appreciate our commitment to transparency. The powders we press from are third-party lab-tested, and every tablet is formulated to 30mg of 7-hydroxymitragynine. We serve Victoria, Courtenay, Duncan, and everywhere on the island. Canadian-owned, Canadian-shipped, with support that actually understands your needs. Shipping is calculated at checkout to all BC addresses, including island destinations.",
+    "intro": "7OH tablets for Victoria and Vancouver Island, pressed in British Columbia from third-party lab-tested powder. Shipped within BC with tracking, and same-day dispatch on orders placed by 2 PM on a business day.",
+    "body": "Victoria orders never leave the province: they ship from our facility in British Columbia to the island with tracking, and no customs, duties or border holds. We deliver across Greater Victoria, from Downtown, James Bay, Fernwood and Oak Bay to Saanich, Esquimalt, Langford, Colwood and Sidney, and up-island to Duncan, Nanaimo, Courtenay, Comox, Campbell River and Tofino. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder goes to a third-party lab for testing before it is pressed. The tablets are pressed from it at a local facility in BC, to our own formulation, and are not tested separately; nothing is repackaged from an unknown source. We pack and ship Monday to Friday, and the same-day cut-off is 2 PM, the same clock you are on. Most Victoria orders arrive in 1 to 2 business days by tracked courier; north-island and west-coast addresses can take longer, and ferry schedules can add time. Delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging. Unopened items in their original packaging can be returned within 30 days, less shipping. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "Does shipping to Victoria take longer because of the island?",
-        "a": "Slightly. Victoria orders typically arrive in 1-2 business days, but all shipments are tracked."
+        "a": "Sometimes, a little. Most Victoria orders arrive in 1 to 2 business days by tracked courier; north-island and west-coast addresses can take longer. Delivery times are estimates, not a guarantee."
       },
       {
         "q": "Is 7OH legal in BC?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in BC as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in BC as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
         "q": "Do you ship to other island communities?",
-        "a": "Yes, we deliver to all Vancouver Island addresses including Courtenay, Comox, and Tofino."
+        "a": "Yes, to every Vancouver Island address, including Nanaimo, Courtenay, Comox, Campbell River and Tofino, and to the Gulf Islands."
       },
       {
         "q": "What's your return policy?",
-        "a": "Unopened products can be returned within 30 days for a full refund. Contact our support team to initiate."
+        "a": "Unopened items in their original packaging can be returned within 30 days, less shipping. Opened research materials can't be returned. Damaged or incorrect orders are replaced; contact us within 7 days of delivery."
+      },
+      {
+        "q": "When is the same-day cut-off?",
+        "a": "2 PM Pacific on business days, Monday to Friday. Orders placed after that ship the next business day."
       }
     ]
   },
@@ -372,22 +416,26 @@ export const CITIES: CityContent[] = [
     "name": "Kitchener-Waterloo",
     "province": "ON",
     "metaTitle": "Buy 7OH in Kitchener-Waterloo | Fast Delivery",
-    "metaDescription": "7OH tablets shipped fast to Kitchener, Waterloo & Cambridge. Pressed from tested powders, precise formulation, Canadian-owned. Shop today.",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Kitchener, Waterloo, Cambridge and Guelph. Order by 5 PM Eastern on a business day for same-day dispatch from BC.",
     "h1": "Buy 7OH Tablets in Kitchener-Waterloo",
-    "intro": "Kitchener-Waterloo's source for premium 7OH tablets. Fast Ontario shipping to KW, Cambridge, Guelph, and the entire tri-cities region. Tested material, precise formulation, Canadian support.",
-    "body": "The KW region is a growing market for us. Domestic shipping (usually 1-2 days), tablets pressed from third-party tested powders, and a Canadian company that actually answers questions. Our 30mg 7OH tablets are manufactured to consistent standards. The powder they are pressed from is third-party tested before production. Whether you're in Uptown Waterloo, Downtown Kitchener, or out in Cambridge, you're getting the same premium product trusted across Canada. We serve the entire Region of Waterloo and beyond: Kitchener, Waterloo, Cambridge, Guelph, Stratford. All with tracked shipping and rates calculated at checkout. Tech-savvy KW customers appreciate our straightforward approach: no hype, just tested material and consistent products.",
+    "intro": "7OH tablets for Kitchener, Waterloo, Cambridge and Guelph, pressed in British Columbia from third-party lab-tested powder and shipped with tracking. Same-day dispatch on orders placed by 5 PM Eastern on a business day.",
+    "body": "Kitchener-Waterloo orders ship domestically from our facility in British Columbia, with tracking to your door and no customs, duties or border holds. We deliver across the Region of Waterloo, from Uptown Waterloo, Downtown Kitchener and the university district to Cambridge, Elmira and New Hamburg, and on to Guelph, Stratford and Woodstock. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight for labs that prepare their own standards. The 7OH, MGM-15 and mitragynine powders go to a third-party lab for testing before anything is pressed. The tablets are pressed from those powders at a local facility in BC, to our own formulation, and are not tested separately. Nothing is repackaged from an unknown source. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 5 PM in Kitchener-Waterloo. Most orders to the region arrive in 1 to 2 business days by tracked courier; delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Parcels travel in plain, unmarked packaging. We don't give dosing advice: quantities depend on your analytical method and your institution's protocol. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How fast do you ship to Kitchener-Waterloo?",
-        "a": "KW orders typically arrive in 1-2 business days. Same-day processing before 2 PM PT."
+        "a": "Most KW orders arrive in 1 to 2 business days by tracked courier. Orders placed before 5 PM Eastern (2 PM Pacific) on a business day ship the same day. Delivery times are estimates, not a guarantee."
+      },
+      {
+        "q": "Is 7OH legal in Ontario?",
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Ontario as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
         "q": "Do you ship to Cambridge and Guelph?",
-        "a": "Yes, we deliver across the entire tri-cities region and surrounding communities."
+        "a": "Yes, across the whole Region of Waterloo and to Guelph, Stratford, Woodstock and the surrounding communities."
       },
       {
         "q": "What's in your tablets?",
-        "a": "7-hydroxymitragynine formulated at 30mg per tablet. No fillers, binders only as needed for tablet integrity."
+        "a": "7-hydroxymitragynine at the strength on the label (15, 30, 50 or 80 mg), pressed with the binders needed to hold a tablet together, to our own formulation at a local facility in BC."
       },
       {
         "q": "Do you give dosing advice?",
@@ -399,27 +447,31 @@ export const CITIES: CityContent[] = [
     "slug": "quebec-city",
     "name": "Quebec City",
     "province": "QC",
-    "metaTitle": "Buy 7OH Tablets in Quebec City | Livraison Rapide",
-    "metaDescription": "7OH tablets shipped to Quebec City from BC. Tracked domestic shipping, no customs. Research use only.",
+    "metaTitle": "Buy 7OH Tablets in Quebec City | Ships from BC",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Quebec City and Lévis. Order by 5 PM Eastern on a business day for same-day dispatch from BC. Research use only.",
     "h1": "Buy 7OH Tablets in Quebec City",
-    "intro": "Quebec City's source for premium 7OH tablets. Pressed from tested powders, shipped from within Canada, with tracked delivery to the capital region. Serving Sainte-Foy, Lévis, Beauport, and all of the Capitale-Nationale.",
-    "body": "7OHYea serves the Quebec City market with the same premium quality trusted across the country. Our tablets ship domestically, no customs, no delays, and arrive with full tracking. Every 30mg tablet is pressed from powder verified by independent laboratories. We maintain the highest standards for purity and potency because our customers deserve certainty about what they're buying. Quebec City orders typically arrive within 1-2 business days. We ship Monday to Friday with same-day processing on orders placed before 2 PM PT. As a Canadian company, we understand the Quebec market. Reliable products, honest communication, and consistent quality. Shipping is calculated at checkout to all Quebec addresses.",
+    "intro": "7OH tablets for Quebec City, Lévis and the Capitale-Nationale, pressed in British Columbia from third-party lab-tested powder. Tracked delivery from inside Canada, with same-day dispatch on orders placed by 5 PM Eastern on a business day.",
+    "body": "Quebec City orders ship domestically from British Columbia, with tracking from our facility to your door and no customs, duties or border holds. We deliver across the capital region: Sainte-Foy, Sillery, Beauport, Charlesbourg, Limoilou, Lévis and the rest of the Capitale-Nationale and Chaudière-Appalaches. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH, MGM-15 and mitragynine powders go to a third-party lab for testing before anything is pressed. The tablets are pressed from those powders at a local facility in BC, to our own formulation, and are not tested separately. We pack and ship Monday to Friday. The same-day cut-off is 2 PM Pacific, which is 5 PM in Quebec City. Most orders to the region arrive in 1 to 2 business days; delivery times are estimates, not a guarantee, and winter weather can add a day. Shipping is calculated at checkout from your postal code before you pay, and every parcel travels in plain, unmarked packaging. You can pay by credit or debit card on a secure payment page, by Interac e-Transfer, or in USDC. Our website and support are in English, and we are happy to help with any order question. Everything here is sold for laboratory and research use only, not for human consumption, to customers 19 or older.",
     "faq": [
       {
         "q": "How fast is shipping to Quebec City?",
-        "a": "Quebec City orders typically arrive in 1-2 business days via tracked domestic shipping."
+        "a": "Most Quebec City orders arrive in 1 to 2 business days by tracked courier. Orders placed before 5 PM Eastern on a business day ship the same day. Delivery times are estimates, not a guarantee."
       },
       {
         "q": "Is 7OH legal in Quebec?",
-        "a": "As of our last check, yes: 7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act, the federal law that applies in Quebec as everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources."
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in Quebec as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
+      },
+      {
+        "q": "Do you deliver to Lévis and the South Shore?",
+        "a": "Yes. We ship to every Quebec address, including Lévis, Saint-Augustin-de-Desmaures, L'Ancienne-Lorette and the surrounding communities."
       },
       {
         "q": "Do you have French customer support?",
-        "a": "Our primary support is in English, but all product information and ordering is clearly presented for all customers."
+        "a": "Our support is in English. Product pages, pack sizes and checkout are laid out clearly, and we are glad to answer any question about an order."
       },
       {
-        "q": "What makes 7OHYea different from other vendors?",
-        "a": "Third-party lab testing on the powders we press from, Canadian-owned operations, and domestic shipping."
+        "q": "Are the tablets lab-tested?",
+        "a": "The powders are. The 7OH, MGM-15 and mitragynine powders go to a third-party lab before they are pressed; the pressed tablets are not tested separately."
       }
     ]
   },
@@ -428,26 +480,30 @@ export const CITIES: CityContent[] = [
     "name": "Surrey",
     "province": "BC",
     "metaTitle": "Buy 7OH Tablets in Surrey, BC | Fast Delivery",
-    "metaDescription": "7OH tablets shipped to Surrey and the Fraser Valley from BC. Tracked domestic shipping, no customs. Research use only.",
+    "metaDescription": "7OH tablets in 15 to 80 mg for Surrey, Langley and the Fraser Valley, shipped from inside BC. Order by 2 PM on a business day for same-day dispatch.",
     "h1": "Buy 7OH Tablets in Surrey",
-    "intro": "Surrey and the Fraser Valley's source for premium 7OH tablets. Pressed from tested powders, domestically shipped, and trusted by hundreds of BC customers. Serving Surrey, Langley, Abbotsford, and the entire Lower Mainland.",
-    "body": "As BC's second-largest city, Surrey deserves a reliable local-shipping 7OH supplier. 7OHYea delivers 7-hydroxymitragynine tablets pressed from tested material without the risks of cross-border ordering. Our 30mg tablets are precisely formulated from independently tested powder. No mystery products, nothing repackaged from an unknown source. Surrey and Lower Mainland orders typically arrive within 1-2 business days via tracked shipping. We process orders Monday to Friday, with same-day dispatch on orders before 2 PM PT. We serve the entire Fraser Valley corridor: Surrey, Langley, Abbotsford, Chilliwack, Mission. Shipping on BC orders is calculated at checkout.",
+    "intro": "7OH tablets for Surrey, Langley, Abbotsford and the Fraser Valley, pressed in British Columbia from third-party lab-tested powder and shipped within BC with tracking. Order by 2 PM on a business day and it ships the same day.",
+    "body": "Surrey orders never leave the province: they ship from our facility in British Columbia with tracking, and no customs, duties or border holds. We deliver across all six Surrey town centres, Whalley, Guildford, Fleetwood, Newton, Cloverdale and South Surrey, and through the Fraser Valley to White Rock, Delta, Langley, Abbotsford, Mission, Maple Ridge and Chilliwack. Our range covers 7-hydroxymitragynine tablets in 15, 30, 50 and 80 mg, two combination tablets that pair 7OH with mitragynine pseudoindoxyl, MGM-15 tablets and powder, and 81% pure 7OH powder sold by weight. The 7OH powder is sent to a third-party lab for testing before it is pressed. The tablets are pressed from it at a local facility in BC, to our own formulation, and are not tested separately; nothing is repackaged from an unknown source. We pack and ship Monday to Friday, and the same-day cut-off is 2 PM, on your own clock. Most Surrey and Fraser Valley orders arrive in 1 to 2 business days by tracked courier; delivery times are estimates, not a guarantee. The shipping cost is calculated at checkout from your postal code and shown before you pay. Every parcel travels in plain, unmarked packaging. Labs that need larger quantities can use our wholesale page for volume orders. Everything we sell is for laboratory and research use only, not for human consumption, and is sold to customers 19 or older.",
     "faq": [
       {
         "q": "How fast is delivery to Surrey?",
-        "a": "Surrey orders typically arrive in 1-2 business days with tracked shipping."
+        "a": "Most Surrey orders arrive in 1 to 2 business days by tracked courier. Orders placed before 2 PM Pacific on a business day ship the same day. Delivery times are estimates, not a guarantee."
+      },
+      {
+        "q": "Is 7OH legal in BC?",
+        "a": "7-hydroxymitragynine is not listed under Canada's Controlled Drugs and Substances Act as of December 2026, and that federal law applies in BC as it does everywhere in Canada. That is not Health Canada approval, and we sell it for laboratory and research use only. Our legality page has the details and sources. This is not legal advice."
       },
       {
         "q": "Do you deliver to Langley and Abbotsford?",
-        "a": "Yes, we ship to all Fraser Valley and Lower Mainland addresses."
+        "a": "Yes, to every Fraser Valley and Lower Mainland address, including White Rock, Delta, Langley, Abbotsford, Mission and Chilliwack."
       },
       {
         "q": "Is 7OH the same as kratom extract?",
-        "a": "7OH is the primary active alkaloid in kratom, but our tablets contain pure isolated compound at a precise strength, unlike variable kratom extracts."
+        "a": "No. 7-hydroxymitragynine is one alkaloid associated with kratom. A kratom extract contains many alkaloids in varying amounts; our tablets are pressed to a stated strength of 7OH."
       },
       {
         "q": "Do you offer bulk orders for the Fraser Valley?",
-        "a": "Yes, contact us for bulk pricing on larger orders. Same material and the same specifications, at volume pricing."
+        "a": "Yes. Larger pack sizes are on each product page, and our wholesale page covers volume orders for labs and institutions."
       }
     ]
   }

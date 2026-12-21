@@ -188,7 +188,7 @@ function HomeFaq() {
               }}>+</span>
             </button>
             <div style={{ maxHeight: open === i ? 400 : 0, overflow: 'hidden', transition: 'max-height .3s ease' }}>
-              <p style={{ fontSize: 14.5, color: 'var(--ink-3)', lineHeight: 1.65, paddingBottom: 22, maxWidth: 640 }}>{f.a}</p>
+              <p className="faq-a">{f.a}</p>
             </div>
           </div>
         ))}

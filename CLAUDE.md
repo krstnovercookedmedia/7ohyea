@@ -10451,6 +10451,30 @@ environment is a false alarm nobody can act on.
   the ordering (insert before send), the `pending` filter, the 409, the
   no-try/catch rule, and the migration's idempotency.
 
+## Dec 2026 SEO audit pass (2026-12-21)
+Seven audit items, all closed. What changed and what not to undo:
+- **Structured data**: `breadcrumbSchema()` on product, article and city pages;
+  `merchantReturnPolicy()` on every product offer (30 days, buyer pays return
+  shipping, from /shipping's own wording; `RETURN_DAYS` and that page move
+  together or `breadcrumbSchema.test.ts` fails); BlogPosting `author` is the
+  Organization by `@id`. Still no `datePublished`.
+- **og:url**: /about, /legality, /reviews and /privacy set a canonical but
+  inherited the root `og:url`. Each now has its own `openGraph` with
+  `images: [OG_IMAGE]`.
+- **Thin pages**: /7oh-tablets and /sr-17018 have six FAQs and longer intros;
+  the 13 template cities in `cities.ts` were rewritten (Toronto and Vancouver
+  untouched). Cutoffs are stated in local time *derived from* 2 PM Pacific, e.g.
+  "5 PM Eastern (2 PM Pacific)", never a bare Eastern time as the dispatch rule.
+- 🔴 **`--ink-4` is `#707078`, not `#9a9aa2`.** The old value was 2.68:1 on
+  `--paper`, the "2.7:1 small print" the audit flagged. Do not lighten it back.
+- 🔴 **Tap targets are 44px boxes around unchanged discs.** `.site-notice-x` is
+  44px with 5px padding and `background-clip: content-box` (the painted disc is
+  still 34px) and margins `-11px -11px -11px -5px`, which keep the bar's height
+  and text width identical; measured side by side against the old rule at eight
+  widths. `.fav-btn-card` is a transparent 44px button with the 36px disc on its
+  `::before`. Footer links are 44px rows below 768px, footer small print went
+  from 42% to 58% white, and FAQ answers (`.faq-a`) are 16px on a phone.
+
 ## Open items / notes
 - **⏭️ AFTER LAUNCH — a rich text editor for the blog body.** Agreed 2026-09-01,
   deliberately deferred out of launch week. Today `/admin` → Blog → the body is

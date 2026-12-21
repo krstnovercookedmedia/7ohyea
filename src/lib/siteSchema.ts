@@ -228,3 +228,51 @@ export function categoryCollectionSchema(
     ],
   };
 }
+
+/**
+ * A BreadcrumbList for any page (Dec 21 audit: it was only on the six category
+ * and guide pages, so product, blog and city results showed a bare URL path
+ * where Google can show a trail).
+ *
+ * Names are the page's own labels and every `item` is absolute. The last
+ * crumb is the page itself.
+ */
+export interface Crumb { name: string; path: string }
+
+export function breadcrumbSchema(crumbs: Crumb[]): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: c.name,
+      item: absoluteUrl(c.path),
+    })),
+  };
+}
+
+/**
+ * The return policy the site already publishes on /shipping and in the terms:
+ * unopened items in original packaging, returnable within 30 days by mail,
+ * "less shipping", so the customer pays the return postage. Nothing here that
+ * /shipping does not say. It is attached to each product's Offer.
+ *
+ * ⚠️ If /shipping's return window or the "less shipping" rule changes, change
+ * this in the same edit: structured data that disagrees with the page is how
+ * a Merchant listing gets suspended.
+ */
+export const RETURN_DAYS = 30;
+
+export function merchantReturnPolicy(): Record<string, unknown> {
+  return {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'CA',
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: RETURN_DAYS,
+    returnMethod: 'https://schema.org/ReturnByMail',
+    returnFees: 'https://schema.org/ReturnShippingFees',
+    itemCondition: 'https://schema.org/NewCondition',
+    merchantReturnLink: absoluteUrl('/shipping'),
+  };
+}

@@ -205,9 +205,18 @@ describe('the dismiss, and its four pieces staying in step', () => {
     // it. That is the report being answered, so the size and the resting fill
     // are both requirements rather than styling.
     const rule = noComments(CSS.slice(CSS.indexOf('.site-notice-x {'), CSS.indexOf('.site-notice-x:hover')));
-    const size = Number(/width:\s*(\d+)px/.exec(rule)?.[1]);
-    expect(size).toBeGreaterThanOrEqual(34);
-    expect(rule).toMatch(/height:\s*34px/);
+    // Rewritten 2026-12-21: the box is now a 44px tap target (SEO audit) and
+    // the painted disc is that box minus its padding, clipped to the content
+    // box. The property this test exists for — a disc at least 34px across —
+    // is unchanged; it is measured as box − 2 × padding instead of as box.
+    const width = Number(/width:\s*(\d+)px/.exec(rule)?.[1]);
+    const height = Number(/height:\s*(\d+)px/.exec(rule)?.[1]);
+    const pad = Number(/padding:\s*(\d+)px/.exec(rule)?.[1] ?? 0);
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(rule).toMatch(/background-clip:\s*content-box/);
+    expect(height - 2 * pad).toBeGreaterThanOrEqual(34);
+    expect(width - 2 * pad).toBeGreaterThanOrEqual(34);
     // Visible at rest, not only on hover.
     expect(rule).toMatch(/background:\s*rgba\(255, 255, 255, \.\d+\)/);
     expect(rule).not.toMatch(/background:\s*none/);

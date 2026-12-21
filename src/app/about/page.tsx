@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { OG_IMAGE } from '@/lib/seo';
 import Image from 'next/image';
 import type { Metadata } from 'next';
 import { createServiceClient } from '@/lib/supabase';
@@ -13,6 +14,9 @@ export const metadata: Metadata = {
   // destination of a Wix redirect (`/about-7oh`), so it is reachable by two
   // paths from the index — which is the case a canonical exists to settle.
   alternates: { canonical: '/about' },
+  // Next replaces the root openGraph wholesale, so without this block the
+  // page shared the home page's og:url (Dec 21 audit). Images are required.
+  openGraph: { title: 'About 7OHYEA — Research Tablets Pressed in BC', description: 'Research-grade 7-hydroxymitragynine supplied from British Columbia. Third-party tested powders, built for reproducible analytical work.', url: '/about', type: 'website', images: [OG_IMAGE] },
 };
 
 const VALUES = [

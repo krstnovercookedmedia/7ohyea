@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { OG_IMAGE } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -7,6 +8,9 @@ export const metadata: Metadata = {
   // external crawl that prompted the other two — this page was listed for
   // indexing and stated no canonical, and nobody had looked.
   alternates: { canonical: '/privacy' },
+  // Next replaces the root openGraph wholesale, so without this block the
+  // page shared the home page's og:url (Dec 21 audit). Images are required.
+  openGraph: { title: 'Privacy Policy — 7OHYEA', description: 'How 7OHYEA collects, uses, and protects your personal information when you browse, order, or contact us.', url: '/privacy', type: 'website', images: [OG_IMAGE] },
 };
 
 export default function PrivacyPage() {
