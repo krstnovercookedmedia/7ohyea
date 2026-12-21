@@ -67,7 +67,6 @@ const strip = (s: string) =>
 // including beside these — still fails. Re-word one and it stops matching here
 // and the guard bites again, which is intended: changing them is a decision.
 const SPRINT_BRIEF_COPY = [
-  'Buy 7OH Canada | Lab-Tested 7-OH Tablets, 7OHYEA',
   'Lab-tested 7-hydroxymitragynine research tablets in 15, 30 and 50 mg. Pressed in British Columbia, COA posted, ships Canada-wide. Research use only.',
   'Browse lab-tested 7OH tablets (15, 30, 50 mg), MGM-15, mitragynine and powder. Third-party COAs, ships from BC. Research use only.',
   '50 mg 7-hydroxymitragynine research tablet, orange. Third-party lab report posted for the source powder. Ships from BC. Research use only, not for human consumption.',

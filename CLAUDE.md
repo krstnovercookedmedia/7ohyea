@@ -10475,6 +10475,17 @@ Seven audit items, all closed. What changed and what not to undo:
   `::before`. Footer links are 44px rows below 768px, footer small print went
   from 42% to 58% white, and FAQ answers (`.faq-a`) are 16px on a phone.
 
+### CTR sprint, 2026-12-21
+- 🔴 **The "14% to 9%" CTR drop is a mix change, not lost clicks.** Branded
+  queries (`7ohyea`, `7oh yeah`) still click at about 83%. Impressions grew
+  from about 200 a day to about 1,300, mostly non-branded: `7oh` (7,590
+  impressions, 2% CTR, pos 8.9), the MGM-15 vs 7OH comparison (about 3%) and
+  /shop. Judge titles by CTR at a given position, not the sitewide figure.
+- **"Lab-Tested" is gone from the home title and four tablet titles** (only the
+  powders are tested). Home is now `Buy 7OH Canada | 7-OH & MGM-15 Tablets,
+  7OHYEA`; the old sprint-brief exemption was removed from `testingCopy.test.ts`.
+- Anchor text to the hub is now "MGM-15 Canada" (was bare "MGM-15").
+
 ## Open items / notes
 - **⏭️ AFTER LAUNCH — a rich text editor for the blog body.** Agreed 2026-09-01,
   deliberately deferred out of launch week. Today `/admin` → Blog → the body is

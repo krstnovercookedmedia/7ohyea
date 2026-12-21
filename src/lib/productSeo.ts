@@ -36,22 +36,22 @@ export const PRODUCT_SEO: Record<string, { title: string; description: string }>
       '50 mg 7-hydroxymitragynine research tablet, orange. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   'strawberry-lime-30': {
-    title: '30 mg 7OH Tablet, Strawberry Lime | Lab-Tested',
+    title: '30 mg 7OH Tablet, Strawberry Lime | Ships from BC',
     description:
       '30 mg 7-hydroxymitragynine research tablet, strawberry lime. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   'cherry-30': {
-    title: '30 mg MGM-15 Tablet, Cherry | Lab-Tested',
+    title: '30 mg MGM-15 Tablet, Cherry | Ships from BC',
     description:
       '30 mg MGM-15 research tablet, cherry. Higher-concentration material, pressed from third-party lab-tested powder. Ships from BC. Research use only.',
   },
   'blue-razz-30': {
-    title: '30 mg 7OH Tablet, Blue Raspberry | Lab-Tested',
+    title: '30 mg 7OH Tablet, Blue Raspberry | Ships from BC',
     description:
       '30 mg 7-hydroxymitragynine research tablet, blue raspberry. Pressed in BC from third-party lab-tested powder. Ships Canada-wide. Research use only.',
   },
   'berry-cherry-15': {
-    title: '15 mg 7OH Tablet, Berry Cherry | Lab-Tested',
+    title: '15 mg 7OH Tablet, Berry Cherry | Ships from BC',
     description:
       // Corrected 2026-12-21: said "Batch-tested for consistent alkaloid
       // content", which claims the TABLETS are tested. Only the powders are.

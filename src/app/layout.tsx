@@ -40,7 +40,9 @@ export const metadata: Metadata = {
   // it — a home page cannot answer two queries at once. Wording is the sprint
   // brief's, verbatim, on the agency's instruction (2026-11-25). `default` is
   // not templated, so the brand is written out here.
-  title: { default: 'Buy 7OH Canada | Lab-Tested 7-OH Tablets, 7OHYEA', template: '%s — 7OHYEA' },
+  // 2026-12-21: "Lab-Tested" dropped. Only the powders are tested, and this
+  // is the one title Google shows for the whole site. "Buy 7OH Canada" stays.
+  title: { default: 'Buy 7OH Canada | 7-OH & MGM-15 Tablets, 7OHYEA', template: '%s — 7OHYEA' },
   // Sprint brief's wording, verbatim (agency instruction, 2026-11-25).
   description: 'Shop 7OH and MGM-15 research tablets in calibrated strengths. Powders are third-party tested; shipped from BC across Canada. Not for human consumption.',
   keywords: ['buy 7OH Canada', '7-hydroxymitragynine', '7OH', 'research grade', 'third-party tested powder', 'kratom alkaloid', 'British Columbia', 'Canada'],
