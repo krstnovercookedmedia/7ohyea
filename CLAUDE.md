@@ -10636,6 +10636,51 @@ Seven audit items, all closed. What changed and what not to undo:
   shipping, from /shipping's own wording; `RETURN_DAYS` and that page move
   together or `breadcrumbSchema.test.ts` fails); BlogPosting `author` is the
   Organization by `@id`. Still no `datePublished`.
+
+### 🔴 `returnFees` named a fee the store does not charge (2026-12-22)
+Search Console, on `7ohyea.ca`: *"Missing field `returnShippingFeesAmount` (in
+`offers.hasMerchantReturnPolicy`)"* — one non-critical Merchant listings issue,
+confirmed live on the deployed JSON-LD rather than inferred.
+🔑 **The reported field was not the defect — the enum beside it was.**
+`ReturnShippingFees` is the value for a fee **THE MERCHANT levies** to take the
+item back, which is exactly why Google then requires the amount. This store
+levies no such fee: the customer mails it back with their own carrier, and what
+that costs is decided by their address and their choice of service.
+`ReturnFeesCustomerResponsibility` is the value that means *"the buyer handles
+and pays for return shipping"*, and it takes no amount. **So Google was
+correctly asking the price of a fee we do not charge**, and the fix is the
+honest enum, not a number.
+- 🔴 **NEVER silence that warning by inventing an amount.** It is a shipping
+  price, which `shippingCopy.test.ts` forbids any surface from naming — *"no
+  page can know whether a live rate or the fallback will apply, so any figure
+  is a coin flip"* — and here it would be a machine-readable claim about the
+  customer's money that Google shows in shopping results. Structured data
+  disagreeing with the page is how a Merchant listing gets suspended, which is
+  the warning this function's own comment already carried.
+- ⚠️ **`returnFees` is OPTIONAL**, so deleting it also clears the warning. It is
+  kept because the customer bearing the return postage is true and worth
+  stating; the test pins the value so a later "cleanup" cannot quietly drop it.
+- ⚠️ **The guard is the invariant, not the string.** `breadcrumbSchema.test.ts`
+  fails on **both** ways back: a `ReturnShippingFees` with no amount, and a
+  `returnShippingFeesAmount` at all. **Six mutations verified**, including the
+  original value pasted back, an invented `$12.00` under either enum, a `0`
+  value (which reads as free return shipping), `FreeReturn`, and `returnFees`
+  deleted outright.
+- ⚠️ **One existing assertion was rewritten in the same change that made it
+  false**, per the standing rule: it pinned `ReturnShippingFees`, i.e. **the
+  test encoded the bug** — the `okService()` failure again. The property it
+  existed for (the schema says what /shipping says) is unchanged and still
+  checked.
+- 🔑 **developers.google.com, schema.org and every SEO-doc host are blocked by
+  this sandbox's egress policy** — all four fetches died on `ENOTFOUND`.
+  `WebSearch` goes out by a different route and is the only way to read a spec
+  from here. Worth knowing before spending a round on fetches that cannot work.
+- ⏭️ **Not done, and it is a content question:** /shipping says only *"returned
+  within 30 days, less shipping"*, which is about the refund excluding the
+  original postage and says nothing about who pays to send it back. The schema
+  now states the customer does. That is how the store actually operates (no
+  return label is issued), but the page does not say it in so many words, and
+  one sentence there would make the two agree outright.
 - **og:url**: /about, /legality, /reviews and /privacy set a canonical but
   inherited the root `og:url`. Each now has its own `openGraph` with
   `images: [OG_IMAGE]`.
