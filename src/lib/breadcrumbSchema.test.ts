@@ -42,9 +42,36 @@ describe('merchantReturnPolicy', () => {
     const p = merchantReturnPolicy() as Record<string, unknown>;
     expect(p.merchantReturnDays).toBe(RETURN_DAYS);
     expect(p.applicableCountry).toBe('CA');
-    // "less shipping" on /shipping: the customer pays the return postage.
-    expect(p.returnFees).toBe('https://schema.org/ReturnShippingFees');
     expect(String(p.merchantReturnLink)).toMatch(/\/shipping$/);
+  });
+
+  /**
+   * 🔴 The store charges NO return fee. The customer mails the item back with
+   * their own carrier, so what it costs them is decided by their address and
+   * their choice of service — there is no figure this repo could state.
+   *
+   * This shipped as ReturnShippingFees until 2026-12-22, which is the enum for
+   * a fee THE MERCHANT levies, and Google answered with a Search Console
+   * warning asking for `returnShippingFeesAmount`: the price of a fee we do not
+   * charge. Both halves below exist so neither way of silencing that warning
+   * can come back — reverting the enum, or inventing the number.
+   */
+  it('never names a return fee amount, and so never claims a merchant-charged fee', () => {
+    const p = merchantReturnPolicy() as Record<string, unknown>;
+
+    // Inventing a figure is the tempting fix and the forbidden one: it is a
+    // shipping price, which no surface here may name, in a machine-readable
+    // claim Google shows in shopping results.
+    expect(
+      'returnShippingFeesAmount' in p,
+      'the store charges no return fee, so there is no amount to state',
+    ).toBe(false);
+
+    // Google requires the amount whenever returnFees is ReturnShippingFees, so
+    // with no amount that value cannot be used. ReturnFeesCustomerResponsibility
+    // is the one that means "the buyer handles and pays for return shipping".
+    expect(p.returnFees).not.toBe('https://schema.org/ReturnShippingFees');
+    expect(p.returnFees).toBe('https://schema.org/ReturnFeesCustomerResponsibility');
   });
 
   it('is attached to the product offer', () => {

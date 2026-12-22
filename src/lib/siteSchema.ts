@@ -255,12 +255,29 @@ export function breadcrumbSchema(crumbs: Crumb[]): Record<string, unknown> {
 /**
  * The return policy the site already publishes on /shipping and in the terms:
  * unopened items in original packaging, returnable within 30 days by mail,
- * "less shipping", so the customer pays the return postage. Nothing here that
- * /shipping does not say. It is attached to each product's Offer.
+ * "less shipping". Nothing here that /shipping does not say. It is attached to
+ * each product's Offer.
  *
  * ⚠️ If /shipping's return window or the "less shipping" rule changes, change
  * this in the same edit: structured data that disagrees with the page is how
  * a Merchant listing gets suspended.
+ *
+ * 🔴 `returnFees` is ReturnFeesCustomerResponsibility — "the buyer handles and
+ * pays for return shipping" — and NOT ReturnShippingFees, which this shipped as
+ * until 2026-12-22. They are not synonyms, and the difference is who charges:
+ * ReturnShippingFees is a fee THE MERCHANT levies to take the item back, which
+ * is why Google then requires `returnShippingFeesAmount` beside it. This store
+ * levies no such fee. The customer mails it back with their own carrier, and
+ * what that costs is decided by their address and their choice of service.
+ * 🔑 So the Search Console warning ("Missing field returnShippingFeesAmount",
+ * 2026-12-22) was Google correctly asking the price of a fee we do not charge,
+ * and the fix is the honest enum rather than a number.
+ * ⚠️ **Do not silence that warning by inventing an amount.** There is no figure
+ * to state — the same reason `shippingCopy.test.ts` forbids any page naming a
+ * shipping price — and a fabricated one would be a machine-readable claim about
+ * the customer's money, shown in shopping results. `breadcrumbSchema.test.ts`
+ * fails on both halves: a ReturnShippingFees with no amount, and an amount at
+ * all.
  */
 export const RETURN_DAYS = 30;
 
@@ -271,7 +288,7 @@ export function merchantReturnPolicy(): Record<string, unknown> {
     returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
     merchantReturnDays: RETURN_DAYS,
     returnMethod: 'https://schema.org/ReturnByMail',
-    returnFees: 'https://schema.org/ReturnShippingFees',
+    returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
     itemCondition: 'https://schema.org/NewCondition',
     merchantReturnLink: absoluteUrl('/shipping'),
   };
