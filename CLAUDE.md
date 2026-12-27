@@ -794,6 +794,63 @@ re-propose rendering text as a picture to hide it from search.**
     matching rather than being exempted by a looser pattern — every surface
     imports and branches on it, so a bare pattern fails against correct code.
     What must not survive is the word in **prose**.
+  ##### 🔴 The CONTACT NAME is in the order email too — and the STORED ROW wins (2026-12-27)
+  Owner, over a screenshot of a real receipt: *"make sure the confirmation
+  email says you make the contact name in your banking app 'ember peaks'"*.
+  🔑 **The site said it and the email did not.** `/cart`'s red box has told the
+  customer what to type since 2026-12-07; the receipt carried the address, the
+  amount, the message and the security question — everything except the one
+  field a bank matches on. The customer who closes the tab and pays two days
+  later from their inbox never saw it, and that is most of them.
+  🔴 **IT CANNOT BE WRITTEN IN `emailTemplates.ts`.** `billingName.test.ts`
+  allows the billing entity in `app/cart` and `lib/orderEmails.ts` and nowhere
+  else, so a literal in the template file fails the build. It is passed as
+  `{{etransferContactName}}` instead — the same split `etransferQuestion` /
+  `etransferAnswer` already use, which also makes it offerable in the admin
+  editor.
+  🔴 **A LABELLED ROW, not only a sentence.** The box is read as a form to copy
+  from (Send to, Amount, Message), so a value that appears only in the prose
+  underneath is skimmed past while the fields are typed in. The guard anchors
+  on the row's own cell, because the sentence below the table carries the same
+  placeholder and a whole-file match passes against the row being deleted.
+  🔴 **The two surfaces are pinned EQUAL.** `ETRANSFER_CONTACT_NAME` here and
+  `ET_CONTACT_NAME` in `app/cart/page.tsx` are two literals in two files that
+  no import connects — they cannot share a module without widening the
+  allow-list, which is the one edit it exists to prevent. A bank matches a
+  payee literally, so two spellings is money reaching a contact the shop is not
+  expecting, with nothing to report it. `etransferContactName.test.ts` reads
+  both files and compares.
+  🔴 **THE LIVE EMAIL IS A SAVED ROW, SO THIS CODE CHANGE REACHES NOBODY UNTIL
+  THAT ROW IS EDITED.** Proven from the receipt rather than inferred: the live
+  mail carries *"Autodeposit is not enabled. Please use the security question
+  and answer above."* and *"Please set this security question on your
+  e-Transfer:"*, and **neither sentence exists anywhere in this repo**; its
+  field order differs from the default too. `renderEmail()` prefers
+  `email_templates`, so the stored copy has won since somebody saved it in
+  /admin. The fix is one row added in **/admin → Emails → Order received
+  (e-Transfer)**; the code default is what a reset or a fresh environment then
+  carries.
+  ⚠️ **Do NOT "fix" it with a reset migration.** The stored row is visibly
+  better than the default in places (it leads with the autodeposit banner
+  instead of burying the question below the amount), nothing here can read it,
+  and a blind reset throws that away. Merge by hand, or paste the row in.
+  ⚠️ **One comment of mine opened a block comment and broke its own guard.**
+  `app/cart/` written with a trailing star is `/*` to every `noComments()`
+  reader in the suite, and it swallowed the declaration on the next line — the
+  unterminated-comment trap `css.test.ts` records, in a `.ts` file. Caught on
+  the first run.
+  ⏭️ **Flagged, NOT changed — the two surfaces contradict each other on the
+  MEMO.** The red box says *"Memo: leave it empty"*; the email's own box says
+  *"Message: ORD-…"*. A customer following the site leaves the shop an
+  unreferenced transfer; one following the email writes in a field the site
+  told them to leave blank. Which is right is the owner's call, so nothing was
+  guessed: adding *"leave the memo empty"* to a box that asks for the order
+  number two rows up would be self-contradictory inside one panel.
+  Pinned by `etransferContactName.test.ts` (6 tests, **seven mutations
+  verified** — the row deleted, the row kept with a literal label in place of
+  the value, the placeholder undeclared, the entity written into the template
+  file, the sender dropping it, and each constant drifting on its own).
+
   ##### ✅ It is EDITABLE from /admin → Emails → "Payment instructions" (2026-10-25)
   Three `site_content` rows (`etransfer_autodeposit`,
   `etransfer_security_question`, `etransfer_security_answer`), **no migration

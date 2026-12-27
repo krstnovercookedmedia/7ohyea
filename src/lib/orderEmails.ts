@@ -23,6 +23,30 @@ import type { Product } from './products';
 // and which email to re-send, so nothing about the content is attacker- or
 // typo-supplied. Same rule as the subtotal and the parcel weight.
 
+// 🔴 **What the customer saves the payee as in their banking app** (owner,
+// 2026-12-27: *"make sure the confirmation email says you make the contact name
+// in your banking app 'ember peaks'"*).
+//
+// 🔴 **It lives HERE and is passed to the template as a variable, because it
+// CANNOT be written in `emailTemplates.ts`.** `billingName.test.ts` allows the
+// ⚠️ Written `app/cart` and not with a trailing star: a star after the slash
+// opens a block comment to every `noComments()` reader in the suite, and it
+// swallows the declaration below it. That cost a failing test on the first
+// run of this file's own guard — the unterminated-comment trap `css.test.ts`
+// already records, in a .ts file.
+// billing entity in exactly two places — `app/cart` and this file — so a
+// literal in the template file fails the build. That constraint produced the
+// right shape anyway: the same split `etransferQuestion` / `etransferAnswer`
+// already use, so the admin editor can offer it as a placeholder.
+//
+// 🔴 **It must stay byte-equal to `ET_CONTACT_NAME` in `app/cart/page.tsx`.**
+// The cart's red box and this email are the only two surfaces that tell a
+// customer what to type, and a customer who orders on the site and pays from
+// the inbox reads both. Two spellings is the `trackingUrl()` failure on the one
+// field a bank matches literally — pinned by a test that reads both files,
+// because nothing else connects them.
+const ETRANSFER_CONTACT_NAME = 'EMBER PEAKS';
+
 /** The order fields this email needs — a subset of the stored row. */
 export interface PlacedOrder {
   order_number?: string | null;
@@ -161,6 +185,11 @@ export async function orderPlacedEmail(
       total,
       addressLine,
       etransferEmail: SITE.etransferEmail,
+      // 🔴 Supplied unconditionally, like the two below: an unfilled `{{…}}`
+      // renders as literal braces in a customer's inbox, and the template is
+      // admin-editable, so the stored row and the code can disagree about
+      // which placeholders exist.
+      etransferContactName: ETRANSFER_CONTACT_NAME,
       // 🔴 The account came off autodeposit on 2026-10-25, so Interac requires
       // the sender to set a security question. Supplied even while autodeposit
       // is ON: an unfilled `{{…}}` placeholder renders as literal braces in a
