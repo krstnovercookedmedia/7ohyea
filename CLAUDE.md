@@ -505,6 +505,67 @@ re-propose rendering text as a picture to hide it from search.**
   card statement all still carry the entity. What changed is that a search
   engine can no longer join the two from our own pages.
 
+## 🔴 NO CARD-NETWORK LOGO ON THE SITE (2026-12-28)
+Owner, over a photo of the home hero: *"we need to take the visa and MasterCard
+logo off here asap as well, I dunno why I did this in the first place lol I
+should not be advertising this"*.
+🔑 **He photographed ONE row and there were TWO**, which is the whole reason
+this is a section rather than a two-line diff. The hero's dispatch-timer box
+(`src/components/PaymentMarks.tsx`) carried Visa + Mastercard; the **footer's
+"We accept" row** (`Footer.tsx`, from the now-deleted `src/lib/paymentMarks.ts`)
+carried Visa + Mastercard + **Amex** and rendered on **every page of the site**.
+Removing the hero's two alone would have left ~130 pages still advertising it
+— the removal looking done while the claim survived.
+- 🔴 **CARD IS STILL OFFERED AT CHECKOUT. Nothing about what the store takes
+  changed** — only what it advertises about which networks it runs on, which is
+  a different claim. Both rows now read **Interac · USDC**.
+- 🔴 **Under-claiming is the SAFE direction and is now deliberate.** The old
+  rule was "every mark shown must be real"; it is one-way, so showing fewer
+  than the truth breaks nothing — a visitor who sees no Visa mark still finds
+  the card option on `/cart`. The reverse, a mark for something checkout does
+  not take, is the promise these rows must never make, and that half is
+  unchanged.
+- ⚠️ **The group `aria-label` is part of the claim.** It read *"We accept Visa,
+  Mastercard, Interac e-Transfer and crypto"*, so deleting the two SVGs alone
+  would have left a screen reader announcing both networks on every visit.
+  Pinned, and mutation-verified against exactly that.
+- ⚠️ **Do not re-add them as a trust signal.** That was the original reasoning
+  (client, 2026-09-08) and it is precisely the reasoning the owner withdrew.
+  Interac and USDC still do that job. Likewise the footer comment that invited
+  an official `public/payment/interac.svg` — an official kit would now only
+  reopen a settled question.
+- ⏭️ **STILL LIVE, flagged and NOT changed — three places name the networks in
+  PROSE, which is a different thing from a logo.** They were left because
+  naming them helps somebody choose how to pay, and because rewriting
+  customer-facing copy is the owner's call:
+  · `cart/page.tsx` — the picker's sub-label *"Visa, Mastercard, Amex"*
+    (`/cart` is noindex and robots-disallowed, so it is not public anyway);
+  · 🔴 `lib/cities.ts` — **three city-page FAQ answers**, on crawlable pages,
+    which is the one that is genuinely public;
+  · `lib/chatDefaults.ts` — a chat FAQ and a canned reply. ⚠️ **These two also
+    live in `site_content` (`chat_faqs`, `chat_canned`), so the code is only
+    the fallback and the stored rows may differ** — the standing trap, for the
+    fourth time. Ask the owner before sweeping any of these.
+- ✅ **Verified on a real build, not inferred.** `grep -ril` over
+  `.next/server/app` + `.next/static`: **zero** files carry a card-network
+  *logo*; the only three hits are the prose above. The rendered footer row is
+  `Interac USDC` with **0 logo `<svg>`s**.
+- ✅ **Zero layout cost, measured.** `scratchpad/verify-pay-marks.js` injects
+  the two marks back into the live DOM and re-reads the geometry **in one page
+  load**, so nothing else can differ between the readings. At 320/360/390/1280:
+  row height **20px either way** (one line before and after), timer box height
+  unchanged, `PHOTO@` unmoved — the number the client's *"don't move her any
+  lower"* constraint protects.
+- Pinned by `paymentMarks.test.ts` (6 tests, **seven mutations verified** — a
+  `<Visa />` rendered again, the old `aria-label` restored, a Mastercard
+  component added back, the footer re-importing `PAYMENT_MARKS`, an `Amex` chip
+  added to the footer row, the row ceasing to render, and Interac dropped from
+  it). ⚠️ It reads the **comment-stripped** source: this change's own notes name
+  all three networks while explaining why they are gone, so a raw-source check
+  reports the explanation as the bug. `noComments()` again.
+- **To restore either half:** `git show <this commit>^:src/components/PaymentMarks.tsx`
+  and `git show <this commit>^:src/lib/paymentMarks.ts`.
+
 ## Payments (Square; Stripe fully removed)
 - **Card:** the order is placed first, then the customer pays via a **Square**
   hosted link. `/pay` (`src/app/pay/route.ts`) redirects to `PAYMENT_LINK` (env)

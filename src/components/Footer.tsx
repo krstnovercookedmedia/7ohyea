@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { PAYMENT_MARKS } from '@/lib/paymentMarks';
 import Image from 'next/image';
 import NewsletterInline from './NewsletterInline';
 
@@ -51,8 +50,8 @@ const SOCIALS = [
   },
 ];
 
-// One chip shape for both the logo marks and the text ones, so the row reads as a
-// single set rather than two treatments that nearly match.
+// One chip shape for every entry in the row, so it reads as a single set rather
+// than two treatments that nearly match.
 const PAY_CHIP: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
   height: 34, padding: '0 10px', borderRadius: 6,
@@ -63,8 +62,13 @@ const PAY_CHIP_TEXT: React.CSSProperties = {
   fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,.75)', letterSpacing: '0.02em',
 };
 
-const PAYMENT_TEXT_LEFT = ['Interac'];
-const PAYMENT_TEXT_RIGHT = ['USDC'];
+// 🔴 NO CARD-NETWORK MARKS. The Visa, Mastercard and Amex logos were removed
+// 2026-12-28 at the owner's instruction — *"I should not be advertising this"*
+// — and this row rendered on EVERY page of the site, so it was the larger half
+// of that removal rather than the hero's two. Card is still offered at
+// checkout; what changed is that the storefront no longer says which networks
+// it runs on. See `PaymentMarks.tsx` for the full note and the recovery path.
+const PAYMENT_TEXT = ['Interac', 'USDC'];
 
 export default function Footer() {
   return (
@@ -267,40 +271,21 @@ export default function Footer() {
               We accept
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              {/* This row lists exactly what checkout offers — card, Interac
-                  e-Transfer and crypto (see the three options in cart/page.tsx).
-                  It used to end in a "Debit" chip and omit crypto entirely: debit
-                  cards here run on the Visa/Mastercard networks and are already
-                  covered by those marks, while a standalone "Debit" chip reads in
-                  Canada as Interac Debit, which checkout does not support. USDC is
-                  genuinely accepted and was going unadvertised.
+              {/* 🔴 This row UNDER-claims on purpose. Checkout offers card,
+                  Interac e-Transfer and crypto (the three options in
+                  cart/page.tsx); only the latter two are named here, because
+                  the owner asked for the card-network logos off the site. The
+                  direction is the safe one — a visitor who does not see a mark
+                  still finds the method on /cart — and the reverse, a mark for
+                  something checkout does not take, is the promise this row
+                  must never make.
 
-                  Interac and USDC stay as text: Interac is absent from every
-                  openly-licensed icon set and USDC has no mark there either. Drop
-                  an official public/payment/interac.svg in and it can join the row.
-                  Hand-drawn approximations of a trademark are not the answer. */}
-              {PAYMENT_TEXT_LEFT.map(label => (
-                <span key={label} style={{ ...PAY_CHIP, ...PAY_CHIP_TEXT }}>{label}</span>
-              ))}
-              {PAYMENT_MARKS.map(m => (
-                <span key={m.id} style={PAY_CHIP} title={m.title}>
-                  <svg
-                    role="img"
-                    aria-label={m.title}
-                    viewBox="0 0 24 24"
-                    width={38}
-                    height={26}
-                    // The paths are normalised to a 24x24 box, so a wide wordmark
-                    // like Visa is short within it. `meet` keeps each mark's real
-                    // proportions instead of stretching them to fill the chip.
-                    preserveAspectRatio="xMidYMid meet"
-                    fill="rgba(255,255,255,.82)"
-                  >
-                    <path d={m.path} />
-                  </svg>
-                </span>
-              ))}
-              {PAYMENT_TEXT_RIGHT.map(label => (
+                  Interac and USDC are text, not marks: Interac is absent from
+                  every openly-licensed icon set and USDC has no mark there
+                  either. Hand-drawn approximations of a trademark are not the
+                  answer, and an official kit would now only reopen the
+                  question the owner has already settled. */}
+              {PAYMENT_TEXT.map(label => (
                 <span key={label} style={{ ...PAY_CHIP, ...PAY_CHIP_TEXT }}>{label}</span>
               ))}
             </div>

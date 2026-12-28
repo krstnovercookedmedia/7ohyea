@@ -1,13 +1,17 @@
-// The payment marks in the home page's dispatch-timer box.
+// The payment marks in the home page's dispatch-timer box, and the footer's
+// "We accept" row.
 //
-// Two things about them fail quietly, and both have already happened once:
-// the flex rule going missing stacks four 20px marks into an 80px column and
-// pushes the hero photo down the page, and a mark for a method the store does
-// not take is a promise nothing at checkout can keep.
+// Three things about them fail quietly, and each has already happened once:
+// the flex rule going missing stacks the marks into a column and pushes the
+// hero photo down the page; a mark for a method the store does not take is a
+// promise nothing at checkout can keep; and a card-network logo creeping back
+// in is a claim the owner has explicitly withdrawn, on surfaces that render on
+// every page of the site.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const marks = readFileSync(new URL('../components/PaymentMarks.tsx', import.meta.url), 'utf8');
+const footer = readFileSync(new URL('../components/Footer.tsx', import.meta.url), 'utf8');
 const countdown = readFileSync(new URL('../components/ShippingCountdown.tsx', import.meta.url), 'utf8');
 const cart = readFileSync(new URL('../app/cart/page.tsx', import.meta.url), 'utf8');
 const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
@@ -68,19 +72,58 @@ describe('the payment marks', () => {
     // mark for a method that is not on the payment screen is a promise made in
     // the hero that the cart then breaks, and it is the kind of thing that gets
     // added because a logo was to hand.
+    //
+    // ⚠️ One-way: every mark SHOWN must be real, but not every real method has
+    // to be shown. The row deliberately under-claims — see the card-network
+    // test below — and that direction costs nothing, because a visitor who
+    // does not see a mark still finds the method on /cart.
     const labels = [...marks.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]);
     expect(labels.length).toBeGreaterThan(0);
-    for (const bad of ['PayPal', 'Apple Pay', 'Google Pay', 'Klarna', 'Afterpay', 'Amex', 'American Express']) {
+    for (const bad of ['PayPal', 'Apple Pay', 'Google Pay', 'Klarna', 'Afterpay']) {
       expect(labels.join(' | '), bad).not.toContain(bad);
     }
-    // And the three that ARE taken are each represented.
+    // And the two that are advertised are each represented.
     const all = labels.join(' | ');
-    expect(all).toMatch(/Visa/);
-    expect(all).toMatch(/Mastercard/);
     expect(all).toMatch(/Interac/);
     expect(all).toMatch(/crypto|USDC/i);
     // Cross-checked against the cart, which is where the methods really live.
     for (const m of ['e-Transfer', 'USDC']) expect(cart, m).toContain(m);
+  });
+
+  it('🔴 advertises NO card network, in the hero or the footer', () => {
+    // Owner, 2026-12-28, of the hero row: *"we need to take the visa and
+    // MasterCard logo off here asap as well, I dunno why I did this in the
+    // first place lol I should not be advertising this"*.
+    //
+    // 🔑 Both surfaces, not just the one photographed. The footer's "We accept"
+    // row carried Visa, Mastercard AND Amex and rendered on every page of the
+    // site, so it was the larger half of the same claim — removing the hero's
+    // two alone would have left ~130 pages still advertising it.
+    //
+    // ⚠️ The group `aria-label` counts. It read "We accept Visa, Mastercard,
+    // Interac e-Transfer and crypto", so deleting the two marks while leaving
+    // that sentence would have had a screen reader announce both networks on
+    // every visit — the removal looking done while the claim survived. Hence
+    // the whole file is checked, not just its JSX elements.
+    //
+    // ⚠️ Comments are stripped first: this change's own notes name all three
+    // networks while explaining why they are gone, and a raw-source check
+    // reports the explanation as the bug. `noComments()` for the umpteenth
+    // time in this repo.
+    for (const [name, src] of [['PaymentMarks.tsx', marks], ['Footer.tsx', footer]] as const) {
+      const body = code(src);
+      for (const network of [/\bvisa\b/i, /\bmastercard\b/i, /\bmaster\s?card\b/i, /\bamex\b/i, /american express/i]) {
+        expect(body, `${name} must not name ${network}`).not.toMatch(network);
+      }
+      // The official-mark module the footer imported is gone with them; an
+      // import creeping back is the whole row returning in one line.
+      expect(body, `${name} must not import the network marks`).not.toMatch(/paymentMarks['"]|PAYMENT_MARKS/);
+    }
+    // The footer still says what IS taken — stripping the row entirely is a
+    // different change, and an empty "We accept" heading reads as broken.
+    expect(code(footer)).toMatch(/PAYMENT_TEXT\s*=\s*\[[^\]]*Interac/);
+    expect(code(footer)).toMatch(/PAYMENT_TEXT\s*=\s*\[[^\]]*USDC/);
+    expect(code(footer)).toMatch(/PAYMENT_TEXT\.map/);
   });
 
   it('draws them inline rather than loading image files', () => {
